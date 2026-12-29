@@ -1339,12 +1339,14 @@
 
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
-      if (src.length < 1000) {
-        T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      var fusionSrc = (env.sources || {})['glucodex-fusion.js'] || '';
+      if (src.length < 1000 || fusionSrc.length < 1000) {
+        T.skip('glucodex-app.js and glucodex-fusion.js readable', 'env.sources entry missing in this lane');
         return;
       }
       var INIT = "if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);\n  else init();";
-      var body = src
+      // the app imports the fusion module, so its text stands first here, as in the built page
+      var body = (fusionSrc.replace(/^export const /gm, 'var ') + '\n' + src)
         .split('\n')
         .filter(function (l) {
           return !/^\s*import\s/.test(l);
@@ -1358,7 +1360,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: ecgNightSpan, ecgNightHypos: ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -1455,9 +1457,8 @@
         evBadge: function () {
           return '';
         },
-        escapeHTML: function (s) {
-          return String(s);
-        }
+        // the real one: a leg reads what the page prints for a name with a tag in it
+        escapeHTML: env.escapeHTML || (env.DexEsc && env.DexEsc.escapeHTML)
       };
       box.window = box;
       box.globalThis = box;
@@ -1893,15 +1894,78 @@
       T.eq('eleven refused tiles keep their em dash and the measured 0 does not join them', (vh.match(/>\u2014</g) || []).length, 11);
       T.ok('…the GVP tile prints a measured 0 at its own severity', /<div class="q-val ok">0/.test(vh), 'html=' + JSON.stringify(vh.slice(0, 200)));
 
-      /* 6 · THE MEAL NAME'S BADGE (glucodex-app.js:838). `evBadge(label, false)` suppresses an invented
-         evidence tier for a user-typed label; dropping the argument restores the invention. */
-      badgeCalls = [];
+      /* 6 · THE MEAL MARKS (board #30932). A meal name is text of the user and has no evidence tier, so no
+         badge call carries it: not on the card, not on the table row. Each figure asks with the registry
+         label of its own statistic, so the card, the table and the CSV read one grade. The meals are named
+         "Dinner" (no registry entry: the fallback invented `experimental`) and "CV" (an entry of another
+         metric: the name would borrow its tier). */
+      var MEAL_FIGS = ['Peak rise after meal', 'Time to peak after meal', '2 h delta after meal', 'Returned to baseline'];
+      var askedFor = function () {
+        return badgeCalls.map(function (c) {
+          return c[0];
+        });
+      };
       var rP = fixture();
-      rP.postprandial = [{ label: 'Dinner', category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rP.postprandial = ['Dinner', 'CV'].map(function (name) {
+        return { label: name, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 };
+      });
+      badgeCalls = [];
       cap.renderPPGR(rP);
-      var mealBadge = null;
-      for (var bi = 0; bi < badgeCalls.length; bi++) if (badgeCalls[bi][0] === 'Dinner') mealBadge = badgeCalls[bi];
-      T.ok('a user-typed meal name is badged with fallback=FALSE', !!mealBadge && mealBadge[1] === false, JSON.stringify(badgeCalls));
+      T.eq('each meal card asks one mark for each of its four figures, and none for the meal name', askedFor(), MEAL_FIGS.concat(MEAL_FIGS));
+      MEAL_FIGS.forEach(function (l) {
+        var id = env.GlucoRegistry.idForLabel(l);
+        T.eq('"' + l + '" resolves to a registry entry with the tier measured', id && env.GlucoRegistry.REGISTRY[id].evidence, 'measured');
+      });
+      badgeCalls = [];
+      cap.renderTable(rP);
+      T.eq(
+        'each meal row of the table asks for the peak rise, and no row asks with the meal name',
+        askedFor().filter(function (l) {
+          return l === 'Peak rise after meal' || /PPGR|Dinner/.test(l);
+        }),
+        ['Peak rise after meal', 'Peak rise after meal']
+      );
+      T.ok('…and the row still shows the meal name', els.tblBody.innerHTML.indexOf('PPGR \u00b7 Dinner') >= 0);
+      var csvMeals = cap
+        ._summaryCSV()
+        .split(/\r?\n/)
+        .filter(function (l) {
+          return l.indexOf('PPGR') >= 0;
+        });
+      T.eq('the summary CSV holds both meal rows', csvMeals.length, 2);
+      T.ok(
+        '…and each one names the tier measured',
+        csvMeals.length === 2 &&
+          csvMeals.every(function (l) {
+            return /,"?measured"?,/.test(l);
+          }),
+        JSON.stringify(csvMeals)
+      );
+
+      /* 6b · THE MEAL NAME IS TEXT (board #31064). The name comes from the group column of a food log, a file
+         from outside, or from the typed marker. Each place that prints it shows a tag in it as text. The
+         summary CSV is no page: it keeps the name as the file gives it. */
+      var RAW_MEAL = '<u class=planted>Dinner</u>';
+      var SAFE_MEAL = '&lt;u class=planted&gt;Dinner&lt;/u&gt;';
+      var showsAsText = function (html) {
+        return { asText: html.indexOf(SAFE_MEAL) >= 0, asTag: html.indexOf('<u') >= 0 };
+      };
+      var AS_TEXT = { asText: true, asTag: false };
+      var rMeal = fixture();
+      rMeal.postprandial = [{ label: RAW_MEAL, category: 'heavy', peakDelta: 50, timeToPeakMin: 60, delta2h: 10, returnedPct: 80, nDays: 3 }];
+      rMeal.excursions = [{ startMs: T0, rise: 60, rateMgMin: 1.5, peak: 190, meal: RAW_MEAL, mealCat: 'heavy', annotated: true }];
+      cap.renderPPGR(rMeal);
+      T.eq('the meal card shows a tag in the meal name as text', showsAsText(els.ppgrBody.innerHTML), AS_TEXT);
+      cap.renderPatterns(rMeal);
+      T.eq('the list of fast rises shows a tag in the meal name as text', showsAsText(els.patternsBody.innerHTML), AS_TEXT);
+      cap.renderTable(rMeal);
+      T.eq('the table row shows a tag in the meal name as text', showsAsText(els.tblBody.innerHTML), AS_TEXT);
+      T.ok('CONTROL \u00b7 the summary CSV keeps the name as the file gives it', cap._summaryCSV().indexOf('PPGR \u00b7 ' + RAW_MEAL) >= 0);
+      /* The event list prints the first two plain fields. The rise and the rate stand before the name, so
+         the name comes up only when one of them is absent. */
+      rMeal.events = [{ t: '21:00:00', tMs: T0, impulse: 'glucose_excursion', node: 'GlucoDex', conf: 0.9, meta: { riseMgdl: null, rateMgMin: null, peak: 190, meal: RAW_MEAL } }];
+      cap.renderGanglior(rMeal);
+      T.eq('the event list shows a tag in the meal name as text', showsAsText(els.gangBody.innerHTML), AS_TEXT);
 
       /* 7 · THE RESULTS TABLE'S DAWN ROW (glucodex-app.js:1494). `present: null` is a dawn no day could
          measure; it is neutral, never the `ok` a measured no-rise earns. */
@@ -1933,6 +1997,130 @@
       T.eq('two withheld keys are em dashes — the measured 0 % below-range is NOT a third', (rh.match(/k-val">\u2014</g) || []).length, 2);
       T.ok('a measured +0 dawn rise keeps its number', rh.indexOf('+0') >= 0, 'html=' + JSON.stringify(rh.slice(0, 400)));
       T.ok('a measured 0 confidence prints 0, not an em dash', rh.indexOf('conf 0') >= 0);
+
+      /* 8b · BOTH EXPORTS OF GLUCODEX OPEN IN REVIEW (board #31079). The JSON button writes `glycemic`, `variability` and
+         `patterns`. The export for the Integrator writes `glucose`. The review page read `glucose` only, so a file of the
+         JSON button showed nine dashes. Each leg writes a real export, loads it, and compares all nine cards. */
+      var rvCards = function (json) {
+        var loaded = env.GlucoDex.loadOwnExport(JSON.parse(JSON.stringify(json)));
+        var out = {};
+        cap.glucoReviewView(loaded).replace(/<div class="k-lab">([^]*?)<\/div><div class="k-val">([^]*?)<\/div><div class="k-sub">([^]*?)<\/div>/g, function (_, lab, val, sub) {
+          out[lab.replace(/<span[^]*<\/span>/, '').trim()] = [val, sub];
+          return '';
+        });
+        return out;
+      };
+      // four made-up days at 5 min, with a rise each morning, one low and one high
+      var rvT = [],
+        rvV = [];
+      for (var rvI = 0; rvI < 4 * 288; rvI++) {
+        var rvH = (rvI % 288) / 12;
+        var rvG = 110 + 12 * Math.sin(rvI / 9) + (rvH >= 6 && rvH < 9 ? 45 : 0) + (rvH >= 13 && rvH < 14.5 ? 90 : 0) - (rvH >= 22 && rvH < 23 ? 55 : 0);
+        rvT.push(Date.UTC(2026, 4, 1) + rvI * 300000);
+        rvV.push(Math.round(rvG + (rvI % 3)));
+      }
+      var rvR = env.GlucoDex.computeResult({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvSum = env.GlucoDex.buildSummaryExport(rvR, {});
+      var rvNode = env.GlucoDex.compute({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
+      var rvWant = {
+        'Mean glucose': [String(rvR.mean), 'mg/dL'],
+        GMI: [String(rvR.gmi), '%'],
+        'Time in Range': [String(rvR.tir.tir), '% (70\u2013180)'],
+        'Time Below': [String(+(rvR.tir.tbr1 + rvR.tir.tbr2).toFixed(1)), '% (&lt;70)'],
+        'Time Above': [String(+(rvR.tir.tar1 + rvR.tir.tar2).toFixed(1)), '% (&gt;180)'],
+        CV: [String(rvR.cv), '%'],
+        MODD: [String(rvR.modd), 'mg/dL'],
+        ADRR: [String(rvR.adrr), 'risk'],
+        'Dawn rise': ['+' + rvR.dawn.medianDelta, 'mg/dL']
+      };
+      T.ok(
+        'ANTI-VACUITY · the made-up record gives a finite value above 0 to each of the nine cards',
+        rvR.dawn.present === true &&
+          Object.keys(rvWant).every(function (k) {
+            return Number(rvWant[k][0]) > 0;
+          }),
+        JSON.stringify(rvWant)
+      );
+      T.eq('the file of the JSON button gives all nine cards the values of the result', rvCards(rvSum), rvWant);
+      T.eq('the export for the Integrator gives all nine cards the values of the result', rvCards(rvNode), rvWant);
+      T.ok(
+        'the line above the cards holds the same values for the file of the JSON button',
+        cap.glucoReviewView(env.GlucoDex.loadOwnExport(rvSum)).indexOf('Mean ' + rvR.mean + ' mg/dL \u00b7 GMI ' + rvR.gmi + '% \u00b7 TIR ' + rvR.tir.tir + '% \u00b7 CV ' + rvR.cv + '%') >= 0
+      );
+      var rvEdit = function (json, change) {
+        var j = JSON.parse(JSON.stringify(json));
+        change(j);
+        return rvCards(j);
+      };
+      var NOT_IN = ['\u2014', 'not in this export'],
+        NOT_MEAS = ['\u2014', 'not measured'];
+      [
+        [
+          'JSON button',
+          rvSum,
+          function (j) {
+            delete j.glycemic.timeInRanges.tbr2_under54;
+            delete j.glycemic.timeInRanges.tar1_181to250;
+            delete j.variability.modd;
+            delete j.patterns.dawnPhenomenon;
+          },
+          function (j) {
+            j.glycemic.timeInRanges.tbr2_under54 = null;
+            j.glycemic.timeInRanges.tar1_181to250 = null;
+            j.variability.modd = null;
+            j.patterns.dawnPhenomenon = { present: null, medianRiseMgdl: null };
+          },
+          function (j) {
+            j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: 4 };
+          }
+        ],
+        [
+          'Integrator',
+          rvNode,
+          function (j) {
+            delete j.glucose.tir.tbr2;
+            delete j.glucose.tir.tar1;
+            delete j.glucose.modd;
+            delete j.glucose.dawn;
+          },
+          function (j) {
+            j.glucose.tir.tbr2 = null;
+            j.glucose.tir.tar1 = null;
+            j.glucose.modd = null;
+            j.glucose.dawn = { present: null, medianDelta: null };
+          },
+          function (j) {
+            j.glucose.dawn = { present: false };
+          }
+        ]
+      ].forEach(function (c) {
+        var four = function (o) {
+          return [o['Time Below'], o['Time Above'], o.MODD, o['Dawn rise']];
+        };
+        T.eq(c[0] + ' · a value that the file does not hold is a dash with that reason, and one absent part is no 0', four(rvEdit(c[1], c[2])), [NOT_IN, NOT_IN, NOT_IN, NOT_IN]);
+        T.eq(c[0] + ' · a value that the file holds as null is a dash that says not measured', four(rvEdit(c[1], c[3])), [NOT_MEAS, NOT_MEAS, NOT_MEAS, NOT_MEAS]);
+        T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'the median rise is under 20 mg/dL']);
+      });
+      /* An export of the JSON button from before 2026-11-18 holds `present: false` beside a null rise for a
+         record with no usable day. The Integrator form holds no number in either state, so it has no such leg. */
+      T.eq(
+        'JSON button · an older file that says "no rise" with no number is not measured, never none',
+        rvEdit(rvSum, function (j) {
+          j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: null };
+        })['Dawn rise'],
+        NOT_MEAS
+      );
+      T.eq(
+        'an export that holds only events gives nine dashes, each with the reason',
+        Object.values(
+          rvEdit(rvSum, function (j) {
+            delete j.glycemic;
+            delete j.variability;
+            delete j.patterns;
+          })
+        ),
+        [NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN, NOT_IN]
+      );
 
       /* 9 · THE GANGLIOR FOOTER (glucodex-app.js:1411). The hidden-row count is `total - 160`, never
          the total the same card already printed. */
@@ -2064,6 +2252,145 @@
       rR.fusion.nocturnalGlucoseRisk = 0.41;
       cap.renderFusion(rR);
       T.ok('CONTROL · a measured night risk prints its number', /nocturnal_glucose_risk<\/b> 0\.41/.test(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML));
+
+      /* 10-0 · A VALUE OF THE ECGDEX FILE IS A NUMBER, OR IT IS ABSENT (board #31079). The file comes from outside.
+         Text in one field went through the fusion and into the page as a tag. Each leg puts a tag in one field.
+         The field must be null, the page must hold no tag, and the place of the figure must say why. */
+      var NOT_NUM = 'The ECGDex file holds no number here.';
+      var TAG = '<u class=planted>7</u>';
+      var fullEcg = function () {
+        var j = ecgJson(CGM0, { durSec: 28800 });
+        j.hrvStability = { sigma_lnRMSSD_slope: 0.01 };
+        j.apnea = { surgeEscalationPct: 30, cvhrIndex: 4 };
+        j.morphology.twa = 20;
+        j.morphology.tWaveAlternans = { controlUv: 5 };
+        return j;
+      };
+      var fuse = function (change) {
+        var j = fullEcg();
+        if (change) change(j);
+        var fx = fusionFixture();
+        fx.cv = 40;
+        fx.fusion = cap.computeFusion(fx, j);
+        cap.renderFusion(fx);
+        cap.renderTable(fx);
+        return { f: fx.fusion, html: els.fusionBody.innerHTML, table: els.tblBody.innerHTML };
+      };
+      var pillWith = function (html, word) {
+        return (
+          (html.match(/<div class="gang-pill"[^>]*>[^]*?<\/div>/g) || []).map(plain).filter(function (x) {
+            return x.indexOf(word) >= 0;
+          })[0] || 'no pill'
+        );
+      };
+      var clean = fuse();
+      T.eq(
+        'CONTROL · a correct ECGDex file keeps each figure',
+        [
+          clean.f.slope,
+          clean.f.surgeEsc,
+          clean.f.cvhrIdx,
+          clean.f.morph.qtc,
+          clean.f.morph.pr,
+          clean.f.morph.qrsDur,
+          clean.f.morph.stLevel,
+          clean.f.morph.twa.uv,
+          clean.f.morph.twa.controlUv,
+          clean.f.ecgStartMs
+        ],
+        [0.01, 30, 4, 500, 160, 90, 20, 20, 5, CGM0]
+      );
+      T.eq(
+        'CONTROL · …and the page prints each one, with no reason text',
+        [
+          pillWith(clean.html, 'slope').trim(),
+          pillWith(clean.html, 'surge').trim(),
+          pillWith(clean.html, 'PR').trim(),
+          pillWith(clean.html, 'QRS').trim(),
+          pillWith(clean.html, 'ST ').trim(),
+          pillWith(clean.html, 'TWA').trim(),
+          /QTc 500 ms/.test(clean.html),
+          clean.html.indexOf(NOT_NUM)
+        ],
+        ['bσ(lnRMSSD) slope +0.01/h', 'surge escalation +30%', 'PR 160 ms', 'QRS 90 ms', 'ST +20 µV', 'TWA 20 µV · noise control 5 µV', true, -1]
+      );
+      [
+        ['the slope', 'slope', (j, v) => (j.hrvStability.sigma_lnRMSSD_slope = v), (f) => f.slope],
+        ['the surge figure', 'surge', (j, v) => (j.apnea.surgeEscalationPct = v), (f) => f.surgeEsc],
+        ['the QTc of Bazett', 'QTc', (j, v) => (j.morphology.intervals.qtcBazett = v), (f) => f.morph.qtc],
+        [
+          'the QTc of Fridericia',
+          'QTc',
+          (j, v) => {
+            j.morphology.intervals.qtcBazett = null;
+            j.morphology.intervals.qtcFridericia = v;
+          },
+          (f) => f.morph.qtc
+        ],
+        ['PR', 'PR', (j, v) => (j.morphology.intervals.pr = v), (f) => f.morph.pr],
+        ['QRS', 'QRS', (j, v) => (j.morphology.intervals.qrsDur = v), (f) => f.morph.qrsDur],
+        ['ST', 'ST ', (j, v) => (j.morphology.intervals.stLevel = v), (f) => f.morph.stLevel],
+        ['the T-wave figure', 'TWA', (j, v) => (j.morphology.twa = v), (f) => (f.morph.twa ? f.morph.twa.uv : null)],
+        ['the noise control', 'noise control', (j, v) => (j.morphology.tWaveAlternans.controlUv = v), (f) => f.morph.twa.controlUv]
+      ].forEach(function (c) {
+        var got = fuse(function (j) {
+          c[2](j, TAG);
+        });
+        T.eq(
+          'a tag in ' + c[0] + ' gives null, no tag on the page, and the reason in its place',
+          [c[3](got.f), got.html.indexOf('<u'), got.table.indexOf('<u'), pillWith(got.html, c[1]).indexOf(NOT_NUM) >= 0],
+          [null, -1, -1, true]
+        );
+      });
+      T.eq(
+        'a tag in the CVHR index gives null in the result that the export reads',
+        fuse(function (j) {
+          j.apnea.cvhrIndex = TAG;
+        }).f.cvhrIdx,
+        null
+      );
+      var badStart = fuse(function (j) {
+        j.recording.startEpochMs = TAG;
+      });
+      T.eq(
+        'a tag in the start time gives no start, no overlap verdict, and the reason in the note',
+        [badStart.f.ecgStartMs, badStart.f.nightOverlap, badStart.f.alignNote.indexOf(NOT_NUM) >= 0, badStart.html.indexOf('<u')],
+        [null, null, true, -1]
+      );
+      T.eq(
+        'a tag in the second start field gives no start too',
+        fuse(function (j) {
+          j.recording = null;
+          j.t0Ms = TAG;
+        }).f.ecgStartMs,
+        null
+      );
+      var threw = function (change) {
+        try {
+          return fuse(change).f.inputs.nEpochs;
+        } catch (e) {
+          return 'threw: ' + e.message;
+        }
+      };
+      T.eq(
+        'text in place of the epoch list, and an empty entry in it, stop no fusion and count no epoch',
+        [
+          threw(function (j) {
+            j.timeseries = { epochs: TAG };
+          }),
+          threw(function (j) {
+            j.timeseries = { epochs: [null, TAG] };
+          })
+        ],
+        [0, 0]
+      );
+      T.eq(
+        'an empty entry in the QTc trend stops no fusion',
+        threw(function (j) {
+          j.morphology.qtcTrend = [null, null, null, null];
+        }),
+        0
+      );
 
       /* 10a · THE SPAN ITSELF. An end read from the file and an end derived from the declared length
          are different facts, so the basis travels with the number, and neither is invented. */
@@ -23257,7 +23584,7 @@
          `tMs` that is midnight in the VIEWER's zone, so the obvious next edit would have made the
          "same calendar night?" verdict differ by whole hours between two readers of one export, while
          the date printed beside it stays UTC. The dead value is deleted; these legs hold the file. */
-      var gsrc = SRC['glucodex-app.js'] || '';
+      var gsrc = SRC['glucodex-app.js'] ? SRC['glucodex-app.js'] + '\n' + (SRC['glucodex-fusion.js'] || '') : '';
       T.ok('glucodex-app.js is readable in this lane', !!gsrc, 'not in env.sources — list it in BOTH LANES');
       if (gsrc) {
         var gc = stripC(gsrc);
@@ -31771,7 +32098,7 @@
       );
     });
 
-    group('ECGDex QTc and alternans times are minutes of the recording across a dropout', 'ecgdex-morph · ecgdex-dsp · glucodex-app · qtc trend · dropout', function (T) {
+    group('ECGDex QTc and alternans times are minutes of the recording across a dropout', 'ecgdex-morph · ecgdex-dsp · glucodex-fusion · qtc trend · dropout', function (T) {
       var E = env.ECGDSP || env.EcgDsp,
         M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!E || !M || typeof E.analyze !== 'function') {
@@ -31842,7 +32169,7 @@
         '[0,11,12]'
       );
       // GlucoDex pairs each window with the glucose of its time, so the stamp decides the pair.
-      var src = (env.sources || {})['glucodex-app.js'] || '',
+      var src = (env.sources || {})['glucodex-fusion.js'] || '',
         from = src.indexOf('for (const pt of trend) {'),
         to = src.indexOf('\n        }', from);
       if (from >= 0 && to > from) {
@@ -31858,7 +32185,7 @@
           ),
           '[0,15,70,85,100]'
         );
-      } else T.skip('glucodex-app.js source', 'sources not provided in this runner');
+      } else T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
     });
 
     group('ECGDex QTc trend — each window with no value gives its reason', 'ecgdex-morph · qtc trend · refused', function (T) {
@@ -61083,7 +61410,7 @@
           /* A KPI row `[label, value, unit]` is escaped where the row renders (`esc(k[1])`), so it is exempt. */
           return /^\s*nv\([^)]*\)\s*\+\s*$/.test(l) || (/\+\s*nv\(/.test(l) && !/^\s*\[/.test(l));
         });
-        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \(v, d\)/.test(text), 'nv() not found; the prose check examined nothing');
+        T.ok(c[0] + ' · defines the review nv() helper', /var nv = function \((?:v, d|f)\)/.test(text), 'nv() not found; the prose check examined nothing');
         T.ok(c[0] + ' · no prose or table site concatenates nv() unescaped', rawNv.length === 0, rawNv.join(' | '));
       });
       var hrv = src['hrvdex-app.js'] || '';
@@ -67586,7 +67913,8 @@
       var page = (env.srcHtml || {})['MotionDex.src.html'] || '';
       if (page) {
         T.ok('the page loads the spine before the module that resolves it', page.indexOf('src="sq-table.js"') > 0 && page.indexOf('src="sq-table.js"') < page.indexOf('src="motiondex-dsp.js"'));
-        T.ok('the sensor card stands above the key metrics', page.indexOf('id="mxSensorCard"') > 0 && page.indexOf('id="mxSensorCard"') < page.indexOf('id="mxKpiGrid"'));
+        /* The look of 2026-12-29 gives the sensor its own page. The number cards of that page stand above the notes. */
+        T.ok('the sensor card is on the Signal Quality page, below its number cards', page.indexOf('id="qualityTiles"') > 0 && page.indexOf('id="qualityTiles"') < page.indexOf('id="mxSensorCard"'));
       } else T.skip('MotionDex.src.html source unavailable');
     });
 
@@ -104548,7 +104876,7 @@
         ]);
         T.eq('an old export has no such key, and only then the export is the cause', why({}), [null, 'the ECG export has no chance level for the phase lock']);
       }
-      var g = (env.sources || {})['glucodex-app.js'] || '';
+      var g = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       T.ok('control: the GlucoDex source is here', g.indexOf('function computeFusion(') > 0);
       T.ok('GlucoDex reads the coupling strength from no export', !/\.couplingStrength|couplingRisk/.test(g));
       var o = (env.sources || {})['oxydex-fusion.js'] || '';
@@ -138136,6 +138464,45 @@
         T.ok('the drift charts print no night rate that the engine refused', !/12\.1/.test(refusedDrift), refusedDrift.slice(0, 600));
         T.ok('…and they give the reason of the refusal', /no night rate[^·]*rate above the limit/.test(refusedDrift), refusedDrift.slice(0, 600));
 
+        // a step of the recorder clock against a short span: the first loses the Allan curve, the second keeps it
+        var bounded = Object.assign({}, dp, { stepBoundMs: 1000 });
+        var curve = {
+          curve: [
+            { tauSec: 4, adevPpm: 624552 },
+            { tauSec: 40, adevPpm: 200000 },
+            { tauSec: 400, adevPpm: 16158 }
+          ],
+          slope: -0.48,
+          slopeSE: 0.01,
+          nTau: 3,
+          noise: 'white/flicker-phase'
+        };
+        var allan = function (over) {
+          var html = U.sqDriftPanels(bounded, Object.assign({}, ax, { applied: false, independent: true, stability: curve }, over));
+          return html.slice(html.lastIndexOf('Allan deviation')).split('q-note')[0];
+        };
+        var stepText = /The recorder clock stepped by 180\.0 s in this recording\. A curve would show that step, and not the sensor clock\./;
+        var stepped = allan({ maxStepMs: 180000, reason: 'one anchor gap carries a step' });
+        T.ok('after a clock step the Allan panel draws no curve', !/<svg/.test(stepped), stepped);
+        T.ok('…it prints no slope', !/slope/.test(stepped), stepped);
+        T.ok('…and it states the size of the step', stepText.test(stepped), stepped);
+        T.ok('a step in the other direction reads the same', stepText.test(allan({ maxStepMs: -180000 })), allan({ maxStepMs: -180000 }));
+        var shortSpan = allan({ maxStepMs: 12, reason: 'span 900 s is too short' });
+        T.ok('a refusal for a short span keeps the Allan curve and its slope', /<svg/.test(shortSpan) && /slope -0\.48/.test(shortSpan), shortSpan);
+        T.ok('…and it states no step', !/stepped by/.test(shortSpan), shortSpan);
+        T.ok('a step at the bound keeps the curve', /<svg/.test(allan({ maxStepMs: 1000 })), allan({ maxStepMs: 1000 }));
+        // the reason there is the host column, which is no second clock, and not the step
+        T.ok(
+          'a clock that is not independent gives its own reason, and no step sentence',
+          /one clock/.test(allan({ independent: false, maxStepMs: 180000, stability: null, inertReason: 'one clock' })) &&
+            !/stepped by/.test(allan({ independent: false, maxStepMs: 180000, stability: null, inertReason: 'one clock' }))
+        );
+        T.ok('an accepted clock keeps the curve', /<svg/.test(allan({ applied: true, maxStepMs: 180000 })), allan({ applied: true, maxStepMs: 180000 }));
+        var charts = function (over) {
+          return (U.sqDriftPanels(bounded, Object.assign({}, ax, { applied: false, stability: curve }, over)).match(/<svg/g) || []).length;
+        };
+        T.eq('the step removes one chart, and the two other charts stay', charts({ maxStepMs: 12 }) - charts({ maxStepMs: 180000 }), 1);
+
         T.eq(
           'one position is named, several are named by the largest share',
           [
@@ -151699,6 +152066,8 @@
           paC.before.m !== paC.after.m && paC.before.c === paC.after.c,
           paC.before.c + ' vs ' + paC.after.c
         );
+        var pf = probe.appBuilds.glucofusion;
+        T.ok('self-test · an edit in glucodex-fusion.js MOVES computeHash (the JSON export holds its results)', pf.before.c !== pf.after.c, pf.before.c + ' → ' + pf.after.c);
       }
       if (!MG || typeof MG.isComputeAsset !== 'function') {
         T.skip('§1 · the compute closure is inspectable', 'ManifestGate not co-loaded');
@@ -151750,6 +152119,29 @@
         /* The `-app.js` entries are names for the same reason. The source legs below hold the two facts
            that keep pulsedex-app.js and ecgdex-app.js in the closure. If one goes red, the app gave its
            part to the DSP, and the entry can come back deliberately. */
+        /* GlucoDex keeps its app on the list, so the part of the app that computes for the export has its own
+           file (board #31099). The leg reads the script list of the page, as the bundle does, and it holds
+           the function out of the app: a copy there would be blind again. */
+        var gPage = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+        if (!gPage) T.skip('app closure · the GlucoDex page loads its fusion file', 'GlucoDex.src.html not in env.srcHtml');
+        else {
+          var gList = (gPage.match(/<script[^>]* src="[^"]+"/g) || []).map(function (t) {
+            return t.replace(/^.* src="|"$/g, '');
+          });
+          T.ok('app closure · CONTROL · the script list of the GlucoDex page is read', gList.indexOf('glucodex-dsp.js') >= 0 && gList.indexOf('glucodex-app.js') >= 0, gList.join(' '));
+          T.ok(
+            'app closure · glucodex-fusion.js is in the closure list of the GlucoDex page',
+            gList.filter(MG.isComputeAsset).indexOf('glucodex-fusion.js') >= 0,
+            gList.filter(MG.isComputeAsset).join(' ')
+          );
+        }
+        var gApp = S14['glucodex-app.js'],
+          gFus = S14['glucodex-fusion.js'];
+        if (typeof gApp !== 'string' || typeof gFus !== 'string') T.skip('app closure · computeFusion has one home', 'glucodex-app.js / glucodex-fusion.js not in env.sources');
+        else {
+          T.ok('app closure · glucodex-fusion.js defines computeFusion', /\bfunction computeFusion\(/.test(gFus));
+          T.ok('app closure · glucodex-app.js imports it and holds no copy', !/\bfunction computeFusion\(/.test(gApp) && /import \{ GLUFUSION \} from '\.\/glucodex-fusion\.js'/.test(gApp));
+        }
         T.ok('app closure · an app that is not on the list fails CLOSED', MG.isComputeAsset('newdex-app.js'));
         [
           ['pulsedex-app.js', /\blastResult = \{/, /\bpdBuildNodeExport\(lastResult\b/, 'it builds the result that pdBuildNodeExport receives'],
@@ -152851,6 +153243,7 @@
         // badge helper was renamed badge()→evBadge() to match the fleet (the guard's sanctioned-path
         // regex only ever recognised evBadge(), so the local name read as a bare tile).
         'motiondex-render.js',
+        'motiondex-night-render.js',
         // eegdex-render.js joins AT BIRTH (2026-11-09) rather than as unmigrated debt: it was written
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
@@ -152927,6 +153320,11 @@
         'pulsedex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
           'a row of a card': /<div class="px-row"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
+        },
+        'motiondex-night-render.js': {
+          'the label of a lane': /name: 'Respiratory rate',\s+unit: 'br\/min',\s+ev: 'Respiratory rate'/,
+          'a row of the coverage list': /<div class="mx-li"><span>\$\{name\} \$\{badge\('Coverage'\)\}<\/span>/,
+          'the heads of the sensor table': /`Axis rate \$\{badge\('Axis rate'\)\}`, `Flat signal \$\{badge\('Flatline'\)\}`/
         },
         'ecgdex-hrv-render.js': {
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
@@ -157053,7 +157451,7 @@
          because the ∅ comment explaining the defect QUOTES `r.mage || 50` verbatim — a source scan
          that counts comment text reports the defect it just documented. Every assertion below reads
          a comment-stripped copy. */
-      var app = ((env.sources || {})['glucodex-app.js'] || '')
+      var app = (((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || ''))
         .split('\n')
         .filter(function (ln) {
           var t = ln.trim();
@@ -157087,9 +157485,9 @@
        idiom used at glucodex-app.js:931 would admit two of the very shapes this rejects. Only
        `Number.isFinite` refuses them, and only an execution demonstrates the difference. */
     group('a QTc trend point with no usable time is dropped, not placed at t0', 'glucodex-app · qtc-trend · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       var start = src.indexOf('for (const pt of trend) {');
@@ -157154,9 +157552,9 @@
        Executed over the SHIPPED function rather than scanned, for the reason the neighbouring groups
        record: a comment quoting the defect defeats a text gate, and this comment quotes it. */
     group('an epoch with no usable time is left out of the lnRMSSD regression', 'glucodex-app · lnrmssd · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = (env.sources || {})['glucodex-fusion.js'] || '';
       if (!src.trim()) {
-        T.skip('glucodex-app.js source', 'sources not provided in this runner');
+        T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
         return;
       }
       /* 2026-12-25 · the fallback is now `lnRmssdSdSlope`: the trend of the SD of ln RMSSD in each
@@ -157557,11 +157955,11 @@
         });
         T.ok('no build flag reaches the page', guide.indexOf('_m:true') < 0);
         /* The QTc and excursion limits live in code, not in the band table, so each is read from its source. */
-        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-app.js'] || '');
+        var qs = /const qtcBorderline = sex === 'F' \? (\d+) : (\d+),\s*qtcLong = sex === 'F' \? (\d+) : (\d+);/.exec((env.sources || {})['glucodex-fusion.js'] || '');
         var qAt = guide.indexOf('class="ma">QTc (ECGDex)<');
         var qCard = qAt < 0 ? '' : guide.slice(qAt, guide.indexOf('</table>', qAt));
         var qg = /<tr class="wn"><td>&gt;&#x202F;(\d+) to (\d+)<\/td><td>&gt;&#x202F;(\d+) to (\d+)<\/td>/.exec(qCard);
-        if (!(env.sources || {})['glucodex-app.js']) T.skip('glucodex-app.js readable for the QTc limits', 'env.sources entry missing in this lane');
+        if (!(env.sources || {})['glucodex-fusion.js']) T.skip('glucodex-fusion.js readable for the QTc limits', 'env.sources entry missing in this lane');
         else T.eq('the guide prints the QTc limits of the app, male then female', qg && [+qg[1], +qg[2], +qg[3], +qg[4]], qs && [+qs[2], +qs[4], +qs[1], +qs[3]]);
         var dsrc = (env.sources || {})['glucodex-dsp.js'] || '';
         var es = /rise >= (\d+) && rate >= ([\d.]+) && c\.gV\[i\] < (\d+)/.exec(dsrc);
@@ -175869,6 +176267,7 @@
            one namespaced global and a compute surface, classified like the EDF reader. */
         'edf-writer.js': 'DexEdf',
         'cpapdex-fusion.js': 'CpapFusion',
+        'glucodex-fusion.js': 'GLUFUSION',
         'ecgdex-morph.js': 'ECGMorph',
         'ppgdex-morph.js': 'PPGMorph',
         'integrator-dsp.js': 'IntegratorDSP',
@@ -215727,19 +216126,21 @@
         T.ok(c[0] + ' carries the ' + c[2] + ' grade', E.badgeForLabel(c[0], false).indexOf('ev-' + c[2]) >= 0, E.badgeForLabel(c[0], false));
       });
       /* The GlucoDex page draws the same figure from an ECGDex export (Tern #25780, the open part of F2). */
-      var gsrc = (env.sources || {})['glucodex-app.js'] || '';
+      var gsrc = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var gAt = gsrc.indexOf('if (twa != null)'),
         gPill = gsrc.indexOf('const twaPill = ');
-      if (!gsrc) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
+      if (!gsrc.trim()) T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
       else {
         T.ok('CONTROL · GlucoDex · both sites are found', gAt >= 0 && gPill >= 0);
-        var gRead = new Function('twa', 'mo', 'var morph = {};' + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
+        var gNum = gsrc.slice(gsrc.indexOf('const num = (name, v) =>'), gsrc.indexOf('\n    };', gsrc.indexOf('const num = (name, v) =>')) + 7);
+        T.ok('CONTROL · GlucoDex · the number check of the fusion is found', gNum.indexOf('const num = (name, v) =>') === 0 && gNum.length < 900, gNum.slice(0, 80));
+        var gRead = new Function('twa', 'mo', 'var morph = {}, notNumbers = [];' + gNum + gsrc.slice(gAt, gsrc.indexOf('morph.trendAvailable', gAt)) + 'return morph.twa;');
         var gTwa = gRead(60, { tWaveAlternans: { uv: 60, controlUv: 41 } });
         T.eq('GlucoDex · the noise control of the export is carried', gTwa.controlUv, 41);
         T.eq('GlucoDex · an older export has no control, and that reads null', [gRead(60, { tWaveAlternans: { uv: 60 } }).controlUv, gRead(60, {}).controlUv], [null, null]);
         T.eq('GlucoDex · a control of 0 µV is a value', gRead(60, { tWaveAlternans: { controlUv: 0 } }).controlUv, 0);
         T.eq('GlucoDex · 60 µV is carried, and the node judges nothing', [gTwa.uv, gTwa.abnormal, /flags|instability/.test(gTwa.note)], [60, null, false]);
-        var gDraw = new Function('tw', 'UI', gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
+        var gDraw = new Function('tw', 'UI', 'var NOT_A_NUMBER = "", isBad = function () { return false; }, badPill = String;' + gsrc.slice(gPill, gsrc.indexOf("'';", gPill) + 3) + 'return twaPill;');
         var gUi = { COLORS: { red: 'red', green: 'green' } };
         T.eq(
           'GlucoDex · the pill has the figure and its control, no colour and no verdict word',
@@ -220420,6 +220821,391 @@
       });
     });
 
+    /* The MotionDex look (2026-12-29). The file is display only, so these legs run its parts on a made-up hour. */
+    group('MotionDex look — a gap at its true time, a reason for each absent value, and one count for each sentence', 'motiondex · look · night · absence', function (T) {
+      var js = (env.sources || {})['motiondex-night-render.js'] || '',
+        html = (env.srcHtml || {})['MotionDex.src.html'] || '';
+      T.ok('control · the script, the page and the shared parts were read', js.length > 5000 && html.length > 5000 && !!env.DexTimeline && !!env.DexParts, js.length + ' · ' + html.length);
+      if (!js || !html || !env.DexTimeline || !env.DexParts) return;
+      function load(src) {
+        var w = {
+          DexTimeline: env.DexTimeline,
+          DexParts: env.DexParts,
+          MOTIONUI: env.MOTIONUI,
+          addEventListener: function () {},
+          evBadge: function (l) {
+            return '<span class="ev">[' + l + ']</span>';
+          }
+        };
+        new Function('window', 'document', src)(w, { getElementById: () => null, addEventListener: function () {}, querySelectorAll: () => [], body: null });
+        return w.MotionNight;
+      }
+      var T0 = Date.UTC(2026, 0, 10, 22, 45, 0),
+        HOLE = [1200, 1440];
+      /* The DSP writes an empty epoch for a gap, and it writes no effort step there. */
+      function steps(len, make, empty) {
+        var out = [];
+        for (var s = 0; s < 3600; s += len) {
+          if (s < HOLE[0] || s >= HOLE[1]) out.push(make(s));
+          else if (empty) out.push(Object.assign({ tStartMs: T0 + s * 1000, reason: 'no-samples' }, empty));
+        }
+        return out;
+      }
+      function made(more) {
+        return Object.assign(
+          {
+            t0Ms: T0,
+            durSec: 3600,
+            streams: { acc: 1000, chestAcc: 1000 },
+            position: { hasData: true, epochSec: 30, track: steps(30, (s) => ({ tStartMs: T0 + s * 1000, pos: s < 600 ? 'supine' : 'left' }), { pos: null }) },
+            activity: { hasData: true, epochSec: 30, epochs: steps(30, (s) => ({ tStartMs: T0 + s * 1000, count: s === 600 ? 12 : 0, moving: s === 600 }), { count: null, moving: null }) },
+            effort: {
+              hasData: true,
+              cadenceSec: 10,
+              rateEpochSec: 30,
+              floorG: 0.006,
+              series: steps(10, (s) => ({ tMs: T0 + s * 1000, amp: 0.01, present: true })),
+              rateSeries: steps(30, (s) => ({ tMs: T0 + s * 1000, brpm: s === 900 || s === 1500 ? null : 14, conf: s === 1500 ? 0.2 : 0.9, reason: s === 900 ? 'no-periodicity' : null }))
+            }
+          },
+          more || {}
+        );
+      }
+      function legs(M) {
+        var n = M.nightOf(made()),
+          out = {};
+        var hole = (list) =>
+          list
+            .filter((g) => g.reason === 'no-samples')
+            .map((g) => g.a + '-' + g.b)
+            .join(',');
+        out.holes = n.holes.map((g) => g.a + '-' + g.b).join(',');
+        ['pos', 'eff', 'rate', 'conf', 'mov', 'pres', 'sig'].forEach(function (k) {
+          var l = M.LANES[k].make(n);
+          out[k] = hole(l.absent) + ' · ' + l.value(1300) + ' · ' + (l.value(300) != null);
+        });
+        out.reason = M.LANES.rate
+          .make(n)
+          .absent.filter((g) => g.reason !== 'no-samples')
+          .map((g) => g.a + '-' + g.b + ' ' + g.reason)
+          .join(',');
+        out.turns = M.turns(n).join(',');
+        var arm = M.nightOf(made({ streams: { acc: 1000 }, effort: { hasData: false } }));
+        out.arm = ['eff', 'rate', 'pres', 'chest']
+          .map((k) =>
+            M.LANES[k]
+              .make(arm)
+              .absent.map((g) => g.a + '-' + g.b + ' ' + g.reason)
+              .join()
+          )
+          .join(' | ');
+        var kept = made({ _fromExport: true });
+        delete kept.position.track;
+        out.stored = M.LANES.pos
+          .make(M.nightOf(kept))
+          .absent.map((g) => g.reason)
+          .join();
+        var other = made(),
+          bare = made(),
+          noFloor = made();
+        other.effort.floorG = 0.01;
+        bare.effort = { hasData: false, floorG: 0.006 };
+        noFloor.effort.floorG = null;
+        out.floor = [made(), other, bare, noFloor]
+          .map(function (r) {
+            var v = M.floorAt(M.nightOf(r));
+            return v == null ? 'null' : +v.toFixed(3);
+          })
+          .join(' ');
+        /* An arm that lies in a position that the rule does not name: the epoch was recorded. */
+        var arm = made({ streams: { acc: 1000 }, effort: { hasData: false } });
+        arm.position.track.forEach(function (e, i) {
+          if (e.reason) e.pos = 'unknown';
+          else if (i > 60) Object.assign(e, { pos: 'unknown', reason: 'mount-unknown' });
+        });
+        var an = M.nightOf(arm),
+          lane = M.LANES.pos.make(an);
+        out.gray =
+          lane.absent
+            .map(function (g) {
+              return g.a + '-' + g.b;
+            })
+            .join() +
+          ' ' +
+          lane.value(3000) +
+          ' ' +
+          /position unknown/.test(M.keyOf(an, ['pos'])) +
+          ' ' +
+          /p-unknown/.test(M.pages.bodyPage(an).bodyCards) +
+          ' ' +
+          M.turns(an).join();
+        out.key = M.keyOf(n, ['pos', 'eff']);
+        out.pages = Object.keys(M.pages).map((p) => Object.values(M.pages[p](n)).join(''));
+        return out;
+      }
+      var R = legs(load(js)),
+        lanes = ['pos', 'eff', 'rate', 'conf', 'mov', 'pres', 'sig'];
+      T.eq('1 · the night has one gap at its true time', R.holes, '1200-1440');
+      lanes.forEach(function (k) {
+        T.eq('2 · ' + k + ' · the gap is hatched, holds no value, and the stretch before it has one', R[k], '1200-1440 · null · true');
+      });
+      T.eq('3 · a step with no rate keeps its own reason, and a recorded step never says that it has no samples', R.reason, '900-930 no-periodicity,1500-1530 low-confidence');
+      var tail = made();
+      tail.effort.rateSeries.pop();
+      T.eq('3 · samples with no window at the end say so', load(js).LANES.rate.make(load(js).nightOf(tail)).absent.pop().reason, 'no-window');
+      T.eq('4 · a change of position is a change of the word, and the gap is not one', R.turns, '600');
+      T.eq('5 · a recorded epoch with no known position is gray and not a gap, and it is no change of position', R.gray, '1200-1440 Unknown true true 600');
+      T.eq('5 · an arm recording gives the absent chest as the reason on the whole lane', R.arm, '0-3600 no-chest | 0-3600 no-chest | 0-3600 no-chest | 0-3600 no-chest');
+      T.eq('6 · a stored export with no track says that the export does not hold it', R.stored, 'not-stored');
+      var css = (env.sources || {})['motiondex-workstation.css'] || (env.docs || {})['motiondex-workstation.css'] || '';
+      T.ok(
+        '7 · the style sheet takes the height of the floor line from the script, and draws no line without it',
+        /\.mx-floor \[data-lane="eff"\] \.tl-plot::after \{[^}]*bottom: var\(--mx-floor\)/.test(css),
+        String(css.length)
+      );
+      T.eq('7 · the floor of the result gives the height, another floor another one, and an empty lane or an absent floor none', R.floor, '15 25 null null');
+      T.ok('8 · the key counts the epochs of the gap', /8 epochs of 30 s have no samples/.test(R.key), R.key);
+      T.ok('9 · no page writes a tag into an attribute, and no page prints undefined or NaN', R.pages.length === 4 && !R.pages.some((p) => /="[^"]*<|undefined|NaN/.test(p)));
+      T.ok(
+        '10 · one epoch is one epoch',
+        /1 epoch has movement/.test(R.pages[1]) && !R.pages.some((p) => /\b1 epochs\b/.test(p)),
+        (R.pages[1].match(/[^>]*with? movement[^<]*|[^>]*ha(s|ve) movement[^<]*/g) || []).join(' | ')
+      );
+      var bad = load(js).pages.respPage(load(js).nightOf(made({ effort: { hasData: false, reason: '<img src=x>' } })));
+      T.ok('11 · a reason from a file is escaped', !/<img/.test(Object.values(bad).join('')) && /&#60;img/.test(Object.values(bad).join('')));
+      /* The words that Tern asked for on 2026-12-29 (board #31024). */
+      function words(src) {
+        var M = load(src),
+          tick = (sel) => (h) =>
+            String(h)
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .indexOf(sel) >= 0;
+        var both = made({ positionStream: 'chestAcc' }),
+          alone = made({ positionStream: 'acc', streams: { acc: 1000 }, effort: { hasData: false } });
+        both.activity.totalCounts = 12;
+        both.activity.movementIndex = 0.1;
+        both.activity.nonwearFrac = 0;
+        both.activity.immobileFrac = 0.9;
+        alone.position.dwellFrac = { supine: 0.51, unknown: 0.49 };
+        var body = (r) => M.pages.bodyPage(M.nightOf(r)).bodyTiles,
+          home = (r) => M.pages.homePage(M.nightOf(r));
+        var chest = made({ positionStream: 'chestAcc', streams: { chestAcc: 1000 } });
+        chest.activity = both.activity;
+        var h = home(alone);
+        return {
+          arm: body(both).split('arm or wrist sensor').length - 1,
+          chest: body(chest).split('chest sensor').length - 1,
+          absent:
+            /no chest ACC/.test(h.homeTiles + h.homeSum) + ' ' + tick('no chest sensor in these files')(h.homeTiles) + ' ' + tick('No respiratory rate: no chest sensor in these files')(h.homeSum),
+          unknown: tick('Supine is the most frequent position: 51 % of the recorded epochs. 49 % of them have no known position. The position comes from the arm or wrist sensor.')(h.homeSum),
+          effort: tick('How often each effort amplitude occurs')(M.pages.respPage(M.nightOf(both)).respCards),
+          oneWord: !/Unclassified</.test(Object.values(home(alone)).join('')) && tick('Unknown')(h.homeCards),
+          block: M.why('span-below-block')
+        };
+      }
+      var W = words(js);
+      T.eq('14 · each of the four movement numbers names the arm or wrist when two sensors are there', W.arm, 4);
+      T.eq('14 · and each names the chest when it is the only sensor', W.chest, 4);
+      T.eq('15 · an arm recording says that no chest sensor is there, in one wording', W.absent, 'false true true');
+      T.eq('16 · the summary gives the share with no known position, and its sensor', W.unknown, true);
+      T.eq('17 · the chart of effort sizes has the name of what it draws', W.effort, true);
+      T.eq('18 · a position that is not known has one word', W.oneWord, true);
+      T.eq('19 · a night under one block says so', W.block, 'the recording is shorter than one block of 30 min');
+      var CK = load(js).checkWords;
+      T.eq(
+        '20 · each reason of the clock check and the flat check has plain words',
+        [
+          'device axis is DRAWN — 99.98 % of inter-sample deltas share one value',
+          'one-clock: x',
+          'no-axis: x',
+          'refused: need ≥3 host anchors, got 2',
+          'refused: device axis has zero span across 9 anchors',
+          'refused: device epoch change of 5 ms',
+          'refused: implausible host/device rate 9 ppm',
+          'refused: no row carried a host stamp',
+          'no-rate: x',
+          'too-short: 3 samples'
+        ].filter((x) => !/^[A-Z][^:;—%]*\.$/.test(CK(x))).length,
+        0
+      );
+      T.eq(
+        '20 · a stream that is absent has the words of its row',
+        ['armband accelerometer', 'chest accelerometer', 'gyroscope', 'magnetometer'].map((x) => CK('no-input: no ' + x + ' stream reached this node with this recording')).join(' '),
+        'These files hold no arm acceleration. These files hold no chest acceleration. These files hold no arm rotation. These files hold no arm magnetic field.'
+      );
+      T.eq('20 · and a new reason prints as it is, escaped', CK('new-code: a <b> text'), 'a &#60;b&#62; text');
+      function note(src, cell) {
+        var M = load(src);
+        return M.clockNote(cell, { value: 0 });
+      }
+      T.eq('21 · a rate stands beside its count and its span', note(js, { value: -0.025, anchors: 387, spanMs: 28800000, ppmUncertainty: 0.199 }), '387 anchors over 8.0 h, ± 0.199 ppm.');
+      T.eq(
+        '21 · and a count that is absent is not a number',
+        note(js, { value: 1, anchors: null, spanMs: null, ppmUncertainty: null }),
+        'anchor count not stated over a span that is not stated, uncertainty not stated.'
+      );
+      [
+        ['the sensor always reads as the chest', "n.armOn ? 'arm or wrist sensor' :", "false ? '' :", 'arm'],
+        ['the short text of the old card comes back', "t === 'no chest ACC' ?", 'false ?', 'absent'],
+        ['the unknown share is dropped', 'f.unknown > 0 ?', 'false ?', 'unknown']
+      ].forEach(function (p) {
+        T.ok('22 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && words(js.replace(p[1], p[2]))[p[3]] !== W[p[3]], js.split(p[1]).length - 1 + ' places');
+      });
+      /* A gap of 40 s from 610 s to 650 s: the arm epochs keep a part of their samples (board #31032, #31033). */
+      function hidden(src) {
+        var M = load(src);
+        function night(streams, chestHole, reason) {
+          var r = made({ streams: streams });
+          r.position.track = [];
+          r.activity.epochs = [];
+          r.effort.rateSeries = [];
+          r.effort.series = [];
+          for (var t = 0; t < 3600; t += 30) {
+            var cut = t === 600 || t === 630;
+            r.activity.epochs.push(cut ? { tStartMs: T0 + t * 1000, count: null, moving: null, reason: reason } : { tStartMs: T0 + t * 1000, count: 0, moving: t === 0 });
+          }
+          if (streams.chestAcc) for (var u = 0; u < 3600; u += 10) if (!chestHole || u < 610 || u >= 650) r.effort.series.push({ tMs: T0 + u * 1000, amp: 0.01, present: true });
+          if (!streams.chestAcc) r.effort = { hasData: false };
+          return r;
+        }
+        function row(r, name) {
+          var h = M.pages
+              .homePage(M.nightOf(r))
+              .homeSum.replace(/<span class="mx-h">[^<]*<\/span>/g, '')
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' '),
+            at = h.indexOf(name);
+          return h.slice(at, h.indexOf({ 'Recording quality': 'Body position', Movement: 'Important limitations' }[name], at)).trim();
+        }
+        var two = { acc: 1000, chestAcc: 1000 },
+          step = night(two, false, 'low-coverage'),
+          sig = (r) => {
+            var n = M.nightOf(r);
+            return n.holes.map((g) => g.a + '-' + g.b).join() + ' ' + M.LANES.sig.make(n).value(620) + ' ' + (/key"><\/i>([^<]*)/.exec(M.keyOf(n, ['sig'])) || [0, 'no red'])[1];
+          };
+        step.activity.immobileFracReason = 'clock-seam';
+        step.activity.immobileFrac = null;
+        var other = night(two, false, 'low-coverage');
+        other.activity.immobileFracReason = 'no-covered-epoch';
+        return {
+          arm: row(night({ acc: 1000 }, false, 'low-coverage'), 'Recording quality'),
+          both: sig(night(two, true, 'low-coverage')),
+          bothRow: row(night(two, true, 'low-coverage'), 'Recording quality'),
+          off: sig(night(two, true, 'sensor-off')),
+          one: sig(night(two, false, 'low-coverage')),
+          stepRow: row(step, 'Movement'),
+          stepFirst: row(step, 'Recording quality'),
+          stepTile: M.pages.bodyPage(M.nightOf(step)).bodyTiles.split('the clock of the sensor has a step').length - 1,
+          other: row(other, 'Movement'),
+          many:
+            M.gapWords(M.nightOf(made())) +
+            ' | ' +
+            M.gapWords({
+              holes: [
+                { a: 0, b: 240 },
+                { a: 300, b: 600 }
+              ]
+            }),
+          said: ['clock-seam', 'blanking-run', 'counter-lost-time', 'duration-unknown', 'axis-stuck'].map(M.why).join(' | ')
+        };
+      }
+      var FEW = '2 epochs have too few samples, so shorter gaps are possible.',
+        NOFILE = 'The seam file is absent, so the app cannot check the arrival times. Measured',
+        STEP = 'The clock of the sensor has a step in this recording. ',
+        H = hidden(js);
+      T.eq(
+        '23 · an arm recording with a gap of 40 s names the limit of 1 min and the epochs with too few samples',
+        H.arm,
+        'Recording quality The recording has no gap of 1 min or more. ' + FEW + ' ' + NOFILE
+      );
+      T.eq('24 · with two sensors, the gap of 40 s is a gap and not one good sensor', H.both, '610-650 null only one of the two sensors gives a good signal');
+      T.eq('24 · and the summary names it', H.bothRow, 'Recording quality The recording has one gap of at least 40 seconds. ' + FEW + ' ' + NOFILE);
+      T.eq(
+        '24 · an arm that lies off the body has samples, so that stretch is no gap and has no good signal',
+        H.off,
+        ' No good signal only one of the two sensors gives a good signal, or no sensor gives a good signal'
+      );
+      T.eq('24 · CONTROL · a chest with all its samples is one good sensor', H.one, ' One sensor only one of the two sensors gives a good signal');
+      T.eq('25 · after a clock step the summary gives no share of movement', H.stepRow, 'Movement No share of movement: the clock of the sensor has a step. No value');
+      T.eq('25 · the first row names the step beside the absent seam file', H.stepFirst, 'Recording quality The recording has no gap of 1 min or more. ' + FEW + ' ' + STEP + NOFILE);
+      T.eq('25 · the tile of the immobile time has the same words', H.stepTile, 1);
+      T.eq('25 · another reason has its own words', H.other, 'Movement No share of movement: no epoch holds a recorded sample. No value');
+      T.eq('26 · a gap is at least as long as its empty steps', H.many, 'one gap of at least 4 min | 2 gaps, at least 9 min in all');
+      T.eq(
+        '27 · the five codes have words',
+        H.said,
+        'the clock of the sensor has a step | the runs file marks no signal here | the counter of the sensor lost time | the length of the recording is unknown | an axis of the sensor does not change'
+      );
+      [
+        ['a refused arm epoch reads as one good sensor', 'return s + t < 2 ? 0 : 3;', 'return s || t ? 1 : 0;', 'both'],
+        ['an epoch of a sensor off the body reads as a gap', 'return s + t < 2 ? 0 : 3;', 'return 0;', 'off'],
+        ['the count of short epochs is dropped', 'n.both && few &&', 'false &&', 'arm'],
+        ['the refused share prints', 'noShare = n.act.hasData', 'noShare = false && n.act.hasData', 'stepRow'],
+        ['the clock step leaves the first row', 'clockStep(n) &&', 'false &&', 'stepFirst']
+      ].forEach(function (p) {
+        T.ok('28 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && hidden(js.replace(p[1], p[2]))[p[3]] !== H[p[3]], js.split(p[1]).length - 1 + ' places');
+      });
+      /* Seven parts that had no leg (board #31082). The night starts at 22:45, so its first hour is short. */
+      function parts(src) {
+        var M = load(src),
+          busy = made(),
+          high = made(),
+          quality = (q) => M.pages.qualityPage(M.nightOf(made({ positionStream: 'chestAcc', sqi: q }))).qualityTiles;
+        busy.activity.immobileFrac = 0.99;
+        busy.activity.epochs.forEach(function (e) {
+          if (e.count != null) e.count = 1;
+        });
+        high.effort.floorG = 0.05;
+        var body = M.pages.bodyPage(M.nightOf(busy)),
+          marked = quality({ conf: 0.4, flags: ['<img src=x>'] });
+        return {
+          hours: M.hours(M.nightOf(busy))
+            .map((h) => h.a + '-' + h.b)
+            .join(),
+          bars: (body.bodyCards.match(/From \d\d:\d\d: [\d.]+/g) || []).join(', '),
+          still: (/[\d,]+ of [\d,]+ epochs/.exec(body.bodyTiles) || ['no count'])[0],
+          bins: M.bins([0, 9.9, 10, 25, 400], 10, 0, 3).join(),
+          good: / acceleration<br>clean/.test(quality({ conf: 0.9, flags: [], reason: 'clock-seam' })),
+          none: / acceleration<br>the clock of the sensor has a step/.test(quality({ conf: null, flags: [], reason: 'clock-seam' })),
+          markup: /<img/.test(marked) + ' ' + /&#60;img src=x&#62;/.test(marked),
+          top: String(M.floorAt(M.nightOf(high)))
+        };
+      }
+      var P = parts(js);
+      T.eq('29 · the first hour of a night that starts at 22:45 ends at 23:00', P.hours, '0-900,900-3600');
+      T.eq('29 · each hour bar adds its own epochs only', P.bars, 'From 22:45: 30.0, From 23:00: 82.0');
+      T.eq('29 · the still count leaves out the one epoch with movement', P.still, '111 of 112 epochs');
+      T.eq('29 · a value on the edge of a bin stands in the upper bin, and the last bin holds all above it', P.bins, '2,1,2');
+      T.eq('29 · a good quality value stands beside its faults, and an absent one beside its reason', P.good + ' ' + P.none, 'true true');
+      T.eq('29 · a fault text from a file is escaped', P.markup, 'false true');
+      T.eq('29 · a floor above the top of the lane draws no line', P.top, 'null');
+      [
+        ['the first hour takes no account of the start minute', 'a === 0 ? 3600 - lead : a + 3600', 'a + 3600', 'hours'],
+        ['an hour bar has no end', 'x.a >= h.a && x.a < h.b', 'x.a >= h.a', 'bars'],
+        ['the still count holds the moving epochs', 'filter((x) => !x.e.moving).length', 'filter((x) => x.e.moving).length', 'still'],
+        ['a histogram puts each value one bin too high', 'Math.floor((v - lo) / width + 1e-9)', 'Math.floor((v - lo) / width + 1)', 'bins'],
+        ['the quality tile turns its reason around', 'q.conf == null ? why(q.reason', 'q.conf != null ? why(q.reason', 'good'],
+        ['the fault list prints with no escape', "q.flags.map(esc).join(', ')", "q.flags.join(', ')", 'markup'],
+        ['the floor line has no check against the top of the lane', ' && n.eff.floorG <= EFF_TOP', '', 'top']
+      ].forEach(function (p) {
+        T.ok('30 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && parts(js.replace(p[1], p[2]))[p[3]] !== P[p[3]], js.split(p[1]).length - 1 + ' places');
+      });
+      var order = ['dex-parts-render.js', 'dex-timeline-render.js', 'motiondex-night-render.js', 'dex-ui-render.js', 'motiondex-app.js'].map((f) => html.indexOf('src="' + f + '"'));
+      T.ok('12 · the shared parts load before the night script, and the shell and the app after it', order[0] > 0 && order.every((v, k) => !k || v > order[k - 1]), order.join(' '));
+      [
+        ['the gaps of a lane are dropped', "return out.concat(gaps(list, total, list.gone || (() => 'no-samples')))", 'return out.concat([])', 'eff'],
+        ['the reason of a record is dropped', "x.e.reason || 'no-samples'", "'no-samples'", 'reason'],
+        ['a changed top of the lane moves the floor', 'EFF_TOP = 0.04', 'EFF_TOP = 0.05', 'floor'],
+        ['a recorded epoch with no known position reads as a gap', "(!e.reason || e.reason === 'mount-unknown')", '!e.reason', 'gray'],
+        ['the floor line stays on an empty lane', ' && n.effort.some((x) => fin(x.e.amp))', '', 'floor'],
+        ['a stored absence takes another word', "'not-stored' : block.reason", "'no-time' : block.reason", 'stored']
+      ].forEach(function (p) {
+        var src = js.split(p[1]).join(p[2]);
+        T.ok('13 · PLANT · ' + p[0] + ' is found', src !== js && legs(load(src))[p[3]] !== R[p[3]], src === js ? 'no such text' : '');
+      });
+    });
+
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
        display only, so these legs run its pure parts on a made-up night and read its text for the rest. */
     group('ECGDex Whole Night — the time cursor, the hatched stretches and the lane links', 'ecgdex · night · timeline · hatch', function (T) {
@@ -221367,6 +222153,16 @@
       /* 4 · The captions name the colour that the marks have. */
       T.eq('4 · the three captions of the surge marks say purple', (app.match(/[Pp]urple ticks/g) || []).length, 3);
       T.ok('4 · …none says red, and the marks take the one surge colour', !/[Rr]ed ticks/.test(app) && /var\(--surge/.test((env.sources || {})['dex-parts-render.js'] || ''));
+
+      var rows = ((env.srcHtml || {})['ECGDex.src.html'] || '').match(/\.gang-ev\.surge[^}]*\}/g) || [];
+      T.ok(
+        '4 · the event rows take the surge colour, and none has the colour of a warning',
+        rows.length === 3 &&
+          rows.every(function (x) {
+            return /var\(--surge\)/.test(x) && !/amber|255,184,77/.test(x);
+          }),
+        rows.join(' ')
+      );
 
       /* 4b · The gap sentence, the source of the breathing rate and the REM row are the text of the app. */
       var GAP = (s, r) => load(s).ECGSleep.gapText(r);
@@ -236873,7 +237669,7 @@
        while the glucose terms describe the full record. A3: a fall printed `+-10`. Four more points
        printed mg/dL numbers in mmol/L mode, or gave an absent value the worst colour or a 0. */
     group('GlucoDex fusion — the fallback slope is the slope of the window SD, and the words match the values', 'glucodex-app · glucodex-render · fusion · ∅', function (T) {
-      var src = (env.sources || {})['glucodex-app.js'] || '';
+      var src = ((env.sources || {})['glucodex-app.js'] || '') + '\n' + ((env.sources || {})['glucodex-fusion.js'] || '');
       var GU = env.GLUUI;
       if (!src.trim()) T.skip('glucodex-app.js source', 'sources not provided in this runner');
       else {
@@ -237118,7 +237914,7 @@
       }
 
       /* The page text. Node lane only: `glucodexAppSource` is a run-tests.mjs seam. */
-      var app = env.glucodexAppSource;
+      var app = env.glucodexAppSource && env.glucodexAppSource + '\n' + (env.sources['glucodex-fusion.js'] || '');
       if (typeof app === 'string' && app.length > 1000) {
         T.ok('CONTROL · the app source still computes the fusion', app.indexOf('glucose_autonomic_correlation') > 0);
         T.ok(

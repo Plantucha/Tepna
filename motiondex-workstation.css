@@ -1,0 +1,157 @@
+/*
+ * motiondex-workstation.css — the parts of the look that only MotionDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="home"] [data-view]:not([data-view~="home"]):not(#_),
+  body[data-dx="body"] [data-view]:not([data-view~="body"]):not(#_),
+  body[data-dx="resp"] [data-view]:not([data-view~="resp"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_) { display: none !important; }
+}
+
+/* ── Colors of the positions: one set for the lane, the bars and the rows ── */
+main { --p-upright: var(--amber); --p-supine: var(--blue); --p-side: var(--teal); --p-prone: var(--purple); --p-unknown: var(--text3); }
+.p-upright { background: var(--p-upright); }
+.p-supine { background: var(--p-supine); }
+.p-side { background: var(--p-side); }
+.p-prone { background: var(--p-prone); }
+.p-unknown { background: var(--p-unknown); }
+.p-none { background: repeating-linear-gradient(45deg, var(--border2) 0 2px, transparent 2px 5px); }
+
+/* ── The lane of the positions: four rows. The shared lane of words gives each stretch its word as the title. ── */
+[data-lane="pos"] .tl-word { top: 2%; height: 20%; padding: 0; border: 0; border-radius: 1px; background: var(--p-unknown); font-size: 0; }
+[data-lane="pos"] .tl-word[title="Upright"] { top: 2%; background: var(--p-upright); }
+[data-lane="pos"] .tl-word[title="Supine"] { top: 27%; background: var(--p-supine); }
+[data-lane="pos"] .tl-word[title="Side"] { top: 52%; background: var(--p-side); }
+[data-lane="pos"] .tl-word[title="Prone"] { top: 77%; background: var(--p-prone); }
+[data-lane="pos"] .tl-word[title="Unknown"] { top: 40%; }
+[data-lane="pos"] .tl-y::before { content: "Upright\A Supine\A Side\A Prone"; position: absolute; inset: 4px 8px 4px auto; white-space: pre; text-align: right; line-height: 16.500px; }
+[data-lane="pos"] .tl-y { position: relative; }
+
+/* ── Effort present: a filled box for yes, a thin line for no ── */
+[data-lane="pres"] .tl-word { top: 60%; height: 8%; padding: 0; border: 0; border-radius: 1px; background: var(--text3); font-size: 0; }
+[data-lane="pres"] .tl-word[title="Yes"] { top: 20%; height: 48%; background: var(--teal); opacity: .6; }
+
+/* ── The floor of the effort. The script gives its height from the result, and no height when the lane is empty ── */
+.mx-floor [data-lane="eff"] .tl-plot::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--mx-floor); z-index: 1; border-top: 1px dashed var(--amber); pointer-events: none; }
+.mx-dash { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--amber); vertical-align: 3px; }
+
+/* A note of a lane stays on one line. */
+.mx-tl .tl-name small { white-space: nowrap; }
+@media (min-width: 721px) { .mx-tl .tl-name > span:first-child > small { display: block; margin-left: 0; } }
+
+/* ── Blocks ── */
+.mx-tl:empty, .mx-sum:empty, #mxNotices:empty, #mxStatusHere:empty { display: none; }
+.mx-tl { margin: 12px 0; }
+/* The Files page has the same line in its own card. */
+@media screen { body[data-dx="files"] #mxStatusHere { display: none; } }
+.mx-cards { display: grid; gap: 12px; margin-top: 12px; }
+.mx-cards:empty { display: none; }
+.mx-cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.mx-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mx-cards > .card, .mx-sum > .card { margin: 0; min-width: 0; }
+.mx-sum { margin-top: 12px; }
+#mxStatusHere { margin: 0 0 12px; }
+#mxNotices { margin-bottom: 12px; color: var(--text2); }
+.mx-side { margin-top: 4px; color: var(--text3); font-size: 12px; }
+.mx-limits { margin: 0; padding-left: 18px; color: var(--text2); font-size: 13px; line-height: 1.7; }
+.mx-more { max-width: none; margin-top: 14px; }
+.mx-block { margin-top: 14px; }
+.mx-block:has(> .card[style*="none"]) { display: none; }
+.mx-none { margin: 18px 0; color: var(--text2); font-size: 14px; }
+.mx-none small { color: var(--text3); font-size: 12px; }
+
+/* ── Rows of a card ── */
+.mx-li { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.mx-li > span { flex: 1; min-width: 0; }
+.mx-li b { color: var(--text); white-space: nowrap; }
+.mx-li small { color: var(--text3); font-size: 12px; font-weight: 400; }
+.mx-li span small { display: block; line-height: 1.35; }
+.mx-card .mx-dot, .mx-fn .mx-dot { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.mx-fn .mx-dot { margin: 0 5px 0 8px; vertical-align: -1px; }
+.mx-fn .mx-dot:first-child { margin-left: 0; }
+.mx-share { display: flex; height: 18px; margin: 4px 0 10px; border-radius: 4px; overflow: hidden; }
+.mx-bar1 { height: 6px; margin: -2px 0 8px; border-radius: 3px; background: var(--surface2); overflow: hidden; }
+.mx-bar1 i { display: block; height: 100%; background: var(--teal); }
+
+/* ── The frame of a small chart: values left, times or steps below ── */
+.mx-fr { display: grid; grid-template-columns: 44px minmax(0, 1fr); margin: 14px 14px 0 0; }
+.mx-fy { position: relative; }
+.mx-fy span { position: absolute; right: 8px; transform: translateY(50%); color: var(--text3); font-size: 11px; white-space: nowrap; }
+.mx-fp { position: relative; height: 150px; border-bottom: 1px solid var(--border2); }
+.mx-fp > i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); }
+.mx-fp > b { position: absolute; bottom: 0; box-sizing: border-box; border: 0 solid transparent; border-width: 0 1px; background: var(--teal); background-clip: padding-box; }
+.mx-fp > b.c-blue { background-color: var(--blue); }
+.mx-fp > b.mx-stack { display: flex; flex-direction: column-reverse; background: none; }
+.mx-stack i { display: block; flex: none; }
+.mx-fp svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mx-fp svg path { fill: none; stroke: var(--teal); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.mx-fs { grid-column: 2; position: relative; height: 8px; margin-top: 2px; }
+.mx-fs:empty { display: none; }
+.mx-fs i { position: absolute; top: 1px; height: 5px; min-width: 3px; background: var(--text2); }
+.mx-hole { display: inline-block; width: 12px; height: 5px; margin-right: 6px; background: var(--text2); vertical-align: 2px; }
+.mx-fx { grid-column: 2; position: relative; height: 18px; }
+.mx-fx span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--text3); font-size: 11px; white-space: nowrap; }
+.mx-fn { margin: 8px 0 0; color: var(--text3); font-size: 12px; line-height: 1.5; }
+.mx-fn + .mx-fn { margin-top: 2px; }
+/* A whole night has 700 bars and more. All of them stay inside the card. */
+.mx-block .mx-spark { gap: 0; }
+.mx-block .mx-sp { min-width: 0; }
+
+/* ── Tables ── */
+.mx-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mx-t.mx-t th, .mx-t.mx-t td { padding: 8px 12px 8px 0; border-top: 1px solid var(--border); border-bottom: 0; color: var(--text2); font-size: 13px; font-weight: 400; text-align: left; vertical-align: top; }
+.mx-t.mx-t thead th { border-top: 0; color: var(--text3); font-size: 12px; font-weight: 500; }
+.mx-t.mx-t tbody th { color: var(--text); font-weight: 500; }
+.mx-t.mx-t th, .mx-t.mx-t thead { background: transparent; }
+@media screen { .mx-t.mx-t td { font-size: 13px !important; } } /* the shared sheet sets each cell to 11 px */
+.mx-t.mx-t b { color: var(--text); }
+/* A phone hides the head of the table, so each cell then shows its own head. */
+.mx-h { display: none; }
+.mx-w { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.mx-w.t { color: var(--teal); }
+.mx-w.b { color: var(--blue); }
+.mx-w.a { color: var(--amber); }
+
+/* ── The older cards: tiles that stand beside each other ── */
+#mxKpiGrid, main .sq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+#mxKpiGrid > .kpi, main .sq-grid > .kpi { margin: 0; }
+
+@media (max-width: 1240px) { .mx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .mx-cards.two, .mx-cards.three { grid-template-columns: minmax(0, 1fr); }
+  .mx-fx .odd { visibility: hidden; }
+  .mx-t.mx-t thead { display: none; }
+  .mx-h { display: block; color: var(--text3); font-size: 12px; }
+  .mx-t.mx-t tr { display: block; padding: 8px 0; border-top: 1px solid var(--border); }
+  .mx-t.mx-t th, .mx-t.mx-t td { display: block; padding: 2px 0; border: 0; }
+  .tl-rule .tl-plot > span:nth-of-type(even) { visibility: hidden; }
+}
+/* The words of the four positions have no room beside the name on a phone. The key names the colors there. */
+.tl-foot .mx-dot { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+.mx-pk { display: none; }
+.mx-pk .mx-dot { margin: 0 4px 0 6px; }
+@media (max-width: 720px) {
+  [data-lane="pos"] .tl-y::before { content: none; }
+  .mx-pk { display: inline; }
+}
+@media print {
+  main * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .mx-card, .mx-tl, .mx-block :is(.kpi, .q-stat, .sq-grid > *), .ov-tile, .ov-tiles, .tl-counts, .mx-t.mx-t tr { break-inside: avoid; }
+  .card-h, .dx-print-title, .mx-block > .section-title { break-after: avoid; }
+  .mx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.has-data [data-view="files"], .tl-head button, .tl-head details, #mxStatusHere, main details.how > summary { display: none !important; }
+  .mx-t.mx-t th { color: var(--text); }
+  /* The old position bar keeps its screen colors in the page style, so paper takes the set above. */
+  .mx-seg-supine.mx-seg-supine { background: var(--p-supine); }
+  .mx-seg-side.mx-seg-side { background: var(--p-side); }
+  .mx-seg-prone.mx-seg-prone { background: var(--p-prone); }
+  .mx-seg-upright.mx-seg-upright { background: var(--p-upright); }
+  .mx-seg-unknown.mx-seg-unknown { background: var(--p-unknown); }
+}

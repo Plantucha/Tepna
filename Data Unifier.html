@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3b1b198a0dbd" data-compute-hash="5738cb3166e7"><head>
+<html lang="en" data-manifest-hash="3bad98dbda4c" data-compute-hash="837dcdc396c5"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7K8BHVbXNrXZyJBTE9ArNh9xjfI/+Lia76yMJ1/UfK8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WJjZLK01B1dV3QJWK7kcmc/qb8uOsmZaF2lFu2/hQx8=' 'sha256-Z/q1El23BMVkv9U/xfajLkxUi944Sr+lgWl35sMaqFA=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-eMA4O0ya0zCC7Royuzu4PWT52ZFGtiVaU7aP/surw2E=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-toIN+2rk+7U5LZVAD88NFyV7jqvB8/oTtcEID957XEU=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x2BHPpVxG6J4FyQtYgom4ZnU6XMvquRgXjLl+qUkFVE=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7K8BHVbXNrXZyJBTE9ArNh9xjfI/+Lia76yMJ1/UfK8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9eRIKW2Y85+VoNq9d3yHuyUrxK/E0t8WyECN+FVX/4I=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-KeDW7n6jqOgi85Nw4erN9E0GD8AxothuckMcCku9rWY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UWPNWkodICpOegZvP+L/q09Ut7mlHat3mlVANDHzThg=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WJjZLK01B1dV3QJWK7kcmc/qb8uOsmZaF2lFu2/hQx8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-eMA4O0ya0zCC7Royuzu4PWT52ZFGtiVaU7aP/surw2E=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x2BHPpVxG6J4FyQtYgom4ZnU6XMvquRgXjLl+qUkFVE=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="inline:style:0">
@@ -8221,8 +8221,8 @@ function _oxyOdiShownBand(odi) {
   // ═══════════════════════════════════════════
   // The O2Ring stores its recording as a compact binary: a 10-byte header
   // (01 03 00 00 00 00 00 00 04 00) followed by one 3-byte record PER SECOND —
-  // [SpO2, PulseRate, Motion]. An 'ff ff xx' record marks the end-of-data / gap
-  // trailer. This holds the SAME 1Hz data the device's CSV export contains (no
+  // [SpO2, PulseRate, Motion]. An 'ff ff xx' record holds no reading; `_o2RingDataEnd`
+  // says whether it is a gap or the end of the data. This holds the SAME 1Hz data the device's CSV export contains (no
   // extra optical/PPG waveform). We decode it to the standard O2Ring CSV text and
   // hand it to parseCSV() so every downstream metric is computed identically.
   function isO2RingBin(bytes) {
@@ -8536,17 +8536,40 @@ function _oxyOdiShownBand(odi) {
       }
     }
   }
-  function decodeO2RingBinToCSV(bytes, fname, file) {
+  /* WHERE THE SAMPLES OF A STORED RING FILE END (twin of capture-host/parse_dat.py:_end_of_data).
+     A finished file ends with a 48-byte trailer, which is not samples. With the trailer present the data
+     has a known last byte, so an FF FF record with an SpO₂ reading behind it is one second with no reading,
+     and the end is the first FF FF record with no reading behind it. WITHOUT a trailer nothing separates a
+     later reading from a damaged trailer: the first FF FF record ends the data, and `unread` counts the
+     records behind it that look like readings. */
+  function _o2RingDataEnd(bytes) {
+    var t = bytes.length - 48;
+    var finished = bytes[t + 4] === 0x48 && bytes[t + 5] === 0x12 && bytes[t + 6] === 0x5a && bytes[t + 7] === 0xda;
+    var limit = finished ? t : bytes.length;
+    var stop = null;
+    var unread = 0;
+    for (var off = 10; off + 3 <= limit; off += 3) {
+      var s = bytes[off];
+      if (s >= 50 && s <= 100) {
+        if (finished) stop = null;
+        else if (stop !== null) unread++;
+      } else if (stop === null && s === 0xff && bytes[off + 1] === 0xff) stop = off;
+    }
+    return { end: stop === null ? limit : stop, unread: unread };
+  }
+  /* `report` is optional: the decoder writes `unread` on it, because the CSV text has no place for it. */
+  function decodeO2RingBinToCSV(bytes, fname, file, report) {
     var _binStart = _o2BinAnchor(fname, file); // { tMs, source }, or null when the date is unknown
     var tMs = _binStart ? _binStart.tMs : null; // floating wall-clock ms
     var dated = tMs != null;
     var relS = 0; // relative seconds from record 0, used when the absolute date is unknown
     var out = ['Time,Oxygen Level,Pulse Rate,Motion'];
-    for (var off = 10; off + 3 <= bytes.length; off += 3) {
+    var data = _o2RingDataEnd(bytes);
+    if (report) report.unread = data.unread;
+    for (var off = 10; off + 3 <= data.end; off += 3) {
       var s = bytes[off],
         h = bytes[off + 1],
         mo = bytes[off + 2];
-      if (s === 0xff && h === 0xff) break; // end-of-data / trailer
       var stamp;
       if (dated) {
         // ISO timestamp built from floating ms via UTC getters → parseTimestamp step 3
@@ -8565,7 +8588,8 @@ function _oxyOdiShownBand(odi) {
         stamp = _o2p2(Math.floor(relS / 3600) % 24) + ':' + _o2p2(Math.floor(relS / 60) % 60) + ':' + _o2p2(relS % 60);
         relS += 1;
       }
-      out.push(stamp + ',' + s + ',' + h + ',' + mo * 2);
+      // ∅ a second with no reading keeps its time and has blank cells; its third byte is not a motion
+      out.push(stamp + (s === 0xff && h === 0xff ? ',,,' : ',' + s + ',' + h + ',' + mo * 2));
     }
     return out.join('\n');
   }
@@ -8806,7 +8830,12 @@ function _oxyOdiShownBand(odi) {
               resolve(null);
               return;
             }
-            var _binCsv = decodeO2RingBinToCSV(_bytes, file.name, file);
+            var _binReport = { unread: 0 };
+            var _binCsv = decodeO2RingBinToCSV(_bytes, file.name, file, _binReport);
+            if (_binReport.unread > 0) {
+              if (!window._csvParseErrors) window._csvParseErrors = [];
+              window._csvParseErrors.push(escHTML(file.name) + ': the file has no trailer, and ' + _binReport.unread + ' record(s) after its end mark look like readings. OxyDex did not read them.');
+            }
             var _binRows = parseCSV(_binCsv, { fname: file.name, file: file });
             if (!_binRows || _binRows.length < 60) {
               if (!window._csvParseErrors) window._csvParseErrors = [];
@@ -52002,10 +52031,10 @@ __exports.PpgDex = window.PpgDex;
     const bp = bandpass(int16, fs),
       peaks = detectPeaks(int16, bp, fs),
       wave = mainWaveDirection(int16, peaks, fs);
-    if (!wave.turnedOver) return { bp, peaks, wave };
+    if (!wave.turnedOver) return { bp, peaks, wave, samples: int16 };
     const copy = oppositeSamples(int16),
       bpCopy = bandpass(copy, fs);
-    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave };
+    return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave, samples: copy };
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -52023,8 +52052,9 @@ __exports.PpgDex = window.PpgDex;
           EC_RP_MATCH_R there and the lag exceeds EC_RP_LAG_MS — this repairs the jump between the two
           side lobes of an inverted lead without choosing a polarity, which the shape cannot give: the
           band-pass is linear, so an inverted lead of shape X IS an upright lead of shape −X;
-       3. else, a beat whose negative lobe in ±100 ms of its detection is more than EC_RP_OPP_MARGIN
-          times its positive lobe takes the negative extremum.
+       3. else, a beat takes the negative extremum in ±100 ms of its detection when the samples before the
+          band-pass reach further down than up there (`_rpPointsDown`). A call without the samples asks
+          instead if the negative lobe of `bp` is more than EC_RP_OPP_MARGIN times the positive one.
      Limits fixed by Tern #23093 before the count; on made-up ECG no noise level placed more beats
      >15 ms off than the first pass alone. Known limit: an upright bigeminy at no noise — the median
      beat is a mix that both shapes match — keeps the first-pass places. */
@@ -52084,7 +52114,20 @@ __exports.PpgDex = window.PpgDex;
     }
     return x / Math.sqrt(y * z || 1);
   }
-  function refinePeaks(bp, peaks, fs) {
+  /* The band-pass can make a deep and wide second wave larger than the main wave of a PVC, so the lobes of `bp` name
+     the wrong wave, up to 110 ms late: the second wave of an upright PVC (Tern #31158) and the side wave of an
+     inverted one (Tern #31212). The samples before the filter still show which wave is larger. The
+     median comes from twice the window: a wide PVC fills ±100 ms, and the median of that part lies on the wave. */
+  function _rpPointsDown(samples, c, h) {
+    const part = (w) => Float64Array.from(samples.slice(Math.max(0, c - w), Math.min(samples.length, c + w + 1))).sort(),
+      near = part(h),
+      m = median(part(2 * h));
+    return m - near[0] > near[near.length - 1] - m;
+  }
+  /** @param {ArrayLike<number>} bp @param {ArrayLike<number>} peaks @param {number} fs
+      @param {Int16Array|Float32Array|Float64Array} [samples] the samples that gave `bp`, with the same sign (`detectOriented().samples`);
+        without them rule 3 reads the filtered signal alone */
+  function refinePeaks(bp, peaks, fs, samples) {
     const n = peaks.length;
     const times = new Float64Array(n);
     const refIdx = new Float64Array(n);
@@ -52127,7 +52170,7 @@ __exports.PpgDex = window.PpgDex;
         const c = peaks[k],
           neg = _rpExt(bp, c - h, c + h, -1),
           pos = _rpExt(bp, c - h, c + h, 1);
-        if (neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
+        if (samples ? _rpPointsDown(samples, c, h) : neg[1] > EC_RP_OPP_MARGIN * pos[1]) refIdx[k] = _rpVertex(bp, neg[0]);
       }
     }
     for (let k = 0; k < n; k++) times[k] = refIdx[k] / fs;
@@ -55936,12 +55979,12 @@ __exports.PpgDex = window.PpgDex;
     /* The record's second at which `int16[0]` stands. An uncut record opens at its own second 0. */
     const _axisBaseSec = rec.indexBaseSec > 0 ? rec.indexBaseSec : 0;
     prog(8, 'Band-passing 5–15 Hz…');
-    const { bp, peaks, wave: mainWave } = detectOriented(int16, fs);
+    const { bp, peaks, wave: mainWave, samples: oriented } = detectOriented(int16, fs);
     prog(20, 'Pan-Tompkins R-peak detection…');
     if (peaks.length < 12) throw new Error('Too few R-peaks detected — signal may be flat or not ECG.');
     const peaksB = detectPeaksB(bp, fs);
     prog(34, 'Sub-sample peak refinement…');
-    const { times, refIdx } = refinePeaks(bp, peaks, fs);
+    const { times, refIdx } = refinePeaks(bp, peaks, fs, oriented);
     /* ── THE BEAT CLOCK RIDES THE DEVICE COUNTER WHERE THERE IS ONE ─────────────────────────────────
        `refinePeaks` returns `idx / fs`: one mean rate spent as a position. The file's own ns counter
        records where each sample actually sat, and `parseECG` now exposes it as `devMsAt` (see the
@@ -56930,7 +56973,8 @@ __exports.PpgDex = window.PpgDex;
            whole dead time early. The module tests them through `ECGDSP.intersectsRun`. */
         morph = global.ECGMorph.analyze(int16, bp, fs, refIdx, rr, _sqiMorph, nnRes.spansGap, {
           blankSpans: rec.blankingSpans,
-          sqiType: _sqiTypeMorph
+          sqiType: _sqiTypeMorph,
+          times
         });
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
@@ -59921,7 +59965,7 @@ __exports.PpgDex = window.PpgDex;
                   // only on a refusal, so an export with a figure keeps its shape
                   ...(r.morph.twa.reason ? { reason: r.morph.twa.reason } : {}),
                   method: r.morph.twa.method,
-                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes of signal. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
+                  note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
             afScreen: {
