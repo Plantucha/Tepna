@@ -15,7 +15,7 @@
  *   node tools/regen-goldens.mjs --node GlucoDex --check   # report only, write nothing (CI-safe)
  *   node tools/regen-goldens.mjs --all --check             # every node, ONE combined summary
  * ═══════════════════════════════════════════════════════════════════════════════════════════ */
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 const NODES = {
@@ -32,6 +32,9 @@ const NODES = {
   // carries a code-gated fixture with a live equiv leg, so it needs a sanctioned regen path like any node.
   Integrator: './regen-integrator-goldens.mjs'
 };
+
+/* A run with no `--check` WRITES, so a flag that nobody reads must stop here, before a recipe loads. */
+if (isCliEntry(import.meta.url)) refuseUnknownArgvOrExit(process.argv.slice(2), { valued: ['--node'], boolean: ['--all', '--check', '--list-owned', '--selftest'] }, { tool: 'regen-goldens' });
 
 const i = process.argv.indexOf('--node');
 const name = i !== -1 ? process.argv[i + 1] : null;

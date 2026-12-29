@@ -44,7 +44,8 @@
  *   node tools/pat-movement-level.mjs --selftest
  *   node tools/pat-movement-level.mjs --verdict-sample
  */
-import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
@@ -414,7 +415,7 @@ export function movementUnits(base, night) {
           /* The unit of the beats that stands on the same two lines, by its counter difference. */
           const counterMs = p.at(lo / 1000) - e.at(lo / 1000),
             same = beats.filter((u) => u.counterMs === counterMs);
-          const rr = same.flatMap((u) => u.bins.map((b) => b[1]));
+          const rr = same.flatMap((u) => u.bins.map((b) => b[2]));
           units.push({
             night,
             overlapH: (hi - lo) / 3600e3,
@@ -475,6 +476,70 @@ export function verdictSample() {
   return judgeLevel(plantNights(3), { evidence: [TOOL + '#verdictSample'], at: '2026-12-19T00:00:00Z' });
 }
 
+/* ── ONE NIGHT ON DISK ───────────────────────────────────────────────────────────────────────────
+   A made-up 45 min capture with a planted pulse delay and a planted beat interval. `movementUnits`
+   reads files, so only a night on disk shows what it puts in a unit. */
+export function plantNight(base, { night = '2026-01-01', delayMs = 300, rrMs = 860, secs = 2700 } = {}) {
+  let a = 7;
+  const rnd = () => ((a = (a * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 2 - 1;
+  const dir = join(base, night),
+    t0 = Date.parse(`${night}T22:00:00Z`),
+    stamp = `${night.replaceAll('-', '')}_220000`;
+  mkdirSync(dir, { recursive: true });
+  const beats = [];
+  for (let t = 0.5; t < secs; t += (rrMs / 1000) * (1 + 0.08 * Math.sin(beats.length / 7) + 0.05 * rnd())) beats.push(t);
+  const moves = [];
+  for (let t = 60; t < secs; t += 90 + 30 * rnd()) moves.push(t);
+  const iso = (t) => new Date(t0 + t * 1000).toISOString().slice(0, 23),
+    ns = (t, offMs) => String(BigInt(t0 - 946684800000 - offMs) * 1000000n + BigInt(Math.round(t * 1e9))),
+    bump = (d, m, w, h) => h * Math.exp(-((d - m) ** 2) / (2 * w * w));
+  const beatSum = (f) => {
+    let i = 0;
+    return (t) => {
+      while (i + 1 < beats.length && beats[i + 1] <= t) i++;
+      let v = 0;
+      for (let k = Math.max(0, i - 1); k <= Math.min(beats.length - 1, i + 1); k++) v += f(t - beats[k]);
+      return v;
+    };
+  };
+  const write = (name, head, hz, row) => {
+    const out = [head];
+    for (let i = 0; i < secs * hz; i++) out.push(row(i / hz, i));
+    writeFileSync(join(dir, name), out.join('\n') + '\n');
+  };
+  const ecg = beatSum((d) => bump(d, -0.16, 0.03, 120) + bump(d, -0.025, 0.01, -140) + bump(d, 0, 0.01, 1150) + bump(d, 0.025, 0.011, -230) + bump(d, 0.27, 0.05, 280)),
+    pulse = beatSum((d) => {
+      const x = (d - delayMs / 1000) / 0.12;
+      return x < 0 ? 0 : 2200 * x * Math.exp(1 - x);
+    }),
+    move = (t) => moves.reduce((v, m) => (Math.abs(t - m) < 6 ? v + bump(t, m, 1, 300) * Math.sin(t * 9) : v), 0);
+  /* Each device counter has its own offset against the host clock, in ms. */
+  for (const [file, radio, meas, offMs, gain] of [
+    [`Polar_H10_MADEUP01_${stamp}`, `${stamp}_H10`, 0, 100, 1],
+    [`Polar_Verity_Sense_MADEUP02_${stamp}`, `${stamp}_VERITY`, 1, -900, 1.4]
+  ]) {
+    write(`${file}_ACC.txt`, 'Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]', 52, (t) => {
+      const v = gain * move(t);
+      return `${iso(t)};${ns(t, offMs)};${Math.round(v + 5 * rnd())};${Math.round(0.6 * v + 5 * rnd())};${Math.round(980 + 5 * rnd())}`;
+    });
+    write(`${radio}_RADIOCLOCK.csv`, 'Phone timestamp;device;meas;last_sensor_ns;conn_handle;event_counter;anchor_us;vs_rx_ns;acl_rx_ns;anchor_epoch', 2, (t, i) => {
+      const rx = BigInt(t0) * 1000000n + BigInt(Math.round(t * 1e9 + 1e6 * (3 + 12 * Math.abs(rnd()))));
+      return `${iso(t)};DEV${meas};${meas};${ns(t, offMs)};${64 + meas};${i};${Math.round(t * 1e6)};${rx};${rx};1`;
+    });
+  }
+  write(
+    `Polar_H10_MADEUP01_${stamp}_ECG.txt`,
+    'Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]',
+    130,
+    (t) => `${iso(t)};${ns(t, 100)};${(t * 1000).toFixed(6)};${Math.round(ecg(t) + 8 * rnd())}`
+  );
+  write(`Polar_Verity_Sense_MADEUP02_${stamp}_PPG.txt`, 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient', 55, (t) => {
+    const b = pulse(t) + 15 * rnd() - 499500;
+    return `${iso(t)};${ns(t, -900)};${Math.round(b)};${Math.round(b - 9340)};${Math.round(b - 17140)};-650690`;
+  });
+  return { rrMs: median(beats.slice(1).map((t, i) => (t - beats[i]) * 1000)), delayMs };
+}
+
 export function selftest() {
   let n = 0;
   const ok = (c, name) => {
@@ -533,6 +598,18 @@ export function selftest() {
   const copy = (over) => good.map((x) => ({ ...x, bands: { ...x.bands, [MAIN]: { ...x.bands[MAIN], ...over(x.bands[MAIN]) } } }));
   ok(judge(copy((b) => ({ control: b.lead }))).result.legs.controlFails === false, 'a control as high as the run fails its leg');
   ok(judge(copy((b) => ({ swap: { n: b.swap.n, m: b.swap.m.slice(10).concat(Array(10).fill(0)) } }))).result.legs.armLedAgrees === false, 'an arm-led lag 100 ms away fails its leg');
+
+  /* one night on disk, through the file reader */
+  loadDsps();
+  const disk = mkdtempSync(join(tmpdir(), 'pat-movement-level-'));
+  try {
+    const made = plantNight(disk),
+      got = movementUnits(disk, '2026-01-01');
+    ok(got.units.length === 1 && near(got.units[0].delayMs, made.delayMs, 30), 'a night on disk gives one unit with the planted pulse delay');
+    ok(near(got.units[0].rrMs, made.rrMs, 20), 'the beat interval of the unit is the interval of the planted beats, not the pulse delay');
+  } finally {
+    rmSync(disk, { recursive: true, force: true });
+  }
   console.log(`all ${n} selftests passed`);
   return n;
 }
