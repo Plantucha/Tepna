@@ -1405,6 +1405,15 @@ window.evBadge = evBadge;
   const hatchRect = (id, x0, x1, y0, y1) =>
     `<rect class="lc-hatch" x="${x0.toFixed(1)}" y="${y0}" width="${Math.max(2, x1 - x0).toFixed(1)}" height="${y1 - y0}" fill="url(#${id}h)"><title>Left out of the analysis</title></rect>`;
   const hatchNote = (x, why) => `<text class="lc-hatch-note" x="${x}" y="9" fill="${C.dim}" font-size="9" text-anchor="end">hatched: ${why || 'left out of the analysis'}</text>`;
+  /** The labels of a time axis: the full clock steps when the format has a clock, else even steps from edge to edge. */
+  function axisStops(xmn, xmx, width, xfmt) {
+    const full = xfmt && xfmt.full ? xfmt.full(xmn, xmx, Math.max(2, Math.floor(width / 56))) : null;
+    if (full) return full;
+    return [0, 1, 2, 3, 4, 5].map((i) => {
+      const x = xmn + (i * (xmx - xmn)) / 5;
+      return { x, label: xfmt ? xfmt(x) : x.toFixed(0) };
+    });
+  }
   function lineChart(pts, color, opts) {
     opts = opts || {};
     const W = chartW(opts.W || 680),
@@ -1492,9 +1501,7 @@ window.evBadge = evBadge;
       .map((r) => `M${sx(r[0].x).toFixed(1)} ${H - P.b} ` + r.map((p) => 'L' + sx(p.x).toFixed(1) + ' ' + sy(p.y).toFixed(1)).join(' ') + ` L${sx(r[r.length - 1].x).toFixed(1)} ${H - P.b} Z`)
       .join(' ');
     /* `opts.xt` names the ticks of an axis with natural stops (degrees); a stop past the data is left out. */
-    const xt = opts.xt ? opts.xt.filter((x) => x >= xmn && x <= xmx) : [];
-    const xstep = (xmx - xmn) / 5;
-    if (!opts.xt) for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
+    const xt = opts.xt ? opts.xt.filter((x) => x >= xmn && x <= xmx).map((x) => ({ x, label: opts.xfmt ? opts.xfmt(x) : x.toFixed(0) })) : axisStops(xmn, xmx, W - P.l - P.r, opts.xfmt);
     const med = opts.med;
     const marks = (opts.marks || [])
       .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="var(--surge,${C.purple})" stroke-width="1" opacity=".5"/>`)
@@ -1511,7 +1518,7 @@ window.evBadge = evBadge;
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymx) : ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${opts.yfmt ? opts.yfmt(ymn) : ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text class="lc-x" x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`).join('')}
     ${marks}
     <path d="${area}" fill="url(#${gid})"/>
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>
@@ -1654,11 +1661,8 @@ window.evBadge = evBadge;
     ${lvls.map((l, i) => `<text x="${P.l - 8}" y="${(sy(i) + 3).toFixed(1)}" fill="${C.dim}" font-size="9.5" text-anchor="end" font-family="IBM Plex Mono,monospace">${l}</text><line x1="${P.l}" y1="${sy(i).toFixed(1)}" x2="${W - P.r}" y2="${sy(i).toFixed(1)}" stroke="${C.grid}"/>`).join('')}
     <path d="${path}" fill="none" stroke="${C.dim}" stroke-opacity=".45" stroke-width="1"/>
     ${segs}
-    ${[0, 0.25, 0.5, 0.75, 1]
-      .map((f) => {
-        const x = xmn + f * (xmx - xmn);
-        return `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${xfmt ? xfmt(x) : (x / 60).toFixed(1) + 'h'}</text>`;
-      })
+    ${axisStops(xmn, xmx, W - P.l - P.r, xfmt || ((x) => (x / 60).toFixed(1) + 'h'))
+      .map((t) => `<text x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`)
       .join('')}
   </svg>`;
   }
@@ -2041,6 +2045,7 @@ window.evBadge = evBadge;
     overviewPanels,
     foldLong,
     chartW,
+    axisStops,
     postureName,
     postureHeadline,
     postureShares,

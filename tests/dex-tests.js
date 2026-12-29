@@ -31509,7 +31509,7 @@
       var at = app.indexOf('function _accCardGait('),
         end = app.indexOf('\n  }\n', at);
       T.ok('the card is one function in the page', at > 0 && end > at, at + '/' + end);
-      var card = new Function('evBadge', 'UI', '_zoneColor', '_fmtEpochClock', '_fsReadable', app.slice(at, end + 4) + '\nreturn _accCardGait;')(
+      var card = new Function('evBadge', 'UI', '_zoneColor', '_fmtEpochClock', '_fsReadable', 'nightX', app.slice(at, end + 4) + '\nreturn _accCardGait;')(
         function (label) {
           return '[badge:' + label + ']';
         },
@@ -31523,7 +31523,10 @@
         function () {
           return '01:00';
         },
-        String
+        String,
+        function () {
+          return String;
+        }
       );
       var ep = [0, 1, 2].map(function (i) {
         return { tMin: i, cadence: 110 };
@@ -84187,7 +84190,7 @@
         /* ── 3 · THE FIVE SITES, in source. Each anchor must MATCH; an anchor that stops matching
               fails here rather than passing silently over a surface it never examined. */
         [
-          [eApp, /<tr><td>\$\{evBadge\('Beats'\)\}Beats<\/td>/, 'A · ecgdex valBody badges the Beats row'],
+          [eApp, /<tr><td>\$\{evBadge\('Beats'\)\}Intervals<\/td>/, 'A · ecgdex valBody badges the row of the intervals'],
           [eApp, /<tr><td>\$\{evBadge\('Mean RR'\)\}Mean RR<\/td>/, 'A · ecgdex valBody badges the Mean RR row'],
           [eApp, /<tr><td>\$\{evBadge\('RMSSD'\)\}RMSSD<\/td>/, 'A · ecgdex valBody badges the RMSSD row'],
           [eApp, /<tr><td>\$\{evBadge\('SDNN'\)\}SDNN<\/td>/, 'A · ecgdex valBody badges the SDNN row'],
@@ -134764,7 +134767,10 @@
         };
         var none = ['per hour · low confidence', 'Not graded · low confidence', 'Not graded · low confidence'],
           RISE = 'Rising instability — persistent autonomic instability (glycemic-risk signal)',
-          FALL = 'Decreasing — stabilizing autonomic control (favourable)';
+          FALL = 'Decreasing — stabilizing autonomic control (favourable)',
+          /* The page has its own words. The text of the calculation stays in the export. */
+          UP = 'Rising through the night',
+          DOWN = 'Falling through the night';
         var up = stabPage('bad', RISE, 0.05, true),
           down = stabPage('good', FALL, -0.05, true);
         T.eq('stability · a doubted record with a rising slope names no class in the three places', up.words, none);
@@ -134777,8 +134783,8 @@
             ['-0.05', '↘ -0.05']
           ]
         );
-        T.eq('CONTROL · stability · a clean record with a rising slope names its class', stabPage('bad', RISE, 0.05, false).words, ['per hour · rising', RISE, RISE]);
-        T.eq('CONTROL · stability · …and with a falling slope', stabPage('good', FALL, -0.05, false).words, ['per hour · stabilizing', FALL, FALL]);
+        T.eq('CONTROL · stability · a clean record with a rising slope names its class', stabPage('bad', RISE, 0.05, false).words, ['per hour · rising', UP, UP]);
+        T.eq('CONTROL · stability · …and with a falling slope', stabPage('good', FALL, -0.05, false).words, ['per hour · falling', DOWN, DOWN]);
         /* Lark #21142 R1 — the label of the surge density is a verdict too, under the card and in the row. */
         var surgeAt = function (pct, label, low) {
           var rr = Object.assign({}, ctrl, {
@@ -134796,7 +134802,7 @@
             (win.__summaryRows || []).filter(function (x) {
               return x[0] === 'Surge escalation';
             })[0] || [];
-          return [(/linked to glycemic risk\. (.*?)\. Not a diagnosis/.exec(card) || [])[1], row[5], /surge density ([^<]*)</.test(card) && RegExp.$1, row[1]];
+          return [(/has not tested that link\. (.*?)\. Not a diagnosis/.exec(card) || [])[1], row[5], /surge density ([^<]*)</.test(card) && RegExp.$1, row[1]];
         };
         var RISES = 'Surge density escalates overnight — instability signature',
           EASES = 'Surge density eases overnight',
@@ -135596,6 +135602,8 @@
           requestAnimationFrame: noop
         };
         win.window = win;
+        /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
+        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -135855,11 +135863,11 @@
         }
 
         // ── 3b · the HR card prints what each side lost, what a point rests on, and the two averages ──
-        var hrCardOf = function (ecg, dev, absentSec) {
+        var hrCardOf = function (ecg, dev, absent) {
           Object.keys(els).forEach(function (k) {
             delete els[k];
           });
-          cap.renderHRValidation({ cvhr: { hrSeries: ecg, hrAbsentSec: absentSec }, deviceHR: dev, t0Ms: 1781128800000, source: 'h10' });
+          cap.renderHRValidation({ cvhr: { hrSeries: ecg, hrAbsent: absent }, deviceHR: dev, t0Ms: 1781128800000, source: 'h10' });
           return el('hrBody').innerHTML;
         };
         var hrEcg = [],
@@ -135879,11 +135887,14 @@
         );
         T.ok(
           'HR card · C5 · the note prints the seconds that the ECG line leaves out, for each cause',
-          /has a gap of 12 s in total for dropouts, and of 34 s where most of the rate came from replaced or removed beats/.test(
-            hrCardOf(hrEcg, hrDev, { dropout: 12, 'untrusted-beats': 34 }).replace(/<details[\s\S]*?<\/details>/g, '')
+          /leaves out 12 s with no beat found, 34 s where most of the rate came from replaced or removed beats/.test(
+            hrCardOf(hrEcg, hrDev, [
+              { from: 100, to: 111, reason: 'dropout' },
+              { from: 300, to: 333, reason: 'untrusted-beats' }
+            ]).replace(/<details[\s\S]*?<\/details>/g, '')
           )
         );
-        T.ok('HR card · C5 · …and prints nothing when the line leaves out no second', !/has a gap of/.test(hrCardOf(hrEcg, hrDev, { dropout: 0, 'untrusted-beats': 0 })));
+        T.ok('HR card · C5 · …and prints nothing when the line leaves out no second', !/leaves out \d+ s/.test(hrCardOf(hrEcg, hrDev, [])));
         T.ok('HR card · C3 · the note names the two averages of the device value', /The device value has two averages/.test(hrHtml));
         var hrDots = hrCardOf(hrEcg.slice(0, 300), hrDevThird);
         T.eq('HR card · a device value in one second of three draws 100 dots, not an empty line', (hrDots.match(/h0\.01 /g) || []).length, 100);
@@ -138228,6 +138239,8 @@
           requestAnimationFrame: noop
         };
         win.window = win;
+        /* The words of the line gaps are in the file of the Sleep & Surges page, and the page loads it. */
+        for (const f of ['ecgdex-night-render.js', 'ecgdex-sleep-render.js']) new Function('window', 'document', (env.docs || {})[f] || '')(win, { getElementById: () => null, body: null });
         var cap = {};
         try {
           new Function(
@@ -138519,7 +138532,11 @@
             return mkRec(i, { dispRm: null, dispSd: null, dispHr: null, dc: null });
           })
         );
-        T.eq('XN-1 · a list with no measured pair draws no table and claims no baseline', none.table + '|' + none.head, '|Newest recording vs baseline0 of 8 metrics hold two measured recordings.');
+        T.eq(
+          'XN-1 · a list with no measured pair draws no table and claims no baseline',
+          none.table + '|' + none.head,
+          '|Newest recording vs baselineNo baseline yet. A metric needs three recordings with a value. 0 of 8 metrics hold two measured recordings.'
+        );
         var threw = null;
         try {
           page([mkRec(0, { longRec: true, cvhr: undefined }), mkRec(1, { longRec: true })]);
@@ -138595,15 +138612,20 @@
           return st.display === undefined ? 'not reached' : st.display;
         };
         T.eq('XN-8 · CONTROL a long record with a CVHR block draws the card', cvhrCard({ hrSeries: hrs, events: [], index: 0 }), 'block');
-        var cvhrSeen = function (absentSec) {
-          cvhrCard({ hrSeries: hrs, events: [], index: 0, hrAbsentSec: absentSec });
+        var cvhrSeen = function (absent) {
+          cvhrCard({ hrSeries: hrs, events: [], index: 0, hrAbsent: absent });
           return String((els.cvhrBody || {}).innerHTML || '').replace(/<details[\s\S]*?<\/details>/g, '');
         };
-        T.ok('the CVHR card states its line gaps outside the closed Details', /has a gap of 12 s in total for dropouts, and of 34 s/.test(cvhrSeen({ dropout: 12, 'untrusted-beats': 34 })));
         T.ok(
-          'CONTROL · a CVHR line with no gap states none',
-          /This index is/.test(cvhrSeen({ dropout: 0, 'untrusted-beats': 0 })) && !/has a gap of/.test(cvhrSeen({ dropout: 0, 'untrusted-beats': 0 }))
+          'the CVHR card states its line gaps outside the closed Details',
+          /leaves out 12 s with no beat found, 34 s where most/.test(
+            cvhrSeen([
+              { from: 100, to: 111, reason: 'dropout' },
+              { from: 300, to: 333, reason: 'untrusted-beats' }
+            ])
+          )
         );
+        T.ok('CONTROL · a CVHR line with no gap states none', /This index is/.test(cvhrSeen([])) && !/leaves out \d+ s/.test(cvhrSeen([])));
         T.eq('XN-8 · a long record with no CVHR block hides the card (the render stopped there)', cvhrCard(undefined), 'none');
         /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
            whole-record values and the caption now says so. Each leg below still reads the UNIT beside a
@@ -215242,7 +215264,7 @@
         T.ok('2 · the app holds no formula card, no switch flag and no formula model', app.indexOf('renderStageFormula') < 0 && app.indexOf('EC_STAGE_ON') < 0 && app.indexOf('EC_MODEL') < 0);
         T.ok('2 · the registry holds no formula series', !/\bstageFormula\s*:/.test(reg));
         T.ok('2 · CONTROL · the scans above can find a row: the network’s own is there', /\bstageNet\s*:/.test(reg) && html.indexOf('id="ecBuiltinNet"') > 0);
-        T.ok('2 · the sleep render draws the network strip', /\$\('hypnoBody'\)\.innerHTML = _stageStrip\(r\.stageNet\);/.test(secTxt));
+        T.ok('2 · the sleep render draws the network strip', /\$\('hypnoBody'\)\.innerHTML = _stageStrip\(r\.stageNet, r\);/.test(secTxt));
         T.ok(
           '2 · the render never computes the score',
           secTxt.indexOf('ecgNetStages(') < 0 && secTxt.indexOf('stageNight(') < 0 && bodyTxt.indexOf('ecgNetStages(') < 0 && bodyTxt.indexOf('stageNight(') < 0
@@ -215268,7 +215290,7 @@
            that is absent from the page would hide the limits from a printed copy and from a reader
            with no pointer. */
         T.ok('3 · the model line, the tally and the limits sit in one block of the strip', /'<div class="hx-pop">' \+\s+head \+\s+tally \+\s+limits \+/.test(bodyTxt), bodyTxt.slice(-420));
-        T.ok('3 · …and the strip itself comes first', /return UI\.hypnogram\(series, mins\) \+ about;/.test(bodyTxt));
+        T.ok('3 · …and the strip itself comes first', /return UI\.hypnogram\(series, mins, nightX\(r, null\)\) \+ about;/.test(bodyTxt));
         T.ok('3 · the heading of that block takes the keyboard focus and holds the badge', /class="hx-info" tabindex="0"/.test(bodyTxt) && /hx-info-h">' \+\s+evBadge\('stageNet'\)/.test(bodyTxt));
         T.ok('3 · the page closes the block by default', /\.hx-pop \{ display:none;/.test(html));
         T.ok('3 · …opens it for the pointer and for the focus', /\.hx-info:hover \.hx-pop, \.hx-info:focus \.hx-pop, \.hx-info:focus-within \.hx-pop \{ display:block; \}/.test(html));
@@ -216116,18 +216138,44 @@
         '3 · PLANT · a clock time with no start time is found',
         (function () {
           try {
-            return axes(app.replace('r.longRec && r.t0Ms != null ?', 'r.longRec ?')).join() !== axes(app).join();
+            return axes(app.replace('r.longRec && r.t0Ms != null))', 'r.longRec))')).join() !== axes(app).join();
           } catch (_e) {
             return true;
           }
         })()
       );
-      T.eq('3 · ten charts take it', (app.match(/[^.\w]nightX\(r, /g) || []).length, 11);
+      T.eq('3 · eleven charts take it', (app.match(/[^.\w]nightX\(r, /g) || []).length, 12);
+      /* The unit of each chart, in minutes for one step of x. Two charts count hours or seconds, and each other chart counts minutes. */
+      var UNITS = (s) =>
+        ['function renderHRValidation(', 'function renderSleep(', 'function renderCharts(']
+          .map((h) => (fn(s, h).match(/nightX\(r, [^\n]*?, (?:60|1 \/ 60)\)/g) || []).map((m) => /, (60|1 \/ 60)\)$/.exec(m)[1]).join())
+          .join('; ');
+      T.eq('3 · seconds, hours and minutes: each chart has its own unit', UNITS(app), '1 / 60; 60; ');
+      T.eq('3 · no other chart names a unit', (app.match(/nightX\(r, [^\n]*?, (?:60|1 \/ 60)\)/g) || []).length, 2);
+      /* The labels stand on the full clock steps. A recording with no clock keeps even steps from edge to edge. */
+      var hv = {};
+      new Function('window', 'document', (env.docs || {})['ecgdex-hrv-render.js'] || '')(hv, { getElementById: () => null, body: null });
+      var STOPS = function (s, r, a, b, unit) {
+        var f = new Function('window', fn(s, 'function _fmtEpochClock(') + '\n' + fn(s, 'function nightX(') + '\n return nightX;')(hv)(r, (v) => v.toFixed(0) + 'm', unit);
+        return env.ECGUI.axisStops(a, b, 620, f)
+          .map((t) => t.label)
+          .join(' ');
+      };
+      var night8 = { longRec: true, t0Ms: Date.UTC(2026, 0, 1, 22, 31, 0) };
+      var stops = (s) => [STOPS(s, night8, 0, 480), STOPS(s, night8, 0, 8, 60), STOPS(s, night8, 0, 28800, 1 / 60)];
+      T.eq('3 · the labels of a night stand on full hours, for each unit', stops(app), Array(3).fill('23:00 00:00 01:00 02:00 03:00 04:00 05:00 06:00'));
+      T.eq('3 · a short recording keeps even steps from edge to edge', STOPS(app, { longRec: false, t0Ms: night8.t0Ms }, 0, 50), '0m 10m 20m 30m 40m 50m');
+      T.ok('3 · PLANT · a label step that forgets the unit is found', stops(app.replace('(unit || 1) * 60, most', '60, most')).join() !== stops(app).join());
+      T.eq(
+        '3 · the five charts of the page that draw their own axis ask for these steps',
+        [(app.match(/UI\.axisStops\(/g) || []).length, ((env.sources || {})['ecgdex-render.js'].match(/axisStops\(xmn/g) || []).length],
+        [3, 3]
+      );
       T.ok(
         '3 · the strip of the sleep stages writes the axis that it gets, and hours without one',
         (function () {
           var st = [0, 30, 60].map((t) => ({ tMin: t, stage: 'NREM' }));
-          return />T45</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x)) && />0\.8h</.test(env.ECGUI.hypnogram(st, 30)) && />T90</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x));
+          return />T36</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x)) && />0\.9h</.test(env.ECGUI.hypnogram(st, 30)) && />T90</.test(env.ECGUI.hypnogram(st, 30, (x) => 'T' + x));
         })()
       );
 
@@ -216141,8 +216189,71 @@
       );
       T.eq(
         '4 · the count of the metrics that were compared',
-        [SAY(app, 1, 5), SAY(app, 4, 5)],
-        ['In the 1 metric with a baseline, the newest recording is within ±2σ.', 'In the 4 metrics with a baseline, the newest recording is within ±2σ.']
+        [SAY(app, 1, 1), SAY(app, 5, 5), SAY(app, 5, 7)].map((t) => t.split(' with a')[0]),
+        ['In the 1 metric', 'In the 5 metrics', 'In 5 of the 7 metrics']
+      );
+      T.ok('4 · a baseline needs three recordings', /if \(M\.n >= 3\) nBased\+\+;/.test(app));
+
+      /* 4b · Each pill just below its limit and at it. The words name a range, so a moved limit makes them false. */
+      var PILL = function (s, re, name, vals) {
+        var m = re.exec(s);
+        if (!m) return 'absent';
+        var f = new Function(name, 'NOPILL', 'return (' + m[1] + ');');
+        return vals.map((v) => (/>([^<]*)</.exec(f(name === 'v' ? { mae: v, r: v, rMeaningful: true } : name === 'co' ? { rate: v } : v, '')) || [0, ''])[1]).join(' | ');
+      };
+      var PILLS = (s) => [
+        PILL(s, /const pct = \(d\) =>\s*([\s\S]*?);\n/, 'd', [4.9, 5, 11.9, 12]),
+        PILL(s, /<td>\$\{(v\.mae < [^}]*)\}<\/td>/, 'v', [1.99, 2, 4.99, 5]),
+        PILL(s, /const rPill = ([\s\S]*?);\n/, 'v', [0.95, 0.94, 0.85, 0.84]),
+        PILL(s, /const respPill =\s*([\s\S]*?);\n/, 'dResp', [1.9, 2, 3.9, 4]),
+        PILL(s, /const pill =\s*(co\.rate[\s\S]*?);\n/, 'co', [85, 84, 70, 69])
+      ];
+      T.eq('4b · each pill names the range that holds the value', PILLS(app), [
+        'below 5 % | 5 to 12 % | 5 to 12 % | 12 % or more',
+        'below 2 bpm | 2 to 5 bpm | 2 to 5 bpm | 5 bpm or more',
+        'r 0.95 or more | r 0.85 to 0.95 | r 0.85 to 0.95 | r below 0.85',
+        'below 2 br/min | 2 to 4 br/min | 2 to 4 br/min | 4 br/min or more',
+        '85 % or more | 70 to 85 % | 70 to 85 % | below 70 %: review the sleep estimate'
+      ]);
+      T.ok(
+        '4b · PLANT · a moved limit under the same words is found, for each pill',
+        [
+          ['d < 5 ?', 'd < 6 ?'],
+          ['v.mae < 2 ?', 'v.mae < 3 ?'],
+          ['v.r >= 0.85', 'v.r >= 0.8'],
+          ['dResp < 2', 'dResp < 3'],
+          ['co.rate >= 70', 'co.rate >= 60']
+        ].every((p) => app.indexOf(p[0]) >= 0 && PILLS(app.split(p[0]).join(p[1])).join() !== PILLS(app).join())
+      );
+      /* The PR row of the table and the PR cell of the card: inside the range there is no green. */
+      T.ok('2 · the PR row has no green', /D\.pr == null \? 'neutral' : D\.pr > 200 \|\| D\.pr < 120 \? 'warn' : 'neutral'/.test(app) && !/D\.pr[^\n]*'ok'/.test(app));
+      /* A caption names the ticks only when the chart draws one. */
+      T.ok(
+        '3 · the phase-lock caption asks for a tick',
+        /surgeMarks\.length \? ' <span class="mini-sub">purple ticks = CVHR surges/.test(app) && (app.match(/purple ticks = CVHR surges/g) || []).length === 2
+      );
+
+      /* 5 · The word of a grade speaks about the value and its reference. */
+      T.eq('5 · the three words of a grade', new Function(/const STATUS = \{[^}]*\};/.exec(app)[0] + ' return [STATUS.ok, STATUS.warn, STATUS.bad];')(), [
+        'in range',
+        'outside the range',
+        'far outside the range'
+      ]);
+      T.ok(
+        '5 · the table and the summary file read the same words, and neither writes Good or Concern',
+        /\$\{s === 'neutral' \? '—' : STATUS\[s\] \|\| s\}/.test(app) && /const STAT = \{ \.\.\.STATUS, neutral: '' \};/.test(app) && !/'Good'|'Concern'/.test(app)
+      );
+      var zero = (s) => new Function(/const zeroPlain = [^\n]*/.exec(s)[0] + ' return [zeroPlain(0, "ok"), zeroPlain(3, "ok"), zeroPlain(null, "neutral")];')();
+      T.eq('5 · a count of 0 takes no grade, and another count keeps its grade', zero(app), ['neutral', 'ok', 'neutral']);
+      T.ok('PLANT · a graded zero is found', zero(app.replace('(n === 0 ?', '(n === -1 ?'))[0] === 'ok');
+      T.ok(
+        '5 · the four counts of extra beats read it, or name no class at 0',
+        /zeroPlain\(r\.morph\.nPVC, /.test(app) && /zeroPlain\(r\.morph\.nPAC, /.test(app) && /couplets > 0 \? 'warn' : 'neutral'/.test(app) && /runsGE3 > 0 \? 'bad' : 'neutral'/.test(app)
+      );
+      T.eq(
+        '5 · the length class names CVHR and no apnea, and an absent text stays empty',
+        [{ tierMsg: 'Overnight: CVHR/apnea · sleep staging' }, { tierMsg: null }].map(new Function(/const tierText = [^\n]*/.exec(app)[0] + ' return tierText;')()),
+        ['Overnight: CVHR · sleep staging', '']
       );
       T.ok('4 · only a z of the newest dated recording counts', /zItem === newest/.test(fn(app, 'function renderCrossNight(')) && /row\.t0Ms != null \? i/.test(fn(app, 'function renderCrossNight(')));
 

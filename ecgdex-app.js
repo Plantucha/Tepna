@@ -1008,6 +1008,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      A real 0 still grades, because 0 is a legal value for every metric this helper reads. */
   const sc = (v, ok, warn) => (v == null || !isFinite(v) ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   /* A cardiac interval inside its range gets no green: one lead cannot say that the interval is healthy. */
+  /* The word of a grade says where the value stands against the reference of its row, and nothing about the person. */
+  const STATUS = { ok: 'in range', warn: 'outside the range', bad: 'far outside the range' };
+  /* A count of 0 does not show that none occurred, so it takes no grade. */
+  const zeroPlain = (n, sev) => (n === 0 ? 'neutral' : sev);
+  /** The message of the length class, without the word that CVHR does not measure. The export keeps its text. */
+  const tierText = (r) => String(r.tierMsg == null ? '' : r.tierMsg).replace('CVHR/apnea', 'CVHR');
   const noGreen = (sev) => (sev === 'ok' ? 'neutral' : sev);
   /* The value half of the same rule: a refusal prints an em dash, never `null%`, and never a number
      this node did not measure. `buildNN` publishes a null `coveragePct` and a null `analyzablePct`
@@ -1068,7 +1074,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${modeName.replace(/^[^A-Za-z0-9]+/, '')}</div>
       <div class="ctx-why">${r.durMin != null ? r.durMin + ' min' : 'duration unmeasured'}${_fileSpanWhy(r)} · ${r.nBeats.toLocaleString()} beats · ${_fsReadable(r.fs)} Hz${_rateSrcWhy(r)} · ${r.epochs.length} × 5-min epochs</div></div>
-      <div class="ctx-conf ${r.ambulatory ? 'warn' : tierColor}">${r.ambulatory ? 'Ambulatory — sleep/apnea suppressed' : r.tierMsg}</div>
+      <div class="ctx-conf ${r.ambulatory ? 'warn' : tierColor}">${r.ambulatory ? 'Ambulatory — sleep/apnea suppressed' : tierText(r)}</div>
     </div>${notes}`;
     $('ctxBanner').style.display = 'flex';
   }
@@ -1098,8 +1104,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       none = 'Not graded · low confidence';
     if (r.hrvLowConfidence) return { tile: 'per hour · low confidence', text: none, surge: none };
     return {
-      tile: hs.severity === 'good' ? 'per hour · stabilizing' : hs.severity === 'bad' ? 'per hour · rising' : 'per hour · flat',
-      text: hs.classification,
+      tile: hs.severity === 'good' ? 'per hour · falling' : hs.severity === 'bad' ? 'per hour · rising' : 'per hour · flat',
+      text: hs.severity === 'good' ? 'Falling through the night' : hs.severity === 'bad' ? 'Rising through the night' : 'No clear trend',
       surge: r.surgeEsc ? r.surgeEsc.label : null
     };
   }
@@ -1212,7 +1218,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'SDNN' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispSd, ' ms'),
         hv: r.dispSd,
-        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + '≥50 good',
+        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + 'reference 50 or more',
         s: sdGrade(r, r.dispSd)
       },
       {
@@ -1540,7 +1546,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const ep = UI.breakAtGaps(c.epochCRC.map((e) => ({ x: e.tMin, y: e.plv })));
       const surgeMarks = r.longRec && !r.ambulatory && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
-        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Phase lock (PLV) across the night <span class="mini-sub">purple ticks = CVHR surges</span></div>` +
+        `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Phase lock (PLV) across the night${surgeMarks.length ? ' <span class="mini-sub">purple ticks = CVHR surges</span>' : ''}</div>` +
         UI.lineChart(ep, UI.COLORS.blue, { W: 680, H: 140, ymn: 0, ymx: 1, marks: surgeMarks, xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h') });
     }
 
@@ -1647,7 +1653,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
     const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
-    const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Occasional irregularity', 'possible-af': '⚠ Possible AF — confirm 12-lead', insufficient: 'Insufficient' }[af.verdict];
+    const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
+      af.verdict
+    ];
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
@@ -1658,7 +1666,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ${cell('ST level', d.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline')}`
       : `<tr><td colspan="5" style="color:var(--text3);font-family:Inter,sans-serif;padding:14px">Intervals withheld — no valid median beat (insufficient clean, aligned normal beats).</td></tr>`;
     $('morphIntervals').innerHTML = `
-    <div class="tbl-scroll"><table><thead><tr><th>Interval</th><th>Value</th><th>Unit</th><th>Normal</th><th>Notes</th></tr></thead><tbody>
+    <div class="tbl-scroll"><table><thead><tr><th>Interval</th><th>Value</th><th>Unit</th><th>Reference range</th><th>Notes</th></tr></thead><tbody>
       ${intervalsRows}
     </tbody></table></div>
     ${(() => {
@@ -2013,14 +2021,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
       return d;
     };
-    const xt = [];
-    for (let i = 0; i <= 5; i++) xt.push(xmn + (i * (xmx - xmn)) / 5);
+    const xt = UI.axisStops(xmn, xmx, W - P.l - P.r, opts.xfmt);
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${UI.COLORS.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${UI.COLORS.axis}"/>
     <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${UI.COLORS.dim}" font-size="9" text-anchor="end" font-family="monospace">${ymx.toFixed(0)}</text>
     <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${UI.COLORS.dim}" font-size="9" text-anchor="end" font-family="monospace">${ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${UI.COLORS.dim}" font-size="9" text-anchor="middle" font-family="monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    ${xt.map((t) => `<text x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${UI.COLORS.dim}" font-size="9" text-anchor="middle" font-family="monospace">${t.label}</text>`).join('')}
     <path d="${path('b')}" fill="none" stroke="${cb}" stroke-width="1.4" stroke-linecap="round" opacity=".82"/>
     <path d="${path('a')}" fill="none" stroke="${ca}" stroke-width="1.6" stroke-linecap="round"/>
   </svg>`;
@@ -2217,7 +2224,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* The time axis of a night chart reads the time of day, as the lanes of the first page do. A short recording, or
      one with no start time, keeps the time since its start (`was`). `unit` is the minutes in one step of x. */
   function nightX(r, was, unit) {
-    return r && r.longRec && r.t0Ms != null ? (x) => _fmtEpochClock(r, x * (unit || 1)) : was;
+    if (!(r && r.longRec && r.t0Ms != null)) return was;
+    const at = (x) => _fmtEpochClock(r, x * (unit || 1));
+    /* The full clock steps between two values of x. `UI.axisStops` puts the labels there. */
+    at.full = (a, b, most) => (window.ECGHrv ? window.ECGHrv.clockTicks(r.t0Ms, a, b, (unit || 1) * 60, most) : null);
+    return at;
   }
   // per-5-min RRacc (median of high-confidence 30-s epochs), keyed by epoch tMin. The export's
   // timeseries.epochs[].accResp and the agreement card's night chart read this one builder.
@@ -2286,8 +2297,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${[10, 20, 30].map((t) => `<text x="${P.l - 6}" y="${(sy(t) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${t}</text>`).join('')}
     ${line ? `<path d="${line}" fill="none" stroke="${C.teal}" stroke-width="1.4" stroke-linejoin="round"/>` : ''}
     ${dots}
-    <text x="${sx(xmn).toFixed(1)}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="start" font-family="IBM Plex Mono,monospace">${at(xmn)}</text>
-    <text x="${(W - P.r).toFixed(1)}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="IBM Plex Mono,monospace">${at(xmx)}</text>
+    ${UI.axisStops(xmn, xmx, W - P.l - P.r, at)
+      .map((t) => `<text x="${sx(t.x).toFixed(1)}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${t.label}</text>`)
+      .join('')}
   </svg>`;
   }
   // Feature 2 card
@@ -2397,8 +2409,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ${ticks.map((v) => `<line x1="${P.l}" y1="${sy(v).toFixed(1)}" x2="${W - P.r}" y2="${sy(v).toFixed(1)}" stroke="${C.grid}"/><text x="${P.l - 6}" y="${(sy(v) + 3).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" ${mono}>${v}</text>`).join('')}
     <path d="${path('edr')}" fill="none" stroke="${C.blue}" stroke-width="1.6" stroke-linejoin="round" opacity=".9"/>
     <path d="${path('acc')}" fill="none" stroke="${C.teal}" stroke-width="1.4" stroke-linejoin="round"/>
-    <text x="${P.l}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="start" ${mono}>${_fmtEpochClock(r, xmn)}</text>
-    <text x="${W - P.r}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="end" ${mono}>${_fmtEpochClock(r, xmx)}</text>
+    ${UI.axisStops(
+      xmn,
+      xmx,
+      W - P.l - P.r,
+      nightX(r, (x) => _fmtEpochClock(r, x))
+    )
+      .map((t) => `<text x="${sx(t.x).toFixed(1)}" y="${H - 6}" fill="${C.dim}" font-size="9" text-anchor="middle" ${mono}>${t.label}</text>`)
+      .join('')}
   </svg>`;
   }
   function _blandAltman(ag) {
@@ -2630,7 +2648,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
-      ['Tier', r.tier, '—', '—', 'neutral', r.tierMsg],
+      ['Tier', r.tier, '—', '—', 'neutral', tierText(r)],
       [
         'Duration',
         r.durMin == null ? '—' : r.durMin,
@@ -2704,13 +2722,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               'PVCs (V)',
               r.morph.nPVC,
               'beats',
-              '—',
-              scLo(r.morph.pvcBurden, 0.5, 3),
+              'below 0.5 %',
+              zeroPlain(r.morph.nPVC, scLo(r.morph.pvcBurden, 0.5, 3)),
               pv(r.morph.pvcBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · wide/early + compensatory pause'
             ],
-            ['PACs (S)', r.morph.nPAC, 'beats', '—', scLo(r.morph.pacBurden, 0.5, 3), pv(r.morph.pacBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · narrow/early'],
-            ['Couplets', pv(r.morph.couplets), 'count', '0', r.morph.couplets == null ? 'neutral' : r.morph.couplets > 0 ? 'warn' : 'ok', 'Runs of exactly two PVCs'],
-            ['Ventr. runs ≥3', pv(r.morph.runsGE3), 'count', '0', r.morph.runsGE3 == null ? 'neutral' : r.morph.runsGE3 > 0 ? 'bad' : 'ok', 'NSVT flag — review if >0'],
+            [
+              'PACs (S)',
+              r.morph.nPAC,
+              'beats',
+              'below 0.5 %',
+              zeroPlain(r.morph.nPAC, scLo(r.morph.pacBurden, 0.5, 3)),
+              pv(r.morph.pacBurden, '% burden') + ' over ' + pvN(r.morph.beatsAssessed) + ' assessed beats · narrow/early'
+            ],
+            ['Couplets', pv(r.morph.couplets), 'count', '0', r.morph.couplets == null ? 'neutral' : r.morph.couplets > 0 ? 'warn' : 'neutral', 'Runs of exactly two PVCs'],
+            ['Ventr. runs ≥3', pv(r.morph.runsGE3), 'count', '0', r.morph.runsGE3 == null ? 'neutral' : r.morph.runsGE3 > 0 ? 'bad' : 'neutral', 'NSVT flag — review if >0'],
             ['Bigeminy', pv(r.morph.bigeminyCycles), 'cycles', '—', 'neutral', 'N-V alternation'],
             ...(D.valid
               ? [
@@ -2865,7 +2890,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             ['— Dynamic HRV (Li/Kiyono) —', '', '', '', 'neutral', 'trend of ln(RMSSD) through the night'],
             ['bσ(ln RMSSD)', r.hrvStab.sigma_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window instability trend (key metric, |d|>1.1)'],
             ['bs²(ln RMSSD)', r.hrvStab.var_lnRMSSD_slope, '/h', '≤0', _stabS, 'Within-window variance trend (same finding)'],
-            ['HRV stability', stabilityWords(r).text, '—', 'stabilizing', _stabS, 'Decreasing=favourable · increasing=risk'],
+            ['HRV stability', stabilityWords(r).text, '—', 'falling', _stabS, 'One study linked a rising trend to glucose metabolism. Not tested here.'],
             ...(r.surgeEsc
               ? [
                   [
@@ -2933,7 +2958,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             : `<tr>
     <td class="ecg-tbl-m" style="color:var(--text2);font-weight:600;font-family:Inter,sans-serif">${evBadge(m)}${m}</td>
     <td class="${s}">${v}</td><td style="color:var(--text3)">${u}</td><td style="color:var(--text3)">${nr}</td>
-    <td class="${s}">${{ ok: 'Good', warn: 'Watch', bad: 'Concern', neutral: '—' }[s] || s}</td>
+    <td class="${s}">${s === 'neutral' ? '—' : STATUS[s] || s}</td>
     <td style="color:var(--text3);font-family:Inter,sans-serif;font-size:10px">${n}</td></tr>`
       )
       .join('');
@@ -2986,7 +3011,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // fusing), plain-text Status (no emoji), section dividers marked, missing→blank — AI/processing-friendly.
   function _summaryCSV() {
     const rows = window.__summaryRows || [];
-    const STAT = { ok: 'Good', warn: 'Watch', bad: 'Concern', neutral: '' };
+    const STAT = { ...STATUS, neutral: '' };
     const dash = (x) => (x === '—' || x === '–' || x == null ? '' : x);
     const tier = (label) => {
       try {
@@ -3771,7 +3796,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function baselineText(own, based) {
     if (!based) return 'No baseline yet. A metric needs three recordings with a value.';
     if (!own) return 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
-    return 'In the ' + (own === 1 ? '1 metric' : own + ' metrics') + ' with a baseline, the newest recording is within ±' + DexKernel.K.Z_HEADLINE + 'σ.';
+    const some = own < based ? own + ' of the ' + based + ' metrics' : 'the ' + (own === 1 ? '1 metric' : own + ' metrics');
+    return 'In ' + some + ' with a baseline, the newest recording is within ±' + DexKernel.K.Z_HEADLINE + 'σ.';
   }
 
   function renderCrossNight() {

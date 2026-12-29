@@ -9,9 +9,17 @@ brief: none
 
 **A normal interval has no green.** One lead cannot say that QRS, PR or QTc is healthy, so a value inside its range is neutral. "Clear" in the AF screen is neutral too. The warning colors stay.
 
-**The charts of a night show the time of day.** Before, the charts of Sleep & Surges and of Cross-checks showed the hours since the start. A short recording keeps its minutes.
+**The table and the pills use neutral words.**
 
-**The box of the cross-night card names its basis.** It now separates three cases: no baseline yet, a newest recording with no usable value or no date, and a newest recording near its baseline. The box counts only the newest dated recording. Before, a deviation of an older recording could stand in for it.
+- A status in the table reads "in range", "outside the range" or "far outside the range". Before, it said "Good", "Watch" or "Concern".
+- The column has the name "Reference range".
+- A count of 0 early beats, couplets or runs has no grade. The range of PVCs and PACs reads "below 0.5 %".
+- HRV stability reads "Falling through the night", "Rising through the night" or "No clear trend".
+- The AF pills read "Watch: occasional irregularity" and "Flag: possible AF, confirm with a 12-lead ECG".
+
+**The charts of a night show the time of day.** Before, the charts of Sleep & Surges and of Cross-checks showed the hours since the start. The labels stand on full hours. A short recording keeps its minutes.
+
+**The box of the cross-night card names its basis.** It now separates three cases: no baseline yet, a newest recording with no usable value or no date, and a newest recording near its baseline. It also says how many metrics have a baseline, such as "in 5 of the 7 metrics". The box counts only the newest dated recording. Before, a deviation of an older recording could stand in for it.
 
 **Small corrections of the text.**
 
@@ -22,4 +30,4 @@ brief: none
 - The note on HRV stability names one study that linked a rising trend to glucose metabolism. ECGDex has not tested the link.
 - The motion trace has its own color. It has surge marks only where the recording has a surge index.
 
-No metric, limit or grade changed. The summary CSV has the same numbers. Its note column has the new words. Its status column is now empty for QTc, PR, QRS and the AF screen where it said "Good". The other exports did not change.
+No metric, limit or grade changed. The summary CSV has the same numbers. Its note column has the new words. Its status column has the new words for each row. The column is empty where a row has no grade. The other exports did not change.
