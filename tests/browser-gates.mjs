@@ -959,13 +959,14 @@ const MOBILE_TEXT_CLASSES = (() => {
    left with every block visible, so the text census below reads all of it. */
 /* THE PRINT. Each block prints below the title of the first page that shows it, a chart keeps its label
    size at the width of the paper, no control prints, and the screen gets its order back. */
-async function printCensus(page) {
+async function printCensus(page, reducedMotion = null) {
   const faults = [],
     size = page.viewportSize();
   const order = () =>
     page.evaluate(() =>
       [...document.querySelectorAll('main [data-view], main .dx-print-title')].map((e) => `${e.id || e.textContent.slice(0, 20)}<${e.parentElement.id || e.parentElement.dataset.view || ''}`).join('|')
     );
+  await page.emulateMedia({ reducedMotion }); // with "reduce", each size has a transition of 0.01 ms on the screen
   await page.setViewportSize({ width: 1680, height: 1200 }); // the report is printed from a desk screen
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   const before = await order();
@@ -1001,6 +1002,7 @@ async function printCensus(page) {
     /* The letters of a canvas are part of its picture, so a canvas that changes its shape prints flat letters. */
     for (const [c, h, w] of window.__printH) {
       const b = c.getBoundingClientRect();
+      if (b.height && c.clientWidth !== c.offsetWidth) out.push(`${c.id} has a border on paper, so its picture does not stand above its marks`);
       if (b.height && (Math.abs(b.height / h - 1) > 0.05 || Math.abs(b.width / w - 1) > 0.05))
         out.push(`${c.id} was drawn at ${Math.round(w)} × ${Math.round(h)} and prints at ${Math.round(b.width)} × ${Math.round(b.height)}`);
     }
@@ -1024,7 +1026,7 @@ async function printCensus(page) {
   });
   if (!r.charts) faults.push('no chart to measure in the print');
   faults.push(...new Set(r.out));
-  await page.emulateMedia({ media: null });
+  await page.emulateMedia({ media: null, reducedMotion: null });
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   if ((await order()) !== before) faults.push('the screen does not get its order back after the print');
   if ((await lists()) !== listsBefore) faults.push('a list does not close again after the print');
@@ -1095,7 +1097,7 @@ async function shellCensus(page) {
     return n;
   });
   if (canvas && !(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
-  for (const f of await printCensus(page)) faults.push(`print: ${f}`);
+  for (const motion of [null, 'reduce']) for (const f of await printCensus(page, motion)) faults.push(`print${motion ? ' with reduced motion' : ''}: ${f}`);
   /* A broken escape in the address names no section. The menu must still start. */
   const broken = await page.context().newPage();
   await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });

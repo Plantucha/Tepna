@@ -779,6 +779,10 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 }
 
 /* The width of an A4 page inside its margins. `dex-ui-render.js` sets the class for the time of the print. */
+/* A transition holds the old width at the moment of the measurement, also a transition of 0.01 ms. */
+body.dx-paper, body.dx-paper * { transition: none !important; }
+/* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
+body.dx-paper main canvas { border: 0 !important; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
