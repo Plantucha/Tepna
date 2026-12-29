@@ -45,6 +45,12 @@ def usable_pool(adapters, reserved=()):
     return sorted(set(open_)), sorted(set(held))
 
 
+def _homes(current):
+    """The stored `{device: adapter}` map with each address in upper case, as `usable_pool` gives them. A map
+    stored in lower case otherwise names radios that no pool holds, and every device it lists moves."""
+    return {d: str(a or "").upper() for d, a in (current or {}).items()}
+
+
 def assign(devices, pool, prior=None, reserved_pool=(), movable=None):
     """`{device: adapter}` — which radio serves which sensor. PURE and STICKY.
 
@@ -58,7 +64,7 @@ def assign(devices, pool, prior=None, reserved_pool=(), movable=None):
 
     With no open adapter at all, the reserved ones are used rather than leaving a device unassigned —
     a sensor on a contended radio still records; a sensor on no radio does not."""
-    prior = dict(prior or {})
+    prior = _homes(prior)
     usable = list(pool) or list(reserved_pool)
     if not usable:
         return {}
@@ -69,18 +75,16 @@ def assign(devices, pool, prior=None, reserved_pool=(), movable=None):
     # on this box that happens constantly. So balance arrives without anyone deliberately dropping a
     # link. `None` means "move nobody who has a home", which is the conservative default.
     freeable = {d for d in (movable or ())}
-    out, load = {}, {a: 0 for a in usable}
+    out = {}
     for dev in sorted(devices or []):
         home = prior.get(dev)
-        if home in load and dev not in freeable:
+        if home in usable and dev not in freeable:
             out[dev] = home
-            load[home] += 1
     for dev in sorted(devices or []):
         if dev in out:
             continue
-        target = min(usable, key=lambda a: (load[a], a))
-        out[dev] = target
-        load[target] += 1
+        # The radio with the fewest devices so far, then the lowest address.
+        out[dev] = min(usable, key=lambda a: (list(out.values()).count(a), a))
     return out
 
 
@@ -91,7 +95,7 @@ def apply_added(mac, adapters, devices, current, reserved, movable=None):
     currently connected — and only those are re-homed onto it; anyone mid-stream stays put and lands
     on the new plan at their next reconnect. Rebalancing everything on plug-in would drop every
     wearable at once, which is a worse outage than the contention it relieves."""
-    prior = current or {}  # no prior assignment is an empty one, in the move list as in `assign`
+    prior = _homes(current)  # no prior assignment is an empty one, in the move list as in `assign`
     pool, held = usable_pool(adapters, reserved)
     after = assign(devices, pool, prior, held, movable=movable)
     return after, sorted(d for d, a in after.items() if prior.get(d) != a)
@@ -103,7 +107,7 @@ def apply_removed(mac, adapters, devices, current, reserved=()):
     The devices it served have no home and are re-placed; everyone else stays put. This is the case
     that MUST act immediately — unlike an addition, a removal leaves sensors with no radio at all."""
     gone = str(mac or "").upper()
-    prior = current or {}  # no prior assignment is an empty one, in the move list as in `kept`
+    prior = _homes(current)  # no prior assignment is an empty one, in the move list as in `kept`
     kept = {d: a for d, a in prior.items() if a != gone}
     pool, held = usable_pool(adapters, reserved)
     after = assign(devices, pool, kept, held)
@@ -115,7 +119,7 @@ def rebalance_reason(before, after):
 
     Every reassignment is a real disconnect on a real sensor, so it is said out loud rather than
     happening quietly — the same rule the radio-switch event follows."""
-    prior = before or {}
+    prior = _homes(before)
     moves = [(d, prior.get(d), a) for d, a in sorted((after or {}).items()) if prior.get(d) != a]
     if not moves:
         return "no device moved"

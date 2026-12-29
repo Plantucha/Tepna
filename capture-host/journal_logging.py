@@ -39,10 +39,15 @@ SYSLOG_PRIORITY = {logging.CRITICAL: 2, logging.ERROR: 3, logging.WARNING: 4, lo
 
 
 class PriorityFormatter(logging.Formatter):
-    """Prefix each record with its syslog priority so journald can filter on severity."""
+    """Prefix each LINE of a record with its syslog priority so journald can filter on severity.
+
+    journald reads a stdout stream line by line and parses the prefix of each line alone. A prefix on the
+    first line only filed the traceback of an ERROR at priority 6, so `journalctl -p err` gave the message
+    and hid the cause. Only `\\n` ends a line for journald, so no other separator gets a prefix here."""
 
     def format(self, record: logging.LogRecord) -> str:
-        return f"<{SYSLOG_PRIORITY.get(record.levelno, 6)}>" + super().format(record)
+        prefix = f"<{SYSLOG_PRIORITY.get(record.levelno, 6)}>"
+        return prefix + super().format(record).replace("\n", "\n" + prefix)
 
 
 def install_logging(stream=None) -> logging.Formatter:
