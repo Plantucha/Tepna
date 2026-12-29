@@ -324,6 +324,24 @@ export const ALLOW = [
       'the frequency spectrum of the HR Variability page. spectrum prints literal text, evBadge markup of a literal label, and coordinates, axis values and frequencies that it calculates from finite numbers. The absent reason passes why, which escapes it. No file name reaches it.'
   },
   {
+    file: 'cpapdex-app.js',
+    match: "host.innerHTML = R.pagePart('nights', history) + R.pagePart('quality', acq, true) + R.renderNight(CURRENT)",
+    reason:
+      'the rows of the night, as before the pages. pagePart puts literal markup around a body that cpapdex-render.js built, and that file escapes each text of a file through its esc. Markup in each text and number field of an export, and in file names, put no element in the page (2026-12-29).'
+  },
+  {
+    file: 'cpapdex-app.js',
+    match: "host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : ''",
+    reason:
+      'the review of a saved export, as before the pages. pagePart adds literal markup, and renderReviewView escapes each text of the export. The same test with markup in each field put no element in the page (2026-12-29).'
+  },
+  {
+    file: 'cpapdex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the CPAPDex pages. Each page is literal markup, badge markup of registry ids, and numbers: fmtBand or toFixed formats a measured value, and a count such as the sessions of a night prints as a number of the analysis. The mode of the machine passes through esc. A reason from a file or an export passes through the word list and then through esc, and so does the note of the fusion. A test gives it a reason with an img tag and reads the escaped text.'
+  },
+  {
     file: 'ecgdex-hrv-render.js',
     match: 'more.innerHTML = html',
     reason:

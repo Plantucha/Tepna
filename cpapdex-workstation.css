@@ -1,0 +1,205 @@
+/*
+ * cpapdex-workstation.css — the parts of the look that only CPAPDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="home"] [data-view]:not([data-view~="home"]):not(#_),
+  body[data-dx="events"] [data-view]:not([data-view~="events"]):not(#_),
+  body[data-dx="pressure"] [data-view]:not([data-view~="pressure"]):not(#_),
+  body[data-dx="breathing"] [data-view]:not([data-view~="breathing"]):not(#_),
+  body[data-dx="oxygen"] [data-view]:not([data-view~="oxygen"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="limits"] [data-view]:not([data-view~="limits"]):not(#_),
+  body[data-dx="compare"] [data-view]:not([data-view~="compare"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_) { display: none !important; }
+}
+
+/* ── Time lines ── */
+.cx-tl { margin: 12px 0; }
+.cx-tl:empty, #nightHeader:empty { display: none; }
+.cx-tl .tl-name small { white-space: nowrap; }
+@media (min-width: 721px) { .cx-tl .tl-name > span:first-child > small { display: block; margin-left: 0; } }
+/* These axes do not start at 0, so a filled area would show a wrong size. */
+[data-lane="press"] path.a, [data-lane="epap"] path.a, [data-lane="rr"] path.a, [data-lane="tv"] path.a,
+[data-lane="mv"] path.a, [data-lane="pulse"] path.a { display: none; }
+
+/* Marks: the shared lane of words gives each mark its word as the title. */
+.cx-tl .tl-word { min-width: 3px; padding: 0; border: 0; border-radius: 1px; background: var(--text2); font-size: 0; }
+[data-lane="ev"] .tl-word { top: 2%; height: 28%; }
+[data-lane="ev"] .tl-word[title="Central apnea"] { top: 2%; background: var(--purple); }
+[data-lane="ev"] .tl-word[title="Obstructive apnea"] { top: 36%; background: var(--red); }
+[data-lane="ev"] .tl-word[title="Hypopnea"] { top: 70%; background: var(--amber); }
+.cx-four [data-lane="ev"] .tl-word { height: 21%; }
+.cx-four [data-lane="ev"] .tl-word[title="Obstructive apnea"] { top: 27%; }
+.cx-four [data-lane="ev"] .tl-word[title="Hypopnea"] { top: 52%; }
+.cx-four [data-lane="ev"] .tl-word[title="Apnea of no type"] { top: 77%; }
+.cx-four [data-lane="ev"] .tl-word[title="RERA"] { top: 77%; background: var(--blue); }
+[data-lane="ev"] .tl-y { position: relative; }
+[data-lane="ev"] .tl-y::before { content: "Central\A Obstr.\A Hypop."; position: absolute; inset: 4px 8px 4px auto; white-space: pre; text-align: right; line-height: 18px; }
+.cx-four [data-lane="ev"] .tl-y::before { content: "Central\A Obstr.\A Hypop.\A Other"; line-height: 14px; }
+/* The script gives these marks their height from the length or the depth of the event. */
+:is([data-lane="CA"], [data-lane="OA"], [data-lane="H"], [data-lane="dip"], [data-lane="dlen"]) .tl-word { top: auto; bottom: 0; }
+[data-lane="CA"] .tl-word { background: var(--purple); }
+[data-lane="OA"] .tl-word { background: var(--red); }
+[data-lane="H"] .tl-word { background: var(--amber); }
+[data-lane="dip"] .tl-word, [data-lane="dlen"] .tl-word { background: var(--blue); }
+[data-lane="pb"] .tl-word { top: 25%; height: 50%; background: var(--amber); }
+[data-lane="large"] .tl-word { top: 25%; height: 50%; background: var(--red); }
+[data-lane="mask"] .tl-word { top: 25%; height: 50%; background: var(--green); opacity: .75; }
+
+/* The large-leak limit. The script gives its height from the scale of the lane, and no line when the lane is empty. */
+.cx-limit [data-lane="leak"] .tl-plot::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--cx-limit); z-index: 1; border-top: 1px dashed var(--red); pointer-events: none; }
+.cx-dash { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px dashed var(--red); vertical-align: 3px; }
+.cx-key { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; }
+
+/* ── Number cards ── */
+.ov-tiles + .ov-tiles { margin-top: 12px; }
+.ov-tiles.n6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ov-tiles.n7 { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.ov-tiles.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* A long name can take two lines. The cards of one row share the lines of name, number and text, so the numbers stand level. */
+.ov-tiles { grid-auto-rows: auto; }
+.ov-tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: auto minmax(0, 1fr); row-gap: 0; }
+.ov-ti { grid-row: 1 / -1; }
+/* The rule of the detail level makes a shown card a flex row, so it leaves the shared lines. */
+body[data-mode="advanced"] .ov-tile[data-tier="secondary"], body[data-mode="research"] .ov-tile[data-tier] { display: grid !important; }
+/* These cards have a small trend as their fourth line. */
+#nuTiles .ov-tile { grid-row: span 4; }
+.ov-tl { align-content: start; }
+.ov-tb { display: grid; grid-row: 1 / -1; grid-template-rows: subgrid; row-gap: 0; }
+.cx-st { font-weight: 600; }
+.cx-st.ok { color: var(--green); }
+.cx-st.mid { color: var(--amber); }
+.cx-st.low { color: var(--red); }
+.cx-spark { display: block; width: 100%; height: 30px; margin-top: 8px; }
+.cx-spark path { fill: none; stroke: var(--teal); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+
+/* ── Blocks ── */
+.cx-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.cx-cards:empty { display: none; }
+.cx-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cx-cards > .card, .cx-sum > .card { margin: 0; min-width: 0; }
+.cx-sum { margin-top: 12px; }
+.cx-sum:empty { display: none; }
+.cx-more { max-width: none; margin-top: 14px; }
+/* The rule of the detail level makes a card a flex row, so its parts stand side by side and leave the card. */
+main .kpi[data-tier] { flex-direction: column; }
+.cx-more .ev { margin-right: 5px; }
+.cpap-clinical .ev.ev { margin-right: 5px; }
+.cx-rd + .dx-btn { margin-top: 10px; }
+body.light main .chart { background: var(--surface2); }
+.cx-more > .card, .cx-more > .kpi-grid, .cx-more > .readiness { margin-top: 14px; }
+.cx-side { margin-top: 4px; color: var(--text3); font-size: 12px; }
+.cx-limits { margin: 0; padding-left: 18px; color: var(--text2); font-size: 13px; line-height: 1.7; }
+.cx-none { margin: 18px 0; color: var(--text2); font-size: 14px; }
+.cx-none small { color: var(--text3); font-size: 12px; }
+.cx-rd { margin: 10px 0 0; color: var(--text2); font-size: 13px; line-height: 1.6; }
+.cx-rd b { color: var(--text); }
+.cx-part { margin-top: 12px; }
+#nightHeader { margin: 16px 0 12px; }
+#nightHeader .ev { margin-right: 4px; }
+body:not(.cpap-review) #nightHeader .nh-date { font-size: 14px; }
+main .dxl-ribbon { max-width: none !important; }
+main .page-sub:empty { display: none; }
+/* This note of the shared strip speaks to a builder. */
+.ev-legend .lg-note { display: none; }
+/* The line of the time goes behind the hours below it, so each hour stays readable. */
+.tl-rule .tl-plot { position: relative; z-index: 4; }
+.tl-rule .tl-plot span { padding: 0 3px; background: var(--surface); }
+
+/* ── The frame of a small chart: values left, times or steps below ── */
+.cx-fr { display: grid; grid-template-columns: 44px minmax(0, 1fr); margin: 18px 14px 0 0; }
+.cx-fy { position: relative; }
+.cx-fy span { position: absolute; right: 8px; transform: translateY(50%); color: var(--text3); font-size: 11px; white-space: nowrap; }
+.cx-fp { position: relative; height: 176px; border-bottom: 1px solid var(--border2); }
+.cx-fp > i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); }
+/* A bar can have the color of the line, so the line brings its own ground: the dashes of the key on a strip of the card. */
+.cx-fp > i.cx-lim { z-index: 1; height: 2px; margin-bottom: -1px; border-top: 0; background: repeating-linear-gradient(90deg, var(--red) 0 5px, var(--surface) 5px 9px); box-shadow: 0 0 0 2px var(--surface); }
+.cx-fp > b { position: absolute; bottom: 0; box-sizing: border-box; border: 0 solid transparent; border-width: 0 max(1px, 6%); background: var(--teal); background-clip: padding-box; }
+.cx-fp > b { border-inline-width: 1px; }
+.cx-fp > b u { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding-bottom: 2px; color: var(--text2); font-size: 11px; font-weight: 500; line-height: 1.2; text-decoration: none; white-space: nowrap; background: var(--surface); }
+.cx-fp > b.cx-no { height: 0; background: none; }
+.cx-fp > b.c-blue { background-color: var(--blue); }
+.cx-fp > b.c-green { background-color: var(--green); }
+.cx-fp > b.c-amber { background-color: var(--amber); }
+.cx-fp > b.c-red { background-color: var(--red); }
+.cx-fp > b.c-purple { background-color: var(--purple); }
+.cx-fp > b.c-gray { background-color: var(--text3); }
+.cx-fx { grid-column: 2; position: relative; height: 18px; }
+.cx-fx span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--text3); font-size: 11px; white-space: nowrap; }
+.cx-fn { margin: 8px 0 0; color: var(--text3); font-size: 12px; line-height: 1.5; }
+.cx-fn + .cx-fn { margin-top: 2px; }
+.cx-strip { position: relative; height: 16px; margin: 40px 14px 34px; background: var(--surface3); border-radius: 4px; }
+.cx-strip b { position: absolute; top: -4px; bottom: -4px; border-left: 2px solid var(--blue); }
+.cx-strip b span { position: absolute; bottom: 100%; left: 0; transform: translateX(-50%); padding-bottom: 3px; color: var(--text); font-size: 12px; white-space: nowrap; }
+.cx-strip b.below span { bottom: auto; top: 100%; padding: 3px 0 0; }
+.cx-sx { display: flex; justify-content: space-between; margin: 0 14px; color: var(--text3); font-size: 11px; }
+
+/* ── Tables ── */
+.cx-scroll { overflow-x: auto; }
+.cx-t { width: 100%; border-collapse: collapse; }
+.cx-t.cx-t th, .cx-t.cx-t td { padding: 9px 12px 9px 0; border-top: 1px solid var(--border); border-bottom: 0; color: var(--text2); font-size: 13px; font-weight: 400; text-align: left; vertical-align: top; }
+.cx-t.cx-t thead th { border-top: 0; color: var(--text3); font-size: 12px; font-weight: 500; }
+.cx-t.cx-t tbody th { color: var(--text); font-weight: 500; white-space: nowrap; }
+.cx-t.cx-t th, .cx-t.cx-t thead { background: transparent; }
+@media screen { .cx-t.cx-t td { font-size: 13px !important; } } /* the shared sheet sets each cell to 11 px */
+/* A phone hides the head of the table, so each cell then shows its own head. */
+.cx-h { display: none; }
+.cx-w { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.cx-w.t { color: var(--teal); }
+.cx-w.b { color: var(--blue); }
+.cx-w.a { color: var(--amber); }
+
+/* ── The table of all numbers: room between the rows, quiet section heads, numbers to the right ── */
+main .cpap-fulltable th { padding: 11px 12px; font-size: 12px; text-transform: none; letter-spacing: 0; color: var(--text2); }
+main .cpap-fulltable .pill { white-space: nowrap; }
+main .cpap-fulltable td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+main .cpap-fulltable .fmt-sec td { padding: 14px 12px 8px; background: none; font-size: 12px; font-weight: 650; text-transform: none; letter-spacing: 0; }
+main .cpap-fulltable th:nth-child(2), main .cpap-fulltable .fmt-v { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The strip already names each grade, so the word of the disc would stand there twice. */
+main .ev-legend .ev::after { content: none; }
+#resultsView { padding-bottom: 0; }
+
+@media (max-width: 1500px) { .ov-tiles.n6 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ov-tiles.n7 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1240px) { .cx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .cx-cards, .cx-cards.three { grid-template-columns: minmax(0, 1fr); }
+  .ov-tiles.n6, .ov-tiles.n7, .ov-tiles.n8 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx-fx .odd { visibility: hidden; }
+  .cx-t.cx-t thead { display: none; }
+  .cx-t.cx-t td:has(> .cx-h) { position: relative; padding-left: 38%; }
+  .cx-h { display: block; position: absolute; left: 0; color: var(--text3); font-size: 12px; }
+  main .cpap-clinical .ccl-tlrow { grid-template-columns: 70px minmax(0, 1fr); }
+  main .cpap-clinical .ccl-ev-name { flex-wrap: wrap; }
+  main .cpap-clinical .ccl-ev-conf { grid-column: 2; text-align: left; }
+  .cx-tl .tl-name small { white-space: normal; padding-right: 12px; }
+  main .cpap-fulltable.cpap-fulltable td:first-child, main .cpap-fulltable.cpap-fulltable th:first-child { padding-left: 12px; }
+  .cx-t.cx-t tr { display: block; padding: 8px 0; border-top: 1px solid var(--border); }
+  .cx-t.cx-t th, .cx-t.cx-t td { display: block; padding: 2px 0; border: 0; }
+  .tl-rule .tl-plot > span:nth-of-type(even) { visibility: hidden; }
+  [data-lane="ev"] .tl-y::before, .cx-four [data-lane="ev"] .tl-y::before { content: none; }
+}
+@media print {
+  /* A dark color scheme paints the edge of the paper black. */
+  :root { color-scheme: light; }
+  /* The title of the open page is no title of the report, and each part prints its own. */
+  #dxTitle { font-size: 0; }
+  #dxTitle::before { content: "CPAPDex"; font-size: 22px; }
+  #modeBar.mode-bar.mode-bar, .cx-screen { display: none !important; }
+  main * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .cx-card, .cx-tl, .cx-more .readiness-hero, .cx-more .kpi, .ov-tile, .ov-tiles, .tl-counts, .cx-t.cx-t tr { break-inside: avoid; }
+  .card-h, .dx-print-title, .cx-more > summary { break-after: avoid; }
+  .ov-tiles.n6, .ov-tiles.n7, .ov-tiles.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.has-data [data-view="files"], body.has-data [data-view="compare"]:not(:has(#comparatorHost > *)), .tl-head button, .tl-head details { display: none !important; }
+  .cx-t.cx-t th { color: var(--text); }
+  main table.cx-t.cx-t tbody th { white-space: nowrap !important; } /* a date stays on one line */
+}

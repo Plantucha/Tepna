@@ -299,7 +299,7 @@ const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/
  'analysis-stats.js','hrvdex-render.js',/* hrvdex-chartbadges.js — BOTH LANES OR NEITHER, listed here with readSources()'s own entry. The `hrvdex · chartbadges · ABSENCE-SURVEY` group runs this text in a `new Function` realm, so TEXT is all it needs and the group runs in this lane instead of skipping. */'hrvdex-chartbadges.js','hrvdex-chart.js','pat-gate.js','pat-align.js','consensus-dissent.js','trio-reference.js','tools/oracle-ecg-firmware-rr.mjs','manifest-gate.js','tools/build.mjs','tools/verify-fixtures.mjs','tools/regen-goldens.mjs','tools/regen-goldens-core.mjs','tools/regen-oxydex-goldens.mjs','tools/regen-ecgdex-goldens.mjs','tools/regen-ppgdex-goldens.mjs','tools/regen-pulsedex-goldens.mjs','tools/regen-hrvdex-goldens.mjs','tools/regen-glucodex-goldens.mjs','tools/regen-cpap-goldens.mjs','tools/regen-motiondex-goldens.mjs','signal-orchestrate.js','dex-ingest.js',
   'muse-frame.js','edf-writer.js','cpapdex-dsp.js','cpapdex-cross.js','cpapdex-edf.js','cpapdex-app.js','index.html','cpapdex-fusion.js','ecgdex-morph.js','ppgdex-morph.js','export-schema.js','dex-export.js',
   'ganglior-provenance.js','signal-frame.js','measurement-block.js','verdict.js','night-seal.js','glucodex-render.js','glucodex-app.js',
-  'cpapdex-render.js','pulsedex-overview.js','ecgdex-profile.js','glucodex-profile.js','ppgdex-profile.js',
+  'cpapdex-render.js','cpapdex-night-render.js','cpapdex-workstation.css','pulsedex-overview.js','ecgdex-profile.js','glucodex-profile.js','ppgdex-profile.js',
  // motiondex-dsp.js is EVAL'd into the realm above (line ~239) but its TEXT was never in env.sources,
  // so every source-mirror assertion about MotionDex silently had nothing to read in this lane. The
  // duration class gate surfaced it by asking all 8 node builders the same question and getting a hole
@@ -1732,7 +1732,13 @@ async function renderCoverageCPAPDex(){
     if(demo) demo.click();
     await waitForRender(doc, d=>{ const rv=d.getElementById('resultsView'); return rv && getComputedStyle(rv).display!=='none' && d.querySelectorAll('canvas[data-chart]').length>=2; });
 
-    const txt = (doc.body && doc.body.innerText) || '';
+    /* The app shows one page of its menu at a time, and innerText gives only what is shown.
+       So the probe opens each page and joins the texts, and it ends on the first page. */
+    const links = [...doc.querySelectorAll('.dx-nav a[data-page]')];
+    add(g, 'the page menu has its eleven pages', links.length === 11, links.length+' pages');
+    const seenText = links.map(a => { a.click(); return doc.body.innerText || ''; });
+    if(links[0]) links[0].click();
+    const txt = seenText.join('\n');
     add(g, 'no uncaught error during demo', !errored, errored);
     add(g, 'results view revealed', getComputedStyle(doc.getElementById('resultsView')).display !== 'none');
     add(g, 'dashboard rendered substantial content', txt.length > 2000, txt.length+' chars'+(txt.length > 2000?'':rigRead(rig, doc)));
