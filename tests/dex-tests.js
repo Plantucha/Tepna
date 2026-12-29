@@ -217723,6 +217723,11 @@
         many = picture(js, curve({ curves: 12, basis: 'epoch-median', q1: curve().psd, q3: curve().psd })),
         slow = picture(js, curve({ nyquistHz: 0.3 }));
       T.eq('1 · two peaks give two dots', one.dots, 2);
+      T.eq(
+        '1 · each dot has its frequency beside it',
+        (one.html.split('class="hv-spec phone"')[0].match(/<text class="p"[^>]*>[^<]*/g) || []).map((s) => s.replace(/.*>/, '')).join(),
+        '0.10 Hz,0.25 Hz'
+      );
       T.ok('1 · the chart has a mark', one.html.indexOf('[Total power]Power density by frequency') > 0);
       T.ok('1 · one curve is not called a median', !one.median && !one.area && !one.shade && one.html.indexOf('The curve comes from the whole recording.') > 0);
       T.ok('1 · one window is named as one window', picture(js, curve({ basis: 'epoch-median' })).html.indexOf('The curve comes from one five-minute window.') > 0);
@@ -217878,7 +217883,15 @@
         ['the whole recording', 1, { dispBasis: 'whole-record' }, 'Both are from the whole recording.'],
         ['an absent rMSSD beside a heart rate', 1, { dispRm: null, hrvAbsentReason: 'too short' }, 'rMSSD is unmeasured: too short.'],
         ['low confidence', 1, { hrvLowConfidence: true, hrvLowConfidenceReason: 'few beats' }, 'Low confidence: few beats.'],
-        ['a screen with no window', 2, { morph: { af: { suspiciousPct: null, windowsScored: 0 } } }, 'gave no result: too few readable beats. No beat class was computed.|Not measured'],
+        [
+          'a screen with no window',
+          2,
+          { morph: { af: { suspiciousPct: null, windowsScored: 0 } } },
+          'gave no result: no window gave enough readable beats to screen. No beat class was computed for this recording.|Not measured'
+        ],
+        ['a screen that scored windows and read no change', 2, { morph: { af: { suspiciousPct: null, windowsScored: 7 } } }, 'gave no result: no window gave a readable interval change.'],
+        ['beats that carry no class', 2, { morph: { af: {}, beatsAssessed: 0, beatsUnassessed: 1200 } }, 'None of the 1,200 beats could be assessed.|Not measured'],
+        ['a part of the beats with no class', 2, { morph: Object.assign({}, full.morph, { beatsUnassessed: 56 }) }, 'in 1,234 assessed beats, and 56 more could not be assessed.|'],
         ['the reason of an absent breathing rate', 3, { respRate: null, respRateReason: 'clock-seam' }, 'unmeasured: the clock jumps here.|Not measured'],
         ['a recording made in motion', 4, { ambulatory: true }, 'no sleep estimate: the recording was made in motion.|Not measured'],
         ['a short recording', 4, { longRec: false }, 'no sleep estimate: the recording is too short.|Not measured'],

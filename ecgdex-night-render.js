@@ -378,11 +378,13 @@
     if (fin(af.suspiciousPct) && af.windowsScored > 0) {
       out.push(`The rhythm screen flagged ${af.suspiciousPct} % of ${some(af.windowsScored, 'window', 'windows')}.`);
       ev.push('Rhythm screen', 'AF screen');
-    } else out.push('The rhythm screen gave no result: too few readable beats.');
+    } else out.push(`The rhythm screen gave no result: ${af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen'}.`);
     if (m.beatsAssessed > 0 && fin(m.nPAC) && fin(m.nPVC)) {
-      out.push(`The beat classifier marked ${some(m.nPAC, 'PAC', 'PACs')} and ${some(m.nPVC, 'PVC', 'PVCs')} in ${some(m.beatsAssessed, 'assessed beat', 'assessed beats')}.`);
+      out.push(
+        `The beat classifier marked ${some(m.nPAC, 'PAC', 'PACs')} and ${some(m.nPVC, 'PVC', 'PVCs')} in ${some(m.beatsAssessed, 'assessed beat', 'assessed beats')}${m.beatsUnassessed > 0 ? `, and ${m.beatsUnassessed.toLocaleString('en-US')} more could not be assessed` : ''}.`
+      );
       ev.push('PACs', 'PACs (S)', 'PVCs', 'PVCs (V)');
-    } else out.push('No beat class was computed.');
+    } else out.push(m.beatsUnassessed > 0 ? `None of the ${m.beatsUnassessed.toLocaleString('en-US')} beats could be assessed.` : 'No beat class was computed for this recording.');
     return { say: out.join(' '), tag: ev.length ? 'Requires external confirmation' : null, ev };
   }
   function sumBreath(r) {

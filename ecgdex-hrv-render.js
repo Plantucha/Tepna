@@ -245,7 +245,11 @@
     const dots = EDGES.slice(1)
       .map(([, a, b]) => bandPeak(s, a, b, top))
       .filter((k) => k != null)
-      .map((k) => `<circle cx="${x(at(k))}" cy="${y(s.psd[k])}" r="5"/>`)
+      .map((k) => {
+        const cx = +x(at(k)),
+          left = cx > RT - 70; // the label of a point near the right end stands on its left
+        return `<circle cx="${cx}" cy="${y(s.psd[k])}" r="5"/><text class="p" x="${cx + (left ? -9 : 9)}" y="${Math.max(T + 10, +y(s.psd[k]) - 4)}"${left ? ' text-anchor="end"' : ''}>${at(k).toFixed(2)} Hz</text>`;
+      })
       .join('');
     const cut = top < F_END ? `<rect class="h" fill="url(#hvSpecCut-${kind})" x="${x(top)}" y="${T}" width="${(RT - +x(top)).toFixed(1)}" height="${B - T}"/>` : '';
     return {
