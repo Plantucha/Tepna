@@ -164,9 +164,6 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
 .kpi-val.ok{color:var(--green)}.kpi-val.warn{color:var(--amber)}.kpi-val.bad{color:var(--red)}.kpi-val.neutral{color:var(--blue)}
 
 /* ── quality + generic card ── */
-.card{background:var(--surface);border:var(--b);border-radius:var(--r-md);padding:18px 20px;margin-bottom:14px}
-.card-h{font-size:14px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;letter-spacing:-.01em}
-.card-h::before{content:'';width:3px;height:14px;border-radius:2px;background:linear-gradient(180deg,var(--teal),var(--blue))}
 .q-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:12px}
 .q-stat{background:rgba(255,255,255,.02);border:1px solid rgba(255,255,255,.05);border-radius:var(--r-sm);padding:13px 15px}
 /* A WHITE-ALPHA TILE IS INVISIBLE ON A WHITE GROUND. `.q-stat` paints a 2 % white fill and a 5 %
@@ -326,14 +323,6 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .acc-bout-tbl td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.04);font-family:'IBM Plex Mono',monospace;color:var(--text2)}
 .acc-bout-tbl tr:last-child td{border-bottom:none}
 
-@media(max-width:1080px){.app-shell{grid-template-columns:1fr}.sidebar{display:none}}
-/* PHONE NAV. The shared stylesheet hides `.sidebar` at 1080 px (ans-design.css
-   §24) and already styles a bottom rail (§26.8), but it anchors that rail at
-   `left:260px` for a sidebar that is no longer on screen. The rail takes
-   the full width, and the content ends above it. The export buttons are a menu
-   in the header (`dex-ui.css`), so no bar covers the page. */
-@media(max-width:1080px){.mobile-nav{left:0 !important}.mobile-nav-item{text-decoration:none}.main-content{padding-bottom:24px}}
-@media print{.mobile-nav{display:none !important}}
 
 @media(max-width:768px){#ecgCanvas{height:230px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
 .hx-row { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0 2px; }
@@ -348,8 +337,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-info:hover .hx-pop, .hx-info:focus .hx-pop, .hx-info:focus-within .hx-pop { display:block; }
 @media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
 </style>
-<link rel="stylesheet" href="ecgdex-workstation.css">
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="ecgdex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/ECGDex">
@@ -398,7 +387,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages">
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
       <div class="sec-label" id="dxg-night">This Night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="night" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
@@ -419,8 +408,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       </ul>
       <div class="sec-label" id="dxg-files">Setup</div>
       <ul aria-labelledby="dxg-files">
-        <li><a class="dx-item" data-page="files" href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
-        <li><a class="dx-item" data-page="profile" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span><span class="dx-hint" id="dxAge" hidden>add age</span></a></li>
+        <li><a class="dx-item" data-page="files" data-always href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" data-always href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span><span class="dx-hint" id="dxAge" hidden>add age</span></a></li>
       </ul>
     </nav>
     <div id="recSwitcher"></div>
@@ -469,7 +458,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="dx-head">
         <h2 class="topbar-title" id="dxTitle" tabindex="-1">ECGDex</h2>
         <p class="page-sub no-data-only">Raw ECG (130 Hz µV) → R-peaks → HRV · CVHR · sleep staging. One signal, computed on this device.</p>
-        <p class="page-sub ov-only"><span id="ovNight">—</span><span id="ovRange">—</span></p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span></p>
       </div>
       <div class="topbar-actions">
         <div class="dx-depth"><span>Detail</span><div id="modeBar"></div></div>
@@ -507,13 +496,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
     <div id="ovLoad" role="status" hidden></div>
-    <a id="tlChip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
+    <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night"></div>
       <div class="ov-tiles" id="btTiles" data-view="beats"></div>
       <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
       <div class="card" id="nightTl" data-view="night"></div>
-      <div id="nightNotes" data-view="night"></div>
+      <div id="nightNotes" class="tl-counts" data-view="night"></div>
       <div class="ov-main" data-view="night beats">
       <div class="scope-card" id="scopeCard">
         <div class="scope-head">
@@ -554,8 +543,13 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <div class="card" id="btNight" data-view="beats"></div>
       <div class="ov-panels" id="ovPanels"></div>
     </div>
-    <!-- The text here states why a page is empty. `dex-ui-render.js` fills and shows it. -->
+    <!-- The box states why a page is empty. `dex-ui-render.js` puts the template of the cause into it. -->
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No recording is open. Open an ECG file, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="addRecBtn">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make an example</button></template>
+    <template data-dx-empty="sleep"><p>Sleep and surges need at least 90 minutes with beats. This recording has less.</p></template>
+    <template data-dx-empty="nights"><p>This page compares nights. Add a second recording to fill it.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="addRecBtn">Add recording</button></template>
+    <template data-dx-empty="checks"><p>This page compares the ECG with other sensors of the same night. Load an RR, HR or ACC file to fill it.</p></template>
+    <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
 
     <section class="dx-page" data-view="night">
     <h2 class="dx-print-title">Whole Night</h2>
@@ -571,7 +565,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div id="kpiQuality" style="display:none"></div>
 
     <!-- GANGLIOR -->
-    <div id="gangSection" style="display:none">
+    <div id="gangSection" data-dx-result style="display:none">
       <div class="section-title">Ganglior Events <span class="st-note">for the Integrator · <span id="gangCount">0</span> events</span></div>
       <div class="card" id="gangCard"><div id="gangBody"></div></div>
     </div>
@@ -949,6 +943,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="application/json" id="ecBuiltinNet" src="ecg-klimbat-feature-net-v0.4.0-f16.json"></script>
 <script type="module" src="ecgdex-stager.js"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
+<script src="dex-parts-render.js"></script>
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>
 <script src="ecgdex-morph.js"></script>
@@ -958,6 +953,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="dex-ingest.js"></script>
 <script type="module" src="ecgdex-app.js"></script>
 <!-- The page switch, after the app: it reads the page that the app drew. -->
+<script src="dex-timeline-render.js"></script>
 <script src="ecgdex-night-render.js"></script>
 <script src="ecgdex-hrv-render.js"></script>
 <script src="ecgdex-beats-render.js"></script>

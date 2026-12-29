@@ -1,0 +1,14 @@
+---
+bump: patch
+type: changed
+apps: [ECGDex]
+brief: none
+---
+
+The look of ECGDex is now in shared files. The other apps can take the same frame, menu, number cards, charts and time line from them. ECGDex looks the same as before, and no number, grade, limit or export changed.
+
+`dex-ui.css` holds the colors, the frame, the menu, the cards, the tables and the evidence words. It also has the rules for a phone and for print. `ecgdex-workstation.css` keeps the rules that only ECGDex needs.
+
+`dex-parts-render.js` draws the number card and the line chart. `dex-timeline-render.js` draws the night on one time axis. `dex-ui-render.js` names no app: the page gives each word and each page name.
+
+Each line chart and each lane of the time line now has a name for a screen reader. Hatching marks each stretch with no value, and its reason stands beside it.

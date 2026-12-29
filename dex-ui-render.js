@@ -4,8 +4,17 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * DISPLAY ONLY. This file calculates no value and reads no recording. It shows and hides blocks that the
- * app has drawn. `dex-ui.css` hides each block whose `data-view` does not name the page in `body[data-dx]`.
+ * app has drawn. The sheet of the app hides each block whose `data-view` does not name the page in `body[data-dx]`.
  * With no script, or with `data-dx="all"`, every block shows, so a fault here can hide no result.
+ *
+ * THE PAGE GIVES EACH WORD AND EACH PAGE NAME, so this file names no app:
+ *   <nav class="dx-nav" data-home="KEY" data-files="KEY" data-print="Title of the printed report">
+ *   <a data-page="KEY" data-always>             a page that needs no recording (its key is no empty page)
+ *   <template data-dx-empty="start|KEY|other">  the text and the buttons of an empty page: with no recording,
+ *                                               for one page, or for each page that has no text of its own
+ *   <section class="dx-page" data-view="KEY">   the blocks of a page; a page whose sections show no result is empty
+ *   data-dx-result                              a block that counts as a result and is no card, table or chart
+ * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
   'use strict';
@@ -14,18 +23,21 @@
     main = doc.querySelector('main');
   const $ = (id) => doc.getElementById(id);
   const items = [...doc.querySelectorAll('a[data-page]')];
-  if (!main || !items.length) return;
+  if (!main || !items.length || !$('dxTitle') || !$('dxEmpty')) return;
 
   /* One entry for each page: the title is the menu text, so the two cannot differ. */
   const pages = new Map();
   for (const a of doc.querySelectorAll('.dx-nav a[data-page]')) pages.set(a.dataset.page, { title: a.querySelector('span').textContent, href: a.getAttribute('href') });
 
-  /* Why a page can be empty with a recording open. A page that is not here has no such state. */
-  const EMPTY = {
-    sleep: 'Sleep and surges need at least 90 minutes with beats. This recording has less.',
-    nights: 'This page compares nights. Add a second recording to fill it.',
-    checks: 'This page compares the ECG with other sensors of the same night. Load an RR, HR or ACC file to fill it.'
-  };
+  const nav = doc.querySelector('.dx-nav');
+  const first = [...pages.keys()][0];
+  const named = (key) => (pages.has(nav.dataset[key]) ? nav.dataset[key] : first);
+  const HOME = named('home'),
+    FILES = named('files');
+  const always = new Set(items.filter((a) => a.hasAttribute('data-always')).map((a) => a.dataset.page));
+  /* Why a page can be empty: the page holds one template for each cause. */
+  const EMPTY = new Map();
+  for (const t of doc.querySelectorAll('template[data-dx-empty]')) EMPTY.set(t.dataset.dxEmpty, t);
 
   const has = () => body.classList.contains('has-data');
   const loading = () => body.classList.contains('is-loading');
@@ -101,32 +113,35 @@
     if (a.dataset.page) $('dxTitle').focus({ preventScroll: true });
   });
   window.addEventListener('popstate', () => {
-    if (!follow(location.hash, true)) show(has() ? 'night' : 'files');
+    if (!follow(location.hash, true)) show(has() ? HOME : FILES);
   });
 
   /* ── Export menu ── */
   const exp = $('dxExport'),
     expBtn = $('dxExportBtn');
   function openExport(on) {
+    if (!exp || !expBtn) return;
     exp.classList.toggle('open', on);
     expBtn.setAttribute('aria-expanded', String(on));
   }
-  expBtn.addEventListener('click', () => openExport(!exp.classList.contains('open')));
-  doc.addEventListener('click', (e) => {
-    if (!exp.contains(e.target)) openExport(false);
-  });
-  exp.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    openExport(false);
-    expBtn.focus();
-  });
+  if (exp && expBtn) {
+    expBtn.addEventListener('click', () => openExport(!exp.classList.contains('open')));
+    doc.addEventListener('click', (e) => {
+      if (!exp.contains(e.target)) openExport(false);
+    });
+    exp.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      openExport(false);
+      expBtn.focus();
+    });
+  }
 
   /* ── State that the app changes: a recording, the load panel, a section with no result ── */
   /** True when the page shows a result block and not only its headings. */
   function pageHasContent() {
     for (const sec of main.querySelectorAll('.dx-page')) {
       if (!views(sec).includes(page)) continue;
-      for (const n of sec.querySelectorAll('.card, table, .kpi, #gangSection, canvas, svg')) if (n.getClientRects().length && n.childNodes.length) return true;
+      for (const n of sec.querySelectorAll('.card, table, .kpi, [data-dx-result], canvas, svg')) if (n.getClientRects().length && n.childNodes.length) return true;
     }
     return false;
   }
@@ -139,39 +154,21 @@
     note.hidden = from.age === 'you' || from.age === 'detected';
   }
 
-  function button(text, target) {
-    const b = doc.createElement('button');
-    b.type = 'button';
-    b.className = 'dx-btn';
-    b.dataset.act = 'clickEl';
-    b.dataset.target = target;
-    b.textContent = text;
-    return b;
-  }
-
   function refresh() {
     const box = $('dxEmpty');
-    let text = '';
-    let actions = [];
-    if (!loading() && page !== 'files' && page !== 'profile') {
-      if (!has()) {
-        text = 'No recording is open. Open an ECG file, or make an example night.';
-        actions = [button('Open file', 'addRecBtn'), button('Make an example', 'genBtn')];
-      } else if (!pageHasContent()) {
-        text = EMPTY[page] || 'This recording gives no result for this page.';
-        if (page === 'nights') actions = [button('Add recording', 'addRecBtn')];
-      }
+    let cause = '';
+    if (!loading() && !always.has(page)) {
+      if (!has()) cause = 'start';
+      else if (!pageHasContent()) cause = EMPTY.has(page) ? page : 'other';
     }
-    if (box.dataset.text !== text) {
-      box.dataset.text = text;
-      const p = doc.createElement('p');
-      p.textContent = text;
-      box.replaceChildren(p, ...actions);
+    if (box.dataset.cause !== cause) {
+      box.dataset.cause = cause;
+      box.replaceChildren(...(EMPTY.has(cause) ? [EMPTY.get(cause).content.cloneNode(true)] : []));
     }
-    box.hidden = !text;
-    $('dxReport').disabled = expBtn.disabled = !has();
+    box.hidden = !cause;
+    for (const b of [$('dxReport'), expBtn]) if (b) b.disabled = !has();
     if (!has()) openExport(false);
-    $('dxReady').textContent = loading() ? 'Working' : 'Ready';
+    if ($('dxReady')) $('dxReady').textContent = loading() ? 'Working' : 'Ready';
     ageNote();
   }
 
@@ -180,16 +177,16 @@
     const now = { data: has(), load: loading() };
     const before = was;
     was = now;
-    if (now.load && !before.load && page === 'files') {
+    if (now.load && !before.load && page === FILES) {
       loadingFromFiles = true;
-      show('night');
+      show(HOME);
       toTop();
     } else if (!now.load && before.load && loadingFromFiles) {
       loadingFromFiles = false;
-      if (!now.data) show('files');
+      if (!now.data) show(FILES);
     }
-    if (now.data && !before.data && page === 'files') show('night');
-    if (!now.data && before.data && !now.load) show('files');
+    if (now.data && !before.data && page === FILES) show(HOME);
+    if (!now.data && before.data && !now.load) show(FILES);
     refresh();
   }
   let queued = false;
@@ -212,7 +209,7 @@
   window.addEventListener('beforeprint', () => {
     screenPage = page;
     body.dataset.dx = 'all';
-    $('dxTitle').textContent = 'Night report';
+    if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
     window.dispatchEvent(new Event('resize'));
   });
   window.addEventListener('afterprint', () => {
@@ -220,6 +217,6 @@
     window.dispatchEvent(new Event('resize'));
   });
 
-  if (!follow(location.hash, true)) show(has() ? 'night' : 'files');
+  if (!follow(location.hash, true)) show(has() ? HOME : FILES);
   window.DexUI = { show, page: () => page };
 })();

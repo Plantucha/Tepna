@@ -1009,6 +1009,8 @@ function readSources() {
        #30164). The union below reads the pages on disk, and main holds a page from before a new file
        until the walker builds it. So the guard skipped these files on a fresh tree. */
     'dex-ui-render.js',
+    'dex-parts-render.js',
+    'dex-timeline-render.js',
     'ecgdex-night-render.js',
     'ecgdex-hrv-render.js',
     'ecgdex-beats-render.js',
@@ -3758,6 +3760,10 @@ async function main() {
     'hrvdex-render.js',
     'pulsedex-render.js',
     'pulsedex-overview.js',
+    /* The shared page parts (2026-12-29). `ecgdex-render.js` takes its number cards and charts from
+       `window.DexParts`, so this file runs before it. */
+    'dex-parts-render.js',
+    'dex-timeline-render.js',
     'ecgdex-render.js',
     'ppgdex-render.js',
     'motiondex-render.js',
@@ -4092,6 +4098,8 @@ async function main() {
     // §RN last finding — the two ECGScope time-axis helpers, hoisted out of the canvas draw so the
     // node lane can pin the tick spacing and the label text without a canvas shim.
     ECGUI: ctx.ECGUI,
+    DexParts: ctx.DexParts,
+    DexTimeline: ctx.DexTimeline,
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
