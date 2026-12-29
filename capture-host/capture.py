@@ -5450,8 +5450,9 @@ async def run_polar(dev: dict, root: str):
                         # traffic on this characteristic is our own responses, in order. `_on_ctrl` above
                         # removes the device pushes; what can still be in flight is a STALE response — a
                         # previous command that timed out and then answered — and returning that as this
-                        # command's verdict is how a rejected START reads as accepted. Both bytes are
-                        # checked: 0xF0 marks a response, [1] echoes the opcode we asked for.
+                        # command's verdict is how a rejected START reads as accepted. `pmd.answers`
+                        # compares the command byte and the measurement type, because each stream gets the
+                        # same commands in turn and a late reply for one of them looks like the next one's.
                         #
                         # A mismatch yields NO_ACK rather than a retry loop, deliberately, for two
                         # reasons. It is TRUE — we did not get our answer — and `NO_ACK` already means
@@ -5479,12 +5480,12 @@ async def run_polar(dev: dict, root: str):
                                 timeout,
                             )
                             return b""
-                        if pmd.is_control_response(got) and got[1] == cmd[0]:
+                        if pmd.answers(cmd, got):
                             return got
                         log.debug(
-                            "%s control frame answers a different command (want op %#04x, got %s) — treating as no ack",
+                            "%s control frame answers a different command (want %s, got %s) — treating as no ack",
                             name,
-                            cmd[0],
+                            cmd[:2].hex(),
                             got[:3].hex(),
                         )
                         return b""
@@ -5632,6 +5633,7 @@ async def run_polar(dev: dict, root: str):
                             # Verity refuses ACC at 200 Hz). But no text, status key or night record may
                             # then call those values the offer of the device.
                             _menu = settings.get(0x00) if settings and not _part else None
+                            _ranges = settings.get(0x02) if settings and not _part else None
                             # ∅ AN UNREAD MENU IS SAID OUT LOUD FOR EVERY STREAM, config or no
                             # config. The warning below it fires only for a stream whose configured
                             # rate went unmet, so a stream with no `rates` entry reached the whole
@@ -5803,6 +5805,8 @@ async def run_polar(dev: dict, root: str):
                                     device_factor=pmd.start_reply_factor(ack),
                                     start_params=ack[5:],
                                     reply_more=ack[4:5],
+                                    offered_range=_ranges,
+                                    chosen_range=pmd.start_range(cmd),
                                 )
                             if pmd_started:  # record + re-register at the ACTUAL negotiated rate
                                 stream_fs[meas] = used_fs
@@ -5864,6 +5868,16 @@ async def run_polar(dev: dict, root: str):
                                     scale_source,
                                     pmd.stated_factor_text(ack),
                                 )
+                                _range = pmd.start_range(cmd)
+                                if _ranges and _range is not None and max(_ranges) > _range:
+                                    log.info(
+                                        "%s %s: START asked for range %s, and the device also offers %s. A "
+                                        "movement beyond the range is cut.",
+                                        name,
+                                        pmd.MEAS_NAME.get(meas, meas),
+                                        _range,
+                                        [r for r in _ranges if r > _range],
+                                    )
                                 _register(meas, used_fs)
                                 # `charging_why` TRAVELS WITH `charging`, ALWAYS. A START that cleared the
                                 # flag and left the reason behind published a record that contradicted

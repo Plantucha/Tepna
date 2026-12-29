@@ -5577,30 +5577,6 @@
       "why": "for a file that is not resumed the header has just been written into the 1 MiB buffer, so the file on disk is empty and _last_row_clocks returns None — the same seed the else-arm passes."
     },
     {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=None, newline=\"\\n\") as fh:",
-      "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding=None, in append_daemon_start.)"
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=\"utf-8\", newline=None) as fh:",
-      "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline=None, in append_daemon_start.)"
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", newline=\"\\n\") as fh:",
-      "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: encoding dropped, in append_daemon_start.)"
-    },
-    {
-      "class": "no-distinguishing-input",
-      "key": "- with open(path, \"a\", encoding=\"utf-8\", newline=\"\\n\") as fh: | + with open(path, \"a\", encoding=\"utf-8\", ) as fh:",
-      "probe": "wrote the same payload through all five variants and compared BYTES: sha256 identical (ASCII a;b;c -> 8d547a4bd9aff627; non-ASCII a;hciö中;c -> 7853aa6b326904f6), so no content distinguishes them. Also locale.getpreferredencoding(False) is UTF-8 under LANG=C.UTF-8, LANG=C and LANG=POSIX (PEP 538 coercion), and os.linesep == '\\n' on this box and in CI.",
-      "why": "Two independent reasons, one per kwarg. encoding: the mutant differs only where the runner's preferred encoding is not UTF-8, which this environment cannot produce — the same argument as the nightqc.py entries. newline: on WRITE, newline=None translates '\\n' to os.linesep, which IS '\\n' on Linux, so the translation is the identity here; it would differ on Windows, which this box is not. Keeping both kwargs explicit is still correct — they state the intent and they are what makes the file portable — but killing the mutant would need control of the runner's locale or a different OS, neither of which a test in this suite can have. (This entry: newline dropped, in append_daemon_start.)"
-    },
-    {
       "brief": "residue 2026-10-26-the-absorbed-civil-shift-reaches-no-night-artifact",
       "class": "no-distinguishing-input",
       "function": "HostClockLogWriter.__init__",

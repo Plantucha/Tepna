@@ -101,6 +101,20 @@ def is_control_response(data: bytes) -> bool:
     return len(data) >= 2 and data[0] == CTRL_RESPONSE_MARKER
 
 
+def answers(cmd: bytes, reply: bytes) -> bool:
+    """True when `reply` is the device's answer to `cmd`: the same command AND the same measurement type.
+
+    The command byte alone let a late reply for one stream answer for the next one, because the daemon
+    sends the same three commands for each stream in turn. A menu of the gyroscope then read as the menu
+    of the accelerometer, and a START of one stream confirmed another. The device echoes the type at byte
+    2 (`02 09` gave `f0 02 09 00 00` on a Verity Sense, 2026-08-02).
+
+    A command with no type byte (the two status questions) has none to compare."""
+    if not is_control_response(reply) or reply[1] != cmd[0]:
+        return False
+    return len(cmd) < 2 or [b & 0x3F for b in reply[2:3]] == [cmd[1] & 0x3F]
+
+
 def stopped_measurements(data: bytes) -> list[int] | None:
     """The measurement types in an `ONLINE_MEASUREMENT_STOPPED` push, or None if this is not one.
 
@@ -658,6 +672,16 @@ def stated_factor_text(reply: bytes) -> str:
     if reply[4:5] in (b"", b"\x00"):
         return "no factor"
     return "no factor in its first reply frame, and more frames follow that nothing reads"
+
+
+def start_range(cmd: bytes | None) -> int | None:
+    """The full-scale range that a START command asks for, or None when it names none or there is none.
+
+    Read from the command itself, so it is right for the negotiated command and for the fixed one."""
+    if cmd is None:
+        return None
+    vals = dict(tlv_settings(cmd, 2)).get(0x02)
+    return vals[0] if vals else None
 
 
 def fixed_settings(meas: int) -> dict[int, list[int]]:
