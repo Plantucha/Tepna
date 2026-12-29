@@ -174,6 +174,62 @@ def test_active_nights_unreadable_night_is_PROTECTED_not_skipped(tmp_path, monke
         )
 
 
+def _one_file_fails(monkeypatch, name, exc):
+    """`listdir` gives the names in sorted order, and the age read of `name` stops with `exc`. The file
+    is there for `isfile`: this is the file that goes away between the two calls of the scan."""
+    real_listdir, real_getmtime = os.listdir, os.path.getmtime
+
+    def getmtime(path):
+        if os.path.basename(path) == name:
+            raise exc
+        return real_getmtime(path)
+
+    monkeypatch.setattr(diskguard.os, "listdir", lambda path: sorted(real_listdir(path)))
+    monkeypatch.setattr(diskguard.os.path, "getmtime", getmtime)
+
+
+def _night_with(cap, night, old=(), new=()):
+    """A made-up night: each `old` file is far past the settle time, each `new` file is fresh. Returns
+    a `now` one second after the fresh files."""
+    _mk_nights(str(cap), [night])
+    for f in (*old, *new):
+        (cap / night / f).write_text("x")
+    now = os.path.getmtime(cap / night) + 1
+    for f in old:
+        os.utime(cap / night / f, (0, 1000.0))
+    return now
+
+
+def test_PLANT_one_file_that_goes_away_does_not_hide_a_new_stream_behind_it(tmp_path, monkeypatch):
+    """The temporary file is first in the scan and a new stream is second. One file that goes away skips
+    that file only, so the night is active. PLANT: the error stops the scan of the night (the code
+    before), or the scan stops at that file (`break`): the set is empty."""
+    cap = tmp_path / "captures"
+    now = _night_with(cap, "2026-07-19", old=["a.tmp"], new=["b_ECG.txt"])
+    _one_file_fails(monkeypatch, "a.tmp", FileNotFoundError("renamed into place"))
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}
+
+
+def test_PLANT_the_same_file_beside_old_files_only_is_a_settled_night(tmp_path, monkeypatch):
+    """The same temporary file, and each other file is old. A file that is gone is not a write in
+    progress, so the night is settled. PLANT: the file that went away keeps the night active."""
+    cap = tmp_path / "captures"
+    now = _night_with(cap, "2026-07-19", old=["a.tmp", "b_ECG.txt", "c_ACC.txt"])
+    _one_file_fails(monkeypatch, "a.tmp", FileNotFoundError("renamed into place"))
+    assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == set()
+
+
+def test_PLANT_each_other_error_on_one_file_keeps_the_night_active(tmp_path, monkeypatch):
+    """Only "file not found" skips a file. With each other error the scan does not know if the night
+    records, and the set protects from deletion, so the night stays active. The other files are old
+    here: the error alone keeps it. PLANT: the skip takes each `OSError`, and the set is empty."""
+    cap = tmp_path / "captures"
+    now = _night_with(cap, "2026-07-19", old=["a.tmp", "b_ECG.txt"])
+    for exc in (PermissionError("denied"), OSError("EIO")):
+        _one_file_fails(monkeypatch, "a.tmp", exc)
+        assert diskguard.active_nights(str(cap), 600, _now=lambda: now) == {"2026-07-19"}, repr(exc)
+
+
 def test_active_nights_missing_dir_is_empty():
     assert diskguard.active_nights("/no/such/captures", 600) == set()
 

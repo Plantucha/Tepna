@@ -13,6 +13,7 @@
 # connect that raises the absent-device error and read the sleeps it takes.
 
 import asyncio
+import time as _realtime
 
 import pytest
 from bleak.exc import BleakDeviceNotFoundError
@@ -299,6 +300,9 @@ def test_only_the_ERROR_backoff_is_counted_and_the_warning_reaches_the_journal(
     """Drives `_retry_sleep` itself, both sides of its one branch: the steady cadences must leave the
     counter untouched, and a device over budget must say so in the journal."""
     monkeypatch.setattr(capture, "_RETRY_JITTER", 0.0)
+    # A YOUNG process, stated here: the window starts at the process start, and this test must not
+    # depend on how long ago the test run imported `capture`.
+    monkeypatch.setattr(capture, "_PROC_START_MONO", capture._time.monotonic())
     # No sleep patch: every call below passes delay 0.0, so `asyncio.sleep(0)` is what runs. Patching
     # `capture.asyncio.sleep` with a lambda that calls `asyncio.sleep` recurses into itself — the two
     # names are the same object.
@@ -307,6 +311,7 @@ def test_only_the_ERROR_backoff_is_counted_and_the_warning_reaches_the_journal(
         for why in ("charging", "stalled", "not_worn"):
             await capture._retry_sleep("H10", 0.0, why, 1)
         assert capture._RETRY_STAMPS == {}, "a steady recheck has no attempts/hour requirement to breach"
+        assert capture._RETRY_SINCE == {}, "and a device with no backoff stays out of the report"
         await capture._retry_sleep("H10", 0.0, "backoff", 1)
         assert len(capture._RETRY_STAMPS["H10"]) == 1
 
@@ -325,3 +330,75 @@ def test_only_the_ERROR_backoff_is_counted_and_the_warning_reaches_the_journal(
     with caplog.at_level("WARNING"):
         asyncio.run(capture._retry_sleep("O2Ring-S", 0.0, "backoff", 10))
     assert caplog.text.count("attempts/hour") == first, "deduped inside the window"
+
+
+# ── BS-1 · THE WINDOW STARTS AT THE PROCESS START ───────────────────────────────────────────────────
+# The window started at the FIRST error backoff of a device. A device that was quiet for ten hours and
+# then had a storm of thirty backoffs in twenty minutes had no rate and no warning for a full hour: the
+# hour that the warning is for. The daemon watches from its start, so the window starts there.
+
+
+class _Clock:
+    """`capture._time` with a monotonic that the test sets. Each other name is the real module."""
+
+    def __init__(self, t):
+        self.t = t
+
+    def monotonic(self):
+        return self.t
+
+    def __getattr__(self, name):
+        return getattr(_realtime, name)
+
+
+def _storm(clock, name, count, step=40.0):
+    """`count` error backoffs of `name` through `_retry_sleep`, `step` seconds apart on the fake clock."""
+
+    async def _drive():
+        for i in range(count):
+            clock.t += step
+            await capture._retry_sleep(name, 0.0, "backoff", i + 1)
+
+    asyncio.run(_drive())
+
+
+def test_PLANT_an_OLD_process_warns_in_the_FIRST_storm_of_a_device(_fresh_rate_counters, monkeypatch, caplog):
+    """Ten hours after the start, the first storm of a device. The window is covered from the start
+    stamp, so the rate is measured in that storm and the warning comes at the first backoff over budget.
+    PLANT: `_RETRY_SINCE.setdefault(name, _mono)` gives no warning and a null rate here."""
+    monkeypatch.setattr(capture, "_RETRY_JITTER", 0.0)
+    clock = _Clock(500_000.0)
+    monkeypatch.setattr(capture, "_time", clock)
+    monkeypatch.setattr(capture, "_PROC_START_MONO", clock.t - 36_000.0)
+    start = capture._PROC_START_MONO
+    with caplog.at_level("WARNING"):
+        _storm(clock, "RingS", 20)
+        assert "attempts/hour" not in caplog.text, "exactly 20 in the hour is not yet a breach"
+        _storm(clock, "RingS", 1)
+    assert caplog.text.count("attempts/hour") == 1 and "RingS: 21.0 reconnect" in caplog.text, caplog.text
+    assert capture._RETRY_SINCE == {"RingS": start}, "the one start stamp of the process, and no second one"
+    got = capture.retry_rate_report(capture._RETRY_STAMPS, capture._RETRY_SINCE, clock.t)
+    assert got["RingS"]["rate"] == 21.0 and got["RingS"]["reason"] is None, got
+
+
+def test_PLANT_a_YOUNG_process_gives_no_warning_and_a_null_rate_with_its_reason(
+    _fresh_rate_counters, monkeypatch, caplog
+):
+    """Ten minutes after the start, the same storm. No part of an hour gives an estimate: the rate is
+    null, the reason names what was observed, and no warning comes. One hour after the start the window
+    is covered, and the next backoff over budget warns.
+    PLANT: a window that is covered from its first second (`observing_since - window_sec`) warns here."""
+    monkeypatch.setattr(capture, "_RETRY_JITTER", 0.0)
+    clock = _Clock(500_000.0)
+    monkeypatch.setattr(capture, "_time", clock)
+    monkeypatch.setattr(capture, "_PROC_START_MONO", clock.t - 600.0)
+    start = capture._PROC_START_MONO
+    with caplog.at_level("WARNING"):
+        _storm(clock, "RingS", 30)  # 30 backoffs in 20 min: the process is 30 min old at the end
+        assert "attempts/hour" not in caplog.text, "a part of an hour gives no estimate and no warning"
+        got = capture.retry_rate_report(capture._RETRY_STAMPS, capture._RETRY_SINCE, clock.t)
+        assert got["RingS"]["rate"] is None, got
+        assert got["RingS"]["reason"] == "backoff rate RingS: observed 1800 s of the 3600 s window", got
+        clock.t = start + 3600.0 - 40.0  # one step before the full hour
+        _storm(clock, "RingS", 1)  # this backoff is AT the full hour: the window is covered now
+    assert caplog.text.count("attempts/hour") == 1 and "RingS: 31.0 reconnect" in caplog.text, caplog.text
