@@ -128,12 +128,12 @@ main .val-card td:first-child { color: var(--text2); font-weight: 550; }
 #trendBody { display: grid; grid-template: auto auto / repeat(2, minmax(0, 1fr)); grid-auto-flow: column; column-gap: 16px; }
 #trendBody > .mini-h { margin-top: 0 !important; }
 #trendBody > .q-note { grid-column: 1 / -1; }
-.clk-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.clk-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1080px) {
   #trendBody { display: block; }
   #trendBody > svg + .mini-h { margin-top: 14px !important; }
 }
-@media (max-width: 720px) { .clk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1100px) { .clk-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 @keyframes ld-turn { to { transform: rotate(360deg); } }
 @keyframes ld-sweep { to { transform: translateX(100%); } }
@@ -438,4 +438,53 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
   .nt-s text { font-size: 12px; }
   .nb-more dl { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .nb-more dd { margin-bottom: 8px; }
+}
+
+/* ── Signal Quality, Cross-checks and Sensor Clock ── */
+#qlCharts > .card, #ckClock > .card { margin-bottom: 12px; }
+#ckClock { margin-top: 12px; }
+.ck-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 26px; }
+.ck-cap { margin: 4px 0 0; color: var(--text3); font-size: 11.5px; line-height: 1.45; }
+.ck-b { fill: var(--teal); opacity: .85; }
+.ck-hit { fill: transparent; }
+.ck-hit:hover { fill: var(--text3); opacity: .22; }
+.ck-hole { fill: url(#ckHatch); }
+.ck-amb { fill: var(--amber); }
+.ck-hl { stroke: var(--text3); stroke-width: 2; opacity: .55; }
+.ck-k { display: inline-block; width: 14px; height: 9px; margin: 0 5px 0 10px; }
+.ck-k:first-child { margin-left: 0; }
+.ck-k.line { height: 2px; vertical-align: middle; background: var(--teal); }
+.ck-k.hole { background: repeating-linear-gradient(45deg, var(--text3) 0 1.5px, transparent 1.5px 4.5px); }
+.ck-k.amb { background: var(--amber); }
+.ck-bars { margin: 10px 0 8px; }
+.ck-row { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 12fr) 68px; align-items: center; gap: 10px; min-height: 25px; font-size: 12px; color: var(--text2); }
+.ck-row i { display: block; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--text3) 16%, transparent); }
+.ck-row u { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: var(--teal); }
+.ck-row u[hidden] { display: none; }
+.ck-row b { min-width: 52px; text-align: right; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ck-limit { margin: 0 0 12px; }
+/* The four results of this card stand on the tiles above it. */
+#qualityCard .q-grid { display: none; }
+#qualityCard .q-note:first-of-type { margin-top: 0; }
+#ckNote { margin-bottom: 12px; }
+/* The charts of the heart-rate card come before its table. */
+#hrCard { flex-direction: column; }
+#hrCard[style*="block"] { display: flex !important; }
+#hrBody { display: contents; }
+#hrBody > .mini-h { order: 1; }
+#hrBody > svg { order: 2; }
+#hrDiff { order: 3; margin-top: 12px; }
+#hrBody > .q-note { order: 4; }
+#hrBody > .tbl-scroll { order: 5; margin-top: 12px; }
+/* A comparison of two results of one strap shows its range in one neutral color. */
+:is(#valBody, #hrBody, #accBody) .pill { color: var(--text2); background: color-mix(in srgb, var(--text3) 14%, transparent); border-color: var(--border2); }
+:is(#valBody, #hrBody) td:is(.ok, .warn, .bad) { color: inherit !important; }
+#accBody .gang-pill { border-color: var(--border2) !important; }
+@media (max-width: 1100px) { .ck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 720px) {
+  .ck-grid { grid-template-columns: minmax(0, 1fr); }
+  .val-card .tbl-scroll table { font-size: 11.5px; }
+  .val-card .tbl-scroll :is(th, td) { padding: 8px 5px; }
+  .val-card .tbl-scroll td .ev { display: flex; margin-bottom: 2px; }
+  .val-card .tbl-scroll td .pill { white-space: nowrap; padding: 2px 6px; font-size: 10.5px; }
 }

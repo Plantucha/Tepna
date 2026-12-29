@@ -707,14 +707,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- QUALITY -->
     <div id="qualitySection" style="display:none">
       <div class="section-title">Signal Quality <span class="st-note">how much of the recording is usable</span></div>
-      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the per-channel table sits ABOVE the first result card
-           of this section, which is where the owner's direction put it (agent board entry 6514). -->
+      <!-- Number cards first, then charts, then the detail (approved layout 2026-12-28).
+           `ecgdex-checks-render.js` fills the tiles and the charts. The four results of `qualityCard` stand
+           on the tiles, so the card shows its note only. The table for each channel closes the section. -->
+      <div class="ov-tiles" id="qlTiles"></div>
+      <div id="qlCharts"></div>
       <div class="card" id="sqTableCard"></div>
-      <!-- THE HEADLINE OF THIS SECTION STANDS ABOVE ITS DEEPEST DETAIL. The four quality KPIs used to
-           sit under the three clock-drift panels, so a reader met the Allan deviation of the host
-           divergence before the coverage figure that decides whether to read any of it. The owner's
-           direction (agent board entry 6514) is that the per-channel table opens the section, and it
-           still does. -->
       <div class="card" id="qualityCard"></div>
     </div>
     </section>
@@ -725,28 +723,32 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
          firmware reported. It is a trust band, not a result band: §🎙️ forbids reading a firmware
          summary as ground truth, so the heading says agreement. Shown by `_syncBandTitles`. -->
     <div class="section-title" id="slXchk" style="display:none">Device Cross-Checks <span class="st-note">this analysis against the device’s own values. Agreement is not proof.</span></div>
-    <!-- VALIDATION -->
-    <div class="card val-card" id="valCard" style="display:none">
-      <div class="card-h">Device RR: HRV comparison <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">from this ECG and from the strap</span></div>
-      <div id="valBody"></div>
-    </div>
-
+    <div class="q-note" id="ckNote" hidden>Most of these checks compare two results from one strap. A fault of the strap can be in both. No check here is an independent validation.</div>
+    <div class="ov-tiles" id="ckTiles" hidden></div>
     <!-- HR CROSS-CHECK -->
     <div class="card val-card" id="hrCard" style="display:none">
-      <div class="card-h">Device HR — Heart-Rate Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECG-derived vs device bpm</span></div>
+      <div class="card-h">Device HR: heart-rate comparison <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">from this ECG and from the strap</span></div>
       <div id="hrBody"></div>
+      <div id="hrDiff"></div>
     </div>
 
     <!-- ACC CROSS-CHECK -->
     <div class="card val-card" id="accCard" style="display:none">
-      <div class="card-h">Device ACC — Breathing &amp; Motion Cross-Check <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">accelerometer ⟷ EDR breathing · sleep stages</span></div>
+      <div class="card-h">Device ACC: breathing and motion <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">chest motion against ECG breathing and the sleep estimate</span></div>
       <div id="accBody"></div>
+    </div>
+
+    <!-- VALIDATION -->
+    <div class="card val-card" id="valCard" style="display:none">
+      <div class="card-h">Device RR: HRV comparison <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">from this ECG and from the strap</span></div>
+      <div id="valBody"></div>
     </div>
     </section>
 
     <section class="dx-page" data-view="clock">
     <h2 class="dx-print-title">Sensor Clock</h2>
       <div class="card" id="sqDriftCard"></div>
+      <div id="ckClock"></div>
     </section>
 
     <section class="dx-page" data-view="files">
@@ -983,6 +985,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="ecgdex-sleep-render.js"></script>
 <script src="ecgdex-numbers-render.js"></script>
 <script src="ecgdex-nights-render.js"></script>
+<script src="ecgdex-checks-render.js"></script>
 <script src="dex-ui-render.js"></script>
 <script>
 // keep the chip name element in sync (app.js sets text via showChip shim)

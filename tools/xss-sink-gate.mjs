@@ -330,6 +330,12 @@ export const ALLOW = [
       'the night chart of the Sleep & Surges page. It is literal markup, the rows that ecgdex-night-render.js builds for its own page, and the causes of the surge search, which pass esc, with their time. No file name reaches it.'
   },
   {
+    file: 'ecgdex-checks-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'put writes the tiles and the charts of three pages. The makers print literal names, evBadge markup of literal labels, and values from finite numbers. A reason of the analysis passes esc, which escapes five characters. No file name reaches it.'
+  },
+  {
     file: 'ecgdex-nights-render.js',
     match: "$('ntTiles').innerHTML = tiles(kept, undated, gaps)",
     reason: 'the tiles of the Across Nights page. tiles prints literal names, evBadge markup of literal labels, dates made from finite times and numbers. No file name reaches it.'

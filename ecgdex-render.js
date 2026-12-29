@@ -1005,6 +1005,8 @@ window.evBadge = evBadge;
     if (!st || !night) return '';
     const S = SQ_DRIFT_SERIES;
     const div = (dp.windows || []).map((w) => w.residFirstMs).filter(Number.isFinite);
+    const rates = (dp.windows || []).map((w) => w.ppm).filter(Number.isFinite),
+      all = (dp.windows || []).length;
     /* A rate that the engine measured and declined to use is no result (Clock Contract §7). */
     const refused = ax.applied === false ? ax.reason || 'the clock engine did not use this rate' : null;
     const curve = (refused ? [] : st.curve || []).filter((c) => c && c.tauSec > 0 && c.adevPpm > 0);
@@ -1024,6 +1026,31 @@ window.evBadge = evBadge;
         'ppm',
         end ? `averaged over ${(end.tauSec / 60).toFixed(0)} min` : refused ? 'the clock rate was refused' : 'no curve for this recording'
       ) +
+      tile(
+        'Difference at the end',
+        S.divergence,
+        refused ? '—' : ovNum(ax.totalMs, 0),
+        'ms',
+        refused ? 'refused · ' + refused : Number.isFinite(ax.totalMs) ? 'the correction that the page applies' : 'the analysis stated no reason'
+      ) +
+      tile('Windows with a rate', S.rate, all ? String(rates.length) : '—', '', all ? `of ${all} five-minute windows` : 'no window was examined') +
+      tile('Slowest window', S.rate, rates.length ? arrMinL(rates).toFixed(1) : '—', 'ppm', rates.length ? 'lowest rate of one window' : 'no window has a rate') +
+      tile('Fastest window', S.rate, rates.length ? arrMaxL(rates).toFixed(1) : '—', 'ppm', rates.length ? 'highest rate of one window' : 'no window has a rate') +
+      tile(
+        'Largest step',
+        S.divergence,
+        refused || !Number.isFinite(ax.maxStepMs) ? '—' : ax.maxStepMs.toFixed(1),
+        'ms',
+        refused ? 'refused · ' + refused : Number.isFinite(ax.maxStepMs) ? 'between two points of the smoothed difference' : 'the analysis stated no reason'
+      ) +
+      tile(
+        'Clock jumps',
+        S.divergence,
+        Array.isArray(dp.steps) && dp.stepsExamined > 0 ? String(dp.steps.length) : '—',
+        '',
+        Array.isArray(dp.steps) && dp.stepsExamined > 0 ? `of ${dp.stepsExamined.toLocaleString('en-US')} steps, limit ${dp.stepBoundMs / 1000} s` : dp.stepsReason || 'no step was examined'
+      ) +
+      tile('Noise at the shortest time', S.allan, curve[0] ? curve[0].adevPpm.toFixed(0) : '—', 'ppm', curve[0] ? `averaged over ${curve[0].tauSec.toFixed(1)} s` : 'no curve for this recording') +
       '</div>'
     );
   }
@@ -1200,6 +1227,7 @@ window.evBadge = evBadge;
     if (global.ECGHrv) global.ECGHrv.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
+    if (global.ECGChecks) global.ECGChecks.render(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');

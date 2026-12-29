@@ -136821,17 +136821,45 @@
         /* the clock tiles */
         var dp = { night: { ppm: -12.1, ppmUncertainty: 0.7, anchors: 5617, spanMs: 21600000 }, windows: [{ residFirstMs: 0 }, { residFirstMs: -269 }] };
         var ax = { ok: true, applied: true, stability: { curve: [{ tauSec: 7860, adevPpm: 0.73 }] } };
-        T.eq('CONTROL · an accepted clock rate shows its three figures', tilesOf(U.clockTiles(dp, ax)).map(pair), [
+        T.eq('CONTROL · an accepted clock rate shows its figures, and each absent figure says why', tilesOf(U.clockTiles(dp, ax)).map(pair), [
           ['-12.1ppm', '± 0.7 ppm · 5617 anchors over 6.0 h'],
           ['269ms', 'sensor clock against the recorder'],
-          ['0.73ppm', 'averaged over 131 min']
+          ['0.73ppm', 'averaged over 131 min'],
+          ['—', 'the analysis stated no reason'],
+          ['0', 'of 2 five-minute windows'],
+          ['—', 'no window has a rate'],
+          ['—', 'no window has a rate'],
+          ['—', 'the analysis stated no reason'],
+          ['—', 'no step was examined'],
+          ['1ppm', 'averaged over 7860.0 s']
+        ]);
+        var more = tilesOf(
+          U.clockTiles(
+            { night: dp.night, steps: [], stepsExamined: 5616, stepBoundMs: 1000, windows: [{ ppm: -43.4 }, { ppm: null }, { ppm: 24.2 }] },
+            Object.assign({}, ax, { totalMs: -266.4, maxStepMs: 2.24 })
+          )
+        ).map(pair);
+        T.eq('the seven later clock tiles show the figures of the engine', more.slice(3, 9), [
+          ['-266ms', 'the correction that the page applies'],
+          ['2', 'of 3 five-minute windows'],
+          ['-43.4ppm', 'lowest rate of one window'],
+          ['24.2ppm', 'highest rate of one window'],
+          ['2.2ms', 'between two points of the smoothed difference'],
+          ['0', 'of 5,616 steps, limit 1 s']
         ]);
         T.eq('a refused clock axis draws no tile', U.clockTiles(dp, Object.assign({}, ax, { ok: false })), '');
         T.eq('no axis and no night draw no tile', U.clockTiles(dp, null) + U.clockTiles(null, ax), '');
         T.eq('a rate that the engine did not apply is not shown, and the reason is', tilesOf(U.clockTiles(dp, Object.assign({}, ax, { applied: false, reason: 'rate above the limit' }))).map(pair), [
           ['—', 'refused · rate above the limit'],
           ['269ms', 'sensor clock against the recorder'],
-          ['—', 'the clock rate was refused']
+          ['—', 'the clock rate was refused'],
+          ['—', 'refused · rate above the limit'],
+          ['0', 'of 2 five-minute windows'],
+          ['—', 'no window has a rate'],
+          ['—', 'no window has a rate'],
+          ['—', 'refused · rate above the limit'],
+          ['—', 'no step was examined'],
+          ['—', 'no curve for this recording']
         ]);
 
         /* the class shares */
@@ -151643,7 +151671,8 @@
         'ecgdex-beats-render.js',
         'ecgdex-sleep-render.js',
         'ecgdex-nights-render.js',
-        'ecgdex-numbers-render.js'
+        'ecgdex-numbers-render.js',
+        'ecgdex-checks-render.js'
       ]; // render files opt in as they migrate (Part C, one at a time; seeded 2026-07-05; the 9 added 2026-07-07 close the remaining bare-tile set — badge leads the value/tile; oxydex+hrvdex rs-val migrated 2026-07-05; integrator-render.js added 2026-07-06 — already compliant, its kpi() leads with evBadge(), locked test-only w/ NO re-bundle)
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
@@ -151698,6 +151727,10 @@
         'ecgdex-beats-render.js': { 'a count tile': /U\.ovTile\('pulse', name, label, / },
         'ecgdex-sleep-render.js': { 'the surge tile': /U\.ovTile\(\s*'pulse',\s*'Surges per hour',\s*'CVHR index',/, 'a stage tile': /U\.ovTile\(icon, name, label, / },
         'ecgdex-numbers-render.js': { 'the mark of an event': /at\.insertAdjacentHTML\(row \? 'beforeend' : 'beforebegin', eventMark\(name\)\)/ },
+        'ecgdex-checks-render.js': {
+          'a tile': /window\.ECGUI\.ovTile\(icon, name, label, /,
+          'the title of a chart': /<div class="mini-h">\$\{window\.evBadge\(c\.label\)\}\$\{c\.name\}<\/div>/
+        },
         'ecgdex-nights-render.js': {
           'the title of a chart': /<div class="mini-h">\$\{window\.evBadge\(c\.label\)\}\$\{c\.name\}<\/div>`;/,
           'the title of a table column': /window\.evBadge\(i > 2 \? CHARTS\[i - 3\]\.label : 'Coverage'\)/
@@ -218646,6 +218679,173 @@
       );
       T.ok('5 · it calls no analysis part', !/ECGDSP|DexClock|SignalOrchestrate|\bfetch\(|Date\.now|new Date\(/.test(js));
       T.ok('5 · no text gives a verdict', !/apnea (found|risk)|no apnea|healthy|normal|excellent|poor/i.test(words(got.join('')) + js));
+    });
+
+    /* The three pages that say how far to trust a night: ecgdex-checks-render.js. It counts and draws. */
+    group('ECGDex Signal Quality, Cross-checks and Sensor Clock — windows, bands, gaps and reasons', 'ecgdex · quality · checks · clock · gap', function (T) {
+      var src = (env.docs || {})['ecgdex-checks-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '',
+        rnd = (env.sources || {})['ecgdex-render.js'] || '',
+        app = (env.sources || {})['ecgdex-app.js'] || '',
+        U = env.ECGUI;
+      T.ok('control · the script, the page and the app were read', src.length > 5000 && html.length > 5000 && rnd.length > 5000 && app.length > 5000);
+      if (!src || !U || typeof U.ovTile !== 'function') return T.skip('ECGUI', 'not loaded');
+      function load(s, byId) {
+        var w = {
+          ECGUI: U,
+          evBadge: (l) => '{' + l + '}',
+          ECGNight: { hrGaps: (r) => r.gaps || [], why: (k) => 'why-' + k },
+          ECG_REGISTRY: {}
+        };
+        new Function('window', 'document', s)(w, { getElementById: (id) => (byId || {})[id] || null });
+        return w.ECGChecks;
+      }
+      var C = load(src);
+      function plant(what, from, to, read) {
+        var n = src.split(from).length - 1;
+        T.ok('PLANT · ' + what + ' is found', n === 1 && JSON.stringify(read(load(src.replace(from, to)))) !== JSON.stringify(read(C)), n + ' places');
+      }
+
+      /* 1 · A refused window is a gap, not a zero. */
+      var ep = (s, q) => ({ startSec: s, sqi: q });
+      var r = {
+        epochs: [ep(0, 0.99), ep(600, 0.95), ep(900, 0.97)],
+        epochsRefused: [{ tMin: 5, reason: 'clock-seam' }],
+        ttSec: [10, 299, 310, 700, 899, 900],
+        nnCorrected: [1, 1, 1, 0, 1, 1],
+        nBeats: 6
+      };
+      var win = (K) => K.windows(r, (e) => e.sqi);
+      T.eq('1 · the refused window keeps its place in time and has no value', JSON.stringify(win(C).map((p) => [p.a, p.y])), '[[0,0.99],[300,null],[600,0.95],[900,0.97]]');
+      T.eq('1 · each corrected interval counts in its window, and a refused window counts none', JSON.stringify(C.corrected(r).map((p) => p.y)), '[2,null,1,1]');
+      T.eq('1 · two lists of two lengths give no count', C.corrected({ epochs: r.epochs, ttSec: [1], nnCorrected: [] }).length, 0);
+      plant('a refused window that reads 0', 'y: null, why: e.reason', 'y: 0, why: e.reason', win);
+      plant('a window end that belongs to two windows', 'at[i] >= list[k].b', 'at[i] > list[k].b', (K) => K.corrected(r));
+
+      /* 2 · The line stops at a gap. */
+      var line = (K) => {
+        var s = K.timeChart({ name: 'N', label: 'L', unit: '', digits: 2, total: 1200, t0Ms: Date.UTC(2026, 0, 1, 22), pts: K.windows(r, (e) => e.sqi), cap: '' });
+        return s.match(/class="nt-l" d="([^"]*)"/)[1].match(/M/g).length;
+      };
+      T.eq('2 · the line starts again after the refused window', line(C), 2);
+      plant('a line that crosses the gap', 'last = null;\n          continue;', 'continue;', (K) => {
+        var pts = [
+          { a: 0, b: 300, y: 1 },
+          { a: 300, b: 360, y: null },
+          { a: 360, b: 660, y: 2 }
+        ];
+        return K.timeChart({ name: 'N', label: 'L', unit: '', digits: 0, total: 900, t0Ms: null, pts: pts, cap: '' });
+      });
+      T.ok(
+        '2 · one value draws no chart and says so',
+        /nt-none/.test(C.timeChart({ name: 'N', label: 'L', unit: '', digits: 0, total: 9, t0Ms: null, pts: [{ a: 0, b: 1, y: 1 }], cap: '', empty: 'few' }))
+      );
+
+      /* 3 · Bands: each value is in one band. */
+      var sq = [1, 0.95, 0.9499, 0.9, 0.8, 0.5, 0.49, 0, NaN];
+      T.eq('3 · the limits of the score bands', JSON.stringify(C.scoreBands(sq).map((b) => b.v)), '[2,2,1,1,2]');
+      T.eq('3 · no score gives no row', C.scoreBands([]).length, 0);
+      plant('a band limit that moves', "['0.90 to 0.95', 0.9]", "['0.90 to 0.95', 0.91]", (K) => K.scoreBands(sq));
+      var rates = [-32, -30, -12, 0, 9.9, null, NaN].map((p) => ({ ppm: p }));
+      T.eq(
+        '3 · every rate is counted once, and an absent rate is not',
+        C.rateBands(rates).reduce((a, b) => a + b.v, 0),
+        5
+      );
+      T.ok(
+        '3 · each rate is inside the band that counts it',
+        C.rateBands([{ ppm: -30 }, { ppm: 10 }])
+          .filter((b) => b.v)
+          .every((b) => /^(-30 to |10 to )/.test(b.name)),
+        C.rateBands([{ ppm: -30 }, { ppm: 10 }])
+      );
+      T.eq('3 · one rate for all windows is one row', C.rateBands([{ ppm: 2 }, { ppm: 2 }]).length, 1);
+      T.eq(
+        '3 · the grades count the registry, in order of trust',
+        JSON.stringify(C.gradeRows({ a: { evidence: 'heuristic' }, b: { evidence: 'measured' }, c: { evidence: 'heuristic' } }).map((g) => g.name + g.v)),
+        '["measured1","rule of thumb2"]'
+      );
+
+      /* 4 · An absent value is a dash with its reason. */
+      var bare = {
+        epochs: [],
+        epochsRefused: [],
+        peaks: [],
+        morph: null,
+        meanSQI: null,
+        analyzablePct: null,
+        analyzablePctReason: 'coverage <x>',
+        coveragePct: null,
+        coveragePctReason: 'no span',
+        correctionRate: null,
+        correctionRateReason: 'no intervals',
+        flatSec: null,
+        cvhr: null,
+        stagesReason: 'too short'
+      };
+      var q0 = C.qualityTiles(bare);
+      T.eq('4 · ten tiles, and each one is a dash', (q0.match(/unmeasured · /g) || []).length, 10);
+      T.ok(
+        '4 · the reasons of the analysis show, with markup escaped',
+        q0.indexOf('coverage &lt;x&gt;') > 0 && q0.indexOf('no span') > 0 && q0.indexOf('no intervals') > 0 && q0.indexOf('too short') > 0 && q0.indexOf('<x>') < 0
+      );
+      plant('a tile that hides its reason', 'ok ? sub : none(why)', 'sub', (K) => K.qualityTiles(bare));
+      var full = Object.assign({}, bare, { correctionRate: 0.88, nCorrected: 177, nBeats: 19795 });
+      T.ok('4 · the correction rate does not name the kept intervals as its population', /177 replaced/.test(C.qualityTiles(full)) && !/177[^<]*19,795/.test(C.qualityTiles(full)));
+      var drift = (applied) => C.checkTiles({ driftProfile: { night: { ppm: -12.11, spanMs: 2.16e7 } }, hostAxis: { applied: applied, reason: 'rate-refused' } }, null, null);
+      T.ok('4 · a clock rate that the engine refused is not a number here', /12\.1/.test(drift(true)) && !/12\.1/.test(drift(false)) && /rate-refused/.test(drift(false)));
+      plant('a refused clock rate that shows', 'D && !refused ? val(D.ppm, 1) : null', 'D ? val(D.ppm, 1) : null', (K) =>
+        K.checkTiles({ driftProfile: { night: { ppm: -12.11, spanMs: 2.16e7 } }, hostAxis: { applied: false, reason: 'rate-refused' } }, null, null)
+      );
+
+      /* 5 · The heart-rate difference needs both values. */
+      var hr = {
+        overlayStepSec: 60,
+        overlay: [
+          { t: 0, ecg: 60, dev: 58 },
+          { t: 60, ecg: 61, dev: null },
+          { t: 120, ecg: 60, dev: 61 },
+          { t: 180, ecg: 60, dev: 60 }
+        ]
+      };
+      var diff = (K) => K.hrDiff({ t0Ms: 0 }, hr, 240);
+      T.ok(
+        '5 · three points, a sign and no line over the second with one value',
+        /3 values from -1\.0 to \+2\.0 bpm/.test(diff(C)) &&
+          (
+            diff(C)
+              .match(/class="nt-l" d="([^"]*)"/)[1]
+              .match(/M/g) || []
+          ).length === 2
+      );
+      plant('an absent strap value that reads as 0', 'fin(o.ecg) && fin(o.dev) ? o.ecg - o.dev : null', 'o.ecg - o.dev', diff);
+      T.eq('5 · no strap heart rate, no chart', C.hrDiff({}, null, 10), '');
+      T.eq('5 · no clock windows, no charts', C.clockCharts({ driftProfile: null }, 10), '');
+
+      /* 6 · Words: the app still writes each text that this file replaces, and one word has the limit of its row. */
+      var lost = [];
+      Object.keys(C.PILLS).forEach((id) => Object.keys(C.PILLS[id]).forEach((w) => app.indexOf(w) < 0 && rnd.indexOf(w) < 0 && lost.push(w)));
+      C.TEXTS.forEach((t) => app.indexOf(t[0]) < 0 && html.indexOf(t[0]) < 0 && lost.push(t[0]));
+      T.eq('6 · each replaced text is a text of the app', lost.join(' | '), '');
+      var pill = (t, rowName, card) => ({ textContent: t, closest: (s) => (s === 'tr' ? { cells: [{ textContent: rowName }] } : { id: card }) });
+      var say = (K0, box, pills) => {
+        var by = {};
+        by[box] = { querySelectorAll: (s) => (s === '.pill' ? pills : []) };
+        load(K0, by).words();
+        return pills.map((p) => p.textContent).join(' | ');
+      };
+      T.eq('6 · match has the limit of its row', say(src, 'valBody', [pill('match', 'Beats'), pill('match', 'Mean RR')]), 'below 3 % | below 2 %');
+      T.eq(
+        '6 · Moderate has the limit of its card',
+        say(src, 'accBody', [pill('Moderate', '', 'accAgreementCard'), pill('Moderate', '', 'accStagingCard')]),
+        'mean error 1.5 to 3 br/min | 70 to 85 %'
+      );
+
+      /* 7 · The page. */
+      ['qlTiles', 'qlCharts', 'ckTiles', 'hrDiff', 'ckClock', 'qualityCard', 'sqTableCard', 'hrCard', 'accCard', 'valCard'].forEach((id) =>
+        T.eq('7 · the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1)
+      );
+      T.ok('7 · the renderer calls this file', /ECGChecks\.render\(scope\)/.test(rnd));
     });
 
     /* ECGDex redesign step 7 (2026-12-29): All Numbers reads the finished rows, and Across Nights draws one point
