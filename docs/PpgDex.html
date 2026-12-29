@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e5ad5e509bf4" data-compute-hash="bee352c9fa22">
+<html lang="en" data-manifest-hash="6286308cb788" data-compute-hash="ba25e8d4ba69">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3vfIIx9rVL3w2TsxN+Wrd2HCvsQ4lo25ibwZ074pkB0=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OO59lz2JGBGYUtD6ZlcoQ8xty1ZdkzfPhQjCIrHwER4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-oQfoJf2pcRWedDcybiCbJS1DMdfT0wCI9Tr0GngXax4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uuDJhq2P9VzatQV16Kt33CaAjkL2F9j/hE+PBA5oG8w='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3vfIIx9rVL3w2TsxN+Wrd2HCvsQ4lo25ibwZ074pkB0=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-CL8nD0KWaYHDvZ8W0j68zEJXjwPtbw5VZq09d03qSOE=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OO59lz2JGBGYUtD6ZlcoQ8xty1ZdkzfPhQjCIrHwER4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-WJjZLK01B1dV3QJWK7kcmc/qb8uOsmZaF2lFu2/hQx8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oQfoJf2pcRWedDcybiCbJS1DMdfT0wCI9Tr0GngXax4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -5772,6 +5772,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       'longBeats',
       'clockAlignment',
       'source',
+      /* The mark of a made-up recording (PulseDex). A file that lost it read as a real night. */
+      'synthetic',
       'startEpochMs',
       'endEpochMs',
       'offsetMin',
@@ -6034,6 +6036,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
       'source',
+      'synthetic',
       'startEpochMs',
       'offsetMin',
       'contentId',
@@ -6197,7 +6200,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           'rtcVerifiedAtMs'
         ]
       ],
-      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect', 'synthetic']],
       [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
       [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
     ];
@@ -6247,6 +6250,26 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      absent fact is null and never 0 (§∅). A part that no shape names is dropped and named, as an
      undeclared key of a block is. */
   var REFUSED = {};
+  /* THE PATHS OF THE DROP REPORT. The report travels with the file, and a key can hold an identity: a
+     space is in the name of a person, and a hardware address is a legal key. So only a plain name is
+     written: letters, digits, `_`, `$` and a hyphen inside. Each other key becomes `*`, as in `_counts`. */
+  function _plainName(k) {
+    return k.length <= 64 && /^[\w$]+(-[\w$]+)*$/.test(k) && !_MARK_RE.test(k);
+  }
+  function _at(path, k) {
+    var step = _plainName(k) ? k : '*';
+    return path ? path + '.' + step : step;
+  }
+  /** One entry of an earlier report, read with the rule that wrote it. Any other entry becomes `*`,
+   *  so the list never says that less left than the truth. */
+  function dropPath(p) {
+    if (typeof p !== 'string') return '*';
+    var ok = p.split('.').every(function (step) {
+      var name = step.replace(/(\[\])+$/, '');
+      return name === '*' || _plainName(name);
+    });
+    return ok ? p : '*';
+  }
   function _leaf(guard) {
     return function (v) {
       return v === undefined || guard(v) ? v : REFUSED;
@@ -6258,9 +6281,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
       var out = {};
       Object.keys(v).forEach(function (k) {
-        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], path + '.' + k, dropped) : REFUSED;
+        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], _at(path, k), dropped) : REFUSED;
         if (r !== REFUSED) out[k] = r;
-        else if (dropped) dropped.push(path + '.' + k);
+        else if (dropped) dropped.push(_at(path, k));
       });
       return out;
     };
@@ -6609,9 +6632,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
           sidecarEffect: _SQ_EFFECT
         })
       );
-      var kept = shape(v[name], path + '.' + name, dropped);
+      var kept = shape(v[name], _at(path, name), dropped);
       if (kept !== REFUSED) out[name] = kept;
-      else if (dropped) dropped.push(path + '.' + name);
+      else if (dropped) dropped.push(_at(path, name));
     });
     return out;
   }
@@ -6650,9 +6673,58 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   var SCHEMA_PRESENCE = { required: ['name', 'node'], warnIfAbsent: ['version'] };
 
   /* ES-1 F3 — the keys that leave a declared LEAF at any depth (see the file header). */
-  var IDENTITY_KEYS = ['device', 'serial', 'inputRef', 'sha256'];
+  /* Each entry is a NORMALISED name: lower case, letters and digits only. So `serialNumber`,
+     `serial_number` and `Serial-Number` are one entry. The match is on the whole name, because
+     `deviceDrawn`, `deviceStepMs` and `filePresent` are measurements and must stay. */
+  var IDENTITY_KEYS = [
+    'device',
+    'deviceid',
+    'devicename',
+    'deviceaddress',
+    'devicemac',
+    'deviceserial',
+    'deviceserialnumber',
+    'deviceserialno',
+    'sensorid',
+    'sn',
+    'hostname',
+    'serial',
+    'serialno',
+    'serialnumber',
+    'mac',
+    'macaddress',
+    'bdaddr',
+    'bluetoothaddress',
+    'uuid',
+    'imei',
+    'inputref',
+    'sha256',
+    'filename',
+    'fname',
+    'filepath',
+    'sourcefile',
+    'inputfile',
+    'patientid',
+    'patientname',
+    'subjectid',
+    'subjectname',
+    'userid',
+    'username',
+    'email',
+    'phonenumber',
+    'phone',
+    'firstname',
+    'lastname',
+    'dateofbirth',
+    'birthdate',
+    'dob'
+  ];
   var _identitySet = {};
   for (var _ik = 0; _ik < IDENTITY_KEYS.length; _ik++) _identitySet[IDENTITY_KEYS[_ik]] = true;
+
+  function _isIdentityKey(k) {
+    return _identitySet[k.toLowerCase().replace(/[^a-z0-9]/g, '')] === true;
+  }
 
   function _shallow(o) {
     var c = {};
@@ -6682,15 +6754,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var keys = Object.keys(v);
     for (i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (_identitySet[k] === true) {
-        if (dropped) dropped.push(path + '.' + k);
+      if (_isIdentityKey(k)) {
+        if (dropped) dropped.push(_at(path, k));
         if (out === v) out = _shallow(v);
         delete out[k];
         continue;
       }
       var c = v[k];
       if (!c || typeof c !== 'object') continue;
-      var y = _stripIdentity(c, path + '.' + k, dropped);
+      var y = _stripIdentity(c, _at(path, k), dropped);
       if (y !== c) {
         if (out === v) out = _shallow(v);
         out[k] = y;
@@ -6743,7 +6815,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     var keys = Object.keys(obj);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var here = path ? path + '.' + k : k;
+      var here = _at(path, k);
       if (!allows(block, k)) {
         if (dropped) dropped.push(here);
         continue;
@@ -6808,6 +6880,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     SQ_STREAMS: SQ_STREAMS,
     SQ_HEADBAND: SQ_HEADBAND,
     allows: allows,
+    dropPath: dropPath,
     project: project
   };
   root.ExportSchema = ExportSchema;
@@ -7174,6 +7247,12 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
      CLAUDE.md §👥.3 is the precedent — an unguarded delegate throws, and guarding it converts the
      crash into silent disablement. Load `export-schema.js` before this file (every bundle that
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
+  /* The drop list that an earlier scrub wrote. A file can hold anything under that name, so
+     `ExportSchema.dropPath` reads each entry. */
+  function _priorDrops(S, schema) {
+    var list = schema && schema.scrubbed === true ? schema.scrubDropped : null;
+    return Array.isArray(list) ? list.map(S.dropPath) : [];
+  }
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
   /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
@@ -7204,7 +7283,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         'dex-export: scrubExport cannot project an array-shaped envelope — refusing to mark it scrubbed, because the allow-list projects nothing over an array and the mark does not survive serialization'
       );
     }
-    if (!S || typeof S.project !== 'function') {
+    if (!S || typeof S.project !== 'function' || typeof S.dropPath !== 'function') {
       throw new Error('dex-export: scrubExport needs the shared allow-list from export-schema.js — refusing to mark an export scrubbed without it');
     }
     var dropped = [];
@@ -7219,7 +7298,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
        a dotted block path, so a node author who adds a field reads it off the export instead of
        discovering months later that fusion never received it. */
-    sc.scrubDropped = _uniqSorted(dropped);
+    /* A second scrub finds nothing more to drop, and an empty list then said that nothing was ever
+       dropped. So the paths of the first scrub stay. `dropPath` keeps the shape of a path only. */
+    sc.scrubDropped = _uniqSorted(_priorDrops(S, envelope.schema).concat(dropped));
     _markProv(sc);
     for (var a = 0; a < S.ELEMENT_ARRAYS.length; a++) {
       var arr = out[S.ELEMENT_ARRAYS[a]];
@@ -26741,7 +26822,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   global.PpgDex.scrubExport = function (env) {
     if (global.DexExport && typeof global.DexExport.scrubExport === 'function') return global.DexExport.scrubExport(env);
     if (typeof global.dexScrubExport === 'function') return global.dexScrubExport(env);
-    return env;
+    // No scrub, no export: the full envelope must not leave under the name of a scrubbed one.
+    throw new Error('PpgDex export refused: the shared scrub did not load.');
   };
 })(window);
 
