@@ -1667,7 +1667,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qtcRange = qtcLim.range.replaceAll('>', '&gt;');
     const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
-    const prSev = !delinOK || d.pr == null ? 'neutral' : d.pr > 220 ? 'warn' : d.pr < 120 ? 'warn' : 'ok';
+    const prSev = !delinOK ? 'neutral' : UI.prSev(d.pr);
     const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
     const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
       af.verdict
@@ -1689,23 +1689,23 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const qt = m.qtcTrend,
         tw = m.twa;
       /* The figure and its noise control, with no colour, no limit and no verdict (rulings #25187, #25780).
-         The time is minutes of signal: the samples that a strap lost are not in it. */
+         `tMin` counts from the start of the recording. The pill gives the time of day, or the minutes
+         when the start is absent. */
       const TWA_WHY = {
         'too-few-beats': 'under 40 normal beats',
         'no-stretch-with-a-known-turn': 'no run of 40 normal beats without a long gap',
         'beats-of-one-turn-only': 'each second beat is out, so there is nothing to compare'
       };
+      const twaAt = (min) => (r.t0Ms != null ? 'at ' + new Date(r.t0Ms + min * 60000).toISOString().slice(11, 16) : min + ' min after the start');
       const twaPill = tw
-        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV at ${tw.max.tMin} min of signal, noise control ${tw.controlMaxUv} µV`}</div>`
+        ? `<div class="gang-pill">${evBadge('twaUv')}<b>T-wave alternans:</b> ${tw.uv == null ? '— · ' + (TWA_WHY[tw.reason] || tw.reason || 'refused') : `${tw.uv} µV, noise control ${tw.controlUv} µV · median of ${tw.nWindows} window${tw.nWindows === 1 ? '' : 's'} of ${tw.nBeats} beats · largest ${tw.max.uv} µV ${twaAt(tw.max.tMin)}, noise control ${tw.controlMaxUv} µV`}</div>`
         : '';
       let chart = '';
       if (qt && qt.length >= 2 && UI && UI.lineChart) {
         /* ∅ 239 S4 — the line breaks where a 15 min window has no delineated beat (ecgdex-render.js).
-           The axis is time of the recording, as on each other chart: a stamp in minutes of signal
-           goes through the beat times, so a dropout opens a gap and moves no later window. */
-        const peaks = r.refIdx || r.peaks || [];
-        const toMin = (m) => window.ECGNight.sampleToSec(m * 60 * r.fs, r.times || [], peaks, r.fs) / 60;
-        const pts = UI.qtcTrendPoints(qt, 15, window.ECGNight ? toMin : null);
+           Each stamp is a minute of the recording (`_minuteOf`, ecgdex-morph.js), so a dropout opens a
+           gap and moves no later window. */
+        const pts = UI.qtcTrendPoints(qt, 15);
         const nBreaks = pts.filter((p) => p.y == null).length;
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
@@ -2780,14 +2780,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                     noGreen(UI.qtcSev(D.qtcFrid, UI.qtcLimits(r.profile).warn, UI.qtcLimits(r.profile).bad)),
                     'Less rate-biased' + UI.qtcLimits(r.profile).note + UI.qtcShortNote(D.qtcFrid) + qtWhyNote(D)
                   ],
-                  [
-                    'PR interval',
-                    D.pr == null ? '—' : D.pr,
-                    'ms',
-                    '120–200',
-                    D.pr == null ? 'neutral' : D.pr > 200 || D.pr < 120 ? 'warn' : 'neutral',
-                    D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'
-                  ],
+                  ['PR interval', D.pr == null ? '—' : D.pr, 'ms', '120–200', noGreen(UI.prSev(D.pr)), D.pPresent ? 'P-onset → QRS-onset' : 'P not resolved @130 Hz'],
                   ['ST level', D.st, 'µV', '±100', 'neutral', 'At J+60 ms vs baseline'],
                   ['R amplitude', D.Ramp, 'µV', '—', 'neutral', 'Median-beat R height' + mainWaveNote(r)],
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
