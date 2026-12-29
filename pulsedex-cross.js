@@ -286,7 +286,7 @@
     const med = median(vals),
       iqr = quantile(vals, 0.75) - quantile(vals, 0.25);
     // A CV needs a scale with a true zero. A series that goes below 0 has none, and its mean can be near 0.
-    const cv = s != null && m !== 0 && vals.every((v) => v >= 0) ? Math.abs((100 * s) / m) : null;
+    const cv = s != null && m !== 0 && Math.min(...vals) >= 0 ? Math.abs((100 * s) / m) : null;
     // OLS vs night index (coverage-weighted)
     const byIdx = ols(idx, vals, w);
     // OLS vs real date (days since first) honours uneven gaps

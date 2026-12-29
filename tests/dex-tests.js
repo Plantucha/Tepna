@@ -60819,7 +60819,7 @@
          A title attribute is a sink of its own: an imported `hrvReason` is untrusted text. */
       T.ok(
         'pulsedex-render · review-mode impression values escaped',
-        /vh\(t\.rmssd, hrvWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
+        /vh\(t\.rmssd, difWhy\)/.test(pulseRender) && /return escapeHTML\(String\(v\)\);/.test(pulseRender),
         'a review-mode impression value reaches the markup with no escapeHTML (user JSON is not trusted numeric)'
       );
       T.ok(
