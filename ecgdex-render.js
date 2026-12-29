@@ -1088,19 +1088,13 @@ window.evBadge = evBadge;
 
   /* THE DIRECTION OF THE MAIN WAVE, in words that a reader sees. `mainWave` of the result is the only input, so this
      decides nothing. It names no electrode as the cause, because an upright lead with a deep S wave reads the same.
-     `place` is 'full' for the whole text, 'short' for a card on the same page as a whole text, and 'klopytat' for the
-     card of the caller that reads the samples as recorded. A usual signal gets no notice, and a record with no beat to
-     read has no PVC count, so it gets none too. */
+     `full` gives the whole text. A card on the same page as a whole text takes the short one. A usual signal gets no
+     notice, and a record with no beat to read has no PVC count, so it gets none too. */
   const WAVE_CHECK = ' Check the electrodes or the strap.';
-  function waveNotice(w, place) {
+  function waveNotice(w, full) {
     if (!w) return '';
-    const full = place === 'full';
     if (w.turnedOver) {
-      const more = full
-        ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.'
-        : place === 'klopytat'
-          ? ' Klopytat reads the signal as recorded, so it can make many more false PVC calls here.'
-          : '';
+      const more = full ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.' : '';
       return `<div class="ov-warn">The main wave points down in this recording. The app turned the signal to find the beats.${more}</div>`;
     }
     if (w.reason === 'main-wave-direction-changes')
@@ -1214,7 +1208,7 @@ window.evBadge = evBadge;
       '</div></div></div>';
 
     const m = r.morph;
-    const wave = waveNotice(r.mainWave, 'full');
+    const wave = waveNotice(r.mainWave, true);
     /* Beats that exist and carry no class are a different finding from no beats at all. */
     let beats = `<div class="ov-none">${m && m.beatsUnassessed > 0 ? 'None of the ' + m.beatsUnassessed.toLocaleString('en-US') + ' beats could be assessed.' : 'No beat class was computed for this recording.'}</div>`;
     if (m && m.beatsAssessed > 0) {

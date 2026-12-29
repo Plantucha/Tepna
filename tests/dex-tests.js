@@ -91790,6 +91790,23 @@
       var fast = K.call(r.x, 130, r.P);
       T.eq('the shortcut gives the same calls', fast.called, all.called);
       T.ok('and it skips the nets on the beats that cannot be a PVC', fast.beatsByNets < 20 && all.beatsByNets === 150, fast.beatsByNets + ' of 150');
+      /* The app gives this program the samples as recorded, also after it turned a copy to find the beats. That is right
+         only while the sign of the samples changes no answer. The place of a mark does change it (board #31412). */
+      var opposite = Int16Array.from(r.x, function (v) {
+        return v === -32768 ? 32767 : -v;
+      });
+      var down = K.call(opposite, 130, r.P, true);
+      T.eq('the opposite samples with the same marks give the same calls', down.called, all.called);
+      T.eq('… and the same score for each of the 150 beats', [down.score.length, Array.from(down.score)], [150, Array.from(all.score)]);
+      var late = K.call(
+        r.x,
+        130,
+        Array.from(r.P, function (p) {
+          return p + 4;
+        }),
+        true
+      );
+      T.ok('CONTROL · marks that sit 4 samples late do change the scores', JSON.stringify(Array.from(late.score)) !== JSON.stringify(Array.from(all.score)));
 
       /* NOISE, ODD BEATS AND BLOCK EDGES (Osprey #28995). The signal above has no beat that the program
          refuses, so the refusal could go away unseen. This one is 436 s long, with five bursts of noise,
@@ -223467,20 +223484,16 @@
         'true null | false null | false main-wave-direction-not-clear | false main-wave-direction-changes | false no-beat-to-read'
       );
       var say = (w, p) => U.waveNotice(w, p).replace(/<[^>]+>/g, ''),
-        kind = (w) => ['full', 'short', 'klopytat'].map((p) => (/^<div class="([\w-]+)">/.exec(U.waveNotice(w, p)) || [])[1] || '').join(' ');
-      T.eq('a turned signal gets a notice in each place', kind(turned), 'ov-warn ov-warn ov-warn');
+        kind = (w) => [true, false].map((p) => (/^<div class="([\w-]+)">/.exec(U.waveNotice(w, p)) || [])[1] || '').join(' ');
+      T.eq('a turned signal gets a notice in each place', kind(turned), 'ov-warn ov-warn');
       T.ok(
         '… the text says that the app turned it, and gives no fault as the cause',
-        /points down in this recording\. The app turned the signal/.test(say(turned, 'full')) && /deep S wave looks the same, and then nothing is wrong/.test(say(turned, 'full'))
+        /points down in this recording\. The app turned the signal/.test(say(turned, true)) && /deep S wave looks the same, and then nothing is wrong/.test(say(turned, true))
       );
-      T.ok(
-        '… only the Klopytat card says that Klopytat reads the signal as recorded',
-        /reads the signal as recorded/.test(say(turned, 'klopytat')) && !/Klopytat/.test(say(turned, 'full') + say(turned, 'short'))
-      );
-      T.eq('a direction that changes gets a notice in each place', kind(both), 'ov-warn ov-warn ov-warn');
-      T.ok('… the text says that the app did not turn it', /up in some parts of this recording and down in others\. The app did not turn the signal\./.test(say(both, 'short')));
-      T.eq('a direction that is not clear gets a plain line and no alarm', kind(unclear), 'ov-note ov-note ov-note');
-      T.ok('… the text says so', /is not clear, so the app did not turn the signal\. Many normal leads look like this\./.test(say(unclear, 'full')));
+      T.eq('a direction that changes gets a notice in each place', kind(both), 'ov-warn ov-warn');
+      T.ok('… the text says that the app did not turn it', /up in some parts of this recording and down in others\. The app did not turn the signal\./.test(say(both, false)));
+      T.eq('a direction that is not clear gets a plain line and no alarm', kind(unclear), 'ov-note ov-note');
+      T.ok('… the text says so', /is not clear, so the app did not turn the signal\. Many normal leads look like this\./.test(say(unclear, true)));
       T.eq('a usual signal, a record with no beat and a result with no answer get no notice', [usual, none, null, undefined].map(kind).join('').trim(), '');
 
       /* The page: each place gets the answer of the recording that is open, and a second recording takes it away. */
@@ -223495,14 +223508,12 @@
           } catch (_) {
             /* the tiles need a whole result; the three places are written before them */
           }
-          return ['wvQuality', 'wvEctopy', 'wvKlopytat']
-            .map((id) => (el[id].hidden ? '-' : /nothing is wrong/.test(el[id].innerHTML) ? 'full' : /as recorded/.test(el[id].innerHTML) ? 'klopytat' : 'short'))
-            .join(' ');
+          return ['wvQuality', 'wvEctopy', 'wvKlopytat'].map((id) => (el[id].hidden ? '-' : /nothing is wrong/.test(el[id].innerHTML) ? 'full' : 'short')).join(' ');
         });
       }
-      var want = JSON.stringify(['full short klopytat', '- - -']);
+      var want = JSON.stringify(['full short short', '- - -']);
       T.eq('the three places take the answer, and a usual recording takes it away', JSON.stringify(places(src)), want);
-      ["['wvQuality', 'full'],", "['wvEctopy', 'short'],", "['wvKlopytat', 'klopytat']"].forEach((line) =>
+      ["['wvQuality', true],", "['wvEctopy', false],", "['wvKlopytat', false]"].forEach((line) =>
         T.ok('PLANT · a place that gets no notice is found: ' + line, src.split(line).length === 2 && JSON.stringify(places(src.replace(line, ''))) !== want)
       );
       ['wvQuality', 'wvEctopy', 'wvKlopytat'].forEach((id) => T.eq('the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1));
@@ -223517,7 +223528,7 @@
       /* The card "Beat statistics" stands on two pages and counts PVCs. */
       var r = { nn: [], durSec: 600, fs: 130, morph: { beatsAssessed: 100, beatsUnassessed: 0, nPVC: 2, nPAC: 1 } },
         panel = (mw) => (U.overviewPanels(Object.assign({}, r, { mainWave: mw })).split('Beat statistics')[1] || '').split('Evidence and provenance')[0];
-      T.ok('the card with the beat counts holds the whole text', panel(turned).indexOf(U.waveNotice(turned, 'full')) > 0 && panel(turned).indexOf('PVC') > 0);
+      T.ok('the card with the beat counts holds the whole text', panel(turned).indexOf(U.waveNotice(turned, true)) > 0 && panel(turned).indexOf('PVC') > 0);
       T.ok('… and not for a usual signal', panel(usual).indexOf('PVC') > 0 && !/main wave/.test(panel(usual)));
     });
 
