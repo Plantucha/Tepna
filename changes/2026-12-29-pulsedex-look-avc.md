@@ -7,7 +7,7 @@ brief: none
 
 PulseDex has the look of ECGDex: a menu at the side, and one page for each question. The pages are Whole Night, HR Variability, Frequency & Balance, All Numbers, Across Days, Quality & Compare, Files and Profile.
 
-Each page starts with its number cards. A card gives the value, its evidence mark, its grade in words and the range that the grade reads. A card with no value gives the reason. The large first card is gone, because each of its values stands on a number card. Its two trends of the history file and its notes about an absent value stand above the cards.
+Each page starts with its number cards. A card gives the value, its evidence mark, its grade in words and the range that the grade reads. A card with no value gives the reason. The large first card is gone, because each of its values stands on a number card. Its two trends of the history file and its notes about an absent value stand at the end of the Whole Night page.
 
 Below the cards, one chart shows the lanes of the recording on one time axis. One line moves through the lanes, and the left side gives the value at that time. The chart hatches each window with no value and names the reason.
 

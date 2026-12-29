@@ -230476,7 +230476,7 @@
             var BAND = /in range \(from 35 ms\)/,
               VAL58 = />58<small>ms</;
             T.ok('PULSE-1 control · a 30 min reading prints its rMSSD and the reference band', VAL58.test(full.card('rMSSD')) && BAND.test(full.card('rMSSD')), full.card('rMSSD'));
-            T.eq('PULSE-1 control · …its cards keep their grades, and no note stands above them', [full.tile('SDNN'), full.tile('rMSSD'), full.hero].join(' '), 'good good ');
+            T.eq('PULSE-1 control · …its cards keep their grades, and the page shows no note', [full.tile('SDNN'), full.tile('rMSSD'), full.hero].join(' '), 'good good ');
             var brief = page({ durMin: 0.2, N: 12 });
             T.ok(
               'PULSE-1 · a 12-beat reading keeps its value and loses its band',

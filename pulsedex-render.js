@@ -303,13 +303,14 @@ function renderNightTrend(r) {
   const tr = pdTrendSeries(r);
   const plot = (id, title, label, foot) => `<div class="card"><div class="card-h">${title} ${evBadge(label)}</div><div id="${id}"></div>${foot}</div>`;
   /* `pulsedex-look-render.js` draws the four charts into these cards. */
-  wrap.innerHTML = `<p class="tl-foot px-key"><span><i class="tl-hatch key"></i>no value</span><span>Dashed line: the middle value of the windows. One value for each 5 minutes.</span></p>
+  const html = `<p class="tl-foot px-key"><span><i class="tl-hatch key"></i>no value</span><span>Dashed line: the middle value of the windows. One value for each 5 minutes.</span></p>
     <div class="px-g2">
     ${plot('pxRm', 'rMSSD in ms, each 5 minutes', 'rMSSD', `<p class="tl-foot"><span class="gc-sub">median ${r.dispRm == null ? '—' : `${r.dispRm} ms`} · ${pdTrendCaption(tr)}</span></p>`)}
     ${plot('pxHr', 'Heart rate in bpm, each 5 minutes', 'Mean HR', '')}
     ${plot('pxSd', 'SDNN in ms, each 5 minutes', 'SDNN', '')}
     ${plot('pxPn', 'pNN50 in %, each 5 minutes', 'pNN50', '')}
     </div>`;
+  wrap.innerHTML = html;
   wrap.classList.add('show');
   sl.style.display = 'flex';
 }

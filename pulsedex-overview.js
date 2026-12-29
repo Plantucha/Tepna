@@ -230,7 +230,7 @@ const pxVsBaseline = (r, hist) => {
 };
 const pxVsBaselineBand = (v) => (v == null ? 'neutral' : v > 1 ? 'ok' : v > 0.85 ? 'warn' : 'bad');
 
-// ── WHAT THE READER MUST KNOW BEFORE THE CARDS ────────────────────────────────
+// ── WHAT NO CARD HOLDS (it closes the home page) ────────────────────────────────
 /* This block was a large card of its own (the hero). Its values stand on the cards now, with their grades, so
    it keeps the parts that no card holds: why a value is absent or has no grade, the share that was kept, and
    two trends of the log. It gives no advice and no score (#19919). An empty block stays hidden. */
@@ -245,7 +245,7 @@ function renderHeroPx(r) {
   const refusal = _noValue ? pdNotScored(r.hrvReason || r.diffReason) : null;
   const tier = refusal ? refusal.tier : hold ? hold.tier : '';
   const note = refusal ? refusal.note : hold ? 'The numbers stand, but the ranges do not apply to this reading: ' + hold.note + '.' : '';
-  let html = tier ? `<p><b>${tier}</b></p><p>${note}</p>` : '';
+  let html = tier ? `<p><b>${escapeHTML(tier)}</b></p><p>${escapeHTML(note)}</p>` : '';
   /* JAY-PULSE-4 — a reduced coverage ANNOTATES the value (§∅), so the share that reached the analysis
      stands beside it whenever the Coverage row does not grade it ok. */
   if (['warn', 'bad'].includes(pdKeptGrade(r))) html += `<p data-kept-share="1">${evBadge('Coverage')} Recording kept: ${pdKeptPct(r)} %</p>`;
@@ -757,11 +757,12 @@ function renderSummaryPx(r, K) {
   if (Number.isFinite(r.artifactPct)) lim.push(`${evBadge('Artifacts')} The app corrected ${r.artifactPct} % of the beats.`);
   for (const [why, names] of none) lim.push(`No value for ${names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' : ''}${names[names.length - 1]}${why}.`);
   lim.push(...part.lim, 'The ranges are general limits of the app. They do not use your age or sex.', 'Other numbers also have a range. See <a href="#slTbl">All Numbers</a>.');
-  el.innerHTML =
+  const html =
     `<div class="card-h">Measurement Summary</div><div class="px-sum">` +
     `<div><h4>In the reference range</h4>${part.ok.join('') || '<p>No value.</p>'}</div>` +
     `<div><h4>Outside the reference range</h4>${part.out.join('') || '<p>No value.</p>'}</div>` +
     `<div><h4>Limits of this reading</h4>${lim.map((t) => `<p>${t}</p>`).join('')}</div></div>`;
+  el.innerHTML = html;
 }
 
 // ── orchestrator (called from calculate) ──────────────────────────────────────
