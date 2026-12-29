@@ -595,6 +595,8 @@
     res.warnings.forEach(function (w) {
       WARN.push(w);
     });
+    // A record keeps no timeseries, so the night report takes its few fields here, at load.
+    if (window.IntegratorReport) IntegratorReport.attach(json, res.recs);
     if (res.recs.length) {
       var dd = D.dedupeRecs(RECS, res.recs);
       dd.warns.forEach(function (w) {
@@ -789,6 +791,45 @@
   function _hasRecs() {
     return !!(RECS && RECS.length);
   }
+  /* The night report prints one night. With two or more nights loaded the list beside the button gives
+     the choice, and the newest night is the first choice. */
+  function printNight() {
+    var list = IntegratorReport.nights(RECS),
+      sel = $('nightSel');
+    if (!list.length) return;
+    var at = sel && !sel.hidden && list[+sel.value] ? +sel.value : list.length - 1;
+    IntegratorReport.print(
+      list[at],
+      list
+        .filter(function (_n, i) {
+          return i !== at;
+        })
+        .map(function (n) {
+          return n.label;
+        })
+    );
+  }
+  function _syncNightReport() {
+    var btn = document.getElementById('nightBtn'),
+      sel = document.getElementById('nightSel');
+    if (!btn || !sel || !window.IntegratorReport) return;
+    var list = IntegratorReport.nights(RECS);
+    if (list.length) btn.removeAttribute('disabled');
+    else btn.setAttribute('disabled', '');
+    var was = sel.selectedOptions && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : null;
+    sel.textContent = '';
+    list.forEach(function (n, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = n.label;
+      sel.appendChild(o);
+    });
+    var keep = list.findIndex(function (n) {
+      return n.label === was;
+    });
+    sel.value = String(keep >= 0 ? keep : list.length - 1);
+    sel.hidden = list.length < 2;
+  }
   function _syncExportButtons() {
     // A realm with no `getElementById` holds no buttons, so there is nothing to sync. The test
     // harness slices `recompute` into exactly such a realm.
@@ -799,6 +840,7 @@
       if (_hasRecs()) b.removeAttribute('disabled');
       else b.setAttribute('disabled', '');
     });
+    _syncNightReport();
   }
   function exportFusion() {
     if (!FUSION || !_hasRecs()) {
@@ -871,7 +913,8 @@
      stays put and the committed fusion provenance fixtures stay reproducible.
      Integrator emits a fusion digest; JSON is the full cross-node currency, and
      CSV now serializes the fusion FINDINGS table (one row per finding) for quick
-     spreadsheet / AI use (§28 matrix: JSON ✓, CSV ✓ findings, PDF ✓). */
+     spreadsheet / AI use (§28 matrix: JSON ✓, CSV ✓ findings, PDF ✓). The night report button prints one A4 page for one night
+     (integrator-report.js), and its list shows only when two or more nights are loaded. */
   function buildExportBar() {
     var bar = $('exportBar');
     if (!bar) return;
@@ -881,6 +924,8 @@
       '<button class="eb-btn eb-json" type="button" id="exportBtn">⬇ JSON</button>' +
       '<button class="eb-btn eb-csv" type="button" id="csvBtn">⬇ CSV</button>' +
       '<button class="eb-btn eb-pdf" type="button" id="pdfBtn">⬇ PDF</button>' +
+      '<button class="eb-btn eb-pdf" type="button" id="nightBtn" title="Print one A4 page for one night">⬇ Night report</button>' +
+      '<select class="eb-btn eb-ghost" id="nightSel" aria-label="Night of the report" hidden></select>' +
       '<span class="eb-div"></span>' +
       '<button class="eb-btn eb-ghost" type="button" id="copyBtn">Copy JSON</button>' +
       '</div>' +
@@ -895,6 +940,7 @@
     $('pdfBtn').addEventListener('click', function () {
       window.print();
     });
+    $('nightBtn').addEventListener('click', printNight);
     $('addFilesBtn').addEventListener('click', function () {
       var i = $('fileInput');
       if (i) i.click();

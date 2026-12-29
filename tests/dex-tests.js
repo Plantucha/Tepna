@@ -27072,6 +27072,683 @@
       T.ok('the page draws the device tile', strip.innerHTML.indexOf(R.deviceAhiTile({ node: 'CPAPDex', ahi: 15 })) >= 0, strip.innerHTML.slice(0, 600));
     });
 
+    /* The page repeats numbers of the exports. So each leg feeds made-up exports through the real reader
+       and compares the page with the export, never with a number that the page calculated. */
+    group('Integrator night report — one page, the numbers of the exports, and a reason for each absent part', 'integrator-report · integrator-render · absence · §∅', function (T) {
+      var P = env.IntegratorReport,
+        D = env.IntegratorDSP;
+      if (!(P && P.html && D && D.normalizeFile)) {
+        T.skip('the night report is reachable', 'integrator-report.js is not wired in this lane');
+        return;
+      }
+      var M = 60000,
+        T0 = Date.UTC(2026, 0, 10, 22, 30),
+        END = T0 + 6 * 60 * M;
+      var badge = function (g) {
+        return '<span class="ev ev-' + g + '"></span>';
+      };
+      var times = function (step, f) {
+        var o = [];
+        for (var t = 0; T0 + t < END; t += step) o.push(f(t / M, T0 + t));
+        return o;
+      };
+      var env0 = function (node, more) {
+        return Object.assign({ schema: { name: 'ganglior.node-export', node: node }, recording: { startEpochMs: T0, endEpochMs: END, durSec: (END - T0) / 1000 } }, more);
+      };
+      var make = {
+        OxyDex: function () {
+          var v = new Array(21600).fill(96);
+          for (var i = 7200; i < 7800; i++) v[i] = null;
+          return {
+            schema: { name: 'ganglior.node-export', node: 'OxyDex' },
+            t0Ms: T0,
+            stats: { durationMin: 360, meanSpo2: 95.7, minSpo2: 88, t90pct: 0.4 },
+            odi4: { rate: 2.3, count: 13 },
+            desatProfile: { events: [] },
+            timeseries: { spo2: { hz: 1, n: v.length, values: v } }
+          };
+        },
+        ECGDex: function () {
+          return env0('ECGDex', {
+            quality: { analyzablePct: 97.1 },
+            hrv: { time: { hr: 54.3, rmssd: 33.6, sdnn: 47.9 }, frequency: { respRate: 13.9 } },
+            timeseries: {
+              epochs: times(5 * M, function (m, t) {
+                return { tMin: m, tMs: t, hr: m >= 100 && m < 120 ? null : 55, rmssd: m >= 100 && m < 120 ? null : 34 };
+              }),
+              sleepStages: times(5 * M, function (m) {
+                return { tMin: m, stage: m < 20 ? 'Wake' : 'Light' };
+              })
+            }
+          });
+        },
+        CPAPDex: function () {
+          var e = env0('CPAPDex', {
+            metrics: { usageHours: 5.75, residualAHI: 3.2, obstructiveIndex: 1.4, centralIndex: 0.7, hypopneaIndex: 1.1, medianPressure: 9.3, p95Leak: 12.6, largeLeakPct: 1.8, respRateMedian: 14.7 },
+            timeseries: {
+              respRate: times(M, function (m, t) {
+                return { tMs: t, brpm: 15 };
+              })
+            },
+            ganglior_events: ['obstructive', 'central', 'hypopnea'].map(function (c, i) {
+              return { t: '23:3' + i + ':00', tMs: T0 + (60 + i) * M, impulse: 'apnea', node: 'CPAPDex', conf: 0.95, meta: { class: c, durSec: 14, source: 'device-scored' } };
+            })
+          });
+          e.recording.sessions = [
+            { idx: 0, startEpochMs: T0, durMin: 180 },
+            { idx: 1, startEpochMs: T0 + 195 * M, durMin: 165 }
+          ];
+          return e;
+        },
+        PpgDex: function () {
+          var e = env0('PpgDex', {
+            quality: { analyzablePct: 86.2 },
+            hrv: { time: { hr: 54.9, rmssd: 37.4 } },
+            timeseries: {
+              epochs: times(5 * M, function (m, t) {
+                return { tMin: m, tMs: t, hr: 56, rmssd: null };
+              })
+            }
+          });
+          e.recording.site = 'wrist';
+          return e;
+        },
+        MotionDex: function () {
+          return env0('MotionDex', {
+            motion: {
+              respRateBrpm: 14.1,
+              activityCadenceSec: 30,
+              activitySeries: times(M / 2, function (m, t) {
+                return { tMs: t, count: m % 40 ? 0 : 17, moving: !(m % 40), reason: null };
+              })
+            }
+          });
+        }
+      };
+      var ALL = Object.keys(make);
+      var read = function (list) {
+        var recs = [];
+        list.forEach(function (j, i) {
+          var r = D.normalizeFile(j, i + '.json').recs;
+          P.attach(j, r);
+          recs = recs.concat(r);
+        });
+        return recs;
+      };
+      var page = function (list, others) {
+        var n = P.nights(read(list));
+        return n.length ? P.html(n[n.length - 1], badge, others) : '';
+      };
+      var only = function (node, edit) {
+        var j = make[node]();
+        if (edit) edit(j);
+        return page([j]);
+      };
+      var words = function (h) {
+        return h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      };
+      var holds = function (h, s) {
+        return words(h).indexOf(s) >= 0;
+      };
+      var hatches = function (h) {
+        return h.split('fill="url(#nrHatch)"').length - 1;
+      };
+      // One card is the title, the number and the unit.
+      var cardOf = function (h, name) {
+        var m = new RegExp('<h3>' + name + '</h3><div class="nr-big">(.*?)</div>').exec(h);
+        return m ? words(m[1]).trim() : 'NO CARD';
+      };
+      // The line below the number of one card.
+      var under = function (h, name) {
+        var m = new RegExp('<h3>' + name + '</h3>.*?<p>(.*?)</p>').exec(h);
+        return m ? m[1] : 'NO CARD';
+      };
+      var shift = function (j, ms) {
+        return JSON.parse(JSON.stringify(j), function (k, v) {
+          return /^(tMs|t0Ms|startEpochMs|endEpochMs)$/.test(k) && typeof v === 'number' ? v + ms : v;
+        });
+      };
+
+      var all = page(
+        ALL.map(function (k) {
+          return make[k]();
+        })
+      );
+      T.eq(
+        'all exports · each card repeats the number of the export',
+        ['Mean SpO₂', 'ODI-4', 'Residual AHI', 'Mask use', 'Heart rate', 'rMSSD'].map(function (k) {
+          return cardOf(all, k);
+        }),
+        ['95.7 %', '2.3 /h', '3.2 /h', '5.75 h', '54.3 bpm', '33.6 ms']
+      );
+      T.eq(
+        'all exports · each dense number is on the page',
+        [
+          'Lowest SpO₂ 88 %',
+          'Time below 90 % 0.4 %',
+          'Count of 4 % falls 13',
+          'Obstructive 1.4 /h',
+          'Central 0.7 /h',
+          'Hypopnea 1.1 /h',
+          'Pressure, median 9.3 cmH₂O',
+          'Leak, 95th pct. 12.6 L/min',
+          'Large-leak time 1.8 %',
+          'SDNN, ECG 47.9 ms',
+          'Usable ECG 97.1 %',
+          'Heart rate, wrist 54.9 bpm',
+          'rMSSD, wrist 37.4 ms',
+          'Usable wrist 86.2 %',
+          'Mask flow 14.7 /min',
+          'ECG 13.9 /min',
+          'Motion 14.1 /min'
+        ].filter(function (s) {
+          return !holds(all, s);
+        }),
+        []
+      );
+      T.ok(
+        'all exports · only the parts with no export have a reason',
+        !/No (OxyDex|ECGDex|CPAPDex|PpgDex|MotionDex) export/.test(words(all)) &&
+          holds(all, 'No EEGDex export is loaded for this night.') &&
+          holds(all, 'No GlucoDex export is loaded for this night.') &&
+          holds(all, 'Body position The direction of the chest strap is not confirmed yet'),
+        words(all).slice(-900)
+      );
+      T.ok('all exports · no part lacks a value', !holds(all, 'No value') && all.indexOf('nr-none') < 0);
+
+      // One export only. Each other sensor is a named reason and a dash.
+      var alone = {};
+      ALL.forEach(function (k) {
+        alone[k] = only(k);
+      });
+      T.eq(
+        'one export · each other sensor of a lane has its reason',
+        ALL.map(function (k) {
+          return ['OxyDex', 'ECGDex', 'CPAPDex', 'MotionDex'].filter(function (o) {
+            return holds(alone[k], 'No ' + o + ' export is loaded for this night.') === (o === k);
+          }).length;
+        }),
+        [0, 0, 0, 0, 0]
+      );
+      T.eq(
+        'one export · the cards of an absent sensor are a dash and no 0',
+        [cardOf(alone.MotionDex, 'Mean SpO₂'), cardOf(alone.MotionDex, 'Residual AHI'), cardOf(alone.OxyDex, 'Heart rate'), cardOf(alone.OxyDex, 'Mean SpO₂')],
+        ['—', '—', '—', '95.7 %']
+      );
+      T.ok(
+        'one export · the summary says nothing about an absent sensor',
+        !/heart rate is|mask was in use|The stages are/.test(words(alone.OxyDex)) && /Mean SpO₂ is/.test(words(alone.OxyDex)),
+        words(alone.OxyDex).slice(-500)
+      );
+      T.ok(
+        'one export · the key names no data only where the page has a hatch',
+        !holds(alone.MotionDex, 'No usable data') && holds(alone.OxyDex, 'No usable data') && !holds(alone.OxyDex, 'OA obstructive')
+      );
+
+      // An export that holds the numbers and no series.
+      var bare = function (node) {
+        return only(node, function (j) {
+          delete j.timeseries;
+          delete j.motion;
+          if (j.metrics) j.ganglior_events = [];
+        });
+      };
+      T.eq(
+        'no series · the lane names what the export does not hold',
+        [
+          ['OxyDex', 'This OxyDex export holds no SpO₂ series.'],
+          ['ECGDex', 'The loaded ECGDex and PpgDex exports hold no heart rate series.'],
+          ['ECGDex', 'The ECGDex export holds no rMSSD series.'],
+          ['ECGDex', 'The ECGDex export holds no sleep stages.'],
+          ['CPAPDex', 'The CPAPDex export holds no breathing rate series.'],
+          ['CPAPDex', 'it holds no event times.'],
+          ['MotionDex', 'The MotionDex export holds no movement series.']
+        ].filter(function (q) {
+          return !holds(bare(q[0]), q[1]);
+        }),
+        []
+      );
+      T.ok('no series · the numbers stay', cardOf(bare('OxyDex'), 'ODI-4') === '2.3 /h' && cardOf(bare('CPAPDex'), 'Residual AHI') === '3.2 /h');
+
+      // A null is a dash with a name, and a measured 0 is a 0.
+      var nulls = only('CPAPDex', function (j) {
+        Object.keys(j.metrics).forEach(function (k) {
+          j.metrics[k] = null;
+        });
+        j.metrics.residualAHIReason = 'no-eve-lane';
+      });
+      T.eq('null · the card is a dash', [cardOf(nulls, 'Residual AHI'), cardOf(nulls, 'Mask use')], ['—', '—']);
+      T.ok(
+        'null · the page names the number and the reason of the export',
+        holds(nulls, 'hold no value for: Residual AHI (the recording has no event channel), Mask use, Obstructive index'),
+        words(nulls).slice(-700)
+      );
+      T.eq(
+        'null · the card says that the export holds no value, and it keeps the badge',
+        [under(nulls, 'Residual AHI'), under(nulls, 'Mask use'), under(nulls, 'Heart rate'), under(all, 'Mask use'), nulls.split('<div class="nr-card">')[3].indexOf('ev-measured') > 0],
+        ['No value in the export', 'No value in the export', 'No ECGDex export', 'CPAP device', true]
+      );
+      /* The codes come from the text of each producer, so a new code there reds this leg. The words come
+         from the page. */
+      var codes = [],
+        cpSrc = (env.sources || {})['cpapdex-dsp.js'] || '',
+        moSrc = (env.sources || {})['motiondex-render.js'] || '';
+      cpSrc.split('\n').forEach(function (l) {
+        if (/residualAHIReason:|var eveWhy =|'mixed-absences'/.test(l)) (l.match(/'[a-z]+(-[a-z]+)*'/g) || []).forEach(add);
+      });
+      ((/var RESP_WHY = \{([\s\S]*?)\n {2}\};/.exec(moSrc) || [])[1] || '').split('\n').forEach(function (l) {
+        add((/^\s*'?([a-z-]+)'?:/.exec(l) || [])[1]);
+      });
+      function add(c) {
+        c = String(c || '').replace(/'/g, '');
+        if (c && codes.indexOf(c) < 0) codes.push(c);
+      }
+      T.eq('reason codes · the page has words for each code of CPAPDex and MotionDex, and for no other', codes.sort(), Object.keys(P.REASONS).sort());
+      var coded = function (node, block, key, c) {
+        return only(node, function (j) {
+          j[block][key[0]] = null;
+          j[block][key[1]] = c;
+        });
+      };
+      T.eq(
+        'reason codes · the page prints the words and not the code, and an unknown code stays',
+        [
+          holds(coded('CPAPDex', 'metrics', ['residualAHI', 'residualAHIReason'], 'no-usage-hours'), 'Residual AHI (no mask time was measured).'),
+          holds(coded('MotionDex', 'motion', ['respRateBrpm', 'respRateReason'], 'no-periodicity'), 'Breathing rate of the motion sensor (no regular breathing was found).'),
+          holds(coded('MotionDex', 'motion', ['respRateBrpm', 'respRateReason'], 'new-code'), '(new-code).')
+        ],
+        [true, true, true]
+      );
+      T.ok('null · with no scored index the event lane is absent, and not empty', holds(nulls, 'holds no scored index') && nulls.indexOf('>OA</text>') < 0);
+      var zero = only('CPAPDex', function (j) {
+        j.metrics.residualAHI = 0;
+        j.metrics.centralIndex = 0;
+        j.ganglior_events = [];
+      });
+      T.ok(
+        'CONTROL · a measured 0 prints as 0, and its event lane is drawn empty',
+        cardOf(zero, 'Residual AHI') === '0.0 /h' && holds(zero, 'Central 0 /h') && zero.indexOf('>OA</text>') > 0 && zero.indexOf('fill="#b3261e"') < 0,
+        cardOf(zero, 'Residual AHI')
+      );
+      var texts = only('ECGDex', function (j) {
+        j.hrv.time.hr = '54.3';
+        j.hrv.time.rmssd = true;
+      });
+      T.eq('a text or a boolean in place of a number is absent', [cardOf(texts, 'Heart rate'), cardOf(texts, 'rMSSD')], ['—', '—']);
+
+      // Holes.
+      var full = only('OxyDex', function (j) {
+        j.timeseries.spo2.values = j.timeseries.spo2.values.map(function () {
+          return 96;
+        });
+      });
+      T.eq('hole · the SpO₂ lane hatches the null stretch, and a full series has no hatch', [hatches(alone.OxyDex), hatches(full)], [1, 0]);
+      var cut = only('ECGDex', function (j) {
+        j.timeseries.epochs = j.timeseries.epochs.filter(function (r) {
+          return r.hr != null;
+        });
+      });
+      /* A short recording has fewer samples than the lane has columns. A column between two samples is no
+         hole. A hole that is longer than a sample still shows. */
+      var brief = function (sec, hz, edit) {
+        return only('OxyDex', function (j) {
+          var v = new Array(sec * hz).fill(96);
+          if (edit) edit(v);
+          j.stats.durationMin = sec / 60;
+          j.timeseries.spo2 = { hz: hz, n: v.length, values: v };
+        });
+      };
+      T.eq(
+        'hole · a short recording with each sample has no hatch, and its null stretch has one',
+        [
+          hatches(brief(600, 1)),
+          hatches(brief(2700, 0.25)),
+          hatches(
+            brief(600, 1, function (v) {
+              v.fill(null, 100, 130);
+            })
+          )
+        ],
+        [0, 0, 1]
+      );
+      // The oximeter stops an hour before the CPAP does. Its tail is a hole up to the end of the page.
+      var level = function (sec, edit) {
+        var j = make.OxyDex(),
+          v = new Array(sec).fill(96);
+        if (edit) edit(v);
+        j.stats.durationMin = sec / 60;
+        j.timeseries.spo2 = { hz: 1, n: sec, values: v };
+        return j;
+      };
+      var tail = page([level(18000), make.CPAPDex()]),
+        noTail = page([level(21600), make.CPAPDex()]);
+      T.eq('hole · an oximeter that stops early has one hatch at its end', hatches(tail) - hatches(noTail), 1);
+      T.eq(
+        'hole · one missing second in a night is too short to show',
+        hatches(
+          page([
+            level(21600, function (v) {
+              v[9000] = null;
+            })
+          ])
+        ),
+        0
+      );
+      var lowest = function (h) {
+        return Math.max.apply(null, (/<path d="([^"]*)" stroke="#1f63a8"/.exec(h) || ['', ''])[1].split('V').slice(1).map(parseFloat));
+      };
+      var dip = only('OxyDex', function (j) {
+        j.timeseries.spo2.values = j.timeseries.spo2.values.map(function (v, i) {
+          return i === 3010 ? 86 : 96;
+        });
+      });
+      T.ok('SpO₂ · one low second in a column of the lane still shows', lowest(dip) - lowest(full) > 50, lowest(dip) + ' ' + lowest(full));
+      T.eq('hole · a missing row is the same hole as a null row', hatches(cut), hatches(alone.ECGDex));
+      T.eq('hole · one strip for the heart rate and one block for rMSSD', hatches(alone.ECGDex), 2);
+      var strokes = function (h) {
+        return (/<path d="([^"]*)" fill="none" stroke="#0b7d72"/.exec(h) || ['', ''])[1].split('M').length - 1;
+      };
+      T.eq('hole · the line does not cross it', [strokes(alone.ECGDex), strokes(cut)], [2, 2]);
+      T.eq('hole · the time with no mask between two sessions is hatched in the event lane', hatches(alone.CPAPDex), 1);
+
+      // Marks that the event lane cannot draw have a count.
+      var events = function (edit) {
+        return only('CPAPDex', function (j) {
+          edit(j.ganglior_events);
+        });
+      };
+      var marks = function (h) {
+        return h.split(/fill="#(?:b3261e|6a3fb5|c26a00)"/).length - 1;
+      };
+      var untimed = events(function (e) {
+        e[1].tMs = e[2].tMs = null;
+        delete e[1].t;
+        delete e[2].t;
+      });
+      T.ok(
+        'events · an event with no time is counted and named',
+        marks(untimed) === 1 && holds(untimed, '2 scored events have no usable time, so the lane does not show them.'),
+        words(untimed).slice(-900)
+      );
+      // The loader moves the end of a recording to its last event, so only an event before the start is outside.
+      var outside = events(function (e) {
+        e[2].tMs = T0 - 60 * M;
+      });
+      T.ok('events · an event outside the page has no mark, and it is counted', marks(outside) === 2 && holds(outside, '1 scored event is outside the time of this page'), String(marks(outside)));
+      var foreign = events(function (e) {
+        e[2].meta.source = 'flow-derived';
+      });
+      T.ok('events · an event that the device did not score is not in the lane', marks(foreign) === 2 && !holds(foreign, 'scored event'), String(marks(foreign)));
+      T.ok('CONTROL · with each event in the lane the page names no loss', marks(all) === 3 && !holds(all, 'so the lane does not show'));
+      var oddStage = only('ECGDex', function (j) {
+        j.timeseries.sleepStages[3].stage = 'N4';
+      });
+      T.ok('stages · a stage name with no row is counted', holds(oddStage, '1 part of the night has another stage name') && !holds(all, 'another stage name'));
+
+      // The step of the movement rows.
+      var slow = function (sec) {
+        return only('MotionDex', function (j) {
+          j.motion.activityCadenceSec = sec;
+          j.motion.activitySeries = j.motion.activitySeries.filter(function (r, i) {
+            return i % 2 === 0;
+          });
+        });
+      };
+      T.eq(
+        'movement · with no stated step the page prints no step, and it invents no hole',
+        [/s counts/.test(words(slow(null))), hatches(slow(null)), holds(slow(60), '60 s counts'), hatches(slow(60))],
+        [false, 0, true, 0]
+      );
+
+      // Two recordings with one start in one file.
+      var twin = { schema: { name: 'ganglior.node-export', node: 'ECGDex', multiRecording: true }, recordings: [make.ECGDex(), make.ECGDex()] };
+      var twins = page([twin]);
+      T.ok(
+        'one start · the page does not guess, and it does not say that the export holds nothing',
+        cardOf(twins, 'Heart rate') === '—' &&
+          under(twins, 'Heart rate') === 'Recording not clear' &&
+          holds(twins, 'rMSSD, ms The file holds more than one ECGDex recording, and the page cannot tell which one this is.') &&
+          !/holds? no (value|rMSSD|sleep|heart)/.test(words(twins)),
+        words(twins).slice(0, 1500)
+      );
+      T.ok(
+        'one start · an export with no start is loaded, and the page says so',
+        holds(page([make.ECGDex(), { schema: { name: 'ganglior.node-export', node: 'EEGDex' }, recording: {} }]), 'The EEGDex export has no start or no length.')
+      );
+
+      // The words of the page.
+      T.ok(
+        'words · stages, holes, clocks and body position',
+        holds(all, 'estimate from heart rate') &&
+          holds(all, 'this page does not compare them with brain waves') &&
+          holds(alone.ECGDex, 'no usable chest ECG') &&
+          holds(all, 'The page does not show which event came first.') &&
+          holds(alone.OxyDex, 'Body position No ECGDex or MotionDex export is loaded for this night.')
+      );
+
+      // Two nights.
+      var two = [make.OxyDex(), make.ECGDex(), shift(make.OxyDex(), 86400000)];
+      var g = P.nights(read(two));
+      T.eq(
+        'two nights · each has its own recordings',
+        g.map(function (n) {
+          return [n.label, Object.keys(n.by).sort().join()];
+        }),
+        [
+          ['2026-01-10 22:30', 'ECGDex,OxyDex'],
+          ['2026-01-11 22:30', 'OxyDex']
+        ]
+      );
+      var second = g.length === 2 ? P.html(g[1], badge, [g[0].label]) : '';
+      T.ok(
+        'two nights · the page is of one night and names the other',
+        holds(second, '11 January 2026, 22:30 to 04:30 next day') && holds(second, 'Also loaded: 2026-01-10 22:30.') && cardOf(second, 'Heart rate') === '—',
+        words(second).slice(0, 300)
+      );
+      var part = make.OxyDex();
+      part.stats.durationMin = 60;
+      part.stats.meanSpo2 = 91.1;
+      var both = page([part, make.OxyDex()]);
+      T.ok(
+        'two recordings of one app · the longest one is shown and the other is named',
+        cardOf(both, 'Mean SpO₂') === '95.7 %' && holds(both, 'It leaves out: OxyDex 22:30 to 23:30.'),
+        words(both).slice(-600)
+      );
+
+      var early = make.OxyDex(),
+        late = shift(make.ECGDex(), 15 * 60 * M);
+      early.stats.durationMin = 20 * 60;
+      late.recording.endEpochMs = T0 + 25 * 60 * M;
+      late.recording.durSec = 10 * 3600;
+      T.eq('nights · a night does not grow past one day', P.nights(read([early, late])).length, 2);
+
+      // Grades.
+      var REG = { OXY: env.OXY_REGISTRY, CPAP: env.CPAP_REGISTRY, ECG: env.ECG_REGISTRY, PPG: env.PPG_REGISTRY, MOTION: env.MOTION_REGISTRY };
+      T.eq(
+        'grades · each row is the grade of its node registry',
+        Object.keys(P.GRADES).filter(function (k) {
+          var q = P.GRADES[k],
+            row = REG[q.reg] && REG[q.reg][q.id];
+          return !row || row.evidence !== q.evidence;
+        }),
+        []
+      );
+      T.ok('grades · the page reads them', Object.keys(P.GRADES).length === 24);
+      var FE = env.IntegratorRender && env.IntegratorRender.FINDING_EVIDENCE;
+      if (FE) T.eq('grades · the residual AHI has one grade on both pages', FE.device_ahi && (FE.device_ahi.evidence || FE.device_ahi), P.GRADES.residualAHI.evidence);
+      else {
+        var src = (env.sources || {})['integrator-render.js'] || '';
+        T.eq('grades · the residual AHI has one grade on both pages', (/device_ahi:\s*\{[^}]*?evidence:\s*'(\w+)'/.exec(src) || [])[1], P.GRADES.residualAHI.evidence);
+      }
+      var bareNumber = all
+        .split(/<div class="nr-card">|<tr>/)
+        .slice(1)
+        .filter(function (s) {
+          return !/class="ev ev-/.test(s.split(/<\/tr>|<\/span><\/div>/)[0] + s.slice(0, 400));
+        });
+      T.eq('grades · each card and each dense row has a badge', bareNumber.length, 0);
+      T.eq('grades · each lane has a badge', all.split('<foreignObject').length - 1, 7);
+
+      // An export can mark its own HRV as doubtful.
+      var doubt = only('PpgDex', function (j) {
+        j.hrv.time.lowConfidence = true;
+        j.hrv.time.lowConfidenceReason = 'too-few <clean> beats';
+      });
+      T.ok(
+        'low confidence · the page repeats the mark and the reason',
+        holds(doubt, 'The PpgDex export marks its heart rate variability as low confidence: too-few &lt;clean&gt; beats.'),
+        words(doubt).slice(-400)
+      );
+      T.ok('CONTROL · an export with no mark gives no such line', !holds(all, 'low confidence'));
+      var doubtEcg = only('ECGDex', function (j) {
+        j.hrv.time.lowConfidence = true;
+      });
+      T.eq(
+        'low confidence · the mark stands below each HRV number, and below no other number',
+        [
+          under(doubtEcg, 'rMSSD'),
+          under(doubtEcg, 'Heart rate'),
+          holds(doubtEcg, 'SDNN, ECG 47.9 ms low confidence'),
+          holds(doubtEcg, 'Usable ECG 97.1 % low confidence'),
+          holds(doubt, 'rMSSD, wrist 37.4 ms low confidence'),
+          under(all, 'rMSSD')
+        ],
+        ['Chest ECG, low confidence', 'Chest ECG', true, false, true, 'Chest ECG']
+      );
+
+      // The real reason texts of the two apps. Each one ends at a clause, with whole brackets.
+      var texts2 = [],
+        SR = env.sources || {},
+        ppgSrc = SR['ppgdex-dsp.js'] || '',
+        c0 = ppgSrc.indexOf('const hrvLowConfidenceReason = hrvShapeViolation'),
+        c1 = ppgSrc.indexOf('// tier (mirror ECGDex)', c0);
+      if (c0 > 0 && c1 > c0) {
+        var give = new Function('v', 'with (v) {' + ppgSrc.slice(c0, c1).replace('const ', 'var ') + '\nreturn hrvLowConfidenceReason; }');
+        [
+          { hrvShapeViolation: true },
+          { analyzablePct: null, cleanBeatPct: null },
+          { nn: [], rr: [1, 2, 3], correctionRate: 100, coveragePct: 0 },
+          { analyzablePct: 41.5 },
+          { hrvOmitRefusal: true },
+          { correctionRate: null },
+          { correctionRate: 34.2 }
+        ].forEach(function (o) {
+          texts2.push(
+            give(
+              Object.assign(
+                {
+                  hrvShapeViolation: false,
+                  td: { rmssd: 90.1 },
+                  sdnnRobust: 40.2,
+                  r1: function (v) {
+                    return Math.round(v * 10) / 10;
+                  },
+                  analyzablePct: 95,
+                  cleanBeatPct: 95,
+                  noBeatCause: null,
+                  analyzablePctReason: 'no envelope share',
+                  nn: [1],
+                  rr: [1],
+                  correctionRate: 3.1,
+                  coveragePct: 98,
+                  hrvOmitRefusal: false,
+                  nOmitKept: 120,
+                  spansOmit: { length: 21000 },
+                  nPinKept: 100,
+                  nGapKept: 20,
+                  hrvLowConfidence: true
+                },
+                o
+              )
+            )
+          );
+        });
+      }
+      T.eq('low confidence · each reason text of PpgDex is read from its producer', texts2.filter(Boolean).length, 7);
+      T.eq(
+        'low confidence · a long PpgDex reason ends at a clause',
+        texts2.map(function (t) {
+          return P.clause(t, 110);
+        }),
+        [
+          'interval-shape violation — rMSSD 90.1 ms exceeds sdnnRobust 40.2 ms',
+          'no beats were detected — analyzable and clean-beat shares are unmeasured, not 0 %',
+          'no usable interval — all 3 interval(s) the detector placed were rejected',
+          'low coverage — analyzable 41.5% / correction 3.1% → whole-record short-term HRV down-weighted',
+          'omitted intervals — 120 of 21000 kept intervals sit inside a pinned or blanked span (100 pinned, 20 gap)',
+          'no interval series — the correction rate is unmeasured',
+          'heavy correction — 34.2% of intervals repaired → whole-record short-term HRV down-weighted'
+        ]
+      );
+      var conf = env.ECGDSP && env.ECGDSP.hrvConfidence;
+      T.eq(
+        'low confidence · each ECGDex reason ends at a clause',
+        conf &&
+          [conf(41.5, 34.2), conf(null, null), conf(41.5, 3)].map(function (c) {
+            return P.clause(c.reason, 110);
+          }),
+        [
+          'only 41.5% of the record is analyzable (limit 60%) · 34.2% of the intervals were replaced (limit 20%)',
+          'the analyzable share was not measured · the correction rate was not measured',
+          'only 41.5% of the record is analyzable (limit 60%)'
+        ]
+      );
+      T.eq('a text with no clause end is cut between two words', [P.clause('alpha beta gamma', 12), P.clause('alpha (beta. gamma) delta', 12)], ['alpha beta…', 'alpha…']);
+
+      // Text of a file never becomes markup.
+      var evil = only('CPAPDex', function (j) {
+        j.metrics.residualAHI = null;
+        j.metrics.residualAHIReason = '<img src=x onerror=1>';
+      });
+      T.ok('a reason from a file is text and no markup', evil.indexOf('<img') < 0 && evil.indexOf('&lt;img') > 0);
+      T.ok('the page prints no NaN, null or undefined', !/NaN|undefined|\bnull\b|Infinity/.test([all, nulls, cut, second, both].concat(ALL.map(bare)).join(' ')));
+
+      /* One A4 page. Chrome starts a second page at the chart when the report uses a named page, so the
+         sheet must not use one. The height needs a layout, which only the browser lane has. */
+      T.ok('one page · the sheet is A4 and names no page', /@page\{size:A4 portrait;margin:9mm 10mm\}/.test(P.PAGE_CSS) && !/[{;]page:/.test(P.CSS + P.PAGE_CSS));
+      T.eq('one page · a page that fits keeps its size', [P.fit(516), P.fit(1050)], [1, 1]);
+      T.ok(
+        'one page · a higher page gets smaller until it fits',
+        [1051, 1055, 1200, 3000].every(function (h) {
+          return P.fit(h) < 1 && P.fit(h) * h <= 1050 && P.fit(h) * h > 1040;
+        })
+      );
+      /* The browser lane has a layout, so there the fullest page is printed and measured. The Node lane has
+         none, and it holds the two rules above. */
+      var root = env.realmGlobal || globalThis,
+        doc = root.document,
+        laidOut = !!(doc && doc.body && doc.body.getBoundingClientRect && doc.body.getBoundingClientRect().width > 0);
+      if (!laidOut) return;
+      var worst = ALL.map(function (k) {
+        return make[k]();
+      });
+      worst[2].metrics.p95Leak = worst[2].metrics.medianPressure = worst[2].metrics.largeLeakPct = null;
+      worst[2].ganglior_events.push({ t: '23:50:00', tMs: T0 + 80 * M, impulse: 'apnea', node: 'CPAPDex', conf: 0.9, meta: { class: 'unclassified', source: 'device-scored' } });
+      for (var c = 1; c < 9; c++) {
+        var extra = make.OxyDex();
+        extra.t0Ms += c * 5 * M;
+        extra.stats.durationMin = 60;
+        worst.push(extra);
+      }
+      var realPrint = root.print,
+        calls = 0;
+      root.print = function () {
+        calls++;
+      };
+      try {
+        P.print(P.nights(read(worst))[0], ['2026-01-01 22:30', '2026-01-02 22:30', '2026-01-03 22:30', '2026-01-04 22:30', '2026-01-05 22:30', '2026-01-06 22:30', '2026-01-07 22:30']);
+      } finally {
+        root.print = realPrint;
+      }
+      var host = doc.getElementById('nightReport');
+      host.style.display = 'block';
+      var high = host.firstChild.getBoundingClientRect().height;
+      root.dispatchEvent(new root.Event('afterprint'));
+      T.ok('one page · the fullest page prints not higher than A4', calls === 1 && high > 700 && high <= 1054, Math.round(high) + ' px of 1054');
+      T.ok('one page · after the print the page of the app is as before', !doc.body.classList.contains('nr-print') && !doc.getElementById('nightReportPage'));
+      host.remove();
+    });
+
     group('Integrator text — the AHI gap has a sign, a small σ² is not 0, and the hero counts what it fused (F17)', 'integrator-render', function (T) {
       var R = env.IntegratorRender;
       if (!(R && R.apneaGapText && R.recordingCount && R.tchNote)) {
@@ -168960,6 +169637,7 @@
         'signal-frame.js': 'SignalFrame',
         'crossnight-envelope.js': 'CrossNightEnvelope',
         'event-coupling.js': 'EventCoupling',
+        'integrator-report.js': 'IntegratorReport',
         'synth-gen.js': 'SYNTH',
         // node DSPs (namespaced public surface)
         'oxydex-dsp.js': 'OxyDex',

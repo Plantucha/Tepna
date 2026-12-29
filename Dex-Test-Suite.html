@@ -140,6 +140,7 @@
      the injection matches nothing here. Plain global IIFE over window.IntegratorDSP, which line above
      provides. -->
 <script src="integrator-render.js"></script>
+<script src="integrator-report.js"></script>
 <script src="pat-align.js"></script>
 <script src="integrator-longitudinal.js"></script>
 <!-- FULL-lane harness generators (for the waveform-fidelity gate) -->
@@ -256,7 +257,7 @@ const ADAPTER_SOURCES = (function () {
   return m.slice();
 })();
 const SOURCE_FILES = ['tools/trio-batch.mjs','tools/pat-host-offset.mjs','tools/verify-fixtures.mjs',
-      'tools/drift-report.js','clock.js','sq-table.js','clock-seam.js','radio-clock.js','oxydex-util.js','integrator-longitudinal.js','hrvdex-profile.js','oxydex-profile.js','overdex-walk.js','resp-acc-analysis.js',/* resp-acc-analysis-app.js — BOTH LANES OR NEITHER. The Node lane reads it for free, because readSources() walks the analysis-tool bundles it is inlined into (run-tests.mjs, 2026-09-27); this lane reads only what SOURCE_FILES names, so the same scan saw 60 kB there and 0 here and the `done-when 4` source legs reded in CI alone. Same asymmetry as motiondex-dsp.js and pat-feasibility-worker.js below. */'resp-acc-analysis-app.js','tools/tch-corpus.js','oxydex-registry.js','ecgdex-registry.js','ppgdex-registry.js','pulsedex-registry.js','hrvdex-registry.js','glucodex-registry.js','motiondex-registry.js','cpapdex-registry.js','metric-registry.js','pulsedex-dsp.js','oxydex-dsp.js','oxydex-accuracy.js','hrvdex-dsp.js','integrator-dsp.js','integrator-tch.js','integrator-app.js','integrator-render.js','ppgdex-dsp.js','glucodex-dsp.js','ecgdex-dsp.js','qrs-equiv-worker.js','qrs-yield-worker.js',
+      'tools/drift-report.js','clock.js','sq-table.js','clock-seam.js','radio-clock.js','oxydex-util.js','integrator-longitudinal.js','hrvdex-profile.js','oxydex-profile.js','overdex-walk.js','resp-acc-analysis.js',/* resp-acc-analysis-app.js — BOTH LANES OR NEITHER. The Node lane reads it for free, because readSources() walks the analysis-tool bundles it is inlined into (run-tests.mjs, 2026-09-27); this lane reads only what SOURCE_FILES names, so the same scan saw 60 kB there and 0 here and the `done-when 4` source legs reded in CI alone. Same asymmetry as motiondex-dsp.js and pat-feasibility-worker.js below. */'resp-acc-analysis-app.js','tools/tch-corpus.js','oxydex-registry.js','ecgdex-registry.js','ppgdex-registry.js','pulsedex-registry.js','hrvdex-registry.js','glucodex-registry.js','motiondex-registry.js','cpapdex-registry.js','metric-registry.js','pulsedex-dsp.js','oxydex-dsp.js','oxydex-accuracy.js','hrvdex-dsp.js','integrator-dsp.js','integrator-tch.js','integrator-app.js','integrator-render.js','integrator-report.js','ppgdex-dsp.js','glucodex-dsp.js','ecgdex-dsp.js','qrs-equiv-worker.js','qrs-yield-worker.js',
   'ecgdex-cross.js','oxydex-cross.js','pulsedex-cross.js','ppgdex-cross.js','hrvdex-cross.js','glucodex-cross.js','motiondex-cross.js',
   'crossnight-envelope.js','ecgdex-app.js','ppgdex-app.js','pulsedex-app.js','pulsedex-render.js',/* pulsedex-overview.js — BOTH LANES OR NEITHER, listed 2026-11-16 by unit `sortkey`. The Node lane
     read it for free and this lane read nothing, so the existing Baevsky-tile group skipped here with
@@ -1161,6 +1162,7 @@ async function main(){
     IntegratorDSP: window.IntegratorDSP,
     IntegratorTCH: window.IntegratorTCH,
     IntegratorRender: window.IntegratorRender,
+    IntegratorReport: window.IntegratorReport,
     PATAlign: window.PATAlign,
     IntegratorLong: window.IntegratorLong,
     SignalOrchestrate: window.SignalOrchestrate,
