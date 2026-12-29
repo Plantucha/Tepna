@@ -127348,6 +127348,49 @@
       T.eq('the coverage finds the same hole', segs && segs.length, 2);
     });
 
+    group('OxyDex export · one spread, and the names of the page in the CSV', 'oxydex-render · oxydex-app · known-answer', function (T) {
+      var src = env.sources || {},
+        render = src['oxydex-render.js'],
+        app = src['oxydex-app.js'],
+        reg = src['oxydex-registry.js'];
+      if (!render || !app || !reg) {
+        T.skip('the source of the three files is here', 'no source text in this runner');
+        return;
+      }
+      var cut = (render.match(/function oxyNightSpread\(vals\) \{\n[\s\S]*?\n\}\n/) || [''])[0];
+      T.ok('ANTI-VACUITY · the spread was cut from oxydex-render.js', cut.length > 0);
+      var spread = new Function(cut + 'return oxyNightSpread;')();
+      // 40, 50, 60: the squares add up to 200, and 200 / 2 = 100
+      T.eq('three nights 40, 50, 60 have a spread of 10', spread([40, 50, 60]), 10);
+      T.eq('one night has no spread', [spread([40]), spread([]), spread(null)], [null, null, null]);
+      if (env.OXYCross) {
+        var four = [41.2, 55.1, 38.7, 60.4],
+          json = env.OXYCross.crossNight(
+            four.map(function (v, i) {
+              return { x: i, t: Date.UTC(2026, 0, 1 + i, 22), v: v, w: 1 };
+            }),
+            { good: 'down' }
+          );
+        T.eq('the JSON gives the same spread', json.sd, +spread(four).toFixed(1));
+      } else T.skip('the cross-night module of OxyDex is here', 'not in this runner');
+      T.ok('the card of the stress index uses it', /nsiSD = \+oxyNightSpread\(nsiVals\)/.test(render));
+      T.ok('the card of the SpO₂ variability uses it', /spo2CV = oxySpo2NightCV\(oxyNightSpread\(spo2Vals\), spo2Mean\)/.test(render));
+      // 94, 95, 96: the spread is 1, and 1 / 95 is 1.05 %. The count of the nights gave 0.86 %, in another colour.
+      if (env.OxySpo2NightCV) T.eq('three nights 94, 95, 96 vary by 1.05 %', env.OxySpo2NightCV(spread([94, 95, 96]), 95), 1.05);
+
+      // the rows of the nadir levels, cut from the CSV writer and run
+      var title = (app.match(/lines\.push\(\s*'',\s*'HYPOXIC LOAD[\s\S]*?\n *\);\n/) || [''])[0],
+        rows = (app.match(/(?: {8}'  Nadir [^\n]*nadirBins\.[^\n]*\n){4}/) || [''])[0];
+      T.ok('ANTI-VACUITY · the four rows and the title were cut from oxydex-app.js', rows.length > 0 && title.length > 0);
+      var out = new Function('n', 'return [' + rows + '];')({ spo2Adv: { nadirBins: { above91: 7, b90_91: 5, b88_89: 3, b85_87: 2, below85: 1 } } });
+      T.eq('the CSV names each level, and the last one holds both low groups', out, ['  Nadir >91%,7', '  Nadir 90-91%,5', '  Nadir 88-89%,3', '  Nadir <88%,3']);
+      T.ok('the page has the same two names', /label: 'Nadir >91%'/.test(reg) && /label: 'Nadir <88%'/.test(reg));
+      var lines = [];
+      new Function('lines', 'n', 'csvNum', title)(lines, { hypLoad: { hypoxicLoad: 12, hlLabel: 'x' } }, String);
+      T.eq('the title says that the formula is our own', lines[1], 'HYPOXIC LOAD (own formula: ODI-3 × mean depth × mean length)');
+      T.eq('…and no comma splits the title into two cells', lines[1].indexOf(','), -1);
+    });
+
     group('OxyDex parseJSONL round-trips every field, and tells ABSENT from ZERO', 'oxydex-dsp · parse · known-answer · mutation-pinned', function (T) {
       var OB = env.OxyDex && env.OxyDex._bare;
       if (!(OB && typeof OB.parseJSONL === 'function')) {

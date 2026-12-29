@@ -435,10 +435,10 @@ function exportCSV() {
         '  SpO2 IQR (%),' + n.spo2Adv.spo2IQR,
         '  Cond Mean <94% SpO2,' + n.spo2Adv.condMeanBelow94,
         '  Cond % <94,' + n.spo2Adv.condPctBelow94,
-        '  Nadir Depth <4%,' + n.spo2Adv.nadirBins.above91,
+        '  Nadir >91%,' + n.spo2Adv.nadirBins.above91,
         '  Nadir 90-91%,' + n.spo2Adv.nadirBins.b90_91,
         '  Nadir 88-89%,' + n.spo2Adv.nadirBins.b88_89,
-        '  Nadir >9%,' + (n.spo2Adv.nadirBins.b85_87 + n.spo2Adv.nadirBins.below85)
+        '  Nadir <88%,' + (n.spo2Adv.nadirBins.b85_87 + n.spo2Adv.nadirBins.below85)
       );
     }
     if (n.hrAdv) {
@@ -635,7 +635,12 @@ function exportCSV() {
       lines.push('', 'CIRCADIAN HR', '  Amplitude (bpm),' + n.circHR.circAmplitude, '  HR Nadir Hour,' + n.circHR.circNadirHour);
     }
     if (n.hypLoad) {
-      lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad), '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || ''));
+      lines.push(
+        '',
+        'HYPOXIC LOAD (own formula: ODI-3 × mean depth × mean length)',
+        '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad),
+        '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || '')
+      );
     }
     var _hasCI = n.recIdx || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
     if (_hasCI) {

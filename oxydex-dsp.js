@@ -3501,11 +3501,11 @@
     return { spo2SampEn: spo2En, spo2EnLabel: label };
   }
 
-  // Hypoxic Load (Azarbarzin 2019) — ODI3 × mean dip depth × mean dip duration
+  // Hypoxic Load — an own formula: ODI3 × mean dip depth × mean dip duration. It is not the area of Azarbarzin 2019.
   function computeHypoxicLoad(desat, odi3, durationHr, rows, blArr) {
     if (!odi3 || durationHr < 0.5) return null;
     // Detect ODI-3 nadir events directly from raw SpO2 (threshold-consistent with odi3)
-    // Azarbarzin 2019: HL = ODI3_rate × meanDepth × meanDuration_min
+    // HL = ODI3_rate × meanDepth × meanDuration_min
     // ODI-3-depth subset from the ONE shared detector (ceiling baseline, simple re-rise close
     // matching the legacy ODI-3 logic). DEX-EVENT-UNIFY Task A.
     var nadirEvents = [];
