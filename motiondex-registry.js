@@ -469,6 +469,33 @@
       evidence: 'emerging',
       cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
     },
+    rateCoverage: {
+      label: 'Rate coverage',
+      emittedAt: 'motion.respRateCoverage',
+      unit: '%',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Windows with a rate, of the recorded windows. It counts the windows that got a rate. It does not say that the rate is correct.'
+    },
+    rateConfidence: {
+      label: 'Rate confidence',
+      emittedAt: 'motion.respRateSeries.0.conf',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Share of the spectrum near the tracked rate, 0 to 1. Agreement of the method with itself. Noise can also score high.'
+    },
+    respSteps: {
+      label: 'Respiration steps',
+      emittedAt: 'motion.respRateSeries.length',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'measured',
+      cite: 'Direct counts of steps: 30 s steps with a rate or with a reason for no rate, and 10 s steps with an effort amplitude. A count of windows that got a rate does not say that the rate is correct.'
+    },
     effortAmp: {
       label: 'Effort amplitude',
       unit: 'g',
@@ -533,6 +560,12 @@
     lateral: 'lateralFrac',
     'respiratory rate': 'respRate',
     'resp rate': 'respRate',
+    'rate coverage': 'rateCoverage',
+    'rate confidence': 'rateConfidence',
+    'steps with a rate': 'respSteps',
+    'steps with no periodic signal': 'respSteps',
+    'steps with low confidence': 'respSteps',
+    'steps with an effort amplitude': 'respSteps',
     'effort amplitude': 'effortAmp',
     'effort present': 'effortPresent',
     'recording span': 'durSec',

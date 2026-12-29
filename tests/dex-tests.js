@@ -94011,6 +94011,20 @@
         // (`badgeForLabel(label, fallback !== false)`). So §7.8 is a RENDER-layer defect and is gated at
         // that layer below. Making the registry default fail-closed is the stronger fix but touches all
         // 8 registries and re-bundles the fleet — recorded as a follow-up, not smuggled in here.
+        // #30431: the respiration numbers of the page have a row, and the two that can mislead say what they do not show.
+        T.eq(
+          'the respiration rows · each label finds its row and its grade',
+          ['Rate coverage', 'Rate confidence', 'Steps with a rate', 'Steps with no periodic signal', 'Steps with low confidence', 'Steps with an effort amplitude'].map(function (l) {
+            var id = MR.idForLabel(l);
+            return id + ' ' + (id && MR.REGISTRY[id].evidence);
+          }),
+          ['rateCoverage measured', 'rateConfidence experimental', 'respSteps measured', 'respSteps measured', 'respSteps measured', 'respSteps measured']
+        );
+        T.ok(
+          'the respiration rows · the coverage does not claim a correct rate',
+          /does not say that the rate is correct/.test(MR.REGISTRY.rateCoverage.cite) && /does not say that the rate is correct/.test(MR.REGISTRY.respSteps.cite)
+        );
+        T.ok('the respiration rows · the confidence says that noise can score high', /Noise can also score high/.test(MR.REGISTRY.rateConfidence.cite));
         var unknown = MR.badgeForLabel('No Such Metric Xyzzy', true);
         T.ok('§7.8 · with the fallback engaged, an UNRESOLVED label yields a badge (never a bare number)', typeof unknown === 'string' && unknown.length > 0, JSON.stringify(unknown));
         T.ok('§7.8 · that fallback is the hollow EXPERIMENTAL disc, not a fabricated higher tier', /ev-experimental/.test(unknown), unknown.slice(0, 80));

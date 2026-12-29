@@ -461,7 +461,7 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
   </tbody>
 </table></div>
 <h3 style="font-size:13px;margin:18px 0 6px;">Registry entries with no card</h3>
-<p class="md">The MotionDex registry holds 39 entries. This guide gives a card to 10 of them. The table names the other 29, each with its registry key and its registry grade. The table states no formula and no validation for them: a number from one of these entries has no description in this guide yet.</p>
+<p class="md">The MotionDex registry holds 50 entries. This guide gives a card to 10 of them. The table names the other 40, each with its registry key and its registry grade. The table states no formula and no validation for them: a number from one of these entries has no description in this guide yet.</p>
 <div class="nt-wrap"><table class="nt">
   <thead><tr><th>Group</th><th>Entries</th><th>Registry grade</th></tr></thead>
   <tbody>
@@ -472,8 +472,11 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
     <tr><td class="fmt-m">Rest&#x2013;activity rhythm</td><td>Interdaily stability (<code>interdailyStability</code>), Intradaily variability (<code>intradailyVariability</code>), L5 activity (<code>l5EnmoG</code>, g), M10 activity (<code>m10EnmoG</code>, g), Relative amplitude (<code>relativeAmplitude</code>), Cosinor MESOR (<code>cosinorMesorG</code>, g), Cosinor amplitude (<code>cosinorAmplitudeG</code>, g), Cosinor acrophase (<code>cosinorAcrophaseMin</code>, min), Cosinor percentage rhythm (<code>cosinorRhythmFrac</code>, %)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental</span></td></tr>
     <tr><td class="fmt-m">Position</td><td>Unclassified time (<code>unknownFrac</code>, %)</td><td><span style="color:var(--teal)">&#x25CF; Measured</span></td></tr>
     <tr><td class="fmt-m">Position</td><td>Prone time (<code>proneFrac</code>, %), Stored posture-change events (<code>events</code>)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental</span></td></tr>
+    <tr><td class="fmt-m">Respiration</td><td>Rate coverage (<code>rateCoverage</code>, %), Respiration steps (<code>respSteps</code>)</td><td><span style="color:var(--teal)">&#x25CF; Measured</span></td></tr>
+    <tr><td class="fmt-m">Respiration</td><td>Rate confidence (<code>rateConfidence</code>, 0 to 1)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental</span></td></tr>
   </tbody>
 </table></div>
+<p class="md">Rate coverage counts the windows that got a rate. It does not say that the rate is correct. Rate confidence is the share of the spectrum near the tracked rate. It is the agreement of the method with itself. Noise can also score high.</p>
 <div style="margin-top:16px">
   <div style="font-size:11px;font-family:'IBM Plex Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--text4);margin-bottom:8px">Metric Tier Definitions</div>
   <table class="nt" style="max-width:640px">
