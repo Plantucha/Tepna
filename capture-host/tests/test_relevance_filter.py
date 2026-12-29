@@ -261,6 +261,7 @@ def test_the_static_derivation_and_the_manifest_agree():
 # one is a reason the manifest exists; a new one means the trace is out of date and must be re-run.
 # `parents[1]` is capture-host itself and is not a root anchor.
 ROOT_ANCHORS = {
+    "test_ci_workflow_pins.py",
     "test_gate_limits_order.py",
     "test_nightqc.py",
     "test_verdict.py",

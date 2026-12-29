@@ -3,6 +3,15 @@
   "command": "pytest -q -n 4 --timeout=180 --cov --cov-branch --cov-report=term-missing --cov-fail-under=100",
   "paths": [
     {
+      "path": ".github/workflows/browser-gates.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": ".github/workflows/capture-host-ci.yml",
       "found": [
         "traced"
@@ -12,7 +21,97 @@
       ]
     },
     {
+      "path": ".github/workflows/ci-timing.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/codeql.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/coverage.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/format.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/local-steps.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/mutation.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/no-network.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/secret-scan.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/stale-file.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": ".github/workflows/tests.yml",
+      "found": [
+        "traced"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": ".github/workflows/types.yml",
       "found": [
         "traced"
       ],

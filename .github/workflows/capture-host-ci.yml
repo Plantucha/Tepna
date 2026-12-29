@@ -85,6 +85,9 @@ defaults:
   run:
     working-directory: capture-host
 
+permissions:
+  contents: read
+
 jobs:
   # ── reuse (identical tree): skip the heavy jobs when the merge queue already tested this tree green ──
   # tools/ci-tree-reuse.mjs holds the rule and its evidence (board #9312, #9314, #9407). A push to main only;
@@ -104,7 +107,7 @@ jobs:
     outputs:
       reused: ${{ steps.pick.outputs.reused }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             tools/ci-tree-reuse.mjs
@@ -141,7 +144,7 @@ jobs:
       run: ${{ steps.filter.outputs.run }}
       relevant: ${{ steps.filter.outputs.relevant }}   # `run` before the D2 draft deferral
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           # File NAMES, and the files that `relevance.sh` opens. Each commit, and no other content.
@@ -251,8 +254,8 @@ jobs:
         python-version: ['3.12', '3.13', '3.14']
     name: test (py${{ matrix.python-version }})
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Not relevant to this PR — reporting green without running the suite
@@ -601,10 +604,10 @@ jobs:
     # reads the three files and holds that order (Tern, board #26628).
     timeout-minutes: 65
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0            # the gate diffs against the merge base; a shallow clone has none
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           # DELIBERATELY 3.13 AND NOT THE BOX'S 3.14. The mutant GENERATOR is the gate, and
           # requirements-dev.txt pins `mutmut==3.9.0` exactly because two generators disagree on the
@@ -671,7 +674,7 @@ jobs:
             --json mutation-diff.json
       - name: Upload the verdict
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-diff
           path: capture-host/mutation-diff.json
@@ -692,10 +695,10 @@ jobs:
     # the rig (24 cores) 272 mutants took 1503 s in all, 2026-12-20.
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0            # the diff is read against the merge base
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'    # the interpreter of `mutation-diff`, for the same generator
       - name: Install tooling + runtime deps
@@ -713,7 +716,7 @@ jobs:
             --json mutation-lines.json
       - name: Upload the verdict
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-lines
           path: capture-host/mutation-lines.json
@@ -737,11 +740,11 @@ jobs:
     runs-on: ubuntu-latest
     name: supply-chain (advisory)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0   # dependency-review needs both endpoints of the PR diff
           filter: blob:none   # the history without its file contents; git fetches the few it needs
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
       - name: Not relevant to this PR — reporting green without scanning
@@ -757,7 +760,7 @@ jobs:
       - name: Dependency review (advisory)
         if: github.event_name == 'pull_request' && needs.changes.outputs.run == 'true'
         continue-on-error: true   # advisory until the flip; the report is the product
-        uses: actions/dependency-review-action@v5
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
           comment-summary-in-pr: never   # the job log is the surface; PR comments are noise at our cadence
@@ -786,7 +789,7 @@ jobs:
             echo "An unreadable baseline is not an empty one."
             exit 2
           }
-          python -m pip install --quiet detect-secrets
+          python -m pip install --quiet detect-secrets==1.5.0
           # `audit --report` compares the tree against the baseline. New findings print; they do not
           # fail this job yet. FLIP CONDITION, pre-stated: this becomes blocking once the baseline has
           # been audited end-to-end (every entry marked true/false positive) — currently it records

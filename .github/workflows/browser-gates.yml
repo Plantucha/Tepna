@@ -47,6 +47,9 @@ concurrency:
   group: browser-gates-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # The denylist, evaluated as a job so the gate below can be SKIPPED rather than never scheduled.
   # Deliberately the same denylist semantics as the retired `paths-ignore:`: the gate runs unless
@@ -75,7 +78,7 @@ jobs:
     outputs:
       run: ${{ steps.filter.outputs.run }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0          # both endpoints of the PR diff must be present
           # This job reads file NAMES, so it needs each commit and no file content. The full checkout
@@ -136,13 +139,13 @@ jobs:
     # 4–7 min success history. Terminal-and-visible beats pending-forever.
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The build-first step reads the base of the change, the first parent of this merge commit.
           # The default depth of 1 leaves it out, and the step then refuses each PR that leaves
           # `provenance/<App>.json` to the regeneration pass (#8466).
           fetch-depth: 2
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       # CACHE THE BROWSER, NOT THE npm PACKAGE. `playwright install` downloads a ~170 MB chromium
@@ -154,7 +157,7 @@ jobs:
       # mismatch this key exists to prevent, so a miss must be a clean download.
       - name: Cache the Playwright chromium build
         id: pw-cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-chromium-1.65.2-${{ runner.os }}
