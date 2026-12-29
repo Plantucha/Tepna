@@ -146,10 +146,14 @@ const NET_FORMAT = STAGE_NET_FORMAT;
    Sentence 2 is the one a reader cannot guess: the headline figure of the release is for the whole
    oximeter line, and this page carries one part of that line. Since release v0.3.0 the release scores
    each night alone, which is what this page does, so the earlier sentence about padded batches is
-   gone. */
+   gone.
+   Sentence 3 is the measured answer for the five networks alone (Kestrel #29118). Its source is
+   `pre-statements/2026-12-27-oxydex-psga-read.result.md`, read B2, main view: kappa 0.3024
+   (0.2792 to 0.3244), and wake precision 25.9 %. */
 const OXY_NET_LIMITS = [
   'The weights are the Klimbat oximeter feature network, release v0.4.0, five members averaged. They were fitted on the oximeter channels of open sleep-laboratory and wearable corpora.',
   'The headline agreement of the release is for its oximeter line, which averages these five networks with fifteen larger ones. This page carries the five only. The release scores each night alone, as this page does.',
+  'On 284 clinic nights with an oximeter, these five networks alone agreed with the sleep laboratory at a kappa of 0.30 (95 % interval 0.28 to 0.32). They call too much wake: the laboratory scored wake in only about one in four of the epochs that they called wake.',
   'The published test used clinic oximeters. A ring is another device, and its agreement is not measured here.',
   'A pulse oximeter separates the stages less well than an electroencephalogram.',
   'It scores after the night and not during it.',

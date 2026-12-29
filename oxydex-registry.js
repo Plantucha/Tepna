@@ -439,7 +439,8 @@
        #10184 item 3) that this node publishes no deep minute count and no deep share, so a registry
        row for one would be a row for a number no surface may carry. `experimental`, and not
        `emerging`: the release measured its oximeter line blind on clinic oximeters, this page carries
-       one part of that line, and a ring is another device. Neither difference has a measured score. */
+       one part of that line, and a ring is another device. The part alone has a score since 2026-12-27
+       (kappa 0.30 on 284 clinic nights), and the ring has none. */
     stageNet: {
       label: 'Built-in Stage Network',
       unit: 'class',
