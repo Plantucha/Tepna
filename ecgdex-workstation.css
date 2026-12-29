@@ -827,6 +827,7 @@ main .card svg.hv-one[viewBox] text { font-size: var(--hv-fs) !important; }
   #heroTop .readiness-hero > .readiness-scores-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #hvAbout ul { columns: 1; }
   .hv-t th, .hv-t td { padding-left: 5px; padding-right: 5px; }
+  .hv-t td { white-space: normal; }
 }
 
 /* ── Beats & Rhythm: the map of the night and the beat charts ── */
