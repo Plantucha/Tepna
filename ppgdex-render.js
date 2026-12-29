@@ -30,6 +30,50 @@ window.evBadge = evBadge;
 
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
 
+  const { chartW, axisStops } = global.DexParts;
+
+  /* The canvas cannot read a class, so it reads the colour of the present theme from the page. Without a
+     page (the headless harness) each ink takes its dark value. */
+  function inks() {
+    const cs = typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.body ? getComputedStyle(document.body) : null;
+    const v = (name, dark) => (cs && typeof cs.getPropertyValue === 'function' ? String(cs.getPropertyValue(name) || '').trim() : '') || dark;
+    return {
+      teal: v('--teal', C.teal),
+      blue: v('--blue', C.blue),
+      amber: v('--amber', C.amber),
+      red: v('--red', C.red),
+      dim: v('--text2', C.dim),
+      grid: v('--scope-grid', C.grid),
+      moved: v('--scope-moved', 'rgba(167,139,250,.10)'),
+      mini: v('--scope-mini', 'rgba(61,224,208,.45)'),
+      view: v('--scope-view', 'rgba(88,166,255,.18)')
+    };
+  }
+
+  /* ── The time axis of the charts ─────────────────────────────────────────────────────────────────
+     A chart that spans an hour or more reads the time of day at full hours, as the lanes do. A recording
+     with no start time counts its hours from the start. A shorter recording counts minutes. `unitSec` is
+     the seconds in one step of x. `axisStops` (dex-parts-render.js) reads `full` for the places. */
+  const two = (n) => String(n).padStart(2, '0');
+  function timeX(t0Ms, unitSec) {
+    const dated = Number.isFinite(t0Ms);
+    const base = dated ? t0Ms / 1000 : 0;
+    const text = (abs) => {
+      const m = Math.round(abs / 60);
+      return dated ? two(Math.floor(m / 60) % 24) + ':' + two(m % 60) : Math.floor(m / 60) + ':' + two(m % 60) + ' h';
+    };
+    const f = (x) => text(base + x * unitSec);
+    f.full = (a, b, most) => {
+      const s0 = base + a * unitSec,
+        s1 = base + b * unitSec;
+      const step = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 14400, 21600].find((q) => (s1 - s0) / q <= most) || 43200;
+      const out = [];
+      for (let t = Math.ceil(s0 / step) * step; t <= s1 + 1e-6; t += step) out.push({ x: (t - base) / unitSec, label: text(t) });
+      return out.length ? out : null;
+    };
+    return f;
+  }
+
   /* `absent` is an optional mask: 1 marks a sample that was no finite number. Such a sample enters
      no block. A block with no sample at all keeps `mins > maxs`, and each reader draws nothing for it. */
   function buildEnvelope(int16, factor, absent) {
@@ -95,6 +139,8 @@ window.evBadge = evBadge;
     }
     setData(r) {
       this.fs = r.fs;
+      this.t0Ms = r.t0Ms;
+      this.curSec = null;
       this.N = r.disp.length;
       // quantise band-passed PPG to Int16 for the envelope pyramid
       let lo = Infinity,
@@ -245,7 +291,9 @@ window.evBadge = evBadge;
       const ctx = this.ctx,
         W = this.canvas.width,
         H = this.canvas.height,
-        dpr = window.devicePixelRatio || 1;
+        dpr = window.devicePixelRatio || 1,
+        ink = inks(),
+        letter = (this.canvas.clientWidth && this.canvas.clientWidth < 560 ? 12 : 11) * dpr;
       ctx.clearRect(0, 0, W, H);
       const padL = 4 * dpr,
         padR = 4 * dpr,
@@ -267,25 +315,28 @@ window.evBadge = evBadge;
       const xAt = (samp) => padL + ((this._secAt(samp) - secStart) / secSpan) * plotW;
       const holes = this.holes || [];
       // gridlines
-      ctx.strokeStyle = C.grid;
+      ctx.strokeStyle = ink.grid;
       ctx.lineWidth = 1;
-      let tick = secSpan / 8 > 1 ? Math.ceil(secSpan / 8) : secSpan / 8 > 0.2 ? 0.5 : 0.2;
-      if (secSpan > 120) tick = Math.ceil(secSpan / 8 / 60) * 60;
-      ctx.fillStyle = C.dim;
-      ctx.font = 10 * dpr + 'px ui-monospace, monospace';
+      /* Round steps, and no more labels than the width can hold. The grid stands on the clock. */
+      const most = Math.max(2, Math.floor(plotW / (letter * 7)));
+      const tick = [0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400].find((q) => secSpan / q <= most) || 28800;
+      const base = this._clockBase();
+      ctx.fillStyle = ink.dim;
+      ctx.font = letter + 'px ui-monospace, monospace';
       ctx.textAlign = 'center';
-      for (let t = Math.ceil(secStart / tick) * tick; t < secStart + secSpan; t += tick) {
+      for (let t = Math.ceil((base + secStart) / tick) * tick - base; t < secStart + secSpan; t += tick) {
         const x = padL + ((t - secStart) / secSpan) * plotW;
         ctx.beginPath();
         ctx.moveTo(x, padT);
         ctx.lineTo(x, padT + plotH);
         ctx.stroke();
-        const lbl = secSpan > 120 ? (t / 60).toFixed(0) + 'm' : secSpan > 12 ? t.toFixed(0) + 's' : t.toFixed(1) + 's';
-        ctx.fillText(lbl, x, H - 5 * dpr);
+        const lbl = this._tickText(t, secSpan);
+        const half = ctx.measureText ? ctx.measureText(lbl).width / 2 : 0;
+        if (x - half >= 0 && x + half <= W) ctx.fillText(lbl, x, H - 5 * dpr);
       }
       // greyed motion / low-SQI spans (motion ribbon overlay)
       if (this.motion) {
-        ctx.fillStyle = 'rgba(167,139,250,.10)';
+        ctx.fillStyle = ink.moved;
         const dt = this.motion.dt,
           grid = this.motion.grid;
         for (let g = 0; g < grid.length; g++) {
@@ -308,7 +359,7 @@ window.evBadge = evBadge;
         ctx.fillRect(hx0, padT, Math.max(dpr, hx1 - hx0), plotH);
         if (hx1 - hx0 > 70 * dpr) {
           const gs = h.s1 - h.s0;
-          ctx.fillStyle = C.dim;
+          ctx.fillStyle = ink.dim;
           ctx.fillText('no signal ' + (gs >= 120 ? (gs / 60).toFixed(1) + ' min' : gs.toFixed(1) + ' s'), (hx0 + hx1) / 2, padT + 12 * dpr);
         }
       }
@@ -318,7 +369,7 @@ window.evBadge = evBadge;
       ctx.beginPath();
       ctx.rect(padL, padT, plotW, plotH);
       ctx.clip();
-      ctx.strokeStyle = C.teal;
+      ctx.strokeStyle = ink.teal;
       ctx.lineWidth = 1.2 * dpr;
       ctx.beginPath();
       if (f === 1) {
@@ -358,7 +409,7 @@ window.evBadge = evBadge;
           if (ps < start || ps > start + span) continue;
           const x = xAt(ps);
           const good = !this.sqi.length || this.sqi[k] >= 0.4;
-          ctx.fillStyle = good ? C.amber : C.red;
+          ctx.fillStyle = good ? ink.amber : ink.red;
           const yTop = sy(this.int16[Math.round(ps)] || 0) - 6 * dpr;
           ctx.beginPath();
           ctx.arc(x, yTop, 2.6 * dpr, 0, 2 * Math.PI);
@@ -367,27 +418,81 @@ window.evBadge = evBadge;
           const fsmp = this.footSamp[k];
           if (fsmp != null && fsmp >= start && fsmp <= start + span) {
             const fx = xAt(fsmp);
-            ctx.strokeStyle = 'rgba(88,166,255,.6)';
+            ctx.strokeStyle = ink.blue;
             ctx.lineWidth = 1 * dpr;
             ctx.beginPath();
             ctx.moveTo(fx, sy(this.int16[Math.round(fsmp)] || 0));
             ctx.lineTo(fx, sy(this.int16[Math.round(fsmp)] || 0) + 8 * dpr);
             ctx.stroke();
+            ctx.fillStyle = ink.blue;
+            ctx.beginPath();
+            ctx.arc(fx, sy(this.int16[Math.round(fsmp)] || 0), 2.4 * dpr, 0, 2 * Math.PI);
+            ctx.fill();
           }
         }
       }
       ctx.restore();
+      // the selected time, the same line as in the lanes
+      if (this.curSec != null && this.curSec >= secStart && this.curSec <= secEnd) {
+        const x = padL + ((this.curSec - secStart) / secSpan) * plotW;
+        ctx.strokeStyle = ink.blue;
+        ctx.lineWidth = 1.5 * dpr;
+        ctx.beginPath();
+        ctx.moveTo(x, padT);
+        ctx.lineTo(x, padT + plotH);
+        ctx.stroke();
+      }
+    }
+    /** The seconds of the day at the start of the recording, or 0 when the file names no time. */
+    _clockBase() {
+      return Number.isFinite(this.t0Ms) ? (this.t0Ms / 1000) % 86400 : 0;
+    }
+    /** The text of one time: the time of day, or the time from the start when the file names none. */
+    _tickText(sec, span) {
+      if (!Number.isFinite(this.t0Ms)) return span > 120 ? +(sec / 60).toFixed(1) + ' min' : +sec.toFixed(1) + ' s';
+      const s = Math.round((this._clockBase() + sec) * 10) / 10,
+        day = Math.floor(s) % 86400;
+      const text = two(Math.floor(day / 3600)) + ':' + two(Math.floor(day / 60) % 60);
+      if (span > 480) return text;
+      const part = Math.round((s % 1) * 10);
+      return text + ':' + two(day % 60) + (part ? '.' + part : '');
+    }
+    /** Shows `sec` in the plot. The window keeps its length, and it moves only as far as it must. */
+    goToSec(sec, still) {
+      if (!this.int16 || !Number.isFinite(sec)) return;
+      this.curSec = sec;
+      if (!still) {
+        const at = this._sampAt(sec);
+        const start = Math.max(0, Math.min(this.N - this.view.span, at - this.view.span / 2));
+        this.view = { start, span: this.view.span };
+        this.drawMini();
+        this._emit();
+      }
+      this.draw();
+    }
+    /** The first sample at or after a time. A time in a hole gives the sample after the hole. */
+    _sampAt(sec) {
+      if (!this.relSec) return Math.max(0, Math.min(this.N - 1, sec * this.fs));
+      let lo = 0,
+        hi = this.N - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.relSec[mid] < sec) lo = mid + 1;
+        else hi = mid;
+      }
+      return lo;
     }
     drawMini() {
       if (!this.mctx) return;
       const ctx = this.mctx,
         W = this.mini.width,
-        H = this.mini.height;
+        H = this.mini.height,
+        ink = inks();
       ctx.clearRect(0, 0, W, H);
       const env = this.pyr[4096] || this.pyr[512];
       if (!env) return;
       const sy = (v) => 2 + ((this.yHi - v) / (this.yHi - this.yLo)) * (H - 4);
-      ctx.strokeStyle = 'rgba(61,224,208,.45)';
+      ctx.strokeStyle = ink.mini;
       ctx.lineWidth = 1;
       ctx.beginPath();
       const nB = env.mins.length;
@@ -403,9 +508,9 @@ window.evBadge = evBadge;
       for (const h of this.holes || []) ctx.fillRect(Math.round((h.iAfter / this.N) * W), 0, 1, H);
       const x0 = (this.view.start / this.N) * W,
         x1 = ((this.view.start + this.view.span) / this.N) * W;
-      ctx.fillStyle = 'rgba(88,166,255,.18)';
+      ctx.fillStyle = ink.view;
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.strokeStyle = C.blue;
+      ctx.strokeStyle = ink.blue;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x0, 0.5, Math.max(2, x1 - x0), H - 1);
     }
@@ -470,9 +575,20 @@ window.evBadge = evBadge;
       });
       const end = () => {
         drag = null;
-        cv.style.cursor = 'grab';
+        cv.style.cursor = 'crosshair';
       };
-      cv.addEventListener('pointerup', end);
+      /* A click without a move sets the selected time. The page owns that time, so the page gets the call. */
+      cv.addEventListener('pointerup', (e) => {
+        const click = drag && Math.abs(e.clientX - drag.x) < 4;
+        end();
+        if (!click || !this.int16 || !this.onPick) return;
+        const box = cv.getBoundingClientRect(),
+          pad = 4;
+        const a = this._secAt(this.view.start),
+          b = this._secAt(this.view.start + this.view.span);
+        const part = Math.max(0, Math.min(1, (e.clientX - box.left - pad) / (box.width - 2 * pad)));
+        this.onPick(a + part * (b - a));
+      });
       cv.addEventListener('pointercancel', end);
       if (this.mini) {
         const jump = (e) => {
@@ -494,13 +610,31 @@ window.evBadge = evBadge;
         });
         window.addEventListener('pointerup', () => (md = false));
       }
-      window.addEventListener('resize', () => {
-        if (this.int16) {
-          this.resize();
-          this.draw();
-          this.drawMini();
-        }
-      });
+      const again = () => {
+        if (!this.int16) return;
+        this.resize();
+        this.draw();
+        this.drawMini();
+      };
+      window.addEventListener('resize', again);
+      /* A hidden page has width 0, so the plot draws again when its page opens. */
+      if (typeof ResizeObserver === 'function') {
+        let w0 = 0;
+        new ResizeObserver(() => {
+          const w = Math.round(cv.getBoundingClientRect().width);
+          if (w && w !== w0) again();
+          w0 = w;
+        }).observe(cv);
+      }
+      /* The inks belong to the theme, so a change of the theme draws the plot again. */
+      if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
+        let light = document.body.classList.contains('light');
+        new MutationObserver(() => {
+          const now = document.body.classList.contains('light');
+          if (now !== light) again();
+          light = now;
+        }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      }
     }
   }
 
@@ -583,9 +717,9 @@ window.evBadge = evBadge;
         run.push(p);
       } else run = null;
     }
-    const W = opts.W || 680,
+    const W = opts.fixed ? opts.W || 680 : chartW(opts.W || 680),
       H = opts.H || 150,
-      P = { l: 46, r: 14, t: 14, b: 24 };
+      P = { l: opts.yfmt ? (W < 600 ? 80 : 62) : 46, r: 14, t: 14, b: W < 600 ? 30 : 26 }; // a phone draws larger labels
     if (!segs.length) return '';
     let ymn = opts.ymn != null ? opts.ymn : Infinity,
       ymx = opts.ymx != null ? opts.ymx : -Infinity,
@@ -613,9 +747,10 @@ window.evBadge = evBadge;
       .filter((s) => s.length === 1)
       .map((s) => `<circle cx="${sx(s[0].x).toFixed(1)}" cy="${sy(s[0].y).toFixed(1)}" r="1.6" fill="${color}"/>`)
       .join('');
-    const xt = [];
-    const xstep = (xmx - xmn) / 5;
-    for (let i = 0; i <= 5; i++) xt.push(xmn + i * xstep);
+    const xt = opts.noX ? [] : axisStops(xmn, xmx, W - P.l - P.r, opts.xfmt);
+    const yText = (v) => (opts.yfmt ? opts.yfmt(v) : v.toFixed(0));
+    /* A filled area says "from zero", so it stands only on an axis that starts at zero. */
+    const filled = ymn === 0;
     /* The dashed median line is drawn only when a MEDIAN was measured: a NaN would print "NaN" into
        the axis instead of being omitted (the two arms below already test `med != null`). */
     const med = Number.isFinite(opts.med) ? opts.med : null;
@@ -626,16 +761,16 @@ window.evBadge = evBadge;
       .map((m) => `<line x1="${sx(m).toFixed(1)}" y1="${P.t}" x2="${sx(m).toFixed(1)}" y2="${H - P.b}" stroke="${C.red}" stroke-width="1" opacity=".5"/>`)
       .join('');
     const gid = 'g' + Math.random().toString(36).slice(2, 7);
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
+    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${opts.label || 'Line chart'}"${opts.night ? ` data-night-x="${xmn} ${xmx} ${P.l} ${W - P.r} ${P.t} ${H - P.b}"` : ''} style="width:100%;height:auto">
     <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     ${med != null ? `<line x1="${P.l}" y1="${sy(med).toFixed(1)}" x2="${W - P.r}" y2="${sy(med).toFixed(1)}" stroke="${color}" stroke-dasharray="4 4" opacity=".5"/>` : ''}
-    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymx.toFixed(0)}</text>
-    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${ymn.toFixed(0)}</text>
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${opts.xfmt ? opts.xfmt(x) : x.toFixed(0)}</text>`).join('')}
+    <text x="${P.l - 6}" y="${(sy(ymx) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${yText(ymx)}</text>
+    <text x="${P.l - 6}" y="${(sy(ymn) + 4).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">${yText(ymn)}</text>
+    ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${t.label}</text>`).join('')}
     ${marks}
-    <path d="${area}" fill="url(#${gid})"/>
+    ${filled ? `<path d="${area}" fill="url(#${gid})"/>` : ''}
     <path d="${line}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linejoin="round"/>${dots}
   </svg>`;
   }
@@ -684,16 +819,16 @@ window.evBadge = evBadge;
     <line x1="${P}" y1="${P}" x2="${P}" y2="${H - P}" stroke="${C.axis}"/>
     ${dots}
     ${haveAxes ? `<g transform="rotate(-45 ${cx} ${cy})"><ellipse cx="${cx}" cy="${cy}" rx="${Math.abs(ex).toFixed(1)}" ry="${Math.abs(ey).toFixed(1)}" fill="rgba(88,166,255,.10)" stroke="${C.blue}" stroke-width="1.4"/></g>` : ''}
-    <text x="${W / 2}" y="${H - 8}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">PPIₙ (ms)</text>
-    <text x="12" y="${H / 2}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace" transform="rotate(-90 12 ${H / 2})">PPIₙ₊₁ (ms)</text>
+    <text x="${W / 2}" y="${H - 8}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace">this interval, ms</text>
+    <text x="12" y="${H / 2}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="ui-monospace,monospace" transform="rotate(-90 12 ${H / 2})">next interval, ms</text>
   </svg>`;
   }
 
   // median-pulse with morphology fiducials (foot · systolic · notch · diastolic)
   function medianPulseChart(mb, del) {
-    const W = 680,
+    const W = 430,
       H = 260,
-      P = { l: 30, r: 16, t: 24, b: 34 };
+      P = { l: 16, r: 16, t: 26, b: 48 };
     const beat = del.beat || mb.beat,
       L = beat.length;
     let ymn = Infinity,
@@ -708,33 +843,29 @@ window.evBadge = evBadge;
     const sx = (i) => P.l + (i / (L - 1)) * (W - P.l - P.r);
     const sy = (v) => H - P.b - ((v - ymn) / (ymx - ymn)) * (H - P.t - P.b);
     const path = beat.map((v, i) => (i ? 'L' : 'M') + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ');
-    const area = `M${sx(0).toFixed(1)} ${H - P.b} ` + beat.map((v, i) => 'L' + sx(i).toFixed(1) + ' ' + sy(v).toFixed(1)).join(' ') + ` L${sx(L - 1).toFixed(1)} ${H - P.b} Z`;
     const m = del.marks || {};
     /* ∅ A MARK THAT IS ABSENT DRAWS NOTHING. `null >= 0` is true, so a null mark got its dot and its
        label at index 0. Each mark is now a finite index or it is no mark. */
     const has = (i) => Number.isFinite(i) && i >= 0;
-    const dot = (i, col, lbl) =>
+    const dot = (i, col, lbl, low) =>
       has(i)
-        ? `<circle cx="${sx(i).toFixed(1)}" cy="${sy(beat[Math.round(i)]).toFixed(1)}" r="3.4" fill="${col}"/><text x="${sx(i).toFixed(1)}" y="${(sy(beat[Math.round(i)]) - 9).toFixed(1)}" fill="${col}" font-size="9.5" text-anchor="middle" font-family="ui-monospace,monospace">${lbl}</text>`
+        ? `<circle cx="${sx(i).toFixed(1)}" cy="${sy(beat[Math.round(i)]).toFixed(1)}" r="3.4" fill="${col}"/><text x="${(sx(i) - (low ? 8 : 0)).toFixed(1)}" y="${(sy(beat[Math.round(i)]) + (low ? -5 : -9)).toFixed(1)}" fill="${col}" font-size="12" text-anchor="${low ? 'end' : 'middle'}" font-family="ui-monospace,monospace">${lbl}</text>`
         : '';
     const vline = (i, col) =>
       has(i) ? `<line x1="${sx(i).toFixed(1)}" y1="${P.t}" x2="${sx(i).toFixed(1)}" y2="${H - P.b}" stroke="${col}" stroke-width="1" stroke-dasharray="3 3" opacity=".45"/>` : '';
-    const gid = 'mp' + Math.random().toString(36).slice(2, 7);
     // rise-time span bar foot→systolic
     let riseBar = '';
     if (has(m.footI) && has(m.sysI)) {
-      const y = H - P.b + 14;
-      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y - 4}" fill="${C.blue}" font-size="8.5" text-anchor="middle" font-family="ui-monospace,monospace">rise ${del.riseTimeMs == null ? '—' : del.riseTimeMs + 'ms'}</text>`;
+      const y = H - P.b + 10;
+      riseBar = `<line x1="${sx(m.footI).toFixed(1)}" y1="${y}" x2="${sx(m.sysI).toFixed(1)}" y2="${y}" stroke="${C.blue}" stroke-width="2"/><line x1="${sx(m.footI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.footI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><line x1="${sx(m.sysI).toFixed(1)}" y1="${y - 3}" x2="${sx(m.sysI).toFixed(1)}" y2="${y + 3}" stroke="${C.blue}"/><text x="${((sx(m.footI) + sx(m.sysI)) / 2).toFixed(1)}" y="${y + 20}" fill="${C.blue}" font-size="12" text-anchor="middle" font-family="ui-monospace,monospace">rise time ${del.riseTimeMs == null ? '—' : del.riseTimeMs + ' ms'}</text>`;
     }
     return `<svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;height:auto">
-    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.teal}" stop-opacity=".22"/><stop offset="1" stop-color="${C.teal}" stop-opacity="0"/></linearGradient></defs>
     ${vline(m.notchI, C.amber)}
-    <path d="${area}" fill="url(#${gid})"/>
     <path d="${path}" fill="none" stroke="${C.teal}" stroke-width="2" stroke-linejoin="round"/>
-    ${dot(m.footI, C.blue, 'foot')}
-    ${dot(m.sysI, C.teal, 'systolic')}
+    ${dot(m.footI, C.blue, 'start', true)}
+    ${dot(m.sysI, C.teal, 'top')}
     ${dot(m.notchI, C.amber, 'notch')}
-    ${dot(m.diaI, C.purple, 'reflected')}
+    ${dot(m.diaI, C.purple, 'second wave')}
     ${riseBar}
   </svg>`;
   }
@@ -768,9 +899,9 @@ window.evBadge = evBadge;
   function ledRibbon(series, opts) {
     opts = opts || {};
     if (!series || !series.length) return '';
-    const W = opts.W || 680,
+    const W = chartW(opts.W || 680),
       H = opts.H || 120,
-      P = { l: 38, r: 14, t: 12, b: 24 };
+      P = { l: 44, r: 14, t: 12, b: 24 };
     const plotW = W - P.l - P.r,
       plotH = H - P.t - P.b;
     let xmn = Infinity,
@@ -800,16 +931,14 @@ window.evBadge = evBadge;
         return out.join('');
       })
       .join('');
-    const xt = [];
-    for (let i = 0; i <= 4; i++) xt.push(xmn + (i * span) / 4);
-    const xf = (x) => (span > 120 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm');
+    const xt = axisStops(xmn, xmx, plotW, opts.xfmt || ((x) => (span > 120 ? (x / 60).toFixed(1) + ' h' : x.toFixed(0) + ' min')));
     return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" style="width:100%;height:auto">
     <line x1="${P.l}" y1="${H - P.b}" x2="${W - P.r}" y2="${H - P.b}" stroke="${C.axis}"/>
     <line x1="${P.l}" y1="${P.t}" x2="${P.l}" y2="${H - P.b}" stroke="${C.axis}"/>
     <text x="${P.l - 6}" y="${P.t + 8}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">100%</text>
     <text x="${P.l - 6}" y="${H - P.b}" fill="${C.dim}" font-size="9" text-anchor="end" font-family="ui-monospace,monospace">0</text>
     ${bars}
-    ${xt.map((x) => `<text x="${sx(x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${xf(x)}</text>`).join('')}
+    ${xt.map((t) => `<text class="lc-x" x="${sx(t.x).toFixed(1)}" y="${H - 7}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="ui-monospace,monospace">${t.label}</text>`).join('')}
   </svg>`;
   }
 
@@ -854,6 +983,7 @@ window.evBadge = evBadge;
   global.PPGUI = {
     PPGScope,
     limbShares,
+    timeX,
     scopeHoles,
     lineChart,
     tachoPoints,

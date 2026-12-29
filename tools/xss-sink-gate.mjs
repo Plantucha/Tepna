@@ -272,6 +272,12 @@ export const ALLOW = [
     reason: 'the value of one lane at the selected time. The value and the gap reason pass esc, which escapes five characters. The unit and the lane name are literals of the lane list of the app.'
   },
   {
+    file: 'ppgdex-night-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
+  },
+  {
     file: 'ecgdex-night-render.js',
     match: 'list.innerHTML = notes(r)',
     reason: 'the counts below the time axis. notes prints counts as escaped numbers, literal labels, literal page names and badge markup. No file name reaches it.'

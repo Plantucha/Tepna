@@ -234,6 +234,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
 @media(max-width:768px){#ppgCanvas{height:230px}.cn-spark{width:120px}}
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="ppgdex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/PpgDex">
@@ -251,6 +253,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 <!-- /meta:auto -->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>PpgDex — Optical Pulse Analyzer</h1>
@@ -269,11 +272,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
   </svg>
 </template>
 
-<button id="themeBtn" class="theme-toggle">☀️ Light</button>
-
 <div class="app-shell">
 
-  <!-- SIDEBAR -->
+  <!-- SIDEBAR. `dex-ui-render.js` reads the pages from this menu. -->
   <aside class="sidebar">
     <div class="logo">
       <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
@@ -284,28 +285,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     </div>
     <hr class="sidebar-logo-rule">
 
-    <div class="sec-label">Input</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#emptyInput">🫧 Wrist-PPG Input</a>
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="night" href="#nightTl"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="hrv" href="#chartsSection"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>HR Variability</span></a></li>
+        <li><a class="dx-item" data-page="pulse" href="#morphSection"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Pulse &amp; Movement</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="numbers" href="#tableSection"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+        <li><a class="dx-item" data-page="nights" href="#crossNightSection"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Across Nights</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#qualitySection"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#emptyInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" data-always href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span><span class="dx-hint" id="dxAge" hidden>add age</span></a></li>
+      </ul>
     </nav>
-
     <div id="sessionSwitcher"></div>
-
-    <div class="sec-label">Results</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#heroTop">💗 rMSSD &amp; HRV</a>
-      <a class="sb-item" href="#scopeSection">~ Waveform Explorer</a>
-      <a class="sb-item" href="#sec-profile">👤 Profile</a>
-      <a class="sb-item" href="#slKPI">📊 Key Metrics</a>
-      <a class="sb-item" href="#qualitySection">🛡 Signal Quality</a>
-      <a class="sb-item" href="#chartsSection">📈 HRV Charts</a>
-      <a class="sb-item" href="#morphSection">🩸 Pulse-Wave Morphology</a>
-      <a class="sb-item" href="#motionSection">📲 Motion Gate</a>
-      <a class="sb-item" href="#validationSection">✓ PPI Validation</a>
-      <a class="sb-item" href="#crossNightSection">🌙 Cross-Night Trends</a>
-      <a class="sb-item" href="#gangliorSection">⚡ Ganglior Events</a>
-      <a class="sb-item" href="#tableSection">📋 Full Metrics</a>
-    </nav>
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
@@ -316,37 +318,47 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
-      <div class="privacy-card"><strong>🔒 100% local.</strong> Raw PPG is parsed &amp; analyzed in your browser — no samples leave your device.</div>
-      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
-        <strong style="color:var(--blue)">Single-signal node</strong><br>
-        Optical pulse → pulse intervals + pulse-wave morphology. Single-site → no SpO₂/PTT/BP; 2-site fusion lives in the Integrator.
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
       </div>
+      <div class="dx-example">Example data</div>
     </div>
   </aside>
 
-  <!-- PHONE NAV. The sidebar hides at 1080 px, so this rail carries the same
-       section links. Every item anchors to the id the sidebar uses, so the rail
-       needs no script. The shared rule scrolls it horizontally at that width. -->
-  <nav class="mobile-nav" aria-label="Sections">
+  <!-- PHONE MENU. The sidebar hides at 1080 px, so this rail carries the same 8 pages. -->
+  <nav class="mobile-nav" aria-label="Pages">
     <div class="mobile-nav-items">
-      <a class="mobile-nav-item" href="#emptyInput"><span class="mobile-nav-icon">🫧</span>Input</a>
-      <a class="mobile-nav-item" href="#heroTop"><span class="mobile-nav-icon">💗</span>rMSSD &amp; HRV</a>
-      <a class="mobile-nav-item" href="#scopeSection"><span class="mobile-nav-icon">~</span>Waveform</a>
-      <a class="mobile-nav-item" href="#sec-profile"><span class="mobile-nav-icon">👤</span>Profile</a>
-      <a class="mobile-nav-item" href="#slKPI"><span class="mobile-nav-icon">📊</span>Metrics</a>
-      <a class="mobile-nav-item" href="#qualitySection"><span class="mobile-nav-icon">🛡</span>Quality</a>
-      <a class="mobile-nav-item" href="#chartsSection"><span class="mobile-nav-icon">📈</span>Charts</a>
-      <a class="mobile-nav-item" href="#morphSection"><span class="mobile-nav-icon">🩸</span>Morphology</a>
-      <a class="mobile-nav-item" href="#motionSection"><span class="mobile-nav-icon">📲</span>Motion</a>
-      <a class="mobile-nav-item" href="#validationSection"><span class="mobile-nav-icon">✓</span>PPI</a>
-      <a class="mobile-nav-item" href="#crossNightSection"><span class="mobile-nav-icon">🌙</span>Cross-Night</a>
-      <a class="mobile-nav-item" href="#gangliorSection"><span class="mobile-nav-icon">⚡</span>Events</a>
-      <a class="mobile-nav-item" href="#tableSection"><span class="mobile-nav-icon">📋</span>Table</a>
+      <a class="mobile-nav-item" data-page="night" href="#nightTl"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="hrv" href="#chartsSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>HRV</a>
+      <a class="mobile-nav-item" data-page="pulse" href="#morphSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Pulse</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#tableSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="nights" href="#crossNightSection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Nights</a>
+      <a class="mobile-nav-item" data-page="quality" href="#qualitySection"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="files" href="#emptyInput"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
     </div>
   </nav>
 
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
+  <!-- MAIN -->
+  <main class="main-content">
+    <div class="topbar">
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">PpgDex</h2>
+        <p class="page-sub no-data-only">Raw light pulse → pulse starts → intervals → HRV, pulse shape and movement check. One signal, calculated on this device.</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-cover" id="ovCover"></span></p>
+      </div>
+      <div class="topbar-actions">
+        <div class="dx-depth"><span>Detail</span><div id="modeBar" role="group" aria-label="Detail level"></div></div>
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="loadBtn"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
     <span class="eb-label">Export</span>
     <div class="eb-grp">
       <button class="eb-btn eb-json" type="button" id="btnExportJSON">⬇ JSON</button>
@@ -360,26 +372,155 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
     <div class="eb-grp">
       <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
     </div>
-  </div>
-
-  <!-- MAIN -->
-  <main class="main-content">
-    <div class="topbar">
-      <div>
-        <div class="topbar-title">PpgDex <span class="version-badge">v1.0</span></div>
-        <div class="page-sub">Raw wrist PPG (~176 Hz optical) → systolic feet → PP-intervals → HRV · morphology · motion gate &middot; one signal, computed end-to-end, all local</div>
-      </div>
-      <div class="topbar-actions">
-        <span class="top-badge">PPG → intervals</span>
-        <span class="top-badge">Ganglior node</span>
-        <div class="mode-bar" id="modeBar" role="group" aria-label="Detail level"></div>
+          </div>
+        </div>
+        <button id="themeBtn" class="theme-toggle" type="button">Light</button>
       </div>
     </div>
 
     <!-- ALERTS -->
     <div class="alert" id="alert"></div>
+    <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv pulse quality" hidden>Selected time <b></b> <span>back to the timeline</span></a>
 
-    <!-- EMPTY-STATE INPUT -->
+    <!-- The box states why a page is empty. `dex-ui-render.js` puts the template of the cause into it. -->
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No recording is open. Open a light pulse file, or make an example.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="loadBtn">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make an example</button></template>
+    <template data-dx-empty="nights"><p>This page compares nights. Add a second recording to fill it.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="loadBtn">Add recording</button></template>
+    <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
+
+    <!-- ONE NIGHT: Whole Night, HR Variability and Pulse & Movement share this stack. A block names each
+         page that shows it, so a chart exists one time only. -->
+    <div class="dx-page pp-stack" data-view="night hrv pulse">
+      <h2 class="dx-print-title">The night</h2>
+      <!-- One device line for each session (#9465). `renderDeviceLine` fills it from `PPGDSP.deviceIdentity`. -->
+      <div id="deviceLine" data-view="night"></div>
+      <div id="ppId" class="pp-id" data-view="night"></div>
+      <div class="ov-tiles pp-top" id="ovTiles" data-view="night"></div>
+      <div class="ov-tiles pp-top" id="hvTiles" data-view="hrv"></div>
+      <div class="ov-tiles pp-top" id="puTiles" data-view="pulse"></div>
+
+      <!-- The timeline of the night: `ppgdex-night-render.js` fills it from the same result as the cards. -->
+      <div class="card" id="nightTl" data-view="night"></div>
+      <div id="nightNotes" class="tl-counts" data-view="night"></div>
+      <div class="card" id="hvNight" data-view="hrv"></div>
+      <div class="card" id="puNight" data-view="pulse"></div>
+
+      <!-- SCOPE -->
+      <div id="scopeSection" data-view="night pulse" style="display:none">
+        <div class="scope-card dx-follow">
+          <div class="scope-head">
+            <div class="scope-title section-title" title="Raw light pulse, drawn from a min/max envelope pyramid"><span class="dot"></span>Pulse at the selected time</div>
+            <div class="scope-readout" id="scopeReadout"></div>
+            <div class="scope-tools">
+              <button class="sb-btn" type="button" data-span="3">3 s</button>
+              <button class="sb-btn" type="button" data-span="10">10 s</button>
+              <button class="sb-btn" type="button" data-span="30">30 s</button>
+              <button class="sb-btn" type="button" data-span="120">2 min</button>
+              <button class="sb-btn" type="button" id="zoomOut" title="zoom out" aria-label="Zoom out">−</button>
+              <button class="sb-btn" type="button" id="zoomIn" title="zoom in" aria-label="Zoom in">+</button>
+              <button class="sb-btn" type="button" id="fitAll" title="show the whole recording">Fit</button>
+            </div>
+          </div>
+          <canvas id="ppgCanvas"></canvas>
+          <canvas id="ppgMini" title="The whole recording. Click to jump."></canvas>
+          <div class="scope-legend">
+            <span><span class="lg-sw" style="background:var(--teal)"></span>Pulse wave, best light sensor</span>
+            <span><span class="lg-dot" style="background:var(--amber)"></span>Top of a pulse</span>
+            <span><span class="lg-sw" style="background:var(--blue)"></span>Start of a pulse, used for the timing</span>
+            <span><span class="lg-sw" style="background:var(--scope-moved);height:9px"></span>Strong movement</span>
+            <span class="pp-hint">Scroll to zoom. Drag to move. Click to set the time.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHARTS. The two sections share one grid: see `.pp-charts` in ppgdex-workstation.css. -->
+      <div class="pp-charts">
+        <div id="chartsSection" data-view="night hrv" style="display:none">
+          <div class="card" id="tachoCard" data-view="night hrv"><div class="card-h">Intervals between pulses</div><div id="tachoBody"></div></div>
+          <div class="card" id="poincareCard" data-view="hrv"><div class="card-h">Each interval against the next</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
+          <div class="card" id="trendCard" data-view="hrv" style="display:none"><div class="card-h">rMSSD and pulse rate of each 5 min window</div><div id="trendBody"></div></div>
+        </div>
+        <div id="morphSection" data-view="night pulse" style="display:none">
+          <div class="card" id="shapeCard" data-view="night pulse">
+            <div class="card-h">Pulse shape <span class="st-note">median pulse</span></div>
+            <div id="medianBeatBody"></div>
+            <div class="poincare-stats" id="medianBeatStats"></div>
+          </div>
+          <div class="card" id="morphCard" data-view="pulse">
+            <div class="card-h">Numbers of the shape</div>
+            <div id="morphMetrics"></div>
+          </div>
+          <div class="card" id="morphTrendCard" data-view="pulse" style="display:none"><div class="card-h">Pulse shape through the night</div><div id="morphTrendBody"></div></div>
+        </div>
+      </div>
+
+      <div class="pp-two" id="hvMore" data-view="hrv"></div>
+
+      <!-- MOTION GATE -->
+      <div id="motionSection" data-view="pulse" style="display:none">
+        <div class="section-title">Movement check <span class="st-note">movement and turn sensors</span></div>
+        <div class="card" id="motionCard"></div>
+        <div id="puNotes" class="tl-counts"></div>
+      </div>
+
+      <div class="card pp-sum" id="sumNight" data-view="night"></div>
+      <div class="card pp-sum" id="sumHrv" data-view="hrv"></div>
+      <div class="card pp-sum" id="sumPulse" data-view="pulse"></div>
+    </div>
+
+    <!-- ALL NUMBERS -->
+    <section class="dx-page" data-view="numbers">
+      <h2 class="dx-print-title">All Numbers</h2>
+      <div class="section-title" id="slKPI" style="display:none">Key numbers <span class="st-note">a long recording shows the median of its 5 min windows</span></div>
+      <div class="kpi-grid" id="kpiGrid"></div>
+      <!-- The rMSSD card with its reasons: `ppgdex-profile.js` fills it. -->
+      <div id="heroTop" style="display:none">
+        <div id="heroWrap"></div>
+      </div>
+      <div id="tableSection" style="display:none">
+        <div class="section-title">Every number of this recording</div>
+        <div class="card tbl-wrap" id="metricsTable"></div>
+      </div>
+      <div id="gangliorSection" style="display:none">
+        <div class="section-title">Events for other Tepna apps <span class="st-note">confidence = signal score × movement check. Two movement events have a fixed confidence, 0.3 and 0.6. These are rules of thumb.</span></div>
+        <div class="card">
+          <div class="gang-summary" id="gangliorSummary"></div>
+          <div class="gang-stream" id="gangliorBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACROSS NIGHTS -->
+    <section class="dx-page" data-view="nights">
+      <h2 class="dx-print-title">Across Nights</h2>
+      <div id="crossNightSection" style="display:none">
+        <div class="ov-tiles" id="cnTiles"></div>
+        <div class="pp-three" id="cnCharts"></div>
+        <div class="cn-headline" id="crossNightHeadline"></div>
+        <div class="card"><div class="card-h">Numbers of the nights</div><div class="tbl-wrap" id="crossNightTable"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
+      </div>
+    </section>
+
+    <!-- SIGNAL QUALITY -->
+    <section class="dx-page" data-view="quality">
+      <h2 class="dx-print-title">Signal Quality</h2>
+      <div class="ov-tiles" id="quTiles"></div>
+      <div class="card" id="quNight"></div>
+      <div id="quNotes" class="tl-counts"></div>
+      <div id="qualitySection" style="display:none">
+        <div class="card" id="qualityCard"></div>
+        <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6: the table of each channel. `renderQuality` fills it. -->
+        <div class="card tbl-wrap" id="sqTableCard"></div>
+      </div>
+      <div id="validationSection" style="display:none">
+        <div class="section-title">App against device <span class="st-note">The app reads the wave. The device sends its own intervals. Both series get the same correction here.</span></div>
+        <div class="card" id="validationCard"></div>
+      </div>
+      <div class="card pp-sum" id="sumQuality"></div>
+    </section>
+
+    <!-- FILES -->
+    <section class="dx-page" data-view="files">
     <div id="emptyInput">
       <div class="section-title" id="ppgInputTitle">Wrist-PPG Input <span class="st-note">drop a Polar Sense session · streamed &amp; analyzed locally</span></div>
       <div class="upload-zone" id="dropZone">
@@ -408,58 +549,29 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       </div>
     </div>
 
-    <!-- PROGRESS -->
+
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
     <div class="proc-status" id="proc"></div>
 
-    <!-- ADD SESSION (loaded state) -->
+
     <div style="display:flex;gap:10px;margin:2px 0 14px" class="add-row">
       <button class="btn-export" type="button" id="addBtn" style="display:none">+ Add session(s)</button>
     </div>
 
-    <!-- DEVICE LINE. #9465: the device name used to live only in the session switcher, which hides
-         itself for a single session. ppgdex-app.js `renderDeviceLine` fills this for every session
-         from `PPGDSP.deviceIdentity`, the one place this page asks who recorded a session. -->
-    <div id="deviceLine"></div>
 
-    <!-- HERO: the rMSSD headline -->
-    <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
-      <div id="heroWrap"></div>
-    </div>
-
-    <!-- RECORDING CONTEXT -->
-    <div class="ctx-banner" id="ctxBanner"></div>
-
-    <!-- SCOPE -->
-    <div id="scopeSection" style="display:none">
-      <div class="section-title section-title-lg" style="margin-top:10px">PPG Waveform Explorer</div>
-      <div class="scope-card">
-        <div class="scope-head">
-          <div class="scope-title"><span class="dot"></span>Raw PPG · min/max envelope pyramid</div>
-          <div class="scope-tools">
-            <button class="sb-btn" data-span="3">3s</button>
-            <button class="sb-btn" data-span="10">10s</button>
-            <button class="sb-btn" data-span="30">30s</button>
-            <button class="sb-btn" data-span="120">2m</button>
-            <button class="sb-btn" id="zoomOut" title="zoom out">−</button>
-            <button class="sb-btn" id="zoomIn" title="zoom in">+</button>
-            <button class="sb-btn" id="fitAll" title="fit all">fit</button>
-          </div>
-        </div>
-        <canvas id="ppgCanvas"></canvas>
-        <canvas id="ppgMini"></canvas>
-        <div class="scope-readout" id="scopeReadout"></div>
-        <div class="scope-legend">
-          <span><span class="lg-sw" style="background:#3DE0D0"></span>PPG (best-SNR ch)</span>
-          <span><span class="lg-dot" style="background:#FFB84D"></span>systolic peak</span>
-          <span><span class="lg-sw" style="background:rgba(88,166,255,.6)"></span>foot (PPI timing)</span>
-          <span><span class="lg-sw" style="background:rgba(167,139,250,.4)"></span>motion-rejected span</span>
-          <span style="color:var(--text4)">scroll = zoom · drag = pan · click strip = jump</span>
-        </div>
+      <!-- RECORDING CONTEXT -->
+      <div class="ctx-banner" id="ctxBanner"></div>
+      <div class="pp-two pp-privacy">
+      <div class="privacy-card"><strong>🔒 100% local.</strong> Raw PPG is parsed &amp; analyzed in your browser — no samples leave your device.</div>
+      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
+        <strong style="color:var(--blue)">Single-signal node</strong><br>
+        Optical pulse → pulse intervals + pulse-wave morphology. Single-site → no SpO₂/PTT/BP; 2-site fusion lives in the Integrator.
       </div>
-    </div>
+      </div>
+    </section>
 
-    <!-- PROFILE PANEL -->
+    <!-- PROFILE -->
+    <section class="dx-page" data-view="profile">
     <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">personalises HRV · pulse-HR · VO₂ norms — they change with age &amp; sex</span></div>
     <div id="profilePanel" style="display:none">
       <div id="profileHeader">
@@ -474,81 +586,9 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       </div>
     </div>
 
-    <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">computed from the optical waveform · long records show per-epoch medians</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
+    </section>
 
-    <!-- QUALITY -->
-    <div id="qualitySection" style="display:none">
-      <div class="section-title">Signal Quality <span class="st-note">per-pulse SQI × motion gate → Ganglior conf</span></div>
-      <!-- SIGNAL-QUALITY-TABLE-2026-11-14 §6 — the per-channel table and the drift series, ABOVE
-           this section's first result card, which is where the ECGDex pilot puts them. Filled by
-           `renderQuality`, the only reader of `signalQuality` in this app. -->
-      <div class="card" id="sqTableCard"></div>
-      <div class="card" id="qualityCard"></div>
-    </div>
-
-    <!-- CHARTS -->
-    <div id="chartsSection" style="display:none">
-      <div class="section-title">HRV Charts</div>
-      <div class="ch-grid">
-        <div class="card"><div class="card-h">PPI Tachogram</div><div id="tachoBody"></div></div>
-        <div class="card"><div class="card-h">Poincaré Plot</div><div id="poincareBody"></div><div class="poincare-stats" id="poincareStats"></div></div>
-      </div>
-      <div class="card" id="trendCard" style="display:none"><div class="card-h">Across the Recording</div><div id="trendBody"></div></div>
-    </div>
-
-    <!-- MORPHOLOGY -->
-    <div id="morphSection" style="display:none">
-      <div class="section-title">Pulse-Wave Morphology <span class="st-note">the optical detail neither OxyDex nor ECGDex can produce</span></div>
-      <div class="ch-grid">
-        <div class="card">
-          <div class="card-h">Median Pulse &amp; Delineation</div>
-          <div id="medianBeatBody"></div>
-          <div class="poincare-stats" id="medianBeatStats"></div>
-        </div>
-        <div class="card">
-          <div class="card-h">Morphology Indices</div>
-          <div id="morphMetrics"></div>
-        </div>
-      </div>
-      <div class="card" id="morphTrendCard" style="display:none"><div class="card-h">Morphology Drift</div><div id="morphTrendBody"></div></div>
-    </div>
-
-    <!-- MOTION GATE -->
-    <div id="motionSection" style="display:none">
-      <div class="section-title">Motion Gate <span class="st-note">ACC + GYRO artifact rejection · PpgDex's signature channel</span></div>
-      <div class="card" id="motionCard"></div>
-    </div>
-
-    <!-- VALIDATION -->
-    <div id="validationSection" style="display:none">
-      <div class="section-title">Self-PPI vs Firmware-PPI <span class="st-note">self-computed from the waveform vs the device's own intervals · both artifact-corrected · validation lane only, PPI never handed to PulseDex</span></div>
-      <div class="card" id="validationCard"></div>
-    </div>
-
-    <!-- CROSS-NIGHT -->
-    <div id="crossNightSection" style="display:none">
-      <div class="section-title">Cross-Night Trends <span class="st-note">shared crossNight() engine · OLS · Mann–Kendall · z-scores · coverage-weighted</span></div>
-      <div class="cn-headline" id="crossNightHeadline"></div>
-      <div class="card"><div id="crossNightTable" style="overflow-x:auto"></div><div class="q-note" id="crossNightNote" style="margin-top:12px"></div></div>
-    </div>
-
-    <!-- GANGLIOR -->
-    <div id="gangliorSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · conf = SQI × motion gate</span></div>
-      <div class="card">
-        <div class="gang-summary" id="gangliorSummary"></div>
-        <div class="gang-stream" id="gangliorBody"></div>
-      </div>
-    </div>
-
-    <!-- FULL TABLE -->
-    <div id="tableSection" style="display:none">
-      <div class="section-title">Full Metrics Table</div>
-      <div class="card" style="overflow-x:auto" id="metricsTable"></div>
-    </div>
-
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>PpgDex</span><span class="version-badge">v1.0</span></footer>
   </main>
 </div><!-- .app-shell -->
 
@@ -589,12 +629,17 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 <script src="ppgdex-morph.js"></script>
 <script src="crossnight-envelope.js"></script>
 <script src="ppgdex-cross.js"></script>
+<script src="dex-parts-render.js"></script>
 <script type="module" src="ppgdex-render.js"></script>
 <script src="ppgdex-profile.js"></script>
 <script src="synth-gen.js"></script>
 <script src="dex-patient-gen.js"></script>
 <script src="dex-ingest.js"></script>
 <script type="module" src="ppgdex-app.js"></script>
+<!-- After the app: the page shell and the time lanes read what the app fills. -->
+<script src="dex-timeline-render.js"></script>
+<script src="ppgdex-night-render.js"></script>
+<script src="dex-ui-render.js"></script>
 <script>
 /* theme toggle — mirror suite convention */
 (function(){
