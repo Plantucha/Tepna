@@ -18,13 +18,6 @@ import daemonlock
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-@pytest.fixture(autouse=True)
-def _no_lock_outlives_its_test():
-    yield
-    while daemonlock._held:
-        os.close(daemonlock._held.popitem()[1])
-
-
 @pytest.fixture
 def other_copy():
     """Start another process that takes the lock, and wait until it has it."""

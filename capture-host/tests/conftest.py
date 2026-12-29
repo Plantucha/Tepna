@@ -367,6 +367,17 @@ def _runner_state_is_not_leaked():
 
 
 @_pytest.fixture(autouse=True)
+def _no_daemon_lock_outlives_its_test():
+    """`capture.main()` keeps its lock until the process ends, and a test run is one process. So each test
+    that ran `main()` left one open file and one entry for the tests after it."""
+    import daemonlock as _dl
+
+    yield
+    while _dl._held:
+        os.close(_dl._held.popitem()[1])
+
+
+@_pytest.fixture(autouse=True)
 def _the_cpap_card_is_free():
     """The claim on the card is module state of `cpap_harvest`. A test that calls `_cpap_loop` directly, and
     lets an error escape it, skips the release in `cpap_poller`. The next test would then see a held card."""
