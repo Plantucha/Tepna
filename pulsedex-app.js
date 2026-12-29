@@ -1787,7 +1787,7 @@ function renderCrossNightPx() {
       '<td><span class="cn-trend-px ' +
       tCol(st.trendLabel) +
       '">' +
-      st.trendLabel +
+      (window.CrossNightEnvelope ? window.CrossNightEnvelope.trendText(st.trendLabel, st.trendLabelReason) : st.trendLabel) +
       '</span></td>' +
       '<td class="mono"><span class="cn-z-px ' +
       zCol +
