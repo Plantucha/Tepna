@@ -1147,7 +1147,7 @@
     var lastCV = gluRows[gluRows.length - 1].values.glucoseCV;
     // body-position (ACC) series so positional-apnea fusion has trunk posture to read
     // (was N/A: "No ACC / body-position series in any node export"). Deterministic +
-    // supine-dominant (typical OSA) so confirmed desats cluster supine.
+    // supine-dominant. The events do not depend on the position, so the finding is measured, not arranged.
     var accSeed = (last.seed || 1) >>> 0 || 12345;
     function accRnd() {
       accSeed = (accSeed * 1664525 + 1013904223) >>> 0;
@@ -1166,7 +1166,7 @@
       recording: rec,
       hrv: { time: { rmssd: lastRmssd, sdnn: lastSdnn } },
       hrvStability: { mean_lnRMSSD_slope: autoSlope },
-      acc: posAcc,
+      timeseries: { postureRule: 2, postureMount: 'h10-strap', epochs: posAcc },
       apnea: { cvhrIndex: +Math.min(35, Math.max(0, lastOdi4 * 0.8)).toFixed(1) },
       ganglior_events: ecgEvents,
       crossNight: env('ECGDex', hrvDefs, ecgRows)

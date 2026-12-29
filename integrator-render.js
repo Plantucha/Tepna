@@ -210,7 +210,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
        a single node. The tier is unchanged — the weakest source in that chain sets it. */
     positional_apnea: {
       evidence: 'experimental',
-      cite: 'Supine vs non-supine event rate from body-position samples: an ECGDex chest ACC first, else a MotionDex IMU, else a limb-worn PpgDex ACC. Directional, small-n.'
+      cite: 'Events per hour on the back against the other lying positions (ratio of 2: Cartwright). Position comes from an ECGDex chest ACC first, else a MotionDex IMU, else a limb-worn PpgDex ACC. Only an H10 chest strap gives an answer. Directional, small-n.'
     },
     auto_glycemic: { evidence: 'heuristic', cite: 'Directional night-to-night association between glucose variability and autonomic load. Hypothesis-generating, not causal.' },
     hrv_consensus: { evidence: 'emerging', cite: 'Cross-device consensus of time-domain HRV (rMSSD / SDNN; Task Force 1996). Divergence flags a QC conflict, not a disease state.' },
@@ -806,11 +806,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          measured no posture at all read exactly like one measured and found not positional. */
       k.push(
         kpi(
-          'Supine event rate',
-          p.supineRate != null ? Math.round(p.supineRate * 100) + '%' : '—',
-          p.positional == null
-            ? p.positionalReason || 'body position unmeasured at every confirmed event'
-            : p.supine + ' supine · ' + p.nonsupine + ' non-supine' + (p.unknown ? ' · ' + p.unknown + ' unmeasured' : ''),
+          'Events per hour, back / other',
+          _posRatePair(p.byBodyPosition),
+          p.positional == null ? p.positionalReason || 'no answer on positional apnea' : _posRatioText(p) + (p.eventsNoPosition ? ' · ' + p.eventsNoPosition + ' events with no position' : ''),
           p.positional == null ? 'neutral' : p.positional ? 'warn' : 'good',
           'positional_apnea'
         )
@@ -1436,9 +1434,20 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           // the informational hue this file already uses, for the state that measured nothing
           p.positional == null ? '#8FB8FF' : p.positional ? '#FFB84D' : '#3DE0D0',
           p.available
-            ? '<div class="fc-big">' + (p.supineRate != null ? Math.round(p.supineRate * 100) + '%' + '<span class="fc-unit"> supine</span>' : '—') + '</div>'
+            ? '<div class="fc-big">' + _posRatePair(p.byBodyPosition) + (p.byBodyPosition ? '<span class="fc-unit"> events/h, back / other</span>' : '') + '</div>'
             : '<div class="fc-big fc-na">N/A</div>',
-          p.note,
+          p.note +
+            _posRateDetail({
+              byBodyPosition: p.byBodyPosition,
+              bySensorDirection: p.bySensorDirection,
+              eventsNoPosition: p.eventsNoPosition,
+              hoursNoPosition: p.hoursNoPosition,
+              rateRatio: p.rateRatio,
+              rateRatioLo: p.rateRatioLo,
+              rateRatioHi: p.rateRatioHi,
+              eventSpread: p.eventSpread,
+              supineRate: p.supineRate
+            }),
           /* ∅ N1 — THE TAG FOLLOWS THE SOURCE THE DSP ACTUALLY READ. The literal said
              `ECGDex (ACC)` on every night, and `labelPositionalApnea` falls through a precedence of
              three nodes: the chest strap, then the MotionDex IMU, then a limb-worn optical ACC. A
@@ -1626,6 +1635,37 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'motion-acc': 'MotionDex (IMU)',
     'limb-acc': 'PpgDex (ACC)'
   };
+  /* The rate in each position (#29778). An absent rate prints a dash, never a 0. */
+  function _posRateOf(g) {
+    return g && g.perHour != null ? String(g.perHour) : '—';
+  }
+  function _posRatePair(groups) {
+    return groups ? _posRateOf(groups.supine) + ' / ' + _posRateOf(groups.other) : '—';
+  }
+  function _posRatioText(p) {
+    if (p.rateRatioLo == null) return 'ratio not measured';
+    var range = p.rateRatioHi != null ? '95 % range ' + p.rateRatioLo + ' to ' + p.rateRatioHi : '95 % range from ' + p.rateRatioLo + ', no upper limit';
+    return (p.rateRatio != null ? 'ratio ' + p.rateRatio + ', ' : '') + range;
+  }
+  function _posRateDetail(p) {
+    var g = p.byBodyPosition || p.bySensorDirection;
+    if (!g) return '';
+    var one = function (name, x) {
+      return x.events || x.hours ? name + ' ' + x.events + ' events in ' + x.hours + ' h' : '';
+    };
+    var parts = [
+      one(p.byBodyPosition ? 'back' : 'sensor face up', g.supine),
+      one(p.byBodyPosition ? 'side or front' : 'sensor on its side or face down', g.other),
+      one(p.byBodyPosition ? 'upright (not compared)' : 'sensor upright', g.upright),
+      one('direction not named', g.notNamed),
+      p.eventsNoPosition || p.hoursNoPosition ? 'no position ' + p.eventsNoPosition + ' events in ' + p.hoursNoPosition + ' h' : ''
+    ].filter(Boolean);
+    return (
+      (p.rateRatioLo != null ? ' Rate on the back over the other rate: ' + _posRatioText(p) + ' (spread of the events ' + p.eventSpread + ').' : '') +
+      (parts.length ? ' Counts: ' + parts.join(' · ') + '.' : '') +
+      (p.supineRate != null ? ' Share of the events that are supine: ' + Math.round(p.supineRate * 100) + '%. It decides nothing.' : '')
+    );
+  }
   /* IC-1b F1 (Tern batch 206, report 258) — THE CARD PRINTED A DASH AND THE WORD "directional".
      A reader could not tell which of the three absences the fusion met, and the prose note carried
      that distinction in a form no consumer can read. `fuseAutonomicGlycemic` publishes a `reason`
@@ -2882,6 +2922,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchBars,
     tchNote,
     apneaGapText: _apneaGapText,
+    posRatePair: _posRatePair,
+    posRateDetail: _posRateDetail,
     ahiGrade: _ahiGrade,
     leftOutText: _leftOutText,
     chipDrops: _chipDrops,
