@@ -517,11 +517,20 @@ def stall_rows(night_dir: str) -> dict:
     # row that `run` writes when the night ends carries the count past the cap. A capped file with no
     # closing row lost an unknown count, so it publishes None, never the 0 of its capped row. Each
     # closing row counts from the one before it, so a file with two of them lost their SUM.
+    #
+    # EACH CAPPED RUN OWES ITS OWN CLOSING ROW. A daemon that starts again in the same night appends to
+    # this file. A run that reached the cap and stopped hard lost an unknown count, and the closing row
+    # of another run does not answer for it. A run writes ONE capped row before its closing row.
     if any(bool(r.get("capped")) for r in rows):
-        closing = [
-            r["dropped_before"] for r in rows if r.get("closes_cap") is True and type(r.get("dropped_before")) is int
-        ]
-        dropped = sum(closing) if closing else None
+        # The count of a closing row, or None for a capped row that waits for one.
+        ends: list[int | None] = []
+        for r in rows:
+            if r.get("closes_cap") is True and type(r.get("dropped_before")) is int:
+                ends.append(r["dropped_before"])
+            elif r.get("capped"):
+                ends.append(None)
+        cut = any(end is None and after is None for end, after in itertools.pairwise([*ends, None]))
+        dropped = None if cut else sum(end for end in ends if end is not None)
     return {
         "present": True,
         "rows": len(rows),

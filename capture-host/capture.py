@@ -5008,11 +5008,6 @@ async def run_polar(dev: dict, root: str):
                             log_absent_stamp(name, _CLOCK_ABSENT[name])
                             raise _AbsentDeviceStamp
                         dev_dt = _POLAR_EPOCH + _dt.timedelta(microseconds=_sns / 1000)
-                        # `arrival_rows` rides along here because the arrival write above is wrapped in a
-                        # bare `except: pass` — correct, since telemetry must never disturb the data
-                        # callback, but it makes a PERSISTENT writer failure invisible: a dead sidecar
-                        # would look exactly like a quiet night. A count that stops advancing while
-                        # samples keep arriving is the tell, and it costs one field.
                         _skew = round((dev_dt - _utcnow()).total_seconds(), 2)
                         # THE WINDOW, not just the latest sample. `_skew` carries this frame's delivery
                         # latency (see CLOCK_SKEW_WINDOW_S), so `clock_watchdog` reads the envelope over
@@ -5027,7 +5022,6 @@ async def run_polar(dev: dict, root: str):
                         _set(
                             name,
                             device_time=dev_dt.isoformat(timespec="seconds"),
-                            arrival_rows=(arr_wr.rows if arr_wr is not None else None),
                             clock_skew_sec=_skew,
                             # None until the window has min_n samples — the watchdog then declines to
                             # act rather than acting on an unmeasured quantity.
@@ -5196,10 +5190,21 @@ async def run_polar(dev: dict, root: str):
                     # a closed handle — which `rows` no longer counts and `flush_failures` never sees.
                     # Over ALL files of this device (`writer_health`): a failure is on one file, and the
                     # next packet of another stream must not hide it.
+                    # `arrival_rows` is the count of the packet-arrival sidecar. Its write is wrapped in a
+                    # bare `except: pass`, so a writer that fails each time looks like a quiet night. A
+                    # count that stops while the samples grow is the tell (`alerts.arrival_canary`). The
+                    # count for this stream finds a stop that a second stream hides. The two are set HERE,
+                    # beside `rows_`, and not with the clock fields: a frame with no device time adds
+                    # sample rows and a sidecar row, but it never reaches the clock fields.
                     _set(
                         name,
                         **writer_health([*writers.values(), hr_writer, arr_wr]),
-                        **{f"rows_{meas}": wr.rows, "last_sample": samples[-1].phone.isoformat()},
+                        **{
+                            f"rows_{meas}": wr.rows,
+                            "arrival_rows": arr_wr.rows,
+                            f"arrival_rows_{meas}": arr_wr.rows_by[pmd.MEAS_NAME[meas]],
+                            "last_sample": samples[-1].phone.isoformat(),
+                        },
                     )
 
                 def on_hr(_sender, data: bytearray):
@@ -12495,6 +12500,7 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
     first_seen: dict[str, float] = {}  # night → monotonic ts we first saw it with data
     frozen_alerted: set[str] = set()  # night:device — one warning per frozen sensor per night
     canary_alerted: set[str] = set()  # night:message — one warning per dead sidecar per night
+    canary_prev: alerts.RowCounts = {}  # the row counts of the poll before
     # The digest day and the gap-alerted nights come back from disk, so a restart sends neither again
     # (`alerts.QC_LATCH_NAME` holds the measurement).
     latch_path = os.path.join(captures, alerts.QC_LATCH_NAME)
@@ -12676,7 +12682,10 @@ async def qc_poller(cfg: dict, root: str, notifier: "alerts.Notifier | None" = N
             # box: 355 with a sidecar, ZERO that would fire. The 812 sessions without a sidecar at all
             # are entirely pre-2026-08-11, when the feature did not exist — every session on or after
             # that date has one, so the abstention is historical and not a live blind spot.
-            for _msg in alerts.arrival_canary(summ, STATUS.get("devices") or {}):
+            _live = STATUS.get("devices") or {}
+            _canary = alerts.arrival_canary(summ, _live, canary_prev)
+            canary_prev = alerts.arrival_snapshot(_live)
+            for _msg in _canary:
                 _ckey = f"{n}:{_msg}"
                 if _ckey in canary_alerted:
                     continue

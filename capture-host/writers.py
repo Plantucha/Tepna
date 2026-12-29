@@ -4255,6 +4255,7 @@ class PmdArrivalLogWriter:
         # writers have kept since 2026-09-12).
         self.resumed = _resume
         self.rows = 0
+        self.rows_by: _collections.Counter[str] = _collections.Counter()  # the same count for each `meas` name
         self._flush_interval = flush_interval
         self._fsync = fsync
         self._last_flush = _time.monotonic()
@@ -4281,6 +4282,7 @@ class PmdArrivalLogWriter:
         landed = self._health.put(self._fh, row + "\n")
         if landed:
             self.rows += 1
+            self.rows_by[meas] += 1
         now = _time.monotonic()
         if now - self._last_flush >= self._flush_interval:
             self.flush()

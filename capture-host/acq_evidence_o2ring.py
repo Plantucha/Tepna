@@ -105,7 +105,7 @@ def assemble_dat(
         body = size - _HEADER_LEN - _TRAILER_LEN
         sample_count = body // _RECORD_LEN if body % _RECORD_LEN == 0 else None
     stored_s = trailer.get("total_seconds") if trailer else None
-    expected_sample_count: int | Literal["UNKNOWN"] = stored_s if stored_s is not None else ae.UNKNOWN
+    expected_sample_count: int | Literal["UNKNOWN"] = stored_s if _is_count(stored_s) else ae.UNKNOWN
 
     duration_check = ae.DurationCheck.build(stored_s=stored_s, observed_s=observed_duration_s)
 
@@ -145,6 +145,8 @@ def assemble_dat(
     # is SHORTER than the live-observed session is still a PARTIAL acquisition — the §6 VALID+PARTIAL
     # case: intact, hash-valid bytes that captured only part of what was observed. And a .dat can be
     # COMPLETE + INVALID (finalised but hash-mismatched). The two axes never collapse. ──
+    # A LONGER artifact lost nothing: the live path saw only a part of the session. `duration_check` keeps
+    # the difference and its sign, and the completeness word does not repeat it.
     #
     # NO TRAILER IS NOT A TRAILER THAT SAYS "NOT FINALISED". A caller that holds no trailer read no
     # finalisation flag, so this function has nothing to conclude from (invariant 1) and says UNKNOWN.
@@ -161,7 +163,7 @@ def assemble_dat(
         completeness = ae.PARTIAL if (row_partial and size) else ae.UNKNOWN
     elif not trailer.get("finalized"):
         completeness = ae.PARTIAL if size else ae.UNKNOWN
-    elif duration_check.agrees is False:
+    elif duration_check.stored_is_short:
         completeness = ae.PARTIAL  # finalised artifact, but shorter than the observed session
     elif _is_count(size) and _is_count(stored_s) and size - _HEADER_LEN - _TRAILER_LEN < stored_s * _RECORD_LEN:
         completeness = ae.PARTIAL  # finalised artifact, but fewer bytes than its trailer declares

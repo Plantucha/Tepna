@@ -417,6 +417,21 @@ def test_a_count_field_refuses_a_word_that_is_not_UNKNOWN(field_name, bad):
 
 
 @pytest.mark.parametrize("field_name", _COUNT_FIELDS)
+@pytest.mark.parametrize("bad", [True, False, -1, 1.0, float("nan"), float("inf")], ids=str)
+def test_a_count_field_refuses_a_value_that_is_not_a_count(field_name, bad):
+    """`json.dumps` writes a NaN as `NaN`, which is not JSON, and a True reads as one sample."""
+    with pytest.raises(ValueError, match=f"{field_name}=.* is a count or UNKNOWN"):
+        _envelope(**{field_name: bad})
+
+
+def test_only_the_expected_count_can_be_absent():
+    assert _envelope(expected_sample_count=None).expected_sample_count is None
+    for field_name in ("transport_gaps", "decode_gaps"):
+        with pytest.raises(ValueError, match=field_name):
+            _envelope(**{field_name: None})
+
+
+@pytest.mark.parametrize("field_name", _COUNT_FIELDS)
 def test_a_count_field_still_takes_a_real_count_including_zero(field_name):
     """A MEASURED zero is a legitimate count — no transport gaps is the common night — so the refusal
     above must key on the TYPE and never on falsiness."""
