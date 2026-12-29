@@ -18,6 +18,7 @@
 #   · `nightqc.pmd_negotiations` / `rate_reality` — the consumer that turns config-vs-file into
 #     config-vs-device-vs-file.
 
+import builtins
 import datetime as dt
 import os
 
@@ -46,7 +47,7 @@ def test_first_append_writes_the_header_then_one_row_and_a_second_does_not_repea
     assert ok2
     lines = open(path, encoding="utf-8").read().splitlines()
     assert len(lines) == 3 and lines[0].startswith("Phone timestamp;device;address;stream")
-    assert lines[1].split(";")[3:] == ["ppg", "176", "28,44,55,135,176", "176", "ok", "negotiated", "", "", ""]
+    assert lines[1].split(";")[3:] == ["ppg", "176", "28,44,55,135,176", "176", "ok", "negotiated", "", "", "", "", ""]
 
 
 def test_the_factor_the_device_stated_lands_at_the_END_beside_the_bytes_it_came_from(tmp_path):
@@ -55,9 +56,32 @@ def test_the_factor_the_device_stated_lands_at_the_END_beside_the_bytes_it_came_
     _row(tmp_path, device_factor=0.0085695, start_params=b"\x05\x01", reply_more=b"\x01")
     path = _row(tmp_path)[1]
     head, stated, silent = (ln.split(";") for ln in open(path, encoding="utf-8").read().splitlines())
-    assert head[8:] == ["how", "device_factor", "start_params", "reply_more"]
-    assert stated[8:] == ["negotiated", "0.0085695", "0501", "01"]
-    assert silent[8:] == ["negotiated", "", "", ""]
+    assert head[8:] == ["how", "device_factor", "start_params", "reply_more", "offered_range", "chosen_range"]
+    assert stated[8:] == ["negotiated", "0.0085695", "0501", "01", "", ""]
+    assert silent[8:] == ["negotiated", "", "", "", "", ""]
+
+
+def test_the_range_menu_and_the_range_of_the_command_are_the_last_two_columns(tmp_path):
+    """Blank is a menu that nobody read, `none` is a menu that the device sent empty."""
+    _row(tmp_path, offered_range=[2, 4, 8], chosen_range=2)
+    _row(tmp_path, offered_range=[])
+    lines = open(_row(tmp_path)[1], encoding="utf-8").read().splitlines()
+    assert [ln.split(";")[12:] for ln in lines[1:]] == [["2,4,8", "2"], ["none", ""], ["", ""]]
+
+
+def test_the_append_names_its_encoding_and_its_line_end(tmp_path, monkeypatch):
+    """Neither may come from the host: a box with another locale would write a file that no reader opens
+    as UTF-8, and a translated line end would put a stray byte into the last column."""
+    real, seen = builtins.open, []
+
+    def spy(path, *a, **kw):
+        if str(path).endswith("PMDNEG.csv") and a[:1] == ("a",):
+            seen.append(kw)
+        return real(path, *a, **kw)
+
+    monkeypatch.setattr(builtins, "open", spy)
+    _row(tmp_path)
+    assert seen == [{"encoding": "utf-8", "newline": "\n"}]
 
 
 def test_an_absent_request_is_BLANK_and_an_empty_menu_is_NOT_the_same_as_no_menu(tmp_path):
@@ -81,7 +105,7 @@ def test_a_refused_start_is_recorded_too(tmp_path):
 def test_semicolons_and_newlines_cannot_break_the_row_shape(tmp_path):
     _row(tmp_path, ack="weird;status\nline", how="neg;otiated")
     line = open(_row(tmp_path)[1], encoding="utf-8").read().splitlines()[1]
-    assert len(line.split(";")) == 12 and "weird,status line" in line
+    assert len(line.split(";")) == 14 and "weird,status line" in line
 
 
 def test_no_root_means_no_row_and_no_error():
@@ -126,7 +150,7 @@ def _drive(tmp_path, monkeypatch, status):
 
 def test_a_started_negotiation_lands_a_row_naming_the_stream_and_the_ack(tmp_path, monkeypatch):
     rows = _drive(tmp_path, monkeypatch, 0x00)
-    assert rows and all(len(r) == 12 for r in rows)
+    assert rows and all(len(r) == 14 for r in rows)
     ecg = [r for r in rows if r[3] == "ecg"]
     assert ecg and ecg[0][7] == "ok" and ecg[0][6].isdigit(), "the rate the daemon will back-time with"
 
