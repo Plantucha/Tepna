@@ -359,8 +359,10 @@ import './glucodex-profile.js';
       above: sum(range('tar1', 'tar1_181to250'), range('tar2', 'tar2_over250')),
       modd: read(spread, 'modd'),
       adrr: read(spread, 'adrr'),
-      // `present: false` is a measured answer: the median rise is under the limit of the app
-      dawn: dawn && dawn.present === false ? { v: 'none', why: null, sub: 'the median rise is under 20 mg/dL' } : rise.why ? rise : { v: '+' + rise.v, why: null }
+      /* `present: false` is a measured answer: the median rise is under the limit of the app. The JSON button
+         writes that rise beside it. A file with no number there is from an older app, which wrote `false`
+         also for a record with no usable day. */
+      dawn: dawn && dawn.present === false && (g || !rise.why) ? { v: 'none', why: null, sub: 'the median rise is under 20 mg/dL' } : rise.why ? rise : { v: '+' + rise.v, why: null }
     };
   }
   function glucoReviewView(review) {

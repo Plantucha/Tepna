@@ -2101,6 +2101,15 @@
         T.eq(c[0] + ' · a value that the file holds as null is a dash that says not measured', four(rvEdit(c[1], c[3])), [NOT_MEAS, NOT_MEAS, NOT_MEAS, NOT_MEAS]);
         T.eq(c[0] + ' · a measured morning with no rise says none, not a dash', rvEdit(c[1], c[4])['Dawn rise'], ['none', 'the median rise is under 20 mg/dL']);
       });
+      /* An export of the JSON button from before 2026-11-18 holds `present: false` beside a null rise for a
+         record with no usable day. The Integrator form holds no number in either state, so it has no such leg. */
+      T.eq(
+        'JSON button · an older file that says "no rise" with no number is not measured, never none',
+        rvEdit(rvSum, function (j) {
+          j.patterns.dawnPhenomenon = { present: false, medianRiseMgdl: null };
+        })['Dawn rise'],
+        NOT_MEAS
+      );
       T.eq(
         'an export that holds only events gives nine dashes, each with the reason',
         Object.values(
