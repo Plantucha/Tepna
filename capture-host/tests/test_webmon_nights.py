@@ -1542,8 +1542,9 @@ def test_the_pieces_of_a_device_and_the_time_between_them_reach_both_texts():
         {"pieces": 1, "between_s": None, "break_s": 0.0, "primaries": 1, "coverage": 1.0},
         {"pieces": 3, "between_s": None, "break_s": None, "primaries": 3, "coverage": None, "hours": 1.5},
         {"primaries": 3, "coverage": None},
+        {"pieces": 2, "between_s": None, "break_s": None, "primaries": 2, "coverage": None, "hours": None},
     ]
-    for c, why in ((cells[7], "piece-unread"), (cells[8], "pieces-overlap")):
+    for c, why in ((cells[7], "piece-unread"), (cells[8], "pieces-overlap"), (cells[9], "no-readable-time")):
         c["reason"] = why
     prog = (
         f"{src}\nconsole.log(JSON.stringify({json.dumps(cells)}.map(v => "
@@ -1562,6 +1563,7 @@ def test_the_pieces_of_a_device_and_the_time_between_them_reach_both_texts():
         ["one piece", "", "ok", "", ""],
         ["3 pieces", "", "rec", "a piece has no readable time", "at least "],
         ["", " · 1 of 3 files", "unk", "pieces overlap", ""],
+        ["2 pieces", "", "unk", "no readable time", ""],
         ["", "", "", "", ""],
     ]
     for fn, end in (("nDevCell", "\nfunction nFusCell"), ("nDrawer", "\nfunction renderNights")):

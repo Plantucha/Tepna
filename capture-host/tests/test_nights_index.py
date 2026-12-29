@@ -3261,9 +3261,22 @@ def test_a_piece_with_rows_and_no_readable_time_makes_the_hours_a_minimum(tmp_pa
     assert (v["hours"], v["reason"], v["pieces"], v["primaries"]) == (1.5, "piece-unread", 3, 3), v
     assert [v[k] for k in ("between_s", "break_s", "coverage", "span_s", "gaps_s", "fragments")] == [None] * 6, v
     v = _eeg(tmp_path / "b", _muse_night(tmp_path / "b", pieces[1:2]))
-    assert (v["hours"], v["reason"], v["pieces"], v["coverage"]) == (None, None, 1, None), v
+    assert (v["hours"], v["reason"], v["pieces"], v["coverage"]) == (None, "no-readable-time", 1, None), v
+    assert (v["pending"], v["primaries"]) == (False, 1), v
     v = _eeg(tmp_path / "c", _muse_night(tmp_path / "c", [pieces[1], ("234000", "Phone timestamp;x\nno;1\n")]))
-    assert (v["hours"], v["reason"], v["pieces"], v["coverage"]) == (None, None, 2, None), v
+    assert (v["hours"], v["reason"], v["pieces"], v["coverage"]) == (None, "no-readable-time", 2, None), v
+    assert (v["pending"], v["primaries"]) == (False, 2), v
+
+
+def test_one_good_row_or_a_failed_read_is_not_a_night_without_a_readable_time(tmp_path):
+    """Tern #30333: the reason holds only when each piece has rows and none has a readable stamp."""
+    none, good = "Phone timestamp;x\nno stamp;1\n", "Phone timestamp;x\n2026-11-07T20:00:00.000;1\n"
+    late = "Phone timestamp;x\n" + "no stamp;1\n" * 30 + "2026-11-07T20:00:00.000;1\n" + "no stamp;1\n" * 900
+    for k, texts in enumerate(([good], [late], [none, good], [none, late])):
+        night = [(f"20000{i}", text) for i, text in enumerate(texts)]
+        v = _eeg(tmp_path / str(k), _muse_night(tmp_path / str(k), night))
+        assert (v["hours"], v["reason"], v["pieces"]) == (None, None, len(texts)), (k, v)
+    assert ni._no_time(str(tmp_path / "gone.txt")) is False
 
 
 def test_a_piece_that_cannot_be_read_leaves_the_cell_without_coverage(tmp_path, monkeypatch):

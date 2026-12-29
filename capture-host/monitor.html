@@ -1793,6 +1793,7 @@ function nPieces(v){
 const N_REASON = {
   'clock-seam': ['clock seam', 'the clock went back: no hours, no coverage'],
   'pieces-overlap': ['pieces overlap', 'two pieces overlap: no hours, no coverage'],
+  'no-readable-time': ['no readable time', 'no row has a readable time: no hours, no coverage'],
   'piece-unread': ['a piece has no readable time', 'a piece has no readable time: the hours are a minimum, no coverage'],
 };
 function nWhy(v, i){ return (N_REASON[v && v.reason] || [])[i] || ''; }

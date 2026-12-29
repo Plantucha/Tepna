@@ -1130,6 +1130,15 @@ def _has_rows(path: str) -> bool:
         return True  # a file that cannot be read is not a file without rows
 
 
+def _no_time(path: str) -> bool:
+    """True when no row of the file has a time that can be read. A failed read is no answer, so it is False."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return not any(parse_stamp(ln) for ln in fh)
+    except OSError:
+        return False
+
+
 def _joined(stretches: list[tuple[float, float]]) -> tuple[float, list[tuple[float, float]]]:
     """`(recorded seconds, gaps)` of the time that at least one stretch covers. An overlap counts one time. A
     gap stays a gap: nothing fills it."""
@@ -1204,7 +1213,8 @@ def _cell_figures(
       · `pieces-overlap`: two pieces overlap by more than `SEAM_BACK_S`. One device writes one file at a time,
         so the clock went back between them. No hours.
       · `piece-unread`: one piece has rows and no time that can be read. The hours are those of the others, so
-        they are a minimum, and there is no coverage."""
+        they are a minimum, and there is no coverage.
+      · `no-readable-time`: each piece has rows and none has such a time. No later count gives a figure."""
     ends = {p: span_ends(p) for p in pieces}
     known = [e for p in pieces if (e := ends[p])]
     reach = -math.inf
@@ -1222,6 +1232,8 @@ def _cell_figures(
     if len(pieces) == 1:
         # The entry that a finished night holds is enough, unless a hole can be a break.
         stats, pending = cached_stats(captures, pieces[0], deadline)
+        if stats is None and not pending and _no_time(pieces[0]):
+            return {**_NO_FIGURE, "reason": "no-readable-time"}, False, []
         if pending or stats is None:
             return first, pending, []
         if stats["reason"]:
@@ -1249,6 +1261,8 @@ def _cell_figures(
             bounds.append(stats["gap_s"])
     figures, parts = _figures(stretches)
     if unread:
+        if not known and all(_no_time(p) for p in pieces):
+            return {**_NO_FIGURE, "reason": "no-readable-time"}, False, []
         hours = figures.get("hours")
         return {**_NO_FIGURE, "hours": hours, "reason": "piece-unread" if hours is not None else None}, False, []
     if not figures:
