@@ -217660,6 +217660,115 @@
       T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));
     });
 
+    /* The spectrum chart draws `r.spectrum` and nothing else. The band edges are the ones of the analysis. */
+    group('ECGDex HR Variability — the frequency spectrum', 'ecgdex · hrv · spectrum · absence', function (T) {
+      var js = (env.docs || {})['ecgdex-hrv-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      T.ok('control · the script, the page and the analysis were read', js.length > 5000 && html.length > 5000 && !!(env.ECGDSP && env.ECGDSP.nightSpectrum));
+      if (!js || !html || !env.ECGDSP) return;
+      function load(src) {
+        var w = {
+          evBadge: function (k) {
+            return '[' + k + ']';
+          },
+          ECGNight: {
+            why: function (k) {
+              return 'why ' + k;
+            }
+          }
+        };
+        new Function('window', 'document', src)(w, { getElementById: function () {}, body: null });
+        return w.ECGHrv;
+      }
+      /* 160 bins from 0.0025 Hz in steps of 0.0025 Hz: a low floor, a peak at 0.1 Hz and one at 0.25 Hz. */
+      function curve(o) {
+        var psd = Array.from({ length: 159 }, function (_, i) {
+          return i === 39 ? 900 : i === 99 ? 300 : 10;
+        });
+        return Object.assign({ fLoHz: 0.0025, stepHz: 0.0025, nyquistHz: 0.5, psd: psd, q1: null, q3: null, curves: 1, basis: 'whole-record' }, o);
+      }
+      function flat(f) {
+        return curve({ psd: curve().psd.map(f) });
+      }
+      function picture(src, s, reason) {
+        var h = load(src).spectrum({ spectrum: s, bandsAbsentReason: reason });
+        return {
+          html: h,
+          dots: (h.split('class="hv-spec phone"')[0].match(/<circle/g) || []).length,
+          cut: /Too few beats per second/.test(h) && /class="h" fill/.test(h),
+          median: /is the median of (\d+) five-minute windows/.exec(h),
+          area: /do not compare the two/.test(h),
+          shade: /class="q"/.test(h)
+        };
+      }
+      var one = picture(js, curve()),
+        many = picture(js, curve({ curves: 12, basis: 'epoch-median', q1: curve().psd, q3: curve().psd })),
+        slow = picture(js, curve({ nyquistHz: 0.3 }));
+      T.eq('1 · two peaks give two dots', one.dots, 2);
+      T.ok('1 · the chart has a mark', one.html.indexOf('[Total power]Power density by frequency') > 0);
+      T.ok('1 · one curve is not called a median', !one.median && !one.area && !one.shade && one.html.indexOf('The curve comes from the whole recording.') > 0);
+      T.ok('1 · one window is named as one window', picture(js, curve({ basis: 'epoch-median' })).html.indexOf('The curve comes from one five-minute window.') > 0);
+      T.ok('2 · a night names its count of windows, its shaded area and the limit of the area', many.median && many.median[1] === '12' && many.area && many.shade);
+      T.ok('3 · the part above the limit of the beats is hatched', slow.cut && !one.cut);
+      T.eq('3 · a peak above that limit gets no dot', picture(js, curve({ nyquistHz: 0.2 })).dots, 1);
+      T.eq(
+        '4 · a slope that ends at a band edge is no peak',
+        picture(
+          js,
+          flat(function (_, i) {
+            return 1000 - i;
+          })
+        ).dots,
+        0
+      );
+      T.ok(
+        '5 · an absent curve states its reason and draws nothing',
+        picture(js, null, 'clock-seam').html.indexOf('There is no spectrum: why clock-seam.') > 0 && picture(js, null, 'x').html.indexOf('<svg') < 0
+      );
+      T.ok(
+        '5 · a curve of zeros draws nothing',
+        picture(
+          js,
+          flat(function () {
+            return 0;
+          })
+        ).html.indexOf('the curve holds no power') > 0
+      );
+      T.ok(
+        '6 · the card stands before the numbers that it belongs to',
+        html.indexOf('id="hvSpecBody"') > html.indexOf('id="poincareBody"') && html.indexOf('id="hvSpecBody"') < html.indexOf('id="hvFreq"')
+      );
+      T.ok('6 · the page fills the card', /\$\('hvSpecBody'\)\.innerHTML = spectrum\(r\);/.test(js));
+      function seen(src) {
+        try {
+          return JSON.stringify(
+            [
+              curve(),
+              curve({ nyquistHz: 0.2 }),
+              flat(function (_, i) {
+                return 1000 - i;
+              }),
+              null
+            ].map(function (s) {
+              return picture(src, s, 'clock-seam');
+            })
+          );
+        } catch (_e) {
+          return 'stopped';
+        }
+      }
+      var WANT = seen(js);
+      [
+        ['a band edge called a peak', 'k === first || k === last || ', ''],
+        ['a peak above the limit of the beats', 'f > top || ', ''],
+        ['a band edge that moved', "['LF', 0.04, 0.15]", "['LF', 0.04, 0.09]"],
+        ['a chart with no mark', "${badge('Total power')}", ''],
+        ['an axis that starts above 0', 'let v = 0; v <= hi + step / 2', 'let v = step; v <= hi + step / 2']
+      ].forEach(function (p) {
+        T.ok('7 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && seen(js.replace(p[1], p[2])) !== WANT, js.split(p[1]).length - 1 + ' places');
+      });
+    });
+
     /* The Measurement Summary states what the recording gives in one sentence for each subject. An absent
        value names its reason and takes no tag of a measurement. */
     group('ECGDex Whole Night — the Measurement Summary', 'ecgdex · night · summary · absence', function (T) {
