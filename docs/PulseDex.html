@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="85a2ee007af0" data-compute-hash="62b7dfb890e1"><head>
+<html lang="en" data-manifest-hash="bbbe367cdf8d" data-compute-hash="d3d86d31e737"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+V/jofVeFmWXrqU5XxYUTCB6Cciwx5G3yvITkmkP5k4=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-2zT3UAFRXD7YAo37ES0hRPcw1AXce+SwPYy9womZOiA=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fn4ukE8rwqtfhUQ25jy+CpsN0AZBG4N/bXruH9dST+k=' 'sha256-Haydxis5fTzx9Btax5kaW5Vzmp3htItOiDxn/zVyvaw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hq/4OmowVNdO9ZVB+0gyl6swQ+9IdAdSlLTd6ul9kYA=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-o/rN3jB1zPiE4WdMb4Zfh28lfZfbFIxjIU5q35/+9T8=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-2zT3UAFRXD7YAo37ES0hRPcw1AXce+SwPYy9womZOiA=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8w9tdF+zCsy62EOlG9Wanp39lly1kKvkhCuW0sdD2KA=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fn4ukE8rwqtfhUQ25jy+CpsN0AZBG4N/bXruH9dST+k=' 'sha256-Haydxis5fTzx9Btax5kaW5Vzmp3htItOiDxn/zVyvaw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-PX0n+Tk5x2s8tZD2qeQtZnqPChJVDpXgWqLirNIax8Q=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-lPubBlaAfs7AmB0TfWIeeZEeJXdvHMBBlDitYHr+KBM=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v5.1.0</title>
@@ -9539,7 +9539,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   const lnR = (r) => (typeof r === 'number' && isFinite(r) && r > 0 ? Math.log(r) : null);
   /* Why `lnrmssd` is null when no other field says it. `src` is the rMSSD that `lnR` read, and
      `whole` is the published rMSSD. */
-  const lnRReason = (src, whole) => (src === 0 && whole > 0 ? 'median-rmssd-zero' : null);
+  const lnRReason = (src, whole) => (!(whole > 0) ? null : src === 0 ? 'median-rmssd-zero' : src == null ? 'no-window-rmssd' : null);
   /* ∅ N1-35: a quotient with no denominator is not 0, it is no quotient — the line `lfhf` and
      `ansBalance` already draw. `nu` reports a band in normalized units, and `hf + lf === 0` says NO
      power was measured in either band, never 0 nu of it. Both are a published surface
@@ -12205,6 +12205,29 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
   </svg>`;
   }
 
+  /* D5 — THE NIGHT MEDIANS READ THE WINDOWS THAT HOLD AN rMSSD, AND NO OTHER. A window where a
+     premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
+     gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
+     21 such windows of 36: coherence 61 became 0, and ln rMSSD became null under the reason of a
+     median that is 0. rMSSD, SDNN and pNN50 share one population, because the coherence and the
+     other ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
+     no window holds one. `read` of `of` is the share, and it travels with the medians. */
+  function pdWindowMedians(wins) {
+    const held = [];
+    for (let i = 0; i < wins.length; i++) if (_estOk(wins[i].rmssd) && _estOk(wins[i].sdnn)) held.push(i);
+    const med = (key, dp) => _pdOrNull(medianOf(held.map((i) => wins[i][key]).filter(_estOk)), dp);
+    const rmssd = med('rmssd', 2);
+    const far = (i) => Math.abs(wins[i].rmssd - /** @type {number} */ (rmssd));
+    let pick = held.length ? held[0] : 0;
+    for (const i of held) if (far(i) < far(pick)) pick = i;
+    return { rmssd, sdnn: med('sdnn', 2), pnn: med('pnn', 1), pick, read: held.length, of: wins.length };
+  }
+  /* The share in words, for each reader of a night median. A full population needs no words. */
+  function pdMedianShare(r) {
+    const n = r && r.rmssdWindows;
+    return n && n.read < n.of ? ' · median of the ' + n.read + ' of ' + n.of + ' windows that hold an rMSSD' : '';
+  }
+
   /* THE NIGHT TREND, WITH ITS REFUSED WINDOWS IN PLACE (Tern batch 69, A4). The window pass lists a
      refused window on one of three lists — `clockSeamWindows`, `shortWindows`, `ectopicRunWindows` —
      and `windows` holds the published rows only. A chart drawn from `windows` alone joins the two
@@ -12228,7 +12251,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       }
     }
     rows.sort((a, b) => a.tMin - b.tMin);
-    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason };
+    return { rows, published: r.windows.length, refused, total: r.windows.length + refused, byReason, noRmssd: r.windows.filter((w) => w.rmssd == null).length };
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -12747,6 +12770,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
+      rmssdWindows = null,
       winSpec = null;
     /* THE TRIPWIRE RUNS ON THE STAMPS THE FRAME CARRIES, every input path included. A bare interval
        array has no stamps at all, and the scan then refuses rather than reporting a clean file. */
@@ -12754,8 +12778,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     if (longRec) {
       win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: f.t0Ms, runs: cleanR.refusedRuns, flags: cleanR.flags, brk: _brk, brkD: _brkP });
       if (win.wins.length >= 3) {
-        const rmA = win.wins.map((w) => w.rmssd),
-          sdA = win.wins.map((w) => w.sdnn);
+        const _wm = pdWindowMedians(win.wins);
         /* 142 F1 — THE WINDOW MEDIANS CANNOT REPAIR THIS ONE. The other three refusals drop the
            windows they describe, so a median over the windows that remain is a real measurement
            and §2e below is right to let it stand. A flat record has no such window: every window
@@ -12773,21 +12796,14 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
            `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
         /* The representative window is a PICK over the window population, never a published
            figure, so it reads the median even where the record refuses to publish one. A null here
-           made `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
-        const _rmMedian = +medianOf(rmA).toFixed(2);
+           made the distance to `dispRm` pick the window nearest 0 ms instead. */
         const _pdDiscont = _drop.discontinuous === true;
         const _pdNoMedian = _pdZeroVar || _pdDiscont;
+        const _rmMedian = _wm.rmssd;
+        rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
         dispRm = _pdNoMedian ? null : _rmMedian;
-        dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
-        let bi = 0,
-          bd = Infinity;
-        for (let i = 0; i < rmA.length; i++) {
-          const d = Math.abs(rmA[i] - _rmMedian);
-          if (d < bd) {
-            bd = d;
-            bi = i;
-          }
-        }
+        dispSd = _pdNoMedian ? null : _wm.sdnn;
+        const bi = _wm.pick;
         repSeg = win.segs[bi];
         repBrk = win.segBrks[bi];
         repTMin = win.wins[bi].tMin;
@@ -13125,6 +13141,7 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
       vhfReason: _specRefuses ? _specReason : _pk.vhf != null ? null : _pk.vhfReason || null,
       lnrmssd: lnrm,
       lnrmssdReason: lnrmReason,
+      rmssdWindows, // D5 — the windows the night medians read, of all published ones
       lfhf: lfhfv
     };
   }
@@ -13417,7 +13434,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
           epochs: Array.isArray(r.windows) ? r.windows.length : null,
           units: 'ms',
           windowNote:
-            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)'
+            'rmssd/sdnn/pnn50/pnn20/hr/meanRR are WHOLE-RECORD. lnRMSSD is the representative 5-min epoch median on overnight recordings (short recs: whole-record) — the value HRV interpretation uses, so it is deliberately NOT ln(rmssd) above. DEEP-AUDIT-II §3.5. (ECGDex mirrors the opposite convention — its rmssd/sdnn/pnn50 are the epoch medians and it exports wholeRecordRMSSD alongside.)' +
+            pdMedianShare(r)
         },
         /* 198 S2 — the block carries the SAME reason the time-domain family carries, so an absent
            band is explained where it sits. `null` on a published record means the spectrum ran. */
@@ -13644,6 +13662,8 @@ body.light .ctx-note{border-top-color:rgba(0,0,0,.06)}
     ulfPower,
     nn50c,
     sdsd,
+    pdWindowMedians,
+    pdMedianShare,
     _pdPairs,
     _pdBreakMask,
     pdPrematureBreak,
@@ -13774,7 +13794,7 @@ __exports.PulseDex = window.PulseDex;
 // ESM-MIGRATION Phase 4: explicit DSP-helper imports — destructured from the namespace's
 // _bare surface (the app shell sets __DEX_NAMESPACED__, so the bare-global spray no longer
 // runs on this page; every DSP helper this module uses is named here, import-style).
-const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, triIdxGrade, pdCutNote } = window.PulseDex._bare;
+const { fmtClock, vo2Adj, altitudeVO2, lineChartSVG, pdTrendSeries, pdMedianShare, triIdxGrade, pdCutNote } = window.PulseDex._bare;
 
 // ── evidence badge hook (System-Cohesion) — resolves a badge from a rendered
 // label via PulseRegistry (pulsedex-registry.js). Zero-touch; safe no-op if the
@@ -14014,11 +14034,12 @@ function pdRefusalWhy(reason) {
    text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
    1 ectopic-run)", so a reader sees that the line has gaps and why. */
 function pdTrendCaption(tr) {
-  if (!tr.refused) return tr.published + ' × 5-min windows';
+  const bare = tr.noRmssd ? ' · ' + tr.noRmssd + ' with no rMSSD' : '';
+  if (!tr.refused) return tr.published + ' × 5-min windows' + bare;
   const why = Object.keys(tr.byReason)
     .map((k) => tr.byReason[k] + ' ' + escapeHTML(k))
     .join(', ');
-  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')';
+  return tr.published + ' of ' + tr.total + ' × 5-min windows · ' + tr.refused + ' refused (' + why + ')' + bare;
 }
 
 function renderGraphs(r) {
@@ -14320,7 +14341,11 @@ function renderTable(r) {
       '—',
       '≥3.5',
       r.lnrmssd == null ? 'neutral' : r.lnrmssd >= 3.5 ? 'ok' : r.lnrmssd >= 3.1 ? 'warn' : 'bad',
-      r.lnrmssdReason === 'median-rmssd-zero' ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0' : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '')
+      r.lnrmssdReason === 'median-rmssd-zero'
+        ? 'Log-RMSSD readiness · no value: the median rMSSD of the windows is 0'
+        : r.lnrmssdReason === 'no-window-rmssd'
+          ? 'Log-RMSSD readiness · no value: no window holds an rMSSD'
+          : 'Log-RMSSD readiness' + (r.longRec ? ' · rep. window' : '') + pdMedianShare(r)
     ],
     [
       'Baevsky SI',
@@ -14335,7 +14360,7 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate'],
+    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate' + pdMedianShare(r)],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -20291,6 +20316,7 @@ const {
   _pdPairs,
   _pdBreakMask,
   pdPrematureBreak,
+  pdWindowMedians,
   _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
@@ -21259,7 +21285,8 @@ function calculate() {
   // The two causes that refuse a figure drawn from ALL windows. An `ectopic-run` keeps the windows it left.
   const _pdDiscont = _drop.discontinuous === true,
     _pdNoMedian = _pdZeroVar || _pdDiscont;
-  let dispRm = rm,
+  let rmssdWindows = null,
+    dispRm = rm,
     dispSd = sdnn,
     dispHr = hr,
     dispPn = pn,
@@ -21272,10 +21299,9 @@ function calculate() {
     // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
     win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk, brkD: _brkP });
     if (win.wins.length >= 3) {
-      const rmA = win.wins.map((w) => w.rmssd),
+      const _wm = pdWindowMedians(win.wins),
         sdA = win.wins.map((w) => w.sdnn),
         hrA = win.wins.map((w) => w.hr),
-        pnA = win.wins.map((w) => w.pnn),
         rrA = win.wins.map((w) => w.meanRR);
       // 142 F1 — a flat record has no window a median could repair, so the medians refuse with it.
       /* 179 S3 — A DISCONTINUOUS RECORD REFUSES THE WINDOW MEDIANS TOO. The composite road below
@@ -21290,25 +21316,18 @@ function calculate() {
          `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
       /* The representative window is a PICK over the window population, never a published figure,
          so it reads the median even where the record refuses to publish one. A null here made
-         `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
-      const _rmMedian = +medianOf(rmA).toFixed(2);
+         the distance to `dispRm` pick the window nearest 0 ms instead. */
+      const _rmMedian = _wm.rmssd;
+      rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
       dispRm = _pdNoMedian ? null : _rmMedian;
-      dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
+      dispSd = _pdNoMedian ? null : _wm.sdnn;
       dispHr = +medianOf(hrA).toFixed(1);
-      dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
+      dispPn = _pdNoMedian ? null : _wm.pnn;
       dispMeanRR = +medianOf(rrA).toFixed(1);
       // Both read the same windows as the medians above, so they refuse with them (Tern #24191).
       sdann = _pdNoMedian ? null : +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
       sdnnIdx = _pdNoMedian ? null : +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
-      let bi = 0,
-        bd = Infinity; // representative window = rmssd closest to night median
-      for (let i = 0; i < rmA.length; i++) {
-        const d = Math.abs(rmA[i] - _rmMedian);
-        if (d < bd) {
-          bd = d;
-          bi = i;
-        }
-      }
+      const bi = _wm.pick; // representative window = rmssd closest to night median
       repSeg = win.segs[bi];
       repTMin = win.wins[bi].tMin;
       // robust spectrum = MEDIAN of per-window Lomb–Scargle (detrended), not one window
@@ -21667,6 +21686,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     ellArea: ell,
     lnrmssd: lnrm,
     lnrmssdReason: lnrmReason,
+    rmssdWindows, // D5 — the windows the night medians read, of all published ones
     lfhf: lfhfv,
     hfnu,
     lfnu,
