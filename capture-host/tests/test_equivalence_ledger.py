@@ -755,6 +755,73 @@ def test_every_KEYED_entry_s_BEFORE_TEXT_is_still_in_its_MODULE():
     )
 
 
+def _js_line_keys(source):
+    """Each line of `source` in the form that `tools/mutate.mjs` gives to `before`: no spaces at the ends,
+    and cut at 100 UTF-16 units. JavaScript counts those units, so the cut is made on them here too."""
+    return {ln.strip().encode("utf-16-le")[:200].decode("utf-16-le", "replace") for ln in source.split("\n")}
+
+
+def _js_lost_texts(ledger, read):
+    """The entries of the JS ledger whose `before` is no line of their file. `read(name)` gives the source."""
+    lost = []
+    for mod, entries in ledger.items():
+        if mod == "_README":
+            continue
+        keys = _js_line_keys(read(mod))
+        lost += [
+            f"{mod}[{i}] line {e['line']}: {e['before'][:100]}"
+            for i, e in enumerate(entries)
+            if e["before"] not in keys
+        ]
+    return lost
+
+
+def test_every_JS_entry_s_BEFORE_TEXT_is_still_a_LINE_of_its_FILE():
+    """🔴 The JS half of the test above, which reads only entries with a `key`. No JS entry has one, so 80
+    of 389 entries held a text that their file no longer had, and nothing refused them (2026-12-26).
+
+    `mutate.mjs` prints STALE for such an entry, but only in a run on that file, and it refuses nothing.
+    `mutation-suite.mjs` matches on the text alone. So a lost text that comes back excuses a mutant that
+    nobody examined. A PART of a line is not enough: five entries held `if (…)` where the line now starts
+    with `else if`, and no mutant has that text.
+
+    When this is red, your change took away the line that an entry speaks for. Remove the entry in the same
+    commit. If the mutant still survives, probe it again and write a new entry."""
+    with open(_require_js_ledger(), encoding="utf-8") as fh:
+        ledger = json.load(fh)
+    root = os.path.dirname(str(HERE))
+
+    def read(mod):
+        with open(os.path.join(root, mod), encoding="utf-8") as src:
+            return src.read()
+
+    assert sum(len(v) for k, v in ledger.items() if k != "_README") > 0, (
+        "the JS ledger has no entry, so this read nothing"
+    )
+    # CI runs this suite, and the mutation scratch copies a file, only for a path of this manifest.
+    with open(os.path.join(str(HERE), "tools", "root-reads.json"), encoding="utf-8") as fh:
+        known = {p["path"] for p in json.load(fh)["paths"]}
+    unknown = sorted(set(ledger) - {"_README"} - known)
+    assert not unknown, f"tools/root-reads.json does not name {unknown}, so a change there would not run this test"
+    lost = _js_lost_texts(ledger, read)
+    assert not lost, "JS equivalence entries whose BEFORE text is no line of their file:\n  " + "\n  ".join(lost)
+
+
+def test_the_JS_LOST_TEXT_reader_wants_the_WHOLE_line_and_the_cut_of_the_tool():
+    long = "x = " + "a + " * 40 + "b;"
+    source = "  if (n > 0) {\n  } else if (m > 20) {\n" + "  " + long + "\n// 🔴 " + "c" * 120 + "\n"
+
+    def lost(before):
+        return len(_js_lost_texts({"_README": [], "f.js": [{"line": 1, "before": before}]}, lambda _name: source))
+
+    assert lost("if (n > 0) {") == 0, "a whole line without its indent"
+    assert lost("if (n > 1) {") == 1, "a changed line"
+    assert lost("if (m > 20) {") == 1, "a part of a line is not a line"
+    assert lost(long[:100]) == 0, "a long line is cut at 100"
+    assert lost(long[:99]) == 1 and lost(long) == 1, "another cut is another text"
+    assert lost("// 🔴 " + "c" * 94) == 0, "a character outside the base plane counts as two units"
+
+
 def test_the_JS_LEDGER_is_ABSENT_in_a_FLATTENED_tree_rather_than_IMPERSONATED(tmp_path, monkeypatch):
     """🔴 Row `2026-10-26-a-flattened-sandbox-root-answers-with-the-wrong-equivalence-ledger`.
 

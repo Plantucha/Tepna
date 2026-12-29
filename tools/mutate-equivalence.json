@@ -271,23 +271,6 @@
    "fn": "parsePPG"
   },
   {
-   "line": 930,
-   "op": "bool && → ||",
-   "before": "if (/timestamp/i.test(line) && !pcols) {",
-   "after": "if (/timestamp/i.test(line) || !pcols) {",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 320,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
    "line": 949,
    "op": "eq === → !==",
    "before": "if (nCh === 1) minFields = 3;",
@@ -315,66 +298,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 358,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
-   "line": 982,
-   "op": "cmp >= → >",
-   "before": "if (pc.amb >= 0 && !isFinite(va)) continue;",
-   "after": "if (pc.amb > 0 && !isFinite(va)) continue;",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 359,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
-   "line": 990,
-   "op": "cmp >= → >",
-   "before": "const b = BigInt(p[pcols && pcols.ns >= 0 ? pcols.ns : 1].trim());",
-   "after": "const b = BigInt(p[pcols && pcols.ns > 0 ? pcols.ns : 1].trim());",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 369,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
-   "line": 395,
-   "op": "bool && → ||",
-   "before": "if (at && isFinite(relNs)) axisAnchors.push({ devMs: relNs / 1e6, hostMs: at.tMs - t0Ms });",
-   "after": "if (at || isFinite(relNs)) axisAnchors.push({ devMs: relNs / 1e6, hostMs: at.tMs - t0Ms });",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
-   "line": 1114,
-   "op": "num → 0",
-   "before": "let fs = 176;",
-   "after": "let fs = 0;",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 404,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
@@ -418,57 +341,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 408,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
-   "line": 1171,
-   "op": "cmp >= → >",
-   "before": "for (let li = lines.length - 1; li >= 0 && !t; li--) {",
-   "after": "for (let li = lines.length - 1; li > 0 && !t; li--) {",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 438,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
-  },
-  {
-   "line": 1274,
-   "op": "cmp > → >=",
-   "before": "if (deltas.length > 20) {",
-   "after": "if (deltas.length >= 20) {",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-28",
-    "from": 449,
-    "commit": "f35487ecc39c",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (104 group(s))",
-    "rule": "settle rule 3 (line-keyed: the qualifier would not be unique)"
-   }
-  },
-  {
-   "line": 1184,
-   "op": "cmp > → >=",
-   "before": "if (md > 0) fs = 1e9 / md;",
-   "after": "if (md >= 0) fs = 1e9 / md;",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 451,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
@@ -561,15 +433,6 @@
    "fn": "parsePPG"
   },
   {
-   "line": 470,
-   "op": "bool && → ||",
-   "before": "if (hostAx.ok && isFinite(hostAx.ppm)) fs = fs / (1 + hostAx.ppm / 1e6);",
-   "after": "if (hostAx.ok || isFinite(hostAx.ppm)) fs = fs / (1 + hostAx.ppm / 1e6);",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
    "line": 1275,
    "op": "cmp < → <=",
    "before": "for (let i = 0; i < n; i++) {",
@@ -585,23 +448,6 @@
     "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (104 group(s))",
     "rule": "settle rule 5b (line-keyed: the qualifier would not be unique)"
    }
-  },
-  {
-   "line": 1286,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < n; i++) relSec[i] = i / fs;",
-   "after": "for (let i = 0; i <= n; i++) relSec[i] = i / fs;",
-   "class": "no-distinguishing-input",
-   "why": "In parsePPG. Original and mutant produced byte-identical output on every input.",
-   "probe": "parsePPG · string/parsing: 61 inputs, 27 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 494,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "parsePPG"
   },
   {
    "line": 1393,
@@ -733,15 +579,6 @@
    "probe": "beatConfidence · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
   },
   {
-   "line": 1575,
-   "op": "cmp < → <=",
-   "before": "if (S < 1) return out;",
-   "after": "if (S <= 1) return out;",
-   "class": "no-distinguishing-input",
-   "why": "In beatConfidence. Original and mutant produced byte-identical output on every input.",
-   "probe": "beatConfidence · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
    "line": 2461,
    "op": "cmp < → <=",
    "before": "for (let k = 0; k < n; k++) {",
@@ -772,15 +609,6 @@
    "op": "bool && → ||",
    "before": "if (s >= 0 && s < S) {",
    "after": "if (s >= 0 || s < S) {",
-   "class": "no-distinguishing-input",
-   "why": "In beatConfidence. Original and mutant produced byte-identical output on every input.",
-   "probe": "beatConfidence · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
-   "line": 1582,
-   "op": "bool && → ||",
-   "before": "qsum[s] += sqi && Number.isFinite(sqi[k]) ? sqi[k] : 1;",
-   "after": "qsum[s] += sqi || Number.isFinite(sqi[k]) ? sqi[k] : 1;",
    "class": "no-distinguishing-input",
    "why": "In beatConfidence. Original and mutant produced byte-identical output on every input.",
    "probe": "beatConfidence · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
@@ -838,23 +666,6 @@
    "class": "no-distinguishing-input",
    "why": "In beatConfidence. Original and mutant produced byte-identical output on every input.",
    "probe": "beatConfidence · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
-   "line": 2333,
-   "op": "cmp < → <=",
-   "before": "if (nCh < 2) {",
-   "after": "if (nCh <= 2) {",
-   "class": "no-distinguishing-input",
-   "why": "In consensusBeats. Original and mutant produced byte-identical output on every input.",
-   "probe": "consensusBeats · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 9/9 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1189,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "consensusBeats"
   },
   {
    "line": 2337,
@@ -1046,74 +857,6 @@
    "fn": "correctRR"
   },
   {
-   "line": 2878,
-   "op": "cmp > → >=",
-   "before": "if (v < 300 || v > 2000) bad = true;",
-   "after": "if (v < 300 || v >= 2000) bad = true;",
-   "class": "no-distinguishing-input",
-   "why": "In correctRR. Original and mutant produced byte-identical output on every input.",
-   "probe": "correctRR · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1689,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "correctRR"
-  },
-  {
-   "line": 2878,
-   "op": "cmp < → <=",
-   "before": "if (v < 300 || v > 2000) bad = true;",
-   "after": "if (v <= 300 || v > 2000) bad = true;",
-   "class": "no-distinguishing-input",
-   "why": "In correctRR. Original and mutant produced byte-identical output on every input.",
-   "probe": "correctRR · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1689,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "correctRR"
-  },
-  {
-   "line": 2878,
-   "op": "bool || → &&",
-   "before": "if (v < 300 || v > 2000) bad = true;",
-   "after": "if (v < 300 && v > 2000) bad = true;",
-   "class": "no-distinguishing-input",
-   "why": "In correctRR. Original and mutant produced byte-identical output on every input.",
-   "probe": "correctRR · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1689,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "correctRR"
-  },
-  {
-   "line": 2878,
-   "op": "num → 0",
-   "before": "if (v < 300 || v > 2000) bad = true;",
-   "after": "if (v < 0 || v > 2000) bad = true;",
-   "class": "no-distinguishing-input",
-   "why": "In correctRR. Original and mutant produced byte-identical output on every input.",
-   "probe": "correctRR · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1689,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "correctRR"
-  },
-  {
    "line": 2879,
    "op": "cmp > → >=",
    "before": "else if (Math.abs(v - ref) / ref > PPI_ECTOPY_THR) bad = true; // >30% off the local median",
@@ -1135,32 +878,6 @@
    "op": "cmp < → <=",
    "before": "if (nn.length < 3) return null;",
    "after": "if (nn.length <= 3) return null;",
-   "class": "no-distinguishing-input",
-   "why": "In poincare. Original and mutant produced byte-identical output on every input.",
-   "probe": "poincare · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
-  },
-  {
-   "line": 3212,
-   "op": "cmp < → <=",
-   "before": "if (d.length < 2) {",
-   "after": "if (d.length <= 2) {",
-   "class": "no-distinguishing-input",
-   "why": "In poincare. Original and mutant produced byte-identical output on every input.",
-   "probe": "poincare · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1855,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "poincare"
-  },
-  {
-   "line": 1857,
-   "op": "cmp < → <=",
-   "before": "for (let i = 1; i < nn.length; i++) d.push(nn[i] - nn[i - 1]);",
-   "after": "for (let i = 1; i <= nn.length; i++) d.push(nn[i] - nn[i - 1]);",
    "class": "no-distinguishing-input",
    "why": "In poincare. Original and mutant produced byte-identical output on every input.",
    "probe": "poincare · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
@@ -1277,40 +994,6 @@
    "fn": "refineFeet"
   },
   {
-   "line": 3504,
-   "op": "cmp > → >=",
-   "before": "if (nA > 0) {",
-   "after": "if (nA >= 0) {",
-   "class": "no-distinguishing-input",
-   "why": "In countPairsIn, whose own header comment still heads it countPairs. Original and mutant produced byte-identical output on every input.",
-   "probe": "countPairs · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 1/1 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 2092,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "countPairsIn"
-  },
-  {
-   "line": 3510,
-   "op": "cmp < → <=",
-   "before": "for (let a = 0; a < nA; a++) {",
-   "after": "for (let a = 0; a <= nA; a++) {",
-   "class": "no-distinguishing-input",
-   "why": "In countPairsIn, whose own header comment still heads it countPairs. Original and mutant produced byte-identical output on every input.",
-   "probe": "countPairs · via analyze() — the beat pipeline: 25 inputs, 25 distinct baseline answers; 1/1 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 2098,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "countPairsIn"
-  },
-  {
    "line": 2520,
    "op": "num → 0",
    "before": "out.push(Math.max(0.6, 1 - Math.min(1, d / 0.5) * 0.4));",
@@ -1326,23 +1009,6 @@
     "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
    },
    "fn": "beatRegularity"
-  },
-  {
-   "line": 3179,
-   "op": "cmp < → <=",
-   "before": "if (cnt < 1) {",
-   "after": "if (cnt <= 1) {",
-   "class": "no-distinguishing-input",
-   "why": "In timeDomain. Original and mutant produced byte-identical output on every input.",
-   "probe": "timeDomain · NN summary with masks (direct): 22 inputs, 13 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1824,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
-   },
-   "fn": "timeDomain"
   },
   {
    "line": 3210,
@@ -1411,15 +1077,6 @@
     "probe": "mutate.mjs --only over the groups tagged ppgdex-dsp (103 group(s))"
    },
    "fn": "sampEn"
-  },
-  {
-   "line": 2119,
-   "op": "cmp < → <=",
-   "before": "for (let k = 0; k < m; k++) {",
-   "after": "for (let k = 0; k <= m; k++) {",
-   "class": "no-distinguishing-input",
-   "why": "In sampEn. Original and mutant produced byte-identical output on every input.",
-   "probe": "sampEn · sample entropy (direct): 21 inputs, 10 distinct baseline answers; 9/9 same-function controls separated. tools/probe-equivalence.mjs --file ppgdex-dsp.js"
   },
   {
    "line": 250,
@@ -1793,15 +1450,6 @@
    "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
   },
   {
-   "line": 586,
-   "op": "bool && → ||",
-   "before": "var _mxdmnS0 = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;",
-   "after": "var _mxdmnS0 = r._baevskyS || r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
-  },
-  {
    "line": 621,
    "op": "bool && → ||",
    "before": "var _meanRRs0 = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsRR ? DexUnits.asSec",
@@ -1832,32 +1480,6 @@
    "op": "num → 0",
    "before": "var _meanRRs0 = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsRR ? DexUnits.asSec",
    "after": "var _meanRRs0 = typeof DexUnits !== 'undefined' && DexUnits && DexUnits.asSecondsRR ? DexUnits.asSec",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
-  },
-  {
-   "line": 632,
-   "op": "cmp > → >=",
-   "before": "const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;",
-   "after": "const _hasNu = r._totalPow >= 0 && r._vlf != null && r._totalPow > r._vlf;",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 603,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeDerived"
-  },
-  {
-   "line": 603,
-   "op": "cmp > → >=",
-   "before": "const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow > r._vlf;",
-   "after": "const _hasNu = r._totalPow > 0 && r._vlf != null && r._totalPow >= r._vlf;",
    "class": "no-distinguishing-input",
    "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
    "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
@@ -1946,15 +1568,6 @@
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
    },
    "fn": "computeDerived"
-  },
-  {
-   "line": 655,
-   "op": "bool && → ||",
-   "before": "var _mxdmnS = r._baevskyS && r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;",
-   "after": "var _mxdmnS = r._baevskyS || r._baevskyS.mxdmnS != null ? r._baevskyS.mxdmnS : r._mxdmn;",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
   },
   {
    "line": 725,
@@ -2052,23 +1665,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 693,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeDerived"
-  },
-  {
-   "line": 747,
-   "op": "cmp >= → >",
-   "before": "r.d_pns_eff = _all(r._rmssd, r._sdnn, r._pnn50) && r._pnn50 >= 1 && r._sdnn > 0 ? r._rmssd / (r._sdn",
-   "after": "r.d_pns_eff = _all(r._rmssd, r._sdnn, r._pnn50) && r._pnn50 > 1 && r._sdnn > 0 ? r._rmssd / (r._sdnn",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 706,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
@@ -2180,15 +1776,6 @@
    "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
   },
   {
-   "line": 750,
-   "op": "bool && → ||",
-   "before": "if (_dk && !_seenvo2.has(_dk)) {",
-   "after": "if (_dk || !_seenvo2.has(_dk)) {",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
-  },
-  {
    "line": 800,
    "op": "cmp > → >=",
    "before": "const vo2_win = _vo2win7.map((x) => x.d_vo2_hrv).filter((v) => !isNaN(v) && v > 0);",
@@ -2233,23 +1820,6 @@
    "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
   },
   {
-   "line": 872,
-   "op": "bool && → ||",
-   "before": "const dayGap = isFinite(r._tMs) && isFinite(prev._tMs) ? Math.round((r._tMs - prev._tMs) / 86400000)",
-   "after": "const dayGap = isFinite(r._tMs) || isFinite(prev._tMs) ? Math.round((r._tMs - prev._tMs) / 86400000)",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 805,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeDerived"
-  },
-  {
    "line": 914,
    "op": "cmp > → >=",
    "before": "const stdSDNN7 = sdnn7.length > 1 ? std(sdnn7) : NaN;",
@@ -2265,32 +1835,6 @@
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
    },
    "fn": "computeDerived"
-  },
-  {
-   "line": 922,
-   "op": "cmp < → <=",
-   "before": "for (let j = i; j >= 0 && _win14ac.length < 14; j--) {",
-   "after": "for (let j = i; j >= 0 && _win14ac.length <= 14; j--) {",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 844,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeDerived"
-  },
-  {
-   "line": 846,
-   "op": "bool && → ||",
-   "before": "if (_dk && !_seen14ac.has(_dk)) {",
-   "after": "if (_dk || !_seen14ac.has(_dk)) {",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js"
   },
   {
    "line": 932,
@@ -2310,23 +1854,6 @@
    "fn": "computeDerived"
   },
   {
-   "line": 973,
-   "op": "cmp < → <=",
-   "before": "r.d_recovery_debt = ari14.length ? ari14.filter((v) => v < 0.9).length : NaN;",
-   "after": "r.d_recovery_debt = ari14.length ? ari14.filter((v) => v <= 0.9).length : NaN;",
-   "class": "no-distinguishing-input",
-   "why": "In computeDerived. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeDerived · numeric/derivation: 163 inputs, 132 distinct baseline answers; 40/40 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 892,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeDerived"
-  },
-  {
    "line": 1200,
    "op": "bool && → ||",
    "before": "var kfmt = opts.kernel ? { version: opts.kernel.VERSION, hash: opts.kernel.HASH } : typeof DexKernel",
@@ -2338,40 +1865,6 @@
     "at": "2026-10-26",
     "from": 1099,
     "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "hrvBuildNodeExport"
-  },
-  {
-   "line": 1235,
-   "op": "bool && → ||",
-   "before": "spanDays: t0 != null && last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,",
-   "after": "spanDays: t0 != null || last ? Math.round((last._tMs - t0) / 864e5) + 1 : null,",
-   "class": "no-distinguishing-input",
-   "why": "In hrvBuildNodeExport. Original and mutant produced byte-identical output on every input.",
-   "probe": "hrvBuildNodeExport · assembly/ordering: 36 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1134,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "hrvBuildNodeExport"
-  },
-  {
-   "line": 1247,
-   "op": "bool && → ||",
-   "before": "spanSec: t0 != null && last && last._tMs != null ? Math.round((last._tMs - t0) / 1000) : null,",
-   "after": "spanSec: t0 != null || last && last._tMs != null ? Math.round((last._tMs - t0) / 1000) : null,",
-   "class": "no-distinguishing-input",
-   "why": "In hrvBuildNodeExport. Original and mutant produced byte-identical output on every input.",
-   "probe": "hrvBuildNodeExport · assembly/ordering: 36 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1146,
-    "commit": "d8f1fc31b1f8",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
    },
@@ -2463,23 +1956,6 @@
    }
   },
   {
-   "line": 1280,
-   "op": "cmp > → >=",
-   "before": "var sd2 = sd1 != null && r._sdnn > 0 ? Math.sqrt(Math.max(0, 2 * r._sdnn * r._sdnn - sd1 * sd1)) : n",
-   "after": "var sd2 = sd1 != null && r._sdnn >= 0 ? Math.sqrt(Math.max(0, 2 * r._sdnn * r._sdnn - sd1 * sd1)) : ",
-   "class": "no-distinguishing-input",
-   "why": "In hrvBuildNodeExport. Original and mutant produced byte-identical output on every input.",
-   "probe": "hrvBuildNodeExport · assembly/ordering: 36 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1179,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "hrvBuildNodeExport"
-  },
-  {
    "line": 1168,
    "op": "num → 0",
    "before": "conf: +Math.max(0.4, Math.min(0.9, (r._stress - 50) / 50)).toFixed(2),",
@@ -2496,23 +1972,6 @@
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
    },
    "fn": "hrvEventsFromRows"
-  },
-  {
-   "line": 155,
-   "op": "cmp < → <=",
-   "before": "if (_sc.length < 5) continue;",
-   "after": "if (_sc.length <= 5) continue;",
-   "class": "no-distinguishing-input",
-   "why": "In _hrvParseSummaryRows. Original and mutant produced byte-identical output on every input.",
-   "probe": "_hrvParseSummaryRows · string/parsing: 31 inputs, 20 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 140,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "_hrvParseSummaryRows"
   },
   {
    "line": 156,
@@ -2615,23 +2074,6 @@
     "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
    },
    "fn": "_hrvParseSummaryRows"
-  },
-  {
-   "line": 1113,
-   "op": "cmp > → >=",
-   "before": "if (r._hf > 0 && r._lf > 0) {",
-   "after": "if (r._hf > 0 && r._lf >= 0) {",
-   "class": "no-distinguishing-input",
-   "why": "In computeCAMQ. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeCAMQ · scoring/clamping: 26 inputs, 12 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file hrvdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1012,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged hrvdex-dsp (30 group(s))"
-   },
-   "fn": "computeCAMQ"
   },
   {
    "line": 703,
@@ -2808,40 +2250,6 @@
    "fn": "respiratoryEffort"
   },
   {
-   "line": 1233,
-   "op": "cmp < → <=",
-   "before": "while (kp < sig.length && tSec[kp] < w0) kp++;",
-   "after": "while (kp <= sig.length && tSec[kp] < w0) kp++;",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryEffort. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryEffort · the effort series (holds respResample): 221 inputs, 52 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1032,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryEffort"
-  },
-  {
-   "line": 1236,
-   "op": "cmp < → <=",
-   "before": "for (var k = kp; k < sig.length && tSec[k] < w1; k++) {",
-   "after": "for (var k = kp; k <= sig.length && tSec[k] < w1; k++) {",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryEffort. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryEffort · the effort series (holds respResample): 221 inputs, 52 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1035,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryEffort"
-  },
-  {
    "line": 1240,
    "op": "cmp < → <=",
    "before": "if (cnt < 3) {",
@@ -2869,23 +2277,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 1044,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryEffort"
-  },
-  {
-   "line": 1260,
-   "op": "bool && → ||",
-   "before": "if (spec.hasData && spec.medianBrpm != null) {",
-   "after": "if (spec.hasData || spec.medianBrpm != null) {",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryEffort. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryEffort · the effort series (holds respResample): 221 inputs, 52 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1059,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
@@ -2945,66 +2336,6 @@
    "probe": "actigraphy · per-epoch activity: 93 inputs, 42 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js"
   },
   {
-   "line": 580,
-   "op": "cmp > → >=",
-   "before": "if (dyn > MOVE_G) counts[idx] += dyn;",
-   "after": "if (dyn >= MOVE_G) counts[idx] += dyn;",
-   "class": "no-distinguishing-input",
-   "why": "In actigraphy. Original and mutant produced byte-identical output on every input.",
-   "probe": "actigraphy · per-epoch activity: 93 inputs, 42 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 445,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "actigraphy"
-  },
-  {
-   "line": 627,
-   "op": "cmp > → >=",
-   "before": "var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch",
-   "after": "var moving = counts[e] >= 1.0; // counts are Σ dynamic-g in the 30 s epoch",
-   "class": "no-distinguishing-input",
-   "why": "In actigraphy. Original and mutant produced byte-identical output on every input.",
-   "probe": "actigraphy · per-epoch activity: 93 inputs, 42 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 458,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "actigraphy"
-  },
-  {
-   "line": 458,
-   "op": "num → 0",
-   "before": "var moving = counts[e] > 1.0; // counts are Σ dynamic-g in the 30 s epoch",
-   "after": "var moving = counts[e] > 0; // counts are Σ dynamic-g in the 30 s epoch",
-   "class": "no-distinguishing-input",
-   "why": "In actigraphy. Original and mutant produced byte-identical output on every input.",
-   "probe": "actigraphy · per-epoch activity: 93 inputs, 42 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js"
-  },
-  {
-   "line": 1287,
-   "op": "cmp < → <=",
-   "before": "if (!accRows || accRows.length < 10) return { conf: 0, flags: ['no-data'] };",
-   "after": "if (!accRows || accRows.length <= 10) return { conf: 0, flags: ['no-data'] };",
-   "class": "no-distinguishing-input",
-   "why": "In motionSQI. Original and mutant produced byte-identical output on every input.",
-   "probe": "motionSQI · signal quality: 59 inputs, 15 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1086,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "motionSQI"
-  },
-  {
    "line": 1301,
    "op": "cmp > → >=",
    "before": "if (m > 7.5) clip++; // >7.5 g → clip / impact-range (ACC full-scale abuse)",
@@ -3032,40 +2363,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 1099,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "motionSQI"
-  },
-  {
-   "line": 1303,
-   "op": "cmp < → <=",
-   "before": "if (m < 0.05) staticN++; // near-zero → sensor off / detached",
-   "after": "if (m <= 0.05) staticN++; // near-zero → sensor off / detached",
-   "class": "no-distinguishing-input",
-   "why": "In motionSQI. Original and mutant produced byte-identical output on every input.",
-   "probe": "motionSQI · signal quality: 59 inputs, 15 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1100,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "motionSQI"
-  },
-  {
-   "line": 1303,
-   "op": "num → 0",
-   "before": "if (m < 0.05) staticN++; // near-zero → sensor off / detached",
-   "after": "if (m < 0) staticN++; // near-zero → sensor off / detached",
-   "class": "no-distinguishing-input",
-   "why": "In motionSQI. Original and mutant produced byte-identical output on every input.",
-   "probe": "motionSQI · signal quality: 59 inputs, 15 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1100,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
@@ -3124,40 +2421,6 @@
    "fn": "motionSQI"
   },
   {
-   "line": 1311,
-   "op": "cmp > → >=",
-   "before": "if (offFrac > 0.2) flags.push('sensor-off');",
-   "after": "if (offFrac >= 0.2) flags.push('sensor-off');",
-   "class": "no-distinguishing-input",
-   "why": "In motionSQI. Original and mutant produced byte-identical output on every input.",
-   "probe": "motionSQI · signal quality: 59 inputs, 15 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1108,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "motionSQI"
-  },
-  {
-   "line": 1311,
-   "op": "num → 0",
-   "before": "if (offFrac > 0.2) flags.push('sensor-off');",
-   "after": "if (offFrac > 0) flags.push('sensor-off');",
-   "class": "no-distinguishing-input",
-   "why": "In motionSQI. Original and mutant produced byte-identical output on every input.",
-   "probe": "motionSQI · signal quality: 59 inputs, 15 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1108,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "motionSQI"
-  },
-  {
    "line": 1082,
    "op": "bool && → ||",
    "before": "if (typeof opts.confMin === 'number' && isFinite(opts.confMin)) confMin = opts.confMin;",
@@ -3168,57 +2431,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 882,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryRate"
-  },
-  {
-   "line": 1083,
-   "op": "cmp < → <=",
-   "before": "if (!chestRows || chestRows.length < 400) return { hasData: false };",
-   "after": "if (!chestRows || chestRows.length <= 400) return { hasData: false };",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryRate. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryRate · the rate estimate (holds respWindowSpectrum): 237 inputs, 22 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 883,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryRate"
-  },
-  {
-   "line": 1083,
-   "op": "num → 0",
-   "before": "if (!chestRows || chestRows.length < 400) return { hasData: false };",
-   "after": "if (!chestRows || chestRows.length < 0) return { hasData: false };",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryRate. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryRate · the rate estimate (holds respWindowSpectrum): 237 inputs, 22 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 883,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryRate"
-  },
-  {
-   "line": 1092,
-   "op": "cmp < → <=",
-   "before": "if (N < nWin) return { hasData: false };",
-   "after": "if (N <= nWin) return { hasData: false };",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryRate. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryRate · the rate estimate (holds respWindowSpectrum): 237 inputs, 22 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 892,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
@@ -3304,23 +2516,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 934,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "respiratoryRate"
-  },
-  {
-   "line": 1149,
-   "op": "cmp > → >=",
-   "before": "coverage: series.length - nUncovered > 0 ? kept.length / (series.length - nUncovered) : 0,",
-   "after": "coverage: series.length - nUncovered >= 0 ? kept.length / (series.length - nUncovered) : 0,",
-   "class": "no-distinguishing-input",
-   "why": "In respiratoryRate. Original and mutant produced byte-identical output on every input.",
-   "probe": "respiratoryRate · the rate estimate (holds respWindowSpectrum): 237 inputs, 22 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 949,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
@@ -4092,40 +3287,6 @@
    "fn": "sampleHz"
   },
   {
-   "line": 452,
-   "op": "cmp > → >=",
-   "before": "if (isFinite(dm) && dm > 0) return 1 / dm;",
-   "after": "if (isFinite(dm) && dm >= 0) return 1 / dm;",
-   "class": "no-distinguishing-input",
-   "why": "In sampleHz. Original and mutant produced byte-identical output on every input.",
-   "probe": "sampleHz · via the respiratoryEffort probe (registered, not re-run): 221 inputs, 52 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 319,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "sampleHz"
-  },
-  {
-   "line": 452,
-   "op": "bool && → ||",
-   "before": "if (isFinite(dm) && dm > 0) return 1 / dm;",
-   "after": "if (isFinite(dm) || dm > 0) return 1 / dm;",
-   "class": "no-distinguishing-input",
-   "why": "In sampleHz. Original and mutant produced byte-identical output on every input.",
-   "probe": "sampleHz · via the respiratoryEffort probe (registered, not re-run): 221 inputs, 52 distinct baseline answers; 2/2 same-function controls separated. tools/probe-equivalence.mjs --file motiondex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 319,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged motiondex-dsp (26 group(s))"
-   },
-   "fn": "sampleHz"
-  },
-  {
    "line": 457,
    "op": "cmp <= → <",
    "before": "if (a == null || b == null || b <= a) return NaN;",
@@ -4196,40 +3357,6 @@
  ],
  "cpapdex-dsp.js": [
   {
-   "line": 656,
-   "op": "num → 0",
-   "before": "nad = 100,",
-   "after": "nad = 0,",
-   "class": "no-distinguishing-input",
-   "why": "In detectDesats. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectDesats · the desaturation detector: 59 inputs, 24 distinct baseline answers; 5/5 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 635,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "detectDesats"
-  },
-  {
-   "line": 658,
-   "op": "num → 0",
-   "before": "base = 95;",
-   "after": "base = 0;",
-   "class": "no-distinguishing-input",
-   "why": "In detectDesats. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectDesats · the desaturation detector: 59 inputs, 24 distinct baseline answers; 5/5 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 637,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "detectDesats"
-  },
-  {
    "line": 642,
    "op": "cmp < → <=",
    "before": "for (var i = 0; i < n; i++) {",
@@ -4237,57 +3364,6 @@
    "class": "no-distinguishing-input",
    "why": "In detectDesats. Original and mutant produced byte-identical output on every input.",
    "probe": "detectDesats · the desaturation detector: 59 inputs, 24 distinct baseline answers; 5/5 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js"
-  },
-  {
-   "line": 707,
-   "op": "cmp < → <=",
-   "before": "for (var j = lo; j < i; j++) {",
-   "after": "for (var j = lo; j <= i; j++) {",
-   "class": "no-distinguishing-input",
-   "why": "In detectDesats. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectDesats · the desaturation detector: 59 inputs, 24 distinct baseline answers; 5/5 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 649,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "detectDesats"
-  },
-  {
-   "line": 709,
-   "op": "cmp > → >=",
-   "before": "if (_spo2Valid(v) && v > bmax) bmax = v;",
-   "after": "if (_spo2Valid(v) && v >= bmax) bmax = v;",
-   "class": "no-distinguishing-input",
-   "why": "In detectDesats. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectDesats · the desaturation detector: 59 inputs, 24 distinct baseline answers; 5/5 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 651,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "detectDesats"
-  },
-  {
-   "line": 841,
-   "op": "cmp < → <=",
-   "before": "for (var a = 0; a < n; a++) ps[a + 1] = ps[a] + flow[a];",
-   "after": "for (var a = 0; a <= n; a++) ps[a + 1] = ps[a] + flow[a];",
-   "class": "no-distinguishing-input",
-   "why": "In detectBreaths. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectBreaths · flow → breath count: 40 inputs, 12 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 771,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "detectBreaths"
   },
   {
    "line": 774,
@@ -4343,23 +3419,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 682,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "oximetryLane"
-  },
-  {
-   "line": 764,
-   "op": "cmp > → >=",
-   "before": "var hours = n > 0 ? (valid * (spanSec / n)) / 3600 : 0;",
-   "after": "var hours = n >= 0 ? (valid * (spanSec / n)) / 3600 : 0;",
-   "class": "no-distinguishing-input",
-   "why": "In oximetryLane. Original and mutant produced byte-identical output on every input.",
-   "probe": "oximetryLane · coverage + the lane verdict: 75 inputs, 20 distinct baseline answers; 10/10 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 698,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
@@ -4495,57 +3554,6 @@
    "fn": "oximetryLane"
   },
   {
-   "line": 328,
-   "op": "cmp < → <=",
-   "before": "for (var i = 0; i < d.pressure.length; i++)",
-   "after": "for (var i = 0; i <= d.pressure.length; i++)",
-   "class": "no-distinguishing-input",
-   "why": "In computeMetrics. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeMetrics + leakSqi · the metric block: 43 inputs, 33 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 312,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "computeMetrics"
-  },
-  {
-   "line": 345,
-   "op": "num → 0",
-   "before": "medianLeak: _p(d.leakMaskOn, 50),",
-   "after": "medianLeak: _p(d.leakMaskOn, 0),",
-   "class": "no-distinguishing-input",
-   "why": "In computeMetrics. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeMetrics + leakSqi · the metric block: 43 inputs, 33 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 329,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "computeMetrics"
-  },
-  {
-   "line": 346,
-   "op": "num → 0",
-   "before": "p95Leak: _p(d.leakMaskOn, 95),",
-   "after": "p95Leak: _p(d.leakMaskOn, 0),",
-   "class": "no-distinguishing-input",
-   "why": "In computeMetrics. Original and mutant produced byte-identical output on every input.",
-   "probe": "computeMetrics + leakSqi · the metric block: 43 inputs, 33 distinct baseline answers; 4/4 same-function controls separated. tools/probe-equivalence.mjs --file cpapdex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 330,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged cpapdex-dsp (21 group(s))"
-   },
-   "fn": "computeMetrics"
-  },
-  {
    "line": 333,
    "op": "cmp > → >=",
    "before": "return v > 24;",
@@ -4568,57 +3576,6 @@
     "at": "2026-10-26",
     "from": 555,
     "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "lombScargle"
-  },
-  {
-   "line": 567,
-   "op": "cmp < → <=",
-   "before": "else if (f < 0.15) lf += e;",
-   "after": "else if (f <= 0.15) lf += e;",
-   "class": "no-distinguishing-input",
-   "why": "In lombScargle. Original and mutant produced byte-identical output on every input.",
-   "probe": "lombScargle · the spectrum: 95 inputs, 19 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 556,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "lombScargle"
-  },
-  {
-   "line": 595,
-   "op": "cmp < → <=",
-   "before": "peakBand: gPeakF < 0.04 ? 'VLF' : gPeakF < 0.15 ? 'LF' : 'HF',",
-   "after": "peakBand: gPeakF <= 0.04 ? 'VLF' : gPeakF < 0.15 ? 'LF' : 'HF',",
-   "class": "no-distinguishing-input",
-   "why": "In lombScargle. Original and mutant produced byte-identical output on every input.",
-   "probe": "lombScargle · the spectrum: 95 inputs, 19 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 584,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "lombScargle"
-  },
-  {
-   "line": 595,
-   "op": "cmp < → <=",
-   "before": "peakBand: gPeakF < 0.04 ? 'VLF' : gPeakF < 0.15 ? 'LF' : 'HF',",
-   "after": "peakBand: gPeakF < 0.04 ? 'VLF' : gPeakF <= 0.15 ? 'LF' : 'HF',",
-   "class": "no-distinguishing-input",
-   "why": "In lombScargle. Original and mutant produced byte-identical output on every input.",
-   "probe": "lombScargle · the spectrum: 95 inputs, 19 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 584,
-    "commit": "d8f1fc31b1f8",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
    },
@@ -4812,57 +3769,6 @@
    "fn": "classifyRecording"
   },
   {
-   "line": 990,
-   "op": "cmp <= → <",
-   "before": "} else if (durMin <= 8 && (hour == null || hour < 11)) {",
-   "after": "} else if (durMin < 8 && (hour == null || hour < 11)) {",
-   "class": "no-distinguishing-input",
-   "why": "In classifyRecording. Original and mutant produced byte-identical output on every input.",
-   "probe": "classifyRecording · the recording verdict: 118 inputs, 44 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 978,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "classifyRecording"
-  },
-  {
-   "line": 990,
-   "op": "cmp < → <=",
-   "before": "} else if (durMin <= 8 && (hour == null || hour < 11)) {",
-   "after": "} else if (durMin <= 8 && (hour == null || hour <= 11)) {",
-   "class": "no-distinguishing-input",
-   "why": "In classifyRecording. Original and mutant produced byte-identical output on every input.",
-   "probe": "classifyRecording · the recording verdict: 118 inputs, 44 distinct baseline answers; 7/7 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 978,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "classifyRecording"
-  },
-  {
-   "line": 1109,
-   "op": "eq === → !==",
-   "before": "if (tsMs && tsMs.length === vals.length && isFinite(tsMs[0])) return tsMs.slice();",
-   "after": "if (tsMs && tsMs.length !== vals.length && isFinite(tsMs[0])) return tsMs.slice();",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1097,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
    "line": 829,
    "op": "cmp < → <=",
    "before": "for (let i = 0; i < vals.length; i++) {",
@@ -4878,57 +3784,6 @@
     "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))",
     "rule": "settle rule 4 (line-keyed: the qualifier would not be unique)"
    }
-  },
-  {
-   "line": 1128,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < B.length; i++) {",
-   "after": "for (let i = 0; i <= B.length; i++) {",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1116,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
-   "line": 1129,
-   "op": "cmp <= → <",
-   "before": "while (j + 1 < A.length && Math.abs(ta[j + 1] - tb[i]) <= Math.abs(ta[j] - tb[i])) j++;",
-   "after": "while (j + 1 < A.length && Math.abs(ta[j + 1] - tb[i]) < Math.abs(ta[j] - tb[i])) j++;",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1117,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
-   "line": 1129,
-   "op": "cmp < → <=",
-   "before": "while (j + 1 < A.length && Math.abs(ta[j + 1] - tb[i]) <= Math.abs(ta[j] - tb[i])) j++;",
-   "after": "while (j + 1 <= A.length && Math.abs(ta[j + 1] - tb[i]) <= Math.abs(ta[j] - tb[i])) j++;",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1117,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
   },
   {
    "line": 1131,
@@ -4965,23 +3820,6 @@
    "fn": "compareIntervalSeries"
   },
   {
-   "line": 1152,
-   "op": "num → 0",
-   "before": "return { matched: nM, matchRatePct: +((nM / mAll) * 100).toFixed(0), statsA, statsB, haveAbs, weak: ",
-   "after": "return { matched: nM, matchRatePct: +((nM / mAll) * 0).toFixed(0), statsA, statsB, haveAbs, weak: tr",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1140,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
    "line": 1159,
    "op": "cmp <= → <",
    "before": "const within25 = (diffs.filter((d) => Math.abs(d) <= 25).length / nM) * 100;",
@@ -4992,23 +3830,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 1147,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
-   "line": 1172,
-   "op": "cmp > → >=",
-   "before": "const pttv = rmB > rmA ? +Math.sqrt(Math.max(0, rmB * rmB - rmA * rmA)).toFixed(1) : 0;",
-   "after": "const pttv = rmB >= rmA ? +Math.sqrt(Math.max(0, rmB * rmB - rmA * rmA)).toFixed(1) : 0;",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1160,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
@@ -5043,40 +3864,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 1164,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
-   "line": 1177,
-   "op": "eq === → !==",
-   "before": "const refIsPulse = kB === 'ppi' || (kB === 'auto' && kA === 'rr');",
-   "after": "const refIsPulse = kB === 'ppi' || (kB !== 'auto' && kA === 'rr');",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1165,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "compareIntervalSeries"
-  },
-  {
-   "line": 1177,
-   "op": "bool || → &&",
-   "before": "const refIsPulse = kB === 'ppi' || (kB === 'auto' && kA === 'rr');",
-   "after": "const refIsPulse = kB === 'ppi' && (kB === 'auto' && kA === 'rr');",
-   "class": "no-distinguishing-input",
-   "why": "In compareIntervalSeries. Original and mutant produced byte-identical output on every input.",
-   "probe": "compareIntervalSeries · two-signal agreement (54 survivors): 24 inputs, 13 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1165,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
@@ -5152,75 +3939,6 @@
    "fn": "compareIntervalSeries"
   },
   {
-   "line": 385,
-   "op": "cmp > → >=",
-   "before": "const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));",
-   "after": "const s = d.map((v) => (v >= 0 ? 1 : v < 0 ? -1 : 0));",
-   "class": "no-distinguishing-input",
-   "why": "In fragmentation. Original and mutant produced byte-identical output on every input.",
-   "probe": "fragmentation + periodicBreathingIndex · NN-series indices: 56 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 372,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "fragmentation"
-  },
-  {
-   "line": 372,
-   "op": "cmp < → <=",
-   "before": "const s = d.map((v) => (v > 0 ? 1 : v < 0 ? -1 : 0));",
-   "after": "const s = d.map((v) => (v > 0 ? 1 : v <= 0 ? -1 : 0));",
-   "class": "no-distinguishing-input",
-   "why": "In fragmentation. Original and mutant produced byte-identical output on every input.",
-   "probe": "fragmentation + periodicBreathingIndex · NN-series indices: 56 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js"
-  },
-  {
-   "line": 386,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < s.length; i++) {",
-   "after": "for (let i = 0; i <= s.length; i++) {",
-   "class": "no-distinguishing-input",
-   "why": "In fragmentation. Original and mutant produced byte-identical output on every input.",
-   "probe": "fragmentation + periodicBreathingIndex · NN-series indices: 56 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 373,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "fragmentation"
-  },
-  {
-   "line": 374,
-   "op": "cmp > → >=",
-   "before": "if (s[i] === 0) s[i] = i > 0 ? s[i - 1] : 1;",
-   "after": "if (s[i] === 0) s[i] = i >= 0 ? s[i - 1] : 1;",
-   "class": "no-distinguishing-input",
-   "why": "In fragmentation. Original and mutant produced byte-identical output on every input.",
-   "probe": "fragmentation + periodicBreathingIndex · NN-series indices: 56 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js"
-  },
-  {
-   "line": 414,
-   "op": "cmp < → <=",
-   "before": "for (let i = 0; i < runs.length; i++) {",
-   "after": "for (let i = 0; i <= runs.length; i++) {",
-   "class": "no-distinguishing-input",
-   "why": "In fragmentation. Original and mutant produced byte-identical output on every input.",
-   "probe": "fragmentation + periodicBreathingIndex · NN-series indices: 56 inputs, 26 distinct baseline answers; 11/11 same-function controls separated. tools/probe-equivalence.mjs --file pulsedex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 401,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged pulsedex-dsp (27 group(s))"
-   },
-   "fn": "fragmentation"
-  },
-  {
    "line": 461,
    "op": "cmp > → >=",
    "before": "if (f[k] > maxC) maxC = f[k];",
@@ -5261,24 +3979,6 @@
   }
  ],
  "glucodex-dsp.js": [
-  {
-   "line": 1340,
-   "op": "cmp < → <=",
-   "before": "if (n < 20) return empty;",
-   "after": "if (n <= 20) return empty;",
-   "class": "no-distinguishing-input",
-   "why": "In detectClampSaturation. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectClampSaturation · the rail detector (35 survivors): 28 inputs, 16 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js"
-  },
-  {
-   "line": 1340,
-   "op": "num → 0",
-   "before": "if (n < 20) return empty;",
-   "after": "if (n < 0) return empty;",
-   "class": "no-distinguishing-input",
-   "why": "In detectClampSaturation. Original and mutant produced byte-identical output on every input.",
-   "probe": "detectClampSaturation · the rail detector (35 survivors): 28 inputs, 16 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js"
-  },
   {
    "line": 1418,
    "op": "cmp < → <=",
@@ -5535,23 +4235,6 @@
    "fn": "parseNutrition"
   },
   {
-   "line": 1814,
-   "op": "bool && → ||",
-   "before": "nutStamps.push(hasTime && c[ci.time] ? c[ci.date] + ' ' + c[ci.time] : c[ci.date]);",
-   "after": "nutStamps.push(hasTime || c[ci.time] ? c[ci.date] + ' ' + c[ci.time] : c[ci.date]);",
-   "class": "no-distinguishing-input",
-   "why": "In parseNutrition. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseNutrition · header + delimiter (46 survivors): 20 inputs, 10 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1731,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
-   },
-   "fn": "parseNutrition"
-  },
-  {
    "line": 1826,
    "op": "cmp >= → >",
    "before": "const grp = (ci.group >= 0 ? cells[ci.group] || '' : '').toLowerCase();",
@@ -5601,15 +4284,6 @@
     "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
    },
    "fn": "parseNutrition"
-  },
-  {
-   "line": 1763,
-   "op": "cmp >= → >",
-   "before": "if (hasTime && carbVal != null && carbVal >= 8) {",
-   "after": "if (hasTime && carbVal != null && carbVal > 8) {",
-   "class": "no-distinguishing-input",
-   "why": "In parseNutrition. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseNutrition · header + delimiter (46 survivors): 20 inputs, 10 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js"
   },
   {
    "line": 1850,
@@ -5663,23 +4337,6 @@
    "fn": "parseNutrition"
   },
   {
-   "line": 340,
-   "op": "cmp < → <=",
-   "before": "return tsCol < cells.length ? (cells[tsCol] || '').trim() : '';",
-   "after": "return tsCol <= cells.length ? (cells[tsCol] || '').trim() : '';",
-   "class": "no-distinguishing-input",
-   "why": "In parseCSV. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseCSV · CGM ingest (reaches locateColumns): 28 inputs, 17 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 308,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
-   },
-   "fn": "parseCSV"
-  },
-  {
    "line": 349,
    "op": "cmp >= → >",
    "before": "if (gCol >= cells.length) continue;",
@@ -5690,23 +4347,6 @@
    "reanchored": {
     "at": "2026-10-26",
     "from": 317,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
-   },
-   "fn": "parseCSV"
-  },
-  {
-   "line": 374,
-   "op": "cmp < → <=",
-   "before": "if (med < 30) {",
-   "after": "if (med <= 30) {",
-   "class": "no-distinguishing-input",
-   "why": "In parseCSV. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseCSV · CGM ingest (reaches locateColumns): 28 inputs, 17 distinct baseline answers; 8/8 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 342,
     "commit": "81d094bca4b3",
     "outcome": "survived",
     "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
@@ -5741,26 +4381,6 @@
     "probe": "mutate.mjs --only over the groups tagged ecgdex-dsp (94 group(s))"
    },
    "fn": "triangularIndex"
-  },
-  {
-   "line": 7259,
-   "op": "cmp < → <=",
-   "before": "for (var i = 0; i < accBlank.length; i++) {",
-   "after": "for (var i = 0; i <= accBlank.length; i++) {",
-   "class": "equivalent",
-   "why": "EQUIVALENT — the extra pass reads `accBlank[accBlank.length]`, which is `undefined` for every array, so `sp` is undefined, the ternary extraction gives `undefined` for both ends of the span, and the `typeof a === number` test rejects the row before the sum. The body can add no term on that pass and it mutates nothing else.",
-   "brief": "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md — adjudicated by reading the source, not by a probe battery (`tools/probe-equivalence.mjs` carries no `ecgdex-dsp.js` family), 2026-11-15",
-   "fn": "ecgSignalQuality"
-  },
-  {
-   "line": 7271,
-   "op": "cmp > → >=",
-   "before": "if (typeof a === 'number' && typeof b === 'number' && isFinite(a) && isFinite(b) && b > a) accBlankM",
-   "after": "if (typeof a === 'number' && typeof b === 'number' && isFinite(a) && isFinite(b) && b >= a) accBlank",
-   "class": "equivalent",
-   "why": "EQUIVALENT — widening `b > a` to `b >= a` admits only the zero-width span `b === a`, and the term it then adds is `b - a`, which is 0. The two guards ahead of it make both ends finite numbers, so the sum is unchanged exactly. The run count published beside the sum is the ROW count and not the summed count, so it does not move either.",
-   "brief": "SIGNAL-QUALITY-TABLE-2026-11-14-BRIEF.md — adjudicated by reading the source, not by a probe battery (`tools/probe-equivalence.mjs` carries no `ecgdex-dsp.js` family), 2026-11-15",
-   "fn": "ecgSignalQuality"
   }
  ],
  "oxydex-dsp.js": [
