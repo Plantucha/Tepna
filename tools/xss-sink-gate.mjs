@@ -284,6 +284,18 @@ export const ALLOW = [
   },
 
   {
+    file: 'ecgdex-night-render.js',
+    match: 'sum.innerHTML = summary(r)',
+    reason:
+      'the Measurement Summary of the Whole Night page. summary prints literal row names, sentences and tags, evBadge markup of literal labels, and numbers that pass Number.isFinite or a comparison with 0. Each reason of the analysis passes esc. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-hrv-render.js',
+    match: "$('hvSpecBody').innerHTML = spectrum(r)",
+    reason:
+      'the frequency spectrum of the HR Variability page. spectrum prints literal text, evBadge markup of a literal label, and coordinates, axis values and frequencies that it calculates from finite numbers. The absent reason passes why, which escapes it. No file name reaches it.'
+  },
+  {
     file: 'ecgdex-hrv-render.js',
     match: 'more.innerHTML = html',
     reason:
