@@ -1,0 +1,270 @@
+/*
+ * PpgDex Workstation skin
+ * The rules for the pages of PpgDex.src.html. They change the look only. The shared look is in `dex-ui.css`,
+ * and this file is linked after it, so a rule for one card wins here.
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── Colors of the pulse wave ── */
+:root {
+  --scope-grid: rgba(110, 170, 200, .13);
+  --scope-moved: rgba(224, 163, 62, .20);
+  --scope-mini: rgba(61, 224, 208, .55);
+  --scope-view: rgba(88, 166, 255, .22);
+}
+body.light {
+  --scope-grid: rgba(31, 95, 140, .14);
+  --scope-moved: rgba(170, 104, 8, .16);
+  --scope-mini: rgba(11, 112, 103, .60);
+  --scope-view: rgba(31, 95, 191, .16);
+}
+
+/* ── The pages of the menu ── */
+@media screen {
+  body[data-dx="night"] [data-view]:not([data-view~="night"]):not(#_),
+  body[data-dx="hrv"] [data-view]:not([data-view~="hrv"]):not(#_),
+  body[data-dx="pulse"] [data-view]:not([data-view~="pulse"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+
+/* ── The order on the three pages of one recording ── */
+.pp-stack { display: flex; flex-direction: column; }
+.pp-stack > * { min-width: 0; }
+body[data-dx="pulse"] .pp-top { order: -3; }
+body[data-dx="pulse"] .pp-charts { order: -2; }
+body[data-dx="pulse"] #puNight { order: -1; }
+.pp-top { margin-bottom: 20px; }
+
+/* A block with no content takes no room. */
+:is(#ppId, #ovTiles, #hvTiles, #puTiles, #quTiles, #cnTiles, #cnCharts, #hvMore, #nightTl, #hvNight, #puNight, #quNight, #sumNight, #sumHrv, #sumPulse, #sumQuality, #sumNights):empty { display: none; }
+
+/* The charts of a page share one grid, so two cards stand side by side and touch no other row. */
+.pp-charts { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.pp-charts > .show, .pp-charts > [style*="block"] { display: contents !important; }
+.pp-charts .section-title { grid-column: 1 / -1; margin: 0; }
+.pp-charts .ch-grid { display: contents; }
+.pp-charts .card { margin: 0; min-width: 0; grid-column: 1 / -1; }
+@media (min-width: 1081px) {
+  body[data-dx="night"] #tachoCard, body[data-dx="hrv"] #tachoCard { grid-column: span 8; }
+  body[data-dx="night"] #shapeCard, body[data-dx="hrv"] #poincareCard { grid-column: span 4; }
+  body[data-dx="pulse"] #shapeCard { grid-column: span 4; }
+  body[data-dx="pulse"] #morphCard { grid-column: span 8; }
+}
+.pp-two, .pp-three { display: grid; gap: 16px; margin-bottom: 20px; }
+.pp-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pp-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pp-two > .card, .pp-three > .card { margin: 0; min-width: 0; }
+
+/* ── The strip that names the recording ── */
+.pp-id { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.pp-id > div { padding: 10px 14px; border-left: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+.pp-id > div:first-child { border-left: 0; }
+.pp-id small { display: block; margin-bottom: 3px; font-size: 11px; color: var(--text3); }
+.pp-id b { color: var(--text); font-weight: 600; }
+
+/* ── The rows under the number of a card ── */
+.pp-stack .ov-ts, #quTiles .ov-ts, #cnTiles .ov-ts { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; }
+.pp-r { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; color: var(--text2); }
+.pp-r > i { font-style: normal; color: var(--text3); }
+
+/* ── The time lanes ── */
+#nightTl, #hvNight, #puNight, #quNight { margin: 0 0 20px; padding: 14px; }
+:is(#hvNight, #puNight, #quNight) .card-h { margin-bottom: 26px; }
+.pp-tl-title { display: block; margin-bottom: 2px; color: var(--text); font-size: 14px; }
+.tl-plot.c-amber { --c: var(--amber); }
+.tl-plot.c-gray { --c: var(--text3); }
+/* The axis of the pulse rate does not start at 0, so its line has no filled area. */
+[data-lane="hr"] .tl-plot .a { display: none; }
+.pp-tick { display: inline-block; width: 2px; height: 11px; margin-right: 6px; background: var(--amber); vertical-align: -1px; }
+
+/* ── The pulse wave ── */
+#ppgCanvas, body.light #ppgCanvas { height: clamp(220px, 18vw, 300px); background: var(--well); border: 1px solid var(--border); border-radius: 9px; cursor: crosshair; }
+#ppgMini, body.light #ppgMini { background: var(--well); border: 1px solid var(--border); border-radius: 7px; }
+.scope-card { margin-bottom: 20px; }
+.scope-readout { color: var(--text2); font-size: 12px; }
+.scope-head .section-title { margin: 0; padding: 0; border: 0; }
+.scope-head .section-title::after { display: none; }
+.scope-tools .sb-btn[aria-pressed="true"] { color: var(--teal); border-color: var(--teal); background: var(--surface3); }
+
+/* ── Small tables: name, value, note ── */
+:is(.pp-kv, .pp-sumt, #_) { width: 100%; border-collapse: collapse; font-size: 13px; }
+:is(.pp-kv, #_) td { padding: 7px 8px 7px 0; border-top: 1px solid var(--border); color: var(--text2); vertical-align: baseline; font-size: 13px !important; font-weight: 400; }
+:is(.pp-kv, #_) tr:first-child td { border-top: 0; }
+:is(.pp-kv, #_) td:nth-child(2) { white-space: nowrap; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(.pp-kv, #_) small { color: var(--text3); font-weight: 400; }
+.pp-bands { display: flex; height: 28px; margin-bottom: 10px; overflow: hidden; border-radius: 6px; }
+.pp-bands > i { container-type: inline-size; overflow: hidden; color: var(--bg); background: var(--c); font-size: 12px; font-style: normal; font-weight: 600; line-height: 28px; white-space: nowrap; }
+.pp-bands b { display: block; padding: 0 8px; font-weight: 600; }
+/* A name that has no room in its band is not cut. The list under the bar has each share. */
+@container (max-width: 72px) { .pp-bands b { display: none; } }
+.pp-key { display: inline-block; width: 10px; height: 10px; margin-right: 7px; border-radius: 2px; background: var(--c); }
+.c-teal { --c: var(--teal); }
+.c-blue { --c: var(--blue); }
+.c-gray { --c: var(--text3); }
+
+/* The line under a small chart takes more than one row. */
+.pp-stack .poincare-stats { font-family: inherit; font-size: 12px; line-height: 1.7; color: var(--text2); white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.pp-stack .poincare-stats .ev { white-space: nowrap; }
+.pp-stack .poincare-stats b { color: var(--text); }
+#poincareBody svg { display: block; max-height: 260px; margin: 0 auto; }
+#trendBody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#morphMetrics .morph-row { grid-template-columns: minmax(230px, 1.1fr) 110px minmax(0, 1.6fr); }
+#morphMetrics .mr-l { white-space: nowrap; font-weight: 500; }
+#morphMetrics .mr-v { color: var(--text); }
+
+#motionCard .q-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+#validationCard td > .ev { margin-left: 8px; }
+#sqTableCard > * + * { margin-top: 12px; }
+
+/* ── All Numbers ── */
+.kpi-label .ev, .data-table th .ev, .q-note .ev, .data-table td .ev { margin-right: 6px; }
+.data-table td.fmt-m { display: table-cell; white-space: nowrap; }
+#pavCaution { font-weight: 400; }
+.gang-stream { max-height: 560px; }
+.gang-stream td { white-space: nowrap; }
+#heroTop { gap: 16px; margin-bottom: 20px; }
+
+/* ── The summary of a page ── */
+.pp-sum { margin-bottom: 20px; }
+:is(.pp-sumt, #_) th, :is(.pp-sumt, #_) td { padding: 9px 12px 9px 0; border-top: 1px solid var(--border); text-align: left; vertical-align: top; color: var(--text2); font-size: 13px !important; font-weight: 400; border-bottom: 0; }
+:is(.pp-sumt, #_) th { width: 22%; padding-left: 10px; color: var(--text); font-weight: 600; }
+:is(.pp-sumt, #_) td:last-child { width: 190px; }
+:is(.pp-sumt, #_) tr.lim th { box-shadow: inset 3px 0 0 var(--amber); }
+#sumNights td .ev { margin: 0 0 0 5px; }
+.pp-w { display: inline-block; padding: 2px 8px; border: 1px solid currentColor; border-radius: 5px; font-size: 12px; white-space: nowrap; }
+.pp-w.t { color: var(--teal); }
+.pp-w.b { color: var(--blue); }
+.pp-w.a { color: var(--amber); }
+
+/* A wide table scrolls inside its own box. */
+.tbl-wrap { max-width: 100%; overflow-x: auto; }
+
+/* No part of a page has a detail level yet, so the three buttons do not show. */
+html body .topbar .topbar-actions .dx-depth { display: none; }
+
+/* ── The line about the device ── */
+#deviceLine { border: 1px solid var(--border); border-radius: 9px; }
+#deviceLine .dev-line { color: var(--text); font-weight: 600; }
+#deviceLine .dev-raw { display: block; }
+#deviceLine .dev-raw::before { display: none; }
+
+/* ── The side panel: a mark stands before its text and covers none of it ── */
+#sidebarDataInfo .ev { position: static; display: inline-flex; margin: 0 5px 0 0; vertical-align: -1px; }
+
+/* ── The two wide cards of All Numbers take the look of the other cards ── */
+#heroTop .readiness-hero { min-height: 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: none; animation: none; }
+#heroTop .readiness-hero::before { display: none; }
+#heroTop .readiness-score { font-size: 34px; font-weight: 650; text-shadow: none; animation: none; }
+#heroTop .readiness-hero-label { color: var(--text); font-size: 13px; text-transform: none; letter-spacing: 0; }
+#heroTop .readiness-tier { font-size: 13px; }
+#heroTop .readiness-note { font-size: 12px; }
+#heroTop .readiness-subscore { background: transparent; border: 1px solid var(--border); border-radius: 7px; }
+#heroTop :is(.rs-label, .ps-label) { font-size: 12px; text-transform: none; letter-spacing: 0; }
+#heroTop :is(.rs-val, .ps-val) { font-size: 18px; font-family: inherit; }
+#heroTop .readiness-zone-chip { border-radius: 5px; font-size: 12px; font-weight: 550; }
+#heroTop .proj-card { padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 9px; box-shadow: none; }
+#heroTop .proj-icon { display: none; }
+#heroTop .proj-title { font-size: 13px; font-weight: 650; }
+#heroTop .proj-badge { border-radius: 5px; font-size: 12px; }
+#heroTop .proj-value { font-size: 34px; font-weight: 650; font-family: inherit; }
+#heroTop :is(.proj-waterfall, .proj-stat) { background: transparent; border: 1px solid var(--border); border-radius: 7px; }
+#heroTop .proj-subline { font-weight: 400; }
+
+/* The σ value has no limit with a grade, so it takes the color of the text. */
+#crossNightTable .cn-z { color: var(--text); }
+.tbl-in { display: inline-block; }
+
+@media (max-width: 1080px) {
+  .pp-id { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pp-id > div { border-left: 0; border-top: 1px solid var(--border); }
+  .pp-id > div:first-child { grid-column: 1 / -1; border-top: 0; }
+  .pp-three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .pp-two, .pp-three, #trendBody { grid-template-columns: minmax(0, 1fr); }
+  #morphMetrics .morph-row { grid-template-columns: minmax(0, 1fr) auto; }
+  #morphMetrics .mr-l { white-space: normal; }
+  #morphMetrics .mr-d { grid-column: 1 / -1; }
+  .pp-r { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #ppgCanvas, body.light #ppgCanvas { height: 220px; }
+  :is(.pp-kv, #_) { font-size: 12px; }
+  .pp-sumt, :is(.pp-sumt, #_) tbody, :is(.pp-sumt, #_) tr, :is(.pp-sumt, #_) th, :is(.pp-sumt, #_) td { display: block; width: auto; }
+  :is(.pp-sumt, #_) tr { padding: 9px 0; border-top: 1px solid var(--border); }
+  :is(.pp-sumt, #_) tr:first-child { border-top: 0; }
+  :is(.pp-sumt, #_) th, :is(.pp-sumt, #_) td { padding: 2px 0 2px 10px; border: 0; }
+  :is(.pp-sumt, #_) td:last-child { width: auto; }
+  :is(.pp-sumt, #_) tr.lim { box-shadow: inset 3px 0 0 var(--amber); }
+  :is(.pp-sumt, #_) tr.lim th { box-shadow: none; }
+  /* The table slides on a phone, so its charts keep the width at which their labels stay apart. */
+  #crossNightTable .cn-spark, #crossNightTable .cn-spark svg { width: 220px !important; min-width: 220px; }
+}
+/* The size of each chart on paper. These rules stand outside `@media print`: `dex-ui-render.js` sets the
+   class `dx-paper` first and measures each chart after it, so a chart has its paper size when it is measured. */
+body.dx-paper main #trendBody { grid-template-columns: minmax(0, 1fr); }
+body.dx-paper main #cnCharts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.dx-paper main #crossNightTable :is(.cn-spark, .cn-spark svg) { width: 157px !important; min-width: 157px; }
+body.dx-paper main #crossNightTable :is(td, th) { padding-left: 4px !important; padding-right: 4px !important; }
+body.dx-paper main .pp-charts { display: block; }
+body.dx-paper main .pp-charts .card { margin-bottom: 12px; }
+body.dx-paper main #ppgCanvas { height: 220px; }
+/* The pulse shape keeps the height that it has on the screen. */
+body.dx-paper main .card svg[viewBox="0 0 430 260"] { max-height: 270px; }
+@media print {
+  /* The dark scheme paints the margins of the paper black. */
+  :root { color-scheme: light; }
+  main .how > summary::after { display: none; }
+  /* A heading keeps its cards, and the pulse wave keeps its own heading, buttons and small chart. */
+  .pp-top { grid-auto-rows: auto; break-inside: avoid; }
+  .scope-card { break-inside: avoid; }
+  /* The report holds the cards of three pages in one flow, so each group says its page. */
+  .pp-top::before { grid-column: 1 / -1; color: var(--text); font-size: 14px; font-weight: 650; }
+  #hvTiles::before { content: "HR Variability"; }
+  #puTiles::before { content: "Pulse & Movement"; }
+  #sumNight .card-h::before { content: "Whole Night: "; }
+  #sumHrv .card-h::before { content: "HR Variability: "; }
+  #sumPulse .card-h::before { content: "Pulse & Movement: "; }
+  /* Paper has no buttons and no pointer. The axis and the text of each chart name the time that it shows. */
+  .scope-tools, #nightTl .tl-tools, .pp-hint, #tlChip span { display: none !important; }
+  .dx-print-title:has(+ #crossNightSection[style*="none"]) { display: none; }
+}
+@media (max-width: 720px) {
+  /* A wide table slides sideways under a name that stays. The part that shows at the edge tells it. */
+  .tbl-wrap :is(td, th):first-child { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+  .tbl-wrap :is(tr.tbl-grp td, td[colspan]) { position: static; white-space: normal; }
+  .tbl-wrap::before { content: "Slide the table to see each column."; position: sticky; left: 0; display: block; margin: 0 0 8px; color: var(--text3); font-size: 12px; }
+  .tbl-in { position: sticky; left: 10px; max-width: calc(100vw - 76px); white-space: normal; }
+  #metricsTable td.fmt-m { min-width: 128px; max-width: 150px; white-space: normal; }
+  #metricsTable td:nth-child(2) { white-space: nowrap; }
+  #metricsTable tr:not(.tbl-sec) td:nth-child(5) { min-width: 240px; }
+  #crossNightTable td:first-child, #validationCard td:first-child { min-width: 104px; max-width: 124px; white-space: normal; }
+}
+#motionCard .q-lbl .ev { margin-left: 8px; }
+#sqTableCard .ev { margin-right: 6px; }
+
+/* The charts carry one fixed ink per series. Each of these inks follows the theme here. */
+main svg [stroke="#3DE0D0"] { stroke: var(--teal); }
+main svg [fill="#3DE0D0"] { fill: var(--teal); }
+main svg [stop-color="#3DE0D0"] { stop-color: var(--teal); }
+main svg [stroke="#58A6FF"] { stroke: var(--blue); }
+main svg [fill="#58A6FF"] { fill: var(--blue); }
+main svg [stop-color="#58A6FF"] { stop-color: var(--blue); }
+main svg [stroke="#39D98A"] { stroke: var(--green); }
+main svg [fill="#39D98A"] { fill: var(--green); }
+main svg [stop-color="#39D98A"] { stop-color: var(--green); }
+main svg [stroke="#FF6B7A"] { stroke: var(--red); }
+main svg [fill="#FF6B7A"] { fill: var(--red); }
+main svg [stop-color="#FF6B7A"] { stop-color: var(--red); }
+main svg [stroke="#a78bfa"] { stroke: var(--purple); }
+main svg [fill="#a78bfa"] { fill: var(--purple); }
+main svg [stop-color="#a78bfa"] { stop-color: var(--purple); }
+main svg [stroke="#6F8096"] { stroke: var(--text3); }
+main svg [fill="#6F8096"] { fill: var(--text3); }
+main svg [stop-color="#6F8096"] { stop-color: var(--text3); }
+main svg [stop-color="#FFB84D"] { stop-color: var(--amber); }
+body.light main svg [stroke="rgba(255,255,255,.07)"] { stroke: var(--border); }
+body.light main svg [stroke="rgba(255,255,255,.14)"] { stroke: var(--border2); }

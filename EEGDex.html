@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1bb2144ae38d" data-compute-hash="2ed3708abdfa">
+<html lang="en" data-manifest-hash="9a2420a5d2c1" data-compute-hash="0f0b1407f870">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3+QQvDvyakUBTy0XpMIsHXi9ltxW13wA5tFzF+K1cSs=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-OUslNyt+xRgF9udguWT9iTr3HsQM4Ju2cHqKIRiQsC8=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-gQasNRk916DoeVQ79ZuVUBZHkC8e+yiHpAFtnsa7+bU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-mHNgw7Op2fvCAUfHrHU3uNIrSijOsPsBfQi5gKrqDP8=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-oIkMeLdMWjTbsdRxhotWJkJpXnE28lV0sv7Ssq6Mb+g=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3+QQvDvyakUBTy0XpMIsHXi9ltxW13wA5tFzF+K1cSs=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-gQasNRk916DoeVQ79ZuVUBZHkC8e+yiHpAFtnsa7+bU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-wsCDbUBC/qdpjcRXTUmRUELWR6q/E18F0btq1AovfEs=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.1.0</title>
@@ -3073,6 +3073,7 @@ a.tl-name:hover { color: var(--text); }
 .tl-cur b { position: absolute; bottom: 100%; left: 0; transform: translateX(calc(-100% * var(--f))); padding: 2px 7px; border-radius: 9px; background: var(--blue); color: var(--on-action); font-size: 11px; font-variant-numeric: tabular-nums; }
 .tl-rule .tl-plot { height: 24px; color: var(--text3); font-size: 11px; }
 .tl-rule .tl-plot span { position: absolute; top: 4px; transform: translateX(-50%); white-space: nowrap; }
+@media (max-width: 480px) { .tl-rule .tl-plot .tl-2nd { display: none; } }
 .tl-foot { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin-top: 8px; color: var(--text3); font-size: 11px; }
 .tl-mark { fill: none; stroke: var(--blue); stroke-width: 1.5; }
 /* The counts row above the time line, and the block that shows the selected time on another page. */
@@ -3182,11 +3183,13 @@ main .mini-h:first-child { margin-top: 0; }
 main .card > .q-note, main .card [id$="Body"] > .q-note { color: var(--text3); font-size: 11px; line-height: 1.55; margin-top: 10px; }
 main .card svg[viewBox^="0 0 6"] { display: block; padding: 6px 4px 4px; background: var(--well); border: 1px solid var(--border); border-radius: 9px; }
 /* A chart is drawn at a fixed width and scaled to its card. `dex-ui-render.js` writes that scale to `--k`, so the
-   text of each chart has one size on the screen. */
+   text of each chart has one size on the screen and on paper. */
 :root { --chart-fs: 11px; }
 @media (max-width: 720px) { :root { --chart-fs: 12px; } }
-/* The scale is measured on the screen. Paper has another width, so a print keeps the sizes of the chart itself. */
+/* The scale of the screen is wrong on paper, so the first rule stops there. The second one holds in a print that
+   `dex-ui-render.js` has measured at the width of the paper. */
 @media screen { main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; } }
+body.dx-paper main svg.dx-fit.dx-fit.dx-fit[viewBox] text { font-size: calc(var(--chart-fs) / var(--k, 1)) !important; }
 main .section-card { background: transparent; border: 0; border-top: 1px solid var(--border); border-radius: 0; box-shadow: none; padding: 14px 0 0; }
 main .section-card::before { display: none; }
 main .section-card-title { color: var(--text); font-size: 13px; font-weight: 650; }
@@ -3298,7 +3301,7 @@ main .how { font-size: 11.5px; }
 
 .side-foot { display: grid; gap: 10px; }
 .side-foot > * { margin: 0 !important; }
-.srb-score { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+.srb-score { white-space: nowrap; font-family: inherit !important; font-variant-numeric: tabular-nums; }
 .srb-label { text-transform: none; letter-spacing: 0; }
 
 .pair-grid, .ch-grid { align-items: stretch; }
@@ -3528,17 +3531,33 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
   .topbar .topbar-actions :is(.dx-btn, .theme-toggle, .mode-bar) { height: 44px; min-height: 44px; }
 }
 
+/* The width of an A4 page inside its margins. `dex-ui-render.js` sets the class for the time of the print. */
+/* A transition holds the old width at the moment of the measurement, also a transition of 0.01 ms. */
+body.dx-paper, body.dx-paper * { transition: none !important; }
+/* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
+body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
+body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
+
 @media print {
   .dx-print-title { display: block; margin: 18px 0 8px; font-size: 18px; break-after: avoid; }
   .dx-export, .dx-btn, .dx-depth, .dx-empty, #aOK { display: none !important; }
+  /* The margin of the paper takes the color of the scheme, so the scheme is light here. */
+  :root { color-scheme: light; }
   html, body { background: #fff !important; }
-  .section-title { break-after: avoid; }
+  body::before { display: none; }
+  .dx-page ~ .dx-page { break-before: page; }
+  /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
+  main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
+  .section-title, .section-card-title, .mini-h { break-after: avoid; }
   /* The report holds results. The controls that load a file stay on the screen. */
   body.has-data :is(#sec-input, .input-row, .synth-line, .action-row) { display: none !important; }
-  /* The report is as wide as the paper: one card in a row, and a table that wraps. */
-  main .ch-grid, main .pair-grid { display: block !important; }
-  main .card { break-inside: avoid; margin-bottom: 12px; }
+  /* A table wraps, and a card or a tile stays on one page when the page has room for it. */
+  main :is(.card, .section-card, .ov-tile, .gang-pill, .tl-counts, .q-grid > *) { break-inside: avoid; }
+  main .card, main :is(.ch-grid, .pair-grid, .ov-panels) > .card { margin-bottom: 12px; }
   main table { width: 100% !important; min-width: 0 !important; }
+  main .dxp-matrix { table-layout: fixed; }
   main table :is(th, td) { padding: 4px 6px !important; font-size: 10px !important; white-space: normal !important; overflow-wrap: break-word; }
   main .tbl-wrap { overflow: visible !important; }
 }
@@ -5276,6 +5295,8 @@ main .eg-pow { display: block; width: 100%; height: auto; }
       'longBeats',
       'clockAlignment',
       'source',
+      /* The mark of a made-up recording (PulseDex). A file that lost it read as a real night. */
+      'synthetic',
       'startEpochMs',
       'endEpochMs',
       'offsetMin',
@@ -5538,6 +5559,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
       'source',
+      'synthetic',
       'startEpochMs',
       'offsetMin',
       'contentId',
@@ -5701,7 +5723,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
           'rtcVerifiedAtMs'
         ]
       ],
-      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect']],
+      [_boolOrNull, ['blockerColumnAbsent', 'rtcResetSuspect', 'synthetic']],
       [_tokenOrNull, ['spanReason', 'hrvReason', 'durSecReason', 't0Source', 'coverageBasis', 'sampleRateSource']],
       [_sentenceOrNull, ['deviceReason', 'activityScoreReason']]
     ];
@@ -5751,6 +5773,26 @@ main .eg-pow { display: block; width: 100%; height: auto; }
      absent fact is null and never 0 (§∅). A part that no shape names is dropped and named, as an
      undeclared key of a block is. */
   var REFUSED = {};
+  /* THE PATHS OF THE DROP REPORT. The report travels with the file, and a key can hold an identity: a
+     space is in the name of a person, and a hardware address is a legal key. So only a plain name is
+     written: letters, digits, `_`, `$` and a hyphen inside. Each other key becomes `*`, as in `_counts`. */
+  function _plainName(k) {
+    return k.length <= 64 && /^[\w$]+(-[\w$]+)*$/.test(k) && !_MARK_RE.test(k);
+  }
+  function _at(path, k) {
+    var step = _plainName(k) ? k : '*';
+    return path ? path + '.' + step : step;
+  }
+  /** One entry of an earlier report, read with the rule that wrote it. Any other entry becomes `*`,
+   *  so the list never says that less left than the truth. */
+  function dropPath(p) {
+    if (typeof p !== 'string') return '*';
+    var ok = p.split('.').every(function (step) {
+      var name = step.replace(/(\[\])+$/, '');
+      return name === '*' || _plainName(name);
+    });
+    return ok ? p : '*';
+  }
   function _leaf(guard) {
     return function (v) {
       return v === undefined || guard(v) ? v : REFUSED;
@@ -5762,9 +5804,9 @@ main .eg-pow { display: block; width: 100%; height: auto; }
       if (typeof v !== 'object' || Array.isArray(v)) return REFUSED;
       var out = {};
       Object.keys(v).forEach(function (k) {
-        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], path + '.' + k, dropped) : REFUSED;
+        var r = Object.prototype.hasOwnProperty.call(parts, k) ? parts[k](v[k], _at(path, k), dropped) : REFUSED;
         if (r !== REFUSED) out[k] = r;
-        else if (dropped) dropped.push(path + '.' + k);
+        else if (dropped) dropped.push(_at(path, k));
       });
       return out;
     };
@@ -6113,9 +6155,9 @@ main .eg-pow { display: block; width: 100%; height: auto; }
           sidecarEffect: _SQ_EFFECT
         })
       );
-      var kept = shape(v[name], path + '.' + name, dropped);
+      var kept = shape(v[name], _at(path, name), dropped);
       if (kept !== REFUSED) out[name] = kept;
-      else if (dropped) dropped.push(path + '.' + name);
+      else if (dropped) dropped.push(_at(path, name));
     });
     return out;
   }
@@ -6154,9 +6196,58 @@ main .eg-pow { display: block; width: 100%; height: auto; }
   var SCHEMA_PRESENCE = { required: ['name', 'node'], warnIfAbsent: ['version'] };
 
   /* ES-1 F3 — the keys that leave a declared LEAF at any depth (see the file header). */
-  var IDENTITY_KEYS = ['device', 'serial', 'inputRef', 'sha256'];
+  /* Each entry is a NORMALISED name: lower case, letters and digits only. So `serialNumber`,
+     `serial_number` and `Serial-Number` are one entry. The match is on the whole name, because
+     `deviceDrawn`, `deviceStepMs` and `filePresent` are measurements and must stay. */
+  var IDENTITY_KEYS = [
+    'device',
+    'deviceid',
+    'devicename',
+    'deviceaddress',
+    'devicemac',
+    'deviceserial',
+    'deviceserialnumber',
+    'deviceserialno',
+    'sensorid',
+    'sn',
+    'hostname',
+    'serial',
+    'serialno',
+    'serialnumber',
+    'mac',
+    'macaddress',
+    'bdaddr',
+    'bluetoothaddress',
+    'uuid',
+    'imei',
+    'inputref',
+    'sha256',
+    'filename',
+    'fname',
+    'filepath',
+    'sourcefile',
+    'inputfile',
+    'patientid',
+    'patientname',
+    'subjectid',
+    'subjectname',
+    'userid',
+    'username',
+    'email',
+    'phonenumber',
+    'phone',
+    'firstname',
+    'lastname',
+    'dateofbirth',
+    'birthdate',
+    'dob'
+  ];
   var _identitySet = {};
   for (var _ik = 0; _ik < IDENTITY_KEYS.length; _ik++) _identitySet[IDENTITY_KEYS[_ik]] = true;
+
+  function _isIdentityKey(k) {
+    return _identitySet[k.toLowerCase().replace(/[^a-z0-9]/g, '')] === true;
+  }
 
   function _shallow(o) {
     var c = {};
@@ -6186,15 +6277,15 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     var keys = Object.keys(v);
     for (i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (_identitySet[k] === true) {
-        if (dropped) dropped.push(path + '.' + k);
+      if (_isIdentityKey(k)) {
+        if (dropped) dropped.push(_at(path, k));
         if (out === v) out = _shallow(v);
         delete out[k];
         continue;
       }
       var c = v[k];
       if (!c || typeof c !== 'object') continue;
-      var y = _stripIdentity(c, path + '.' + k, dropped);
+      var y = _stripIdentity(c, _at(path, k), dropped);
       if (y !== c) {
         if (out === v) out = _shallow(v);
         out[k] = y;
@@ -6247,7 +6338,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     var keys = Object.keys(obj);
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var here = path ? path + '.' + k : k;
+      var here = _at(path, k);
       if (!allows(block, k)) {
         if (dropped) dropped.push(here);
         continue;
@@ -6312,6 +6403,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     SQ_STREAMS: SQ_STREAMS,
     SQ_HEADBAND: SQ_HEADBAND,
     allows: allows,
+    dropPath: dropPath,
     project: project
   };
   root.ExportSchema = ExportSchema;
@@ -6678,6 +6770,12 @@ main .eg-pow { display: block; width: 100%; height: auto; }
      CLAUDE.md §👥.3 is the precedent — an unguarded delegate throws, and guarding it converts the
      crash into silent disablement. Load `export-schema.js` before this file (every bundle that
      carries `dex-export.js` does; `dex-coload.js shared:` and the vm loaders in tools/ list both). */
+  /* The drop list that an earlier scrub wrote. A file can hold anything under that name, so
+     `ExportSchema.dropPath` reads each entry. */
+  function _priorDrops(S, schema) {
+    var list = schema && schema.scrubbed === true ? schema.scrubDropped : null;
+    return Array.isArray(list) ? list.map(S.dropPath) : [];
+  }
   /* Takes the allow-list as an ARGUMENT so the refusal below is reachable from a test without
      deleting a global out from under a live realm. `scrubExport` is the one-line production path. */
   /* SPN-1B · report 356 A1 — THE TYPE GATE EXAMINES WHAT AN ANNOTATION NAMES. `dex-contracts.js`
@@ -6708,7 +6806,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
         'dex-export: scrubExport cannot project an array-shaped envelope — refusing to mark it scrubbed, because the allow-list projects nothing over an array and the mark does not survive serialization'
       );
     }
-    if (!S || typeof S.project !== 'function') {
+    if (!S || typeof S.project !== 'function' || typeof S.dropPath !== 'function') {
       throw new Error('dex-export: scrubExport needs the shared allow-list from export-schema.js — refusing to mark an export scrubbed without it');
     }
     var dropped = [];
@@ -6723,7 +6821,9 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     /* §∅ — the absence is REPORTED, never silent. Every key the allow-list removed is named here as
        a dotted block path, so a node author who adds a field reads it off the export instead of
        discovering months later that fusion never received it. */
-    sc.scrubDropped = _uniqSorted(dropped);
+    /* A second scrub finds nothing more to drop, and an empty list then said that nothing was ever
+       dropped. So the paths of the first scrub stay. `dropPath` keeps the shape of a path only. */
+    sc.scrubDropped = _uniqSorted(_priorDrops(S, envelope.schema).concat(dropped));
     _markProv(sc);
     for (var a = 0; a < S.ELEMENT_ARRAYS.length; a++) {
       var arr = out[S.ELEMENT_ARRAYS[a]];
@@ -14139,14 +14239,16 @@ global.EegRegistry = {
     const out = [];
     for (let k = Math.ceil((v.a + off) / step); k * step - off <= v.b; k++) {
       const s = k * step - off;
-      out.push({ f: (s - v.a) / span, text: clock(t0Ms, s, step < 60) });
+      out.push({ f: (s - v.a) / span, text: clock(t0Ms, s, step < 60), odd: k % 2 !== 0 });
     }
     return out;
   }
+  /* A phone has room for PHONE_LABELS names. With more of them, each second one has a class that hides it there. */
+  const PHONE_LABELS = 5;
   function ruler(t0Ms, v) {
-    let h = '';
-    for (const t of ticks(t0Ms, v)) if (t.f > 0.07 && t.f < 0.93) h += `<span style="left:${pct(t.f)}">${t.text}</span>`; // no label cut at an end
-    return h;
+    const named = ticks(t0Ms, v).filter((t) => t.f > 0.07 && t.f < 0.93); // no label cut at an end
+    const many = named.length > PHONE_LABELS;
+    return named.map((t) => `<span${many && t.odd ? ' class="tl-2nd"' : ''} style="left:${pct(t.f)}">${t.text}</span>`).join('');
   }
   function grid(t0Ms, v) {
     let h = '';
@@ -15589,15 +15691,94 @@ global.EegRegistry = {
 
   /* ── Print: all pages, one after the other. A chart drawn on a hidden page has no size until now. ── */
   let screenPage = '';
+  /** @type {any} */
+  let held = null;
+  /** The blocks that stand in another page for the time of the print: [the mark of the old place, the block]. */
+  const lent = [];
+  /** A block outside the page elements prints in the first page that shows it, below the title of that page. */
+  function lend() {
+    const last = new Map();
+    const walk = (el, keys) => {
+      if (el.matches('.dx-page') || !el.getClientRects().length) return;
+      const own = views(el),
+        fit = own.length ? keys.filter((k) => own.includes(k)) : keys;
+      if (el.querySelector('[data-view]')) {
+        for (const kid of [...el.children]) walk(kid, fit);
+        return;
+      }
+      if (fit.length === pages.size || !fit.length) return;
+      const home = [...main.querySelectorAll('.dx-page')].find((s) => views(s).includes(fit[0])),
+        after = last.get(home) || (home && home.querySelector('.dx-print-title'));
+      if (!after) return;
+      const mark = doc.createComment('');
+      el.before(mark);
+      after.after(el);
+      last.set(home, el);
+      lent.push([mark, el]);
+    };
+    for (const el of [...main.children]) walk(el, [...pages.keys()]);
+  }
+  /** The lists that open for the time of the print, and the words "show …" that leave their titles. */
+  const unfolded = [];
+  const shownWords = [];
+  /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
+  function unfold() {
+    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+      list.open = true;
+      unfolded.push(list);
+    }
+    for (const title of main.querySelectorAll('.acc-details > summary, .sq-sc-more > summary')) {
+      const text = title.lastChild,
+        at = text && text.nodeType === 3 ? text.data.search(/\s*[—–·,(]*\s*\bshow\b/i) : -1;
+      if (at < 1) continue;
+      shownWords.push([text, text.data]);
+      text.data = text.data.slice(0, at);
+    }
+  }
+  function fold() {
+    for (const list of unfolded.splice(0)) list.open = false;
+    for (const [text, was] of shownWords.splice(0)) text.data = was;
+  }
+  /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
+     print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
+     the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
+     of the screen instead: the last one that stood when a timer ran, because no timer runs between two listeners. */
+  let dark = !body.classList.contains('light'),
+    paper = false;
+  new MutationObserver(() => {
+    setTimeout(() => {
+      if (!paper) dark = !body.classList.contains('light');
+    }, 0);
+  }).observe(body, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('beforeprint', () => {
-    screenPage = page;
-    body.dataset.dx = 'all';
-    if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
-    window.dispatchEvent(new Event('resize'));
+    paper = true;
+    body.classList.add('light');
   });
   window.addEventListener('afterprint', () => {
+    paper = false;
+    if (dark) body.classList.remove('light');
+  });
+  window.addEventListener('beforeprint', () => {
+    if (body.classList.contains('dx-paper')) return;
+    screenPage = page;
+    held = doc.activeElement; // a block that moves loses the focus
+    body.dataset.dx = 'all';
+    /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
+    body.classList.add('dx-paper');
+    if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    lend();
+    unfold();
+    window.dispatchEvent(new Event('resize'));
+    fitCharts();
+  });
+  window.addEventListener('afterprint', () => {
+    for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
+    fold();
+    body.classList.remove('dx-paper');
     show(screenPage || page);
     window.dispatchEvent(new Event('resize'));
+    if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
+    held = null;
   });
 
   if (!follow(location.hash, true)) show(has() ? HOME : FILES);

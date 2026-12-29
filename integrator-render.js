@@ -569,6 +569,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           : '';
       /* M1 (Tern #11745) — a record whose end the input never declared was measured against nothing,
          so the hero names the reason instead of listing it beside the records that WERE measured. */
+      if (ov != null && w.pairsLengthUnknown > 0) {
+        excl += '<div class="hero-sub" style="opacity:.7">' + w.pairsLengthUnknown + (w.pairsLengthUnknown === 1 ? ' pair shares' : ' pairs share') + ' time of unknown length, not counted.</div>';
+      }
       var unkNames = (w.nodesEndUnknown || []).map(function (u) {
         return u.node;
       });
@@ -587,16 +590,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         '<div class="hero-card hero-ok">' +
         '<div class="hero-eyebrow">Shared timeline established</div>' +
         '<div class="hero-h1">' +
-        _fmtMin(ov) +
-        ' of overlap across ' +
-        _recordingCount(dated.length, w) +
+        (ov == null ? _recordingCount(dated.length, w) + ' share time of unknown length' : _fmtMin(ov) + ' of overlap across ' + _recordingCount(dated.length, w)) +
         geom +
         '</div>' +
         '<div class="hero-sub">Cross-validation enabled. Fusion rules run only inside overlap windows; every finding lists its source events.</div>' +
         excl +
-        '<span class="ev-corner">' +
-        mrBadge('measured', "Direct overlap of the recordings' time windows on the shared clock — a counted quantity, not a model.") +
-        '</span>' +
+        // no number, so no grade: the mark says "a counted quantity"
+        (ov == null ? '' : '<span class="ev-corner">' + mrBadge('measured', "Direct overlap of the recordings' time windows on the shared clock — a counted quantity, not a model.") + '</span>') +
         '</div>';
     } else {
       /* ∅ M1 (Tern #11745) — "do not overlap" is a MEASUREMENT, so only the records that carry a
@@ -638,9 +638,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
          subject at all. Over one dated recording it published "X do not overlap", a plural verb
          about a pair that does not exist. Below two dated recordings the hero names what it does
          hold and sends the reader to the node chips. */
+      /* The times in the sentence are the first and the last sample. When two of them cross and the
+         recorded stretches do not, "do not overlap" contradicts the times beside it (Petrel #31120). */
+      var onlyInGap = (fusion.pairs || []).some(function (p) {
+        return !p.sameNode && !p.overlap && p.aWin && p.bWin && p.aWin.startMs <= p.bWin.endMs && p.bWin.startMs <= p.aWin.endMs;
+      });
       var noOv =
         (lines.length > 1
-          ? lines.join(' and ') + " do not overlap on the shared clock. Showing each node's own events on a common axis — load overlapping nights to enable fusion. No correlations are asserted."
+          ? lines.join(' and ') +
+            (onlyInGap ? ' share no recorded time' : ' do not overlap on the shared clock') +
+            ". Showing each node's own events on a common axis — load overlapping nights to enable fusion. No correlations are asserted."
           : lines.length === 1
             ? lines[0] + ' is the only recording with a known window, so no pair could be compared. The node chips name every file this view read. No correlations are asserted.'
             : unkLines.length
@@ -651,7 +658,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       box.innerHTML =
         '<div class="hero-card hero-amber">' +
         '<div class="hero-eyebrow">' +
-        (lines.length > 1 ? '⚠ No overlapping recordings' : unkLines.length ? '⚠ Overlap unknown' : '⚠ No overlapping recordings') +
+        (lines.length > 1 ? (onlyInGap ? '⚠ No shared recorded time' : '⚠ No overlapping recordings') : unkLines.length ? '⚠ Overlap unknown' : '⚠ No overlapping recordings') +
         '</div>' +
         '<div class="hero-h1">Cross-validation unavailable</div>' +
         '<div class="hero-sub">' +
@@ -1054,10 +1061,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var drewBand = false;
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
-      drewOverlap = true;
-      var ox = X(p.overlap.startMs),
-        ow = X(p.overlap.endMs) - ox;
-      svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
+      // A named hole is not shared time, so each recorded stretch has its own shade.
+      (p.overlap.segments || [[p.overlap.startMs, p.overlap.endMs]]).forEach(function (g) {
+        drewOverlap = true;
+        var ox = X(g[0]),
+          ow = X(g[1]) - ox;
+        svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
+      });
     });
 
     // fused finding bands (vertical, spanning all lanes)
@@ -2048,7 +2058,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '"><span>' +
           mrBadge('measured', "Overlap of the two recordings' windows on the shared clock — a counted quantity.") +
           'Overlap</span><b class="mono">' +
-          (ov ? _fmtMin(ov.overlapMin) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '') : ovUnknown ? 'unknown' : 'none') +
+          (ov
+            ? (ov.overlapMin == null ? 'length unknown' : _fmtMin(ov.overlapMin)) + (p.sameNode ? ' · one node, two files' : '') + (ov.basis === 'utc-instant' ? ' · UTC-aligned' : '')
+            : ovUnknown
+              ? 'unknown'
+              : 'none') +
           '</b></div></div>' +
           '</div>'
         );

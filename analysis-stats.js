@@ -270,19 +270,28 @@
          passed, not on the caller's. */
       var r = { ab: base.ab, ac: base.ac, bc: base.bc, _noCrit: true };
       r[pair] = val;
+      if (near) r._near = near;
       var out = tchSigmasPairwiseFromVars(vAB, vAC, vBC, r);
-      return !!(out && out.ok);
+      if (!out || !out.ok) return false;
+      near = [out.a, out.b, out.c];
+      return true;
     };
+    /* A probe whose first start fails starts again from the σ of the last ρ that solved. That σ is the
+       nearest known answer, and a failed start must not read as the critical ρ. */
+    var near = null;
     var LIM = 0.999;
     var per = {},
       nearest = null;
     ['ab', 'ac', 'bc'].forEach(function (pair) {
+      near = null; // the last σ of another pair stands at another ρ
       if (!solves(pair, base[pair])) {
         per[pair] = null;
         return;
       }
-      var dirs = {};
+      var dirs = {},
+        home = near;
       [1, -1].forEach(function (sign) {
+        near = home;
         // walk out until it breaks — coarse, then bisect the bracket
         var lo = base[pair],
           hi = null;
@@ -356,6 +365,27 @@
     var m = Math.max(Math.abs(vAB), Math.abs(vAC), Math.abs(vBC));
     if (!(m > 0) || !isFinite(m)) return null;
     return Math.pow(4, Math.floor(Math.log2(m) / 2) - 2) || null;
+  }
+
+  // The corner whose σ moves its equations least, and by how much. See the `sigma-below-residual` refusal.
+  function _hatLowShare(x, rAB, rAC, rBC) {
+    var ab = 2 * Math.abs(rAB) * x[0] * x[1],
+      ac = 2 * Math.abs(rAC) * x[0] * x[2],
+      bc = 2 * Math.abs(rBC) * x[1] * x[2],
+      share = [x[0] * x[0] + Math.max(ab, ac), x[1] * x[1] + Math.max(ab, bc), x[2] * x[2] + Math.max(ac, bc)],
+      k = share.indexOf(Math.min(share[0], share[1], share[2]));
+    return { k: k, share: share[k] };
+  }
+
+  // The starts that follow a failed first one: the equal σ, then each of the two with all or one corner scaled.
+  function _hatStarts(x, iso) {
+    var out = [[iso, iso, iso]];
+    [[iso, iso, iso], x].forEach(function (b) {
+      [0.25, 4].forEach(function (q) {
+        out.push([b[0] * q, b[1] * q, b[2] * q], [b[0] * q, b[1], b[2]], [b[0], b[1] * q, b[2]], [b[0], b[1], b[2] * q]);
+      });
+    });
+    return out;
   }
 
   function tchSigmasPairwiseFromVars(vAB, vAC, vBC, rho) {
@@ -449,10 +479,38 @@
       return { x: v, residual: w };
     }
     var primary = solveFrom(x);
-    if (primary.fail === 'singular') return { ok: false, reason: 'Jacobian singular at iteration ' + primary.it + ' — no locally unique solution for this (variance, ρ) combination' };
-    if (primary.fail === 'no-converge')
-      return { ok: false, reason: 'Newton did not converge (residual ' + (primary.residual * uV).toExponential(2) + ') — this (variance, ρ) combination admits no consistent σ triple' };
-    if (primary.fail === 'non-physical') return { ok: false, reason: 'solution is not physical (a σ is ≤ 0 or non-finite)' };
+    /* ONE FAILED START IS NOT A MISSING ANSWER. The first start alone decided "no consistent σ triple",
+       and planted triples with a known answer were refused that way. So a failed first start is followed
+       by a fixed list of others, and the first one that reaches a root goes on as the root of the first
+       start would. This holds for the probe calls of `tchRhoCrit` too: there a failed start reads as the
+       critical ρ. A first start that reaches a root is not affected, so its σ is the same to the bit. */
+    var tried = 1,
+      others = [];
+    if (primary.fail) {
+      others = rho._near ? [[rho._near[0] / uS, rho._near[1] / uS, rho._near[2] / uS]] : _hatStarts(x, Math.sqrt(Math.max((qAB + qAC + qBC) / 6, 1e-9)));
+      var weak = null;
+      for (var oi = 0; oi < others.length; oi++) {
+        var next = solveFrom(others[oi]);
+        tried++;
+        if (next.fail) continue;
+        if (_hatLowShare(next.x, rAB, rAC, rBC).share > next.residual) {
+          primary = next;
+          break;
+        }
+        weak = weak || next;
+      }
+      // A root that the data cannot tell from 0 gets the refusal below, and only when no start found a better one.
+      if (primary.fail && weak) primary = weak;
+    }
+    if (primary.fail) {
+      var why =
+        primary.fail === 'singular'
+          ? 'Jacobian singular at iteration ' + primary.it
+          : primary.fail === 'no-converge'
+            ? 'Newton did not converge (residual ' + (primary.residual * uV).toExponential(2) + ')'
+            : 'the solution is not physical (a σ is ≤ 0 or non-finite)';
+      return { ok: false, code: 'no-triple-found', starts: tried, reason: why + ' — the solver found no σ triple for this (variance, ρ) combination from ' + tried + ' starts' };
+    }
     x = primary.x;
     var worst = primary.residual;
     /* A σ THAT THE DATA CANNOT TELL FROM 0 IS REFUSED (RESIDUE 2026-12-23-the-pairwise-hat-accepts-one-variance-near-zero).
@@ -465,16 +523,11 @@
        to the limit, and the data say nothing about it. Both sides scale as a variance, so the limit
        does not depend on the unit. An exact solve (residual 0) passes every positive σ. Only a NEW
        refusal can come from this test, never a new number. */
-    var rr = { ab: Math.abs(rAB), ac: Math.abs(rAC), bc: Math.abs(rBC) },
-      share = [
-        Math.max(x[0] * x[0] + 2 * rr.ab * x[0] * x[1], x[0] * x[0] + 2 * rr.ac * x[0] * x[2]),
-        Math.max(x[1] * x[1] + 2 * rr.ab * x[1] * x[0], x[1] * x[1] + 2 * rr.bc * x[1] * x[2]),
-        Math.max(x[2] * x[2] + 2 * rr.ac * x[2] * x[0], x[2] * x[2] + 2 * rr.bc * x[2] * x[1])
-      ],
+    var ls = _hatLowShare(x, rAB, rAC, rBC),
       corner = ['a', 'b', 'c'],
-      low = share.indexOf(Math.min(share[0], share[1], share[2]));
+      low = ls.k;
     // Some corner fails exactly when the corner with the smallest share fails, and the reason names it.
-    if (!(share[low] > worst))
+    if (!(ls.share > worst))
       return {
         ok: false,
         code: 'sigma-below-residual',
@@ -485,7 +538,7 @@
           ' ' +
           (x[low] * uS).toExponential(2) +
           ' moves its equations by ' +
-          (share[low] * uV).toExponential(2) +
+          (ls.share * uV).toExponential(2) +
           ', not more than the residual ' +
           (worst * uV).toExponential(2) +
           ' that the solve left, so the data cannot tell it from 0'
@@ -513,6 +566,8 @@
           seeds.push(s2);
         }
       }
+      // Where the first start failed, the starts that followed it look for a second root as well.
+      seeds = seeds.concat(others);
       for (var si = 0; si < seeds.length; si++) {
         var alt = solveFrom(seeds[si]);
         if (alt.fail) continue;
