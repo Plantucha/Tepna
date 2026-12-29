@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="dd0b6022879f" data-compute-hash="98ba397a977f">
+<html lang="en" data-manifest-hash="ce471b257f42" data-compute-hash="8dac6535b73a">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/4CP2Mhj7o9N93UI4QyQyO6b6rNkhYWpzhQdAKCZ+DE=' 'sha256-/Gue129ABRamhirX2matWQ6OcxnqXUylSPTywu6kHSg=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3ODbXl/Rr3JaWxEcKV4UL1XZx0yAMz8qGYydKZtLSbE=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U=' 'sha256-viBzEQlO7yjfM3AbgdQtBSzUf39L668cB9daVZIx1yQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/Gue129ABRamhirX2matWQ6OcxnqXUylSPTywu6kHSg=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3ODbXl/Rr3JaWxEcKV4UL1XZx0yAMz8qGYydKZtLSbE=' 'sha256-3Q/5N7vRVsHcqlo3z3RisKP+Ujc9LFo7GC6efVtW/qw=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-6Q/1OdPZchGVQlKOansfx3rct4tcKMM1hX0QhzbruIU=' 'sha256-8+C6ibvNTqIRpkDYAeF7SZEzyaXn5zsQZ1Lr0nC1Kr0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gointvb71X49BLS1vc+RlS+CZX4vz7rHxNOTU5bAeq0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-mQL6cGxy/yZRDQ1xJj6O6BpdhQOXoSgBuC/dvmA45OE=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uLdtCx00/O7yGsisHjo6DzSYgRYcqF58SvqDB/fur2U='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.1.0</title>
@@ -3722,11 +3722,15 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
  * @property {number|null} nUsable    intervals inside the physiological range
  * @property {number|null} nBlocked   intervals the parser blocked as artifacts
  * @property {number|null} timeRatio  summed intervals over the stamped span
+ * @property {number|null} nZeroIn    intervals of 0 ms or less the parser removed
+ * @property {number|null} nCellUnread  rows whose interval cell held no number
+ * @property {boolean|null} blockerColumnAbsent  true = no blocker column was read, so nBlocked 0 is not a measured zero
  *
  * @typedef {Object} SignalFrame   The ONLY thing DSP should consume (brief §2.2).
  * @property {('rr'|'ecg'|'spo2'|'cgm'|'eeg'|'flow'|'hr'|'acc'|'hrv')} signalType  a SignalSpec key
  * @property {('intervals'|'samples')} kind
  * @property {number[]|null} intervals  ms — present when kind='intervals'
+ * @property {number[]|null} [removedBefore]  indices in intervals[] with a removed beat just before them; [] = none, null = not reported
  * @property {Float32Array|number[]|null} samples  present when kind='samples'
  * @property {number|null}  fs          Hz — required for kind='samples', else null
  * @property {number|null}  t0Ms        floating wall-clock ms of first valid sample (null = unknown, NEVER fabricated)
@@ -3919,6 +3923,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       signalType: signalType,
       kind: kind,
       intervals: null,
+      removedBefore: /** @type {number[]|null} */ (null), // interval frames only — set below
       samples: null,
       fs: null,
       t0Ms: raw.t0Ms === undefined ? null : raw.t0Ms, // null = unknown, never now()
@@ -3946,6 +3951,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
          `length` too, so `slice` split it into one-character intervals. The gate sees what the
          adapter sent: any other shape stores null, and validateFrame refuses a usable frame over it. */
       frame.intervals = iv && (Array.isArray(iv) || _isTyped(iv)) ? Array.prototype.slice.call(iv) : null;
+      /* RA-1 (Tern #26699) — the PLACES of the removed beats travel too. Without them a consumer joined
+         the two beats on each side of a removed one, and RMSSD rose with each such pair. An empty list
+         is a measured "none"; a parser that reports no list leaves null. */
+      frame.removedBefore = Array.isArray(raw.removedBefore) ? raw.removedBefore.slice() : null;
       // THE COUNTS THAT SAY HOW MANY INTERVALS THE PARSER REMOVED travel with the intervals it kept
       // (residue 2026-11-08-tosignalframe-drops-the-pulsedex-artifact-counts). The frame used to
       // carry the survivors alone, so a consumer could not tell 300 clean intervals from 300 left
@@ -3954,7 +3963,10 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
         nRaw: _count(raw.nRaw),
         nUsable: _count(raw.nUsable),
         nBlocked: _count(raw.nBlocked),
-        timeRatio: typeof raw.timeRatio === 'number' && isFinite(raw.timeRatio) ? raw.timeRatio : null
+        timeRatio: typeof raw.timeRatio === 'number' && isFinite(raw.timeRatio) ? raw.timeRatio : null,
+        nZeroIn: _count(raw.nZeroIn),
+        nCellUnread: _count(raw.nCellUnread),
+        blockerColumnAbsent: typeof raw.blockerColumnAbsent === 'boolean' ? raw.blockerColumnAbsent : null
       };
     } else if (kind === 'samples') {
       frame.samples = raw.samples != null ? raw.samples : null;
@@ -4416,7 +4428,11 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       /* THE DEVICE-COUNTER RE-ANCHORS (declared 2026-12-19). The same refold dropped the key on 13 ECGDex
          and 11 ring exports. Every leaf is a number: a sample index, a step, a delta and an offset in ms.
          A reader who loses it takes two fused device epochs for one. */
-      'clockResyncs'
+      'clockResyncs',
+      /* THE PARTS OF A SPLIT RECORDING (declared 2026-12-26). `{ got, total, absent[], refused[] }`:
+         two counts, part numbers and one enum reason. It holds no file name. Without it a recording
+         with an absent part reads as a complete one (§∅). */
+      'fileParts'
     ],
     /* A per-element block is a small envelope: its own schema/recording/provenance recurse, and
        its metric bags are listed by name. `file` is NOT here — `nights[].file` carried the upload
@@ -4550,7 +4566,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
       'edgeSettle',
       'epochGridStartMs',
       'epochGridSource',
-      'clockResyncs'
+      'clockResyncs',
+      'fileParts'
     ]
   };
 

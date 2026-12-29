@@ -545,6 +545,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_o2ring.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_owner_probes.py": {
    "bin": "test",
    "status": "exempt"
@@ -575,6 +579,10 @@
    "status": "exempt"
   },
   "capture-host/tests/test_qc_report_dir.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
+  "capture-host/tests/test_ring_tools_adapter.py": {
    "bin": "test",
    "status": "exempt"
   },

@@ -556,14 +556,15 @@ def _emit_csv(dat_path: str):
     meta, samples, trailer = parse_dat.parse_oxy_dat(data)
     start_dt = parse_dat.oxy_start_dt(dat_path)
     csv_path = dat_path.rsplit(".", 1)[0] + ".csv"
-    parse_dat.write_csv(csv_path, samples, start_dt)
-    print(f"  CSV: {csv_path}  ({meta['n_samples']} samples @1Hz)")
+    interval_s = parse_dat.csv_interval_s(samples, trailer)
+    parse_dat.write_csv(csv_path, samples, start_dt, interval_s)
+    print(f"  CSV: {csv_path}  ({meta['n_samples']} samples, {interval_s:g} s each)")
     if trailer:
         ok, _ = parse_dat.self_consistency(samples, trailer)
         print(
             f"  trailer: avg_spo2={trailer['avg_spo2']} min={trailer['min_spo2']} "
             f"avg_hr={trailer['avg_hr']} dur={trailer['total_seconds']}s  "
-            f"self-consistency={'PASS' if ok else 'CHECK header offset'}"
+            f"self-consistency={'NOT COMPARED' if ok is None else 'PASS' if ok else 'CHECK header offset'}"
         )
     # The decision is parse_dat's, so the object is parse_dat's too — printed here, never rebuilt
     # (a second builder over the same bands is the drift §🎫 forbids). One line, after the prose.
