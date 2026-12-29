@@ -79295,6 +79295,7 @@
       };
       const mk = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: T0 + k * DAY, analyzablePct: 98, rmssd: v }, over ? over(k) : null));
 
+      const NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date.';
       const two = draw(mk([30, 32]));
       T.ok('two sessions give no baseline, and the box says what is needed', two.head.indexOf('No baseline yet. A metric needs three recordings with a value.') >= 0, two.head);
 
@@ -79319,7 +79320,13 @@
       T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In the 1 metric with a baseline') >= 0, old.head);
 
       const unw = draw(mk([30, 34, 32, 60, 33], (k) => (k === 4 ? { analyzablePct: null } : null)));
-      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('vs your') < 0 && unw.head.indexOf('No baseline yet.') >= 0, unw.head);
+      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('vs your') < 0 && unw.head.indexOf(NOCMP) >= 0, unw.head);
+
+      const gone = draw(mk([30, 34, 32, 60, null]));
+      T.ok('a newest session with no value: the baseline is there, and the box says so', gone.head.indexOf(NOCMP) >= 0 && gone.head.indexOf('No baseline yet') < 0, gone.head);
+
+      const undated = draw(mk([30, 34, 32, 60], () => ({ t0Ms: null })));
+      T.ok('sessions with no date have no newest one, and the box says so', undated.head.indexOf(NOCMP) >= 0 && undated.head.indexOf('vs your') < 0, undated.head);
 
       const small = draw(mk([30, 34, 32], (k) => ({ perfusionIndex: [0.3, 0.36, 0.31][k] })));
       T.ok('a small spread is not shown as zero', small.table.indexOf('±less than 0.05') >= 0 && !/±0</.test(small.table), small.table);
