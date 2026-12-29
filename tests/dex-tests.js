@@ -220957,6 +220957,12 @@
       T.ok('PLANT · a clock step read as a gap is found', GAPS(plant('secs[i + 1] - s - H <= 1', 'secs[i + 1] - s - H <= 0')) !== GAPS(js));
       T.ok('PLANT · a summary number that leaves its card is found', !/ 46\.5 % is deep/.test(row(facts(plant('${f.deep.v} % is deep', '${f.light.v} % is deep')), NAMES[2])));
       T.ok('PLANT · a lost gap is found', HATCH(plant('merge(cells.filter((c) => !fin(c.y))).concat(N.holes)', 'merge(cells.filter((c) => !fin(c.y)))')) !== HATCH(js));
+
+      /* The printed report. The shared page file prints the light theme and starts each page on a new sheet. */
+      var sheet = (env.docs || {})['eegdex-workstation.css'] || '';
+      if (!sheet) T.skip('the printed report', 'the style file is not in this runner');
+      else T.ok('print · the page that lent its summary takes no empty sheet', sheet.slice(sheet.indexOf('@media print {')).indexOf('.dx-page:not(:has(> *)) { display: none; }') > 0);
+      T.ok('print · the page file leaves the theme to the shared file', js.indexOf("addEventListener('beforeprint'") > 0 && !/classList\.(add|remove)\('light'\)/.test(js));
     });
 
     /* The spectrum chart draws `r.spectrum` and nothing else. The band edges are the ones of the analysis. */
