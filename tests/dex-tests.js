@@ -79257,6 +79257,85 @@
       T.eq('all of them leaves no run', JSON.stringify(P.sequenceRuns(2, null, [true, true])), '[]');
     });
 
+    /* Tern #30447 and #30448. The box of the Cross-Night card said "±1σ" beside a limit of 1.2, counted the
+       newest session into its own baseline, and showed a small spread as ±0. The card of the app runs here. */
+    group('PpgDex — the Cross-Night card names its own limit, count and spread (#30447, #30448)', 'ppgdex-app · renderCrossNight · ppgdex-profile', (T) => {
+      const P = env.PPGProfile,
+        CN = env.PPGCross,
+        DK = env.DexKernel,
+        src = (env.sources || {})['ppgdex-app.js'] || '';
+      if (!P || !CN || !DK || !src) {
+        T.skip('PPGProfile, PPGCross, DexKernel and the app source are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      const i = src.indexOf('  function renderCrossNight() {'),
+        j = src.indexOf('\n  }\n', i);
+      T.ok('renderCrossNight is present in ppgdex-app.js', i >= 0 && j > i, 'function not found');
+      if (i < 0 || j <= i) return;
+      const DAY = 86400000,
+        T0 = Date.UTC(2026, 0, 11, 23);
+      const draw = (sessions) => {
+        const els = {};
+        const $ = (id) => els[id] || (els[id] = { style: {}, innerHTML: '' });
+        const win = { PPGCross: CN, PPGProfile: P };
+        new Function('window', '$', 'sessionsSorted', 'UI', 'trendColor', 'evBadge', 'pctAbsent', 'DexKernel', '_pgNightSpan', 'MetricRegistry', 'DSP', src.slice(i, j + 4) + '\nrenderCrossNight();')(
+          win,
+          $,
+          () => sessions,
+          { lineChart: () => '', COLORS: {} },
+          () => '',
+          () => '',
+          (v) => v == null,
+          DK,
+          () => '',
+          { badge: () => '' },
+          env.PPGDSP
+        );
+        return { head: els.crossNightHeadline ? els.crossNightHeadline.innerHTML : '', table: els.crossNightTable.innerHTML };
+      };
+      const mk = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: T0 + k * DAY, analyzablePct: 98, rmssd: v }, over ? over(k) : null));
+
+      const two = draw(mk([30, 32]));
+      T.ok('two sessions give no baseline, and the box says what is needed', two.head.indexOf('No baseline yet. A metric needs three recordings with a value.') >= 0, two.head);
+
+      const near = draw(mk([30, 34, 32, 34.2]));
+      T.ok('a z of 1.1 is within the limit, and the box names 1.2', near.head.indexOf('In the 1 metric with a baseline, the newest recording is within ±1.2σ.') >= 0, near.head);
+      T.eq(
+        'that z is above 1, so the old sentence was false',
+        (() => {
+          const z = CN.crossNight(
+            [30, 34, 32, 34.2].map((v, k) => ({ x: k, t: T0 + k * DAY, v: v, w: 0.98 })),
+            { good: 'up' }
+          ).zLatest;
+          return z > 1 && z < DK.K.Z_HEADLINE;
+        })(),
+        true
+      );
+
+      const far = draw(mk([30, 34, 32, 60]));
+      T.ok('four sessions give a baseline of three', /rMSSD [^<]*σ vs your 3-session baseline/.test(far.head), far.head);
+
+      const old = draw(mk([30, 34, 32, 60, null], (k) => ({ dispHr: [55, 57, 56, 56, 56][k] })));
+      T.ok('a z of an older session stays out of the box', old.head.indexOf('rMSSD') < 0 && old.head.indexOf('In the 1 metric with a baseline') >= 0, old.head);
+
+      const unw = draw(mk([30, 34, 32, 60, 33], (k) => (k === 4 ? { analyzablePct: null } : null)));
+      T.ok('a newest session that leaves the fit gives no z of its own', unw.head.indexOf('vs your') < 0 && unw.head.indexOf('No baseline yet.') >= 0, unw.head);
+
+      const small = draw(mk([30, 34, 32], (k) => ({ perfusionIndex: [0.3, 0.36, 0.31][k] })));
+      T.ok('a small spread is not shown as zero', small.table.indexOf('±less than 0.05') >= 0 && !/±0</.test(small.table), small.table);
+      T.eq('a spread of zero beside a CV of zero stays zero', P.spreadText({ sd: 0, cv: 0 }), '±0');
+      T.eq('a measured spread is unchanged', P.spreadText({ sd: 2.3, cv: 7.4 }), '±2.3');
+      T.eq('an absent spread is no number', P.spreadText({ sd: null, cv: null }), '±—');
+
+      T.eq(
+        'the ribbon text counts peaks, not beats',
+        P.droppedPeaksText({ nDroppedBeats: 1009 }),
+        'Peaks that only one light sensor saw are left out, and the app does not fill them in (1,009 such peaks in this session).'
+      );
+      T.eq('an absent count stays absent', P.droppedPeaksText({}), 'Peaks that only one light sensor saw are left out, and the app does not fill them in (the count is absent from this export).');
+      T.ok('the app prints that text beside the ribbon', src.indexOf('window.PPGProfile.droppedPeaksText(r)') >= 0 && src.indexOf('single-LED beats') < 0, 'the old text is there');
+    });
+
     /* Tern #25755 section 2 (from the probe of Avocet). A second record, opened after a first one, showed
        the rate and the VO₂max of the first, and the export called that rate entered. */
     group('PpgDex — the rate of a record is its own, and only an entry reads as entered (#25755)', 'ppgdex-profile · personalize · rest-basis', (T) => {
