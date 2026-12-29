@@ -658,6 +658,7 @@
       "vhfReason": "the series Nyquist (0.500 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "lnrmssd": 3.768,
       "lnrmssdReason": null,
+      "rmssdWindows": null,
       "lfhf": 0.001
     },
     {
@@ -818,6 +819,7 @@
       "vhfReason": "the series Nyquist (0.445 Hz) sits below the 0.5 Hz VHF edge, so the band is not whole",
       "lnrmssd": 3.005,
       "lnrmssdReason": null,
+      "rmssdWindows": null,
       "lfhf": 2.127
     }
   ]

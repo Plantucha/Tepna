@@ -25,6 +25,7 @@ const {
   _pdPairs,
   _pdBreakMask,
   pdPrematureBreak,
+  pdWindowMedians,
   _pdMadeMask,
   _pdRemovedCount,
   mxdmn,
@@ -993,7 +994,8 @@ function calculate() {
   // The two causes that refuse a figure drawn from ALL windows. An `ectopic-run` keeps the windows it left.
   const _pdDiscont = _drop.discontinuous === true,
     _pdNoMedian = _pdZeroVar || _pdDiscont;
-  let dispRm = rm,
+  let rmssdWindows = null,
+    dispRm = rm,
     dispSd = sdnn,
     dispHr = hr,
     dispPn = pn,
@@ -1006,10 +1008,9 @@ function calculate() {
     // 169 F1 — `flags` lets each window row publish the share the cleaner replaced inside it.
     win = windowAnalysis(a, times, 300, { scan: _drop.windowScan, t0Ms: parsed.t0Ms, runs: clean.refusedRuns, flags: clean.flags, brk: _brk, brkD: _brkP });
     if (win.wins.length >= 3) {
-      const rmA = win.wins.map((w) => w.rmssd),
+      const _wm = pdWindowMedians(win.wins),
         sdA = win.wins.map((w) => w.sdnn),
         hrA = win.wins.map((w) => w.hr),
-        pnA = win.wins.map((w) => w.pnn),
         rrA = win.wins.map((w) => w.meanRR);
       // 142 F1 — a flat record has no window a median could repair, so the medians refuse with it.
       /* 179 S3 — A DISCONTINUOUS RECORD REFUSES THE WINDOW MEDIANS TOO. The composite road below
@@ -1024,25 +1025,18 @@ function calculate() {
          `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
       /* The representative window is a PICK over the window population, never a published figure,
          so it reads the median even where the record refuses to publish one. A null here made
-         `Math.abs(rmA[i] - dispRm)` pick the window nearest 0 ms instead. */
-      const _rmMedian = +medianOf(rmA).toFixed(2);
+         the distance to `dispRm` pick the window nearest 0 ms instead. */
+      const _rmMedian = _wm.rmssd;
+      rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
       dispRm = _pdNoMedian ? null : _rmMedian;
-      dispSd = _pdNoMedian ? null : +medianOf(sdA).toFixed(2);
+      dispSd = _pdNoMedian ? null : _wm.sdnn;
       dispHr = +medianOf(hrA).toFixed(1);
-      dispPn = _pdNoMedian ? null : +medianOf(pnA).toFixed(1);
+      dispPn = _pdNoMedian ? null : _wm.pnn;
       dispMeanRR = +medianOf(rrA).toFixed(1);
       // Both read the same windows as the medians above, so they refuse with them (Tern #24191).
       sdann = _pdNoMedian ? null : +std(rrA).toFixed(2); // SD of 5-min mean-RR (long-recording index)
       sdnnIdx = _pdNoMedian ? null : +mean(sdA).toFixed(2); // mean of 5-min SDNNs (long-recording index)
-      let bi = 0,
-        bd = Infinity; // representative window = rmssd closest to night median
-      for (let i = 0; i < rmA.length; i++) {
-        const d = Math.abs(rmA[i] - _rmMedian);
-        if (d < bd) {
-          bd = d;
-          bi = i;
-        }
-      }
+      const bi = _wm.pick; // representative window = rmssd closest to night median
       repSeg = win.segs[bi];
       repTMin = win.wins[bi].tMin;
       // robust spectrum = MEDIAN of per-window Lomb–Scargle (detrended), not one window
@@ -1401,6 +1395,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     ellArea: ell,
     lnrmssd: lnrm,
     lnrmssdReason: lnrmReason,
+    rmssdWindows, // D5 — the windows the night medians read, of all published ones
     lfhf: lfhfv,
     hfnu,
     lfnu,
