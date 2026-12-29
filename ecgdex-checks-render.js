@@ -353,8 +353,8 @@
         'Beats',
         rr ? num(rr.nSelf) : null,
         '',
-        rr ? `the strap gave ${num(rr.nDev)} after the same cleaning` : '',
-        r.deviceRR ? 'no interval of this ECG to compare' : 'no strap interval file is loaded'
+        rr ? (rr.devReason ? esc(short(rr.devReason)) : `the strap gave ${num(rr.nDev)} after the same cleaning`) : '',
+        r.deviceRR ? 'the strap file holds no interval' : 'no strap interval file is loaded'
       ) +
       tile(
         'wave',
@@ -381,7 +381,7 @@
         D && !refused ? val(D.ppm, 1) : null,
         'ppm',
         D && fin(D.spanMs) ? `${Math.abs((D.ppm * D.spanMs) / 1e9).toFixed(2)} s over ${(D.spanMs / 3.6e6).toFixed(1)} h` : '',
-        refused ? ax.reason || 'the clock engine did not use this rate' : (r.driftProfile && r.driftProfile.nightReason) || 'the file has no second clock'
+        short(refused ? ax.reason || 'the clock engine did not use this rate' : (r.driftProfile && r.driftProfile.nightReason) || 'the file has no second clock')
       )
     );
   }

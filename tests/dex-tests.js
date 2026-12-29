@@ -218798,6 +218798,15 @@
         K.checkTiles({ driftProfile: { night: { ppm: -12.11, spanMs: 2.16e7 } }, hostAxis: { applied: false, reason: 'rate-refused' } }, null, null)
       );
 
+      /* A strap series with no usable value is absent, and it is never a count of 0. */
+      var noDev = { nSelf: 500, nDev: 0, devReason: 'no device interval in the series was finite' };
+      var rrTile = (K) => K.checkTiles({ deviceRR: [] }, null, noDev);
+      T.ok('4 · a strap file with no usable interval names the cause', /no device interval in the series was finite/.test(rrTile(C)) && !/gave 0/.test(rrTile(C)));
+      plant('an absent strap count that reads as 0', 'rr.devReason ? esc(short(rr.devReason)) :', 'false ? 0 :', rrTile);
+      T.ok('4 · an empty strap file says so', /the strap file holds no interval/.test(C.checkTiles({ deviceRR: [] }, null, null)));
+      var noClock = C.checkTiles({ driftProfile: { nightReason: 'no-time-reference: the file has one clock' } }, null, null);
+      T.ok('4 · the clock reason has no code word', /the file has one clock/.test(noClock) && !/no-time-reference/.test(noClock));
+
       /* 5 · The heart-rate difference needs both values. */
       var hr = {
         overlayStepSec: 60,
