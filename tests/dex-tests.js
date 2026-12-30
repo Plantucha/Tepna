@@ -143218,25 +143218,6 @@
           });
           return out;
         };
-        // board #31670 point 4 · the pulse sensor sentence stands below the 5 min rMSSD chart
-        var chartNote = function (over) {
-          caps(over);
-          return (String((els.trendBody || {}).innerHTML || '').match(/<div class="q-note">([^<]*)<\/div>/) || [])[1];
-        };
-        T.ok(
-          'trend · the sentence about the pulse sensor stands below the rMSSD chart',
-          /^A pulse sensor can read rMSSD too high.*use a chest strap\.$/.test(String(chartNote({}))),
-          String(chartNote({}))
-        );
-        T.eq(
-          'trend · windows with no rMSSD get no sentence',
-          chartNote({
-            epochs: [0, 5, 10].map(function (m) {
-              return { tMin: m, rmssd: null, hr: 60 };
-            })
-          }),
-          ''
-        );
         // XN-8 · the CVHR card of a long record. `reset` clears the elements, so a card that nothing wrote has no display.
         var hrs = [];
         for (var hi = 0; hi < 40; hi++) hrs.push(60 + (hi % 3));
@@ -222654,6 +222635,30 @@
       }
       T.eq('the rMSSD tile of the Whole Night page and of the Variability page carry the sentence once', tiles(31.2).join(' | '), 'tile 1 | tile 1');
       T.eq('a tile with no rMSSD carries none', tiles(null).join(' | '), 'tile 0 | tile 0');
+      /* The 5-minute chart: the block of the app that writes the card, run on made-up windows. */
+      var from = app.indexOf('const rmPts = holesCut('),
+        end = "$('trendCard').style.display = 'block';";
+      var block = from < 0 ? '' : app.slice(from, app.indexOf(end, from) + end.length);
+      T.ok('control · the block of the 5-minute chart was found', block.length > 500 && block.length < 4000, String(block.length));
+      function chart(values) {
+        var els = { trendBody: {}, trendCard: { style: {} } };
+        var ui = { epochPoints: (e, k) => e.map((x) => x[k]), lineChart: (pts, col, o) => '<svg>' + o.label + '</svg>', COLORS: {}, timeX: () => () => '' };
+        var r = { epochSec: 300, t0Ms: 0, rmssd: 31.2, dispHr: 60, epochs: values.map((v, i) => ({ tMin: 5 * i, rmssd: v, hr: 60 })) };
+        new Function('$', 'UI', 'holesCut', 'evBadge', 'numTxt', 'window', 'r', block)(
+          (id) => els[id],
+          ui,
+          (p) => p,
+          () => '',
+          String,
+          { PPGProfile: P },
+          r
+        );
+        return els.trendBody.innerHTML.replace(/<div class="mini-h">[\s\S]*?<\/span><\/div>/g, '').replace(/<\/?div[^>]*>/g, '');
+      }
+      var RM = '<svg>rMSSD of each 5 min window</svg>',
+        HR = '<svg>Pulse rate of each 5 min window</svg>';
+      T.eq('the sentence stands directly below the rMSSD chart, also when the first window has no value', chart([null, 32, 31]), RM + WORDS + HR);
+      T.eq('windows with no rMSSD get no sentence', chart([null, null, null]), RM + HR);
       /* The length of a record says nothing about the error of its value, so no label calls it valid. */
       var src = (app.match(/const tierText = \(r\) =>[\s\S]*?;\n/) || [''])[0];
       var labels = ((dsp.match(/tierMsg = \{([\s\S]*?)\}\[tier\]/) || [])[1] || '').match(/'[^']*[a-z]{4}[^']*'(?=,|\n|$)/g) || [];
