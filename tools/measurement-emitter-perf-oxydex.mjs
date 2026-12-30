@@ -83,7 +83,7 @@ export const NIGHTS = [
   'O2Ring S 2100_20260514230500.csv',
   'O2Ring S 2100_20260515232000.csv'
 ];
-const CALL = 'measurement: oxyBuildMeasurementBlocks(n, { code: opts.code }),';
+const CALL = 'measurement: n.fileMeasurement || oxyBuildMeasurementBlocks(n, { code: opts.code }),';
 export const OXY_FILES = [
   'kernel-constants.js',
   'signal-frame.js',

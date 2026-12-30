@@ -58505,7 +58505,7 @@
          over a silent default, and the return named no age, so no surface could say so. */
       var kzAssumed = B.computeKarvonenZones(null, { rmssd: 1.4 }, { hrRest: 55 }, null, null, null, null, undefined, 480);
       T.eq('N1-13 · an unentered age is named as an assumption', kzAssumed && kzAssumed.ageAssumed, true);
-      T.eq('N1-13 · and the age the zones used travels with them', kzAssumed && kzAssumed.ageUsed, 49);
+      T.eq('N1-13 · and the age the zones used travels with them', kzAssumed && kzAssumed.ageUsed, 42);
       T.ok(
         'N1-13 · the method line says the age was not entered',
         !!(kzAssumed && kzAssumed.method && kzAssumed.method.indexOf('ASSUMED') >= 0),
@@ -125091,12 +125091,12 @@
       var rows = Array(2000).fill({ hr: 60, motion: 0, spo2: 96 }),
         hrv = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 };
       var vo2 = B.computeVO2maxEstimate(rows, hrv, null, null, 0, true),
-        vo2At49 = B.computeVO2maxEstimate(rows, hrv, null, null, 49, true);
-      T.eq('an age of 0 is the assumed age of 49, and the estimate says so', [vo2.vo2est, vo2.ageAssumed, vo2At49.ageAssumed], [vo2At49.vo2est, true, false]);
+        vo2At42 = B.computeVO2maxEstimate(rows, hrv, null, null, 42, true);
+      T.eq('an age of 0 is the assumed age of 42, and the estimate says so', [vo2.vo2est, vo2.ageAssumed, vo2At42.ageAssumed], [vo2At42.vo2est, true, false]);
       var zones = function (age) {
-        return B.computeKarvonenZones(rows, hrv, vo2At49, null, null, null, null, age, null, true);
+        return B.computeKarvonenZones(rows, hrv, vo2At42, null, null, null, null, age, null, true);
       };
-      T.eq('…and the zones say so', [zones(0).hrMax, zones(0).ageAssumed, zones(49).ageAssumed], [zones(49).hrMax, true, false]);
+      T.eq('…and the zones say so', [zones(0).hrMax, zones(0).ageAssumed, zones(42).ageAssumed], [zones(42).hrMax, true, false]);
 
       // a copy of the night with null at each refused path
       var night = {
@@ -126087,7 +126087,7 @@
       };
       T.eq('an edit makes the estimate again: with no age the maximum and the label say "assumed"', again({}).slice(2), [true, true, true]);
       T.eq('…and with an own age of 40 they do not (208 − 0.7 × 40 = 180)', again({ age: 40 }), [false, 180, false, false, false]);
-      T.eq('…and a profile that holds no age falls back to 49 (208 − 0.7 × 49 = 173.7)', again({}, null, 0)[1], 174);
+      T.eq('…and a profile that holds no age falls back to 42 (208 − 0.7 × 42 = 178.6)', again({}, null, 0)[1], 179);
       T.eq(
         '…a record with no estimate leaves, and an estimate that cannot be made again stays',
         [
@@ -127280,6 +127280,115 @@
         })
       );
       T.eq('B1 · a stampless night names its span as assumed', unstamped.gapSpanSource, 'assumed-1Hz');
+    });
+
+    group('OxyDex export · the default age and the count of the gaps', 'oxydex-dsp · oxydex-profile · known-answer', function (T) {
+      var B = env.OxyDex && env.OxyDex._bare;
+      if (!(B && typeof B.computeDataGaps === 'function' && typeof env.OxyDex.coverage === 'function')) {
+        T.skip('OxyDex._bare.computeDataGaps / OxyDex.coverage exposed', 'not on the bare surface');
+        return;
+      }
+      // ── one default age in the shared profile and in both files of OxyDex ──
+      var src = env.sources || {},
+        ageOf = function (file, re) {
+          var m = re.exec(src[file] || '');
+          return m ? +m[1] : null;
+        };
+      if (src['dex-profile.js'] && src['oxydex-dsp.js'] && src['oxydex-profile.js']) {
+        var shared = ageOf('dex-profile.js', /\bDEFAULT_AGE = (\d+)/);
+        T.ok('the shared profile states one default age', shared > 0, String(shared));
+        T.eq('the calculation of OxyDex has the default age of the shared profile', ageOf('oxydex-dsp.js', /\bOX_DEFAULT_AGE = (\d+)/), shared);
+        T.eq('the profile of OxyDex has the default age of the shared profile', ageOf('oxydex-profile.js', /\bUP_DEFAULT_AGE = (\d+)/), shared);
+        T.eq(
+          'no other fixed age stands behind a missing one',
+          [src['oxydex-dsp.js'], src['oxydex-profile.js']].map(function (s) {
+            return (s.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').match(/(?:\bage|'profAge'\), 10\)) *(?:\|\||=|:) *\d+/gi) || []).join();
+          }),
+          ['', '']
+        );
+      } else T.skip('the source of the three files is here', 'no source text in this runner');
+      var rows60 = Array(2000).fill({ hr: 60, motion: 0, spo2: 96 }),
+        hrv = { rmssd: 2, hrFloor: 60, hrSlope: -0.6 },
+        noAge = B.computeVO2maxEstimate(rows60, hrv, null, null, null, false),
+        kv = B.computeKarvonenZones(rows60, hrv, noAge, null, null, null, null, null, null, false);
+      T.ok('with no age, the estimate and the zones name 42 and say assumed', /age 42 assumed/.test(noAge.hrMaxSource) && /age 42 ASSUMED/.test(kv.method), noAge.hrMaxSource + ' | ' + kv.method);
+
+      // ── a run of empty readings is a gap ──
+      var T0 = Date.UTC(2026, 0, 1, 0, 0, 0),
+        mk = function (n, emptyFrom, emptyTo) {
+          var out = [];
+          for (var i = 0; i < n; i++) out.push({ t: T0 + i * 1000, spo2: i >= emptyFrom && i < emptyTo ? null : 96 });
+          return out;
+        },
+        pick = function (g) {
+          return g && [g.gapCount, g.maxGapSec, g.gapPct];
+        };
+      T.eq('CONTROL · a full hour has no gap', pick(B.computeDataGaps(mk(3601, 0, 0))), [0, 0, 0]);
+      // readings at 899 s and at 1800 s: the step is 901 s, and 901 of 3600 s is 25.0 %
+      var holed = mk(3601, 900, 1800);
+      T.eq('900 empty readings in a row are one gap of 901 s', pick(B.computeDataGaps(holed)), [1, 901, 25]);
+      T.eq(
+        'the same 900 rows absent from the file give the same gap',
+        pick(
+          B.computeDataGaps(
+            holed.filter(function (r) {
+              return r.spo2 !== null;
+            })
+          )
+        ),
+        [1, 901, 25]
+      );
+      T.eq('one empty reading is a step of 2 s, and that is no gap', pick(B.computeDataGaps(mk(3601, 900, 901))), [0, 0, 0]);
+      T.eq('two empty readings are a step of 3 s, and that is a gap', pick(B.computeDataGaps(mk(3601, 900, 902))), [1, 3, 0.1]);
+      T.eq('a reading that is not a number is empty also', pick(B.computeDataGaps(mk(3601, 900, 1800).map((r) => (r.spo2 === null ? { t: r.t, spo2: NaN } : r)))), [1, 901, 25]);
+      T.eq('a row with no reading key counts as recorded', pick(B.computeDataGaps(mk(3601, 900, 1800).map((r) => ({ t: r.t })))), [0, 0, 0]);
+      T.eq('a file with no reading at all has no count, and it is not called clean', B.computeDataGaps(mk(600, 0, 600)), null);
+      var cov = env.OxyDex.coverage(holed, T0),
+        segs = cov && (cov.segments || cov.segs);
+      T.eq('the coverage finds the same hole', segs && segs.length, 2);
+    });
+
+    group('OxyDex export · one spread, and the names of the page in the CSV', 'oxydex-render · oxydex-app · known-answer', function (T) {
+      var src = env.sources || {},
+        render = src['oxydex-render.js'],
+        app = src['oxydex-app.js'],
+        reg = src['oxydex-registry.js'];
+      if (!render || !app || !reg) {
+        T.skip('the source of the three files is here', 'no source text in this runner');
+        return;
+      }
+      var cut = (render.match(/function oxyNightSpread\(vals\) \{\n[\s\S]*?\n\}\n/) || [''])[0];
+      T.ok('ANTI-VACUITY · the spread was cut from oxydex-render.js', cut.length > 0);
+      var spread = new Function(cut + 'return oxyNightSpread;')();
+      // 40, 50, 60: the squares add up to 200, and 200 / 2 = 100
+      T.eq('three nights 40, 50, 60 have a spread of 10', spread([40, 50, 60]), 10);
+      T.eq('one night has no spread', [spread([40]), spread([]), spread(null)], [null, null, null]);
+      if (env.OXYCross) {
+        var four = [41.2, 55.1, 38.7, 60.4],
+          json = env.OXYCross.crossNight(
+            four.map(function (v, i) {
+              return { x: i, t: Date.UTC(2026, 0, 1 + i, 22), v: v, w: 1 };
+            }),
+            { good: 'down' }
+          );
+        T.eq('the JSON gives the same spread', json.sd, +spread(four).toFixed(1));
+      } else T.skip('the cross-night module of OxyDex is here', 'not in this runner');
+      T.ok('the card of the stress index uses it', /nsiSD = \+oxyNightSpread\(nsiVals\)/.test(render));
+      T.ok('the card of the SpO₂ variability uses it', /spo2CV = oxySpo2NightCV\(oxyNightSpread\(spo2Vals\), spo2Mean\)/.test(render));
+      // 94, 95, 96: the spread is 1, and 1 / 95 is 1.05 %. The count of the nights gave 0.86 %, in another colour.
+      if (env.OxySpo2NightCV) T.eq('three nights 94, 95, 96 vary by 1.05 %', env.OxySpo2NightCV(spread([94, 95, 96]), 95), 1.05);
+
+      // the rows of the nadir levels, cut from the CSV writer and run
+      var title = (app.match(/lines\.push\(\s*'',\s*'HYPOXIC LOAD[\s\S]*?\n *\);\n/) || [''])[0],
+        rows = (app.match(/(?: {8}'  Nadir [^\n]*nadirBins\.[^\n]*\n){4}/) || [''])[0];
+      T.ok('ANTI-VACUITY · the four rows and the title were cut from oxydex-app.js', rows.length > 0 && title.length > 0);
+      var out = new Function('n', 'return [' + rows + '];')({ spo2Adv: { nadirBins: { above91: 7, b90_91: 5, b88_89: 3, b85_87: 2, below85: 1 } } });
+      T.eq('the CSV names each level, and the last one holds both low groups', out, ['  Nadir >91%,7', '  Nadir 90-91%,5', '  Nadir 88-89%,3', '  Nadir <88%,3']);
+      T.ok('the page has the same two names', /label: 'Nadir >91%'/.test(reg) && /label: 'Nadir <88%'/.test(reg));
+      var lines = [];
+      new Function('lines', 'n', 'csvNum', title)(lines, { hypLoad: { hypoxicLoad: 12, hlLabel: 'x' } }, String);
+      T.eq('the title says that the formula is our own', lines[1], 'HYPOXIC LOAD (own formula: ODI-3 × mean depth × mean length)');
+      T.eq('…and no comma splits the title into two cells', lines[1].indexOf(','), -1);
     });
 
     group('OxyDex parseJSONL round-trips every field, and tells ABSENT from ZERO', 'oxydex-dsp · parse · known-answer · mutation-pinned', function (T) {
@@ -170064,6 +170173,137 @@
       }
     });
 
+    /* A SAVED REVIEW HOLDS WHAT THE FILE HELD. The loader took each block by name, and its list was older
+       than the list of the writer: `research`, the clock scan, the dropped rows and the coverage came
+       back as `null`. This group compares every field, so a block that the writer gains later is red
+       here until the loader takes it. */
+    group('OxyDex export · load, save, and every field is the same', 'oxydex-dsp · self-ingest · round trip', function (T) {
+      var OD = env.OxyDex;
+      if (!(OD && OD.compute && OD.loadOwnExport && OD.buildNightElement && OD.fileRecording)) {
+        T.ok('the OxyDex export functions reach this lane', false, 'namespace not wired');
+        return;
+      }
+      var copy = function (x) {
+        return JSON.parse(JSON.stringify(x));
+      };
+      var csvOf = function (holeSec) {
+        var out = ['Time,Oxygen Level,Pulse Rate,Motion'],
+          t0 = Date.UTC(2026, 5, 12, 23, 0, 0);
+        for (var i = 0; i < 5400; i++) {
+          var c = i % 300,
+            spo2 = c < 40 ? 97 - Math.min(9, Math.round(Math.abs(20 - Math.abs(c - 20)) / 2)) : 97 - (i % 7 === 0 ? 1 : 0);
+          var at = new Date(t0 + (i + (i >= 2700 ? holeSec : 0)) * 1000).toISOString().slice(0, 19);
+          out.push(at + ',' + spo2 + ',' + (56 + (i % 11) + (c > 30 && c < 50 ? 14 : 0)) + ',' + (i % 90 === 0 ? 5 : 0));
+        }
+        return out.join('\n');
+      };
+      var differ = function (a, b, path, out) {
+        if (Object.is(a, b)) return out;
+        if (a && b && typeof a === 'object' && typeof b === 'object') {
+          var keys = Object.keys(a).concat(
+            Object.keys(b).filter(function (k) {
+              return !(k in a);
+            })
+          );
+          keys.forEach(function (k) {
+            differ(a[k], b[k], path + '.' + k, out);
+          });
+          return out;
+        }
+        out.push(path);
+        return out;
+      };
+      var leaves = function (x) {
+        return x && typeof x === 'object'
+          ? Object.keys(x).reduce(function (n, k) {
+              return n + leaves(x[k]);
+            }, 0)
+          : 1;
+      };
+      [
+        { name: 'a night with no hole', hole: 0, rich: false },
+        { name: 'a night with a hole', hole: 3600, rich: false },
+        { name: 'a night with the signal quality block', hole: 0, rich: true }
+      ].forEach(function (c) {
+        var file = copy(OD.compute({ text: csvOf(c.hole) }, { fname: 'made-up.csv', rich: c.rich, code: { manifestHash: 'aaaaaaaaaaaa', computeHash: 'bbbbbbbbbbbb' } }));
+        var el = file.nights[0];
+        T.ok('CONTROL · ' + c.name + ': the file holds the blocks', leaves(el) > 300 && !!el.research.extras && !!el.clockSeamScan && !!el.rowsDropped && !!el.measurement, leaves(el) + ' values');
+        T.eq('CONTROL · ' + c.name + ': coverage and signal quality are there when they must be', [!!el.coverage, !!el.signalQuality], [c.hole > 0, c.rich]);
+        var got = OD.loadOwnExport(copy(file));
+        var n = got.nights[0];
+        var back = copy(OD.buildNightElement(n, { provenance: el.provenance, kernel: el.kernel }));
+        T.eq(c.name + ': no field of the night differs after a load and a save', differ(el, back, 'night', []), []);
+        T.eq(c.name + ': the recording block is the same', differ(file.recording, copy(OD.fileRecording(got.nights)), 'recording', []), []);
+        T.eq(c.name + ': the time series are the same', differ(file.timeseries, copy(OD.buildTimeseriesBlock(got.nights)), 'timeseries', []), []);
+        T.eq(c.name + ': no series sits where a calculation starts from it', [n.spo2Series, n.hrSeries, n.tchEpochs], [undefined, undefined, undefined]);
+        T.eq(c.name + ': the recorded time of the night is back', n.stats.recordedMin, el.stats.recordedMin);
+      });
+      /* An ECG night that is paired after the load fills one cell of the table, and no other cell moves. */
+      var richFile = copy(OD.compute({ text: csvOf(0) }, { fname: 'made-up.csv', rich: true })),
+        richNight = OD.loadOwnExport(copy(richFile)).nights[0],
+        again = function (night, fusion) {
+          return copy(OD.buildNightElement(night, { rich: true, ecgFusion: fusion }));
+        },
+        noEcg = again(richNight, null),
+        withEcg = again(richNight, { hrCrossCheck: { deltaBpm: -2.5, oxyMeanHr: 57.5, ecgMeanHr: 60 } }),
+        cellAt = 'sq.channels.pulse.reference';
+      T.ok('CONTROL · with no ECG night the cell says so', /^no-reference/.test(noEcg.signalQuality.channels.pulse.reference.reason));
+      T.eq(
+        'a paired ECG night fills the reference cell of the pulse',
+        [withEcg.signalQuality.channels.pulse.reference.value, withEcg.signalQuality.channels.pulse.reference.signedDeltaBpm, withEcg.signalQuality.channels.pulse.reference.reason],
+        [2.5, -2.5, null]
+      );
+      T.eq(
+        'and no other cell of the file moves',
+        differ(richFile.nights[0].signalQuality, withEcg.signalQuality, 'sq', []).filter(function (p) {
+          return p.indexOf(cellAt) !== 0;
+        }),
+        []
+      );
+      T.eq('the loaded night itself does not change', differ(richFile.nights[0].signalQuality, richNight.fileSignalQuality.signalQuality, 'sq', []), []);
+      var noPulse = Object.assign({}, richNight, { fileSignalQuality: { signalQuality: { channels: { pulse: { inputNote: 'no-input: x', reference: { reason: 'no-input: x' } } } } } });
+      T.eq('a pulse column with no reading keeps its reason', again(noPulse, { hrCrossCheck: { deltaBpm: 1 } }).signalQuality.channels.pulse.reference.reason, 'no-input: x');
+      T.eq('a file with no table stays with none', again(Object.assign({}, richNight, { fileSignalQuality: { signalQuality: null } }), { hrCrossCheck: { deltaBpm: 1 } }).signalQuality, null);
+      /* A block that the file does not hold is absent, and a retired label stays away. */
+      var bare = OD._bare.parseJSONL(JSON.stringify({ date: '2026-01-01', stats: { durationMin: 60 } }))[0];
+      T.eq(
+        'a file with no research block gives null for each of its names',
+        [
+          'ct94',
+          'extras',
+          'rolling',
+          'patScore',
+          'dfa',
+          'fft',
+          'hrEnt',
+          'ssi',
+          'circHR',
+          'spo2Ent',
+          'hypLoad',
+          'recIdx',
+          'breathI',
+          'oxyCrash',
+          'hrnDip',
+          'desatAsym',
+          'slopes',
+          'pbMet',
+          'sleepArch',
+          'odi1',
+          'clockSeamScan',
+          'rowsDropped',
+          'contentId'
+        ].filter(function (k) {
+          return bare[k] !== null;
+        }),
+        []
+      );
+      T.eq('and it gets no coverage, measurement or recorded time', ['coverage' in bare, 'fileMeasurement' in bare, 'recordedMin' in bare.stats], [false, false, false]);
+      var old = OD._bare.parseJSONL(JSON.stringify({ date: '2026-01-01', stats: { durationMin: 60 }, research: { hypLoad: { hypoxicLoad: 7.9, hlLabel: 'High' } } }))[0].hypLoad;
+      T.eq('a label with no cited band does not come back from an old file, and its value does', [old.hypoxicLoad, old.hlLabel, old.hlLabelReason], [7.9, null, 'no-cited-band']);
+      T.eq('two nights from a file get no block of one recording', OD.fileRecording([{ fileRecording: {} }, { fileRecording: {} }]), null);
+      T.ok('the save button writes that recording block', /recording: OxyDex\.fileRecording\(nights\) \|\| \{/.test((env.sources || {})['oxydex-app.js'] || ''));
+    });
+
     /* ════ SELF-INGEST — loadOwnExport clinical reload (SELF-INGEST-2026-06-27 §7) ════
      Reload OxyDex's OWN v2.0 envelope back into OxyDex as a FAITHFUL, review-mode clinical view —
      never recompute, re-grade, or re-stamp. Runs LIVE in BOTH runners off OxyDex.compute() +
@@ -187003,7 +187243,7 @@
       var as = B.computeVO2maxEstimate(rows, HRV, null, null, 49, false),
         ka = B.computeKarvonenZones(rows, HRV, as, null, null, null, null, 49, null, false);
       T.ok(
-        '🔴 the default age 49 is called assumed',
+        '🔴 an age of 49 that nobody entered is called assumed',
         as.ageAssumed === true && /age 49 assumed/.test(as.hrMaxSource) && ka.ageAssumed === true && /age 49 ASSUMED/.test(ka.method),
         as.hrMaxSource + ' | ' + ka.method
       );
@@ -214656,7 +214896,7 @@
       }
       // d465645b6edd — an unentered age is ASSUMED, named, and costs confidence
       var vA = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, undefined);
-      var vE = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 49);
+      var vE = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 42);
       /* The tier hook names the facts that nobody entered, and the night record carries them. */
       var hooks0 = env.OxyDex.getHooks();
       try {
@@ -214774,10 +215014,10 @@
       T.eq('a night measured on 12.5 % comes before both', quiet6(struck6, 85, 100), 'Not fully assessed');
       T.eq('B6 · a burden found on 12.5 % keeps its word', word6(imp6(10, 800, 100)), 'Significant burden');
       T.ok('B6 · …and carries the share too', /SpO₂ measured on 12\.5% of the recording/.test(imp6(10, 800, 100)));
-      // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 49 an entered 49 gives
+      // the assumption fires at 0 too (`age > 0`, not `>= 0`), and assumes exactly the 42 an entered 42 gives
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
-      T.eq('B2 · the assumed age is 49: same estimate as an entered 49', vA && vE && vA.vo2est, vE && vE.vo2est);
+      T.eq('B2 · the assumed age is 42: same estimate as an entered 42', vA && vE && vA.vo2est, vE && vE.vo2est);
       // the label ladder at both sides of each rung (inputs found by search; vo2est asserted first so a drift reds here)
       var vo2At = function (hr, rmssd) {
         var rr = [];
@@ -215307,7 +215547,7 @@
           T.eq('profile · a manual 30 is out of range (> 30 is strict) ⇒ not manual', RH().source, 'estimate');
           R.set('UP', { hrRestOverride: 0 });
           R.set('_upHRrest', null);
-          T.eq('profile · no age ⇒ the 49 the rest of the file assumes ⇒ 71 − 12.25 = 59', RH().hrRest, 59);
+          T.eq('profile · no age ⇒ the 42 the rest of the file assumes ⇒ 71 − 10.5 = 60.5, which rounds to 61', RH().hrRest, 61);
           R.set('UP', { age: 400 });
           T.eq('profile · the estimate is clamped at 45', RH().hrRest, 45);
           R.set('UP', { age: -100 });
