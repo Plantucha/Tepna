@@ -1086,6 +1086,24 @@ window.evBadge = evBadge;
     );
   }
 
+  /* THE DIRECTION OF THE MAIN WAVE, in words that a reader sees. `mainWave` of the result is the only input, so this
+     decides nothing. It names no electrode as the cause, because an upright lead with a deep S wave reads the same.
+     `full` gives the whole text. A card on the same page as a whole text takes the short one. A usual signal gets no
+     notice, and a record with no beat to read has no PVC count, so it gets none too. */
+  const WAVE_CHECK = ' Check the electrodes or the strap.';
+  function waveNotice(w, full) {
+    if (!w) return '';
+    if (w.turnedOver) {
+      const more = full ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.' : '';
+      return `<div class="ov-warn">The main wave points down in this recording. The app turned the signal to find the beats.${more}</div>`;
+    }
+    if (w.reason === 'main-wave-direction-changes')
+      return `<div class="ov-warn">The main wave points up in some parts of this recording and down in others. The app did not turn the signal. Beat times can shift by about 30 ms, and some PVC calls can be false.${full ? WAVE_CHECK : ''}</div>`;
+    if (w.reason === 'main-wave-direction-not-clear')
+      return `<div class="ov-note">The direction of the main wave is not clear, so the app did not turn the signal.${full ? ' Many normal leads look like this.' : ''}</div>`;
+    return '';
+  }
+
   function renderBeatPanel(scope) {
     const el = ovEl('ovBeat');
     if (!el || !scope.data) return;
@@ -1190,6 +1208,7 @@ window.evBadge = evBadge;
       '</div></div></div>';
 
     const m = r.morph;
+    const wave = waveNotice(r.mainWave, true);
     /* Beats that exist and carry no class are a different finding from no beats at all. */
     let beats = `<div class="ov-none">${m && m.beatsUnassessed > 0 ? 'None of the ' + m.beatsUnassessed.toLocaleString('en-US') + ' beats could be assessed.' : 'No beat class was computed for this recording.'}</div>`;
     if (m && m.beatsAssessed > 0) {
@@ -1212,7 +1231,8 @@ window.evBadge = evBadge;
         li('V', m.nPVC) +
         li('S', m.nPAC) +
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
-        '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
+        '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>' +
+        wave;
     }
     const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
@@ -1902,6 +1922,7 @@ window.evBadge = evBadge;
     scopeGridNote,
     overviewTiles,
     ovTile,
+    waveNotice,
     sparkline,
     ovIcon,
     rhythmTile,

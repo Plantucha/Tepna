@@ -90568,6 +90568,35 @@
         /BEAT span/.test(exH.quality.coverageNote) && /fileCoveragePct/.test(exH.quality.coverageNote),
         exH.quality.coverageNote.slice(0, 80)
       );
+      T.ok('A1 export · the note says that the cut edges are not in the file length', /When edgeSettle\.applied is true, fileSpanMin leaves out/.test(exH.quality.coverageNote));
+
+      // ── the page export names each refused window, with the words of the node-export (Tern #31321) ─
+      T.ok('ANTI-VACUITY · the head plant has refused windows', rH.epochsRefused.length > 0, String(rH.epochsRefused.length));
+      T.eq('the page export counts each refused window', (exH.recording.epochsRefused || []).length, rH.epochsRefused.length);
+      T.ok(
+        '…each with its time and its reason',
+        (exH.recording.epochsRefused || []).every(function (e) {
+          return Number.isFinite(e.tMin) && typeof e.reason === 'string' && e.reason.length > 0;
+        }),
+        JSON.stringify((exH.recording.epochsRefused || [])[0])
+      );
+      T.eq('…and the two exports write one list', JSON.stringify(exH.recording.epochsRefused), JSON.stringify(D.buildNodeExport(rH).recording.epochsRefused));
+      T.ok('CONTROL · a recording with no refused window has no such key', !('epochsRefused' in D.buildSummaryExport(Object.assign({}, rC, { epochsRefused: [] })).recording));
+      T.eq('the page export has the pNN50 of the whole record', D.buildSummaryExport(rC).hrv.time.wholeRecordPNN50, rC.pnn50);
+      T.eq('…and an absent one is null', D.buildSummaryExport(Object.assign({}, rC, { pnn50: undefined })).hrv.time.wholeRecordPNN50, null);
+      T.ok(
+        'the mode sentence names the cut edges only when there is a cut',
+        /-min file \(cut edges left out\)/.test(D.classifyMode(600, null, null, false, 1200, true).modeWhy) && /-min file$/.test(D.classifyMode(600, null, null, false, 1200).modeWhy),
+        D.classifyMode(600, null, null, false, 1200, true).modeWhy
+      );
+      var rS = D.analyzeSettled(head);
+      T.ok('ANTI-VACUITY · the settled analysis cut the edges of the head plant', !!rS && rS.settle.applied === true && rS.fileSpanMin < 20, String(rS && rS.fileSpanMin));
+      T.ok(
+        'the mode sentence and the tier note of a settled analysis both name the cut edges',
+        /cut edges left out/.test(rS.modeWhy) && /cut edges left out/.test(rS.tierMsg),
+        rS.modeWhy + ' / ' + rS.tierMsg
+      );
+      T.ok('CONTROL · the analysis with no cut names none', !/cut edges/.test(rH.modeWhy + rH.tierMsg));
       T.ok('A1 export · the tier note reaches the consumer that reads `recording` alone', /carry no beat/.test(exH.recording.tierNote), String(exH.recording.tierNote).slice(-110));
 
       // ── A2 · where the published rate came from ──────────────────────────────────────────────
@@ -91761,6 +91790,23 @@
       var fast = K.call(r.x, 130, r.P);
       T.eq('the shortcut gives the same calls', fast.called, all.called);
       T.ok('and it skips the nets on the beats that cannot be a PVC', fast.beatsByNets < 20 && all.beatsByNets === 150, fast.beatsByNets + ' of 150');
+      /* The app gives this program the samples as recorded, also after it turned a copy to find the beats. That is right
+         only while the sign of the samples changes no answer. The place of a mark does change it (board #31412). */
+      var opposite = Int16Array.from(r.x, function (v) {
+        return v === -32768 ? 32767 : -v;
+      });
+      var down = K.call(opposite, 130, r.P, true);
+      T.eq('the opposite samples with the same marks give the same calls', down.called, all.called);
+      T.eq('… and the same score for each of the 150 beats', [down.score.length, Array.from(down.score)], [150, Array.from(all.score)]);
+      var late = K.call(
+        r.x,
+        130,
+        Array.from(r.P, function (p) {
+          return p + 4;
+        }),
+        true
+      );
+      T.ok('CONTROL · marks that sit 4 samples late do change the scores', JSON.stringify(Array.from(late.score)) !== JSON.stringify(Array.from(all.score)));
 
       /* NOISE, ODD BEATS AND BLOCK EDGES (Osprey #28995). The signal above has no beat that the program
          refuses, so the refusal could go away unseen. This one is 436 s long, with five bursts of noise,
@@ -126326,8 +126372,92 @@
         );
         return got.split('\n').slice(1).join(' | ');
       };
-      T.eq('CONTROL · a dated recording stamps each RR row', rrText(t0), '2026-11-01T22:30:06.000;1000 | 2026-11-01T22:30:07.000;990');
-      T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';1000 | ;990');
+      T.eq('CONTROL · a dated recording stamps its RR row, and the first beat has none', rrText(t0), '2026-11-01T22:30:07.000;990');
+      T.eq('each RR row of an undated recording has an empty stamp', rrText(null), ';990');
+
+      /* THE TIME ACROSS A GAP IS NO INTERVAL. The file held it as one row, and the page left it out of its HRV. */
+      var said = '';
+      var rrOf = function (r) {
+        var got = null;
+        new Function('RESULT', 'dl', 'showOK', rr + 'exportRR();')(
+          r,
+          function (text) {
+            got = text;
+          },
+          function (m) {
+            said = m;
+          }
+        );
+        return got.split('\n').slice(1);
+      };
+      var rrGap = function (gap, seam) {
+        return rrOf({ t0Ms: t0, nn: [980, 1000, 21083, 990], tt: [1, 2, 23.083, 24.073], nnSpansGap: gap, nnSpansSeam: seam }).join(' | ');
+      };
+      var three = '2026-11-01T22:30:07.000;1000 | 2026-11-01T22:30:28.083;21083 | 2026-11-01T22:30:29.073;990',
+        two = '2026-11-01T22:30:07.000;1000 | 2026-11-01T22:30:29.073;990';
+      T.eq('the first beat has no interval, and with no mark each other row is in the file', rrGap([0, 0, 0, 0], []), three);
+      T.ok('…and the message counts three rows and one left out', /exported: 3 intervals\. Left out: 1 \(/.test(said), said);
+      T.eq('the row across a gap stays out, and the next stamp still shows the gap', rrGap([0, 0, 1, 0], []), two);
+      T.ok('…and the message states both counts', /exported: 2 intervals\. Left out: 2 \(/.test(said), said);
+      T.eq('the row across a clock step stays out', rrGap([0, 0, 0, 0], [0, 0, 1, 0]), two);
+
+      var E = env.ECGDSP;
+      if (!E || typeof E.analyze !== 'function' || typeof E.genSynthetic !== 'function') {
+        T.ok('ECGDSP.analyze and genSynthetic are co-loaded', false, 'not loaded');
+        return;
+      }
+      var rec = E.genSynthetic({ durSec: 300 });
+      var plain = E.analyze(rec),
+        step = E.analyze(Object.assign({}, rec, { clockResyncs: [{ idx: Math.floor(rec.int16.length / 2) }] }));
+      var at = step.nnSpansSeam.indexOf(1);
+      T.eq('ANTI-VACUITY · a real analysis marks one interval at the clock step', step.nnSpansSeam.filter(Boolean).length, 1);
+      T.eq('CONTROL · a recording with no step marks none', plain.nnSpansSeam.filter(Boolean).length, 0);
+      T.eq('CONTROL · with no step, only the first beat stays out', rrOf(plain).length, plain.nn.length - 1);
+      var rows = rrOf(step);
+      T.eq('a real clock step takes one more row out of the file', rows.length, step.nn.length - 2);
+      T.ok('…and the message counts it', said.indexOf('exported: ' + rows.length + ' intervals. Left out: 2 (') >= 0, said);
+      T.ok(
+        '…and it is the row of the step',
+        at > 0 &&
+          !rows.some(function (l) {
+            return l.indexOf(new Date(step.t0Ms + step.tt[at] * 1000).toISOString().replace('Z', '')) === 0;
+          }),
+        'row ' + at
+      );
+      T.ok('no export carries the mask of the step', JSON.stringify([E.buildSummaryExport(step), E.buildNodeExport(step)]).indexOf('nnSpansSeam') < 0);
+    });
+
+    /* The page and its exports use the same words (Tern #31321). */
+    group('ECGDex page against export — the message, the file length and the CSV notes', 'ecgdex-app · export words', function (T) {
+      var src = String((env.sources || {})['ecgdex-app.js'] || '');
+      var cut = function (name) {
+        var m = src.match(new RegExp('\\n  function ' + name + '\\([^]*?\\n  }\\n'));
+        return m ? m[0] : '';
+      };
+      var sel = cut('selectRecording'),
+        words = cut('_cutWord') + cut('_fileWord') + cut('_fileSpanWhy');
+      T.ok('ANTI-VACUITY · the functions were cut from ecgdex-app.js', sel.length > 100 && words.length > 200, sel.length + ' / ' + words.length);
+      if (!sel || !words) return;
+      var log = [];
+      new Function(
+        'log',
+        'var allRecordings = { b: { id: 2 } }, activeKey = "a", RESULT = null;' +
+          'var $ = function (id) { return { classList: { remove: function (c) { log.push(id + " " + c); } } }; };' +
+          'var renderAll = function (r) { log.push("draw " + r.id); }, renderRecSwitcher = function () {}, renderCrossNight = function () {};' +
+          sel +
+          'selectRecording("none"); selectRecording("b");'
+      )(log);
+      T.eq('another night takes the old message away before it draws', log.join(' | '), 'aOK show | draw 2');
+      var why = new Function(words + 'return _fileSpanWhy;')();
+      var rec = function (settle) {
+        return { fileSpanMin: 435.1, durMin: 400, uncoveredEdgeMin: 30, settle: settle };
+      };
+      T.eq('a file with cut edges says that they are left out', why(rec({ applied: true })), ' of a 435.1 min file (cut edges left out)');
+      T.eq('CONTROL · a file with no cut keeps its text', why(rec({ applied: false })) + why(rec(null)), ' of a 435.1 min file of a 435.1 min file');
+      T.eq('no place on the page names the file length without the shared words', (src.match(/fileSpanMin \+ ' min file'|fileSpanMin} min file/g) || []).length, 1);
+      T.ok('the CSV note of rMSSD names the whole record', /\['rMSSD', r\.rmssd[^\n]*'Whole record · /.test(src));
+      T.ok('the CSV note of pNN50 names the whole record', /\['pNN50', r\.pnn50[^\n]*'Whole record · /.test(src));
+      T.ok('the ECG strip counts hours of signal', src.indexOf('} h of signal</span>') > 0 && src.indexOf(' h total</span>') < 0);
     });
 
     /* ════ MUTATION-KILL · the REAL survivors of the 2026-11-30 OxyDex render sweep ═══════════════
@@ -137665,7 +137795,7 @@
             who = age ? ' (age entered)' : ' (no age)';
           T.eq('page at 300 ms · no place has a colour' + who, pg.colour, ['--text3', 'neutral', 'neutral', 'neutral']);
           T.eq('page at 300 ms · each place keeps the value' + who, pg.value, ['300 ms', '300 ms', '300']);
-          T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
+          T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Whole record · parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
           T.eq('page at 300 ms · the badge stays in each place' + who, pg.badge, [true, true, true]);
         });
         T.eq('CONTROL · page at 45 ms with an age has one colour in all four places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok']);
@@ -145348,6 +145478,12 @@
       );
       T.eq('the 2 h file with no usable interval is graded insufficient, never overnight', long.tier, 'insufficient');
       T.ok('…and the message prints the covered minutes beside the file length', /^0 min of beat-covered time in a 120-min file/.test(String(long.tierMsg)), String(long.tierMsg));
+      var longCut = E.analyzeSettled({ int16: sparse(15, 480), fs: FS, source: 'synthetic', t0Ms: T0, durSec: 15 * 480 });
+      T.ok(
+        '…and a file with cut edges says that they are left out',
+        longCut.settle.applied === true && /^0 min of beat-covered time in a \d+-min file \(cut edges left out\) — no interval/.test(String(longCut.tierMsg)),
+        String(longCut.tierMsg)
+      );
       T.eq('…and the long-record flag is off, so no sleep-only analysis runs on it', long.longRec, false);
       T.ok('…and no sleep stage is drawn from it', !long.stages || long.stages.length === 0, String(long.stages && long.stages.length));
       /* CONTROL · a record with usable beats keeps its grade and its wording. */
@@ -223313,6 +223449,87 @@
         T.eq('10 · the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1)
       );
       T.ok('10 · the renderer calls this file', /ECGChecks\.render\(scope\)/.test(rnd));
+    });
+
+    /* The owner asked on 2026-12-29 for a visible notice when the app turns a signal. The page reads `mainWave` only. */
+    group('ECGDex main wave — a notice at each PVC count says when the app turned the signal', 'ecgdex · main wave · notice', function (T) {
+      var U = env.ECGUI,
+        D = env.ECGDSP,
+        src = (env.docs || {})['ecgdex-checks-render.js'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      if (!U || typeof U.waveNotice !== 'function' || !D || !src || !html) {
+        T.skip('ECGUI.waveNotice, the script and the page are available');
+        return;
+      }
+      /* Made-up beats of one direction, or of two halves with two directions. The answer comes from the real function. */
+      function wave(down, up, mix) {
+        var x = new Int16Array(130 * 1300),
+          at = [];
+        for (var i = 130; i < x.length - 130; i += 110) {
+          var turn = mix && i > x.length / 2;
+          x[i] = turn ? -up : up;
+          x[i + 2] = turn ? down : -down;
+          at.push(i);
+        }
+        return D.mainWaveDirection(x, at, 130);
+      }
+      var turned = wave(1000, 100),
+        usual = wave(100, 1000),
+        unclear = wave(1000, 600),
+        both = wave(1000, 100, true),
+        none = D.mainWaveDirection(new Int16Array(1000), [100], 130);
+      T.eq(
+        'control · the five made-up records give the five answers',
+        [turned, usual, unclear, both, none].map((w) => w.turnedOver + ' ' + w.reason).join(' | '),
+        'true null | false null | false main-wave-direction-not-clear | false main-wave-direction-changes | false no-beat-to-read'
+      );
+      var say = (w, p) => U.waveNotice(w, p).replace(/<[^>]+>/g, ''),
+        kind = (w) => [true, false].map((p) => (/^<div class="([\w-]+)">/.exec(U.waveNotice(w, p)) || [])[1] || '').join(' ');
+      T.eq('a turned signal gets a notice in each place', kind(turned), 'ov-warn ov-warn');
+      T.ok(
+        '… the text says that the app turned it, and gives no fault as the cause',
+        /points down in this recording\. The app turned the signal/.test(say(turned, true)) && /deep S wave looks the same, and then nothing is wrong/.test(say(turned, true))
+      );
+      T.eq('a direction that changes gets a notice in each place', kind(both), 'ov-warn ov-warn');
+      T.ok('… the text says that the app did not turn it', /up in some parts of this recording and down in others\. The app did not turn the signal\./.test(say(both, false)));
+      T.eq('a direction that is not clear gets a plain line and no alarm', kind(unclear), 'ov-note ov-note');
+      T.ok('… the text says so', /is not clear, so the app did not turn the signal\. Many normal leads look like this\./.test(say(unclear, true)));
+      T.eq('a usual signal, a record with no beat and a result with no answer get no notice', [usual, none, null, undefined].map(kind).join('').trim(), '');
+
+      /* The page: each place gets the answer of the recording that is open, and a second recording takes it away. */
+      function places(text) {
+        var el = {},
+          w = { ECGUI: { waveNotice: U.waveNotice, recordedSec: () => 1300 } };
+        ['wvQuality', 'wvEctopy', 'wvKlopytat', 'qlTiles'].forEach((id) => (el[id] = { innerHTML: '', hidden: true }));
+        new Function('window', 'document', text)(w, { getElementById: (id) => el[id] || null, createElement: () => ({}), body: null });
+        return [turned, usual].map(function (mw) {
+          try {
+            w.ECGChecks.render({ data: { mainWave: mw } });
+          } catch (_) {
+            /* the tiles need a whole result; the three places are written before them */
+          }
+          return ['wvQuality', 'wvEctopy', 'wvKlopytat'].map((id) => (el[id].hidden ? '-' : /nothing is wrong/.test(el[id].innerHTML) ? 'full' : 'short')).join(' ');
+        });
+      }
+      var want = JSON.stringify(['full short short', '- - -']);
+      T.eq('the three places take the answer, and a usual recording takes it away', JSON.stringify(places(src)), want);
+      ["['wvQuality', true],", "['wvEctopy', false],", "['wvKlopytat', false]"].forEach((line) =>
+        T.ok('PLANT · a place that gets no notice is found: ' + line, src.split(line).length === 2 && JSON.stringify(places(src.replace(line, ''))) !== want)
+      );
+      ['wvQuality', 'wvEctopy', 'wvKlopytat'].forEach((id) => T.eq('the page holds one ' + id, html.split('id="' + id + '"').length - 1, 1));
+      T.ok(
+        '… beside the counts',
+        html.indexOf('id="ectopyBody"') < html.indexOf('id="wvEctopy"') &&
+          html.indexOf('id="wvEctopy"') < html.indexOf('id="klopytatBody"') &&
+          html.indexOf('id="klopytatBody"') < html.indexOf('id="wvKlopytat"') &&
+          html.indexOf('id="qualitySection"') < html.indexOf('id="wvQuality"')
+      );
+
+      /* The card "Beat statistics" stands on two pages and counts PVCs. */
+      var r = { nn: [], durSec: 600, fs: 130, morph: { beatsAssessed: 100, beatsUnassessed: 0, nPVC: 2, nPAC: 1 } },
+        panel = (mw) => (U.overviewPanels(Object.assign({}, r, { mainWave: mw })).split('Beat statistics')[1] || '').split('Evidence and provenance')[0];
+      T.ok('the card with the beat counts holds the whole text', panel(turned).indexOf(U.waveNotice(turned, true)) > 0 && panel(turned).indexOf('PVC') > 0);
+      T.ok('… and not for a usual signal', panel(usual).indexOf('PVC') > 0 && !/main wave/.test(panel(usual)));
     });
 
     /* ECGDex redesign step 7 (2026-12-29): All Numbers reads the finished rows, and Across Nights draws one point
