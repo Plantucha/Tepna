@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8d233be38690" data-compute-hash="4bb7c876e19f">
+<html lang="en" data-manifest-hash="a2c3ad9abfc4" data-compute-hash="4bb7c876e19f">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-Au1gFA72BuAVLESNMGsfMNkW/B4LTVsAtQGMqq3SwOI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PRPQqot70jpYS4YIjPEFyuEXk6FNQZbYyivze4XA9cI=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SoMQsZPCJBWx2UGvRiZ2AwqsJJWWOyn+wdMNFpigdDM=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-YMQIXTdbeRQxP0N8JXyPSeKymKNssgs7CT5K9mj2meI=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d/iSThwV94XOGSU/OQ0FNSDTcy75uoJZ7h4Y9NrIU1U=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-trpZ2clAIW1fktya+dL5D/ur1aTC5YSxomW3EDGSbQw=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-Au1gFA72BuAVLESNMGsfMNkW/B4LTVsAtQGMqq3SwOI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PRPQqot70jpYS4YIjPEFyuEXk6FNQZbYyivze4XA9cI=' 'sha256-PYesSuamL9nTfVgv8Iw9Wb0wMG8z6eSE7g5fHO2CmV4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-YmBDXsiHFL4kch/9Q68rx/qiJTbZmHAv4n8eSWRgjZU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d/iSThwV94XOGSU/OQ0FNSDTcy75uoJZ7h4Y9NrIU1U=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.1.0</title>
@@ -3844,6 +3844,62 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-forms.css">/* dex-forms.css: the look of the two chart forms of `dex-forms-render.js`
+ * Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
+ */
+.fm-card { --fm-on: var(--teal); --fm-off: #5b6d82; --fm-low: #8a7440; }
+body.light .fm-card { --fm-on: #0d8077; --fm-off: #93a5b8; --fm-low: #c9a24a; }
+.cx-cards > .fm-card { grid-column: 1 / -1; }
+.fm-say { margin: 0 0 12px; color: var(--text2); font-size: 13px; }
+.fm-say b { color: var(--text); font-size: 17px; font-weight: 700; }
+.fm-say small { font-size: 12px; }
+.fm-bar { display: flex; gap: 2px; height: 34px; }
+.fm-bar i { min-width: 3px; border-radius: 3px; }
+.fm-on { background: var(--fm-on); }
+.fm-off { background: var(--fm-off); }
+.fm-low { background: var(--fm-low); }
+.fm-none { background: repeating-linear-gradient(135deg, var(--fm-off) 0 1.5px, transparent 1.5px 6px); box-shadow: inset 0 0 0 1px var(--fm-off); }
+.fm-unk { box-shadow: inset 0 0 0 1.5px var(--text3); }
+.fm-ax { position: relative; height: 18px; margin-top: 5px; color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fm-ax span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.fm-bar + .fm-ax span:first-child { transform: none; }
+.fm-parts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.fm-card .fm-parts :is(th, td) { padding: 6px 0; border: 0; border-top: 1px solid var(--border); vertical-align: top; background: none; color: var(--text); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.fm-card .fm-parts th { padding-left: 22px; text-align: left; white-space: normal; }
+.fm-card .fm-parts td { text-align: right; white-space: nowrap; padding-left: 14px; font-variant-numeric: tabular-nums; }
+.fm-parts small { display: block; color: var(--text3); font-size: 11.5px; }
+.fm-key { display: inline-block; width: 13px; height: 13px; margin-right: 9px; border-radius: 3px; vertical-align: -2px; }
+.fm-parts .fm-key { margin-left: -22px; }
+.fm-cap { margin: 10px 0 0; color: var(--text3); font-size: 12px; }
+.fm-row { display: grid; grid-template-columns: 150px 120px minmax(0, 1fr) 112px; gap: 4px 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); }
+.fm-row:first-child { border-top: 0; }
+.fm-name { font-size: 13px; }
+.fm-name b { font-weight: 600; }
+.fm-now { color: var(--text2); font-size: 12px; }
+.fm-now b { color: var(--text); font-size: 17px; font-variant-numeric: tabular-nums; }
+.fm-now small { display: block; color: var(--text3); }
+.fm-count { color: var(--text3); font-size: 11.5px; text-align: right; }
+.fm-line { position: relative; height: 46px; border-bottom: 1px solid var(--border2, var(--border)); }
+.fm-line i { position: absolute; }
+.fm-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--fm-off); }
+.fm-line .fm-dot { transform: translate(-50%, -50%); }
+.fm-mid { border-radius: 3px; background: color-mix(in srgb, var(--fm-on) 20%, transparent); }
+.fm-line .fm-mid { top: 5px; bottom: 5px; }
+.fm-this { width: 12px; height: 12px; border-radius: 2px; background: var(--fm-on); box-shadow: 0 0 0 2px var(--surface); transform: rotate(45deg); }
+.fm-line .fm-this { top: 50%; transform: translate(-50%, -50%) rotate(45deg); }
+.fm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 10px 0 0; color: var(--text2); font-size: 12px; }
+.fm-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.fm-legend .fm-mid { width: 22px; height: 12px; }
+@media (max-width: 760px) {
+  .fm-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .fm-now { text-align: right; }
+  .fm-plot { grid-column: 1 / -1; }
+  .fm-count { grid-column: 1 / -1; text-align: left; }
+}
+@media print {
+  .fm-card i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
 <style data-inline-src="ecgdex-workstation.css">/*
  * ECGDex Workstation skin
  * Presentation-only rules for the cards of ECGDex.src.html. The shared look is in `dex-ui.css`, and this
@@ -4173,6 +4229,32 @@ main .acc-two svg[viewBox] text { font-size: 10px !important; }
 .hv-key .d { width: 9px; height: 9px; border-radius: 50%; background: var(--text); }
 .hv-key .h { width: 22px; height: 10px; border: 1px solid var(--border2); background: repeating-linear-gradient(135deg, var(--text3) 0 1px, transparent 1px 5px); }
 .hv-p { margin: 8px 0 0; color: var(--text3); font-size: 11.5px; }
+/* ecgdex-freq-render.js: the picture of the power by frequency over the recording */
+#hvFreqCard { flex-direction: column; }
+#hvFreqBody { width: 100%; }
+.fq { display: grid; grid-template: 260px 18px / 34px minmax(0, 1fr) 190px; column-gap: 8px; margin-top: 10px; }
+.fq-y, .fq-b, .fq-x, .fq-box { position: relative; }
+.fq-y { color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fq-y span { position: absolute; right: 0; transform: translateY(-50%); }
+.fq-box { overflow: hidden; border-radius: 4px; background: var(--surface2); }
+.fq-map { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.fq-dark { display: inline-block; }
+.fq-light, body:is(.light, .dx-paper) .fq-dark { display: none; }
+body:is(.light, .dx-paper) .fq-light { display: inline-block; }
+.fq-line { position: absolute; left: 0; right: 0; border-top: 1px dashed rgb(255 255 255 / .55); }
+body:is(.light, .dx-paper) .fq-line { border-color: rgb(8 42 70 / .55); }
+.fq-gap { position: absolute; top: 0; bottom: 0; background: repeating-linear-gradient(135deg, var(--text3) 0 1px, transparent 1px 6px) var(--surface); }
+.fq-b { color: var(--text2); font-size: 12px; }
+.fq-b > span { position: absolute; left: 0; white-space: nowrap; transform: translateY(-50%); }
+.fq-x { grid-column: 2; margin-top: 4px; color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fq-x span { position: absolute; transform: translateX(-50%); }
+.fq-ramp { width: 110px; height: 9px; margin: 0 4px; border-radius: 2px; }
+@media (max-width: 720px) {
+  .fq { grid-template: 220px 18px auto / 30px minmax(0, 1fr); }
+  .fq-b { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 6px; }
+  .fq-b > span { position: static; transform: none; }
+  .fq-x { grid-row: 2; }
+}
 .hv-pc { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
 .hv-g { align-items: start; }
 .hv-g > div:not(.card) { display: grid; gap: 16px; min-width: 0; }
@@ -4696,6 +4778,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
         <div class="card" hidden><div class="card-h">Poincaré Numbers</div><div id="hvPoincare"></div></div>
       </div>
       <div class="card" id="hvSpecCard"><div class="card-h">Frequency Spectrum</div><div id="hvSpecBody"></div></div>
+      <div class="card" id="hvFreqCard" data-tier="research"><div class="card-h">Heart Rate Variability by Frequency</div><div id="hvFreqBody"></div></div>
       <div class="section-title">HRV Numbers <span class="st-note">of the whole recording, unless a row names another basis</span></div>
       <div class="ch-grid hv-g" id="hvNums">
         <div>
@@ -32160,6 +32243,180 @@ __exports.ECGDex = window.ECGDex;
   global.DexDoctor = { LIMITS, RULES, note, html, longestRunMin, highRunMin, lowRunMin };
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
+<script data-inline-src="dex-forms-render.js">/*
+ * dex-forms-render.js: two chart forms that more than one Dex app draws with (recorded time as one bar, own earlier nights as dots)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. This file calculates no metric and reads no recording. It adds up stretches of time that the app
+ * found, and it places finished values on a line. An absent value is "—" with its reason.
+ * It is a plain script and loads BEFORE the render file of the app. The look is in `dex-forms.css`.
+ * The page gives `window.evBadge(label)`, as for `dex-parts-render.js`. Each text goes through `esc` here.
+ * Exposes window.DexForms
+ */
+((global) => {
+  'use strict';
+  const fin = Number.isFinite;
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const badge = (label) => (label && typeof global.evBadge === 'function' ? global.evBadge(label) : '');
+  const cardH = (o) => `<div class="card-h">${o.icon && global.DexParts ? global.DexParts.icon(o.icon) : ''}${esc(o.title)} ${badge(o.label)}</div>`;
+  const nights = (n) => `${n} earlier night${n === 1 ? '' : 's'}`;
+
+  // ── recorded time ────────────────────────────────────────────────────────
+  /** The length of the union of the stretches, in seconds, inside 0 to `total`. */
+  function covered(spans, total) {
+    let sum = 0,
+      end = 0;
+    const list = spans.map((s) => ({ a: Math.max(0, s.a), b: Math.min(total, s.b) })).filter((s) => s.b > s.a);
+    for (const s of list.sort((x, y) => x.a - y.a)) {
+      if (s.b > end) sum += s.b - Math.max(s.a, end);
+      end = Math.max(end, s.b);
+    }
+    return sum;
+  }
+  /** Seconds of each mark. A second that two marks cover belongs to the first mark, so no second counts twice.
+   *  `marks` is a list of `{ k, spans: [{ a, b }] }`. The answer has one key for each mark, and `rest`. */
+  function split(total, marks) {
+    const out = {};
+    let all = [],
+      before = 0;
+    for (const m of marks) {
+      all = all.concat(m.spans);
+      const now = covered(all, total);
+      out[m.k] = now - before;
+      before = now;
+    }
+    out.rest = total - before;
+    return out;
+  }
+  /** `42 s`, `3 min 20 s`, `41 min`, `6 h 12 min`. */
+  function time(sec) {
+    const s = Math.round(sec),
+      m = Math.round(sec / 60);
+    if (s < 60) return `${s} s`;
+    if (s < 600) return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
+    return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+  }
+  /* A small part never reads as 0 %, and the rest beside it never reads as 100 %. */
+  function share(sec, total) {
+    const p = (100 * sec) / total;
+    if (p > 0 && p < 1) return '<1 %';
+    if (p > 99 && p < 100) return '>99 %';
+    return `${Math.round(p)} %`;
+  }
+  /** The steps below the bar: lengths from 0, and no clock times. */
+  function lengths(total) {
+    const step = [10, 30, 60, 120, 300, 600, 3600, 7200, 14400].find((s) => total / s <= 8) || Math.ceil(total / 8 / 3600) * 3600;
+    const word = (s) => (s % 3600 === 0 && step >= 3600 ? `${s / 3600} h` : step >= 60 ? `${s / 60} min` : `${s} s`);
+    const out = [];
+    for (let s = 0; s <= total; s += step) out.push({ at: (100 * s) / total, text: word(s) });
+    return out.filter((t) => t.at < 97);
+  }
+  /** One bar with parts that do not overlap.
+   *  @param {{ title: string, label?: string, icon?: string, say: string, parts: { k: string, name: string, sec: number, label: string, why?: string }[], cap?: string }} o
+   *  The first part is the one that `say` names. `k` is the look: on, off, low, none or unk. */
+  function timeBar(o) {
+    const total = o.parts.reduce((a, p) => a + p.sec, 0);
+    if (!(total > 0) || o.parts.some((p) => !(p.sec >= 0))) return absent(o, 'the recorded time is not known');
+    const seen = o.parts.filter((p) => p.sec > 0),
+      first = o.parts[0];
+    const tip = (p) =>
+      esc(`${p.name}: ${time(p.sec)}, ${share(p.sec, total)}`)
+        .replace('&lt;', 'under ')
+        .replace('&gt;', 'over ');
+    return (
+      `<div class="card fm-card">${cardH(o)}<p class="fm-say"><b>${time(first.sec)}</b> ${esc(o.say)}, of <b>${time(total)}</b> recorded</p>` +
+      `<div class="fm-bar" role="img" aria-label="${seen.map(tip).join('. ')}">${seen.map((p) => `<i class="fm-${p.k}" style="flex:${p.sec.toFixed(1)} 1 0" title="${tip(p)}"></i>`).join('')}</div>` +
+      `<div class="fm-ax" aria-hidden="true">${lengths(total)
+        .map((t) => `<span style="left:${t.at.toFixed(2)}%">${t.text}</span>`)
+        .join('')}</div>` +
+      `<table class="fm-parts"><tbody>${o.parts
+        .map(
+          (p) =>
+            `<tr><th scope="row"><i class="fm-key fm-${p.k}"></i>${esc(p.name)} ${badge(p.label)}${p.why ? `<small>${esc(p.why)}</small>` : ''}</th><td>${time(p.sec)}</td><td>${share(p.sec, total).replace('<', '&lt;').replace('>', '&gt;')}</td></tr>`
+        )
+        .join('')}</tbody></table>` +
+      `<p class="fm-cap">The bar adds up time. It does not show when each part was.${o.cap ? ' ' + esc(o.cap) : ''}</p></div>`
+    );
+  }
+  const absent = (o, why) => `<div class="card fm-card">${cardH(o)}<p class="fm-say">— <small>${esc(why)}</small></p></div>`;
+
+  // ── own earlier nights ───────────────────────────────────────────────────
+  /** The band of the middle half needs this many earlier nights with a value in the same row. */
+  const BAND_FROM = 10;
+  function quantile(sorted, f) {
+    const i = (sorted.length - 1) * f,
+      j = Math.floor(i),
+      up = sorted[Math.min(j + 1, sorted.length - 1)];
+    return sorted[j] + (up - sorted[j]) * (i - j);
+  }
+  function steps(lo, hi) {
+    const raw = (hi - lo) / 4,
+      ten = 10 ** Math.floor(Math.log10(raw)),
+      step = [1, 2, 5, 10].map((k) => k * ten).find((s) => s >= raw) || raw,
+      out = [];
+    for (let i = Math.ceil(lo / step); i * step <= hi; i++) out.push(i * step);
+    return { list: out, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
+  }
+  /** One row. `old` holds `{ v, when }`, oldest first. `now` is null with `why`, or the value of this night. */
+  function nightRow(m) {
+    const old = m.old.filter((d) => fin(d.v)),
+      has = fin(m.now),
+      f = (v) => v.toFixed(m.digits),
+      unit = m.unit ? ' ' + esc(m.unit) : '';
+    const head =
+      `<div class="fm-name"><b>${esc(m.name)}</b> ${badge(m.label)}</div>` +
+      `<div class="fm-now">${has ? `<b>${f(m.now)}</b>${unit}` : `<b>—</b><small>${esc(m.why || 'no value in this night')}</small>`}</div>`;
+    const count = `<div class="fm-count">${old.length ? nights(old.length) : 'no earlier night with a value'}</div>`;
+    const all = old.map((d) => d.v).concat(has ? [m.now] : []);
+    if (!all.length) return `<div class="fm-row">${head}<div class="fm-plot"></div>${count}</div>`;
+    const low = Math.min(...all),
+      high = Math.max(...all),
+      pad = (high - low) * 0.12 || Math.abs(high) * 0.05 || 1,
+      lo = low - pad,
+      hi = high + pad,
+      X = (v) => (100 * (v - lo)) / (hi - lo);
+    /* Dots at one place go apart up and down, so a reader can count them. The mark of this night keeps its place. */
+    const taken = has ? [0, 1, 2].map((k) => ({ x: X(m.now), k, r: k ? 2 : 3.2 })) : [];
+    const dots = old
+      .slice()
+      .sort((a, b) => a.v - b.v)
+      .map((d) => {
+        const x = X(d.v);
+        let k = 0;
+        while (k < 4 && taken.some((s) => s.k === k && Math.abs(s.x - x) < s.r)) k++;
+        taken.push({ x, k, r: 2.2 });
+        const y = k % 2 ? (k + 1) / 2 : -k / 2;
+        return `<i class="fm-dot" style="left:${x.toFixed(2)}%;top:calc(50% + ${y * 8}px)" title="${esc(d.when ? d.when + ': ' : '')}${f(d.v)}${unit}"></i>`;
+      });
+    const sorted = old.map((d) => d.v).sort((a, b) => a - b),
+      q1 = quantile(sorted, 0.25),
+      q3 = quantile(sorted, 0.75);
+    const band =
+      old.length >= BAND_FROM
+        ? `<i class="fm-mid" style="left:${X(q1).toFixed(2)}%;width:${(X(q3) - X(q1)).toFixed(2)}%" title="middle half of the earlier nights: ${f(q1)} to ${f(q3)}${unit}"></i>`
+        : '';
+    const ax = steps(lo, hi);
+    const line = `<div class="fm-line">${band}${dots.join('')}${has ? `<i class="fm-this" style="left:${X(m.now).toFixed(2)}%" title="this night: ${f(m.now)}${unit}"></i>` : ''}</div>`;
+    const ticks = ax.list.filter((t) => X(t) > 3 && X(t) < 97).map((t) => `<span style="left:${X(t).toFixed(2)}%">${t.toFixed(ax.digits)}</span>`);
+    return `<div class="fm-row">${head}<div class="fm-plot">${line}<div class="fm-ax" aria-hidden="true">${ticks.join('')}</div></div>${count}</div>`;
+  }
+  /** This night beside the earlier nights of the same reader. The app passes only recordings of one kind.
+   *  @param {{ count: number, rows: object[], label?: string, cap?: string, title?: string }} o `count` is the number of earlier nights */
+  function ownNights(o) {
+    const title = o.title || `This night beside your ${nights(o.count)}`;
+    if (!(o.count > 0)) return absent({ title: o.title || 'This night beside your earlier nights', label: o.label }, 'no earlier night of the same kind is loaded');
+    const banded = o.rows.some((m) => m.old.filter((d) => fin(d.v)).length >= BAND_FROM);
+    return (
+      `<div class="card fm-card">${cardH({ title, label: o.label })}<div class="fm-own">${o.rows.map(nightRow).join('')}</div>` +
+      `<p class="fm-legend"><span><i class="fm-this"></i>this night</span><span><i class="fm-dot"></i>one earlier night</span>${banded ? `<span><i class="fm-mid"></i>middle half of the earlier nights, from ${BAND_FROM} nights</span>` : ''}</p>` +
+      `<p class="fm-cap">Each row has its own scale.${banded ? ' The band only describes these nights. It is no normal range.' : ''}${o.cap ? ' ' + esc(o.cap) : ''}</p></div>`
+    );
+  }
+
+  global.DexForms = { BAND_FROM, covered, split, time, share, lengths, timeBar, ownNights, absent };
+})(window);
+</script>
 <script data-inline-src="ecgdex-render.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("ecgdex-render.js",function(__require,__exports){
 /* ════════════════════════════════════════════════════════════════════════
  * Copyright 2026 Michal Planicka
@@ -33463,9 +33720,11 @@ window.evBadge = evBadge;
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
     if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
+    if (global.ECGFreq) global.ECGFreq.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
     if (global.ECGChecks) global.ECGChecks.render(scope);
+    if (global.ECGNights) global.ECGNights.open(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
@@ -45743,6 +46002,242 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   window.ECGHrv = { render, fill, readRow, bins, histogram, bandShares, bandPeak, spectrum, basisOf, clockTicks, labelPx, axes, GROUPS, ELSEWHERE };
 })();
 </script>
+<script data-inline-src="ecgdex-freq-render.js">/*
+ * ecgdex-freq-render.js: the picture "Heart rate variability by frequency" on the HR Variability page
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. The windows of this picture feed the picture and nothing else: no number, export or text
+ * of the app takes a value from them. The window engine of the analysis makes them, with its own rules for
+ * a refused window. It runs five times, each time one minute later, so there is one window for each minute.
+ */
+(() => {
+  'use strict';
+  const doc = document,
+    $ = (id) => doc.getElementById(id),
+    fin = Number.isFinite;
+  const WIN = 300, // seconds of one window, as in the epochs of the analysis
+    STEP = 60, // seconds between two windows
+    SQI_FLOOR = 0.3, // `EC_SQI_FLOOR` of ecgdex-dsp.js; `same` below refuses the picture when the two differ
+    F_MAX = 0.4, // Hz, the end of the high band
+    DECADES = 5; // the color scale: 1 to 100,000 ms²/Hz
+  const WHY = {
+    'clock-seam': 'a step of the clock',
+    'blanking-run': 'the sensor sent no real signal',
+    'no-beats': 'no beat found',
+    'too-few-beats': 'too few beats',
+    'low-sqi': 'low signal quality'
+  };
+
+  /** The signal quality of each beat of `tt`, by its time in the list of all beats. */
+  function qualityOf(r) {
+    const t = r.times || [],
+      q = r.sqi || [];
+    let k = 0;
+    return r.tt.map((x) => {
+      while (k + 1 < t.length && Math.abs(t[k + 1] - x) <= Math.abs(t[k] - x)) k++;
+      return Math.abs(t[k] - x) < 0.05 && fin(q[k]) ? q[k] : null;
+    });
+  }
+
+  /** The windows that open at `shift` seconds after the grid of the analysis. */
+  function pass(r, engine, q, shift) {
+    const g = r.epochGrid || {},
+      refused = [],
+      psd = [],
+      open = fin(g.startSec) ? g.startSec : 0, // with no grid of its own, the analysis opens at second 0
+      seams = r.tt.filter((_, i) => r.nnSpansSeam && r.nnSpansSeam[i]);
+    const rows = engine(r.nn, r.tt, WIN, q, r.nnSpansGap, seams, refused, [], SQI_FLOOR, { startSec: open + shift, endSec: g.endSec }, psd);
+    return { rows, psd, refused };
+  }
+
+  /** The first pass must give the windows of the analysis. If not, the picture would show other windows. */
+  function same(r, p) {
+    const blank = new Set((r.epochsRefused || []).filter((e) => e.reason === 'blanking-run').map((e) => e.tMin));
+    const key = (list, f) =>
+      list
+        .filter((e) => !blank.has(e.tMin))
+        .map(f)
+        .join();
+    return (
+      p.rows.length === p.psd.length &&
+      key(p.rows, (e) => e.tMin + ':' + e.n) === key(r.epochs || [], (e) => e.tMin + ':' + e.n) &&
+      key(p.refused, (e) => e.tMin + e.reason) === key(r.epochsRefused || [], (e) => e.tMin + e.reason)
+    );
+  }
+
+  /** One entry for each minute: `{ sec, psd }` or `{ sec, reason }`, where `sec` is the start of the window.
+      `{ reason }` alone, when the recording has no picture. */
+  function columns(r, engine) {
+    if (!r || !r.nn || !r.tt || r.tt.length < 2 || typeof engine !== 'function') return { reason: 'the recording has no beat intervals' };
+    if (!(r.epochs || []).length) return { reason: 'no five-minute window of this recording has enough good beats' };
+    const q = qualityOf(r),
+      end = r.tt[r.tt.length - 1],
+      out = [];
+    const blank = (r.epochsRefused || []).filter((e) => e.reason === 'blanking-run').map((e) => e.tMin * 60);
+    for (let shift = 0; shift < WIN; shift += STEP) {
+      const p = pass(r, engine, q, shift);
+      if (p.rows.length !== p.psd.length || (shift === 0 && !same(r, p))) return { reason: 'the windows of the picture do not agree with the windows of the analysis' };
+      p.rows.forEach((e, i) => out.push({ sec: e.tMin * 60, psd: p.psd[i] }));
+      for (const e of p.refused) out.push({ sec: e.tMin * 60, reason: e.reason });
+    }
+    const list = out
+      .filter((c) => c.sec + WIN <= end) // the last window of a pass can be shorter than five minutes
+      .sort((a, b) => a.sec - b.sec)
+      /* The analysis tells which of its windows hold a blanked stretch, but not where in the window. Each
+         window that shares time with such a window is left out. */
+      .map((c) => (blank.some((b) => b < c.sec + WIN - 0.5 && c.sec < b + WIN - 0.5) ? { sec: c.sec, reason: 'blanking-run' } : c));
+    if (!list.some((c) => c.psd)) return { reason: 'no full five-minute window of this recording has enough good beats' };
+    return { list };
+  }
+
+  /** The place of a power on the color scale, from 0 to 1. Null above the limit that the beats set. */
+  function shade(psd, f) {
+    if (!psd || f > psd.nyquistHz) return null;
+    const p = psd.p[Math.round((f - psd.fLoHz) / psd.stepHz)];
+    return fin(p) ? Math.max(0, Math.min(1, Math.log10(p) / DECADES)) : null;
+  }
+
+  /** The refused minutes as stretches `{ a, b, reason }`, in seconds. A minute stands in the middle of its window. */
+  function holes(list) {
+    const out = [];
+    for (const c of list) {
+      if (!c.reason) continue;
+      const a = c.sec + (WIN - STEP) / 2,
+        last = out[out.length - 1];
+      if (last && last.reason === c.reason && Math.abs(last.b - a) < 1) last.b = a + STEP;
+      else out.push({ a, b: a + STEP, reason: c.reason });
+    }
+    return out;
+  }
+
+  const DARK = [
+      [10, 14, 19],
+      [12, 46, 66],
+      [18, 92, 112],
+      [40, 158, 160],
+      [122, 220, 204],
+      [232, 252, 240]
+    ],
+    LIGHT = [
+      [247, 250, 252],
+      [204, 228, 232],
+      [134, 190, 200],
+      [58, 140, 158],
+      [20, 88, 116],
+      [8, 42, 70]
+    ];
+  function mix(ramp, v) {
+    const x = v * (ramp.length - 1),
+      i = Math.min(ramp.length - 2, Math.floor(x));
+    return ramp[i].map((a, k) => Math.round(a + (ramp[i + 1][k] - a) * (x - i)));
+  }
+
+  const ROWS = 160;
+  /** Each picture is painted in both colors, and the style sheet shows the one of the page or of the paper. */
+  function paint(host, list, from) {
+    const cols = Math.round((list[list.length - 1].sec - from) / STEP) + 1;
+    for (const [cls, ramp] of [
+      ['fq-dark', DARK],
+      ['fq-light', LIGHT]
+    ]) {
+      const cv = host.querySelector('.fq-map.' + cls),
+        key = host.querySelector('.fq-ramp.' + cls);
+      cv.width = cols;
+      cv.height = ROWS;
+      const c = cv.getContext('2d'),
+        m = c.createImageData(cols, ROWS);
+      for (const w of list) {
+        const x = Math.round((w.sec - from) / STEP);
+        for (let k = 0; k < ROWS; k++) {
+          const v = shade(w.psd, ((k + 0.5) / ROWS) * F_MAX);
+          if (v != null) m.data.set([...mix(ramp, v), 255], 4 * ((ROWS - 1 - k) * cols + x));
+        }
+      }
+      c.putImageData(m, 0, 0);
+      key.width = 256;
+      key.height = 1;
+      const kc = key.getContext('2d'),
+        km = kc.createImageData(256, 1);
+      for (let i = 0; i < 256; i++) km.data.set([...mix(ramp, i / 255), 255], 4 * i);
+      kc.putImageData(km, 0, 0);
+    }
+  }
+
+  const badge = (label) => (window.evBadge ? window.evBadge(label) : '');
+  const sy = (f) => (100 * (1 - f / F_MAX)).toFixed(2);
+
+  function html(r, got) {
+    const { list } = got,
+      from = list[0].sec + (WIN - STEP) / 2,
+      to = list[list.length - 1].sec + (WIN + STEP) / 2,
+      sx = (s) => ((100 * (s - from)) / (to - from)).toFixed(2);
+    const gaps = holes(list),
+      reasons = [...new Set(gaps.map((g) => WHY[g.reason] || 'the analysis refused the window'))],
+      clock = window.ECGHrv ? window.ECGHrv.clockTicks(r.t0Ms, from, to, 1, 7) : null,
+      ticks = clock || (window.ECGHrv && window.ECGHrv.clockTicks(0, from, to, 1, 7)) || [];
+    const fast = list.some((c) => c.psd && c.psd.nyquistHz < F_MAX);
+    const shown = list.filter((c) => c.psd).length;
+    return (
+      `<p class="hv-p">How strong each speed of change in the beat interval is. One column for each minute, from the five minutes around it.</p>` +
+      `<div class="fq"><div class="fq-y">${[0.04, 0.15, 0.4].map((f) => `<span style="top:${sy(f)}%">${f.toFixed(2)}</span>`).join('')}</div>` +
+      `<div class="fq-box" role="img" aria-label="Power by frequency from 0 to 0.4 Hz over the recording, ${shown} of ${list.length} minutes drawn">` +
+      `<canvas data-plain class="fq-map fq-dark"></canvas><canvas data-plain class="fq-map fq-light"></canvas>` +
+      gaps.map((g) => `<i class="fq-gap" style="left:${sx(g.a)}%;width:${(sx(g.b) - sx(g.a)).toFixed(2)}%"></i>`).join('') +
+      [0.04, 0.15].map((f) => `<i class="fq-line" style="top:${sy(f)}%"></i>`).join('') +
+      `</div><div class="fq-b">` +
+      [
+        ['HF power', 'High band', 0.275],
+        ['LF power', 'Low band', 0.095],
+        ['VLF power', 'Very low band', 0.02]
+      ]
+        .map(([label, name, f]) => `<span style="top:${sy(f)}%">${name} ${badge(label)}</span>`)
+        .join('') +
+      `</div><div class="fq-x">${ticks.map((t) => `<span style="left:${sx(t.x)}%">${t.label}</span>`).join('')}</div></div>` +
+      `<div class="hv-key"><span>Across: ${clock ? 'time of day' : 'hours and minutes from the first sample'}. Up: frequency in Hz.</span>` +
+      `<span class="fq-k">1 or less <canvas data-plain class="fq-ramp fq-dark"></canvas><canvas data-plain class="fq-ramp fq-light"></canvas> 100,000 or more, in ms² per Hz, log scale</span>` +
+      (gaps.length ? `<span><i class="h"></i>left out: ${reasons.join(', ')}</span>` : '') +
+      `</div><p class="hv-p">${shown} of ${list.length} minutes have a column.${fast ? ' The empty part at the top is above half the heart rate, and the beats show nothing there.' : ''} A column beside a gap can hold less than five minutes of beats. No number of the app comes from this picture. The evidence word beside a band is the grade of its power number.</p>`
+    );
+  }
+
+  let R = null,
+    done = null;
+  /** Called when the card is near the screen, and before a print. One recording is drawn one time. */
+  function draw() {
+    const host = $('hvFreqBody');
+    if (!host || !R || done === R) return;
+    done = R;
+    const got = columns(R, window.ECGDSP && window.ECGDSP.epochEngine);
+    if (!got.list) {
+      host.innerHTML = `<p class="hv-p">There is no picture: ${got.reason}.</p>`;
+      return;
+    }
+    host.innerHTML = html(R, got);
+    paint(host, got.list, got.list[0].sec);
+  }
+  const near = typeof IntersectionObserver === 'function' ? new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && setTimeout(draw, 30), { rootMargin: '300px' }) : null;
+
+  /** Called by `renderOverview` for each recording that the page shows. */
+  function render(scope) {
+    const host = $('hvFreqBody');
+    if (!host) return;
+    if (R === scope.data && done === R) return;
+    R = scope.data;
+    done = null;
+    host.innerHTML = '<p class="hv-p">The app draws this picture when you open this part of the page.</p>';
+    if (!near) return draw();
+    near.disconnect();
+    near.observe(host);
+  }
+  if (window.addEventListener)
+    window.addEventListener('beforeprint', () => {
+      if (document.body.dataset.mode === 'research') draw();
+    });
+
+  window.ECGFreq = { WIN, STEP, SQI_FLOOR, F_MAX, WHY, qualityOf, pass, same, columns, shade, holes, mix, html, draw, render };
+})();
+</script>
 <script data-inline-src="ecgdex-beats-render.js">/*
  * ecgdex-beats-render.js: the tiles, the map of the night and the beat charts of the Beats & Rhythm page
  * Copyright 2026 Michal Planicka
@@ -46793,11 +47288,46 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   let LIST = [],
+    OPEN = null,
     wide = 0;
   /** The widths of the panels: two in a row, and one alone on a narrow page. The last one of an odd count takes the full row. */
   function widths(n, w) {
     const one = w < 700 ? w : (w - 24) / 2;
     return Array.from({ length: n }, (_, i) => Math.round(i === n - 1 && n % 2 ? w : one));
+  }
+  /* The rows of the card below. `wants` are names of CHARTS, so a row and its chart read one value. */
+  const OWN = ['Heart rate', 'rMSSD', 'SDNN', 'DFA α1', 'Breathing rate', 'Surges per hour'];
+  /** The open night beside the nights before it. Only long recordings at rest count, and one night gives one dot.
+      `open` is the recording on the other pages. Without it, the newest night of the period takes its place. */
+  function ownNights(kept, open) {
+    const list = kept.filter(rested),
+      now = (open && list.find((r) => r.t0Ms === open.t0Ms)) || (open ? null : list[list.length - 1]);
+    if (!now)
+      return window.DexForms.absent(
+        { title: 'This night beside your earlier nights', label: 'Mean HR' },
+        open && kept.some((r) => r.t0Ms === open.t0Ms) ? 'the open recording is not a night at rest' : 'the open recording is not in these dates'
+      );
+    const by = new Map();
+    for (const r of list) {
+      const k = nightOf(r.t0Ms),
+        had = by.get(k);
+      if (k < nightOf(now.t0Ms) && (!had || (fin(r.durSec) && !(had.durSec >= r.durSec)))) by.set(k, r);
+    }
+    const old = [...by.values()];
+    const row = (c) => ({
+      name: c.name,
+      label: c.label,
+      unit: c.unit,
+      digits: c.digits,
+      now: valueOf(c, now),
+      why: 'no value in this night',
+      old: old.map((r) => ({ v: valueOf(c, r), when: dateOf(nightOf(r.t0Ms)) }))
+    });
+    return window.DexForms.ownNights({
+      count: old.length,
+      rows: OWN.map((n) => CHARTS.find((c) => c.name === n)).map(row),
+      cap: `This night is ${dateOf(nightOf(now.t0Ms))}. Only long recordings at rest in the dates above count.`
+    });
   }
   function draw() {
     const box = $('ntCharts');
@@ -46824,11 +47354,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         w = widths(own.length, wide > 80 ? wide - 38 : 2 * ROOM.w + 24);
       return `<div class="card"><div class="card-h">${g}${NOTES[g] ? ` <span class="st-note">${NOTES[g]}</span>` : ''}</div><div class="nt-grid">${own.map((c, i) => chart(c, kept, gaps, w[i])).join('')}</div></div>`;
     };
-    box.innerHTML = kept.length ? groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
+    box.innerHTML = kept.length ? ownNights(kept, OPEN) + groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
     $('ntTable').innerHTML = kept.length || undated.length ? table(kept, undated, gaps) : '';
     $('ntTableCard').hidden = !(kept.length || undated.length);
   }
 
+  /** The recording that the other pages show. `renderOverview` calls this for each one. */
+  function open(sc) {
+    OPEN = sc.data;
+    draw();
+  }
   /** `list` is the list that the app gives to the cross-night engine. */
   function take(list) {
     LIST = (list || []).slice();
@@ -46913,7 +47448,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
   }
 
-  window.ECGNights = { PAPER_COLS, fold, CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
+  window.ECGNights = { PAPER_COLS, fold, CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, ownNights, open, take, draw, listen };
 })();
 </script>
 <script data-inline-src="ecgdex-checks-render.js">/*
@@ -46935,6 +47470,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const NONE = 'the analysis stated no reason';
   const none = (why) => 'unmeasured · ' + esc(why || NONE);
   const WINDOW = 300;
+  const HOLE_SEC = 5; // as in the signal lane of ecgdex-night-render.js
 
   /** Seconds as text: `55 s`, `8 min 54 s`. */
   function secs(s) {
@@ -47172,7 +47708,53 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return GRADES.filter((g) => n[g]).map((g) => ({ name: g === 'heuristic' ? 'rule of thumb' : g, v: n[g], text: String(n[g]) }));
   }
 
-  function qualityCharts(r, total) {
+  /* The stretches of the beats that the analysis left out of the variability numbers. The filter drops a beat for its
+     own score, and also for the confidence of the beats near it. */
+  function leftOut(t, tt) {
+    const kept = new Set(tt),
+      out = [];
+    for (let k = 0; k < t.length; k++) {
+      if (kept.has(t[k])) continue;
+      if (k && out.length && !kept.has(t[k - 1])) out[out.length - 1].b = t[k] + 0.5;
+      else out.push({ a: t[k] - 0.5, b: t[k] + 0.5 });
+    }
+    return out;
+  }
+
+  /** The recorded time in parts. A second takes the first cause that fits it: the cut, then no beat, then low quality.
+      The cut and the holes are those of the signal lane. The lane marks only the single beats of a low score, so the
+      part of low quality is longer here than in the lane. */
+  function timeParts(r, total, toSec) {
+    const F = window.DexForms,
+      o = { title: 'Recorded Time', label: 'Coverage' };
+    const t = r.times || [];
+    if (!window.ECGNight || !toSec || !t.length || !(total > 0)) return F.absent(o, 'the analysis found no beat in this recording');
+    if (!r.tt) return F.absent(o, 'the analysis did not name the beats that it used');
+    const { out } = window.ECGNight.signalSpans(r, total, toSec),
+      cut = (g) => g.reason === 'settling time' || g.reason === 'end-cut';
+    const none = out.filter((g) => !cut(g)),
+      last = t[t.length - 1];
+    /* The lane draws a hole between two beats. The time before the first beat and after the last one counts here too. */
+    if (t[0] > HOLE_SEC) none.push({ a: 0, b: t[0] });
+    if (total - last > HOLE_SEC) none.push({ a: last, b: total });
+    const s = F.split(total, [
+      { k: 'off', spans: out.filter(cut) },
+      { k: 'none', spans: none },
+      { k: 'low', spans: leftOut(t, r.tt) }
+    ]);
+    return F.timeBar(
+      Object.assign(o, {
+        say: 'used for the numbers',
+        parts: [
+          { k: 'on', name: 'Used', sec: s.rest, label: 'Coverage' },
+          { k: 'low', name: 'Low signal quality', sec: s.low, label: 'Mean SQI', why: 'left out of the variability numbers' },
+          { k: 'off', name: 'Start and end left out', sec: s.off, label: 'Coverage', why: 'the sensor settles at the start, and the end is a precaution' },
+          { k: 'none', name: 'No signal', sec: s.none, label: 'Coverage', why: `no beat found, or a flat trace, for more than ${HOLE_SEC} seconds` }
+        ]
+      })
+    );
+  }
+  function qualityCharts(r, total, toSec) {
     const base = { total, t0Ms: r.t0Ms },
       out = window.ECGNight ? window.ECGNight.hrGaps(r) : [],
       T = r.sqiTerms,
@@ -47231,7 +47813,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       barList({ name: 'Left out of the heart rate, by cause', label: 'Beat coverage', rows: causeRows(r), empty: 'No part was left out.', cap: 'Time that has no point on the heart-rate line.' }) +
       barList({ name: 'ECGDex measures at each evidence grade', rows: gradeRows(window.ECG_REGISTRY), cap: 'The grade belongs to the method. It is the same for every night.' });
     return (
-      `<div class="card">${score}</div><div class="card"><div class="nt-grid ck-grid">${six}</div></div>` +
+      `${timeParts(r, total, toSec)}<div class="card">${score}</div><div class="card"><div class="nt-grid ck-grid">${six}</div></div>` +
       '<div class="q-note ck-limit"><b>A clean signal does not make a method valid.</b> One chest lead cannot show what a 12-lead ECG shows. No number on these pages is a diagnosis. A doctor must confirm a rhythm finding.</div>'
     );
   }
@@ -47410,7 +47992,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ])
       put(id, window.ECGUI.waveNotice(r.mainWave, full));
     put('qlTiles', qualityTiles(r));
-    put('qlCharts', qualityCharts(r, cur.total));
+    put('qlCharts', qualityCharts(r, cur.total, window.ECGNight && ((i) => window.ECGNight.sampleToSec(i, scope.times, scope.peakSamp, scope.fs))));
     put('ckClock', clockCharts(r, cur.total));
     checks();
     say($('sqTableCard'));
@@ -47448,7 +48030,25 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if ($('sqTableCard')) new MutationObserver(() => say($('sqTableCard'))).observe($('sqTableCard'), { childList: true });
   }
 
-  window.ECGChecks = { strapNight, render, say, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs };
+  window.ECGChecks = {
+    timeParts,
+    strapNight,
+    render,
+    say,
+    qualityTiles,
+    qualityCharts,
+    checkTiles,
+    hrDiff,
+    clockCharts,
+    windows,
+    corrected,
+    stageSure,
+    scoreBands,
+    gradeRows,
+    rateBands,
+    timeChart,
+    secs
+  };
 })();
 </script>
 <script data-inline-src="dex-ui-render.js">/*

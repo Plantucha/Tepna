@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="64971475eddc" data-compute-hash="b868867da79e">
+<html lang="en" data-manifest-hash="624b9d0105bf" data-compute-hash="09f03c230a2e">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-+ZHOxf5zQSUpmxWPkaOdgluWLcBlo4waIgNVWV/o56U=' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6Z6xQTxB8BVrVaeNeYGQCbqxifa8P1HkFxRT/xEzAXE=' 'sha256-7K8BHVbXNrXZyJBTE9ArNh9xjfI/+Lia76yMJ1/UfK8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A+SocxNX/5Vn/1SKDFHnTKYNulWRwfCCWWocrSUZ7oY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JaKmF2By9kuumJ4FEqrwo7OTpUEYrYRPy8WAto+b83M=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-c2YzzmVhcMQqYlpE9H85N3AZ3y9JiyytazBdUsnzpVA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7/aJpQyzW8IF2YZOUFykya2OwPYJ4/okcqKvZb39uUw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-Yczbj7fWARBEImrKGqah3UPYNsMAOStQpjcPvY74Mp4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v5.1.0</title>
@@ -4381,7 +4381,14 @@ body.light .topbar::after{ opacity:.25; }
     else if (err <= 0.75) step *= 2;
     var out = [],
       start = Math.ceil(lo / step) * step;
-    for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
+    /* A STEP CAN BE SMALLER THAN THE SPACE BETWEEN TWO NUMBERS. Near 1e17 the nearest numbers are 16
+       apart, so `t + step` can equal `t` and the loop had no end. The page then stopped. */
+    for (var t = start; t <= hi + step * 0.5; ) {
+      out.push(Math.round(t / step) * step);
+      var next = t + step;
+      if (!(next > t)) break;
+      t = next;
+    }
     return out;
   }
   /* One finite value draws a point; a scatter point needs a finite x as well as a finite y. A dataset
@@ -11080,17 +11087,17 @@ body.light .topbar::after{ opacity:.25; }
     'ln(rmssd)': 'lnRMSSD',
     lnrmssd: 'lnRMSSD',
     /* 🎫 A3 — THE CLINICAL REVIEW CARD GRADED THE SAME METRICS TWO TIERS LOWER. Its labels
-       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`) or its own spelling (`Mean HR`), so
+       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`, `HR (latest)`), so
        `idForLabel` answered null and `badgeForLabel`'s fallback drew a FABRICATED `experimental`
        disc over three numbers the dashboard grades `validated` and one it grades `measured`.
        Measured 2026-12-02 over all 13 review labels: 3 under-graded by two tiers, 1 by one tier.
-       `Mean HR` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
+       `HR (latest)` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
        same `_hr` column the dashboard labels `Resting HR (bpm)`, so the alias states no new claim.
        Shrike ABS-hrvdex-render-app A3. */
     'rmssd (latest)': 'rmssd',
     'sdnn (latest)': 'sdnn',
     'mean rmssd': 'rmssd',
-    'mean hr': 'hrRest',
+    'hr (latest)': 'hrRest',
     /* The review table heads that column `HR`, so the head's own text is the label the badge site
        passes. The quantity is the same `hrRest` the two spellings above resolve to. */
     hr: 'hrRest',
@@ -15897,6 +15904,9 @@ body.light .topbar::after{ opacity:.25; }
 
   /* ===== FILTER ROWS ===== */
   function getFilteredRows() {
+    /* An empty log has no last row to anchor the window. The review of a loaded export leaves the log
+       empty, and a click on a tab then stopped with a TypeError. */
+    if (!allRows.length) return [];
     let rows = allRows;
     const scope = _hrvScope();
     if (scope === 'morning') {
@@ -17726,7 +17736,9 @@ function _hrvProvenanceAlerts(rows) {
         all.length +
         ' measurements carry no upstream validity block</strong> — ' +
         _hrvTallyLine(noBlock) +
-        '. This node cannot say whether a clock seam crosses those spans.'
+        '. ' +
+        (nRef ? 'This line counts only the measurements that this node did not refuse. ' : '') +
+        'This node cannot say whether a clock seam crosses those spans.'
     });
   return out;
 }
@@ -17761,13 +17773,13 @@ function renderAlerts(rows) {
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
-    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30.` });
+    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score of ${hrvRowWhen(r)} is below 30.` });
   // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
   if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
       type: 'red',
       icon: '⚠️',
-      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
+      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — The Stress Index of ${hrvRowWhen(r)} is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
     });
   /* A row whose MxDMn unit is not settled has no index and no ratio. The other alerts read the newest row, so
      these two count each refused row of the loaded log (Tern #20400). */
@@ -17778,7 +17790,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
+      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${hrvRowWhen(r)}, ${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
     });
   };
   refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'No Mode or Mean RR settles the unit, so the Stress Index and the MxDMn ratio stay empty.');
@@ -17790,13 +17802,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of the row is in seconds, so MxDMn is too.`
+      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of ${hrvRowWhen(r)} is in seconds, so MxDMn is too.`
     });
   if (r.d_si_flagged && r._mxdmnSettledBy !== 'mode' && Number.isFinite(r.d_si))
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
+      msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn of ${hrvRowWhen(r)} fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
   else if (r.d_si_ms && !r._siRefused) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
@@ -17807,7 +17819,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} of ${hrvRowWhen(r)} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
     });
   }
   /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
@@ -17815,7 +17827,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
+      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN of ${hrvRowWhen(r)} fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
     });
   // The mean RR of the row contradicts the unit of its SDNN. A CSI there means that rMSSD is in doubt too.
   else if (r._cvUnitDoubt) {
@@ -17823,7 +17835,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
+      msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for ${hrvRowWhen(r)}</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
   }
   // The DSP refuses the three shares together when one of them is above 100 % (#24406).
@@ -17831,13 +17843,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: '<strong>No HF n.u., LF n.u. or VLF% for this row</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.'
+      msg: `<strong>No HF n.u., LF n.u. or VLF% for ${hrvRowWhen(r)}</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.`
     });
   if (hrvGrade('d_vlf_pct', r.d_vlf_pct) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '🌊',
-      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
+      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> on ${hrvRowWhen(r)} — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
   /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
      A low ratio inside the usual spread raises no alert. The ratio has no verdict, so both of its alerts are neutral (Tern #25157). */
@@ -17845,13 +17857,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📉',
-      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
+      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD of ${hrvRowWhen(r)} is below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
     });
   if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '📊',
-      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN ${-HRV_BANDS.d_sdnn_z.warn} SD or more below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
+      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN of ${hrvRowWhen(r)} is ${-HRV_BANDS.d_sdnn_z.warn} SD or more below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
     });
   if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
@@ -17863,7 +17875,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📈',
-      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD of ${hrvRowWhen(r)} is ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -18415,7 +18427,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_welfare', labs, [
-    { label: 'Welfare Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
+    { label: 'Restoration Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
     hrvLimitLine('d_welfare', 'good', 'Good', rows, 'green'),
     hrvLimitLine('d_welfare', 'warn', 'Warn', rows, 'yellow')
   ]);
@@ -18889,7 +18901,7 @@ const TABLE_COLS = [
      disclaimer), so these table cells rendered a permanent unbadged '—mmHg'. The PulseDex sibling
      rows were already removed. See hrvdex-dsp.js removal note + DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: hrvPill('d_cai') },
-  { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: hrvPill('d_welfare') },
+  { key: 'd_welfare', label: 'Restoration Index', csv: 'Welfare Idx', fmt: (v) => fmt1(v), color: hrvPill('d_welfare') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: hrvPill('d_rmssd_delta_pct') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: hrvPill('d_hrv_momentum_dir') },
@@ -19255,12 +19267,14 @@ const DXP = () => window.DexProfile;
    The stored value came first before, so each file took the heart rate of the file before it
    (item 3). `prefillFrom` keeps the newest recording, and this order agrees with that. */
 function _hrvRestInfer(rows) {
-  const hrs = rows
-    .filter(window.HRVDex._bare._hrvAtRest)
-    .map((r) => r._hr)
-    .filter((v) => v > 30 && v < 120)
-    .sort((a, b) => a - b);
-  const restingHR = hrs.length >= 3 ? hrs[Math.floor(hrs.length / 2)] : null;
+  const atRest = rows.filter((r) => window.HRVDex._bare._hrvAtRest(r) && r._hr > 30 && r._hr < 120);
+  const hrs = atRest.map((r) => r._hr).sort((a, b) => a - b);
+  const nGenerated = atRest.filter((r) => r._synthetic === true).length;
+  // An even count has two middle values, and its median is their mean. The rounding takes off the
+  // float noise only: 58.3 and 58.4 give 58.35.
+  const mid = Math.floor(hrs.length / 2);
+  const median = hrs.length % 2 ? hrs[mid] : Math.round(((hrs[mid - 1] + hrs[mid]) / 2) * 1e6) / 1e6;
+  const restingHR = hrs.length >= 3 ? median : null;
 
   const p = getProfile();
   // `ageKnown` false means a population age. The estimate then never reaches the shared record.
@@ -19274,7 +19288,7 @@ function _hrvRestInfer(rows) {
   const altF = p.elev == null || !isFinite(p.elev) || p.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((p.elev - 1500) / 300) * 0.01);
   /* §∅ — Uth-Sørensen divides by the resting HR. With none, the quotient is undefined. Refuse. */
   const vo2Est = rest > 0 ? Math.round(15.3 * (hrmaxUsed / rest) * altF * 10) / 10 : null;
-  return { hrs, restingHR, vo2Est, vo2OnDefaultAge: _vo2RestsOnDefaultAge(_ageKnown, hrmaxUsed, tanaka) };
+  return { hrs, nGenerated, restingHR, vo2Est, vo2OnDefaultAge: _vo2RestsOnDefaultAge(_ageKnown, hrmaxUsed, tanaka) };
 }
 
 function inferFromData() {
@@ -19303,6 +19317,8 @@ function inferFromData() {
     try {
       DXP().prefillFrom({ hrRest: own.restingHR, vo2: own.vo2OnDefaultAge ? null : own.vo2Est });
     } catch {}
+    // The panel drew its hints before this load. A field that the user filled is in the record, so it keeps its value.
+    if (window._hrvPanel && window._hrvPanel.refresh) window._hrvPanel.refresh();
   }
   /* ⚠️ NO READER — measured 2026-09-05, repo-wide: `_projVO2` occurs at exactly three sites and all
      three are WRITES or comments in this file (:89, :520, :524). The live refresh at :524 is real and
@@ -19352,14 +19368,18 @@ function inferFromData() {
   const banner = document.getElementById('inferBanner');
   if (banner) {
     const ev = (label) => (window.HrvRegistry ? window.HrvRegistry.badgeForLabel('Resting HR') + ' ' : '') + label;
-    const restN = seen.hrs.length + ' morning or all-night reading' + (seen.hrs.length === 1 ? '' : 's') + (restingHR == null ? ', 3 needed' : '');
+    // The stored value and the JSON leave a generated row out, so each count here names its own.
+    const gen = (n) => (n ? ', ' + n + ' generated' : '');
+    const nGen = allRows.filter((r) => r._synthetic === true).length;
+    const nGenHr = allRows.filter((r) => r._synthetic === true && r._hr > 0).length;
+    const restN = seen.hrs.length + ' morning or all-night reading' + (seen.hrs.length === 1 ? '' : 's') + gen(seen.nGenerated) + (restingHR == null ? ', 3 needed' : '');
     banner.innerHTML = [
       '🔍 <strong>Auto-detected from your data</strong> &nbsp;·&nbsp;',
-      hrvSpanPhrase(allRows.length, _span),
+      hrvSpanPhrase(allRows.length, _span) + gen(nGen),
       ' &nbsp;·&nbsp; ' + morningPct + '% morning',
       ' &nbsp;·&nbsp; ' + ev('Resting HR: ') + '<strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong> (' + restN + ')',
       seen.hrs.length ? ' &nbsp;·&nbsp; ' + ev('Range of these: ') + '<strong>' + seen.hrs[0] + '–' + seen.hrs[seen.hrs.length - 1] + ' bpm</strong>' : '',
-      ' &nbsp;·&nbsp; ' + ev('Max HR observed: ') + '<strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong> (n ' + _hrAll.length + ')',
+      ' &nbsp;·&nbsp; ' + ev('Max HR observed: ') + '<strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong> (n ' + _hrAll.length + gen(nGenHr) + ')',
       ' &nbsp;·&nbsp; Enter your own values in the profile to replace these'
     ].join('');
     banner.style.display = 'block';
@@ -21879,8 +21899,8 @@ function hrvReviewView(review) {
     'SDNN ' +
     _hrvesc(nv(last.sdnn)) +
     ' ms \u00b7 ' +
-    _hrvBadge('Mean HR') +
-    'mean HR ' +
+    _hrvBadge('HR (latest)') +
+    'HR (latest) ' +
     _hrvesc(nv(last.hr)) +
     ' bpm' +
     (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
@@ -21894,7 +21914,7 @@ function hrvReviewView(review) {
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
     ['SDNN (latest)', nv(last.sdnn), 'ms'],
-    ['Mean HR', nv(last.hr), 'bpm'],
+    ['HR (latest)', nv(last.hr), 'bpm'],
     ['pNN50', nv(last.pnn50), '%'],
     ['SD1', nv(last.sd1), 'ms'],
     ['SD2', nv(last.sd2), 'ms'],
@@ -22099,10 +22119,9 @@ function csvDoc(rows) {
 
 /* ∅ Shrike A4 — both view exports wrote a file over no row. An empty scope wrote a 55-column
    header and no data row, or a bare `[]`, under an `undated` name, and the status line kept reading
-   the last successful import. An EMPTY STORE was worse: `getFilteredRows` reads the last row's
+   the last successful import. An EMPTY STORE was worse: `getFilteredRows` read the last row's
    stamp before any length test, so the click threw a TypeError and the page said nothing. This arm
-   tests the store and then the view, names which one is empty, and writes no file. The guard inside
-   `getFilteredRows` belongs to the next HRVDex DSP unit (Tern #11710). */
+   tests the store and then the view, names which one is empty, and writes no file. */
 function _hrvViewRowsOrRefuse(what) {
   var store = typeof allRows !== 'undefined' && Array.isArray(allRows) ? allRows : [];
   if (!store.length) {
