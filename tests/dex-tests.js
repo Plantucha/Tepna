@@ -89088,8 +89088,8 @@
           [60, 72]
         ]),
         q = gaps.F.positional || {},
-        near10 = gaps.F.apnea.findings.filter((f) => f.meta.position == null || f.meta.position === 'unknown').length;
-      T.ok('CONTROL: the label of the nearest minute covers more events than the measured spans do', q.eventsNoPosition > 0 && near10 < q.eventsNoPosition, near10 + ' against ' + q.eventsNoPosition);
+        noPos = gaps.F.apnea.findings.filter((f) => f.meta.position === null && f.meta.positionReason === 'no-position-sample').length;
+      T.ok('🔴 the events with no position in the export are the events that the rates place nowhere', q.eventsNoPosition > 0 && noPos === q.eventsNoPosition, noPos + ' against ' + q.eventsNoPosition);
       T.eq('🔴 the gray dots are the events that the card counts with no known position', gaps.gray, q.eventsNoPosition);
       T.ok('🔴 the card states that number', plain(one('events', 'No position')).indexOf(' ' + q.eventsNoPosition + ' ') > 0, plain(one('events', 'No position')));
       T.eq('🔴 the dots on the back are the events that the rate on the back counts', gaps.back, ((q.byBodyPosition || {}).supine || {}).events);
@@ -167999,7 +167999,24 @@
           bFindings.push({ tMs: btf, type: 'confirmed_apnea_event' });
           bPosture.push({ tMs: btf, pos: bi < 6 ? 'supine' : 'lateral' }); // 6 supine, 3 lateral
         }
-        var bPos = LP([{ node: 'ECGDex', summary: { posture: bPosture } }], { findings: bFindings });
+        var bPos = LP(
+          [
+            {
+              node: 'ECGDex',
+              summary: {
+                posture: bPosture,
+                postureGrid: {
+                  oldAxis: false,
+                  mount: null,
+                  spans: bPosture.map(function (q) {
+                    return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                  })
+                }
+              }
+            }
+          ],
+          { findings: bFindings }
+        );
         T.ok('boundary: analysis available on hand-built posture', bPos && bPos.available === true);
         T.eq('boundary: supine/nonsupine = 6/3 as built', bPos.supine + '/' + bPos.nonsupine, '6/3');
         T.eq('boundary: supineRate = 0.67 (6 of 9)', bPos.supineRate, 0.67);
@@ -168018,7 +168035,24 @@
             f.push({ tMs: tf, type: 'confirmed_apnea_event' });
             p.push({ tMs: tf, pos: i < nSupine ? 'supine' : 'lateral' });
           }
-          return LP([{ node: 'ECGDex', summary: { posture: p } }], { findings: f });
+          return LP(
+            [
+              {
+                node: 'ECGDex',
+                summary: {
+                  posture: p,
+                  postureGrid: {
+                    oldAxis: false,
+                    mount: null,
+                    spans: p.map(function (q) {
+                      return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                    })
+                  }
+                }
+              }
+            ],
+            { findings: f }
+          );
         };
         // The two cuts on the share (0.70, and 2 times) are gone (#29778). The share itself stays in the export.
         var p4 = mkPos(6, 2);
@@ -215782,7 +215816,15 @@
       var mj = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 4 * 3600 },
-        motion: { supineFrac: 0.25, dwellFrac: { supine: 0.25, prone: 0.75 }, sqi: 0.97 },
+        motion: {
+          supineFrac: 0.25,
+          dwellFrac: { supine: 0.25, prone: 0.75 },
+          sqi: 0.97,
+          postureRuns: [
+            { startMs: t0, endMs: t0 + H, pos: 'supine', reason: null },
+            { startMs: t0 + H, endMs: t0 + 4 * H, pos: 'prone', reason: null }
+          ]
+        },
         ganglior_events: [
           { t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } },
           { t: '23:00:00', tMs: t0 + H, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'prone' } }
@@ -215842,7 +215884,24 @@
           f.push({ tMs: t, type: 'confirmed_apnea_event' });
           pts.push({ tMs: t, pos: labels[i] });
         }
-        return LP([{ node: 'ECGDex', summary: { posture: pts } }], { findings: f });
+        return LP(
+          [
+            {
+              node: 'ECGDex',
+              summary: {
+                posture: pts,
+                postureGrid: {
+                  oldAxis: false,
+                  mount: null,
+                  spans: pts.map(function (q) {
+                    return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                  })
+                }
+              }
+            }
+          ],
+          { findings: f }
+        );
       };
       var rep = function (v, n) {
         var a = [];
@@ -215854,6 +215913,11 @@
       var dead = lab(rep('unknown', 9));
       T.eq('all-refused: the measured counts are 0/0, not 0/9', dead.supine + '/' + dead.nonsupine, '0/0');
       T.eq('all-refused: all nine land in unknown', dead.unknown, 9);
+      var refusedEv = [{ tMs: tb + 60000 }];
+      LP([{ node: 'ECGDex', summary: { posture: [{ tMs: tb, pos: 'unknown' }], postureGrid: { oldAxis: false, mount: null, spans: [{ startMs: tb, endMs: tb + 300000, pos: 'unknown' }] } } }], {
+        findings: refusedEv
+      });
+      T.eq('🔴 ∅ a refused part gives the event a null and its own reason', refusedEv[0].meta.position + ' ' + refusedEv[0].meta.positionReason, 'null position-refused');
       T.eq('all-refused: and the cause is named as REFUSED, not a missing sample', dead.unknownRefused + '/' + dead.unknownNoSample + '/' + dead.unknownUnrecognised, '9/0/0');
       T.eq('all-refused: supineRate REFUSES — a share over an empty population', dead.supineRate, null);
       T.eq('all-refused: positional REFUSES as null, never the false that claims we looked', dead.positional, null);
@@ -216346,8 +216410,76 @@
         full.positional + ' ' + full.byBodyPosition.supine.perHour + ' ' + full.byBodyPosition.other.perHour + ' ' + full.bySensorDirection,
         'true 20 5 null'
       );
-      // 39 of 60 and not 40: the old label comes from the nearest sample, and one event before the turn takes the next one.
-      T.eq('the old share stays under its old name', full.supineRate, 0.65);
+      T.eq('🔴 the share counts the same 40 events as the rates', [full.supine, full.supineRate, full.byBodyPosition.supine.events].join(), '40,0.67,40');
+
+      /* The position of ONE event comes from the 5-minute part that holds it (Tern #31863, point 4). The old
+         rule took the nearest START of a part, so an event in the second half of a part got the next one. */
+      var turning = function (o) {
+        var labels = [];
+        for (var i = 0; i < 60; i++) labels.push(o.hole && i >= 20 && i < 24 ? null : i % 2 ? 'left' : 'supine');
+        var ev = o.at.map(function (m) {
+          return { tMs: t0 + m * MIN };
+        });
+        var J = {
+          schema: { name: 'ganglior.node-export', version: '2.0', node: 'ECGDex' },
+          recording: { startEpochMs: t0, durSec: 18000 },
+          timeseries: { postureRule: 2, postureMount: 'h10-strap', epochs: o.bare ? [] : eps(labels) },
+          ganglior_events: ev.map(function (e) {
+            return { tMs: e.tMs + 5000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8, meta: o.bare ? { position: 'supine' } : {} };
+          })
+        };
+        var oxy = {
+          node: 'OxyDex',
+          t0Ms: t0,
+          endMs: t0 + 300 * MIN,
+          dateUnknown: false,
+          offsetMin: null,
+          summary: {},
+          series: {},
+          events: ev.map(function (e) {
+            return { tMs: e.tMs, impulse: 'desat_event', node: 'OxyDex', conf: 0.8, meta: { durSec: 20 } };
+          })
+        };
+        return { r: LP([NF(J, 'ECGDex.node-export.json').recs[0], oxy], { findings: ev }), ev: ev };
+      };
+      var each = [];
+      for (var em = 1; em <= 59; em++) each.push(em * 5 - 1 + (em % 5) - 2.5);
+      var turn = turning({ at: each }),
+        wrong = turn.ev.filter(function (e) {
+          return e.meta.position !== (Math.floor((e.tMs - t0) / (5 * MIN)) % 2 ? 'left' : 'supine');
+        }).length;
+      T.eq('🔴 a position that changes each 5 minutes: none of 59 events has a wrong position', wrong, 0);
+      T.eq('🔴 …and the two counts of the export agree', turn.r.supine + ' ' + turn.r.nonsupine, turn.r.byBodyPosition.supine.events + ' ' + turn.r.byBodyPosition.other.events);
+      var late = turning({ at: [4, 9, 14, 19] });
+      T.eq(
+        '🔴 an event 4 min into a part has the position of that part',
+        late.ev
+          .map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join(),
+        'supine:null,left:null,supine:null,left:null'
+      );
+      var hole = turning({ at: [10, 101, 119, 121], hole: true });
+      T.eq(
+        '🔴 ∅ an event in a gap has no position, and a reason',
+        hole.ev
+          .map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join(),
+        'supine:null,null:no-position-sample,null:no-position-sample,supine:null'
+      );
+      T.eq('🔴 …and the counts agree on it', [hole.r.supine, hole.r.unknownNoSample, hole.r.unknown, hole.r.eventsNoPosition].join(), '2,2,2,2');
+      var bareF = turning({ at: [10, 20], bare: true });
+      T.eq(
+        '🔴 ∅ a file with labels on its events and no list of parts gives no position',
+        [bareF.ev[0].meta.position, bareF.ev[0].meta.positionReason, bareF.r.unknownNoSample, bareF.r.supineRate].join(),
+        ',no-position-sample,2,'
+      );
+      // the first axis rule can exchange upright and side, so its two labels name no position of an event
+      var oldA = night({ noKeys: true });
+      T.eq('an old file keeps "not on the back" and names no side', oldA.nonsupine + ' ' + oldA.bySensorDirection.notNamed.events, '20 20');
       var armN = night({ mount: null });
       T.eq('another mount: the counts stand under the name of the sensor', armN.positional + ' ' + armN.byBodyPosition + ' ' + armN.bySensorDirection.supine.events, 'null null 40');
       T.eq('an export with no key of the rule', night({ noKeys: true }).positionalReasonCode, 'old-axis-rule');
@@ -216394,7 +216526,7 @@
       var gapNight = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 8 * 3600 },
-        motion: { supineFrac: 1, dwellFrac: { supine: 1 }, sqi: 0.97 },
+        motion: { supineFrac: 1, dwellFrac: { supine: 1 }, sqi: 0.97, postureRuns: [{ startMs: t0, endMs: t0 + H, pos: 'supine', reason: null }] },
         ganglior_events: [{ t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } }]
       };
       var rec = NF(gapNight, 'MotionDex.node-export.json').recs[0];
@@ -216426,7 +216558,7 @@
       var shortHold = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 3600 },
-        motion: { dwellFrac: { supine: 0.5, prone: 0.5 }, sqi: 0.97 },
+        motion: { dwellFrac: { supine: 0.5, prone: 0.5 }, sqi: 0.97, postureRuns: [{ startMs: t0, endMs: t0 + 10 * 60000, pos: 'supine', reason: null }] },
         ganglior_events: [
           { t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } },
           { t: '22:10:00', tMs: t0 + 10 * 60000, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'prone' } }

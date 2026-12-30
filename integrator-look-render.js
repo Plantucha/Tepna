@@ -274,32 +274,7 @@
     return [...new Set(out)].sort((a, b) => a - b);
   }
   const POS = { supine: 'back', left: 'side', right: 'side', lateral: 'side', prone: 'front', upright: 'upright' };
-  /* The event keeps the nearest label for some minutes into a gap. The counts by position use the measured spans
-     only. A dot beside those counts follows the counts, so the function that counts places each event here too. */
-  function placeOf(f) {
-    const word = POS[f.meta && f.meta.position] || 'not known',
-      p = F.positional,
-      rates = global.IntegratorDSP && global.IntegratorDSP.positionalRates;
-    if (!p || !rates || !(p.byBodyPosition || p.bySensorDirection)) return word;
-    const node = { 'chest-acc': 'ECGDex', 'motion-acc': 'MotionDex', 'limb-acc': 'PpgDex' }[p.postureSource],
-      ref = RECS.find((q) => q.node === 'OxyDex'),
-      grids = RECS.filter((q) => q.node === node && q.summary && q.summary.postureGrid).map((q) => {
-        const g = q.summary.postureGrid,
-          by = ref && q.offsetMin != null && ref.offsetMin != null ? (ref.offsetMin - q.offsetMin) * 60000 : 0;
-        return by ? { ...g, spans: g.spans.map((x) => ({ ...x, startMs: x.startMs + by, endMs: x.endMs + by })) } : g;
-      }),
-      n = rates([f], grids, [[f.tMs, f.tMs + 1]]).groups;
-    if (!n) return 'not known';
-    if (n.supine.events) return 'back';
-    if (n.upright.events) return 'upright';
-    if (n.other.events) return word === 'side' || word === 'front' ? word : 'side or front';
-    return 'not known';
-  }
-  let PLACE = new Map();
-  const posOf = (f) => {
-    if (!PLACE.has(f)) PLACE.set(f, placeOf(f));
-    return PLACE.get(f);
-  };
+  const posOf = (f) => POS[f.meta && f.meta.position] || 'not known';
 
   /* The shared time of the files. When they share more than a day and a half, the time line shows one night:
      the noon-to-noon day with the most confirmed events, or the last one. */
@@ -1677,7 +1652,6 @@
   function draw(recs, fusion) {
     RECS = recs || [];
     F = fusion || null;
-    PLACE = new Map();
     moveNotes();
     paint();
   }
