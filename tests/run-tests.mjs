@@ -1020,6 +1020,7 @@ function readSources() {
     'dex-ui-render.js',
     'dex-parts-render.js',
     'dex-timeline-render.js',
+    'dex-doctor-render.js',
     'ecgdex-night-render.js',
     'ppgdex-night-render.js',
     'ecgdex-hrv-render.js',
@@ -3785,6 +3786,7 @@ async function main() {
        `window.DexParts`, so this file runs before it. */
     'dex-parts-render.js',
     'dex-timeline-render.js',
+    'dex-doctor-render.js',
     'ecgdex-render.js',
     'ppgdex-render.js',
     'motiondex-render.js',
@@ -4125,6 +4127,7 @@ async function main() {
     ECGUI: ctx.ECGUI,
     DexParts: ctx.DexParts,
     DexTimeline: ctx.DexTimeline,
+    DexDoctor: ctx.DexDoctor,
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs

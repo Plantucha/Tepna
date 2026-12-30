@@ -32271,6 +32271,191 @@
       } else T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
     });
 
+    group('ECGDex shows the doctor sentence for its AF screen and for a low heart rate, and for nothing else (#29274)', 'ecgdex-render · dex-doctor-render · call site', function (T) {
+      var U = env.ECGUI,
+        src = env.sources && env.sources['ecgdex-render.js'];
+      if (!env.DexDoctor || !U || !U.doctorNote) {
+        T.skip('ECGUI.doctorNote exposed', 'not co-loaded in this runner');
+        return;
+      }
+      var line = function (bpm, sec) {
+        return Array.from({ length: sec }, function () {
+          return bpm;
+        });
+      };
+      var af = function (verdict) {
+        return { source: 'file', morph: { af: { verdict: verdict } } };
+      };
+      var hr = function (series, source) {
+        return { source: source || 'file', morph: { af: { verdict: 'no-af' } }, cvhr: { hrSeries: series } };
+      };
+      var ids = function (r) {
+        var n = U.doctorNote(r);
+        return n ? n.ids.join() : null;
+      };
+      T.eq('the flag of the AF screen gives the sentence', ids(af('possible-af')), 'rhythm');
+      ['short-episode', 'occasional-irregular', 'no-af', 'insufficient'].forEach(function (v) {
+        T.eq('the screen answer "' + v + '" gives none', ids(af(v)), null);
+      });
+      T.eq('ten minutes at 40 bpm give the sentence', ids(hr(line(40, 600))), 'hrLow');
+      T.eq('one second less gives none', ids(hr(line(40, 599))), null);
+      T.eq('ten minutes that start at second 370 give the sentence too', ids(hr(line(60, 370).concat(line(40, 600)))), 'hrLow');
+      T.eq('599 seconds that start at second 370 give none', ids(hr(line(60, 370).concat(line(40, 599), line(60, 9)))), null);
+      var starts = Array.from({ length: 3000 }, (_, k) => k),
+        run = (k, n) =>
+          env.DexDoctor.lowRunMin(
+            Array.from({ length: n }, (_, i) => ({ min: (k + i) / 60, v: 40 })),
+            1 / 60
+          );
+      T.eq('the start second does not change the length: 3,000 starts, 600 and 599 seconds', starts.filter((k) => run(k, 600) !== 10 || !(run(k, 599) < 10)).length, 0);
+      T.eq('ten minutes at 41 bpm give none', ids(hr(line(41, 600))), null);
+      T.eq('an absent second ends the run (§∅)', ids(hr(line(38, 599).concat([null], line(38, 599)))), null);
+      T.eq('a rate of 150 for an hour gives none: the app has no signal for "at rest"', ids(hr(line(150, 3600))), null);
+      T.eq('a synthetic recording gives none', ids(hr(line(38, 900), 'synthetic')), null);
+      T.eq('a result with no AF screen and no heart-rate line gives none', ids({ source: 'file' }), null);
+      var both = U.doctorNote({ source: 'file', morph: { af: { verdict: 'possible-af' } }, cvhr: { hrSeries: line(38, 900) } });
+      if (env.sources && env.sources['ecgdex-beats-render.js'] && env.sources['ecgdex-checks-render.js'])
+        T.ok(
+          'the count of beats has one evidence label on its two pages',
+          /'Beats found',\s*'Beats',/.test(env.sources['ecgdex-beats-render.js']) && /'Beats found',\s*'Beats',/.test(env.sources['ecgdex-checks-render.js'])
+        );
+      else T.skip('sources of the two pages', 'sources not provided in this runner');
+      T.eq('two reasons share one block', both && both.ids.join(), 'rhythm,hrLow');
+      T.ok('each reason names its measure for the evidence mark', !!both && both.labels.join() === 'AF screen,Mean HR');
+      if (src && env.srcHtml && env.srcHtml['ECGDex.src.html']) {
+        var page = env.srcHtml['ECGDex.src.html'];
+        T.ok('the overview draws the note into its place', /doctor\.innerHTML = global\.DexDoctor \? global\.DexDoctor\.html\(doctorNote\(r\)\)/.test(src));
+        T.ok(
+          'the place stands below the cards of Whole Night',
+          page.indexOf('id="ovTiles"') < page.indexOf('id="ovDoctor" data-view="night"') && page.indexOf('id="ovDoctor"') < page.indexOf('id="nightTl"')
+        );
+        T.ok(
+          'the page loads the shared file before the display file',
+          page.indexOf('src="dex-doctor-render.js"') > 0 && page.indexOf('src="dex-doctor-render.js"') < page.indexOf('src="ecgdex-render.js"')
+        );
+      } else T.skip('ECGDex page source', 'sources not provided in this runner');
+    });
+
+    group('the doctor sentence — each limit, one step below it, an absent value and sample data (#29274)', 'dex-doctor-render · limits · words · §∅', function (T) {
+      var D = env.DexDoctor;
+      if (!D) {
+        T.skip('DexDoctor exposed', 'not co-loaded in this runner');
+        return;
+      }
+      var FAULT = 'A sensor fault can also cause this. ';
+      var DOCTOR = FAULT + 'If it shows again, or if you feel unwell, show this page to a doctor.';
+      /* id, the value at the limit, the value one step below, the reason, the text */
+      var rows = [
+        ['ox88', { value: 5 }, { value: 4.9 }, 'Your oxygen was below 88 % for 5 minutes.', DOCTOR],
+        ['odi4', { value: 15 }, { value: 14.9 }, 'Your oxygen dropped 15 times per hour.', DOCTOR],
+        [
+          'ahi',
+          { value: 15, useH: 4 },
+          { value: 14.9, useH: 4 },
+          'You had 15 breathing events per hour on therapy.',
+          FAULT + 'If it shows again, or if you feel unwell, show this page to the team that manages your therapy.'
+        ],
+        ['rhythm', { value: true }, { value: false }, 'Your heartbeat was irregular in this recording.', DOCTOR],
+        ['hrHigh', { value: 10 }, { value: 9 }, 'Your heart rate stayed above 130 at rest for 10 minutes or more.', DOCTOR],
+        ['hrLow', { value: 10 }, { value: 9 }, 'Your heart rate stayed at 40 or below for 10 minutes or more.', 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR],
+        ['gluLow', { value: 15 }, { value: 14 }, 'Your glucose was below 3.0 mmol/L for 15 minutes or more.', FAULT + 'Tell your diabetes team about it, also if you felt nothing.'],
+        ['gluHigh', { value: 120 }, { value: 119 }, 'Your glucose stayed at 16.7 mmol/L or above for 2 hours or more.', DOCTOR]
+      ];
+      T.eq(
+        'each rule has a row here',
+        Object.keys(D.RULES).join(),
+        rows
+          .map(function (r) {
+            return r[0];
+          })
+          .join()
+      );
+      rows.forEach(function (r) {
+        var at = Object.assign({ id: r[0] }, r[1]);
+        var n = D.note([at]);
+        T.eq(r[0] + ' · at the limit the sentence shows, reason first', n && [n.reasons.join('|'), n.text].join(' '), r[3] + ' ' + r[4]);
+        T.eq(r[0] + ' · one step below it shows nothing', D.note([Object.assign({ id: r[0] }, r[2])]), null);
+        T.eq(
+          r[0] + ' · an absent value shows nothing',
+          [null, undefined, NaN, '99', 'possible']
+            .map(function (v) {
+              return D.note([Object.assign({}, at, { value: v })]);
+            })
+            .join(),
+          ',,,,'
+        );
+        T.eq(r[0] + ' · sample data shows nothing', D.note([at], { sample: true }), null);
+        T.eq(r[0] + ' · a failed quality check shows nothing', D.note([Object.assign({}, at, { ok: false })]), null);
+        T.ok(r[0] + ' · the rule names its source', D.RULES[r[0]].source.length > 10 && typeof D.RULES[r[0]].ours === 'string');
+      });
+      T.eq('an AHI from a short use shows nothing', D.note([{ id: 'ahi', value: 40, useH: 3.9 }]), null);
+      T.eq('…and neither does an AHI with no hours of use', D.note([{ id: 'ahi', value: 40 }]), null);
+      T.eq('the glucose limit takes the unit of the page', D.note([{ id: 'gluLow', value: 20, unit: 'mg/dL' }]).reasons[0], 'Your glucose was below 54 mg/dL for 15 minutes or more.');
+      var two = D.note([{ id: 'ox88', value: 12.34 }, { id: 'odi4', value: 3 }, null, { id: 'hrLow', value: 11 }]);
+      T.eq('…and the sentence on the low heart rate names it, beside an oxygen reason', two.text, 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR);
+      T.eq(
+        'the rules with a choice of ours, for "chosen by Tepna" in the guides',
+        Object.keys(D.RULES)
+          .filter(function (id) {
+            return D.RULES[id].ours !== '';
+          })
+          .join(),
+        'ox88,odi4,ahi,hrHigh,hrLow,gluHigh'
+      );
+      T.eq('two values give one note with both reasons', two.reasons.join('|'), 'Your oxygen was below 88 % for 12.3 minutes.|Your heart rate stayed at 40 or below for 10 minutes or more.');
+      var h = D.html(two);
+      T.eq('…and the common text and the last line stand one time', [h.split('A sensor fault').length, h.split('call the emergency number').length, h.split('<aside').length].join(), '2,2,2');
+      T.eq('each reason stands on its own line', h.split('<p class="doctor-why">').length - 1, 2);
+      T.ok('the block carries no status colour', !/\b(bad|warn|danger|red)\b/.test(h));
+      T.eq('no note gives no markup', D.html(null), '');
+      T.eq(
+        'the label of each value travels to the note, for its evidence mark',
+        D.note([
+          { id: 'ox88', value: 9, label: 'T88 Time' },
+          { id: 'rhythm', value: true }
+        ]).labels.join('|'),
+        'T88 Time|'
+      );
+      var threw = '';
+      try {
+        D.note([{ id: 'ox-88', value: 9 }]);
+      } catch (e) {
+        threw = e.message;
+      }
+      T.ok('a misspelt rule throws and names itself', threw.indexOf('"ox-88"') > 0, threw);
+      /* The longest run. One point stands for one minute here. */
+      var pts = function (list) {
+        return list.map(function (v, i) {
+          return { min: i, v: v };
+        });
+      };
+      var ten = [131, 131, 131, 131, 131, 131, 131, 131, 131, 131];
+      T.eq('ten minutes at 131 are a run of 10', D.highRunMin(pts(ten), 1), 10);
+      T.eq('130 is not in the run', D.highRunMin(pts(ten.concat(130).concat(ten.slice(0, 4))), 1), 10);
+      T.eq('an absent minute ends the run', D.highRunMin(pts(ten.slice(0, 6).concat(null).concat(ten.slice(0, 5))), 1), 6);
+      T.eq(
+        'a hole in time ends the run',
+        D.highRunMin(
+          pts(ten).map(function (p) {
+            return { min: p.min > 5 ? p.min + 30 : p.min, v: p.v };
+          }),
+          1
+        ),
+        6
+      );
+      T.eq('40 is in the low run and 41 is not', [D.lowRunMin(pts([40, 40, 41, 40]), 1), D.lowRunMin(pts([41, 60]), 1)].join(), '2,0');
+      T.eq(
+        'three points at five minutes stand for 15 minutes',
+        D.longestRunMin(
+          [0, 5, 10].map((m) => ({ min: m, v: 50 })),
+          (v) => v < 54,
+          5
+        ),
+        15
+      );
+      T.eq('no usable point gives null, not 0', [D.highRunMin([], 1), D.highRunMin(null, 1), D.highRunMin(pts([null, null]), 1), D.highRunMin(pts(ten), 0)].join(), ',,,');
+    });
+
     group('ECGDex QTc trend — each window with no value gives its reason', 'ecgdex-morph · qtc trend · refused', function (T) {
       var M = env.ECGMorph || (env.ECGDex && env.ECGDex.ECGMorph);
       if (!M || typeof M.qtcTrend !== 'function') {
@@ -140022,9 +140207,17 @@
             U.postureHeadline('Supine', [
               { label: 'Side', pct: 43 },
               { label: 'Supine', pct: 37 }
+            ]),
+            U.postureHeadline('Supine', [
+              { label: 'Side', pct: 50 },
+              { label: 'Supine', pct: 50 }
+            ]),
+            U.postureHeadline('Supine', [
+              { label: 'Side', pct: 51 },
+              { label: 'Supine', pct: 49 }
             ])
           ],
-          ['Side', 'Side', 'Supine', 'Mostly side']
+          ['Side', 'Side', 'Supine', 'Side most often', 'Side most often', 'Mostly side']
         );
       }
     );
@@ -154787,6 +154980,7 @@
         'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
+        'dex-doctor-render.js',
         'dex-timeline-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
@@ -154833,6 +155027,7 @@
       var MARK_LINES = {
         'cpapdex-night-render.js': { 'the label of a lane': /name: 'Central apnea', ev: 'centralIndex'/, 'the label of a card': /return rawTile\(ic, name, id, has \? / },
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
+        'dex-doctor-render.js': { 'a reason with its number': /n\.reasons\.map\(\(s, i\) => `<p class=\"doctor-why\">\$\{badge\(n\.labels\[i\]\)\}<b>\$\{s\}<\/b><\/p>`\)/ },
         'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
         'dex-timeline-render.js': {
           'the name of a lane': /<span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
