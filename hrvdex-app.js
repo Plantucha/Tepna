@@ -382,8 +382,8 @@ function hrvReviewView(review) {
     'SDNN ' +
     _hrvesc(nv(last.sdnn)) +
     ' ms \u00b7 ' +
-    _hrvBadge('Mean HR') +
-    'mean HR ' +
+    _hrvBadge('HR (latest)') +
+    'HR (latest) ' +
     _hrvesc(nv(last.hr)) +
     ' bpm' +
     (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
@@ -397,7 +397,7 @@ function hrvReviewView(review) {
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
     ['SDNN (latest)', nv(last.sdnn), 'ms'],
-    ['Mean HR', nv(last.hr), 'bpm'],
+    ['HR (latest)', nv(last.hr), 'bpm'],
     ['pNN50', nv(last.pnn50), '%'],
     ['SD1', nv(last.sd1), 'ms'],
     ['SD2', nv(last.sd2), 'ms'],
@@ -602,10 +602,9 @@ function csvDoc(rows) {
 
 /* ∅ Shrike A4 — both view exports wrote a file over no row. An empty scope wrote a 55-column
    header and no data row, or a bare `[]`, under an `undated` name, and the status line kept reading
-   the last successful import. An EMPTY STORE was worse: `getFilteredRows` reads the last row's
+   the last successful import. An EMPTY STORE was worse: `getFilteredRows` read the last row's
    stamp before any length test, so the click threw a TypeError and the page said nothing. This arm
-   tests the store and then the view, names which one is empty, and writes no file. The guard inside
-   `getFilteredRows` belongs to the next HRVDex DSP unit (Tern #11710). */
+   tests the store and then the view, names which one is empty, and writes no file. */
 function _hrvViewRowsOrRefuse(what) {
   var store = typeof allRows !== 'undefined' && Array.isArray(allRows) ? allRows : [];
   if (!store.length) {
