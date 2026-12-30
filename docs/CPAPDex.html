@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="58554536cc35" data-compute-hash="ca81ea0221c4">
+<html lang="en" data-manifest-hash="1f1c7407a477" data-compute-hash="ca81ea0221c4">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JFb0HEI4Aq6GzNK4Ax/Wmw/jv41RzC0rBF7e8PIVfI=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-Etn1DtgEds2KjLM0TQsFEKPYxMTOBlA6Sh+pIg9GMpM=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-GCCGefeLmc4Vv42tWTFCU5PwuvMmBDm5jJ4SsMkpepM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gzZhNsDtFUdIUUZ1Q/8XVhGM3kSsdeXNw+uEVRM/Uws=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-hpi2eUBMRCDJ3IUnIqWjwrGRgNubr7yqrWIbsnZecjQ=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hV7kALngOQYr6G1E2GQdV9i0ymWiQCcZtMLpDqou9U=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JFb0HEI4Aq6GzNK4Ax/Wmw/jv41RzC0rBF7e8PIVfI=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-Etn1DtgEds2KjLM0TQsFEKPYxMTOBlA6Sh+pIg9GMpM=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-GCCGefeLmc4Vv42tWTFCU5PwuvMmBDm5jJ4SsMkpepM=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-hpi2eUBMRCDJ3IUnIqWjwrGRgNubr7yqrWIbsnZecjQ=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.1.0</title>
@@ -25801,10 +25801,10 @@ const { CpapRender } = __require('cpapdex-render.js');
     var ex = $('exportBtn');
     if (ex) {
       ex.style.display = 'inline-flex';
-      ex.textContent = LOADED_NIGHTS.length >= 3 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON' + latestOnlyNote(D);
+      ex.textContent = LOADED_NIGHTS.length >= 2 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON';
     }
     var _bj = $('btnJSON');
-    if (_bj) _bj.title = LOADED_NIGHTS.length >= 3 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night' + latestOnlyNote(D);
+    if (_bj) _bj.title = LOADED_NIGHTS.length >= 2 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night';
     var _bc = $('btnCSV');
     if (_bc) _bc.style.display = '';
     var rv = $('resultsView');
@@ -25816,10 +25816,18 @@ const { CpapRender } = __require('cpapdex-render.js');
     drawPages(nowMs);
   }
 
-  /* With two nights loaded the JSON holds one of them, so the button names which one. */
-  function latestOnlyNote(D) {
-    if (LOADED_NIGHTS.length !== 2 || !CURRENT) return '';
-    return ' (' + (_cpFin(CURRENT.t0Ms) ? D.fmtDate(CURRENT.t0Ms) : 'undated night') + ' only)';
+  /* The first and the last date of a loaded export, or one date when they are the same.
+     `null` when no night has a date. */
+  function reviewDates(els, fmtDate) {
+    var t = (els || [])
+      .map(function (el) {
+        return el && el.recording ? el.recording.startEpochMs : null;
+      })
+      .filter(_cpFin);
+    if (!t.length || !fmtDate) return null;
+    var a = fmtDate(Math.min.apply(null, t)),
+      b = fmtDate(Math.max.apply(null, t));
+    return a === b ? a : a + ' to ' + b;
   }
 
   /* SELF-INGEST: paint the review-mode clinical view from a reloaded CPAPDex export (window._cpapReview).
@@ -25842,12 +25850,11 @@ const { CpapRender } = __require('cpapdex-render.js');
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
       } catch {}
     var els = review.elements || [];
-    var t0 = els[0] && els[0].recording ? els[0].recording.startEpochMs : null;
     var hdr = $('nightHeader');
     if (hdr) {
       hdr.innerHTML =
         '<div class="nh-date">' +
-        (D && t0 != null ? D.fmtDate(t0) : 'Export') +
+        (reviewDates(els, D && D.fmtDate) || 'Export') +
         ' <span style="color:var(--text3);font-size:.6em;font-weight:600">review mode \u00b7 ' +
         els.length +
         ' night' +
@@ -26548,8 +26555,8 @@ const { CpapRender } = __require('cpapdex-render.js');
     return out;
   }
 
-  /* export: a single-night ganglior.node-export, OR (≥3 nights) a multi-night array
-   wrapped in a ganglior.crossnight v1.0 aggregate header — same pattern as OxyDex. */
+  /* export: a single-night ganglior.node-export, OR (two or more nights) every loaded night in
+   one file. The ganglior.crossnight aggregate needs three nights, so with two it is null. */
   /* A user who asked for the scrub gets a scrubbed file or no file, never the full one. */
   function scrubReady() {
     if (!window._cpapScrub || typeof global.dexScrubExport === 'function') return true;
@@ -26593,12 +26600,12 @@ const { CpapRender } = __require('cpapdex-render.js');
     }
     if (!LOADED_NIGHTS.length || !global.CpapFusion) return;
     var payload, fname;
-    if (LOADED_NIGHTS.length >= 3 && global.CPAPCross && global.CrossNightEnvelope) {
+    if (LOADED_NIGHTS.length >= 2) {
       var chrono = LOADED_NIGHTS.slice().sort(_cpByStamp('t0Ms'));
       // CPAPDEX-PHASE9-FOLLOWUPS-IV §2: the multi-night envelope is now the shared
       // CpapFusion.cpapBuildMultiNightExport (lifted beside cpapBuildExport) so the gate
       // exercises the SAME builder the app runs (the -III in-test reconstruction + 4-assert
-      // source-pin is retired). The guard above confirmed CPAPCross + CrossNightEnvelope present.
+      // source-pin is retired). With two nights it writes `crossNight: null`: a trend needs three.
       payload = global.CpapFusion.cpapBuildMultiNightExport(chrono, Date.now() - new Date().getTimezoneOffset() * 60000);
       // EXPORT-HYGIENE §2: name through the shared exportName() (the cpapdex- D.fmtDate stamp was already
       // recording-anchored/Clock-Contract-clean — this is vocab + single-source adoption). series + span.
@@ -26653,9 +26660,9 @@ const { CpapRender } = __require('cpapdex-render.js');
 
   /* CSV export: one flat row per loaded night (longitudinal summary, chrono order).
    Dates via CpapDsp.fmt* (Clock Contract); every cell via csvCell so an un-computed
-   metric is blank, never a fabricated 0. Oximetry columns come from the one session of the night
-   that carries SpO₂. They stay blank with no such session, and also with two or more of them,
-   because one session is not the night. The last column names the reason. */
+   metric is blank, never a fabricated 0. Oximetry columns hold the night value that the page shows:
+   the session's own with one oximeter session, and the pooled one of CpapFusion with more. A cell
+   with no value stays blank, and the last column names the reason. */
   /* ∅ CTH-1 (Tern batch 248 F1) — `night.therapyHours` SUMS the sessions' wall spans, so the
      mask-off time inside a session is in it. The header printed it as "h therapy" and the CSV
      wrote it under "Therapy h": a night that recorded 2.0 h with the mask on for 1.0 h read as
@@ -26689,8 +26696,19 @@ const { CpapRender } = __require('cpapdex-render.js');
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
-  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets. */
-  function summaryCsvRows(nights, fmtDate) {
+  /* The four oximetry cells of one night, with the digits of the page. `lanes` is not empty. */
+  function nightOxiCells(n, lanes, F, R) {
+    var one = lanes.length === 1 ? lanes[0] : null,
+      cross = one ? null : F.cpapCrossMetrics(n),
+      pool = one ? null : F.poolSpo2(n.sessions);
+    function shown(id, v, dec) {
+      return _cpFin(v) ? +R.fmtBand(id, v, dec) : null;
+    }
+    return [one ? one.odi : cross.odi, one ? one.t90Pct : cross.t90, shown('spo2Nadir', one ? one.spo2Nadir : pool.nadir.v, 0), shown('spo2Mean', one ? one.spo2Mean : pool.mean.v, 1)];
+  }
+  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets.
+     `F` is CpapFusion and `R` is CpapRegistry; only a night with oximetry needs them. */
+  function summaryCsvRows(nights, fmtDate, F, R) {
     var head = [
       'Date',
       'Recorded h',
@@ -26715,13 +26733,25 @@ const { CpapRender } = __require('cpapdex-render.js');
     var rows = [head];
     (nights || []).forEach(function (n) {
       var nm = n.metrics || {};
-      var withOxi = (n.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      });
-      var o = withOxi.length === 1 ? withOxi[0].oximetry : {};
+      var lanes = (n.sessions || [])
+        .filter(function (s) {
+          return s.oximetry && s.oximetry.available;
+        })
+        .map(function (s) {
+          return s.oximetry;
+        });
+      var oxi = lanes.length ? nightOxiCells(n, lanes, F, R) : [null, null, null, null];
       var oWhy = [];
-      if (withOxi.length > 1) oWhy.push('more-than-one-session-with-oximetry');
-      else if (!withOxi.length)
+      if (lanes.length) {
+        /* The same count as the pool of `cpapCrossMetrics`: a session with a count and a span. */
+        var noOdi = lanes.filter(function (o) {
+          return !(o.desatCount != null && o.analyzedHours > 0);
+        });
+        noOdi.forEach(function (o) {
+          if (o.odiReason && oWhy.indexOf(o.odiReason) < 0) oWhy.push(o.odiReason);
+        });
+        if (oxi[0] != null && lanes.length > 1 && noOdi.length) oWhy = ['ODI from ' + (lanes.length - noOdi.length) + ' of ' + lanes.length + ' sessions: ' + (oWhy.join(', ') || 'unstated')];
+      } else
         (n.sessions || []).forEach(function (s) {
           var w = (s.oximetry && s.oximetry.reason) || 'no-oximetry-lane';
           if (oWhy.indexOf(w) < 0) oWhy.push(w);
@@ -26742,10 +26772,10 @@ const { CpapRender } = __require('cpapdex-render.js');
         nm.p95Pressure,
         nm.largeLeakPct,
         nm.medianLeak,
-        o.odi,
-        o.t90Pct,
-        o.spo2Nadir,
-        o.spo2Mean,
+        oxi[0],
+        oxi[1],
+        oxi[2],
+        oxi[3],
         oWhy.join('; ') || null
       ]);
     });
@@ -26763,7 +26793,9 @@ const { CpapRender } = __require('cpapdex-render.js');
         ? function (t) {
             return D.fmtDate(t);
           }
-        : null
+        : null,
+      global.CpapFusion,
+      global.CpapRegistry
     );
     var blob = new Blob([csvDoc(rows)], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
