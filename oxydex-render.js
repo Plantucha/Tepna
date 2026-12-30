@@ -31,14 +31,14 @@ var C = {
 };
 
 /** The left room of a chart, from its longest axis label. The shell keeps the text at one size on the screen, so a
-    small card makes a letter up to 11 units wide. A fixed room cut "100.0" to "00.0" and "−1.00" to "1.00". */
+    small card makes a letter up to 14.4 units wide in a wide system face. A fixed room cut "100.0" to "00.0" and "−1.00" to "1.00". */
 function axisRoom(labels, least) {
   return Math.max(
     least,
     Math.max.apply(
       null,
       labels.map(function (s) {
-        return Math.ceil(8 + String(s).length * 10.8);
+        return Math.ceil(8 + String(s).length * 14.4);
       })
     )
   );

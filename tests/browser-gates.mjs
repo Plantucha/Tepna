@@ -1144,6 +1144,8 @@ async function shellCensus(page) {
 const AXIS_PAGES = ['OxyDex.html'];
 const AXIS_WIDTHS = [360, 390, 1440];
 const AXIS_LABEL_FLOOR = 60;
+/* The system face of the CI runner is wider than the face of the rig. A label was whole on the rig and cut in CI. */
+const AXIS_FACE = '"DejaVu Sans", Verdana, sans-serif';
 async function axisCensus() {
   for (const p of AXIS_PAGES)
     for (const width of AXIS_WIDTHS) {
@@ -1158,9 +1160,10 @@ async function axisCensus() {
         }
         const keys = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[data-page]')].map((a) => a.dataset.page))]);
         const read = () =>
-          page.evaluate(() => {
+          page.evaluate((face) => {
             const out = { seen: 0, cut: [] };
             for (const t of document.querySelectorAll('main svg[viewBox] text')) {
+              t.style.setProperty('font-family', face, 'important');
               const a = t.getBoundingClientRect();
               if (!a.width) continue;
               const s = t.ownerSVGElement.getBoundingClientRect();
@@ -1168,7 +1171,7 @@ async function axisCensus() {
               if (a.left < s.left - 1 || a.right > s.right + 1) out.cut.push(t.textContent);
             }
             return out;
-          });
+          }, AXIS_FACE);
         let seen = 0;
         const cut = [];
         let control = false;

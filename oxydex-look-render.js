@@ -628,8 +628,10 @@
         row('Depth', 'Nadir Depth', say(e.depth, ' %')) +
         row('Dip', 'Date', `${k + 1} of ${N.ev.length}`)
     );
-    for (const s of doc.querySelectorAll('#oxDip .ox-line'))
-      if (/^(Start|Length|Dip) /.test(s.textContent)) paint(s.querySelector('span'), s.textContent.match(/^\w+/)[0] + ' ' + window.MetricRegistry.badge('heuristic'));
+    for (const s of doc.querySelectorAll('#oxDip .ox-line')) {
+      const word = ['Start', 'Length', 'Dip'].find((x) => s.textContent.startsWith(x + ' '));
+      if (word) paint(s.querySelector('span'), word + ' ' + window.MetricRegistry.badge('heuristic'));
+    }
   }
   const long = (sec) => (N.t0 == null ? clock(null, sec) : new Date(N.t0 + sec * 1000).toISOString().slice(11, 19));
   function nightPage() {

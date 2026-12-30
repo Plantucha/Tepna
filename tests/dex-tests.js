@@ -88847,7 +88847,7 @@
       if (line) {
         var chart = (values, opts) => line.lineChart([{ label: 'x', color: '#123456', fill: true, values: values }], ['2026-01-02', '2026-01-01'], opts),
           ends = (svg) => [...svg.matchAll(/<text x="([\d.]+)" y="[\d.]+" text-anchor="end"[^>]*font-size="13"[^>]*>([^<]*)</g)].filter((m) => !/2026/.test(m[2])).map((m) => [+m[1], m[2]]),
-          fits = (svg) => ends(svg).length > 2 && ends(svg).every((m) => m[0] - m[1].length * 10.8 >= 0),
+          fits = (svg) => ends(svg).length > 2 && ends(svg).every((m) => m[0] - m[1].length * 14.4 >= 0),
           high = chart([96.5, 96], { yMin: 90, yMax: 100, dec: 1 }),
           low = chart([-0.9, -0.5], { yMin: -1, yMax: 0, dec: 2 });
         T.ok('a long label of a line chart has room at its left', fits(high) && ends(high).some((m) => m[1] === '100.0'), JSON.stringify(ends(high)));
@@ -88857,7 +88857,7 @@
           [high, low].every((svg) => {
             var dot = /<circle cx="([\d.]+)" cy="[\d.]+" r="3.5"/.exec(svg),
               t = /<text x="([\d.]+)" y="[\d.]+" text-anchor="start"[^>]*font-weight="600"[^>]*>([^<]*)</.exec(svg);
-            return dot && t && +t[1] >= +dot[1] + 6 && +t[1] + t[2].length * 10.8 <= 460;
+            return dot && t && +t[1] >= +dot[1] + 6 && +t[1] + t[2].length * 14.4 <= 460;
           }),
           high.slice(-400)
         );
@@ -88987,7 +88987,7 @@
       T.eq('two recordings of one date: the bar of that day is the selected recording', [firstOne, lastBar()].join(), '7,5');
       var wide = open();
       wide.L.draw([rec(1234.5, 0), night({ over: { odi4: { rate: 1, count: 2 } } })]);
-      T.ok('a long label of a bar chart of the pages has the room that its length needs', +(/<path d="M([\d.]+) /.exec(wide.html('oxTrend')) || [])[1] >= 6 * 10.8, wide.html('oxTrend').slice(0, 200));
+      T.ok('a long label of a bar chart of the pages has the room that its length needs', +(/<path d="M([\d.]+) /.exec(wide.html('oxTrend')) || [])[1] >= 6 * 14.4, wide.html('oxTrend').slice(0, 200));
       T.ok('the paper of a print starts no redraw', /addEventListener\('change', \(\) => N && !body\.classList\.contains\('dx-paper'\) && phone\(\) !== DREW/.test(look));
       T.ok(
         'the charts across nights stand one in a row on paper, so the shell measures the printed size',
