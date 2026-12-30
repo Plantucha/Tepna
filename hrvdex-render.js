@@ -1105,7 +1105,9 @@ function _hrvProvenanceAlerts(rows) {
         all.length +
         ' measurements carry no upstream validity block</strong> — ' +
         _hrvTallyLine(noBlock) +
-        '. This node cannot say whether a clock seam crosses those spans.'
+        '. ' +
+        (nRef ? 'This line counts only the measurements that this node did not refuse. ' : '') +
+        'This node cannot say whether a clock seam crosses those spans.'
     });
   return out;
 }
@@ -1140,13 +1142,13 @@ function renderAlerts(rows) {
     });
   // An absent energy is null, and `null < 30` is true: guard it, or the panel raises 'Low Energy null'.
   if (Number.isFinite(r._energy) && r._energy < 30)
-    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score is below 30.` });
+    alerts.push({ type: 'red', icon: '⚡', msg: `<strong>${evBadge('Energy (Welltory)')}Low Energy (Welltory) ${r._energy}</strong> — The vendor energy score of ${hrvRowWhen(r)} is below 30.` });
   // An alert on a banded metric fires on the grade, so it agrees with the tile at the printed value.
   if (hrvGrade('d_si', r.d_si) === 'bad')
     alerts.push({
       type: 'red',
       icon: '⚠️',
-      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — Stress Index is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
+      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — The Stress Index of ${hrvRowWhen(r)} is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
     });
   /* A row whose MxDMn unit is not settled has no index and no ratio. The other alerts read the newest row, so
      these two count each refused row of the loaded log (Tern #20400). */
@@ -1157,7 +1159,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
+      msg: `<strong>${badge ? evBadge(badge) : ''}${what} for ${n} of ${siLog.length} row${siLog.length === 1 ? '' : 's'}</strong>${r[key] ? `, the newest row included (${hrvRowWhen(r)}, ${r[key]})` : ''} — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. ${why}`
     });
   };
   refusedLine('_siRefused', 'Baevsky SI', 'Baevsky SI not computed', 'No Mode or Mean RR settles the unit, so the Stress Index and the MxDMn ratio stay empty.');
@@ -1169,13 +1171,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of the row is in seconds, so MxDMn is too.`
+      msg: `<strong>MxDMn read as seconds</strong> — MxDMn lies between 0.5 and 3, which can be milliseconds or seconds. The ${r._mxdmnSettledBy === 'mode' ? 'Mode' : 'Mean RR'} of ${hrvRowWhen(r)} is in seconds, so MxDMn is too.`
     });
   if (r.d_si_flagged && r._mxdmnSettledBy !== 'mode' && Number.isFinite(r.d_si))
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
+      msg: `<strong>Baevsky SI surfaced, not trusted</strong> — Mode/MxDMn of ${hrvRowWhen(r)} fell outside the plausible RR range after unit normalization. The Stress Index is shown but may be mis-scaled by the source file.`
     });
   else if (r.d_si_ms && !r._siRefused) {
     /* SPN-1 — NAME THE OPERAND THE GUARD RESCALED. This line read one OR-ed flag as a statement about
@@ -1186,7 +1188,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📐',
-      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
+      msg: `<strong>Baevsky inputs normalized</strong> — ${_msWhich} of ${hrvRowWhen(r)} arrived in milliseconds, and the Stress Index used seconds (unit-safe; the index agrees with a seconds-unit file).`
     });
   }
   /* The dispersion guard also flags an absent operand, so the alert asks for a finite CVI. */
@@ -1194,7 +1196,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
+      msg: `<strong>CVI and CSI surfaced, not trusted</strong> — rMSSD or SDNN of ${hrvRowWhen(r)} fell outside the plausible range after unit normalization. Both indices are shown but may be mis-scaled by the source file.`
     });
   // The mean RR of the row contradicts the unit of its SDNN. A CSI there means that rMSSD is in doubt too.
   else if (r._cvUnitDoubt) {
@@ -1202,7 +1204,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for this row</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
+      msg: `<strong>${_both ? 'No CVI and no CV%' : 'No CV%'} for ${hrvRowWhen(r)}</strong> — ${_both ? 'rMSSD and SDNN are both' : 'SDNN is'} under 0.5, and the mean RR is in milliseconds. The unit is thus not settled.${_both ? ' The CSI is a ratio and does not depend on it.' : ''}`
     });
   }
   // The DSP refuses the three shares together when one of them is above 100 % (#24406).
@@ -1210,13 +1212,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'yellow',
       icon: '📐',
-      msg: '<strong>No HF n.u., LF n.u. or VLF% for this row</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.'
+      msg: `<strong>No HF n.u., LF n.u. or VLF% for ${hrvRowWhen(r)}</strong> — one band is larger than the total power that must hold it. The bands and the total do not agree, so no share is safe.`
     });
   if (hrvGrade('d_vlf_pct', r.d_vlf_pct) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '🌊',
-      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
+      msg: `<strong>${evBadge('VLF%')}VLF ${r.d_vlf_pct != null ? r.d_vlf_pct.toFixed(1) : undefined}% of total power</strong> on ${hrvRowWhen(r)} — Dominant VLF may indicate slow regulatory stress or measurement artifact.`
     });
   /* The DSP decides the line (`d_ari_line`): the size limit AND the person's own day-to-day spread.
      A low ratio inside the usual spread raises no alert. The ratio has no verdict, so both of its alerts are neutral (Tern #25157). */
@@ -1224,13 +1226,13 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📉',
-      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
+      msg: `<strong>${evBadge('rMSSD vs baseline')}rMSSD vs baseline ${r.d_ari.toFixed(2)}</strong> — rMSSD of ${hrvRowWhen(r)} is below your usual day-to-day spread over the 7 days before${_ariCoverage(r)}.`
     });
   if (hrvGrade('d_sdnn_z', hrvSdnnZGraded(r)) === 'bad')
     alerts.push({
       type: 'yellow',
       icon: '📊',
-      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN ${-HRV_BANDS.d_sdnn_z.warn} SD or more below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
+      msg: `<strong>${evBadge('SDNN Z-score')}SDNN Z-score ${r.d_sdnn_z != null ? r.d_sdnn_z.toFixed(2) : undefined}</strong> — SDNN of ${hrvRowWhen(r)} is ${-HRV_BANDS.d_sdnn_z.warn} SD or more below personal rolling baseline${hrvCountNote(r.d_sdnn7_n, 'day', 7)}.`
     });
   if (r._coherence > 70 && hrvGrade('_energy', r._energy) === 'good')
     alerts.push({
@@ -1242,7 +1244,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📈',
-      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% on ${hrvRowWhen(r)} above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
@@ -1794,7 +1796,7 @@ function renderAllCharts(sessionRows, sm) {
     { label: 'Zero', data: rows.map(() => 0), borderColor: rgba('yellow', 0.4), limit: true, borderDash: [4, 2], pointRadius: 0 }
   ]);
   mkChart('ch_welfare', labs, [
-    { label: 'Welfare Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
+    { label: 'Restoration Index', data: Sf((r) => r.d_welfare), borderColor: rgba('blue', 1), fill: false },
     hrvLimitLine('d_welfare', 'good', 'Good', rows, 'green'),
     hrvLimitLine('d_welfare', 'warn', 'Warn', rows, 'yellow')
   ]);
@@ -2268,7 +2270,7 @@ const TABLE_COLS = [
      disclaimer), so these table cells rendered a permanent unbadged '—mmHg'. The PulseDex sibling
      rows were already removed. See hrvdex-dsp.js removal note + DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
   { key: 'd_cai', label: 'CAI (ms)', fmt: (v) => fmt1(v), color: hrvPill('d_cai') },
-  { key: 'd_welfare', label: 'Welfare Idx', fmt: (v) => fmt1(v), color: hrvPill('d_welfare') },
+  { key: 'd_welfare', label: 'Restoration Index', csv: 'Welfare Idx', fmt: (v) => fmt1(v), color: hrvPill('d_welfare') },
   { key: 'd_rmssd_delta_pct', label: 'rMSSD Δ% ¹', fmt: (v) => (v == null || isNaN(v) ? '—' : (v > 0 ? '+' : '') + fmt1(v) + '%'), color: hrvPill('d_rmssd_delta_pct') },
   { key: 'd_hrv_momentum_n', label: 'HRV Momentum n', fmt: (v) => fmt0(v) },
   { key: 'd_hrv_momentum', label: 'HRV Momentum', fmt: (v) => (isNaN(v) ? '—' : fmt4(v)), gradeBy: 'd_hrv_momentum_dir', color: hrvPill('d_hrv_momentum_dir') },

@@ -382,8 +382,8 @@ function hrvReviewView(review) {
     'SDNN ' +
     _hrvesc(nv(last.sdnn)) +
     ' ms \u00b7 ' +
-    _hrvBadge('Mean HR') +
-    'mean HR ' +
+    _hrvBadge('HR (latest)') +
+    'HR (latest) ' +
     _hrvesc(nv(last.hr)) +
     ' bpm' +
     (meanRm != null ? ' \u00b7 ' + _hrvBadge('Mean rMSSD') + 'window mean rMSSD ' + meanRm + ' ms' : '') +
@@ -397,7 +397,7 @@ function hrvReviewView(review) {
   var kpis = [
     ['rMSSD (latest)', nv(last.rmssd), 'ms'],
     ['SDNN (latest)', nv(last.sdnn), 'ms'],
-    ['Mean HR', nv(last.hr), 'bpm'],
+    ['HR (latest)', nv(last.hr), 'bpm'],
     ['pNN50', nv(last.pnn50), '%'],
     ['SD1', nv(last.sd1), 'ms'],
     ['SD2', nv(last.sd2), 'ms'],

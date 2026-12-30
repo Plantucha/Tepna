@@ -575,6 +575,9 @@
       T.ok('A3 · a NaN metric never prints as "NaN"', html.indexOf('NaN') < 0, 'html carries NaN near: ' + html.slice(Math.max(0, html.indexOf('NaN') - 40), html.indexOf('NaN') + 20));
       T.ok('A4 · the window mean ignores a NaN row and reads 40', html.indexOf('window mean rMSSD 40 ms') >= 0);
       T.ok('A3 · CONTROL · the latest rMSSD is named absent', html.indexOf('Latest rMSSD — ms') >= 0);
+      /* Tern #31419, FIX 5. The number is the heart rate of the last reading, and the name said a mean. */
+      T.ok('🔴 F5 · the Impression names the latest heart rate', html.indexOf('HR (latest) — bpm') >= 0);
+      T.ok('🔴 F5 · the tile has the same name, and no text says "mean HR"', (html.match(/HR \(latest\)/g) || []).length === 2 && !/mean HR/i.test(html), String(html.match(/.{20}HR .{20}/g)));
 
       /* 🎫 — the guarded badge alias, in BOTH lanes. A `new Function` body reads the page's
          globals, so the browser lane has the real `evBadge` from `hrvdex-render.js` and the
@@ -183057,14 +183060,14 @@
           T.eq('A3 · the latest rMSSD resolves to the dashboard metric', env.HrvRegistry.idForLabel('rMSSD (latest)'), 'rmssd');
           T.eq('A3 · the latest SDNN too', env.HrvRegistry.idForLabel('SDNN (latest)'), 'sdnn');
           T.eq('A3 · the window mean rMSSD is still rMSSD', env.HrvRegistry.idForLabel('Mean rMSSD'), 'rmssd');
-          T.eq('A3 · the mean HR resolves to the resting-HR entry its own column feeds', env.HrvRegistry.idForLabel('Mean HR'), 'hrRest');
+          T.eq('A3 · the latest HR resolves to the resting-HR entry its own column feeds', env.HrvRegistry.idForLabel('HR (latest)'), 'hrRest');
           T.eq('A3 · rMSSD now reads one tier on BOTH screens', env.HrvRegistry.badgeForLabel('rMSSD (latest)', true), env.HrvRegistry.badgeForLabel('rMSSD', true));
           T.ok(
             'A3 · and that tier is validated, not the experimental floor',
             env.HrvRegistry.badgeForLabel('rMSSD (latest)', true).indexOf('ev-validated') >= 0,
             env.HrvRegistry.badgeForLabel('rMSSD (latest)', true)
           );
-          T.ok('A3 · the mean HR reads measured', env.HrvRegistry.badgeForLabel('Mean HR', true).indexOf('ev-measured') >= 0, env.HrvRegistry.badgeForLabel('Mean HR', true));
+          T.ok('A3 · the latest HR reads measured', env.HrvRegistry.badgeForLabel('HR (latest)', true).indexOf('ev-measured') >= 0, env.HrvRegistry.badgeForLabel('HR (latest)', true));
           T.eq('A3 · a measurement COUNT wears no tier at all', env.HrvRegistry.badgeForLabel('Measurements', true), '');
           T.eq('A3 · pNN50 now resolves in the HRVDex registry', env.HrvRegistry.idForLabel('pNN50'), 'pnn50');
           T.ok('A3 · and its disc carries the cited validated tier', env.HrvRegistry.badgeForLabel('pNN50', false).indexOf('ev-validated') >= 0, env.HrvRegistry.badgeForLabel('pNN50', false));
@@ -183084,7 +183087,7 @@
             env.HrvRegistry.badgeForLabel('No Such Metric', true)
           );
           T.ok('A3 · every review label badges', env.HrvRegistry.badgeForLabel('rMSSD (latest)', false).indexOf('class="ev') >= 0, env.HrvRegistry.badgeForLabel('rMSSD (latest)', false));
-          var reviewLabels = ['rMSSD (latest)', 'SDNN (latest)', 'Mean HR', 'SD1', 'SD2', 'Mean rMSSD'];
+          var reviewLabels = ['rMSSD (latest)', 'SDNN (latest)', 'HR (latest)', 'SD1', 'SD2', 'Mean rMSSD'];
           var floored = reviewLabels.filter(function (l) {
             return !env.HrvRegistry.idForLabel(l);
           });
@@ -183124,8 +183127,8 @@
           );
           T.ok('A3 · the Impression badges its latest rMSSD', asrc.indexOf("_hrvBadge('rMSSD (latest)')") >= 0);
           T.ok(
-            'A3 · and its SDNN, its mean HR and its window mean',
-            asrc.indexOf("_hrvBadge('SDNN (latest)')") >= 0 && asrc.indexOf("_hrvBadge('Mean HR')") >= 0 && asrc.indexOf("_hrvBadge('Mean rMSSD')") >= 0
+            'A3 · and its SDNN, its latest HR and its window mean',
+            asrc.indexOf("_hrvBadge('SDNN (latest)')") >= 0 && asrc.indexOf("_hrvBadge('HR (latest)')") >= 0 && asrc.indexOf("_hrvBadge('Mean rMSSD')") >= 0
           );
           T.ok('A3 · ANTI-VACUITY: the unbadged Impression opening is gone', asrc.indexOf('<div class="hrvrv-imp">Latest rMSSD ') < 0);
           T.ok(
@@ -232698,6 +232701,35 @@
             H.run('renderAlerts([])');
             return H.doc.els.alertPanel.innerHTML;
           };
+          /* Tern #31419, FIX 4. An alert reads the newest reading, and a tile can read an older one. Each
+             alert about the newest reading thus gives its date and time. One record for each alert. */
+          [
+            ['High Stress', { _stress: 80 }],
+            ['Low Energy', { _energy: 20 }],
+            ['Stress Index is|The Stress Index of', { d_si: 900 }],
+            ['Baevsky SI not computed', { _siRefused: 'unit-open' }],
+            ['No MxDMn ratio', { _ratioRefused: 'unit-open' }],
+            ['MxDMn read as seconds', { _mxdmnSettledBy: 'mode' }],
+            ['Baevsky SI surfaced', { d_si: 300, d_si_flagged: true }],
+            ['Baevsky inputs normalized', { d_si: 60, d_si_ms: true }],
+            ['CVI and CSI surfaced', { d_cvi: 5.6, d_cvi_flagged: true }],
+            ['No CV%', { d_csi: NaN, _cvUnitDoubt: true }],
+            ['No HF n.u.', { _shareWhy: 'band-over-total' }],
+            ['of total power', { d_vlf_pct: 90 }],
+            ['rMSSD vs baseline', { d_ari_line: 'low', d_ari: 0.6, d_ari_n: 6 }],
+            ['SDNN Z-score', { d_sdnn_z: -4, d_sdnn7_n: 6 }],
+            ['High Coherence', { _coherence: 90, _energy: 90 }],
+            ['rMSSD above baseline', { d_ari_line: 'high', d_ari: 1.5, d_ari_n: 6 }]
+          ].forEach(function (c) {
+            var lines = alertsFor(Object.assign({ _date: d0 }, c[1]))
+              .split('📐')
+              .join('\n')
+              .split(/<div class="alert/)
+              .filter(function (l) {
+                return new RegExp(c[0]).test(l);
+              });
+            T.ok('🔴 F4 · the alert "' + c[0].split('|')[0] + '" gives the date and time of its reading', lines.length === 1 && lines[0].indexOf('2026-01-05 07:00') >= 0, String(lines).slice(0, 260));
+          });
           T.ok('HR-3 F2 · a flagged row with no d_si raises no Baevsky unit alert', alertsFor({ d_si: NaN, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') < 0);
           T.ok('CONTROL · a flagged row WITH a finite d_si still raises it', alertsFor({ d_si: 300, d_si_flagged: true, _date: d0 }).indexOf('surfaced, not trusted') >= 0);
           /* Tern #20481 T1: the CVI and CSI flag has a reader, and an absent CVI raises nothing. */
@@ -232705,7 +232737,7 @@
           T.ok('T1 · a flagged row WITH a finite d_cvi raises the CVI and CSI alert', alertsFor({ d_cvi: 5.6, d_csi: 24, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) >= 0);
           T.ok('T1 · a flagged row with no d_cvi raises none', alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _date: d0 }).indexOf(cviAlert) < 0);
           var noCvi = 'No CVI and no CV%',
-            noCv = '<strong>No CV% for this row';
+            noCv = '<strong>No CV% for 2026-01-05 07:00';
           var both = alertsFor({ d_cvi: NaN, d_csi: 2.4, d_cvi_flagged: true, _cvUnitDoubt: true, _date: d0 });
           var sdOnly = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: false, _cvUnitDoubt: true, _date: d0 });
           var none = alertsFor({ d_cvi: NaN, d_csi: NaN, d_cvi_flagged: true, _cvUnitDoubt: false, _date: d0 });
@@ -232713,7 +232745,7 @@
           T.ok('🔴 a row whose SDNN alone is in doubt names the CV and not the CVI', sdOnly.indexOf(noCv) >= 0 && sdOnly.indexOf(noCvi) < 0);
           T.ok('CONTROL · a row with no doubt claims none', none.indexOf(noCvi) < 0 && none.indexOf(noCv) < 0);
           T.ok('CONTROL · an unflagged finite d_cvi raises none', alertsFor({ d_cvi: 4.5, d_csi: 2.4, d_cvi_flagged: false, _date: d0 }).indexOf(cviAlert) < 0);
-          var noShare = 'No HF n.u., LF n.u. or VLF% for this row';
+          var noShare = 'No HF n.u., LF n.u. or VLF% for 2026-01-05 07:00';
           T.ok('a row whose shares refuse says so', alertsFor({ _shareWhy: 'band-above-total', d_vlf_pct: NaN, _date: d0 }).indexOf(noShare) >= 0);
           T.ok('CONTROL · a row with no share reason says nothing', alertsFor({ _shareWhy: null, d_vlf_pct: 30, _date: d0 }).indexOf(noShare) < 0);
           /* The Recovery Index alerts read the line of the DSP, not the size of the index. */
@@ -232795,7 +232827,11 @@
             goodRow = siRow(800, 300, 1);
           T.eq('a refused row has the ms flag and no index', String([refusedRow.d_si_ms, refusedRow.d_si]), 'true,NaN');
           var one = alertsOf([refusedRow]);
-          T.ok('a refused MxDMn unit says that there is no index', one.indexOf('Baevsky SI not computed for 1 of 1 row</strong>, the newest row included (mxdmn-unit-unsettled-by-ms-mode)') >= 0, one);
+          T.ok(
+            'a refused MxDMn unit says that there is no index',
+            one.indexOf('Baevsky SI not computed for 1 of 1 row</strong>, the newest row included (2026-01-05 07:00, mxdmn-unit-unsettled-by-ms-mode)') >= 0,
+            one
+          );
           T.ok('…and the row does not say that its inputs were normalized', one.indexOf('Baevsky inputs normalized') < 0, one);
           var older = alertsOf([refusedRow, siRow(5, 0.7, 1), goodRow]);
           T.ok('refused rows that are not the newest are counted, for each token', older.indexOf('Baevsky SI not computed for 2 of 3 rows</strong> —') >= 0, older);
@@ -232813,7 +232849,7 @@
             return alertsOf([s]);
           };
           var says = function (h) {
-            return String([/The (Mode|Mean RR) of the row is in seconds/.test(h) ? RegExp.$1 : 'none', h.indexOf('outside the plausible RR range') >= 0]);
+            return String([/The (Mode|Mean RR) of [\d-]+ [\d:]+ is in seconds/.test(h) ? RegExp.$1 : 'none', h.indexOf('outside the plausible RR range') >= 0]);
           };
           T.eq('QB-2 · a unit that Mode settled has its own line and no range line', says(secRow(0.8, 0.7)), 'Mode,false');
           T.eq('QB-2 · a Mode outside its range has the range line, and Mean RR settles the unit', says(secRow(5, 0.7)), 'Mean RR,true');
@@ -233403,6 +233439,35 @@
             T.ok('S7-F6 · and the tab ' + id + ' shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
           });
           S7.run('HRVDex.windowDays = 999');
+
+          /* Tern #31419, FIX 3. Seven rows, five of them refused with no block. The line counts two. */
+          S7.sb.__pv = [1, 2, 3, 4, 5]
+            .map(function () {
+              return { _valueReason: 'clock-seam' };
+            })
+            .concat([{}, {}]);
+          var s7pv = function () {
+            return S7.run('_hrvProvenanceAlerts(__pv).map(function (a) { return a.msg; }).join("|")');
+          };
+          var s7only = 'This line counts only the measurements that this node did not refuse.';
+          T.ok('S7-F3 · ANTI-VACUITY: the line keeps its count', /2 of 7 measurements carry no upstream validity block/.test(s7pv()), s7pv());
+          T.ok('🔴 S7-F3 · and it says which rows it counts', s7pv().indexOf(s7only) >= 0, s7pv());
+          S7.sb.__pv = [{}, {}];
+          T.ok('S7-F3 · CONTROL: with no refused row it does not', /2 of 2 measurements carry no/.test(s7pv()) && s7pv().indexOf(s7only) < 0, s7pv());
+
+          /* One name on the page. The header of the CSV stays, because a reader of old files has it. */
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' },
+            { d: '2026-06-03', t: '07:00:00' }
+          ]);
+          S7.doc.getElementById('measScope').value = 'all';
+          S7.run('rerender()');
+          T.eq('🔴 S7-F8 · the chart uses the name of the registry', s7series('Restoration Index').length, 1);
+          T.eq('S7-F8 · and the old name is gone from the charts', s7series('Welfare').length, 0);
+          var s7col = S7.run('var c = TABLE_COLS.filter(function (x) { return x.key === "d_welfare"; })[0]; c.label + "|" + c.csv');
+          T.eq('🔴 S7-F8 · the table uses it too, and the CSV keeps its old header', s7col, 'Restoration Index|Welfare Idx');
+          T.eq('S7-F8 · it is the name in the registry', S7.run('HrvRegistry.idForLabel("Restoration Index")'), 'welfare');
         }
 
         /* ── hrvdex-profile.js over the REAL shared record (Tern #23041, items 2 to 7) ──────────
@@ -233412,7 +233477,7 @@
         var S8 = null;
         var s8draws = 0;
         try {
-          S8 = realm(['clock.js', 'kernel-constants.js', 'dex-profile.js', 'metric-registry.js', 'hrvdex-registry.js', 'hrvdex-dsp.js'], {
+          S8 = realm(['dex-escape.js', 'clock.js', 'kernel-constants.js', 'dex-profile.js', 'metric-registry.js', 'hrvdex-registry.js', 'hrvdex-dsp.js'], {
             __DEX_NAMESPACED__: true,
             charts: {}
           });
@@ -233571,6 +233636,65 @@
           s8r.forEach(function (r) {
             r._spanMin = 480;
           });
+          /* Tern #31419, FIX 2. 55, 57, 60 and 95 bpm: the middle two are 57 and 60, and their mean is 58.5.
+             The estimate follows it: 15.3 × 180 ÷ 58.5 = 47.08, so 47.1. */
+          s8reset({ age: 40 });
+          var s8ev = s8rows([
+            { d: 1, hr: 60 },
+            { d: 2, hr: 55 },
+            { d: 3, hr: 95 },
+            { d: 4, hr: 57 }
+          ]);
+          T.ok('🔴 S8-F2 · an even count gives the mean of its two middle values', /Resting HR: 58\.5 bpm \(4 morning or all-night readings\)/.test(s8text('inferBanner')), s8text('inferBanner'));
+          T.eq('🔴 S8-F2 · the shared record keeps the same value', s8det(), '[58.5,47.1]');
+          T.eq('S8-F2 · CONTROL: the VO₂ base of a row reads the heart rate of that row, 15.3 × 180 ÷ 60', Math.round(s8ev[0].d_vo2_base * 100) / 100, 45.9);
+          T.eq(
+            'S8-F2 · 58.3 and 58.4 give 58.35, with no float noise',
+            S8.sb._hrvRestInfer(
+              [58.3, 58.4, 50, 70].map(function (v, i) {
+                return Object.assign({}, s8ev[i], { _hr: v });
+              })
+            ).restingHR,
+            58.35
+          );
+
+          /* FIX 1. The banner counts a generated row, and the stored value leaves it out. */
+          var s8mix = s8ev.slice();
+          s8mix[3] = Object.assign({}, s8mix[3], { _synthetic: true });
+          S8.sb.HRVDex.allRows = s8mix;
+          S8.sb.inferFromData();
+          var s8g = s8text('inferBanner');
+          T.ok('🔴 S8-F1 · the banner names the generated row in its count of readings', /\(4 morning or all-night readings, 1 generated\)/.test(s8g), s8g);
+          T.ok('🔴 S8-F1 · in its count of measurements', /4 measurements over 4 days, 1 generated/.test(s8g), s8g);
+          T.ok('🔴 S8-F1 · and in the count of the maximum', /\(n 4, 1 generated\)/.test(s8g), s8g);
+          T.eq('S8-F1 · the stored value still leaves it out: 55, 60, 95 or 57, 60, 95 give 60', JSON.parse(s8det())[0], 60);
+
+          /* FIX 7. The panel drew its hints on the empty page, and a load did not draw them again. */
+          s8reset({ age: 40, weight: 81 });
+          s8rows([]);
+          S8.sb._hrvPanel = null;
+          var s8mount = s8get('dexProfilePanel');
+          S8.sb._hrvPanel = s8P.renderPanel({ node: 'hrvdex', mount: s8mount });
+          var s8hint = function () {
+            return String(s8mount.innerHTML);
+          };
+          T.ok('S8-F7 · ANTI-VACUITY: the empty page asks for a recording', s8hint().indexOf('load a recording') >= 0 && s8hint().indexOf('detected 58.5') < 0);
+          s8rows([
+            { d: 1, hr: 60 },
+            { d: 2, hr: 55 },
+            { d: 3, hr: 95 },
+            { d: 4, hr: 57 }
+          ]);
+          T.ok(
+            '🔴 S8-F7 · after the load the panel shows the detected value',
+            s8hint().indexOf('detected 58.5 bpm') >= 0,
+            s8hint()
+              .replace(/<[^>]+>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .slice(0, 600)
+          );
+          T.ok('S8-F7 · a value that the user entered stays in its field', /data-k="weight" value="81"/.test(s8hint()));
+          S8.sb._hrvPanel = null;
           T.eq('S8-7 · a record of the whole night is a reading at rest at any start hour', S8.sb._hrvRestInfer(s8r).restingHR, 57);
         }
 
