@@ -153,8 +153,8 @@
   /* The block for the page, in calm colours: the class carries no status word. No note gives no markup. */
   function html(n) {
     if (!n) return '';
-    const why = n.reasons.map((s, i) => badge(n.labels[i]) + s).join(' ');
-    return `<aside class="doctor-note" role="note"><p><b>${why}</b> ${n.text}</p><p class="doctor-now">${n.now}</p></aside>`;
+    const why = n.reasons.map((s, i) => `<p class="doctor-why">${badge(n.labels[i])}<b>${s}</b></p>`).join('');
+    return `<aside class="doctor-note" role="note">${why}<p>${n.text}</p><p class="doctor-now">${n.now}</p></aside>`;
   }
 
   global.DexDoctor = { LIMITS, RULES, note, html, longestRunMin, highRunMin, lowRunMin };

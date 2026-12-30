@@ -32396,6 +32396,7 @@
       T.eq('two values give one note with both reasons', two.reasons.join('|'), 'Your oxygen was below 88 % for 12.3 minutes.|Your heart rate stayed at 40 or below.');
       var h = D.html(two);
       T.eq('…and the common text and the last line stand one time', [h.split('A sensor fault').length, h.split('call the emergency number').length, h.split('<aside').length].join(), '2,2,2');
+      T.eq('each reason stands on its own line', h.split('<p class="doctor-why">').length - 1, 2);
       T.ok('the block carries no status colour', !/\b(bad|warn|danger|red)\b/.test(h));
       T.eq('no note gives no markup', D.html(null), '');
       T.eq(
@@ -154686,7 +154687,7 @@
       var MARK_LINES = {
         'cpapdex-night-render.js': { 'the label of a lane': /name: 'Central apnea', ev: 'centralIndex'/, 'the label of a card': /return rawTile\(ic, name, id, has \? / },
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
-        'dex-doctor-render.js': { 'a reason with its number': /n\.reasons\.map\(\(s, i\) => badge\(n\.labels\[i\]\) \+ s\)/ },
+        'dex-doctor-render.js': { 'a reason with its number': /n\.reasons\.map\(\(s, i\) => `<p class=\"doctor-why\">\$\{badge\(n\.labels\[i\]\)\}<b>\$\{s\}<\/b><\/p>`\)/ },
         'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
         'dex-timeline-render.js': {
           'the name of a lane': /<span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
