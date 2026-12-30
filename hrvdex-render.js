@@ -1244,7 +1244,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'blue',
       icon: '📈',
-      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD ${(r.d_ari * 100 - 100).toFixed(0)}% on ${hrvRowWhen(r)} above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
+      msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD of ${hrvRowWhen(r)} is ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
   /* D17 — the node's own refusals and unexamined channels lead, because they qualify every

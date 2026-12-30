@@ -194375,8 +194375,11 @@
       /* THE PRODUCER, against the source — `inferFromData` is DOM-touching (it reads module-scope
          `allRows` and writes a banner element), so it is not reachable headless. The limit is stated
          rather than worked around. */
-      T.ok('the median refuses when no reading is plausible', /hrs\.length >= 3 \? hrs\[Math\.floor\(hrs\.length \/ 2\)\] : null/.test(R));
-      T.ok('no `: 60` fallback survives on that line', !/hrs\[Math\.floor\(hrs\.length \/ 2\)\] : 60/.test(R));
+      var medR = /const mid = [^]*?const restingHR = [^;]+;/.exec(R);
+      var medOf = medR ? new Function('hrs', medR[0] + ' return restingHR;') : null;
+      T.eq('the median refuses when no reading is plausible, and below three readings', medOf && JSON.stringify([medOf([]), medOf([55, 60])]), '[null,null]');
+      T.eq('CONTROL · three readings give the middle one, and four give the mean of the middle two', medOf && JSON.stringify([medOf([55, 60, 65]), medOf([55, 57, 60, 95])]), '[60,58.5]');
+      T.ok('no `: 60` fallback survives on that line', !/\? median : 60/.test(R));
       T.ok('the VO₂ estimate refuses without a denominator', /rest > 0 \? Math\.round\(15\.3/.test(R));
       T.ok('the HRmax guard will not compare against an absent resting HR', /rest != null && p\.hrmax_manual > rest \+ 45/.test(R));
       T.ok('the banner says "not detected" rather than printing a number', /restingHR != null \? restingHR \+ ' bpm' : 'not detected'/.test(R));
@@ -194786,10 +194789,10 @@
       if (!src) return;
 
       // row 6845325b8432 — the detected resting HR (#2972)
-      var mR = src.match(/const restingHR = ([^;]+);/);
+      var mR = /const mid = [^]*?const restingHR = [^;]+;/.exec(src);
       T.ok('ANTI-VACUITY · the restingHR expression was extracted', !!mR, 'the const restingHR line moved');
       if (mR) {
-        var rhrOf = new Function('hrs', 'return ' + mR[1] + ';');
+        var rhrOf = new Function('hrs', mR[0] + ' return restingHR;');
         T.eq('no usable HR sample ⇒ the detected resting HR is null', rhrOf([]), null);
         T.eq('CONTROL · a loaded set still yields its median', rhrOf([55, 60, 65]), 60);
       }
