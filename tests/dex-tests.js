@@ -142207,6 +142207,11 @@
         T.eq('…with a null hour', noClock.hour, null);
         T.eq('…and a reason with no hour', noClock.why, '5.0 min reading');
         T.eq('an undefined start time is a spot too', C(rr, undefined, 300).mode, 'spot');
+        var from = (h, m, sec) => C(rr, Date.UTC(2026, 5, 1, h, m, 40), sec);
+        T.eq('#31431 · a long record names the hour and the minute of its first beat', from(2, 25, 3 * 3600).why, '3.0 h from 02:25');
+        T.eq('#31431 · …and a morning spot does too', from(7, 5, 300).why, '5.0 min at 07:05 spot');
+        T.eq('#31431 CONTROL · a full hour reads as before', from(22, 0, 7 * 3600).why, '7.0 h from 22:00');
+        T.eq('#31431 CONTROL · the minute does not move the limit at 11:00', from(10, 59, 300).mode + ' ' + from(11, 0, 300).mode, 'morning spot');
         T.eq('a NaN start time is a spot too', C(rr, NaN, 300).mode, 'spot');
         var fr = CR(freeP);
         T.ok('ANTI-VACUITY · compute over the free-form file gives a mode', !!fr && typeof fr.mode === 'string', fr ? String(fr.mode) : 'no result');
@@ -232975,13 +232980,12 @@
               'whole recording, whole recording, middle value of the windows, none'
             );
             T.ok('CONTROL · a short recording has one value for a name, and no basis', !/whole recording|middle value/.test(page({ longRec: false }).cells('SDNN')[0]));
-            var from = page({ modeWhy: '7.2 h from 22:00', t0Ms: Date.UTC(2026, 0, 1, 22, 30) });
+            var from = page({ modeWhy: '7.2 h from 22:30' });
             T.ok(
-              'the row Recording starts at the first beat, and the CSV row keeps its text',
-              /^7\.2 h from 22:30/.test(from.cells('Recording')[2]) && /^7\.2 h from 22:00/.test(from.row('Recording')[5]),
+              '#31431 · the row Recording and the CSV row give one start time',
+              /^7\.2 h from 22:30/.test(from.cells('Recording')[2]) && /^7\.2 h from 22:30/.test(from.row('Recording')[5]),
               from.cells('Recording')[2]
             );
-            T.ok('…and with no clock time the text stands as it is', /^7\.2 h from 22:00/.test(page({ modeWhy: '7.2 h from 22:00', t0Ms: null }).cells('Recording')[2]));
             Q.sb.__r = absent(Object.assign({}, GOOD, { hrvReason: 'clock-seam', dispRm: null }));
             var said = Q.run('seamContextNote(__r)');
             T.ok(

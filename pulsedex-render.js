@@ -232,7 +232,7 @@ function renderContext(r) {
     .map((n) => `<div class="ctx-note">${n}</div>`)
     .join('');
   el.innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(pdModeWhy(r))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
+      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(String(r.modeWhy))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
       <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
@@ -497,12 +497,6 @@ function pdSignalLine(r) {
   return parts.join(' · ');
 }
 
-/* The recording line from the first beat. The text of the analysis holds the hour alone ("from 22:00"), and the
-   export keeps that text. */
-function pdModeWhy(r) {
-  const at = Number.isFinite(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '';
-  return at ? String(r.modeWhy).replace(/\b(from|at) \d\d:00\b/, '$1 ' + at) : String(r.modeWhy);
-}
 /* A long recording has two values for one name: the cards show the middle value of the windows, and these rows
    read the whole recording. So the basis stands beside the value. */
 const PD_WHOLE_ROWS = ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'];
@@ -518,7 +512,7 @@ function pdRowBasis(r, name) {
 function pdRowText(r, row, cards) {
   const name = row[0],
     out = { cls: row[4], state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[row[4]] || row[4], note: row[5] };
-  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(pdModeWhy(r)));
+  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(String(r.modeWhy)));
   if (name === 'Duration') out.note = pdCaptionWords(out.note);
   if (name === 'ln(rMSSD)' && pdRowBasis(r, name)) out.note = out.note.replace(' · rep. window', ''); // the value names its basis
   if (name === 'LF/HF' || name === 'SD1/SD2') {
