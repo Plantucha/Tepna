@@ -88736,8 +88736,9 @@
       var graph = function (id) {
         var parts = { h4: Object.assign(node(), { dataset: { name: 'Graph' } }), '.now': node(), '.lg': node() },
           card = Object.assign(node(), { querySelector: (q) => parts[q] || null });
-        return Object.assign(node(), { dataset: { for: id }, card: card, parts: parts, closest: (q) => (q === '.gc' ? card : null) });
+        return Object.assign(node(), { dataset: { for: id }, card: card, parts: parts, closest: (q) => (q === '.gc' || (q === '.g2' && wideCard) ? card : null) });
       };
+      var wideCard = false;
       var D1 = Date.UTC(2026, 1, 1) / 864e5;
       var pic = function (id, y, o) {
         o = o || {};
@@ -88784,13 +88785,15 @@
 
       var J1 = Date.UTC(2026, 0, 1) / 864e5,
         year = Array.from({ length: 171 }, (_, i) => J1 + i);
+      wideCard = true;
       var months = [
         ...pic(
           'ch_crs',
           year.map((_, i) => i % 7),
           { days: year }
-        ).innerHTML.matchAll(/text-anchor="middle">([^<]*)</g)
+        ).innerHTML.matchAll(/text-anchor="(?:start|middle)">([^<]*)</g)
       ].map((m) => m[1]);
+      wideCard = false;
       T.ok('🔴 no month stands two times on an axis of 171 days', months.length >= 3 && new Set(months).size === months.length, months.join());
       T.eq(
         'a mark of a month stands on its first day',
