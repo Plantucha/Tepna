@@ -88792,10 +88792,24 @@
         var h = one(k.split('|')[0], k.split('|')[1]);
         T.ok('🔴 one file alone has no shared time on "' + k.split('|')[1] + '"', h && /one file cannot share time/.test(h) && !/\d/.test(plain(h)), plain(h));
       });
+      draw({ nodes: [{ node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } }], window: { startMs: t0, endMs: t0 + 8 * H, intersectionMin: 480, nEventsInWindow: 65 } }, [
+        rec('OxyDex', t0, t0 + 8 * H)
+      ]);
+      [
+        ['Events in the shared time', 'one file cannot share time'],
+        ['Pairs with shared time', 'one file has no pair'],
+        ['Clocks moved', 'one file has no pair'],
+        ['Clock pairs tested with events', 'one file has no pair']
+      ].forEach((k) => {
+        var h = one('time', k[0]);
+        T.ok('🔴 one file alone gives a dash and a reason on "' + k[0] + '"', h && plain(h).indexOf('—') >= 0 && h.indexOf(k[1]) >= 0 && !/\d/.test(plain(h)) && h.indexOf('data-g') < 0, plain(h));
+      });
+      draw({ window: { startMs: t0, endMs: t0 + 8 * H, intersectionMin: 470, nEventsInWindow: 65 } });
+      T.ok('CONTROL: two files that share time show the count of events', / 65 /.test(plain(one('time', 'Events in the shared time'))), plain(one('time', 'Events in the shared time')));
       draw({ clockSkew: { pairs: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 0, hits: 9, nA: 10, skewed: false }], applied: [] } });
       T.ok(
         '🔴 with no clock moved, the card says how many pairs the app could test',
-        /no step in the 1 pair that the app could test/.test(one('time', 'Clocks moved')),
+        /1 pair tested with events, 0 with heart rates/.test(one('time', 'Clocks moved')),
         plain(one('time', 'Clocks moved'))
       );
       draw({
@@ -88816,6 +88830,9 @@
         /Test with the heart rates, 1 pair</.test(el('clk').innerHTML) && /no shift found/.test(el('clk').innerHTML),
         plain(el('clk').innerHTML)
       );
+      ['Clocks moved', 'Clock pairs tested with events'].forEach((k) => {
+        T.ok('🔴 the card "' + k + '" names the two tests, as the list below does', /0 pairs tested with events, 1 with heart rates/.test(one('time', k)), plain(one('time', k)));
+      });
 
       var at = (n, pos) => ({ type: 'confirmed_apnea_event', tMs: t0 + n * H, durSec: 20, conf: 0.9, meta: { desatDepth: 5 + n, position: pos } });
       var events = (list) => ({ apnea: { matched: { desat: list.length }, total: { desat: list.length }, overlapHours: 8, confirmedAHI: 1, confirmedAHIReportable: true, findings: list } });
@@ -88869,10 +88886,58 @@
       draw({ heartRate: { cellSec: 300, sources: [], pairs: [{ a: 'ECGDex', b: 'PpgDex', n: 79, biasBpm: 0.54, loaLowBpm: -1, loaHighBpm: 2 }] } });
       T.ok(
         '🔴 the difference of two heart rates names its method',
-        /mean over the 79 shared 5-minute windows/.test(one('agree', 'Chest ECG − Optical')) && /Mean over the 79 shared 5-minute windows/.test(el('ixSum').innerHTML),
+        /mean over the 79 shared 5-minute windows/.test(one('agree', 'Chest ECG − Optical')) &&
+          /Over the 79 shared 5-minute windows, the mean heart rates of Chest ECG and Optical differ by 0\.5 bpm/.test(el('ixSum').innerHTML),
         plain(one('agree', 'Chest ECG − Optical'))
       );
+      T.ok('🔴 its range says that it is the spread of the windows', /95 % of windows: −1\.0 to \+2\.0/.test(one('agree', 'Chest ECG − Optical')), plain(one('agree', 'Chest ECG − Optical')));
       T.ok('no chart gives a judgement that the older page did not give', !/is better/.test(look));
+
+      /* Two made-up files go through the app. The strap file has no position for two spans of the night. */
+      var NF = env.normalizeFile,
+        D = env.IntegratorDSP || {};
+      T.ok('the reader and the join of the app are available', typeof NF === 'function' && typeof D.runFusion === 'function' && typeof D.positionalRates === 'function');
+      var night = (holes) => {
+        var MIN = 60000,
+          file = (n, impulse, late) => ({
+            schema: { name: 'ganglior.node-export', version: '1.0', node: n },
+            recording: { startEpochMs: t0, durationMin: 480 },
+            ganglior_events: Array.from({ length: 47 }, (_, k) => ({ tMs: t0 + (k + 1) * 10 * MIN + late * 1000, impulse: impulse, node: n, conf: 0.9, meta: { depth: 5, durSec: 20 } }))
+          }),
+          ecg = file('ECGDex', 'autonomic_surge', 5);
+        ecg.timeseries = {
+          postureRule: 2,
+          postureMount: 'h10-strap',
+          epochs: Array.from({ length: 96 }, (_, k) => ({ tMin: k * 5, tMs: t0 + k * 5 * MIN, position: holes.some((h) => k >= h[0] && k < h[1]) ? null : k % 32 < 16 ? 'supine' : 'left' }))
+        };
+        var recs = NF(file('OxyDex', 'desat_event', 0), 'a.json').recs.concat(NF(ecg, 'b.json').recs),
+          F = D.runFusion(recs, { toleranceSec: 120 });
+        ((F.apnea || {}).findings || []).forEach((f) => (f.meta.desatDepth = 5));
+        w.IntegratorDSP = D;
+        for (var k in els) els[k].innerHTML = els[k].textContent = '';
+        L.draw(recs, F);
+        return { F: F, gray: (el('depth').innerHTML.match(/<circle[^>]*--text3/g) || []).length, back: (el('depth').innerHTML.match(/<circle[^>]*--teal/g) || []).length };
+      };
+      var gaps = night([
+          [20, 24],
+          [60, 72]
+        ]),
+        q = gaps.F.positional || {},
+        near10 = gaps.F.apnea.findings.filter((f) => f.meta.position == null || f.meta.position === 'unknown').length;
+      T.ok('CONTROL: the label of the nearest minute covers more events than the measured spans do', q.eventsNoPosition > 0 && near10 < q.eventsNoPosition, near10 + ' against ' + q.eventsNoPosition);
+      T.eq('🔴 the gray dots are the events that the card counts with no known position', gaps.gray, q.eventsNoPosition);
+      T.ok('🔴 the card states that number', plain(one('events', 'No position')).indexOf(' ' + q.eventsNoPosition + ' ') > 0, plain(one('events', 'No position')));
+      T.eq('🔴 the dots on the back are the events that the rate on the back counts', gaps.back, ((q.byBodyPosition || {}).supine || {}).events);
+      T.ok('the note names the stripes of the strip', /Hatched: position not known\./.test(el('depthNote').textContent), el('depthNote').textContent);
+      var full = night([]);
+      T.eq('CONTROL: with a position in each minute, no dot is gray', [full.gray, full.F.positional.eventsNoPosition].join(), '0,0');
+      T.ok('and the note does not name stripes', el('depthNote').textContent.length > 0 && !/Hatched/.test(el('depthNote').textContent), el('depthNote').textContent);
+      T.ok('CONTROL: with confirmed events, the near graph explains its shade', /^Shaded: /.test(el('nearNote').textContent), el('nearNote').textContent);
+      delete w.IntegratorDSP;
+      draw({ matchWindow: { leadMaxSec: 15, trailMaxSec: 60 }, nodes: [{ node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } }] }, [
+        Object.assign(rec('OxyDex', t0, t0 + 8 * H), { events: [{ tMs: t0 + H, impulse: 'desat_event', conf: 0.9 }] })
+      ]);
+      T.eq('🔴 with one file, no note explains a mark that is absent', ['nearNote', 'perhNote', 'depthNote', 'matNote'].filter((k) => el(k).textContent).join(), '');
 
       /* Six days of one made-up source. The two lists say which dates are there and which of them are made up. */
       var days = (has, made) => {

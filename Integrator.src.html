@@ -227,6 +227,8 @@ main svg.bars[viewBox] { padding: 0; background: none; border: 0; }
 .hbar > i { flex: 1 1 0; min-width: 0; height: 10px; background: var(--border2); }
 .hbar > i > u { display: block; height: 100%; background: var(--teal); }
 .hbar > b { min-width: 58px; }
+/* A note explains a mark. With no chart, or with no hatch on the time line, it has nothing to explain. */
+.ix-g:has(> .ix-none) + .tl-foot:not([id]), .tl-foot:empty, #tl.ix-whole .tl-foot > span:first-child { display: none; }
 .ix-none { display: grid; place-items: center; min-height: 120px; margin: 0; padding: 0 12px; color: var(--text3); font-size: 12.5px; text-align: center; }
 .ix-note { margin: 0; color: var(--text2); font-size: 13px; line-height: 1.6; }
 .ix-warn { border-left: 3px solid var(--amber); }
@@ -411,7 +413,7 @@ body.dx-paper main .ix-paper { display: block; }
       <div id="ixHero"></div>
       <div class="card"><div id="tl"></div><p class="tl-foot" id="tlNote"></p></div>
       <div class="ix-wide"><div class="card dx-follow"><div class="card-h"><span>Twenty minutes around the blue line, source by source</span></div><div class="ix-g" id="near"></div><p class="tl-foot" id="nearNote"></p></div><div class="card"><div class="card-h"><span>Selected event</span></div><div class="row"><span>Start <span data-ev="measured"></span></span><b id="eT">—</b></div><div class="row"><span>Length <span data-ev="validated"></span></span><b id="eL">—</b></div><div class="row"><span>Oxygen fall <span data-ev="validated"></span></span><b id="eD">—</b></div><div class="row"><span>Heart answer after <span data-ev="confirmed_apnea"></span></span><b id="eA">—</b></div><div class="row"><span>Position <span data-ev="positional_apnea"></span></span><b id="eP">—</b></div><div class="row"><span>Confidence <span data-ev="confirmed_apnea"></span></span><b id="eC">—</b></div><p class="tl-foot">Confidence is a score from 0 to 1. It is not a probability.</p></div></div>
-      <div class="ix-two"><div class="card"><div class="card-h"><span>Confirmed events in each hour</span><span data-ev="confirmed_apnea"></span></div><div class="ix-g" id="perh"></div><p class="tl-foot">Fainter: an hour that the shared time does not fill.</p></div><div class="card"><div class="card-h"><span>Mean heart rate, source by source</span><span data-ev="measured"></span></div><div class="ix-g" id="hr0"></div><p class="tl-foot" id="hr0Note"></p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Confirmed events in each hour</span><span data-ev="confirmed_apnea"></span></div><div class="ix-g" id="perh"></div><p class="tl-foot" id="perhNote"></p></div><div class="card"><div class="card-h"><span>Mean heart rate, source by source</span><span data-ev="measured"></span></div><div class="ix-g" id="hr0"></div><p class="tl-foot" id="hr0Note"></p></div></div>
       <div class="ix-two"><div class="card" id="rmCard"><div class="card-h"><span>rMSSD, source by source</span></div><div class="ix-g" id="rm"></div><p class="tl-foot" id="rmNote"></p></div><div class="card" id="sdCard"><div class="card-h"><span>SDNN, source by source</span></div><div class="ix-g" id="sd"></div><p class="tl-foot" id="sdNote"></p></div></div>
       <div class="card"><div class="card-h"><span>Measurement Summary</span></div><p class="tl-foot" style="margin-top:0">Made from these recordings by fixed rules</p><div id="ixSum"></div></div>
       </div>
@@ -421,7 +423,7 @@ body.dx-paper main .ix-paper { display: block; }
       <h2 class="dx-print-title">Breathing Events</h2>
       <div class="ix-body" hidden>
       <div class="ov-tiles" id="ixCards-events"></div>
-      <div class="card"><div class="card-h"><span>Oxygen fall of each confirmed event</span><span data-ev="validated"></span></div><div class="keys" id="depthKey"></div><div class="ix-g" id="depth"></div><p class="tl-foot">One dot for each event, in percent of oxygen. The strip below shows the position in the same colors. Hatched: position not known.</p></div>
+      <div class="card"><div class="card-h"><span>Oxygen fall of each confirmed event</span><span data-ev="validated"></span></div><div class="keys" id="depthKey"></div><div class="ix-g" id="depth"></div><p class="tl-foot" id="depthNote"></p></div>
       <div class="ix-three"><div class="card"><div class="card-h"><span>Rate by position</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="rate"></div><p class="tl-foot" id="rateNote">Events for each hour of the position.</p></div><div class="card"><div class="card-h"><span>Hours in each position</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="hours"></div><p class="tl-foot">Hours of the recording, not hours of sleep.</p></div><div class="card"><div class="card-h"><span>How deep the events are</span><span data-ev="validated"></span></div><div class="ix-g" id="dd"></div><p class="tl-foot">Number of events for each percent of fall.</p></div></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Confidence of each event</span><span data-ev="confirmed_apnea"></span></div><div class="keys" id="confKey"></div><div class="ix-g" id="conf"></div><p class="tl-foot">A score from 0 to 1. It is not a probability.</p></div><div class="card"><div class="card-h"><span>Back against other positions</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="ratio"></div><p class="tl-foot" id="ratioNote"></p></div></div>
       <details open class="card acc-details ix-list" id="ixFindList"><summary>All findings</summary><div class="ix-tab"><div id="findTable"></div></div><p class="tl-foot"><span id="findCount"></span> <button class="dx-btn ix-screen" type="button" id="findAll" aria-expanded="false">All rows</button></p></details>
@@ -433,6 +435,7 @@ body.dx-paper main .ix-paper { display: block; }
       <h2 class="dx-print-title">Do the Sources Agree?</h2>
       <div class="ix-body" hidden>
       <div class="ov-tiles" id="ixCards-agree"></div>
+      <p class="tl-foot" id="agreeNote">Two sources that agree can both be wrong.</p>
       <div class="card"><div class="card-h"><span>Heart rate, source by source</span></div><div class="keys" id="hr3Key"></div><div class="ix-g" id="hr3"></div><p class="tl-foot" id="hr3Note"></p></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Heart rate, difference between the sources</span></div><div class="keys" id="hrdKey"></div><div class="ix-g" id="hrd"></div><p class="tl-foot">0 means the same rate.</p></div><div class="card"><div class="card-h"><span>Breathing rate, source by source</span></div><div class="keys" id="rs3Key"></div><div class="ix-g" id="rs3"></div><p class="tl-foot" id="rs3Note"></p></div></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Asleep or awake</span></div><div class="ix-g" id="slp"></div><p class="tl-foot" id="slpNote"></p></div><div class="card"><div class="card-h"><span>Body position</span></div><div class="ix-g" id="pos"></div><p class="tl-foot" id="posNote"></p></div></div>
@@ -466,7 +469,7 @@ body.dx-paper main .ix-paper { display: block; }
       <div class="ix-body" hidden>
       <div class="ov-tiles" id="ixCards-time"></div>
       <div class="card"><div class="card-h"><span>When each source recorded</span><span data-ev="measured"></span></div><div class="ix-g" id="win"></div><p class="tl-foot" id="winNote"></p></div>
-      <div class="ix-two"><div class="card"><div class="card-h"><span>Shared minutes of each pair</span><span data-ev="measured"></span></div><div class="ix-g" id="mat"></div><p class="tl-foot">Fainter: less shared time. This is the time from the first to the last sample. A gap inside a recording is not taken off.</p></div><div class="card"><div class="card-h"><span>Windows with a heart rate</span><span data-ev="measured"></span></div><div id="chr"></div><div class="card-h" style="margin-top:22px"><span>Windows with a breathing rate</span><span data-ev="measured"></span></div><div id="crs"></div><p class="tl-foot">Percent of the 5-minute windows of that source.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Shared minutes of each pair</span><span data-ev="measured"></span></div><div class="ix-g" id="mat"></div><p class="tl-foot" id="matNote"></p></div><div class="card"><div class="card-h"><span>Windows with a heart rate</span><span data-ev="measured"></span></div><div id="chr"></div><div class="card-h" style="margin-top:22px"><span>Windows with a breathing rate</span><span data-ev="measured"></span></div><div id="crs"></div><p class="tl-foot">Percent of the 5-minute windows of that source.</p></div></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Clock test</span><span data-ev="measured"></span></div><div class="ix-g" id="clk"></div><p class="tl-foot">The app moves a clock only when the test proves a step.</p></div><div class="card"><div class="card-h"><span>What the app cannot say</span></div><div class="ix-g" id="cannot"></div><p class="tl-foot">An empty answer is not a clean answer.</p></div></div>
       <details class="card acc-details ix-list"><summary>What these files share: full note</summary><div id="hero"></div></details>
       <details class="card acc-details ix-list"><summary>The events of each source in one picture</summary><div id="timeline"></div></details>
@@ -505,12 +508,12 @@ body.dx-paper main .ix-paper { display: block; }
         <input type="file" id="fileInput" accept="application/json,.json" multiple style="display:none">
       </div>
       </div>
-      <div class="card"><div class="card-h"><span>Time limit for a pair of events</span></div>
+      <div class="card"><div class="card-h"><span>Smallest clock step that counts</span></div>
       <div class="tol-row">
-        <label for="tolInput">Match tolerance Δt</label>
+        <label for="tolInput">Clock step Δt</label>
         <input type="range" id="tolInput" min="30" max="300" step="10" value="120">
         <span id="tolVal">120s</span>
-        <span style="color:var(--text4)">— window for pairing events across nodes</span>
+        <span style="color:var(--text4)">— the smallest step that the event test calls a clock step. It also sets how far outside the shared time the app reads heart surges.</span>
       </div>
       <p class="tl-foot">Setting. A change makes the app join the files again.</p></div>
       </div>

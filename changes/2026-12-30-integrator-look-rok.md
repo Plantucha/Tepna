@@ -17,4 +17,6 @@ On Breathing Events, an event with no known position has a gray dot of its own. 
 
 The older tables, cards and notes are still there, below the graphs. Night report prints each page that has content.
 
+The setting "Match tolerance" is now called "Smallest clock step that counts", because it does not decide which events are a pair.
+
 No calculation, limit, evidence grade or export field changes.

@@ -268,7 +268,32 @@
     return [...new Set(out)].sort((a, b) => a - b);
   }
   const POS = { supine: 'back', left: 'side', right: 'side', lateral: 'side', prone: 'front', upright: 'upright' };
-  const posOf = (f) => POS[f.meta && f.meta.position] || 'not known';
+  /* The event keeps the nearest label for some minutes into a gap. The counts by position use the measured spans
+     only. A dot beside those counts follows the counts, so the function that counts places each event here too. */
+  function placeOf(f) {
+    const word = POS[f.meta && f.meta.position] || 'not known',
+      p = F.positional,
+      rates = global.IntegratorDSP && global.IntegratorDSP.positionalRates;
+    if (!p || !rates || !(p.byBodyPosition || p.bySensorDirection)) return word;
+    const node = { 'chest-acc': 'ECGDex', 'motion-acc': 'MotionDex', 'limb-acc': 'PpgDex' }[p.postureSource],
+      ref = RECS.find((q) => q.node === 'OxyDex'),
+      grids = RECS.filter((q) => q.node === node && q.summary && q.summary.postureGrid).map((q) => {
+        const g = q.summary.postureGrid,
+          by = ref && q.offsetMin != null && ref.offsetMin != null ? (ref.offsetMin - q.offsetMin) * 60000 : 0;
+        return by ? { ...g, spans: g.spans.map((x) => ({ ...x, startMs: x.startMs + by, endMs: x.endMs + by })) } : g;
+      }),
+      n = rates([f], grids, [[f.tMs, f.tMs + 1]]).groups;
+    if (!n) return 'not known';
+    if (n.supine.events) return 'back';
+    if (n.upright.events) return 'upright';
+    if (n.other.events) return word === 'side' || word === 'front' ? word : 'side or front';
+    return 'not known';
+  }
+  let PLACE = new Map();
+  const posOf = (f) => {
+    if (!PLACE.has(f)) PLACE.set(f, placeOf(f));
+    return PLACE.get(f);
+  };
 
   /* The shared time of the files. When they share more than a day and a half, the time line shows one night:
      the noon-to-noon day with the most confirmed events, or the last one. */
@@ -405,7 +430,12 @@
       ].join('')
     );
     const amber = $('hero') && $('hero').querySelector('.hero-amber .hero-h1');
-    html('ixHero', amber ? `<div class="card ix-warn"><p class="ix-note"><b>${esc(amber.textContent)}</b> The full note is on <a href="#s-time">Time &amp; Clocks</a>.</p></div>` : '');
+    html(
+      'ixHero',
+      amber
+        ? `<div class="card ix-warn"><p class="ix-note"><b>${F.nodes && F.nodes.length === 1 ? 'One file alone has no second source.' : 'No two sources have a known shared time, so no event has a second witness.'}</b> The full note is on <a href="#s-time">Time &amp; Clocks</a>.</p></div>`
+        : ''
+    );
     drawLanes();
     drawPerHour();
     const h0 = h && h.sources && h.sources.length ? h.sources : [];
@@ -458,10 +488,12 @@
     );
   }
   function drawPerHour() {
+    text('perhNote', '');
     if (!F.apnea || !N.ev.length) return html('perh', none(F.apnea ? R.ahiText(F.apnea).why || 'no confirmed event' : 'no oximeter and heart pair'));
     const out = [];
     for (let t = Math.floor(N.a / HOUR) * HOUR; t < N.b; t += HOUR) out.push({ k: clock(t), v: N.ev.filter((e) => e.tMs >= t && e.tMs < t + HOUR).length, faint: t < N.a || t + HOUR > N.b });
     html('perh', bars(out, width(2), 210, { label: 'Confirmed events in each hour' }));
+    text('perhNote', out.some((q) => q.faint) ? 'Fainter: an hour that the shared time does not fill.' : '');
   }
 
   /* ── The time line of one night ─────────────────────────────────────────────────────────────── */
@@ -588,6 +620,8 @@
       text('tlNote', '');
       return near(null);
     }
+    const words = [built.out.s && 'Sleep', built.out.p && (built.out.s ? 'position' : 'Position')].filter(Boolean);
+    box.classList.toggle('ix-whole', !Object.values(built.out).some((l) => l.absent && l.absent.length));
     const key = JSON.stringify([N.a, N.b, built.defs.map((d) => [d.id, d.name]), N.ev.length, serialOf(built)]);
     if (!TL || key !== openKey || !box.firstChild) {
       openKey = key;
@@ -600,7 +634,7 @@
         words: { none: 'this source has no value here' },
         absentText: 'no value',
         how: 'Left: the value at the blue line. Drag to move the line.',
-        key: '<span>Sleep and position: a line marks each change</span>',
+        key: words.length ? `<span>${words.join(' and ')}: a line marks each change</span>` : '',
         spans: [
           [null, 'Night'],
           [3600, '1 h'],
@@ -660,7 +694,7 @@
     });
     for (let s = Math.ceil(a / 300000) * 300000; s <= a + span; s += 300000) g += tx(Math.min(w - 18, X(s)), h - 10, clock(s));
     html('near', svg(w, h, g + `<path class="now" d="M${X(t).toFixed(1)} 4V${h - 32}"/>`, 'Events of each source around the chosen time'));
-    text('nearNote', fin(mw.leadMaxSec) ? `Shaded: the time in which a heart surge can answer an oxygen dip, ${mw.leadMaxSec} s before to ${mw.trailMaxSec} s after.` : '');
+    text('nearNote', g.includes('class="band"') ? `Shaded: the time in which a heart surge can answer an oxygen dip, ${mw.leadMaxSec} s before to ${mw.trailMaxSec} s after.` : '');
   }
 
   /* ── The summary in words ───────────────────────────────────────────────────────────────────── */
@@ -702,7 +736,7 @@
       pv == null ? 'No answer' : 'Estimated'
     ]);
     const parts = [];
-    if (pair) parts.push(`${pairWords(pair)}, the heart rate of ${esc(pair.an)} and ${esc(pair.bn)} differs by ${nf(Math.abs(pair.biasBpm), 1)} bpm ${mark('measured')}.`);
+    if (pair) parts.push(`Over the ${sharedWindows(pair)}, the mean heart rates of ${esc(pair.an)} and ${esc(pair.bn)} differ by ${nf(Math.abs(pair.biasBpm), 1)} bpm ${mark('measured')}.`);
     if (h && h.rmssd && h.rmssd.values && h.rmssd.values.length > 1 && fin(h.rmssd.divergencePct))
       parts.push(`The highest and the lowest rMSSD differ by ${nf(h.rmssd.divergencePct)} % ${mark('emerging')} of the middle value.`);
     rows.push([
@@ -768,7 +802,7 @@
             'positional_apnea',
             fin(p.rateRatio) ? nf(p.rateRatio) : '—',
             '×',
-            'range ' + (fin(p.rateRatioHi) ? p.rateRatioLo + ' to ' + p.rateRatioHi : 'from ' + p.rateRatioLo + ', no upper limit')
+            '95 % range ' + (fin(p.rateRatioHi) ? p.rateRatioLo + ' to ' + p.rateRatioHi : 'from ' + p.rateRatioLo + ', no upper limit')
           )
         : card('link', 'Back against other', '', '—', '', p ? 'ratio not measured' : esc(posWhy()))
     );
@@ -791,7 +825,7 @@
       p && fin(p.eventsNoPosition) ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events with no known position') : card('bell', 'No position', '', '—', '', esc(posWhy()))
     );
     for (const s of (pb && pb.sources) || [])
-      if (fin(s.cvhrIndex)) out.push(card('pulse', 'Heart rate waves (CVHR)', s.tier || 'periodic_breathing', nf(s.cvhrIndex), '/h', 'periodic breathing, ' + esc(nameOf(s.node))));
+      if (fin(s.cvhrIndex)) out.push(card('pulse', 'Heart rate waves (CVHR)', s.tier || 'periodic_breathing', nf(s.cvhrIndex), '/h', 'can go with periodic breathing, ' + esc(nameOf(s.node))));
       else if (fin(s.episodes))
         out.push(
           card(
@@ -854,7 +888,14 @@
         'depth',
         over(w, 230, [], { a: A, b: B, cell: 1, marks: stops(0, highOf(depth)), more: spots((e) => (e.meta || {}).desatDepth, 4), unit: '%', label: 'Oxygen fall of each confirmed event' }) + strip
       );
-    } else html('depth', none(why));
+      text(
+        'depthNote',
+        'One dot for each event, in percent of oxygen.' + (po ? ' The strip below shows the position in the same colors.' : '') + (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
+      );
+    } else {
+      html('depth', none(why));
+      text('depthNote', '');
+    }
     const B3 = [
       ['Back', 'supine'],
       ['Other', 'other'],
@@ -917,7 +958,7 @@
     html('ratio', svg(w, h, g, 'Rate on the back divided by the rate in other positions'));
     text(
       'ratioNote',
-      'The line is the range of the rate on the back divided by the other rate.' +
+      'The line is the 95 % range of the rate on the back divided by the other rate.' +
         (top == null ? ' It has no upper limit.' : '') +
         (p.rateRatioLo < 1 && (top == null || top > 1) ? ' It holds 1, so the events do not decide it.' : '')
     );
@@ -948,8 +989,9 @@
       .filter((p) => p.a !== p.b && !seen.has(p.a + p.b) && seen.add(p.a + p.b));
   }
   /* The method of the difference. It is not the difference of the two night means on Whole Night. */
-  const pairWords = (p) => `Mean over the ${fin(p.n) ? p.n + ' ' : ''}shared ${fin(F.heartRate.cellSec) ? F.heartRate.cellSec / 60 + '-minute ' : ''}windows`;
-  const range = (lo, hi, d) => (fin(lo) && fin(hi) ? `95 %: ${signed(lo, d)} to ${signed(hi, d)}` : 'no 95 % range');
+  const sharedWindows = (p) => `${fin(p.n) ? p.n + ' ' : ''}shared ${fin(F.heartRate.cellSec) ? F.heartRate.cellSec / 60 + '-minute ' : ''}windows`;
+  const pairWords = (p) => `Mean over the ${sharedWindows(p)}`;
+  const range = (lo, hi, d) => (fin(lo) && fin(hi) ? `95 % of windows: ${signed(lo, d)} to ${signed(hi, d)}` : 'no range for 95 % of windows');
   function clsCards(block, pairsKey, icon, name, kappaName) {
     const pairs = ((block && block[pairsKey]) || []).filter((p) => fin(p.agreePct)),
       p = pairs.find((x) => x.a === 'ecg-network' && x.b === 'eeg-network') || pairs[0];
@@ -1392,7 +1434,11 @@
       bad = ((F.kernelAudit && F.kernelAudit.mismatches) || []).length,
       n = F.nodes.length,
       gaps = RECS.filter((r) => r.coverage && r.coverage.segments).length,
-      shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length;
+      shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length,
+      // The second test shifts one heart rate against the other. A pair with a reason was not tested.
+      byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
+      wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length,
+      tests = `${few(tested.length, 'pair', 'pairs')} tested with events, ${byRate.length} with heart rates`;
     html(
       'ixCards-time',
       [
@@ -1410,20 +1456,24 @@
             )
           : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? 'not all recordings overlap' : 'one file cannot share time'),
         card('list', 'Recordings', 'measured', n, null, (w.nodesEndUnknown || []).length ? few(w.nodesEndUnknown.length, 'does', 'do') + ' not say when it ends' : 'files that are open'),
-        card('link', 'Pairs with shared time', 'measured', shared, null, 'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs')),
-        fin(w.nEventsInWindow)
+        n > 1
+          ? card('link', 'Pairs with shared time', 'measured', shared, null, 'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs'))
+          : card('link', 'Pairs with shared time', '', '—', '', 'one file has no pair'),
+        fin(w.nEventsInWindow) && n > 1
           ? card('bell', 'Events in the shared time', 'measured', w.nEventsInWindow, null, 'from all sources')
-          : card('bell', 'Events in the shared time', '', '—', '', 'no shared time'),
-        card(
-          'clock',
-          'Clocks moved',
-          'measured',
-          moved,
-          null,
-          moved ? 'see the notes on Files' : tested.length ? `no step in the ${few(tested.length, 'pair', 'pairs')} that the app could test` : 'no pair of clocks to test'
-        ),
-        card('clock', 'Clock pairs tested', 'measured', tested.length, null, tested.length ? esc(tested.map((p) => nameOf(p.a) + ' and ' + nameOf(p.b)).join(', ')) : 'too few events in common'),
-        F.matchWindow && fin(F.matchWindow.unionPrefilterSec) ? card('check', 'Time limit for a pair of events', '', F.matchWindow.unionPrefilterSec, 's', 'Setting, you can change it in Files') : '',
+          : card('bell', 'Events in the shared time', '', '—', '', n > 1 ? 'no shared time' : 'one file cannot share time'),
+        n > 1 ? card('clock', 'Clocks moved', 'measured', moved, null, (moved ? 'see the notes on Files<br>' : '') + tests) : card('clock', 'Clocks moved', '', '—', '', 'one file has no pair'),
+        n > 1
+          ? card(
+              'clock',
+              'Clock pairs tested with events',
+              'measured',
+              tested.length,
+              null,
+              tested.length ? esc(tested.map((p) => nameOf(p.a) + ' and ' + nameOf(p.b)).join(', ')) + '<br>' + tests : 'too few events in common<br>' + tests
+            )
+          : card('clock', 'Clock pairs tested with events', '', '—', '', 'one file has no pair'),
+        F.matchWindow && fin(F.matchWindow.unionPrefilterSec) ? card('check', 'Smallest clock step that counts', '', F.matchWindow.unionPrefilterSec, 's', 'Setting, you can change it in Files') : '',
         card('shield', 'Files with another or no version mark', 'measured', bad, null, 'of ' + n + (bad ? ', so limits can differ' : '')),
         card('shield', 'Files that name their gaps', 'measured', gaps, null, 'of ' + n + (gaps < n ? ', the others say nothing' : ''))
       ].join('')
@@ -1435,9 +1485,6 @@
       c2 = part(F.respiration && F.respiration.night, 'resp:');
     html('chr', c1.length ? hbars(c1.map((x) => x.slice(0, 2))) : none('no file has a heart rate over the night'));
     html('crs', c2.length ? hbars(c2.map((x) => x.slice(0, 2))) : none('no source has a breathing rate over the night'));
-    // The second test shifts one heart rate against the other. A pair with a reason was not tested.
-    const byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
-      wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length;
     html(
       'clk',
       (tested.length
@@ -1516,6 +1563,7 @@
     );
   }
   function drawMatrix() {
+    text('matNote', '');
     const names = nodeNames(),
       n = names.length,
       pairs = F.pairs || [];
@@ -1539,6 +1587,7 @@
       }
     }
     html('mat', svg(438, n * 25 + 66, g, 'Shared minutes of each pair'));
+    text('matNote', 'Fainter: less shared time. The app takes a gap off only when the file names it.');
   }
 
   /* ── The whole page ─────────────────────────────────────────────────────────────────────────── */
@@ -1609,6 +1658,7 @@
   function draw(recs, fusion) {
     RECS = recs || [];
     F = fusion || null;
+    PLACE = new Map();
     moveNotes();
     paint();
   }
