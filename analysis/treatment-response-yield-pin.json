@@ -1286,9 +1286,9 @@
       "reason": "The text about the recording gives the minute of its first beat. No calculation changed. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-30T00:37:46.229Z",
+  "measuredAt": "2026-12-30T03:20:14.019Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e9a97b7170"
+    "commit": "b0d2341c61"
   }
 }
