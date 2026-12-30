@@ -52,7 +52,7 @@ var OXY_DSP_REALM = Object.freeze(['dex-escape.js', 'kernel-constants.js', 'cloc
    by name when it is absent, so every realm that loads ecgdex-dsp.js and calls `ECGDex.compute`
    needs it. Before this line, gen-ecg-night-pair.mjs patched it in by hand, and measurement-walk.mjs
    died at its ECGDex recompute (exit 2). */
-var ECG_LEG = Object.freeze(['sq-table.js', 'ecgdex-registry.js', 'ecgdex-dsp.js', 'ecgdex-morph.js']);
+var ECG_LEG = Object.freeze(['sq-table.js', 'ecgdex-registry.js', 'ecgdex-dsp.js', 'ecgdex-morph.js', 'ecgdex-busit.js']);
 
 /* The ECGDex realm on its own: the shared spine, then the ECGDex leg. */
 var ECG_REALM = Object.freeze(['kernel-constants.js', 'clock.js', 'signal-frame.js', 'dex-export.js', 'metric-registry.js'].concat(ECG_LEG));

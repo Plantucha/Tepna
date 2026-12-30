@@ -184,9 +184,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'tools/seqnet-infer.mjs',
     'ecgdex-stager.js',
     'ecgdex-dsp.js',
-    'ecgdex-morph.js'
+    'ecgdex-morph.js',
+    'ecgdex-busit.js'
   ];
-  const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
+  const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph', 'ECGBusit'];
   /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
   const ACC_FACTS = [
     '_relBase',
@@ -1036,10 +1037,6 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      when the beat series spans no time, so every surface that printed them by concatenation read
      `null%` and graded the absence against a threshold. */
   const pv = (v, u) => (v == null || !isFinite(v) ? '—' : v + (u || ''));
-  // the share of the AF screen is over the scored windows, so both counts stand beside it
-  const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
-  // a scored window can still give no figure, when no two sinus intervals stand side by side in it
-  const afNoShare = (af) => (af && af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen');
   /* The same for a count of beats, with a thousands separator. */
   const pvN = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US') : '—');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
@@ -1168,24 +1165,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
         s: noGreen(UI.qtcSev(qtc, qtcLim.warn, qtcLim.bad))
       });
-      const af = r.morph.af.verdict;
-      personalized.push({
-        l: 'AF Screen',
-        v: { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag', insufficient: '—' }[af],
-        /* §∅ — an insufficient screen has no percentage; printing "null% irregular" states one. */
-        /* S2 — a screen that refused windows states how many, so "not screened" and "nothing to
-           screen through the dropouts" are not the same sentence. */
-        sub:
-          (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
-          afCover(r.morph.af) +
-          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' over a dropout' : '') +
-          ({
-            'no-af': ' · does not exclude AF',
-            'occasional-irregular': ' · about 4 of 100 people without known AF also read Watch',
-            'possible-af': ' · about 6 of 100 people without known AF also read Flag'
-          }[af] || ''),
-        s: { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af]
-      });
+      /* §∅ — an insufficient screen has no share, so the tile names the reason in place of one. */
+      const af = UI.afView(r.morph.af);
+      personalized.push({ l: 'AF Screen', v: af.tile, sub: af.share + af.sub, s: af.sev });
     }
     if (r.hrvStab) {
       const hs = r.hrvStab;
@@ -1627,6 +1609,81 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!w) return '';
     return w.turnedOver ? ' · the main wave points down' : MAIN_WAVE_WHY[w.reason] ? ' · ' + MAIN_WAVE_WHY[w.reason] : '';
   };
+  /* KLOPYTAT, THE SECOND PVC CALLER. It costs seconds on a clean night and minutes on a noisy one, so it
+     runs in a worker after the first paint, one recording at a time, and this block shows how far it is. */
+  let _klopQueue = Promise.resolve();
+  let _klopJobs = 0;
+  const KLOP_WHY = {
+    'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
+    'net-not-loaded': 'its networks are not in this page',
+    'too-few-beats': 'the recording holds too few beats',
+    'every-beat-refused': 'no beat had a neighbourhood it can read'
+  };
+  function renderKlopytat(r) {
+    const el = $('klopytatBody'),
+      K = window.ECGKlopytat;
+    if (!el || !r.morph || !K) return;
+    const k = r.morph.klopytat;
+    if (!k) {
+      startKlopytat(r);
+      return;
+    }
+    if (k.state === 'running') {
+      const pct = Math.floor(100 * k.share);
+      if (!el.querySelector('.klop-run')) {
+        const klopRun =
+          '<div class="klop-run"><div class="ld-ring" aria-hidden="true"><div class="ld-spin"></div><b></b></div><div><div class="ld-t">Klopytat reads the beats</div><div class="ld-s"></div><div class="ld-s">The rest of the page is ready.</div></div></div>';
+        el.innerHTML = klopRun;
+      }
+      el.querySelector('.ld-ring').style.setProperty('--ld-p', String(pct));
+      el.querySelector('.ld-ring b').textContent = pct + ' %';
+      // the time left is there only when this recording gave a pace
+      el.querySelector('.ld-s').textContent = k.waits
+        ? 'This recording waits for the other recording.'
+        : pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + (k.left > 90 ? Math.ceil(k.left / 60) + ' min' : k.left + ' s') + ' left.');
+      return;
+    }
+    const note = document.createElement('div');
+    note.className = 'q-note';
+    if (k.nPVC == null) {
+      el.textContent = '';
+      note.textContent = 'No answer: ' + (KLOP_WHY[k.reason] || 'the caller stopped') + '. The PVC card does not need it.';
+    } else {
+      const klopTiles = `<div class="klop-out"><div class="q-grid">
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
+      </div></div>`;
+      el.innerHTML = klopTiles;
+      note.textContent = k.limits;
+    }
+    (el.querySelector('.klop-out') || el).appendChild(note);
+  }
+  function startKlopytat(r) {
+    const K = window.ECGKlopytat,
+      m = r.morph,
+      show = () => RESULT === r && renderKlopytat(r);
+    const k = { state: 'running', reason: 'not-finished', version: K.VERSION, limits: K.LIMITS, share: 0, left: null, waits: _klopJobs > 0 };
+    _klopJobs++;
+    m.klopytat = k;
+    show();
+    _klopQueue = _klopQueue
+      .then(() => new Promise((go) => setTimeout(go, 60)))
+      .then(() => {
+        k.waits = false;
+        show();
+        const t0 = performance.now();
+        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
+          k.share = share;
+          if (share >= 0.1 && share < 1) k.left = Math.ceil(((performance.now() - t0) / 1000) * (1 / share - 1));
+          show();
+        });
+      })
+      .then((out) => {
+        _klopJobs--;
+        m.klopytat = { ...out, version: K.VERSION };
+        show();
+      });
+  }
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1668,10 +1725,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK ? 'neutral' : UI.prSev(d.pr);
-    const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
-    const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
-      af.verdict
-    ];
+    const afv = UI.afView(af),
+      afColor = afv.sev,
+      rr = afv.rr;
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
@@ -1717,16 +1773,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-note" style="margin-top:8px">Read the QTc trend against overnight glucose in GlucoDex. T-wave alternans is experimental: noise alone raises it, so it has no limit and no verdict.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
-      <div class="gang-pill" style="border-color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
-      <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
-      <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${afCover(af)}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill" style="border-color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afv.text}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${afv.share}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. The AF screen gives many false alarms, and a clear screen does not exclude AF. <details class="how"><summary>Details</summary>The screen reads RR irregularity only, because the P wave is weak at this rate. In short recordings at rest it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %); its plan permitted at most 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. The screen finds records with much fibrillation and misses most records with little.</details></div>`;
+    <div class="gang-summary" style="margin-top:8px">
+      <div class="gang-pill">${evBadge('afRrRule')}Earlier RR rule: ${UI.afView(rr).tile} · ${UI.afView(rr).share}${rr.windowsSpanningGap ? ' · ' + rr.windowsSpanningGap + ' refused over a dropout' : ''}${rr.windowsNoFeature ? ' · ' + rr.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${rr.irregIndex != null ? rr.irregIndex : '—'}</div>
+      <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${rr.shannon != null ? rr.shannon : '—'}</div>
+    </div>
+    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. A clear AF screen does not exclude AF. <details class="how"><summary>Details</summary>The AF screen is Busit 0.3, which reads the signal in windows of 64 beats. In short recordings at rest it gave a false flag for 2 of 560 people without known AF. On the same 560 people, the earlier rule gave 32. Nobody has measured that share over a whole night. Bursts of noise and many early beats can read as AF. Atrial flutter has no answer of its own. No study has tested the answer "short irregular episode". The earlier RR rule stands here for comparison only.</details></div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
     _chartCardBadge('morphIntervals', 'QTc');
+    _chartCardBadge('klopytatBody', 'PVCs (Klopytat)');
+    renderKlopytat(r);
   }
 
   /* The hypnogram card's note and export buttons (hypno-export.js), built through the DOM rather than an
@@ -2786,21 +2847,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
                 ]
               : [['Intervals (QRS/QT/PR)', 'withheld', '—', '—', 'neutral', 'No valid median beat — insufficient clean aligned beats']]),
-            [
-              'AF screen',
-              { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag', insufficient: '—' }[r.morph.af.verdict],
-              '—',
-              'Clear',
-              { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
-              r.morph.af.suspiciousPct != null
-                ? r.morph.af.suspiciousPct +
-                  '% windows irregular' +
-                  afCover(r.morph.af) +
-                  ' · ΔRR entropy ' +
-                  r.morph.af.shannon +
-                  ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
-                : afNoShare(r.morph.af) + afCover(r.morph.af)
-            ]
+            ['AF screen', UI.afView(r.morph.af).tile, '—', 'Clear', UI.afView(r.morph.af).sev, UI.afView(r.morph.af).share + ' · screen only, a clear result does not exclude AF']
           ]
         : []),
       ['— Cardiac / HRV —', '', '', '', 'neutral', 'full suite below'],

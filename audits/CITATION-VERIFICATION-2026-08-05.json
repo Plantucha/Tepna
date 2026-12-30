@@ -1075,6 +1075,20 @@
       "year": "2024",
       "container": "Biomedicines"
     },
+    "10.5281/zenodo.25418381": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Busit, the DOI of all versions)",
+      "verifiedOn": "2026-12-29",
+      "resolver": "zenodo.org/api/records (author-time, for ecgdex-registry.js and THIRD-PARTY.md; creator Planicka, Michal; newest version 0.3.0, published 2026-12-20)"
+    },
+    "10.5281/zenodo.25683939": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Klopytat, the DOI of all versions)",
+      "verifiedOn": "2026-12-29",
+      "resolver": "zenodo.org/api/records (author-time, for THIRD-PARTY.md; creator Planicka, Michal; newest version 0.1.3, published 2026-12-27)"
+    },
     "10.5281/zenodo.25418382": {
       "firstAuthor": "Planicka",
       "year": "2026",

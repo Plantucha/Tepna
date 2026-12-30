@@ -484,6 +484,16 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-app.js',
+    match: 'el.innerHTML = klopRun',
+    reason: 'the Klopytat progress ring. klopRun is one literal markup string. The percentage and the time go in by textContent.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: 'el.innerHTML = klopTiles',
+    reason: 'the Klopytat tiles. klopTiles holds literal markup, registry badges, three counts and one percentage of the caller, and the PVC count of the page. The limits text goes in by textContent.'
+  },
+  {
+    file: 'ecgdex-app.js',
     match: 'el.innerHTML = html',
     reason:
       "the one sink helper (_sqSet) for the two signal-quality cards. Both builders live in ecgdex-render.js (sqTable, sqDriftPanels) and interpolate only repo constants \u2014 the \u00a73 fact labels, the sidecar ledger's own file names and labels, the pre-stated reason strings \u2014 plus numbers through _sqNum and SVG from lineChart. No dropped filename and no other user string reaches either builder, and the only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key."
