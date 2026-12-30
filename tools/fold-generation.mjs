@@ -42,6 +42,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { INDEX_REL, parseFoldIndex, readFoldIndex } from './trio-fold-index.mjs';
 import { populationVerdict, producedByOf, snapshotNights } from './corpus-scope-core.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
 import { trackedUploadPath } from './regen-goldens-core.mjs';
@@ -71,6 +72,17 @@ export const sha12 = (b) => createHash('sha256').update(b).digest('hex').slice(0
 
 /* The files git tracks under a root. A path is data unless its basename is the stamp — the split the
    header is about. Returns null, never [], when the tree cannot be listed (§∅). */
+function foldIndexAt({ cwd, commit }) {
+  if (!commit) return readFoldIndex(cwd);
+  let text;
+  try {
+    text = execFileSync('git', ['show', `${commit}:${INDEX_REL}`], { cwd, maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  } catch {
+    return null; // that commit holds no index
+  }
+  return parseFoldIndex(text);
+}
+
 export function trackedFiles(root = TRIO, { cwd = ROOT, commit = null } = {}) {
   let out;
   try {
@@ -78,8 +90,16 @@ export function trackedFiles(root = TRIO, { cwd = ROOT, commit = null } = {}) {
   } catch {
     return null;
   }
-  const all = out.toString().split('\n').filter(Boolean).sort();
-  return { all, data: all.filter((f) => !f.endsWith(`/${STAMP}`)), stamps: all.filter((f) => f.endsWith(`/${STAMP}`)) };
+  const listed = out.toString().split('\n').filter(Boolean).sort();
+  /* THE FOLDS CAN LEAVE GIT. Then the committed index answers with the same paths and hashes. */
+  const index = !listed.length && root === TRIO ? foldIndexAt({ cwd, commit }) : null;
+  const all = index ? index.paths : listed;
+  return {
+    index,
+    all,
+    data: all.filter((f) => !f.endsWith(`/${STAMP}`)),
+    stamps: all.filter((f) => f.endsWith(`/${STAMP}`))
+  };
 }
 
 /* `path\0sha12(bytes)` per file, newline-joined, sha12 of the whole — the spelling the published
@@ -95,7 +115,14 @@ export function digestOf(files, readBytes) {
    names its OWN tree (the selftests, over a temp corpus) is read against exactly that tree; only the
    checkout's own tree resolves further, and there the copy in this checkout wins: the folds are
    tracked, so a branch that replaces them is judged on its own bytes. */
-export function readerFor({ cwd = ROOT, commit = null } = {}) {
+export function readerFor({ cwd = ROOT, commit = null, index = null } = {}) {
+  /* An index holds stamp texts and no export, so a read of an export has no answer and throws. */
+  if (index)
+    return (f) => {
+      const text = index.stampText(f);
+      if (text == null) throw new Error(`${f} is not in git, and ${INDEX_REL} holds no text for it`);
+      return Buffer.from(text);
+    };
   const abs = (f) => (cwd === ROOT ? trackedUploadPath(ROOT, f) : join(cwd, f));
   return (f) => (commit ? execFileSync('git', ['show', `${commit}:${f}`], { cwd, maxBuffer: 1 << 28 }) : readFileSync(abs(f)));
 }
@@ -123,7 +150,7 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
   if (files != null && only != null) {
     const want = new Set(only);
     const keep = (f) => want.has(f.slice(root.length + 1).split('/')[0]);
-    files = { all: files.all.filter(keep), data: files.data.filter(keep), stamps: files.stamps.filter(keep) };
+    files = { index: files.index, all: files.all.filter(keep), data: files.data.filter(keep), stamps: files.stamps.filter(keep) };
   }
   if (files == null || files.all.length === 0) {
     return {
@@ -145,7 +172,7 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
       codeDigests: null
     };
   }
-  const read = readerFor({ cwd, commit });
+  const read = readerFor({ cwd, commit, index: tree.index });
   /* One sha12 per file, so a scoped identity that also digests the whole tree reads each file once.
      The recipe is `digestOf`'s, byte for byte. */
   const shaCache = new Map();
@@ -153,7 +180,7 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
     sha12(
       list
         .map((f) => {
-          if (!shaCache.has(f)) shaCache.set(f, sha12(read(f)));
+          if (!shaCache.has(f)) shaCache.set(f, tree.index ? tree.index.sha256Of(f).slice(0, 12) : sha12(read(f)));
           return `${f}\0${shaCache.get(f)}`;
         })
         .join('\n')
@@ -458,7 +485,7 @@ export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOL
     staleDigestNights: null
   };
   if (files == null || files.all.length === 0) return empty;
-  const read = readerFor({ cwd, commit });
+  const read = readerFor({ cwd, commit, index: files.index });
   const led = foldLedgerNights(ledger, { cwd, commit });
   const era = new Map();
   for (const sPath of files.stamps) {
@@ -745,6 +772,10 @@ export function dataOids(root = TRIO, { cwd = ROOT, commit = 'HEAD' } = {}) {
     const [meta, path] = line.split('\t');
     if (!path || path.endsWith(`/${STAMP}`)) continue;
     m.set(path, meta.trim().split(/\s+/)[2]);
+  }
+  if (!m.size && root === TRIO) {
+    const index = foldIndexAt({ cwd, commit });
+    for (const path of index?.paths ?? []) if (!path.endsWith(`/${STAMP}`) && index.blobOf(path)) m.set(path, index.blobOf(path));
   }
   return m.size ? m : null;
 }

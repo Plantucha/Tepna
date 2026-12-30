@@ -612,19 +612,27 @@ async function main() {
       }
       /* THE CALL SITES. A correct helper that a gate does not call leaves the gate on the other tree
          (row 2026-12-19-a-worktree-gate-judges-the-folds-of-the-primary), so each gate runs here
-         against a decoy that holds no fold. Where this checkout has the folds, they must read them. */
-      if (existsSync(join(ROOT, 'uploads', 'trio'))) {
-        const { readerFor, trackedFiles, TRIO } = await import('../tools/fold-generation.mjs');
-        const one = trackedFiles(TRIO)?.data.find((f) => f.endsWith('.json'));
-        ok(!!one, 'fold-generation lists a tracked fold, so the leg below reads a real one');
-        ok(!!one && readerFor()(one).equals(readFileSync(join(ROOT, one))), 'fold-generation reads the fold of THIS checkout, not of the corpus override');
-        const run = spawnSync(process.execPath, [join(ROOT, 'tools', 'edge-settle.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env: process.env });
-        ok(
-          String(run.stdout).includes(`nights in ${join(ROOT, 'uploads', 'trio')}\n`),
-          'edge-settle walks the folds of THIS checkout, not of the corpus override',
-          `exit ${run.status} ${String(run.stderr).slice(0, 200)}`
-        );
-      }
+         against a decoy. Git holds no fold: the judge answers from the committed index, whatever the
+         override names. A walker of fold bytes reads the local copy, or else the corpus. */
+      const { corpusIdentity, sha12, TRIO } = await import('../tools/fold-generation.mjs');
+      const { readFoldIndex } = await import('../tools/trio-fold-index.mjs');
+      const index = readFoldIndex(ROOT);
+      const folds = index ? index.paths.filter((f) => !f.endsWith('/.trio-stamp')) : [];
+      ok(folds.length > 0, 'the committed index lists folds, so the leg below judges a real population', `${folds.length} files`);
+      const want = sha12(folds.map((f) => `${f}\0${index.sha256Of(f).slice(0, 12)}`).join('\n'));
+      const said = corpusIdentity(TRIO, { cwd: ROOT });
+      ok(said?.dataDigest === want, 'fold-generation judges the index of THIS checkout, not the corpus override', `got ${said?.dataDigest}, want ${want}`);
+      const env = { ...process.env };
+      delete env.TEPNA_TRIO_DIR;
+      const own = join(ROOT, 'uploads', 'trio');
+      mkdirSync(join(tmp, 'decoy', 'trio'), { recursive: true });
+      const run = spawnSync(process.execPath, [join(ROOT, 'tools', 'edge-settle.mjs')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28, env });
+      const walked = existsSync(own) ? own : join(tmp, 'decoy', 'trio');
+      ok(
+        String(run.stdout).includes(`nights in ${walked}\n`),
+        'edge-settle walks the folds of THIS checkout, or else the corpus that the override names',
+        `exit ${run.status} ${String(run.stderr).slice(0, 200)}`
+      );
     } finally {
       if (saved === undefined) delete process.env.DEX_UPLOADS;
       else process.env.DEX_UPLOADS = saved;

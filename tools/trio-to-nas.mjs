@@ -76,6 +76,7 @@ import { fileURLToPath } from 'node:url';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
+import { auditTree, verdictFor } from './trio-cache-audit.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -125,6 +126,9 @@ function readBlob(repo, e) {
 }
 
 /** The manifest from git alone. No wall-clock field, so two runs at one commit give the same bytes. */
+/** The text of each night's stamp. `tools/trio-fold-index.mjs` reads it when git holds no fold. */
+const stampsOf = (pairs) => Object.fromEntries(pairs.filter(([p]) => /^\d{4}-\d{2}-\d{2}\/\.trio-stamp$/.test(p)).map(([p, buf]) => [p.split('/')[0], buf.toString('utf8')]));
+
 export function buildManifest(repo, commitRev) {
   const commit = git(repo, ['rev-parse', '--verify', `${commitRev}^{commit}`])
     .toString()
@@ -134,14 +138,20 @@ export function buildManifest(repo, commitRev) {
     .toString()
     .trim();
   const entries = listTree(repo, commit);
-  const files = entries.map((e) => ({ path: e.path, size: e.size, blob: e.blob, sha256: sha256(readBlob(repo, e)) }));
+  const stamps = [];
+  const files = entries.map((e) => {
+    const buf = readBlob(repo, e);
+    if (e.path.endsWith('/.trio-stamp')) stamps.push([e.path, buf]);
+    return { path: e.path, size: e.size, blob: e.blob, sha256: sha256(buf) };
+  });
   return {
     schema: MANIFEST_SCHEMA,
     ruling: 'owner 2026-11-29, board #10208: trio folds on the local NAS only (briefs/TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md §9)',
     source: { path: SRC_PATH, commit, committed, tree },
     snapshot: commit.slice(0, 12),
     totals: { files: files.length, bytes: files.reduce((s, f) => s + f.size, 0) },
-    files
+    files,
+    stamps: stampsOf(stamps)
   };
 }
 
@@ -396,7 +406,16 @@ export function runFolder({ folder, dest = DEFAULT_DEST, allowFewer = false }) {
     `${status === 'PASS' ? '✓' : '✗'} ${status}: ${r.checked}/${eligible} files of ${nights.length} nights re-read from ${result.snapshot} match` +
       ` (written ${r.written}, linked ${r.linked}, already present ${r.present})`
   );
-  return { exit: status === 'PASS' ? 0 : 1, lines, verdict: verdictOf({ status, eligible, checked: r.checked, result, reason, manifestAt: join(result.snapshot, 'MANIFEST.json') }) };
+  /* THE STAMP AUDIT RUNS HERE, where the folds are. Git tracks no fold, so CI has none to audit. The copy
+     stays and LATEST.json moves: the audit judges the fold and not the copy. A bad stamp gives exit 1. */
+  const audit = verdictFor(auditTree(folder), { dir: 'the fold folder', commit: toolCommit().commit });
+  lines.push(JSON.stringify(audit));
+  if (audit.status === 'FAIL') lines.push(`✗ stamps: ${audit.reason}`);
+  return {
+    exit: status === 'PASS' && audit.status === 'PASS' ? 0 : 1,
+    lines,
+    verdict: verdictOf({ status, eligible, checked: r.checked, result, reason, manifestAt: join(result.snapshot, 'MANIFEST.json') })
+  };
 }
 
 /** One run. Pure over its arguments; prints nothing. → { verdict, exit, lines } */
@@ -546,7 +565,7 @@ function selftest() {
     const night = (n, body) => {
       mkdirSync(join(fold, n), { recursive: true });
       writeFileSync(join(fold, n, `ECGDex_${n}.node-export.json`), body);
-      writeFileSync(join(fold, n, '.trio-stamp'), `stamp ${body}`);
+      writeFileSync(join(fold, n, '.trio-stamp'), JSON.stringify({ nodes: ['ECGDex'], exports: { [`ECGDex_${n}.node-export.json`]: sha256(Buffer.from(body)) } }));
     };
     const fdest = join(nas, 'fold-copies');
     const go = (extra) => runFolder({ folder: fold, dest: fdest, ...extra });
@@ -596,6 +615,16 @@ function selftest() {
     ok(f6.exit === 2 && f6.verdict.status === 'UNKNOWN' && /differs from the one/.test(f6.verdict.reason), 'plant: an edited manifest → exit 2');
     writeFileSync(cur, readFileSync(cur, 'utf8').trimEnd() + '\n');
     ok(go().exit === 0, 'control: the manifest put back → PASS');
+
+    // PLANT 6: an export that moved under its stamp. The copy passes and the run still exits 1.
+    const moved = join(fold, '2026-06-12', 'ECGDex_2026-06-12.node-export.json');
+    const kept = readFileSync(moved);
+    writeFileSync(moved, 'moved after the stamp');
+    const f7 = go();
+    ok(f7.exit === 1 && f7.verdict.status === 'PASS' && f7.lines.some((l) => /^✗ stamps: .*export-bytes-moved/.test(l)), 'plant: a byte moved under its stamp → exit 1');
+    ok(f7.lines.filter((l) => l.startsWith('{')).every((l) => Verdict.validate(JSON.parse(l)).ok !== false), 'the stamp verdict validates');
+    writeFileSync(moved, kept);
+    ok(go().exit === 0, 'control: the byte put back → exit 0');
 
     ok(/not mounted/.test(runFolder({ folder: fold, dest: join(empty, 'x') }).verdict.reason), 'folder: an unmounted share → NOT_RUN by name');
     execFileSync('ln', ['-s', '.trio-stamp', join(fold, '2026-06-12', 'link')]);

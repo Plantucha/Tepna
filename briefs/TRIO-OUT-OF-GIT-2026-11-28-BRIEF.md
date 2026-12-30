@@ -185,6 +185,9 @@ CI.
 - [x] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
       **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
       fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
+      **CHANGED 2026-12-30 (Heron).** Since #9256 the tool exits 2 over such a folder, because it could not
+      look. CI now runs its self-test. The audit of the real folds runs in `tools/trio-to-nas.mjs --folder`,
+      after each nightly fold, and a bad stamp gives exit 1.
 - [x] The Integrator demo reads no trio fold, and the "Demo-inputs" gate holds that.
       **DONE 2026-12-30 (Heron).** This brief called the two files of 2026-06-12 synthetic. They are the
       folds of a recorded night, so they do not move. The demo now reads the committed ECG and SpO2 pair
@@ -208,3 +211,9 @@ CI.
       header of the unit gives the commands. This box closes after one good tick on the rig.
 - [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
       History keeps the old blobs; a history rewrite is a separate owner decision.
+      **BUILT 2026-12-22 (Heron).** The PR waits for the item above and for a snapshot of the last folds.
+      `analysis/trio-nas-manifest.json` now holds the text of each night stamp beside the digests.
+      `tools/trio-fold-index.mjs` reads it, and `fold-generation`, `trio-eligible-nights` and the
+      table gate use it when git lists no fold. Each published identity gives the same digest.
+- [ ] A study over a folder outside the checkout records the identity of that folder. A command writes
+      the index from a snapshot folder, because no later fold has a commit.

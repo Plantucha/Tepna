@@ -125,6 +125,7 @@ import * as argvReads from '../tools/argv-reads.mjs';
 import { checkLooseArgv, isCliEntry } from '../tools/argv-guard.mjs';
 import * as corpusReads from '../tools/corpus-reads.mjs';
 import * as trioNightsMod from '../tools/trio-eligible-nights.mjs';
+import { TRIO_REL, readFoldIndex } from '../tools/trio-fold-index.mjs';
 import * as foldGenMod from '../tools/fold-generation.mjs';
 import * as argvSurvey from '../tools/argv-survey.mjs';
 import * as importerFlagProbe from '../tools/importer-flag-probe.mjs';
@@ -1442,11 +1443,13 @@ function readTrioNights() {
   const committed = readJsonOrNull(join(ROOT, 'analysis', 'tri_device_nights.json'));
   let live = null;
   try {
-    const paths = (readTrackedFiles() || []).filter((p) => p.startsWith('uploads/trio/'));
+    /* The folds are not in git. The committed index lists the same paths and holds each stamp. */
+    const index = readFoldIndex(ROOT);
+    const paths = index ? index.paths : [];
     const stamps = {};
     for (const p of paths) {
       const m = /^uploads\/trio\/(\d{4}-\d{2}-\d{2})\/\.trio-stamp$/.exec(p);
-      if (m) stamps[m[1]] = JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+      if (m) stamps[m[1]] = JSON.parse(index.stampText(p));
     }
     if (paths.length) live = trioNightsMod.classify(paths, stamps);
   } catch (_e) {
@@ -2451,12 +2454,16 @@ function readTableProvenance() {
       if (attrs.inputsDigest) {
         if (!attrs.inputs || attrs.inputs.indexOf('/') < 0) st.inputsDigestReason = 'inputsDigest= needs a resolvable inputs= path';
         else {
-          const tracked = trackedUnder(attrs.inputs);
+          /* The trio folds are not in git. The committed index gives the same `path\0sha12` list for them. */
+          const index = attrs.inputs === TRIO_REL ? readFoldIndex(ROOT) : null;
+          const tracked = index ? index.paths : trackedUnder(attrs.inputs);
           if (tracked == null) st.inputsDigestReason = 'git ls-files unavailable — the tracked set cannot be enumerated';
           else if (!tracked.length) st.inputsDigestReason = 'no git-tracked file under ' + attrs.inputs;
           else {
             try {
-              st.actualInputsDigest = digestOver(tracked.map((f) => ({ path: f, bytes: readFileSync(join(ROOT, f)) })));
+              st.actualInputsDigest = index
+                ? sha12(tracked.map((f) => f + '\0' + index.sha256Of(f).slice(0, 12)).join('\n'))
+                : digestOver(tracked.map((f) => ({ path: f, bytes: readFileSync(join(ROOT, f)) })));
               st.inputsTracked = tracked.length;
             } catch (e) {
               st.inputsDigestReason = 'unreadable input: ' + String((e && e.message) || e).slice(0, 80);
@@ -3933,16 +3940,11 @@ async function main() {
   };
   const env = {
     ppgdexDspSource: _readOpt('ppgdex-dsp.js'),
-    /* .gitignore text + a probe of one COMMITTED trio export, for the `gitignore · disclosure-claims` gate:
-       a disclosure rule's stated reason is read against the file it is about. Lazy — the export is ~1 MB. */
+    /* .gitignore text and the trio folds that git tracks, for the `gitignore · disclosure-claims` gate. */
     gitignoreSource: _readOpt('.gitignore'),
-    trioPerBeatProbe: () => {
-      try {
-        const j = JSON.parse(readFileSync(join(ROOT, 'uploads/trio/2026-06-10/PpgDex_2026-06-10.node-export.json'), 'utf8'));
-        return { n: j.timeseries.ppi.ms.length };
-      } catch {
-        return null;
-      }
+    trioTracked: () => {
+      const all = readTrackedFiles();
+      return all && all.filter((p) => p.startsWith(TRIO_REL + '/'));
     },
     nodeFs: _nodeFs,
     nodeOs: _nodeOs,
@@ -4960,7 +4962,11 @@ async function main() {
        that no longer exists is the stale attribution the gate is for. */
     treeHas: (rel) => {
       try {
-        return typeof rel === 'string' && rel.length > 0 && existsSync(join(ROOT, rel));
+        if (typeof rel !== 'string' || !rel.length) return false;
+        /* The folds are not in git, so a checkout can hold no such directory. The committed index names
+           the bytes of each fold, and `inputsDigest=` is computed again over it. */
+        if (rel === TRIO_REL) return !!readFoldIndex(ROOT);
+        return existsSync(join(ROOT, rel));
       } catch {
         return false;
       }

@@ -56,6 +56,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
+import { readFoldIndex } from './trio-fold-index.mjs';
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 
 let ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -226,16 +227,20 @@ export const stableText = (v) => JSON.stringify({ ...v, at: null, producedBy: nu
 
 function tracked() {
   const out = execFileSync('git', ['ls-files', '-z', '--', CORPUS_REL], { cwd: ROOT, maxBuffer: 128 * 1024 * 1024 });
-  return out.toString('utf8').split('\0').filter(Boolean);
+  const listed = out.toString('utf8').split('\0').filter(Boolean);
+  if (listed.length) return { paths: listed, readStamp: (p) => readFileSync(join(ROOT, p), 'utf8') };
+  /* The folds can leave git. Then the committed index answers with the same paths and stamps. */
+  const index = readFoldIndex(ROOT);
+  return { paths: index ? index.paths : [], readStamp: (p) => index.stampText(p) };
 }
 
-function readStamps(paths) {
+function readStamps(paths, readStamp) {
   const out = {};
   for (const p of paths) {
     const m = NIGHT_PATH.exec(p);
     if (!m || m[2] !== '.trio-stamp') continue;
     try {
-      out[m[1]] = JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+      out[m[1]] = JSON.parse(readStamp(p));
     } catch (_e) {
       /* ∅ — unparseable is the fold instrument SAYING NOTHING, and it is marked as that. It read as
          `{}` here before, which `classify` could not tell from a stamp that named no node, so the
@@ -259,8 +264,8 @@ function headCommit() {
 }
 
 function build() {
-  const paths = tracked();
-  const c = classify(paths, readStamps(paths));
+  const { paths, readStamp } = tracked();
+  const c = classify(paths, readStamps(paths, readStamp));
   const v = verdictFor(c, { commit: headCommit() });
   const chk = Verdict.validate(v);
   if (!chk.ok) throw new Error(`trio-eligible-nights: the verdict is invalid under verdict.js — ${chk.errors.join(' | ')}`);
