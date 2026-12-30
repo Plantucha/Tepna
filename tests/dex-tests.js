@@ -233378,6 +233378,31 @@
             { d: '2026-06-02', t: '07:00:00' }
           ]);
           T.eq('S7-11 · CONTROL: two pairs are still too few', pairText('_stress', '_energy'), 'not enough paired data');
+
+          /* Tern #31419, FIX 6. The review of an own export leaves the log empty. A click on a tab then
+             read the last row of an empty list and stopped with a TypeError. */
+          s7load([
+            { d: '2026-06-01', t: '07:00:00' },
+            { d: '2026-06-02', t: '07:00:00' }
+          ]);
+          S7.run('__own = HRVDex._bare.hrvBuildNodeExport(allRows, {}); HRVDex.allRows = []; allRows = HRVDex.allRows; HRVDex.windowDays = 7; __rv = HRVDex.loadOwnExport(__own);');
+          T.ok('S7-F6 · ANTI-VACUITY: the own export loads with its two measurements', S7.sb.__rv.ok === true && S7.sb.__rv.measurements.length === 2, String(S7.sb.__rv.ok));
+          T.eq('S7-F6 · ANTI-VACUITY: and the log stays empty', S7.sb.HRVDex.allRows.length, 0);
+          T.eq('🔴 S7-F6 · an empty log gives an empty view', S7.run('try { HRVDex._bare.getFilteredRows().length } catch (e) { String(e) }'), 0);
+          S7.sb.setTimeout = function (f) {
+            f();
+          };
+          var s7tabs = (fs.readFileSync(require('path').resolve('HRVDex.src.html'), 'utf8').match(/class="tab(?: active)?" data-act="switchTab" data-tab="\w+"/g) || []).map(function (m) {
+            return /data-tab="(\w+)"/.exec(m)[1];
+          });
+          T.eq('S7-F6 · ANTI-VACUITY: the page has eleven tabs', s7tabs.length, 11);
+          s7tabs.forEach(function (id) {
+            S7.doc.getElementById('heroWrap').innerHTML = 'old';
+            S7.sb.__tab = id;
+            T.eq('🔴 S7-F6 · a click on the tab ' + id + ' does not stop', S7.run('try { switchTab(__tab, null); "" } catch (e) { String(e) }'), '');
+            T.ok('S7-F6 · and the tab ' + id + ' shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
+          });
+          S7.run('HRVDex.windowDays = 999');
         }
 
         /* ── hrvdex-profile.js over the REAL shared record (Tern #23041, items 2 to 7) ──────────

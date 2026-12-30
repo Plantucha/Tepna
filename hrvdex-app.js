@@ -602,10 +602,9 @@ function csvDoc(rows) {
 
 /* ∅ Shrike A4 — both view exports wrote a file over no row. An empty scope wrote a 55-column
    header and no data row, or a bare `[]`, under an `undated` name, and the status line kept reading
-   the last successful import. An EMPTY STORE was worse: `getFilteredRows` reads the last row's
+   the last successful import. An EMPTY STORE was worse: `getFilteredRows` read the last row's
    stamp before any length test, so the click threw a TypeError and the page said nothing. This arm
-   tests the store and then the view, names which one is empty, and writes no file. The guard inside
-   `getFilteredRows` belongs to the next HRVDex DSP unit (Tern #11710). */
+   tests the store and then the view, names which one is empty, and writes no file. */
 function _hrvViewRowsOrRefuse(what) {
   var store = typeof allRows !== 'undefined' && Array.isArray(allRows) ? allRows : [];
   if (!store.length) {
