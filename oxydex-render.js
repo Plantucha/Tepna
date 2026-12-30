@@ -891,7 +891,7 @@ function barChart(series, xLabels, opts) {
         '" y="' +
         (ypos + 4) +
         '" text-anchor="end" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
-        yv.toFixed(opts.dec || 0) +
+        yv.toFixed(opts.dec || 0) + // absence-ok: the number of decimals of an axis, not a value
         '</text>';
   });
   // x labels — first, last + a few evenly-spaced between (readable)

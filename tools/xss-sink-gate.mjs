@@ -641,6 +641,12 @@ const ALLOW = [
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
   },
   {
+    file: 'ppgdex-profile.js',
+    match: "$('srbLabel').innerHTML = (rm == null || typeof evBadge !== 'function' ? '' : evBadge('rMSSD')) + 'rMSSD'",
+    reason:
+      "the label of the rMSSD in the side column of PpgDex, read when this diff gave it its mark. `rm` is only compared with null and never printed. evBadge() returns MetricRegistry.badge() markup over the literal key 'rMSSD', and the text after it is a literal. No value of a record or of a file enters it."
+  },
+  {
     file: 'ecgdex-profile.js',
     match: "srbLabel.innerHTML = (typeof evBadge === 'function' ? evBadge('rMSSD') : '') + 'rMSSD'",
     reason:
