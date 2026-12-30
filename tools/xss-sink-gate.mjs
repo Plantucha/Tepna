@@ -300,6 +300,36 @@ export const ALLOW = [
       'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
   },
   {
+    file: 'pulsedex-overview.js',
+    match: 'wrap.innerHTML = html',
+    reason:
+      'the notes above the summary of the PulseDex home page. The tier and the note of a refusal pass escapeHTML. The rest is literal text, counts, day spans and registry badges. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-overview.js',
+    match: 'el.innerHTML = PX_PAGES[id]',
+    reason:
+      'the number cards of the PulseDex pages. The names, units and ranges are literals, and the values are numbers of the analysis. The reason of an absent value passes pxWhy, which reads a table of literals and escapes a code that the table does not hold. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-overview.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the PulseDex summary card. It holds the same literals and numbers as the number cards, and each reason passes pxWhy, which escapes a code that its table does not hold. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-render.js',
+    match: 'wrap.innerHTML = html',
+    reason:
+      'the frame of the four trend charts. The titles are literals and the badges come from the registry. The caption of pdTrendCaption holds counts, and each reason code in it passes escapeHTML.'
+  },
+  {
+    file: 'pulsedex-look-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the PulseDex pages. The charts hold literal markup, numbers and clock times. The reason of a gap passes reasonText of dex-timeline-render.js, which escapes five characters, and a group in tests/dex-tests.js gives it a reason with markup in it. A day label is a date or a count. No file name reaches it.'
+  },
+  {
     file: 'eegdex-night-render.js',
     match: 'el.innerHTML = html',
     reason:
