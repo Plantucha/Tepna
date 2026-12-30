@@ -10909,6 +10909,18 @@ function _shiftRec(r, shift, keepHeartRate) {
       copy.summary[k7] = _movedRows(copy.summary[k7], 'tMs');
     });
   }
+  /* The spans of the positions ride the clock of their labels (Tern #31863, point 5). Left behind, they placed
+     moved events in the position of another minute. */
+  var grid = copy.summary && copy.summary.postureGrid;
+  if (grid && Array.isArray(grid.spans)) {
+    copy.summary = Object.assign({}, copy.summary, {
+      postureGrid: Object.assign({}, grid, {
+        spans: grid.spans.map(function (sp) {
+          return _moved(sp, ['startMs', 'endMs']);
+        })
+      })
+    });
+  }
   if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
     copy.beats = Object.assign({}, copy.beats, {
       tMs: copy.beats.tMs.map(function (b) {

@@ -89089,7 +89089,11 @@
         ]),
         q = gaps.F.positional || {},
         noPos = gaps.F.apnea.findings.filter((f) => f.meta.position === null && f.meta.positionReason === 'no-position-sample').length;
-      T.ok('🔴 the events with no position in the export are the events that the rates place nowhere', q.eventsNoPosition > 0 && noPos === q.eventsNoPosition, noPos + ' against ' + q.eventsNoPosition);
+      T.ok(
+        '🔴 the events with no position in the export are the events that the rates place nowhere',
+        q.eventsNoPosition > 0 && noPos === q.eventsNoPosition,
+        noPos + ' against ' + q.eventsNoPosition
+      );
       T.eq('🔴 the gray dots are the events that the card counts with no known position', gaps.gray, q.eventsNoPosition);
       T.ok('🔴 the card states that number', plain(one('events', 'No position')).indexOf(' ' + q.eventsNoPosition + ' ') > 0, plain(one('events', 'No position')));
       T.eq('🔴 the dots on the back are the events that the rate on the back counts', gaps.back, ((q.byBodyPosition || {}).supine || {}).events);
@@ -216402,6 +216406,7 @@
             return { tMs: e.tMs, impulse: 'desat_event', node: 'OxyDex', conf: 0.8, meta: { durSec: 20 } };
           })
         };
+        if (o.fixMs) ecgR = I._shiftRec(ecgR, o.fixMs, !!o.fitted);
         return LP([ecgR, oxyR], { findings: ev });
       };
       var full = night({});
@@ -216485,6 +216490,22 @@
       T.eq('an export with no key of the rule', night({ noKeys: true }).positionalReasonCode, 'old-axis-rule');
       var zoned = night({ ecgOff: 60, ecgShift: 60 * MIN, oxyOff: 0 });
       T.eq('two records in two declared zones meet on real time', zoned.positional + ' ' + zoned.byBodyPosition.supine.events, 'true 40');
+
+      /* A recorder 20 min behind, with a measured error: the labels and the spans both move (Tern #31863, point 5). */
+      var slow = -20 * MIN;
+      T.eq('🔴 a measured clock error moves the time in each position too', JSON.stringify(night({ ecgShift: slow, fixMs: -slow }).byBodyPosition), JSON.stringify(full.byBodyPosition));
+      T.ok('CONTROL: with no correction the same file gives other rates', JSON.stringify(night({ ecgShift: slow }).byBodyPosition) !== JSON.stringify(full.byBodyPosition));
+      T.eq(
+        'a fitted shift keeps the spans, as it keeps the labels',
+        JSON.stringify(night({ ecgShift: slow, fixMs: -slow, fitted: true }).byBodyPosition),
+        JSON.stringify(night({ ecgShift: slow }).byBodyPosition)
+      );
+      var still = { events: [], t0Ms: t0, summary: { postureGrid: grid([[60, 'supine']]) } };
+      T.eq(
+        'a record with spans and no labels moves them, and the first record keeps its own',
+        [I._shiftRec(still, MIN).summary.postureGrid.spans[0].startMs - t0, I._shiftRec(still, MIN).summary.postureGrid.mount, still.summary.postureGrid.spans[0].startMs - t0].join(),
+        '60000,h10-strap,0'
+      );
 
       // ── the card ──
       var RD = env.IntegratorRender;
