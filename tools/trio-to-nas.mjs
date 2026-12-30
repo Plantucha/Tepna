@@ -622,7 +622,10 @@ function selftest() {
     writeFileSync(moved, 'moved after the stamp');
     const f7 = go();
     ok(f7.exit === 1 && f7.verdict.status === 'PASS' && f7.lines.some((l) => /^✗ stamps: .*export-bytes-moved/.test(l)), 'plant: a byte moved under its stamp → exit 1');
-    ok(f7.lines.filter((l) => l.startsWith('{')).every((l) => Verdict.validate(JSON.parse(l)).ok !== false), 'the stamp verdict validates');
+    ok(
+      f7.lines.filter((l) => l.startsWith('{')).every((l) => Verdict.validate(JSON.parse(l)).ok !== false),
+      'the stamp verdict validates'
+    );
     writeFileSync(moved, kept);
     ok(go().exit === 0, 'control: the byte put back → exit 0');
 
