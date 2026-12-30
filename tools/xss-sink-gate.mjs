@@ -333,6 +333,18 @@ const ALLOW = [
       'the frame of the four trend charts. The titles are literals and the badges come from the registry. The caption of pdTrendCaption holds counts, and each reason code in it passes escapeHTML.'
   },
   {
+    file: 'oxydex-look-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the OxyDex pages. The charts hold literal markup, numbers and clock times. Each text of a tile, each date, each name and each count of the quality page passes esc, which calls window.escHTML, and a number of a dip or of a chart passes Number.isFinite. A badge is the markup of the registry. A group in tests/dex-tests.js gives it a date and a saved file with markup in them. No file name reaches it.'
+  },
+  {
+    file: 'oxydex-look-render.js',
+    match: "el.insertAdjacentHTML('beforeend', html)",
+    reason:
+      'the one writer that adds to an element of the OxyDex pages. It gets a badge of the registry with a literal grade, a literal sentence, or a flagged number whose name and value are the text of a tile and pass esc. No file name reaches it.'
+  },
+  {
     file: 'pulsedex-look-render.js',
     match: 'el.innerHTML = html',
     reason:
