@@ -1089,10 +1089,19 @@ window.evBadge = evBadge;
   /* THE DIRECTION OF THE MAIN WAVE, in words that a reader sees. `mainWave` of the result is the only input, so this
      decides nothing. It names no electrode as the cause, because an upright lead with a deep S wave reads the same.
      `full` gives the whole text. A card on the same page as a whole text takes the short one. A usual signal gets no
-     notice, and a record with no beat to read has no PVC count, so it gets none too. */
+     notice, and a record with no beat to read has no PVC count, so it gets none too. `agree` is the text at the
+     Klopytat card, when that caller compared the two directions. */
   const WAVE_CHECK = ' Check the electrodes or the strap.';
-  function waveNotice(w, full) {
+  function waveNotice(w, full, agree) {
     if (!w) return '';
+    if (agree) {
+      const first = w.turnedOver
+        ? 'The main wave points down in this recording. The app turned the signal, and the direction is still not clear.'
+        : w.reason === 'main-wave-direction-changes'
+          ? 'The main wave points up in some parts of this recording and down in others.'
+          : 'The direction of the main wave is not clear.';
+      return `<div class="${w.reason === 'main-wave-direction-not-clear' ? 'ov-note' : 'ov-warn'}">${first} Klopytat gives an answer only where both directions agree, so it can miss PVCs.</div>`;
+    }
     if (w.turnedOver) {
       const more = full ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.' : '';
       return `<div class="ov-warn">The main wave points down in this recording. The app turned the signal to find the beats.${more}</div>`;

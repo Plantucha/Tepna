@@ -13,7 +13,11 @@
  * line, about the PVCs inside noise that it does not refuse, failed. Later work did not pass its own
  * limits. The reader-facing text is in `LIMITS`, so no surface words its own.
  *
- * The release is Klopytat v0.1.0, https://github.com/Plantucha/klopytat. The code is Apache-2.0, and the
+ * Where the direction of the main wave is not clear, the marks of the beats can sit on the wrong wave. The
+ * caller then runs on the marks of both directions, and it keeps an answer only where the two agree
+ * (`directionRule`). The nets always read the samples as stored.
+ *
+ * The release is Klopytat v0.2.0, https://github.com/Plantucha/klopytat. The code is Apache-2.0, and the
  * numbers of the nets are CC BY 4.0 (`THIRD-PARTY.md`).
  *
  * The caller costs seconds to minutes on a night, so `ECGDSP.analyze` does not run it: the page does, in
@@ -703,22 +707,69 @@
       if (!int16 || !beats || beats.length < 20) return 'too-few-beats';
       return null;
     }
+    /* ── both directions ───────────────────────────────────────────────────────────────────────────
+       The rule of `tools/direction.py` of Klopytat v0.2.0. A beat of the first list keeps its answer when
+       the second list holds the same beat with the same answer. */
+    const SAME_BEAT = 13; // samples: two marks at most 100 ms apart are one beat
+    /** The partner in `Q` of each beat of `P`, or -1. A beat has one partner at most, the nearest pair first. Both lists ascend. */
+    function partners(P, Q) {
+      const near = [],
+        of = new Int32Array(P.length).fill(-1),
+        used = new Uint8Array(Q.length);
+      P.forEach((p, i) => {
+        for (let j = bisect(Q, p - SAME_BEAT); j < Q.length && Q[j] <= p + SAME_BEAT; j++) near.push([Math.abs(p - Q[j]), p + Q[j], i, j]);
+      });
+      near.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
+      for (const [, , i, j] of near) {
+        if (of[i] >= 0 || used[j]) continue;
+        of[i] = j;
+        used[j] = 1;
+      }
+      return of;
+    }
+    /** The answers of `one` that `two` shares. Each other beat gets no answer. */
+    function directionRule(one, two) {
+      const of = partners(one.P, two.P);
+      return one.called.map((c, i) => (of[i] >= 0 && two.called[of[i]] === c ? c : null));
+    }
+    /** How many beats lost their answer because of the direction: one list answers the beat, and the rule
+     * does not. It does not matter which list answers. A beat of `masked` is noise, so it does not count. */
+    function lostByDirection(one, two, masked) {
+      const of = partners(one.P, two.P),
+        ruled = directionRule(one, two),
+        has = (c) => c === true || c === false;
+      return ruled.filter((c, i) => c === null && !masked[i] && (has(one.called[i]) || (of[i] >= 0 && has(two.called[of[i]])))).length;
+    }
+
     /** Prepare one recording: `int16` in microvolts at 130 Hz, `beats` the sample of each R peak in order.
      * `opts.cuts`: the samples where the array joins the two sides of a dropout; a beat within 5 s of one is refused.
-     * `opts.masked`: 1 for each beat in a second that the artifact gate of the page threw out; it is refused too. */
+     * `opts.masked`: 1 for each beat in a second that the artifact gate of the page threw out; it is refused too.
+     * `opts.opposite`: the beats of the signal with the opposite sign, when the direction is not clear, or null. */
     function start(int16, fs, beats, opts) {
       const why = refusal(int16, fs, beats);
       if (why) return { refused: why };
       const N = int16.length,
         P = Array.from(beats, (v) => Math.max(0, Math.min(N - 1, Math.round(v)))),
-        x = Float64Array.from(int16);
+        x = Float64Array.from(int16),
+        y = resample200(x),
+        cuts = Array.from((opts && opts.cuts) || []).sort((p, q) => p - q),
+        one = prepare(N, P, x, y, cuts, (opts && opts.masked) || []);
+      if (opts && opts.opposite) {
+        const Q = Array.from(opts.opposite, (v) => Math.max(0, Math.min(N - 1, Math.round(v))));
+        // under 20 beats the caller has no answer, so no beat of the first list has a partner
+        one.other = prepare(N, Q.length < 20 ? [] : Q, x, y, cuts, []);
+      }
+      return one;
+    }
+    function prepare(N, P, x, y, cuts, masked) {
       return {
         N,
         P,
-        masked: (opts && opts.masked) || [],
-        cuts: Array.from((opts && opts.cuts) || []).sort((p, q) => p - q),
-        geo: geometry(x, P),
-        y: resample200(x),
+        masked,
+        cuts,
+        other: null,
+        geo: P.length ? geometry(x, P) : null,
+        y,
         score: new Float64Array(P.length).fill(NaN),
         byNets: 0,
         next: 0,
@@ -729,6 +780,14 @@
     /** Score up to `count` more beats. Returns the share that is done, 0 to 1. */
     function step(st, count) {
       if (st.refused) return 1;
+      if (!st.other) return score(st, count);
+      if (st.next < st.P.length) score(st, count);
+      else score(st.other, count);
+      if (count === Infinity) score(st.other, count);
+      return (st.next + st.other.next) / (st.P.length + st.other.P.length);
+    }
+    function score(st, count) {
+      if (!st.P.length) return 1;
       const W = nets(),
         end = Math.min(st.P.length, st.next + count);
       for (let k = st.next; k < end; k++) {
@@ -745,7 +804,34 @@
     /** The answer for each beat, and the counts. A refused beat has no answer: `called` is null for it. */
     function finish(st) {
       if (st.refused) return { state: 'refused', reason: st.refused, limits: LIMITS };
-      if (st.next < st.P.length) return { state: 'running', reason: 'not-finished', limits: LIMITS };
+      if (st.next < st.P.length || (st.other && st.other.next < st.other.P.length)) return { state: 'running', reason: 'not-finished', limits: LIMITS };
+      const alone = answers(st),
+        one = { P: st.P, called: alone },
+        two = st.other ? { P: st.other.P, called: answers(st.other) } : null,
+        called = two ? directionRule(one, two) : alone,
+        // null: the direction is clear, so the caller ran one time and compared nothing
+        lost = two ? lostByDirection(one, two, st.masked) : null,
+        count = (list, f) => list.filter(f).length,
+        answered = count(called, (c) => c !== null),
+        pvc = count(called, (c) => c === true);
+      return {
+        state: 'done',
+        reason: answered ? null : lost ? 'the-directions-do-not-agree' : 'every-beat-refused',
+        called,
+        score: st.score,
+        beats: st.P.length,
+        beatsByNets: st.byNets + (st.other ? st.other.byNets : 0),
+        beatsAnswered: answered,
+        beatsRefused: st.P.length - answered,
+        beatsRefusedByDirection: lost,
+        nPVC: answered ? pvc : null,
+        pvcBurden: answered ? +((100 * pvc) / answered).toFixed(2) : null,
+        limits: LIMITS
+      };
+    }
+    /** The answer for each beat of one list: PVC true, not PVC false, refused null. */
+    function answers(st) {
+      if (!st.P.length) return [];
       const M = nets().merges,
         lim = M.reduce((s, m) => s + m.lim, 0) / N_FOLD,
         raw = Array.from(st.score, (v) => v > 0),
@@ -753,32 +839,28 @@
         joined = (p) => {
           const k = bisect(st.cuts, p - 5 * FS);
           return k < st.cuts.length && st.cuts[k] <= p + 5 * FS;
-        },
-        called = raw.map((c, i) => (un[i] > lim || st.masked[i] || joined(st.P[i]) ? null : c)),
-        answered = called.filter((c) => c !== null).length,
-        pvc = called.filter((c) => c === true).length;
-      return {
-        state: 'done',
-        reason: answered ? null : 'every-beat-refused',
-        called,
-        score: st.score,
-        beats: st.P.length,
-        beatsByNets: st.byNets,
-        beatsAnswered: answered,
-        beatsRefused: st.P.length - answered,
-        nPVC: answered ? pvc : null,
-        pvcBurden: answered ? +((100 * pvc) / answered).toFixed(2) : null,
-        limits: LIMITS
-      };
+        };
+      return raw.map((c, i) => (un[i] > lim || st.masked[i] || joined(st.P[i]) ? null : c));
     }
     /** All of it in one call, for a tool or a test. */
     function call(int16, fs, beats, every, opts) {
       const st = start(int16, fs, beats, opts);
       if (!st.refused) st.every = !!every; // run the nets on every beat, for a test of the ceiling
+      if (st.other) st.other.every = !!every;
       step(st, Infinity);
       return finish(st);
     }
-    global.ECGKlopytat = { VERSION: 'plan-15-T-run-3', LIMITS, refusal, netData, start, step, finish, call, _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf } };
+    global.ECGKlopytat = {
+      VERSION: 'plan-15-T-run-3',
+      LIMITS,
+      refusal,
+      netData,
+      start,
+      step,
+      finish,
+      call,
+      _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf, partners, directionRule, lostByDirection }
+    };
   }
   klopytat(host);
 

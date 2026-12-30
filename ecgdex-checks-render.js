@@ -537,7 +537,7 @@
       ['wvEctopy', false],
       ['wvKlopytat', false]
     ])
-      put(id, window.ECGUI.waveNotice(r.mainWave, full));
+      put(id, window.ECGUI.waveNotice(r.mainWave, full, id === 'wvKlopytat' && !!(r.morph && r.morph.oppositeIdx)));
     put('qlTiles', qualityTiles(r));
     put('qlCharts', qualityCharts(r, cur.total, window.ECGNight && ((i) => window.ECGNight.sampleToSec(i, scope.times, scope.peakSamp, scope.fs))));
     put('ckClock', clockCharts(r, cur.total));
