@@ -88886,6 +88886,16 @@
         gcard()
       );
       T.ok('🔴 the section of that night has no direction score', !/[Dd]irection/.test(el('glu').innerHTML + el('gluNote').textContent), plain(el('glu').innerHTML));
+      T.ok('🔴 the slope of a single night has no word on which night', /^ ?Slope of the heart rhythm 0\.4 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      T.ok('🔴 the title of the section names no single night', !/Heart rhythm and glucose, this night/.test((env.srcHtml || {})['Integrator.src.html'] || 'Heart rhythm and glucose, this night'));
+      var late2 = glyc([
+        [0.4, 20],
+        [0.7, 28]
+      ]);
+      late2.pairs.reverse();
+      draw({ autoGly: late2 });
+      T.ok('🔴 with more nights the row says "first night", and it is the first in time', /Slope of the heart rhythm, first night 0\.4 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      draw({ autoGly: glyc([[0.4, 28]]) });
       T.ok('…and it states the count of nights', /Nights with both values 1 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
       draw({
         autoGly: glyc([
@@ -211469,11 +211479,30 @@
         /* Three pairs of files are not three nights: here one glucose file meets three ECG files of one night. */
         var oneNight = RF([ecgRec(1, n1, 0.1), ecgRec(2, n1 + H, 0.4), ecgRec(3, n1 + 2 * H, 0.7), gluRec(1, n1, 20)], {}).autoGly;
         var mixed = RF([ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n1 + H, 0.4), gluRec(2, n1 + H, 28), ecgRec(3, n2, 0.7), gluRec(3, n2, 36)], {}).autoGly;
-        T.eq('🔴 three pairs of one night give no r', oneNight && [oneNight.n, oneNight.nNights, oneNight.r, oneNight.reason].join(), '3,1,,too-few-nights');
-        T.eq('🔴 five pairs of two nights give no r', mixed && [mixed.n, mixed.nNights, mixed.r, mixed.reason].join(), '5,2,,too-few-nights');
+        T.eq('🔴 three pairs of one night give no r', oneNight && [oneNight.n, oneNight.nNights, oneNight.r, oneNight.reason].join(), '1,1,,too-few-nights');
+        T.eq('🔴 five pairs of two nights give no r', mixed && [mixed.n, mixed.nNights, mixed.r, mixed.reason].join(), '2,2,,too-few-nights');
         T.eq('…and the note counts the nights', mixed && mixed.note, '2 nights have both values. A correlation needs 3.');
         var flat = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 28), ecgRec(3, n3, 0.4), gluRec(3, n3, 36)], {}).autoGly;
         T.eq('🔴 three nights with one equal slope give no r, and the reason is not the count', flat && [flat.nNights, flat.r, flat.glucoseAutonomicCorrelation, flat.reason].join(), '3,,,no-spread');
+
+        /* One night is one pair in r: the pair with the longest shared time (Tern #31984, point 2). */
+        var glyNights = [ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 36), ecgRec(3, n3, 0.7), gluRec(3, n3, 28)],
+          second = ecgRec(4, n1 + 3 * H, 0.9);
+        second.endMs = second.t0Ms + 2 * H; // it starts after midnight, and it is the same night
+        var alone = RF(glyNights, {}).autoGly,
+          say2 = function (a) {
+            return a && [a.r, a.n, a.nNights, a.nPairs].join();
+          };
+        T.eq('CONTROL · three nights with one pair each', say2(alone), '0.5,3,3,3');
+        T.eq('🔴 a second, shorter ECG file after midnight does not change r', say2(RF(glyNights.concat([second]), {}).autoGly), '0.5,3,3,4');
+        T.eq('🔴 …and the order of the files does not change it', say2(RF([second].concat(glyNights), {}).autoGly), '0.5,3,3,4');
+        var early = ecgRec(5, n1 - 9 * H, 0.9),
+          gluEarly = gluRec(5, n1 - 9 * H, 90);
+        T.eq(
+          '🔴 two pairs of one length: the first in time counts',
+          say2(RF([ecgRec(1, n1, 0.9), gluRec(1, n1, 90), early, gluEarly].concat(glyNights.slice(2)), {}).autoGly),
+          say2(RF([early, gluEarly].concat(glyNights.slice(2)), {}).autoGly).replace(/,3$/, ',4')
+        );
 
         // ── F4 · a same-node overlap is counted, and the fusion still refuses
         function oxyRec(id, startMs) {
@@ -216436,7 +216465,17 @@
         var J = {
           schema: { name: 'ganglior.node-export', version: '2.0', node: 'ECGDex' },
           recording: { startEpochMs: t0, durSec: 18000 },
-          timeseries: { postureRule: 2, postureMount: 'h10-strap', epochs: o.bare ? [] : eps(labels) },
+          timeseries: o.old
+            ? { epochs: eps(labels) }
+            : {
+                postureRule: 2,
+                postureMount: 'h10-strap',
+                epochs: o.bare
+                  ? []
+                  : eps(labels).map(function (e) {
+                      return o.noMount && e.position === 'left' ? Object.assign(e, { position: 'unknown', positionReason: 'mount-unknown' }) : e;
+                    })
+              },
           ganglior_events: ev.map(function (e) {
             return { tMs: e.tMs + 5000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8, meta: o.bare ? { position: 'supine' } : {} };
           })
@@ -216490,6 +216529,16 @@
         [bareF.ev[0].meta.position, bareF.ev[0].meta.positionReason, bareF.r.unknownNoSample, bareF.r.supineRate].join(),
         ',no-position-sample,2,'
       );
+      // "other" is a wide word, so the export says why it is wide (Kestrel #31980)
+      var words = function (o) {
+        return turning(o)
+          .ev.map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join();
+      };
+      T.eq('🔴 the old axis rule gives the wide word and its reason', words({ at: [2, 7], old: true }), 'supine:null,other:old-axis-rule');
+      T.eq('🔴 a file that names no mount gives the wide word and its own reason', words({ at: [2, 7], noMount: true }), 'supine:null,other:mount-unknown');
       // the first axis rule can exchange upright and side, so its two labels name no position of an event
       var oldA = night({ noKeys: true });
       T.eq('an old file keeps "not on the back" and names no side', oldA.nonsupine + ' ' + oldA.bySensorDirection.notNamed.events, '20 20');

@@ -1686,9 +1686,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       ag.nSlope +
       ' carried an autonomic slope, ' +
       ag.nGlucose +
-      ' a glucose CV, and ' +
-      ag.n +
-      ' both.'
+      ' a glucose CV. ' +
+      ag.nNights +
+      (ag.nNights === 1 ? ' night' : ' nights') +
+      ' had both.'
     );
   }
   /* IC-1b F2 (Tern batch 206, report 258) — A CARD OVER NO FINDING CANNOT CARRY A GRADE. The disc

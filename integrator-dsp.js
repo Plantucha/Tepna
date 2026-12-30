@@ -4142,15 +4142,26 @@ function labelPositionalApnea(recs, apneaResult) {
   /* THE POSITION OF ONE EVENT (Tern #31863, point 4) comes from the measured part that holds it, and from the
      same parts as the rates, so the two counts agree. The nearest START of a 5-minute part gave an event in the
      second half of a part the position of the next part. No part there means null and a reason. A label that the
-     rates cannot trust (`notNamed`: no known mount, or the old axis rule) says "not on the back" and no more. */
+     rates cannot trust (`notNamed`: no known mount, or the old axis rule) says "not on the back" and no more, with the reason beside it. */
   var parts = _positionSpans(grids, covered && covered.length ? covered : [[-Infinity, Infinity]]);
   apneaResult.findings.forEach(function (f) {
     var hit = _spanAt(parts.spans, f.tMs) || _spanAt(parts.cut, f.tMs),
       cls = _postureClass(hit && hit.pos),
-      known = cls === 'supine' || cls === 'nonsupine';
+      known = cls === 'supine' || cls === 'nonsupine',
+      wide = known && hit.grp === 'notNamed';
     f.meta = f.meta || {};
-    f.meta.position = !hit || !known ? null : hit.grp === 'notNamed' ? _POS_NOT_NAMED : hit.pos;
-    f.meta.positionReason = known ? null : cls === 'refused' ? 'position-refused' : cls === 'unrecognised' ? 'position-unrecognised' : 'no-position-sample';
+    f.meta.position = !known ? null : wide ? _POS_NOT_NAMED : hit.pos;
+    f.meta.positionReason = wide
+      ? hit.pos === _POS_NOT_NAMED
+        ? 'mount-unknown'
+        : 'old-axis-rule'
+      : known
+        ? null
+        : cls === 'refused'
+          ? 'position-refused'
+          : cls === 'unrecognised'
+            ? 'position-unrecognised'
+            : 'no-position-sample';
     if (cls === 'supine') supine++;
     else if (cls === 'nonsupine') nonsupine++;
     else if (cls === 'refused') unknownRefused++;
@@ -4393,7 +4404,7 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
     glu = _byNode(recs, 'GlucoDex');
   if (!ecg.length || !glu.length) return null;
   var pairs = [],
-    nights = {}; // the noon-to-noon days of the pairs that carry both values
+    nights = {}; // noon-to-noon day → its longest pair that carries both values
   ecg.forEach(function (g) {
     glu.forEach(function (c) {
       var win = overlapInterval(g, c);
@@ -4417,20 +4428,25 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
         cv = c.summary && c.summary.glucoseCV;
         dawn = c.summary && c.summary.dawnSurge;
       }
-      if (slope != null && cv != null) nights[Math.floor((win.startMs - 43200000) / 86400000)] = true;
-      pairs.push({ ecg: g.label, glu: c.label, overlapMin: win.overlapMin, slope: slope, glucoseCV: cv, dawnSurge: dawn, coverage: coverage, windowed: windowed });
+      var day = Math.floor((win.startMs - 43200000) / 86400000),
+        ms = win.endMs - win.startMs,
+        best = nights[day];
+      if (slope != null && cv != null && (!best || ms > best.ms || (ms === best.ms && win.startMs < best.startMs))) nights[day] = { ms: ms, startMs: win.startMs, slope: slope, cv: cv };
+      pairs.push({ ecg: g.label, glu: c.label, startMs: win.startMs, overlapMin: win.overlapMin, slope: slope, glucoseCV: cv, dawnSurge: dawn, coverage: coverage, windowed: windowed });
     });
   });
   if (!pairs.length) return null;
   // r from paired (slope, CV), and only with three nights or more
   var xs = [],
     ys = [];
-  pairs.forEach(function (p) {
-    if (p.slope != null && p.glucoseCV != null) {
-      xs.push(p.slope);
-      ys.push(p.glucoseCV);
-    }
-  });
+  Object.keys(nights)
+    .sort(function (a, b) {
+      return Number(a) - Number(b);
+    })
+    .forEach(function (k) {
+      xs.push(nights[k].slope);
+      ys.push(nights[k].cv);
+    });
   /* FEWER THAN THREE NIGHTS GIVE NO VALUE (Tern #31849 §5). This arm once gave `0.5 + slope` for one
      night. No glucose value changed that number, so it was not a coupling. Now the value is null, and
      `reason` and `nNights` say why. Files are not nights: one long glucose file meets each ECG file of a
@@ -4452,8 +4468,8 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
      nothing told a reader WHICH of the three absences it had met or over what population. The prose
      `note` carried the distinction, and prose is not machine-readable: a consumer of the export, and
      the KPI strip beside the card, both read the dash as one state. The token below names the state,
-     and the counts name the populations. `n` stays the count of pairs that carried BOTH values,
-     because that is the Pearson denominator; `nNights` counts their nights. */
+     and the counts name the populations. `n` is the Pearson denominator: one pair for each
+     night that carried BOTH values, so it equals `nNights`. `nPairs` keeps the count of all pairs. */
   var reason = r != null ? 'pearson' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : !xs.length ? 'no-paired-slope-and-cv' : nNights < 3 ? 'too-few-nights' : 'no-spread'; // three nights, and one of the two values never changes
   return {
     pairs: pairs,

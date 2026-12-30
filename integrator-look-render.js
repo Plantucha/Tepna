@@ -1389,12 +1389,15 @@
   }
   function drawGlucose() {
     const ag = F && F.autoGly,
-      p = ag && ag.pairs && ag.pairs[0];
+      night = (q) => Math.floor((q.startMs - DAY / 2) / DAY), // noon to noon, as in the join
+      list = ((ag && ag.pairs) || []).slice().sort((a, b) => night(a) - night(b) || b.overlapMin - a.overlapMin || a.startMs - b.startMs),
+      p = list[0],
+      more = list.some((q) => night(q) !== night(p));
     $('ixGlu').hidden = !ag;
     if (!ag) return;
     html(
       'glu',
-      `<div class="row"><span>Slope of the heart rhythm</span><b>${p && fin(p.slope) ? minus(p.slope) : '— no slope'}</b></div>` +
+      `<div class="row"><span>Slope of the heart rhythm${more ? ', first night' : ''}</span><b>${p && fin(p.slope) ? minus(p.slope) : '— no slope'}</b></div>` +
         `<div class="row"><span>Nights with both values</span><b>${ag.nNights}</b></div>` +
         `<div class="row"><span>Correlation (r)</span><b>${fin(ag.r) ? signed(ag.r, 2) : '— ' + agWhy(ag)}</b></div>`
     );
