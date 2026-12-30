@@ -134376,8 +134376,138 @@
       };
       T.eq('the page takes the seam file of the same recording', of('Muse_S_AAAA_20260617_010000_PPG.txt', items, 7, tag), { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own@7' });
       T.eq('…and none when that recording has none', of('Muse_S_AAAA_20260617_030000_PPG.txt', items, 7, tag), null);
-      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText)').length - 1, 1);
+      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(name, parsed, museLeadMs[name] - at, DSP.museSeamsText)').length - 1, 1);
       T.eq('the lead of the frame file is kept in ms', app.split('museLeadMs[name] = got.info.leadNs / 1e6').length - 1, 1);
+    });
+
+    group('PpgDex · the Muse files of one night are one recording, and the time between them stays empty', 'ppgdex-app · join · absence', function (T) {
+      var P = env.PPGDSP,
+        app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      var from = app.indexOf('  const MUSE_JOIN_MS = '),
+        to = app.indexOf('  async function readMuseOptics(', from);
+      if (!P || from < 0 || to < 0) {
+        T.skip('the join of ppgdex-app.js', 'not readable in this runner');
+        return;
+      }
+      var J = new Function(app.slice(from, to) + '\nreturn { join: joinMuseNight, seams: museNightSeams, note: museJoinNote };')();
+      var T0 = Date.UTC(2026, 0, 5, 22, 30, 0),
+        HZ = 64,
+        HEAD = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;optic 4\n';
+      var stampOf = function (raw) {
+        var ts = P.parseTimestamp(raw);
+        return ts ? ts.tMs : null;
+      };
+      // made-up light samples of a pulse of 1 s; each file starts its own device time
+      var file = function (key, atSec, durSec, bad) {
+        var rows = [],
+          d = new Date(T0 + atSec * 1000).toISOString();
+        for (var i = 0; i < durSec * HZ; i++) {
+          var x = atSec + i / HZ,
+            v = 50000 - 600 * Math.exp(-Math.pow((x % 1) - 0.3, 2) / 0.006) + 60 * Math.sin(x / 9);
+          rows.push(
+            (bad ? 'no stamp' : new Date(T0 + x * 1000).toISOString().slice(0, 23)) +
+              ';' +
+              Math.round((i / HZ) * 1e9) +
+              ';' +
+              v.toFixed(2) +
+              ';' +
+              (v * 0.8).toFixed(2) +
+              ';' +
+              (v * 0.6).toFixed(2) +
+              ';1'
+          );
+        }
+        return {
+          name: key + '_' + d.slice(0, 10).replace(/-/g, '') + '_' + d.slice(11, 19).replace(/:/g, '') + '_PPG.txt',
+          text: HEAD + rows.join('\n') + '\n',
+          kind: 'ppg',
+          stampMs: T0 + atSec * 1000
+        };
+      };
+      var names = function (l) {
+        return l.map(function (p) {
+          return p.museParts ? p.museParts.length : 1;
+        });
+      };
+      var A = file('Muse_S_AAAA', 0, 120),
+        B = file('Muse_S_AAAA', 124, 120),
+        C = file('Muse_S_AAAA', 264, 120);
+      var one = J.join([C, A, B], stampOf);
+      T.eq('three files in any order are one recording', names(one), [3]);
+      T.eq('it has the name and the stamp of the first', [one[0].name, one[0].stampMs], [A.name, A.stampMs]);
+      T.eq(
+        'each part knows its start and the empty time before it',
+        one[0].museParts.map(function (x) {
+          return [x.name, x.offsetMs, Math.round(x.gapMs / 100) / 10];
+        }),
+        [
+          [A.name, 0, 0],
+          [B.name, 124000, 4],
+          [C.name, 264000, 20]
+        ]
+      );
+      T.eq('the header stands one time', one[0].text.split('Phone timestamp').length - 1, 1);
+      T.eq('the page says what it did', J.note(one[0]), '3 Muse files are one recording; 24 s between them have no signal');
+      T.eq('CONTROL · one file passes as it came', [J.join([A], stampOf)[0] === A, J.note(A)], [true, null]);
+
+      T.eq('another headband stays apart', names(J.join([A, file('Muse_S_BBBB', 124, 60)], stampOf)), [1, 1]);
+      T.eq('files that overlap stay apart', names(J.join([A, file('Muse_S_AAAA', 60, 120)], stampOf)), [1, 1]);
+      T.eq('an hour between two files still joins them', names(J.join([A, file('Muse_S_AAAA', 120 + 3599, 30)], stampOf)), [2]);
+      T.eq('a longer time does not', names(J.join([A, file('Muse_S_AAAA', 120 + 3601, 30)], stampOf)), [1, 1]);
+      T.eq('∅ a file with no stamp stays apart', names(J.join([file('Muse_S_AAAA', 124, 30, true), A, B], stampOf)), [2, 1]);
+
+      var rec = P.parsePPG(one[0].text);
+      T.eq(
+        'the parser sees the two restarts of the device time',
+        (rec.clockResyncs || []).map(function (x) {
+          return x.idx;
+        }),
+        [120 * HZ, 240 * HZ]
+      );
+      T.eq('no sample is made for the empty time', rec.ch[0].length, 360 * HZ);
+      T.eq(
+        'each file stands at its own time',
+        [rec.relSec[120 * HZ], rec.relSec[240 * HZ]].map(function (x) {
+          return Math.round(x * 100) / 100;
+        }),
+        [124, 264]
+      );
+      rec.site = 'forehead';
+      rec.footHiHz = 3;
+      rec = P.settleRecord(rec);
+      rec._preChannels = rec.ch.map(function (c) {
+        return P.detectChannel(c, rec.fs, -1);
+      });
+      var r = P.analyze(rec, function () {});
+      T.eq('no beat interval goes across the empty time', r.nGapSpanIntervals, 2);
+      T.ok('…and no kept interval is longer than a beat', Math.max.apply(null, Array.from(r.nn)) < 1500, String(Math.max.apply(null, Array.from(r.nn))));
+      T.eq('a value that needs one clock refuses', r.clockSeam, true);
+
+      var lead = [];
+      var seamsOf = function (name, at) {
+        lead.push(at);
+        return name === B.name && seamsOf.none ? null : { name: name.replace('_PPG', '_RAWSEAMS'), text: 't' + at };
+      };
+      T.eq('the seam files become one text', J.seams(one[0], seamsOf), {
+        name: A.name.replace('_PPG', '_RAWSEAMS'),
+        names: [A, B, C].map(function (x) {
+          return x.name.replace('_PPG', '_RAWSEAMS');
+        }),
+        text: 't0\nt124000\nt264000'
+      });
+      T.eq('each one gets the start of its own file', lead, [0, 124000, 264000]);
+      seamsOf.none = true;
+      T.eq('∅ one absent seam file leaves the seams unknown', J.seams(one[0], seamsOf), null);
+      T.eq('CONTROL · a single file keeps its own seam file', J.seams(A, seamsOf).text, 't0');
+      var SEAM = '# rule=device-counter-step stream=muse bound_ms=1000 basis=x\nphone_ts;idx;a;b;c;d;at_rel_ms\n';
+      T.eq(
+        'a seam of the second file lands on the axis of the night',
+        P.museSeamsText(SEAM + 'x;9;0;0;0;0;5000.000\n', 100 - 124000)
+          .split('\n')[2]
+          .split(';')[6],
+        '128900.000'
+      );
+      T.eq('the loader joins what it read, and the result line says so', [app.split('joinMuseNight(optical,').length - 1, app.split("museJoined.join('; ')").length - 1], [1, 1]);
     });
 
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row

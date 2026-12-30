@@ -125,6 +125,53 @@ import { PPGUI } from './ppgdex-render.js';
     const hit = (items || []).find((p) => String(p.name).toUpperCase() === want);
     return hit && typeof hit.text === 'string' ? { name: hit.name, text: toText(hit.text, leadMs) } : null;
   }
+  /* ONE NIGHT, SEVERAL FILES. The recorder of the headband starts a new file at each reconnect, so one
+     night can arrive as three recordings. Files of one headband that follow each other within
+     `MUSE_JOIN_MS` become ONE optical text, in time order, under the name of the first file. Nothing
+     fills the time between them: the device time starts again in each file, so `parsePPG` sees a clock
+     restart there, puts the new stretch on the host stamps and names the restart in the result. Files
+     that overlap, or whose stamps do not parse, stay apart. `offsetMs` is the start of a file on the
+     axis of the joined record. PURE, so the suite reads it with no DOM. */
+  const MUSE_JOIN_MS = 3600000;
+  function joinMuseNight(items, stampOf) {
+    const cut = (t) => t.slice(t.indexOf('\n') + 1);
+    const list = items.map((p) => {
+      const body = cut(p.text).trimEnd(),
+        end = body.indexOf('\n'),
+        ts = (line) => (line ? stampOf(line.split(';')[0]) : null);
+      return { p, key: p.name.replace(/_\d{8}_\d{6}_PPG\.txt$/i, ''), from: ts(end < 0 ? body : body.slice(0, end)), to: ts(body.slice(body.lastIndexOf('\n') + 1)) };
+    });
+    list.sort((a, b) => (a.from == null ? Infinity : a.from) - (b.from == null ? Infinity : b.from) || 0);
+    const nights = [];
+    for (const one of list) {
+      const night = nights.find((n) => {
+        const last = n[n.length - 1];
+        return last.key === one.key && last.to != null && one.from != null && one.from >= last.to && one.from - last.to <= MUSE_JOIN_MS;
+      });
+      if (night) night.push(one);
+      else nights.push([one]);
+    }
+    return nights.map((n) => {
+      if (n.length === 1) return n[0].p;
+      return {
+        ...n[0].p,
+        text: n.map((x, i) => (i ? cut(x.p.text) : x.p.text).trimEnd()).join('\n') + '\n',
+        museParts: n.map((x, i) => ({ name: x.p.name, offsetMs: x.from - n[0].from, gapMs: i ? x.from - n[i - 1].to : 0 }))
+      };
+    });
+  }
+  /* The seam files of a joined night as one text. Each counts from the start of its own file, so its lead
+     moves back by the start of that file. One absent file leaves the seams of the night unknown. */
+  function museNightSeams(pf, seamsOf) {
+    const parts = (pf.museParts || [{ name: pf.name, offsetMs: 0 }]).map((x) => seamsOf(x.name, x.offsetMs));
+    if (parts.some((x) => !x)) return null;
+    return { name: parts[0].name, names: parts.map((x) => x.name), text: parts.map((x) => x.text).join('\n') };
+  }
+  function museJoinNote(pf) {
+    if (!pf.museParts) return null;
+    const lost = Math.round(pf.museParts.reduce((sum, x) => sum + x.gapMs, 0) / 1000);
+    return pf.museParts.length + ' Muse files are one recording; ' + (lost < 120 ? lost + ' s' : Math.round(lost / 60) + ' min') + ' between them have no signal';
+  }
   async function readMuseOptics(f) {
     const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
     const ppg = new window.MuseFrame.OpticsPpg({
@@ -179,12 +226,14 @@ import { PPGUI } from './ppgdex-render.js';
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
     const museLeadMs = {}; // per optical primary, the device time from the first packet to the first optical sample
+    const museJoined = []; // the files of one night that became one recording, named in the result line
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
     Promise.all(files.filter((f) => !MUSE_RAW_RE.test(f.name)).map(readPlain))
       .then(async (parsed) => {
         // One Muse recording at a time: each is up to 400 MB of text, and only its optical rows are kept.
+        const optical = [];
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await readMuseOptics(f);
@@ -193,10 +242,15 @@ import { PPGUI } from './ppgdex-render.js';
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
           if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
-          if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
+          if (got.text) optical.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
         if (seq < CLEAR_SEQ) return;
+        for (const p of joinMuseNight(optical, (raw) => (DSP.parseTimestamp(raw) || { tMs: null }).tMs)) {
+          parsed.push(p);
+          const joined = museJoinNote(p);
+          if (joined) museJoined.push(joined);
+        }
         if (!parsed.length && museRefused.length) {
           showErr('No PPG in ' + museRefused.join(', ') + '.');
           showRefusal(museRefused);
@@ -277,7 +331,9 @@ import { PPGUI } from './ppgdex-render.js';
             // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
             // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
             // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-            const seams = isMuse(pf.name) ? museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText) : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
+            const seams = isMuse(pf.name)
+              ? museNightSeams(pf, (name, at) => museSeamsOf(name, parsed, museLeadMs[name] - at, DSP.museSeamsText))
+              : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
@@ -341,7 +397,7 @@ import { PPGUI } from './ppgdex-render.js';
           rec.companions.accruns = accRunsF ? accRunsF.name : null; // and which one fed the ACC parse
           rec.companions.seams = seamsF ? seamsF.name : null; // §4 — which clock-seam sidecar fed parsePPG, or none
           // the planner sets a `_RAWSEAMS` file aside by its name; one that fed a parse was not set aside
-          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => x.name !== seamsF.name);
+          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => !seamsF.names.includes(x.name));
           if (markF) {
             const rows = markF.text.split(/\r?\n/);
             const mk = [];
@@ -426,6 +482,7 @@ import { PPGUI } from './ppgdex-render.js';
           }
           if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
+          if (museJoined.length) msg += ' ' + museJoined.join('; ') + '.';
           if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
           if (late) msg += ' The view stays on the newer drop.';
           showOK(msg);
