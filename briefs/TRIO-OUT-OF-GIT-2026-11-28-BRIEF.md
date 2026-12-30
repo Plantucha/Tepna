@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI item is done and the resolver is on main, #8567, 2026-12-23; the demo night, the fold unit on the rig and the untrack item are done, 2026-12-30; the identity of a folder outside the checkout stays open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI item is done and the resolver is on main, #8567, 2026-12-23; the demo night, the fold unit on the rig and the untrack item are done, 2026-12-30; the identity of a folder outside the checkout is recorded, 2026-12-30; the settle tripwire in the nightly copy stays open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -220,5 +220,10 @@ CI.
 
       `verify:edge-settle` read the tracked folds, so CI now runs its self-test. The tripwire of the
       settle floors needs a run over the fold folder, and no timer does that yet.
-- [ ] A study over a folder outside the checkout records the identity of that folder. A command writes
+- [x] A study over a folder outside the checkout records the identity of that folder. A command writes
       the index from a snapshot folder, because no later fold has a commit.
+      **DONE 2026-12-30 (Heron).** `corpusRecord` and `eraOfNights` in `tools/fold-generation.mjs` read the
+      bytes of the folder that the study read. The digest equals the one from git for equal folds.
+      `tools/trio-to-nas.mjs --folder <dir> --manifest-only` writes the index.
+- [ ] The nightly copy runs the tripwire of the settle floors (`tools/edge-settle.mjs`). This waits for a
+      decision on the ECG floors (board #32220).

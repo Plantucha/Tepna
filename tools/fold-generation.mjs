@@ -36,7 +36,7 @@
 //   node tools/fold-generation.mjs --selftest
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -136,9 +136,40 @@ export function repoRelative(dir, { cwd = ROOT } = {}) {
   return rel;
 }
 
-/** Both digests over one root, plus the fold generation. Absent tree → every field null + a reason. */
-export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights: only = null } = {}) {
-  let files = trackedFiles(root, { cwd, commit });
+const NIGHT_DIR = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The fold files of one folder on disk, named as the index names them, so equal bytes give an equal digest.
+ *  A file beside the nights counts only when `index` lists it: a run record is not a fold. Throws when the folder cannot be read. */
+function foldFolder(dir, { index = null } = {}) {
+  const paths = [];
+  const walk = (sub) => {
+    for (const name of readdirSync(join(dir, sub))) {
+      const path = sub ? `${sub}/${name}` : name;
+      if (statSync(join(dir, path)).isDirectory()) {
+        if (sub || NIGHT_DIR.test(name)) walk(path);
+      } else if (sub || index?.sha256Of(`${TRIO}/${path}`)) paths.push(`${TRIO}/${path}`);
+    }
+  };
+  walk('');
+  return { paths: paths.sort(), read: (path) => readFileSync(join(dir, path.slice(TRIO.length + 1))) };
+}
+
+/* The fold files of a folder on disk, in the shape of `trackedFiles`. → null when it cannot be read. */
+function folderFiles(dir, { cwd }) {
+  try {
+    const { paths, read } = foldFolder(dir, { index: readFoldIndex(cwd) });
+    return { index: null, read, all: paths, data: paths.filter((f) => !f.endsWith(`/${STAMP}`)), stamps: paths.filter((f) => f.endsWith(`/${STAMP}`)) };
+  } catch {
+    return null;
+  }
+}
+
+/** Both digests over one root, plus the fold generation. Absent tree → every field null + a reason.
+ *  `dir` reads a folder on disk that git does not track, such as a NAS snapshot. Its files take the names
+ *  that they have under `root`, so the same folds give the same digest from git, the index or a folder. */
+export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights: only = null, dir = null } = {}) {
+  let files = dir ? folderFiles(dir, { cwd }) : trackedFiles(root, { cwd, commit });
+  const listedBy = dir ? 'folder' : files?.index ? 'index' : 'git';
   /* The UNSCOPED tracked set, kept before any scoping below: the TABLE-PROVENANCE gate recomputes a
      stamp's `inputsDigest=` over every git-tracked file under `inputs=`, stamps and root files
      included, and it knows nothing of the nights a producer read. Residue
@@ -153,12 +184,20 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
     files = { index: files.index, all: files.all.filter(keep), data: files.data.filter(keep), stamps: files.stamps.filter(keep) };
   }
   if (files == null || files.all.length === 0) {
+    const lister = dir ? 'the run' : 'git';
+    const kind = dir ? 'fold' : 'tracked';
     return {
       root,
+      listedBy,
       commit,
       scopedTo: only == null ? null : only.length,
       ok: false,
-      reason: files == null ? `git could not list ${root}` : only == null ? `${root} holds no tracked file` : `none of the ${only.length} named night(s) is tracked under ${root}`,
+      reason:
+        files == null
+          ? `${lister} could not list ${dir ? 'the folder of the folds' : root}`
+          : only == null
+            ? `${dir ? 'the folder' : root} holds no ${kind} file`
+            : `none of the ${only.length} named night(s) is ${dir ? 'in the folder' : `tracked under ${root}`}`,
       dataDigest: null,
       allFilesDigest: null,
       treeDigest: null,
@@ -172,7 +211,7 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
       codeDigests: null
     };
   }
-  const read = readerFor({ cwd, commit, index: tree.index });
+  const read = dir ? tree.read : readerFor({ cwd, commit, index: tree.index });
   /* One sha12 per file, so a scoped identity that also digests the whole tree reads each file once.
      The recipe is `digestOf`'s, byte for byte. */
   const shaCache = new Map();
@@ -212,6 +251,7 @@ export function corpusIdentity(root = TRIO, { cwd = ROOT, commit = null, nights:
   const generation = sha12(nights.map((n) => `${n}\0${stampOf.get(n) ?? ''}`).join('\n'));
   return {
     root,
+    listedBy,
     commit,
     scopedTo: only == null ? null : only.length,
     ok: true,
@@ -247,9 +287,23 @@ export function corpusBlock(identity) {
     stamped: identity.stamped,
     unstamped: identity.unstamped,
     codeDigests: identity.codeDigests,
-    note: `dataDigest = sha256[0:12] over path\\0sha12(bytes) of every git-tracked file under ${identity.root} that is not a ${STAMP}, scoped to the nights read; treeDigest = the same recipe over EVERY git-tracked file under ${identity.root}, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's ${STAMP} codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with ${SELF}`
+    note: `dataDigest = sha256[0:12] over path\\0sha12(bytes) of every ${identity.listedBy === 'folder' ? 'fold file of the folder that the run read, named as if' : 'git-tracked file'} under ${identity.root} that is not a ${STAMP}, scoped to the nights read; treeDigest = the same recipe over EVERY ${identity.listedBy === 'folder' ? 'such' : 'git-tracked'} file under ${identity.root}, unscoped and stamps included, which is the inputsDigest the TABLE-PROVENANCE gate recomputes; foldGeneration covers the night set and each night's ${STAMP} codeDigest, so an unstamped night contributes its name and no generation. Re-resolve both with ${SELF}`
   };
 }
+
+/** The identity of the bytes that a run read in `dir`. Git answers for a folder that it tracks. Any other
+ *  folder answers for itself: the committed index can describe another fold of the same nights. The result
+ *  names no host path. */
+function runIdentity(dir, { cwd = ROOT, commit = null, nights = null } = {}) {
+  const root = repoRelative(dir, { cwd });
+  if (root && commit) return corpusIdentity(root, { cwd, commit, nights });
+  const tracked = root ? trackedFiles(root, { cwd }) : null;
+  if (tracked && !tracked.index && tracked.all.length) return corpusIdentity(root, { cwd, nights });
+  return corpusIdentity(TRIO, { cwd, nights, dir: resolve(dir) });
+}
+
+/** The corpus block that a record of one run holds. */
+export const corpusRecord = (dir, opts) => corpusBlock(runIdentity(dir, opts));
 
 /* The TABLE-PROVENANCE attributes a corpus-reading producer already knows, built in ONE place so the
    printer cannot drift from the gate. Residue `2026-09-22-corpus-consumers-have-no-staleness-stamp`:
@@ -593,22 +647,7 @@ export function eraCensus(root = TRIO, { cwd = ROOT, commit = null, ledger = FOL
 
 /** The scoped identity for the nights a consumer read, from whatever `--dir` it was handed. */
 export function eraOfNights(dir, nights, { cwd = ROOT, commit = null } = {}) {
-  const rel = repoRelative(dir, { cwd });
-  if (rel == null) {
-    return {
-      root: String(dir),
-      commit,
-      scopedTo: nights == null ? null : nights.length,
-      ok: false,
-      reason: `${dir} is outside the checkout, so git records no era for it`,
-      nights: null,
-      stamped: null,
-      unstamped: null,
-      unstampedNights: null,
-      codeDigests: null
-    };
-  }
-  return corpusIdentity(rel, { cwd, commit, nights });
+  return runIdentity(dir, { cwd, commit, nights });
 }
 
 /** PURE. The lines a report owes about stale digests. Null census fields read as the absence they are. */
@@ -1201,6 +1240,50 @@ function selftest() {
     ok('a root-level file is NOT a night', withRootFile.nights === 2 && withRootFile.rootFiles === 1, `${withRootFile.nights} night(s)`);
     ok('a root-level file still counts as data', withRootFile.dataFiles === 3 && withRootFile.dataDigest !== broken.dataDigest);
 
+    /* A FOLDER OUTSIDE THE CHECKOUT · equal bytes give the digest that git gives, and the run's own bytes
+       decide. The root file counts only when the committed index lists it. */
+    const away = mkdtempSync(join(tmpdir(), 'fold-folder-'));
+    try {
+      cpSync(join(cwd, TRIO), away, { recursive: true });
+      const night1 = withRootFile.nightNames[0];
+      const inGit = corpusRecord(join(cwd, TRIO), { cwd, nights: [night1] });
+      const outside = corpusRecord(away, { cwd, nights: [night1] });
+      ok(
+        'folder · a copy outside the checkout gives the digest that git gives',
+        outside.resolvable && outside.dataDigest === inGit.dataDigest && outside.foldGeneration === inGit.foldGeneration,
+        `${outside.dataDigest} against ${inGit.dataDigest}`
+      );
+      ok('folder · the record names no host path', !JSON.stringify(outside).includes(away) && outside.root === TRIO);
+      ok('folder · a run record beside the nights is no fold', corpusIdentity(TRIO, { cwd, dir: away }).rootFiles === 0);
+      const listed = foldFolder(away).paths[0];
+      writeFileSync(join(away, listed.slice(TRIO.length + 1)), 'changed');
+      const changed = corpusIdentity(TRIO, { cwd, dir: away });
+      ok('folder · a changed file moves the digest', changed.allFilesDigest !== corpusIdentity(TRIO, { cwd, nights: withRootFile.nightNames }).allFilesDigest);
+      /* A folder INSIDE the checkout that git does not track: the index names other bytes. */
+      const bare = mkdtempSync(join(tmpdir(), 'fold-bare-'));
+      try {
+        execFileSync('git', ['init', '-q'], { cwd: bare });
+        cpSync(away, join(bare, TRIO), { recursive: true });
+        const files = foldFolder(join(cwd, TRIO)).paths.map((p) => ({ path: p.slice(TRIO.length + 1), bytes: readFileSync(join(cwd, p)) }));
+        const stamps = Object.fromEntries(files.filter((f) => f.path.endsWith(`/${STAMP}`)).map((f) => [f.path.split('/')[0], f.bytes.toString()]));
+        mkdirSync(join(bare, dirname(INDEX_REL)), { recursive: true });
+        writeFileSync(join(bare, INDEX_REL), JSON.stringify({ files: files.map((f) => ({ path: f.path, sha256: createHash('sha256').update(f.bytes).digest('hex') })), stamps }));
+        const byIndex = corpusIdentity(TRIO, { cwd: bare });
+        ok(
+          'index · with no tracked fold the committed index answers',
+          byIndex.ok && byIndex.listedBy === 'index' && byIndex.allFilesDigest === corpusIdentity(TRIO, { cwd, nights: withRootFile.nightNames }).allFilesDigest
+        );
+        ok(
+          'folder · an untracked folder in the checkout answers for its own bytes, not for the index',
+          corpusRecord(join(bare, TRIO), { cwd: bare }).treeDigest === changed.treeDigest && changed.treeDigest !== byIndex.treeDigest
+        );
+      } finally {
+        rmSync(bare, { recursive: true, force: true });
+      }
+    } finally {
+      rmSync(away, { recursive: true, force: true });
+    }
+
     /* SCOPING · the generation over the nights a consumer READ, not over every folder. */
     const scoped = corpusIdentity(TRIO, { cwd, nights: ['2026-06-10'] });
     ok('a scoped identity covers only the named night', scoped.nights === 1 && scoped.scopedTo === 1 && scoped.unstamped === 0);
@@ -1600,10 +1683,10 @@ function selftest() {
       eraCoverageLine(eraCoverage({ ok: true, nights: 2, stamped: 1, unstamped: 1, unstampedNights: ['2026-06-10'], codeDigests: [] })).includes('(2026-06-10)')
     );
     ok(
-      'era · a corpus outside the checkout is UNMEASURED with the path named',
+      '∅ era · a folder that is not there is UNMEASURED, and the reason holds no host path',
       (() => {
         const id = eraOfNights('/nope/nope-9f3', ['2026-06-10'], { cwd });
-        return id.ok === false && id.reason.includes('outside the checkout');
+        return id.ok === false && id.dataDigest === null && id.reason === 'the run could not list the folder of the folds';
       })()
     );
     ok('era · a scoped read of the selftest corpus names only the nights asked for', eraOfNights(join(cwd, TRIO), ['2026-06-10'], { cwd }).scopedTo === 1);

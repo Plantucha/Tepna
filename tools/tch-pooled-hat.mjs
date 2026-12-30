@@ -39,7 +39,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { solveNight } from './tch-fused-corpus.mjs';
 import { isCliEntry } from './argv-guard.mjs';
-import { STAMP_OUTPUT_OWED, corpusBlock, corpusIdentity, repoRelative, stampFields } from './fold-generation.mjs';
+import { STAMP_OUTPUT_OWED, corpusRecord, stampFields } from './fold-generation.mjs';
 import { gitCommitOf, notCovered, populationVerdict, ruleLine, snapshotEntries, snapshotNights } from './corpus-scope-core.mjs';
 import { undeclaredVerdict } from './verdict-undeclared.mjs';
 import { trioFoldDir } from './trio-dir.mjs';
@@ -330,10 +330,7 @@ function main() {
      2026-09-22 whole-corpus re-fold moved 288 of 288 comparable exports without touching one input
      path. `fold-generation.mjs` re-resolves this block later; an unstamped night it names is a hole
      in this number's provenance, not a zero. */
-  const root = repoRelative(dir);
-  const corpus = root
-    ? corpusBlock(corpusIdentity(root, { nights: solved.map((r) => r.night) }))
-    : { root: dir, resolvable: false, reason: 'the corpus is outside this checkout, so git cannot identify it', dataDigest: null, foldGeneration: null };
+  const corpus = corpusRecord(dir, { nights: solved.map((r) => r.night) });
   if (asJson) {
     /* THE JSON READER GETS THE OBJECT TOO, inside the document rather than printed beside it: a
        consumer parsing stdout as one JSON value would otherwise have to choose between the figures
