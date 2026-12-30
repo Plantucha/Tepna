@@ -175,6 +175,7 @@ function processFile(file) {
     const head = text.replace(/^\uFEFF/, '').trimStart();
     const looksJSON = name.endsWith('.json') || head[0] === '{' || head[0] === '[';
     if (looksJSON && _hrvMaybeReview(text)) {
+      _hrvProgressEnd(); // an opened export is the end of a load too
       try {
         var fir = document.getElementById('fileInput');
         if (fir) fir.value = '';
@@ -568,7 +569,8 @@ function hrvRenderReview(review) {
     host = document.createElement('section');
     host.id = 'hrvReviewCard';
     var m = document.querySelector('main') || document.body;
-    m.insertBefore(host, m.firstChild);
+    var top = m.querySelector('.topbar');
+    m.insertBefore(host, top ? top.nextSibling : m.firstChild);
   }
   host.innerHTML = hrvReviewView(review);
   host.style.display = '';
@@ -616,7 +618,7 @@ function _hrvViewRowsOrRefuse(what) {
     /* The hero says the same thing in the same words, so a reader meets ONE sentence for this
        state. `HRV_EMPTY_SCOPE_MSG` lives in `hrvdex-render.js`; a realm without it gets the
        fallback rather than a ReferenceError. */
-    var why = typeof HRV_EMPTY_SCOPE_MSG === 'string' ? HRV_EMPTY_SCOPE_MSG : 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+    var why = typeof HRV_EMPTY_SCOPE_MSG === 'string' ? HRV_EMPTY_SCOPE_MSG : 'No measurement in this scope. Widen the window, or choose “All measurements”.';
     if (typeof setStatus === 'function') setStatus('Refused ' + what + ' \u2014 ' + why);
     return null;
   }
@@ -787,6 +789,7 @@ function clearAll() {
   // strip, the alerts, the table and every live chart.
   if (typeof hrvClearReviewCard === 'function') hrvClearReviewCard(document.getElementById('hrvReviewCard'));
   if (typeof hrvClearSurfaces === 'function') hrvClearSurfaces();
+  if (window.HrvLook) window.HrvLook.clear();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -926,7 +929,7 @@ function setProgress(pct) {
 if (window.DexActions)
   DexActions.registerAll({
     switchTab: function (el) {
-      window.switchTab(el.dataset.tab, el);
+      window.switchTab(el.dataset.tab);
     },
     setMode: function (el) {
       window.setMode(el.dataset.mode, el);
@@ -935,7 +938,7 @@ if (window.DexActions)
       window.setWindow(+el.dataset.win, el);
     },
     hrvNavTo: function (el) {
-      window.hrvNavTo(el.dataset.nav, el);
+      window.hrvNavTo(el.dataset.nav);
     },
     toggleTheme: function () {
       window.toggleTheme();

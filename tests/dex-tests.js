@@ -997,7 +997,7 @@
           function (m) {
             said.push(m);
           },
-          'No measurement in this scope. Widen the window, or turn the morning-only filter off.'
+          'No measurement in this scope. Widen the window, or choose “All measurements”.'
         );
         return { rows: fn('the CSV export'), said: said };
       }
@@ -1007,7 +1007,7 @@
       T.ok('A4 · the refusal names the export it refused', /the CSV export/.test(r0.said.join(' ')), r0.said.join(' | '));
       var r1 = viewRealm([{ _tMs: 1 }], []);
       T.eq('A4 · a loaded store with an empty view writes no file either', r1.rows, null);
-      T.ok('A4 · …and the status names the two filters a reader can widen', /Widen the window/.test(r1.said.join(' ')) && /morning-only/.test(r1.said.join(' ')), r1.said.join(' | '));
+      T.ok('A4 · …and the status names the two filters a reader can widen', /Widen the window/.test(r1.said.join(' ')) && /All measurements/.test(r1.said.join(' ')), r1.said.join(' | '));
       var r2 = viewRealm([{ _tMs: 1 }], [{ _tMs: 1 }]);
       T.ok('A4 · CONTROL · one row in scope exports, and says nothing', r2.rows && r2.rows.length === 1 && r2.said.length === 0, 'said: ' + r2.said.join(' | '));
       T.ok(
@@ -1193,11 +1193,15 @@
       T.ok('…and the slice writes no innerHTML', /innerHTML/.test(slice) === false, slice.replace(/\s+/g, ' ').slice(0, 150));
 
       var bar = {
+        marks: {},
         wroteHtml: null,
         textContent: '',
         kids: [],
         classList: {
-          add: function () {}
+          add: function () {},
+          toggle: function (c, on) {
+            bar.marks[c] = !!on;
+          }
         },
         appendChild: function (n) {
           this.kids.push(n);
@@ -1227,6 +1231,7 @@
       var hostile = '⚠ Could not read <img src=x onerror=alert(1)>.csv — the browser refused the read.';
       fn(hostile);
 
+      T.eq('a line that starts with a warning sign marks the bar', bar.marks.warn, true);
       T.ok('the bar takes no HTML at all', bar.wroteHtml === null, 'innerHTML write=' + JSON.stringify(bar.wroteHtml));
       var dots = bar.kids.filter(function (k) {
         return k.className === 'status-dot';
@@ -3591,7 +3596,8 @@
           for (var j = rsrc.indexOf('{', k); j < rsrc.length; j++) {
             if (rsrc[j] === '{') d++;
             else if (rsrc[j] === '}' && --d === 0) {
-              fn = new Function('_hrvEsc', rsrc.slice(k, j + 1) + '\nreturn _hrvRefusalWhy;')(function (x) {
+              var wordsAt = rsrc.indexOf('function hrvReasonWords(');
+              fn = new Function('_hrvEsc', rsrc.slice(wordsAt, rsrc.indexOf('\n}', wordsAt) + 2) + '\n' + rsrc.slice(k, j + 1) + '\nreturn _hrvRefusalWhy;')(function (x) {
                 return String(x).replace(/</g, '&lt;');
               });
               break;
@@ -3600,9 +3606,12 @@
         }
         T.ok('the refusal alert reads one explanation per reason', typeof fn === 'function', 'no _hrvRefusalWhy in hrvdex-render.js');
         if (typeof fn === 'function') {
-          T.ok('∅ a zero-span refusal never reads as a clock seam', !/clock seam/.test(fn({ 'zero-span': 1 })) && /span no time/.test(fn({ 'zero-span': 1 })), fn({ 'zero-span': 1 }));
-          T.ok('CONTROL · a seam refusal still names the seam', /clock seam/.test(fn({ 'clock-seam': 2 })));
-          T.ok('a term outside the list is named, never given a cause', /under the reason x-new/.test(fn({ 'x-new': 1 })) && !/clock seam/.test(fn({ 'x-new': 1 })));
+          T.ok('∅ a zero-span refusal never reads as a clock seam', !/clock of the device/.test(fn({ 'zero-span': 1 })) && /span no time/.test(fn({ 'zero-span': 1 })), fn({ 'zero-span': 1 }));
+          T.ok('CONTROL · a seam refusal still names the step of the clock', /the clock of the device made a step \(2\)/.test(fn({ 'clock-seam': 2 })), fn({ 'clock-seam': 2 }));
+          T.ok(
+            'a term outside the list is named, never given a cause',
+            /title="x-new">the file gives a reason that HRVDex does not know \(1\)/.test(fn({ 'x-new': 1 })) && !/clock/.test(fn({ 'x-new': 1 }))
+          );
         }
       }
     );
@@ -3919,8 +3928,8 @@
           T.skip('hrvdex-render.js source readable', 'Node-lane only (run-tests.mjs reads env.sources); the browser lane has no source map so it SKIPs');
           return;
         }
-        T.ok('the refusal alert has its own sentence for the beat floor', /'too-few-beats':\s*'The upstream record holds fewer than 20 beats/.test(rsrc));
-        T.ok('…and its own sentence for a train of one value', /'zero-variance':\s*'Every upstream interval had one value/.test(rsrc));
+        T.ok('the refusal alert has its own sentence for the beat floor', /'too-few-beats':\s*'the record has fewer than 20 beats/.test(rsrc));
+        T.ok('…and its own sentence for a train of one value', /'zero-variance':\s*'all beat intervals are equal/.test(rsrc));
       }
     );
     group(
@@ -34794,7 +34803,7 @@
            demonstrated surface. `hrvdex-chartbadges.js` now declares that the `ch_ortho` card
            draws the `ortho` metric, and that file is one of the `hrvdex-*.js` bodies this gate
            reads, so the binding is a declaration a reader can check against the chart. */
-        hrvdex: 'camq',
+        hrvdex: '', // `camq` left when the card and the graph of the score named its key `d_camq`
         /* `respRate` LEFT this baseline on 2026-11-11: motiondex-cross.js gave MotionDex a
            *_DEFS table, and the id is a key in it with a get: accessor naming the real export
            key (`respRateBrpm`) — route 2. The set ratchets DOWN only. */
@@ -43622,7 +43631,11 @@
       T.eq('PLANT · a drop zone with no button is found, with a button after the zone', noButton('OverDex', odCut).bad.join(','), 'dir');
       T.eq('PLANT · an input that only a label opens is found', noButton('X', '<label for="aInput">x</label><input type="file" id="aInput">').bad.join(), 'aInput');
       var h = src['HRVDex.src.html'];
-      T.eq('HRVDex · the 22 tabs are buttons', (h.match(/<button type="button" class="(tab|sb-item)( active)?" data-act="switchTab"/g) || []).length, 22);
+      T.eq(
+        'HRVDex · each of the 12 pages has a link in the menu and in the bar of a phone',
+        (h.match(/<a class="(dx-item|mobile-nav-item)" data-page="\w+"( data-always)? href="#/g) || []).length,
+        24
+      );
       T.ok('HRVDex · no other element is a tab', !/<(?!button)\w+ [^>]*data-act="switchTab"/.test(h));
     });
 
@@ -88500,6 +88513,334 @@
 
     /* The pages of the OxyDex look, run with made-up results. The page below knows only an element that the source page
        has or that the file itself wrote before, so a chart with no place on the page draws nothing and its leg reds. */
+    group('HRVDex pages — the cards show the row, and an absent value keeps its reason', 'hrvdex-look-render · absence · escape', function (T) {
+      var src = env.sources || {},
+        look = src['hrvdex-look-render.js'] || '',
+        parts = src['dex-parts-render.js'] || '',
+        render = src['hrvdex-render.js'] || '';
+      if (!look || !parts || !render) {
+        T.skip('the HRVDex page file and its parts', 'not loaded in this runner');
+        return;
+      }
+      var at = render.indexOf('const HRV_BANDS = {'),
+        bands = new Function(render.slice(at, render.indexOf('\n};', at) + 3) + 'return HRV_BANDS;')();
+      var els = {},
+        node = function () {
+          var cls = {};
+          return {
+            innerHTML: '',
+            textContent: '',
+            hidden: false,
+            value: '',
+            style: {},
+            dataset: {},
+            children: [],
+            childNodes: [],
+            classList: { contains: (c) => !!cls[c], add: (c) => (cls[c] = 1), remove: (c) => delete cls[c], toggle: (c, on) => (on ? (cls[c] = 1) : delete cls[c]) },
+            addEventListener: function () {},
+            querySelector: () => null,
+            querySelectorAll: () => []
+          };
+        },
+        el = (k) => els[k] || (els[k] = node()),
+        grs = [];
+      var doc = {
+        body: node(),
+        getElementById: (id) => (/^(hxSummary|corrHeatmap|hxPairs|hxSpan|hxNew|hxCover|hxScope|hxRefused|hxNeed)$/.test(id) ? el(id) : null),
+        querySelector: (q) => (/^\.ov-tiles\[data-t="/.test(q) ? el(q.slice(18, -2)) : null),
+        querySelectorAll: (q) =>
+          q === '.ov-tiles[data-t]'
+            ? Object.keys(els)
+                .filter((k) => !/^hx|^corr/.test(k))
+                .map(el)
+            : q === '.gr[data-for]'
+              ? grs
+              : [],
+        addEventListener: function () {}
+      };
+      var esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      var when = '2026-02-03 07:00';
+      var lift = (name) => {
+        var a = render.indexOf('function ' + name + '(');
+        return render.slice(a, render.indexOf('\n}', a) + 2);
+      };
+      var words = ['hrvReasonWords', 'hrvHeroTier', 'hrvHeroNote', 'hrvUnexaminedRows'];
+      var said = new Function('HRV_BANDS', 'hrvTone', 'hrvShow', words.map(lift).join('\n') + 'return {' + words.join() + '};')(
+        bands,
+        () => 'good',
+        (id, v) => v.toFixed(1)
+      );
+      var w = {
+        document: doc,
+        HRV_BANDS: bands,
+        HrvChartBadges: { MAP: {} },
+        HEATMAP_METRICS: ['_rmssd', '_sdnn'],
+        MetricRegistry: { badge: (g) => '<i data-g="' + g + '"></i>' },
+        evBadge: (l) => '<i data-l="' + l + '"></i>',
+        matchMedia: () => ({ matches: false, addEventListener: function () {} }),
+        escHTML: esc,
+        hrvCardRow: (r) => r,
+        hrvReasonWords: said.hrvReasonWords,
+        hrvHeroTier: said.hrvHeroTier,
+        hrvHeroNote: said.hrvHeroNote,
+        hrvUnexaminedRows: said.hrvUnexaminedRows,
+        hrvRowWhen: () => when,
+        hrvRowDay: (r) => new Date(r._date.getTime()).toISOString().slice(0, 10),
+        hrvKindDelta: (r, q, f) => ({ delta: r[f] - q[f] }),
+        _patVals: () => [],
+        _patLabel: (k) => k,
+        _patShort: (k) => k,
+        _patUnit: () => '',
+        _patMedian: () => null,
+        _patMean: () => null,
+        _patStd: () => null,
+        _patPearson: (a, b) => (a.length > 2 ? { r: -0.5, n: b.length } : { r: null, n: b.length })
+      };
+      var Obs = function () {
+        this.observe = function () {};
+      };
+      new Function('window', 'document', parts)(w, doc);
+      new Function('window', 'document', 'MutationObserver', look)(w, doc, Obs);
+      if (!w.HrvLook) {
+        T.ok('the page file gives its interface', false);
+        return;
+      }
+      var row = (day, o) =>
+        Object.assign({ _date: new Date(Date.UTC(2026, 1, day, 7)), _hrv: 60, _rmssd: 41.4, _sdnn: 60.6, d_si: 90, d_lfhf: 1.5, d_bap: null, _bapReason: 'profile-population-default:age+sbp+dbp' }, o);
+      var draw = function (rows, profile, charts) {
+        w.HrvLook.draw({ rows: rows, all: rows, kpiRows: rows, sm: 0, charts: charts || {}, camq: [], profile: profile || { weight: 80, height: 180, sbp: 120, dbp: 80 } });
+      };
+      var cards = (page) => el(page).innerHTML.split('<div class="ov-tile"').slice(1);
+      var text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      var one = (page, name) => cards(page).find((c) => text(c).indexOf(name) >= 0) || '';
+
+      draw([row(1), row(3, { _rmssd: 44.2 })]);
+      T.eq('the overview holds twelve cards', cards('overview').length, 12);
+      T.eq('and All Numbers holds the 28 old cards', cards('numbers').length, 28);
+      T.eq(
+        'each card has an evidence mark',
+        ['overview', 'hrvar', 'trend', 'freq', 'poin', 'stress', 'scores', 'fit', 'numbers'].filter((p) => cards(p).some((c) => !/<i data-[lg]=/.test(c))),
+        []
+      );
+      T.ok('a card shows the newest row', /44\.2/.test(one('overview', 'rMSSD')), one('overview', 'rMSSD'));
+      T.ok('🔴 a score that no row holds is a dash with its reason, not 0', /—/.test(one('overview', 'Stress')) && /no score in this row/.test(one('overview', 'Stress')), one('overview', 'Stress'));
+      T.ok('a day with no reading counts as absent', /^2 of 3 days have a value$/.test(el('hxCover').textContent), el('hxCover').textContent);
+      T.ok(
+        '🔴 the adaptation potential names the absent profile terms',
+        /your profile has no age or blood pressure/.test(one('fit', 'Baevsky adaptation potential')),
+        one('fit', 'Baevsky adaptation potential')
+      );
+      T.ok('and the summary says the same', /adaptation potential has no value: your profile has no age or blood pressure/.test(text(el('hxSummary').innerHTML)));
+      T.ok(
+        '🔴 BMI and Mean arterial pressure from default values are a dash with the reason',
+        /—/.test(one('fit', 'BMI')) &&
+          /your profile has no weight or height/.test(one('fit', 'BMI')) &&
+          /—/.test(one('fit', 'Mean arterial')) &&
+          /your profile has no blood pressure/.test(one('fit', 'Mean arterial')),
+        one('fit', 'BMI') + one('fit', 'Mean arterial')
+      );
+      T.ok('and the page links to the profile', !el('hxNeed').hidden);
+      var full = { weight: 80, height: 180, sbp: 120, dbp: 81, weightKnown: true, heightKnown: true, sbpKnown: true, dbpKnown: true };
+      draw([row(3, { d_bap: 2, _bapReason: null })], full);
+      T.ok('CONTROL: values of the user show', /24\.7/.test(one('fit', 'BMI')) && />94</.test(one('fit', 'Mean arterial')), one('fit', 'BMI') + one('fit', 'Mean arterial'));
+      T.ok('and the link goes away', el('hxNeed').hidden);
+
+      draw([row(3, { _valueReason: 'clock-seam', d_lfhf: null, _hrv: null })]);
+      T.ok('🔴 a refused value shows the clock step', /refused: the clock of the device made a step/.test(one('overview', 'LF/HF')), one('overview', 'LF/HF'));
+      T.ok(
+        '🔴 one sentence above the cards says that the node refused the row',
+        !el('hxRefused').hidden && /^The newest row has no value: the clock of the device made a step\.$/.test(el('hxRefused').innerHTML),
+        el('hxRefused').innerHTML
+      );
+      T.ok('🔴 a score card names the file, and not the clock', /no Welltory score in this file/.test(one('overview', 'Stress')), one('overview', 'Stress'));
+      T.ok(
+        '🔴 the sidebar gives the reason that the HRV Score card gives',
+        text(one('overview', 'HRV Score'))
+          .toLowerCase()
+          .indexOf(said.hrvHeroTier(null, 'clock-seam', false).tier.toLowerCase()) >= 0,
+        said.hrvHeroTier(null, 'clock-seam', false).tier + ' | ' + text(one('overview', 'HRV Score'))
+      );
+      T.ok(
+        'a file of Welltory has the score, so there the clock is the cause',
+        (draw([row(3, { _valueReason: 'clock-seam', _hrv: null, _upReason: 'no-upstream-export' })]), /refused: the clock/.test(one('overview', 'Stress'))) &&
+          said.hrvHeroTier(null, 'clock-seam', true).tier === 'No value: the clock made a step'
+      );
+      draw([row(1, { _valueReason: 'clock-seam', _hrv: null, _rmssd: null, _sdnn: null }), row(3)]);
+      T.eq('🔴 a refused row is not a day with a value', el('hxCover').textContent, '1 of 3 days have a value · 1 refused');
+      T.ok('and the summary counts the rows that no file examined', /For 1 of 2 rows, no file says if the clock of the device made a step/.test(el('hxSummary').innerHTML), el('hxSummary').innerHTML);
+      T.ok('CONTROL: a newest row with values has no such sentence', el('hxRefused').hidden && el('hxRefused').innerHTML === '');
+      draw([row(3, { _valueReason: 'clock-seam', _hrv: null })]);
+      w.HrvLook.clear('No measurement in this scope.');
+      T.ok('and an empty scope takes the sentence away', el('hxRefused').hidden);
+
+      draw([row(3, { d_all_night: true })]);
+      T.ok(
+        '🔴 a whole night gets no morning range on its card',
+        /the morning range does not apply/.test(one('overview', 'LF/HF')) && !/0\.4–2\.5/.test(one('overview', 'LF/HF')),
+        one('overview', 'LF/HF')
+      );
+      T.ok('and no place in the summary ranges', !/range 0\.4–2\.5/.test(el('hxSummary').innerHTML) && /LF\/HF is from a whole night/.test(el('hxSummary').innerHTML));
+      draw([row(3)]);
+      T.ok('CONTROL: a morning row keeps the range', /range 0\.4–2\.5/.test(el('hxSummary').innerHTML) && /0\.4–2\.5/.test(one('overview', 'LF/HF')));
+
+      /* A limit on a card is text, so each one is read against the table. */
+      var note = (k) => w.HrvLook.CARDS[k][6]({ profile: {} });
+      var has = {
+        rm: 'good',
+        sd: 'good',
+        stress: 'good',
+        energy: 'good',
+        coh: 'good',
+        si: 'good',
+        cv: 'good',
+        vei: 'good',
+        cai: 'good',
+        z: 'good',
+        efc: 'good',
+        pti: 'good',
+        wel: 'good',
+        ent: 'good',
+        vlfs: 'good',
+        pnsE: 'good',
+        v1: 'good',
+        v7: 'good',
+        sf: 'warn',
+        bap: 'good'
+      };
+      T.eq(
+        'the limit on each card is the limit of the table',
+        Object.keys(has).filter(function (k) {
+          var b = bands[w.HrvLook.CARDS[k][3]];
+          var n = (
+            note(k)
+              .replace(/−/g, '-')
+              .match(/-?\d+(?:\.\d+)?/g) || []
+          ).map(Number);
+          return !b || n.indexOf(b[has[k]]) < 0;
+        }),
+        []
+      );
+      T.ok(
+        'and so are the two ends of each range',
+        note('lfhf').indexOf(bands.d_lfhf.lo + '–' + bands.d_lfhf.hi) >= 0 &&
+          note('ratio').indexOf(bands.d_sd1_sd2.lo + '–' + bands.d_sd1_sd2.hi) >= 0 &&
+          /'Threshold 0\.9', data: rows\.map\(\(\) => 0\.9\)/.test(render) &&
+          note('rs') === 'app limit: 0.5–0.9' &&
+          note('vh') === 'app limits: ' + bands.d_vlf_hf.good + ' and ' + bands.d_vlf_hf.warn
+      );
+      T.eq(
+        'only the five numbers with a source say "reference range"',
+        Object.keys(w.HrvLook.CARDS).filter((k) => {
+          try {
+            return /reference range/.test(note(k));
+          } catch (_) {
+            return false;
+          }
+        }),
+        ['rm', 'sd', 'lfhf', 'si', 'bap']
+      );
+
+      /* The graphs draw into a made-up card. */
+      var graph = function (id) {
+        var parts = { h4: Object.assign(node(), { dataset: { name: 'Graph' } }), '.now': node(), '.lg': node() },
+          card = Object.assign(node(), { querySelector: (q) => parts[q] || null });
+        return Object.assign(node(), { dataset: { for: id }, card: card, parts: parts, closest: (q) => (q === '.gc' || (q === '.g2' && wideCard) ? card : null) });
+      };
+      var wideCard = false;
+      var D1 = Date.UTC(2026, 1, 1) / 864e5;
+      var pic = function (id, y, o) {
+        o = o || {};
+        var g = graph(id);
+        grs = [g];
+        var c = {};
+        c[id] = { config: { type: o.type || 'line', data: { labels: o.labels || y.map((_, i) => 'd' + i), datasets: [{ data: y }] }, options: { xDays: o.days || y.map((_, i) => D1 + i) } } };
+        Object.assign(c, o.more);
+        draw([row(1), row(3)], null, c);
+        grs = [];
+        return g;
+      };
+      var ln = (g) => (/class="ln[^"]*" d="([^"]*)"/.exec(g.innerHTML) || ['', ''])[1],
+        pts = (g) => (ln(g).match(/[ML][\d.]+ [\d.]+/g) || []).map((p) => +p.split(' ')[1]);
+      var g1 = pic('ch_crs', [2, 4, null, 3, 5]);
+      T.eq('🔴 an absent day has no point and it breaks the line', ln(g1).replace(/[\d. ]+/g, ''), 'MLML');
+      T.ok('🔴 a larger value stands higher', pts(g1)[1] < pts(g1)[0] && pts(g1)[3] < pts(g1)[2], ln(g1));
+      T.ok(
+        'and the numbers of the axis agree',
+        (() => {
+          var a = [...g1.innerHTML.matchAll(/y="([\d.]+)" text-anchor="end">([\d.]+)</g)].map((m) => [+m[2], +m[1]]);
+          return a.length > 1 && a.every((q, i) => !i || (q[0] > a[i - 1][0] && q[1] < a[i - 1][1]));
+        })(),
+        g1.innerHTML.slice(0, 600)
+      );
+      T.eq('🔴 the mark of the absent days says so', (g1.innerHTML.match(/<title>No measurement</g) || []).length, 1);
+      var tail = pic('ch_crs', [null, 2, 4, null]);
+      T.ok(
+        '🔴 the days at the end have a mark, and the days before the first value have none',
+        /<title>No value</.test(tail.innerHTML) && !/<title>No measurement</.test(tail.innerHTML) && tail.innerHTML.match(/class="lc-hatch"/g).length === 1,
+        tail.innerHTML
+      );
+      T.ok('and the number of the newest day is a dash', /—/.test(tail.parts['.now'].innerHTML), tail.parts['.now'].innerHTML);
+      T.ok('CONTROL: a full line has no mark', !/<rect/.test(pic('ch_crs', [2, 4, 3]).innerHTML));
+      var none = pic('ch_crs', [null, null]);
+      T.ok('a graph with no value is low and says why', none.card.classList.contains('hx-void') && /No value in this time/.test(none.innerHTML));
+      T.ok('and a value takes that away', !g1.card.classList.contains('hx-void'));
+
+      var twin = { ch_rmssd: { config: { type: 'line', data: { labels: [], datasets: [{ data: [] }] }, options: { xDays: [D1, D1 + 1, D1 + 2, D1 + 3] } } } };
+      var bars = pic('ch_recovery_debt', [1, null, 1, null], { more: twin });
+      T.eq('🔴 a bar graph draws no bar for an absent day', (bars.innerHTML.match(/class="bar"/g) || []).length, 2);
+      T.ok('and it marks the day inside and the day at the end', /<title>No measurement</.test(bars.innerHTML) && /<title>No value</.test(bars.innerHTML), bars.innerHTML);
+      T.eq('🔴 a count has each whole number on its axis', [...bars.innerHTML.matchAll(/text-anchor="end">([^<]*)</g)].map((m) => m[1]).join(), '0,1');
+
+      var J1 = Date.UTC(2026, 0, 1) / 864e5,
+        year = Array.from({ length: 171 }, (_, i) => J1 + i);
+      wideCard = true;
+      var months = [
+        ...pic(
+          'ch_crs',
+          year.map((_, i) => i % 7),
+          { days: year }
+        ).innerHTML.matchAll(/text-anchor="(?:start|middle)">([^<]*)</g)
+      ].map((m) => m[1]);
+      wideCard = false;
+      T.ok('🔴 no month stands two times on an axis of 171 days', months.length >= 3 && new Set(months).size === months.length, months.join());
+      T.eq(
+        'a mark of a month stands on its first day',
+        w.HrvLook.dayStops(J1 + 9, J1 + 180, 6)
+          .map((d) => new Date(d * 864e5).toISOString().slice(0, 10))
+          .join(),
+        '2026-02-01,2026-03-01,2026-04-01,2026-05-01,2026-06-01,2026-07-01'
+          .split(',')
+          .filter((d) => Date.parse(d) / 864e5 <= J1 + 180)
+          .join()
+      );
+
+      var two = { days: [D1, D1, D1 + 1], data: [{ y: [40, 50, 60], dp: 0, name: '' }] },
+        at2 = (d, h) => ({ _date: new Date(Date.UTC(2026, 1, d, h, 5)) }),
+        tip = w.HrvLook.tipText(two, 0, [at2(1, 7), at2(1, 21), at2(2, 7)]);
+      T.ok('🔴 the pointer gives each reading of one day with its time', /07:05 40/.test(tip) && /21:05 50/.test(tip) && !/60/.test(tip), tip);
+      var gap = { days: [D1 - 2, D1 - 1, D1, D1], data: [{ y: [30, null, 40, 50], dp: 0, name: '' }] };
+      T.ok(
+        '🔴 and an empty day before it takes no time away',
+        /07:05 40/.test(w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])) && /21:05 50/.test(w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])),
+        w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])
+      );
+      T.ok('CONTROL: a day with one reading needs no time', /<span>60<\/span>/.test(w.HrvLook.tipText(two, 2, [at2(1, 7), at2(1, 21), at2(2, 7)])));
+
+      w._patPearson = (a, b) => ({ r: 0.5, n: a[0] === 41.4 ? 9 : 4 });
+      draw([row(1), row(3)]);
+      T.ok('🔴 the matrix states its smallest count', /The smallest count behind a value is 4\./.test(el('hxPairs').textContent), el('hxPairs').textContent);
+
+      when = '<img src=x>';
+      draw([row(3)]);
+      T.ok('🔴 a date with markup in it stays text', el('hxSummary').innerHTML.indexOf('<img') < 0 && el('hxSummary').innerHTML.indexOf('&lt;img') >= 0);
+
+      w.HrvLook.clear('No measurement in this scope.');
+      T.eq('🔴 an empty scope leaves no number on a page', ['overview', 'fit', 'numbers'].map((p) => el(p).innerHTML).join('') + el('hxSummary').textContent, '');
+      T.ok('and it shows the cause', el('hxScope').textContent === 'No measurement in this scope.' && !el('hxScope').hidden && doc.body.classList.contains('hx-noscope'));
+      draw([row(3)]);
+      T.ok('a new draw takes the cause away', el('hxScope').hidden && !doc.body.classList.contains('hx-noscope'));
+    });
+
     group('OxyDex pages — the pages show the finished result, and an absent value keeps its reason', 'oxydex-look-render · absence · escape', function (T) {
       var src = env.sources || {},
         look = src['oxydex-look-render.js'] || '',
@@ -90794,7 +91135,7 @@
         T.skip('ans-design.css + HRVDex.src.html readable', 'ans-design.css is in env.sources and the page is in env.srcHtml');
         return;
       }
-      T.ok('the page holds chart cards with a tier, so the rule has a subject', /class="chart-card"[^>]*data-tier=/.test(page));
+      T.ok('the page holds chart cards with a tier, so the rule has a subject', /class="chart-card gc"[^>]*data-tier=/.test(page));
       var rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) || [];
       var blocked = [];
       rules.forEach(function (r) {
@@ -116227,12 +116568,12 @@
         return ((html.match(new RegExp('id="' + id + '">([\\s\\S]*?)</(?:span|p)>')) || ['', ''])[1] || '').replace(/<[^>]+>/g, '');
       };
       var shared = text('corrSharedInputs');
-      T.ok('the matrix names CVI and CSI with rMSSD and SDNN', /CVI and CSI from rMSSD and SDNN/.test(shared), shared || 'absent');
-      T.ok('…ANS Load with Stress and Energy', /ANS Load from Stress and Energy/.test(shared), shared || 'absent');
-      T.ok('…and VO₂max with Resting HR and rMSSD', /VO₂max \(HRV-adj\) from Resting HR and rMSSD/.test(shared), shared || 'absent');
+      T.ok('the matrix names CVI and CSI with rMSSD and SDNN', /the Cardiac vagal index and the Cardiac sympathetic index from rMSSD and SDNN/.test(shared), shared || 'absent');
+      T.ok('…ANS Load with Stress and Energy', /the Autonomic load score from Stress and Energy/.test(shared), shared || 'absent');
+      T.ok('…and VO₂max with Resting HR and rMSSD', /VO₂max, estimated, from Resting HR and rMSSD/.test(shared), shared || 'absent');
       var same = text('corrSameNumber');
-      T.ok('the explorer names the metrics that are one number', /rMSSD, ln\(rMSSD\) and SD1/.test(same) && /CVI and CAI/.test(same), same || 'absent');
-      T.ok('…and LF/HF with HFnu as an inverse', /LF\/HF and HFnu are almost one number, and the relation is inverse/.test(same), same || 'absent');
+      T.ok('the explorer names the metrics that are one number', /rMSSD, ln\(rMSSD\) and SD1/.test(same) && /the Cardiac vagal index and √\(SD1 × SD2\)/.test(same), same || 'absent');
+      T.ok('…and LF/HF with HFnu as an inverse', /LF\/HF and the HF share of power without VLF are almost one number, and the relation is inverse/.test(same), same || 'absent');
     });
 
     /* Tern #20309, B1 — over 2 to 4 earlier days the SD is so uncertain that a stable day falls below
@@ -155506,6 +155847,7 @@
         'eegdex-render.js',
         'eegdex-night-render.js',
         'oxydex-look-render.js',
+        'hrvdex-look-render.js',
         'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
@@ -155587,6 +155929,11 @@
         'oxydex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
           'a row of a card': /<div class="ox-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
+        },
+        'hrvdex-look-render.js': {
+          'a number card': /\$\{gradeOf\(src\)\}/,
+          'a row of the summary': /<div class="row"><span>\$\{n\} \$\{global\.evBadge\(src\)\}/,
+          'a row of the matrix': /<tr><th>\$\{name\(a\)\} \$\{global\.evBadge\(global\._patLabel\(a\)\)\}<\/th>/
         },
         'pulsedex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
@@ -181145,73 +181492,62 @@
             }
             return null;
           };
-          var _hvParts = ['_hrvEsc', '_hrvTallyLine', '_hrvRefusalWhy', '_hrvProvenanceAlerts'].map(function (nm) {
+          var _hvNames = ['_hrvEsc', 'hrvReasonWords', '_hrvRefusalWhy', '_hrvProvenanceAlerts', 'hrvUnexaminedRows'];
+          var _hvParts = _hvNames.map(function (nm) {
             return _hvLift(_hvSrc, nm);
           });
-          var _hvAbsent = ['_hrvEsc', '_hrvTallyLine', '_hrvRefusalWhy', '_hrvProvenanceAlerts'].filter(function (nm, i) {
+          var _hvAbsent = _hvNames.filter(function (nm, i) {
             return _hvParts[i] == null;
           });
           T.ok(
-            'D17 §HRV · the four provenance functions are present in the shipped render source',
+            'D17 §HRV · the five provenance functions are present in the shipped render source',
             _hvAbsent.length === 0,
-            _hvAbsent.length ? 'not found: ' + _hvAbsent.join(', ') : 'all four lifted'
+            _hvAbsent.length ? 'not found: ' + _hvAbsent.join(', ') : 'all five lifted'
           );
-          var _hvProv = null;
+          var _hvFns = null;
           if (!_hvAbsent.length) {
             try {
-              _hvProv = new Function(_hvParts.join('\n') + '\nreturn _hrvProvenanceAlerts;')();
+              _hvFns = new Function(_hvParts.join('\n') + '\nreturn [_hrvProvenanceAlerts, hrvUnexaminedRows];')();
             } catch (_e) {
-              _hvProv = null;
+              _hvFns = null;
             }
           }
-          T.ok('D17 §HRV · …and they lift and build as a callable function', typeof _hvProv === 'function', typeof _hvProv);
-          if (typeof _hvProv === 'function') {
+          T.ok('D17 §HRV · …and they lift and build as callable functions', !!_hvFns && typeof _hvFns[0] === 'function' && typeof _hvFns[1] === 'function');
+          if (_hvFns) {
+            var _hvProv = _hvFns[0],
+              _hvBare = _hvFns[1];
             var _hvClean = { _upValidity: { seams: 0, seamsReason: null }, _valueReason: null };
             var _hvRefRows = [{ _upValidity: { seams: 2 }, _valueReason: 'clock-seam' }, { _upValidity: { seams: 1 }, _valueReason: 'clock-seam' }, _hvClean];
             var _hvRef = _hvProv(_hvRefRows);
             var _hvRefMsg = _hvRef.length ? _hvRef[0].msg : '';
             T.eq('D17 §HRV · two refused rows beside a clean one raise exactly one line', _hvRef.length, 1);
-            T.ok("D17 §HRV · …which names the node's OWN reason token", _hvRefMsg.indexOf('clock-seam') >= 0, _hvRefMsg.slice(0, 200));
+            T.ok(
+              'D17 §HRV · …which gives the reason in words, and keeps the raw name in the hover text',
+              _hvRefMsg.indexOf('<span title="clock-seam">the clock of the device made a step (2)</span>') >= 0,
+              _hvRefMsg.slice(0, 200)
+            );
             /* THE POPULATION TRAVELS WITH THE COUNT (§🧾). "2 refused" alone cannot say whether the
                reader is looking at a broken night or at two rows out of three hundred. */
-            T.ok('D17 §HRV · …and states its population, not a bare count', _hvRefMsg.indexOf('2 of 3 measurements refused') >= 0, _hvRefMsg.slice(0, 200));
+            T.ok('D17 §HRV · …and states its population, not a bare count', _hvRefMsg.indexOf('2 of 3 rows have no value') >= 0, _hvRefMsg.slice(0, 200));
             T.eq('D17 §HRV · a refusal reads red, the strongest the panel draws', _hvRef.length ? _hvRef[0].type : 'NONE', 'red');
-            /* FOUR STATES, never two. An upstream block that reports no seam COUNT examined
-               nothing — the numbers stand and the reader still learns the channel is UNKNOWN. */
-            var _hvUnk = _hvProv([{ _upValidity: { seams: null, seamsReason: 'no-seam-sidecar' } }, _hvClean]);
-            var _hvUnkMsg = _hvUnk.length ? _hvUnk[0].msg : '';
-            T.ok('D17 §HRV · an upstream block with no seam count reads UNKNOWN', _hvUnkMsg.indexOf('UNKNOWN seam channel') >= 0, _hvUnkMsg.slice(0, 200));
-            T.ok("D17 §HRV · …under the UPSTREAM's own token, never a word this node invented", _hvUnkMsg.indexOf('no-seam-sidecar') >= 0, _hvUnkMsg.slice(0, 200));
-            T.ok('D17 §HRV · …and says those numbers still stand', /numbers stand/.test(_hvUnkMsg), _hvUnkMsg.slice(0, 200));
-            var _hvNoB = _hvProv([{ _upValidity: null, _upReason: 'upstream-emitted-no-validity' }, _hvClean]);
-            var _hvNoBMsg = _hvNoB.length ? _hvNoB[0].msg : '';
-            T.ok('D17 §HRV · a row with no upstream block at all gets its own line', _hvNoBMsg.indexOf('no upstream validity block') >= 0, _hvNoBMsg.slice(0, 200));
-            T.ok('D17 §HRV · …naming why the block never arrived', _hvNoBMsg.indexOf('upstream-emitted-no-validity') >= 0, _hvNoBMsg.slice(0, 200));
-            var _hvFallback = _hvProv([{ _upValidity: null, _upReason: null }]);
-            T.ok(
-              'D17 §HRV · an unstated upstream reason falls back to the node vocabulary',
-              (_hvFallback.length ? _hvFallback[0].msg : '').indexOf('upstream-unknown') >= 0,
-              JSON.stringify(_hvFallback).slice(0, 200)
-            );
+            var _hvTwo = _hvProv([{ _valueReason: 'new-a' }, { _valueReason: 'new-b' }])[0].msg;
+            T.ok('D17 §HRV · two reasons that this app does not know are one part with one count', /title="new-a, new-b">[^<]*does not know \(2\)</.test(_hvTwo), _hvTwo);
+            /* FOUR STATES, never two. A block that gives no count of the steps examined nothing, and so did a
+               file with no block. The numbers stand, and the summary counts both rows (Tern #31775). */
+            T.eq('D17 §HRV · a block with no count of the steps is a row that no file examined', _hvBare([{ _upValidity: { seams: null, seamsReason: 'no-seam-sidecar' } }, _hvClean]), 1);
+            T.eq('D17 §HRV · and so is a row with no block', _hvBare([{ _upValidity: null, _upReason: 'upstream-emitted-no-validity' }, { _upValidity: null, _upReason: null }, _hvClean]), 2);
+            T.eq('D17 §HRV · a refused row is not one of them', _hvBare([{ _valueReason: 'clock-seam' }]), 0);
             /* A MEASURED ZERO STAYS SILENT (owner ruling 2026-09-17 read through §∅): a banner on
                every clean dataset is noise, and noise is how a real line goes unread. */
-            T.eq('D17 §HRV · a measured zero across every row draws no line', _hvProv([_hvClean, _hvClean]).length, 0);
-            T.eq('D17 §HRV · an empty set draws none', _hvProv([]).length, 0);
-            T.eq('D17 §HRV · an absent set draws none', _hvProv(null).length, 0);
-            /* ORDER: the refusal qualifies every clinical line under it, so it leads. */
-            var _hvAll = _hvProv([{ _valueReason: 'clock-seam' }, { _upValidity: { seams: null, seamsReason: 'no-seam-scan' } }, { _upValidity: null, _upReason: 'upstream-emitted-no-validity' }]);
-            T.eq('D17 §HRV · all three states together raise three lines', _hvAll.length, 3);
+            T.eq('D17 §HRV · a measured zero across every row draws no line and counts no row', _hvProv([_hvClean, _hvClean]).length + _hvBare([_hvClean, _hvClean]), 0);
+            T.eq('D17 §HRV · an empty set draws none', _hvProv([]).length + _hvBare([]), 0);
+            T.eq('D17 §HRV · an absent set draws none', _hvProv(null).length + _hvBare(null), 0);
+            var _hvEsc = _hvProv([{ _valueReason: '<b>x</b>' }]);
             T.ok(
-              'D17 §HRV · …with the refusal leading',
-              _hvAll.length === 3 && _hvAll[0].msg.indexOf('refused') >= 0,
-              _hvAll
-                .map(function (a) {
-                  return a.type;
-                })
-                .join(',')
+              'D17 §HRV · a stored reason reaches the markup escaped, never as live tags',
+              _hvEsc.length === 1 && _hvEsc[0].msg.indexOf('<b>x</b>') < 0 && _hvEsc[0].msg.indexOf('&lt;b') >= 0,
+              JSON.stringify(_hvEsc).slice(0, 200)
             );
-            var _hvEsc = _hvProv([{ _upValidity: { seams: null, seamsReason: '<b>x</b>' } }]);
-            T.ok('D17 §HRV · an upstream token reaches the markup escaped, never as live tags', (_hvEsc.length ? _hvEsc[0].msg : '').indexOf('<b>x</b>') < 0, JSON.stringify(_hvEsc).slice(0, 200));
           }
           /* The call site is the other half: a perfect tally nobody renders is this very defect. */
           var _hvCall = /_prov\.length\) alerts\.unshift\.apply\(alerts, _prov\)/.test(_hvSrc) && /_hrvProvenanceAlerts\(typeof allRows/.test(_hvSrc);
@@ -183537,24 +183873,24 @@
         T.eq('A1 · an absent HRV score paints the NEUTRAL hue, not the concern hue', env.HrvHeroTier(null).color, 'neutral');
         T.eq('A1 · the headline names the absent column', env.HrvHeroTier(null).tier, 'No Welltory score in this import');
         T.eq('A1 · neutral resolves to the ordinary text colour', env.HrvHeroCss('neutral'), 'var(--text)');
-        T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null), 'This import carries no Welltory HRV score. The measured subscores below stand on their own.');
+        T.eq('A1 · the note asks for no upload and names the column', env.HrvHeroNote(null), 'This import carries no Welltory HRV score. The values below do not need it.');
         T.ok('A1 · the absent-score note carries no "Upload" imperative', !/[Uu]pload/.test(env.HrvHeroNote(null)), env.HrvHeroNote(null));
         // The graded ladder keeps its four bands at 55 / 45 / 33, and its hues.
-        T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'High');
-        T.eq('A1 · 54 falls to the good band', env.HrvHeroTier(54).tier, 'Good');
+        T.eq('A1 · 55 is the top band (a >55 cut would drop it one band)', env.HrvHeroTier(55).tier, 'app band: 55 and up');
+        T.eq('A1 · 54 falls to the good band', env.HrvHeroTier(54).tier, 'app band: 45 to below 55');
         T.eq('A1 · 45 is still good', env.HrvHeroTier(45).color, 'good');
         T.eq('A1 · 44 is moderate, in the caution hue', env.HrvHeroCss(env.HrvHeroTier(44).color), 'var(--status-caution)');
         T.eq('A1 · 32 is low, in the concern hue', env.HrvHeroCss(env.HrvHeroTier(32).color), 'var(--status-concern)');
         /* Tern #25187 §3 — the note names the vendor score, its band and the limits, at each edge. */
         [
-          [60, '60.0 is in the high band (55 or more)'],
-          [55, '55.0 is in the high band (55 or more)'],
-          [54.9, '54.9 is in the good band (45 to below 55)'],
-          [45, '45.0 is in the good band (45 to below 55)'],
-          [44.9, '44.9 is in the moderate band (33 to below 45)'],
-          [33, '33.0 is in the moderate band (33 to below 45)'],
-          [32.9, '32.9 is in the low band (below 33)'],
-          [0, '0.0 is in the low band (below 33)']
+          [60, '60.0 is in the app band 55 and up'],
+          [55, '55.0 is in the app band 55 and up'],
+          [54.9, '54.9 is in the app band 45 to below 55'],
+          [45, '45.0 is in the app band 45 to below 55'],
+          [44.9, '44.9 is in the app band 33 to below 45'],
+          [33, '33.0 is in the app band 33 to below 45'],
+          [32.9, '32.9 is in the app band below 33'],
+          [0, '0.0 is in the app band below 33']
         ].forEach(function (c) {
           T.eq('A1 · the note of a score of ' + c[0] + ' names its band and limits', env.HrvHeroNote(c[0]), 'The Welltory HRV score of ' + c[1] + '.');
         });
@@ -183614,7 +183950,7 @@
         T.eq('A2 · the KPI strip holds no stale number', els.kpiStrip.innerHTML, '');
         T.eq('A2 · the sidebar readiness badge is hidden', els.sidebarReadinessBadge.style.display, 'none');
         T.ok('A2 · the hero states the empty scope', els.heroWrap.innerHTML.indexOf(env.HrvEmptyScopeMsg) >= 0, els.heroWrap.innerHTML);
-        T.ok('A2 · the message names the two filters a reader can widen', /Widen the window/.test(env.HrvEmptyScopeMsg) && /morning-only/.test(env.HrvEmptyScopeMsg), env.HrvEmptyScopeMsg);
+        T.ok('A2 · the message names the two filters a reader can widen', /Widen the window/.test(env.HrvEmptyScopeMsg) && /All measurements/.test(env.HrvEmptyScopeMsg), env.HrvEmptyScopeMsg);
         T.ok('A2 · the paint asked for every id it cleared (ANTI-VACUITY)', asked.length >= 6, asked.join(','));
         // A doc-less call clears nothing and still answers, so no shell throws on it.
         T.eq(
@@ -183645,7 +183981,10 @@
       if (!rsrc || !asrc) {
         T.skip('hrvdex-render.js and hrvdex-app.js readable as source', 'env.sources entry absent in this lane');
       } else {
-        T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score, r\._valueReason\);/.test(rsrc));
+        T.ok(
+          'A1 · renderHero reads its band from the hoisted function, and tells it if the file is of Welltory',
+          /const band = hrvHeroTier\(score, r\._valueReason, r\._upReason === 'no-upstream-export'\);/.test(rsrc)
+        );
         T.ok('A1 · and its hue from hrvHeroCss', /const cssColor = hrvHeroCss\(band\.color\);/.test(rsrc));
         T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · no code line still ASSIGNS the old upload headline (ANTI-VACUITY)', !/'Upload data to analyze'/.test(rsrc));
@@ -183653,7 +183992,10 @@
         T.ok('A6 · no Resting HR cell hardcodes the good class any more', !/st\('Resting HR'[^\n]*'good'\)/.test(rsrc));
         T.ok('A9 · rerender takes its KPI rows from the SCOPE', /const kpiRows = hrvKpiRows\(rows\);/.test(rsrc));
         T.ok('A9 · the allRows morning filter is gone (ANTI-VACUITY)', !/morningRows = allRows\.filter/.test(rsrc));
-        T.ok('A2 · the empty scope paints before it returns', /if \(!rows\.length\) \{\s*\n\s*hrvPaintEmptyScope\(\);\s*\n\s*return;/.test(rsrc));
+        T.ok(
+          'A2 · the empty scope paints before it returns',
+          /if \(!rows\.length\) \{\s*\n\s*hrvPaintEmptyScope\(\);\s*\n\s*if \(window\.HrvLook\) window\.HrvLook\.clear\(HRV_EMPTY_SCOPE_MSG\);\s*\n\s*return;/.test(rsrc)
+        );
         T.ok('A12 · clearAll empties the review card', /hrvClearReviewCard\(document\.getElementById\('hrvReviewCard'\)\)/.test(asrc));
         T.ok('A12 · clearAll clears the render surfaces too', /if \(typeof hrvClearSurfaces === 'function'\) hrvClearSurfaces\(\);/.test(asrc));
       }
@@ -233094,7 +233436,7 @@
           var h0 = hero({ _hrv: 0, _date: d0 });
           T.ok(
             'hrvdex R3 · a MEASURED readiness score of 0 reads as the low tier, not as a missing upload',
-            h0.indexOf('in the low band') >= 0 && h0.indexOf('Upload a Welltory') < 0,
+            h0.indexOf('in the app band below 33') >= 0 && h0.indexOf('Upload a Welltory') < 0,
             h0.slice(0, 200)
           );
           var hN = hero({ _hrv: null, _date: d0 });
@@ -233104,8 +233446,8 @@
              and the neutral hue beside it, over the same DOM-stub realm. */
           T.ok('hrvdex R3 control · an ABSENT score names the absent column and asks for no upload', hN.indexOf('carries no Welltory HRV score') >= 0 && hN.indexOf('Upload') < 0, hN.slice(0, 200));
           T.ok('hrvdex R3 control · and it paints the neutral hue, not the concern hue', hN.indexOf('--readiness-color:var(--text)') >= 0 && hN.indexOf('--status-concern') < 0, hN.slice(0, 120));
-          T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('in the high band') >= 0);
-          T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('in the good band') >= 0);
+          T.ok('hrvdex R2 · a score of exactly 55 is the top tier', hero({ _hrv: 55, _date: d0 }).indexOf('in the app band 55 and up') >= 0);
+          T.ok('hrvdex R2 · …and 54 is one tier lower', hero({ _hrv: 54, _date: d0 }).indexOf('in the app band 45 to below 55') >= 0);
           var cls = function (html, label) {
             var m = new RegExp('rs-val (\\w+)">[^]*?</div><div class="rs-label">' + label).exec(html);
             return m && m[1];
@@ -233193,20 +233535,24 @@
           var full = surfaces({});
           T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('SDNN'), full.cell('SDNN'), full.heroSub('SDNN')].join(','), 'good,good,ok');
           var gone = surfaces({ _sdnn: null, d_cai: NaN, d_hfnu: null });
-          T.eq('bands · an absent SDNN, CAI and HF have no band on the bench card', [gone.cell('SDNN'), gone.cell('CAI'), gone.cell('HF n.u.')].join(','), 'neutral,neutral,neutral');
+          T.eq(
+            'bands · an absent SDNN, CAI and HF have no band on the bench card',
+            [gone.cell('SDNN'), gone.cell('√(SD1 × SD2)'), gone.cell('HF share of power without VLF')].join(','),
+            'neutral,neutral,neutral'
+          );
           T.eq('bands · and none in their tiles', [gone.tileBand('SDNN'), gone.tileBand('CAI'), gone.tileBand('HF n.u.')].join(','), 'neutral,neutral,neutral');
           var mid = surfaces({ _sdnn: 55, d_cai: 45, d_hfnu: 35, _rmssd: 32 });
           T.eq(
             'bands · SDNN 55 and CAI 45 are amber on the bench card, as in the tiles, and HF 35 has no colour',
-            [mid.cell('SDNN'), mid.cell('CAI'), mid.cell('HF n.u.')].join(','),
+            [mid.cell('SDNN'), mid.cell('√(SD1 × SD2)'), mid.cell('HF share of power without VLF')].join(','),
             'warn,warn,neutral'
           );
           T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,neutral,warn');
           [
-            [45, 'good', 'in the good band'],
-            [44, 'warn', 'in the moderate band'],
-            [33, 'warn', 'in the moderate band'],
-            [32, 'bad', 'in the low band']
+            [45, 'good', 'in the app band 45 to below 55'],
+            [44, 'warn', 'in the app band 33 to below 45'],
+            [33, 'warn', 'in the app band 33 to below 45'],
+            [32, 'bad', 'in the app band below 33']
           ].forEach(function (c) {
             var x = surfaces({ _hrv: c[0] });
             T.eq('bands · a score of ' + c[0] + ' takes one band in the hero and in the tile', x.tileBand('HRV Score') + ' ' + (x.hero.indexOf(c[2]) >= 0), c[1] + ' true');
@@ -233214,7 +233560,7 @@
           T.ok('bands · the LF/HF caption prints the limits that grade it', full.tile('LF/HF').indexOf('0.4–2.5 optimal') >= 0, full.tile('LF/HF').slice(0, 300));
           T.ok('bands · the rMSSD vs baseline caption prints its limit', full.tile('rMSSD vs baseline').indexOf('>1 = above baseline') >= 0, full.tile('rMSSD vs baseline').slice(0, 300));
           T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
-          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('moderate band (33 to below 45)') >= 0);
+          T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('app band 33 to below 45') >= 0);
           /* THE PLANT: one moved limit moves each surface that shows the metric. */
           var probe = { _sdnn: 66, d_ari: 1.1, d_lfhf: 2.4 };
           var before = surfaces(probe);
@@ -233238,7 +233584,7 @@
             after.pill('d_ari'),
             after.tileBand('LF/HF')
           ].join(',');
-          var caps = [after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0, H.doc.els.heroBenchHrv.innerHTML.indexOf('good above 68 ms') >= 0].join(',');
+          var caps = [after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0, H.doc.els.heroBenchHrv.innerHTML.indexOf('reference range from 68 ms') >= 0].join(',');
           H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_lfhf.hi = 2.5;');
           T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,neutral,neutral,none,good');
           T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,neutral,neutral,none,warn');
@@ -233351,41 +233697,42 @@
             T.ok('guide · ' + n + ' is a vendor score with no method of ours', /its method is not published/.test(c) && !/Formula|Method|blend/.test(c), c.slice(0, 300) || 'NO CARD');
           });
           T.ok('guide · no source line number', !/\.js:\d+/.test(guide));
-          var chartP = function (id) {
+          /* The card of a graph, from its title to the end of its method text. */
+          var chartCard = function (id) {
             var at = page.indexOf('<canvas id="' + id + '"');
-            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('<p>', at), at));
+            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('class="chart-card', at), page.indexOf('</details>', at)));
           };
           var capWant = {
-            ch_ov_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
-            ch_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
-            ch_ov_vei: '>' + B.d_vei.good,
-            ch_vei: '>' + B.d_vei.good,
-            ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
-            ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
-            ch_vlf_hf_sai: 'VLF/HF ≥' + B.d_vlf_hf.warn,
-            ch_bap: 'at ' + B.d_bap.good + ' and below, and red above ' + B.d_bap.warn
+            ch_ov_lfhf: ['reference range ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi],
+            ch_lfhf: ['reference range ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi],
+            ch_ov_si: ['AMo50 ÷ (2 × Mode × MxDMn)', 'below ' + B.d_si.good, 'A value of ' + B.d_si.warn + ' and more'],
+            ch_si: ['AMo50 ÷ (2 × Mode × MxDMn)', 'below ' + B.d_si.good, 'A value of ' + B.d_si.warn + ' and more'],
+            ch_bap: [B.d_bap.good.toFixed(2), 'above ' + B.d_bap.warn]
           };
-          T.eq(
-            'page captions · each stated limit is the table limit',
-            Object.keys(capWant)
-              .filter(function (id) {
-                return chartP(id).indexOf(capWant[id]) < 0;
-              })
-              .map(function (id) {
-                return id + ': ' + chartP(id);
-              })
-              .join(' | '),
-            ''
-          );
-          var siCaps = (page.match(/<p>AMo50[^\n]*<\/p>/g) || []).map(plain);
-          T.ok(
-            'page captions · Baevsky has no square and the table limits',
-            siCaps.length === 2 &&
-              siCaps.every(function (c) {
-                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('stress ≥' + B.d_si.warn) >= 0);
+          Object.keys(capWant).forEach(function (id) {
+            var c = chartCard(id);
+            T.eq(
+              'page captions · ' + id + ' states the limits of the table',
+              capWant[id].filter(function (t) {
+                return c.indexOf(t) < 0;
               }),
-            siCaps.join(' | ')
-          );
+              []
+            );
+          });
+          /* The other graphs get their limit from the drawn line, so the page states no second copy of it. */
+          capWant = {
+            ch_ov_vei: ['The limit ' + B.d_vei.good],
+            ch_vei: ['The limit ' + B.d_vei.good],
+            ch_vlf_hf_sai: ['limits ' + B.d_vlf_hf.good + ' and ' + B.d_vlf_hf.warn]
+          };
+          Object.keys(capWant).forEach(function (id) {
+            T.ok('page captions · ' + id + ' states the limits of the table', chartCard(id).indexOf(capWant[id][0]) >= 0, chartCard(id));
+          });
+          ['ch_sd1sd2_ratio', 'ch_cai'].forEach(function (id) {
+            var c = chartCard(id);
+            T.ok('page captions · ' + id + ' has a card', c.length > 40, c);
+            T.ok('page captions · ' + id + ' types no limit by hand', !/limits? [\d.]|[<>≥≤] ?\d/.test(c), c);
+          });
           H.run('HRV_BANDS.d_lfhf.hi = 2.3;');
           var line = JSON.parse(H.run('JSON.stringify(hrvLimitLine("d_lfhf", "hi", "Upper opt", [1, 2], "green"))'));
           H.run('HRV_BANDS.d_lfhf.hi = 2.5;');
@@ -233393,9 +233740,9 @@
 
           /* JAY-HRV-4 — the number that prints is the number that is graded. */
           var h546 = hero({ _hrv: 54.603, _date: d0 });
-          T.ok('HRV-4 · 54.603 prints 54.6 and is not in the high band', />54\.6</.test(h546) && h546.indexOf('in the good band') >= 0, h546.slice(0, 300));
+          T.ok('HRV-4 · 54.603 prints 54.6 and is not in the high band', />54\.6</.test(h546) && h546.indexOf('in the app band 45 to below 55') >= 0, h546.slice(0, 300));
           var h5496 = hero({ _hrv: 54.96, _date: d0 });
-          T.ok('HRV-4 · 54.96 prints 55.0 and is in the high band', />55\.0</.test(h5496) && h5496.indexOf('in the high band') >= 0, h5496.slice(0, 300));
+          T.ok('HRV-4 · 54.96 prints 55.0 and is in the high band', />55\.0</.test(h5496) && h5496.indexOf('in the app band 55 and up') >= 0, h5496.slice(0, 300));
           T.eq(
             'HRV-4 · for each metric with decimals, a value grades as its printed text does',
             H.run(
@@ -233573,11 +233920,15 @@
              import short one column: its tier names the refusal, and its bench card takes no band class.
              Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
              keeps its band. */
-          var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _date: d0 });
-          T.ok('HR-3 F1 · a clock-seam row names the refusal in its tier', heroRef.indexOf('clock-seam') >= 0 && heroRef.indexOf('No Welltory score in this import') < 0, heroRef.slice(0, 200));
+          var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _upReason: 'no-upstream-export', _date: d0 });
+          T.ok(
+            'HR-3 F1 · a clock-seam row of a Welltory file names the refusal in its tier',
+            heroRef.indexOf('No value: the clock made a step') >= 0 && heroRef.indexOf('No Welltory score in this import') < 0,
+            heroRef.slice(0, 200)
+          );
           T.ok('CONTROL · a null score with no reason keeps the Welltory sentence', hero({ _hrv: null, _date: d0 }).indexOf('No Welltory score in this import') >= 0);
-          T.eq('HR-3 F1 · hrvHeroTier names the reason', H.run("hrvHeroTier(null, 'too-few-beats').tier"), 'No value · this node refused (too-few-beats)');
-          T.eq('CONTROL · a measured score ignores a reason', H.run("hrvHeroTier(60, 'clock-seam').tier"), 'High');
+          T.eq('HR-3 F1 · hrvHeroTier names the reason', H.run("hrvHeroTier(null, 'too-few-beats').tier"), 'No value: the record has fewer than 20 beats');
+          T.eq('CONTROL · a measured score ignores a reason', H.run("hrvHeroTier(60, 'clock-seam').tier"), 'app band: 55 and up');
           var benchCls = function (rec) {
             H.sb.__rec = rec;
             H.run('renderHrvBench(__rec)');
@@ -233750,7 +234101,7 @@
           H.sb.__rec = { _rmssd: 40, _sdnn: 50, d_si: NaN, d_si_flagged: true };
           H.run('renderHrvBench(__rec)');
           var siTile = H.doc.els.heroBenchHrv.innerHTML.split('proj-stat ').filter(function (x) {
-            return x.indexOf('Baevsky SI') >= 0;
+            return x.indexOf('Baevsky stress index') >= 0;
           })[0];
           T.ok('HR-3 F2 · the Baevsky tile reads — when d_si is absent', !!siTile && siTile.indexOf('class="ps-val">—<') >= 0, String(siTile).slice(0, 200));
           var kp = null;
@@ -233885,7 +234236,7 @@
           var ckSrc = String((env.sources || {})['hrvdex-render.js'] || '');
           T.eq('#24321 · the four pattern charts take the chart rows', ckSrc.split('const rows = hrvChartRows(hrvPageRows()).rows;').length - 1, 4);
           T.eq('#24321 · and only the page draw reads the full scope', ckSrc.split('const rows = hrvPageRows();').length - 1, 1);
-          T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('renderCardiovascularResearch(plot.rows);') > 0);
+          T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('camq = renderCardiovascularResearch(plot.rows) || [];') > 0);
           ck = kindLoad(['spot', 'overnight', 'overnight', 'overnight'], 'allnight');
           T.eq('#24321 · window medians win when they have more rows', ck.sdnn, [42, 43, 44]);
           T.ok('#24321 · the note names the median and one recording left out', /draw 3 recordings \(median SDNN of short windows\)\. They leave out 1 recording with/.test(ck.note), ck.note);
@@ -234104,7 +234455,7 @@
                 [1, 7, 1]
               ])
             ],
-            ['1 of 1 days with scores', '1 of 1 days with scores']
+            ['1 of 1 day with scores', '1 of 1 day with scores']
           );
           T.eq(
             'HR-D · a reading with no score takes nothing from its day',
@@ -234113,7 +234464,7 @@
               [1, 7, NaN],
               [2, 7, NaN]
             ]),
-            '0 of 1 days with scores'
+            '0 of 1 day with scores'
           );
 
           // HR-E — a stored reason is text at each of its three places.
@@ -234123,11 +234474,11 @@
             'HR-E · no surface prints a stored reason as markup',
             ['hrvHeroTier(null, __hx).tier', 'hrvHeroNote(null, __hx)', '_hrvRefusalWhy({ [__hx]: 1 })'].map(function (x) {
               var t = S7.run(x);
-              return t.indexOf('<img') < 0 && t.indexOf('&lt;img') >= 0;
+              return [t.indexOf('<img') < 0, t.indexOf('a reason that HRVDex does not know') >= 0, t.indexOf('&lt;img') >= 0].join();
             }),
-            [true, true, true]
+            ['true,true,false', 'true,true,false', 'true,true,true']
           );
-          T.ok('HR-E · CONTROL · a known reason reads as before', S7.run('hrvHeroTier(null, "clock-seam").tier').indexOf('(clock-seam)') > 0);
+          T.ok('HR-E · CONTROL · a known reason reads as before', S7.run('hrvHeroTier(null, "clock-seam").tier') === 'No value: the clock made a step');
 
           // HR-F — a logarithm and a value in ms do not share an axis.
           s7load(hrDays(3));
@@ -234317,35 +234668,41 @@
           T.ok('S7-F6 · ANTI-VACUITY: the own export loads with its two measurements', S7.sb.__rv.ok === true && S7.sb.__rv.measurements.length === 2, String(S7.sb.__rv.ok));
           T.eq('S7-F6 · ANTI-VACUITY: and the log stays empty', S7.sb.HRVDex.allRows.length, 0);
           T.eq('🔴 S7-F6 · an empty log gives an empty view', S7.run('try { HRVDex._bare.getFilteredRows().length } catch (e) { String(e) }'), 0);
-          S7.sb.setTimeout = function (f) {
-            f();
-          };
-          var s7tabs = (fs.readFileSync(require('path').resolve('HRVDex.src.html'), 'utf8').match(/class="tab(?: active)?" data-act="switchTab" data-tab="\w+"/g) || []).map(function (m) {
-            return /data-tab="(\w+)"/.exec(m)[1];
+          /* The pages draw one time, and a tab id only names a page. */
+          var s7page = fs.readFileSync(require('path').resolve('HRVDex.src.html'), 'utf8');
+          var s7tabs = (s7page.match(/id="tab-\w+"/g) || []).map(function (m) {
+            return m.slice(8, -1);
           });
-          T.eq('S7-F6 · ANTI-VACUITY: the page has eleven tabs', s7tabs.length, 11);
+          T.eq('S7-F6 · ANTI-VACUITY: the page holds the eleven old tab ids', s7tabs.length, 11);
+          S7.run('__had = window.DexUI; __went = []; window.DexUI = { show: function (p) { __went.push(p); } };');
           s7tabs.forEach(function (id) {
-            S7.doc.getElementById('heroWrap').innerHTML = 'old';
             S7.sb.__tab = id;
-            T.eq('🔴 S7-F6 · a click on the tab ' + id + ' does not stop', S7.run('try { switchTab(__tab, null); "" } catch (e) { String(e) }'), '');
-            T.ok('S7-F6 · and the tab ' + id + ' shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
+            T.eq('🔴 S7-F6 · the old tab id ' + id + ' does not stop', S7.run('try { switchTab(__tab); "" } catch (e) { String(e) }'), '');
           });
+          var went = JSON.parse(S7.run('JSON.stringify(__went)'));
+          T.eq('S7-F6 · each old tab id opens a page', went.length, 11);
+          T.eq(
+            'S7-F6 · and each of these pages is in the menu',
+            went.filter(function (p) {
+              return s7page.indexOf('data-page="' + p + '"') < 0 || !new RegExp('data-view="(?:[^"]* )?' + p + '(?: [^"]*)?"').test(s7page);
+            }),
+            []
+          );
+          S7.run('window.DexUI = __had;');
+          S7.doc.getElementById('heroWrap').innerHTML = 'old';
+          T.eq('🔴 S7-F6 · a draw of the empty log does not stop', S7.run('try { rerender(); "" } catch (e) { String(e) }'), '');
+          T.ok('S7-F6 · and it shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
           S7.run('HRVDex.windowDays = 999');
 
-          /* Tern #31419, FIX 3. Seven rows, five of them refused with no block. The line counts two. */
+          /* Tern #31419, FIX 3. Seven rows, five of them refused with no block. The summary counts two. */
           S7.sb.__pv = [1, 2, 3, 4, 5]
             .map(function () {
               return { _valueReason: 'clock-seam' };
             })
             .concat([{}, {}]);
-          var s7pv = function () {
-            return S7.run('_hrvProvenanceAlerts(__pv).map(function (a) { return a.msg; }).join("|")');
-          };
-          var s7only = 'This line counts only the measurements that this node did not refuse.';
-          T.ok('S7-F3 · ANTI-VACUITY: the line keeps its count', /2 of 7 measurements carry no upstream validity block/.test(s7pv()), s7pv());
-          T.ok('🔴 S7-F3 · and it says which rows it counts', s7pv().indexOf(s7only) >= 0, s7pv());
+          T.eq('🔴 S7-F3 · a refused row is not also a row that no file examined', S7.run('hrvUnexaminedRows(__pv)'), 2);
           S7.sb.__pv = [{}, {}];
-          T.ok('S7-F3 · CONTROL: with no refused row it does not', /2 of 2 measurements carry no/.test(s7pv()) && s7pv().indexOf(s7only) < 0, s7pv());
+          T.eq('S7-F3 · CONTROL: with no refused row both rows count', S7.run('hrvUnexaminedRows(__pv)'), 2);
 
           /* One name on the page. The header of the CSV stays, because a reader of old files has it. */
           s7load([

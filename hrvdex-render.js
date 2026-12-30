@@ -37,10 +37,11 @@ function setStatus(msg) {
      the dot stays its own element and the message becomes a TEXT NODE: no sink, so no escaper to
      forget (report 381). */
   sb.textContent = '';
+  sb.classList.toggle('warn', /^(?:⚠|❌)/u.test(String(msg)));
   const dot = document.createElement('div');
   dot.className = 'status-dot';
   sb.appendChild(dot);
-  sb.appendChild(document.createTextNode(String(msg)));
+  sb.appendChild(document.createTextNode(String(msg).replace(/^(?:✅|↻)\s*/u, '')));
 }
 
 /* ===== WINDOW CONTROL ===== */
@@ -51,28 +52,26 @@ function setWindow(d, btn) {
   rerender();
 }
 
-/* ===== TAB SWITCH ===== */
-function switchTab(id, el) {
-  document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach((t) => t.classList.remove('active'));
-  document.querySelectorAll('.sb-item').forEach((t) => t.classList.remove('active'));
-  if (el) el.classList.add('active');
-  document.getElementById('tab-' + id).classList.add('active');
-  // Scroll the freshly-shown tab into view. The tab content sits BELOW the
-  // hero / profile / KPI blocks, so scrolling to page-top would leave the
-  // swapped-in graphs off-screen. Instead bring the tab bar (desktop) — or the
-  // active content when the bar is hidden on mobile — up to the top of view.
-  try {
-    var anchor = document.querySelector('.tab-bar');
-    if (!anchor || anchor.offsetParent === null) {
-      anchor = document.getElementById('tab-' + id);
-    }
-    if (anchor) {
-      var y = anchor.getBoundingClientRect().top + window.pageYOffset - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  } catch {}
-  setTimeout(() => rerender(), 50);
+/* ===== PAGES ===== */
+/* The page of each tab that HRVDex had before the shared shell. `clinical` has no page of its own now:
+   its graphs stand on Fitness & Load, Combined Scores, Baseline & Trend and Stress & Energy. */
+const HRV_TAB_PAGE = {
+  overview: 'overview',
+  timeDomain: 'hrvar',
+  freqDomain: 'freq',
+  composite: 'scores',
+  rolling: 'trend',
+  clinical: 'fit',
+  poincare: 'poin',
+  cognitive: 'stress',
+  patterns: 'pat',
+  fitness: 'fit',
+  raw: 'numbers',
+  profile: 'profile'
+};
+function switchTab(id) {
+  const page = Object.hasOwn(HRV_TAB_PAGE, id) ? HRV_TAB_PAGE[id] : null;
+  if (page && window.DexUI) window.DexUI.show(page);
 }
 
 // Detail-level mode (Core / Advanced / Research). Previously absent, which left
@@ -92,65 +91,22 @@ function setMode(mode, btn) {
       localStorage.setItem('hrvdex_dashMode', mode);
     } catch {}
   }
-  var hint = document.getElementById('modeHint');
-  if (hint) {
-    hint.textContent =
-      mode === 'research'
-        ? 'All graphs per tab — includes exploratory / caveated metrics'
-        : mode === 'advanced'
-          ? 'Top 6 graphs per tab — adds established secondary metrics'
-          : 'Top 3 graphs per tab — the essentials only';
-  }
-  // Newly-revealed chart cards were display:none when first drawn, so Chart.js
-  // measured them at 0×0. Re-render now that they're visible so they size right.
+  hrvModeHint(mode);
+  // `HrvLook` opens the method texts on Research and closes them on the other two levels.
   if (typeof rerender === 'function' && typeof allRows !== 'undefined' && allRows.length) {
     requestAnimationFrame(function () {
       rerender();
     });
   }
-  // Bring the active tab's charts into view — newly revealed graphs are often
-  // below the current scroll position, so scroll the tab content up to the top.
-  try {
-    var anchor = document.querySelector('.tab-bar');
-    if (!anchor || anchor.offsetParent === null) {
-      anchor = document.querySelector('.tab-content.active');
-    }
-    if (anchor) {
-      var y = anchor.getBoundingClientRect().top + window.pageYOffset - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  } catch {}
 }
 
-// Positionally tier every tab's charts so Core/Advanced/Research filters work
-// EVERYWHERE, not just Overview. Charts are authored most-important-first, so:
-//   index 0–2  → Core   (always shown)
-//   index 3–5  → Advanced (shown in Advanced + Research)
-//   index 6+   → Research (shown in Research only)
-// Idempotent: safe to call more than once; won't duplicate pills.
-function applyChartTiers() {
-  document.querySelectorAll('.tab-content .chart-grid').forEach(function (grid) {
-    var cards = Array.prototype.filter.call(grid.children, function (c) {
-      return c.classList && c.classList.contains('chart-card');
-    });
-    cards.forEach(function (card, i) {
-      var tier = i < 3 ? 'core' : i < 6 ? 'secondary' : 'research';
-      if (tier === 'core') {
-        card.removeAttribute('data-tier');
-      } else {
-        card.setAttribute('data-tier', tier);
-      }
-      if (tier !== 'core' && !card.querySelector('.tier-pill')) {
-        var pill = document.createElement('span');
-        pill.className = 'tier-pill' + (tier === 'research' ? ' research' : '');
-        pill.textContent = tier === 'research' ? 'Research' : 'Advanced';
-        card.insertBefore(pill, card.firstChild);
-      }
-    });
-  });
+/* What each detail level shows. The page source marks the graphs after the sixth of a page with
+   `data-tier="secondary"`, and Core leaves those out. */
+function hrvModeHint(mode) {
+  var hint = document.getElementById('modeHint');
+  if (!hint) return;
+  hint.textContent = mode === 'research' ? 'All graphs, with the method of each one' : mode === 'advanced' ? 'All graphs' : 'The first 6 graphs of each page';
 }
-if (document.readyState !== 'loading') applyChartTiers();
-else document.addEventListener('DOMContentLoaded', applyChartTiers);
 (function () {
   var saved = 'core';
   if (window.MetricRegistry) {
@@ -166,22 +122,14 @@ else document.addEventListener('DOMContentLoaded', applyChartTiers);
     document.querySelectorAll('.mode-btn, .nav-mode-btn, .mnav-mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.mode === saved);
     });
+    hrvModeHint(saved);
   }
   if (document.readyState !== 'loading') syncBtns();
   else document.addEventListener('DOMContentLoaded', syncBtns);
 })();
 
-function hrvNavTo(id, btn) {
-  switchTab(id, null);
-  document.querySelectorAll('.tab, .sb-item').forEach(function (t) {
-    var on = t.getAttribute('onclick') || '';
-    t.classList.toggle('active', on.indexOf("switchTab('" + id + "'") >= 0);
-  });
-  document.querySelectorAll('.mobile-nav-item').forEach(function (b) {
-    b.classList.remove('active');
-  });
-  if (btn) btn.classList.add('active');
-  // switchTab() already scrolls the active content into view; don't override it.
+function hrvNavTo(id) {
+  switchTab(id);
 }
 
 /* ONE KIND OF RECORDING IN ONE CHART LINE (Tern #24321). A median of window SDNNs and the SDNN of a
@@ -243,6 +191,7 @@ function rerender() {
   const sm = parseInt(document.getElementById('smoothRange') ? document.getElementById('smoothRange').value : 0, 10);
   if (!rows.length) {
     hrvPaintEmptyScope();
+    if (window.HrvLook) window.HrvLook.clear(HRV_EMPTY_SCOPE_MSG);
     return;
   }
   // KPI strip uses the morning-only rows OF THIS SCOPE (hour < 10), with the fewer-than-3 fallback.
@@ -252,14 +201,16 @@ function rerender() {
   const plot = hrvChartRows(rows);
   hrvPaintChartRowsNote(plot);
   renderAllCharts(plot.rows, sm);
+  let camq = [];
   if (typeof renderCardiovascularResearch === 'function') {
     try {
-      renderCardiovascularResearch(plot.rows);
+      camq = renderCardiovascularResearch(plot.rows) || [];
     } catch (e) {
       console.warn('Cardiovascular research render failed:', e);
     }
   }
   renderTable(rows);
+  if (window.HrvLook) window.HrvLook.draw({ rows: plot.rows, all: allRows, kpiRows, sm, charts: window.HRVDex.charts, camq, profile: getProfile() });
 }
 
 /* ── ONE BAND TABLE · board #19107, #19111 ───────────────────────────────────────────────────────
@@ -367,19 +318,36 @@ function hrvRmssdClass(v) {
    SDNN, Stress and rMSSD vs baseline. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
    the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
-   headline names the column it lacks (Tern decision, board #11586 A1). */
-function hrvHeroTier(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: `No value · this node refused (${escapeHTML(reason)})` };
+   headline names the column it lacks (Tern decision, board #11586 A1).
+   Only a file of Welltory holds this score. In a file of another app the refusal of the row is thus
+   not the cause, and `vendorFile` false gives the words that the score card gives. */
+function hrvHeroTier(score, reason, vendorFile = true) {
+  if (score == null && reason && !vendorFile) return { color: 'neutral', tier: 'No Welltory score in this file' };
+  if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: 'No value: ' + hrvReasonWords(reason).replace('clock of the device', 'clock') };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
-  if (color === 'good') return { color, tier: score >= HRV_BANDS._hrv.top ? 'High' : 'Good' };
-  return { color, tier: color === 'warn' ? 'Moderate' : 'Low' };
+  /* The limits are app limits, and Welltory did not set them. The words give the limits and no verdict. */
+  const { warn, good, top } = HRV_BANDS._hrv;
+  const at = color !== 'good' ? (color === 'warn' ? `${warn} to below ${good}` : `below ${warn}`) : score >= top ? `${top} and up` : `${good} to below ${top}`;
+  return { color, tier: 'app band: ' + at };
 }
 
 /* The hero's hue. The `neutral` arm is the ordinary text colour, the idiom `hrvTone` and the Baevsky
    SI cell already use for a value this row does not grade. */
 function hrvHeroCss(color) {
   return color === 'good' ? 'var(--status-ok)' : color === 'warn' ? 'var(--status-caution)' : color === 'neutral' ? 'var(--text)' : 'var(--status-concern)';
+}
+
+/* The words of a refusal. The exports keep the raw name, and a page shows the words. A name outside the
+   list gets words that state no cause. */
+function hrvReasonWords(reason) {
+  const words = {
+    'clock-seam': 'the clock of the device made a step',
+    'zero-span': 'the beats span no time',
+    'too-few-beats': 'the record has fewer than 20 beats',
+    'zero-variance': 'all beat intervals are equal'
+  };
+  return Object.hasOwn(words, reason) ? words[reason] : 'the file gives a reason that HRVDex does not know';
 }
 
 /* The hero note, hoisted with A1's headline. The null-score arm names the absent column and asks for
@@ -389,14 +357,11 @@ function hrvHeroCss(color) {
    of rMSSD is no advice on training or rest, so that note left (Tern #25157). An absent ratio thus
    cannot reach a note at all, which was the defect of DEEP-AUDIT-IV §3. */
 function hrvHeroNote(score, reason) {
-  if (score == null && typeof reason === 'string' && reason) return `This node refused the row (${escapeHTML(reason)}) and published no value. The blanks below are a refusal, not a measurement.`;
-  if (score == null) return 'This import carries no Welltory HRV score. The measured subscores below stand on their own.';
-  /* The vendor does not publish how it computes the score, so the note names the score, its band and
-     the limits of the band. It names no autonomic state and gives no advice (Tern #25187 §3). */
-  const { warn, good, top } = HRV_BANDS._hrv;
-  const tier = hrvHeroTier(score).tier;
-  const limits = { High: `${top} or more`, Good: `${good} to below ${top}`, Moderate: `${warn} to below ${good}`, Low: `below ${warn}` }[tier];
-  return `The Welltory HRV score of ${hrvShow('_hrv', score)} is in the ${tier.toLowerCase()} band (${limits}).`;
+  if (score == null && typeof reason === 'string' && reason) return `The newest row has no value: ${hrvReasonWords(reason)}.`;
+  if (score == null) return 'This import carries no Welltory HRV score. The values below do not need it.';
+  /* The vendor does not publish how it computes the score, so the note names the score and the app
+     band. It names no autonomic state and gives no advice (Tern #25187 §3). */
+  return `The Welltory HRV score of ${hrvShow('_hrv', score)} is in the ${hrvHeroTier(score).tier.replace(':', '')}.`;
 }
 
 /* Shrike A6 — the Resting HR cell passed the `good` class unconditionally, so an absent HR read in
@@ -442,7 +407,7 @@ function hrvRowWhen(r) {
    the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
    no measurement in it. A scope is a VIEW, so this is reduced coverage and never a refusal: the page
    states the empty view and paints no number (Tern decision, board #11586 A2). */
-const HRV_EMPTY_SCOPE_MSG = 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+const HRV_EMPTY_SCOPE_MSG = 'No measurement in this scope. Widen the window, or choose “All measurements”.';
 
 /* Every chart the page drew. `mkChart` holds them in `charts`, so an empty scope destroys them
    instead of redrawing 65 empty canvases. */
@@ -543,7 +508,7 @@ function renderHero(r, prev) {
 
   // Headline = HRV Score (the app's primary "today" readiness indicator)
   const score = hrvRounded('_hrv', num(r._hrv));
-  const band = hrvHeroTier(score, r._valueReason);
+  const band = hrvHeroTier(score, r._valueReason, r._upReason === 'no-upstream-export');
   const tier = band.tier;
   const cssColor = hrvHeroCss(band.color);
 
@@ -652,10 +617,10 @@ function renderHrvBench(r) {
   const sev = band ? 'proj-' + band : '';
   const vc = band ? 'proj-val-' + band : '';
   const eb = (l) => (typeof evBadge === 'function' ? evBadge(l) : '');
-  const f = (lbl, sub, val, unit, cls) =>
-    `<div class="proj-factor"><span>${eb(lbl)}${lbl} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null ? val + ' ' + unit : '—'}</span></div>`;
-  const st = (lbl, val, unit, cls) =>
-    `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${lbl}</span><span class="ps-val">${val != null ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
+  const f = (lbl, name, sub, val, unit, cls) =>
+    `<div class="proj-factor"><span>${eb(lbl)}${name} <span style="opacity:.55">${sub}</span></span><span class="pf-val cv-${cls}">${val != null ? val + ' ' + unit : '—'}</span></div>`;
+  const st = (lbl, name, val, unit, cls) =>
+    `<div class="proj-stat ps-${cls}"><span class="ps-label">${eb(lbl)}${name}</span><span class="ps-val">${val != null ? val : '—'}<span class="ps-unit">${unit}</span></span></div>`;
   host.innerHTML =
     `<div class="proj-card ${sev}">` +
     // DEEP-AUDIT §21 — this pill hardcoded the ladder word "validated" as literal markup, in a
@@ -663,17 +628,16 @@ function renderHrvBench(r) {
     // The evidence ladder is never a hue and is never hand-typed: each metric on this card already
     // carries its real badge from the registry (eb(...) below). The counterfeit pill is gone.
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
-    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null ? hrvShow('_rmssd', rm) : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
+    `<div class="proj-main"><div class="proj-value ${vc}">${rm != null ? hrvShow('_rmssd', rm) : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD</div></div>` +
     `<div class="proj-waterfall">` +
-    f('SDNN', `good above ${HRV_BANDS._sdnn.good} ms`, sd != null ? hrvShow('_sdnn', sd) : null, 'ms', hrvTone('_sdnn', sd)) +
-    f('CAI', '√(SD1·SD2) geometric', cai != null ? hrvShow('d_cai', cai) : null, 'ms', hrvTone('d_cai', cai)) +
-    f('HF n.u.', 'parasympathetic %', hf != null ? hrvShow('d_hfnu', hf) : null, '%', hrvTone('d_hfnu', hf)) +
+    f('SDNN', 'SDNN', `reference range from ${HRV_BANDS._sdnn.good} ms`, sd != null ? hrvShow('_sdnn', sd) : null, 'ms', hrvTone('_sdnn', sd)) +
+    f('CAI', '√(SD1 × SD2)', '', cai != null ? hrvShow('d_cai', cai) : null, 'ms', hrvTone('d_cai', cai)) +
+    f('HF n.u.', 'HF share of power without VLF', '', hf != null ? hrvShow('d_hfnu', hf) : null, '%', hrvTone('d_hfnu', hf)) +
     `</div>` +
     `<div class="proj-extra">` +
-    st('Resting HR', hr != null ? hr.toFixed(0) : null, 'bpm', hrvRestingHrClass(hr)) +
-    st('Baevsky SI', si != null ? si.toFixed(0) : null, '', hrvTone('d_si', si)) +
+    st('Resting HR', 'Resting HR', hr != null ? hr.toFixed(0) : null, 'bpm', hrvRestingHrClass(hr)) +
+    st('Baevsky SI', 'Baevsky stress index', si != null ? si.toFixed(0) : null, '', hrvTone('d_si', si)) +
     `</div>` +
-    `<div class="proj-subline" style="margin-top:auto;opacity:.8">Validated time-domain HRV — RMSSD · SDNN · Poincaré (CAI) · HF (Task Force 1996). The reference-grade autonomic summary for this reading.</div>` +
     `</div>`;
 }
 
@@ -1001,115 +965,35 @@ function _hrvEsc(s) {
   });
 }
 
-// A reason tally reaches the reader as the node's OWN tokens with their counts — never one
-// borrowed word standing in for several upstream sentences.
-function _hrvTallyLine(tally) {
-  return Object.keys(tally)
-    .sort()
-    .map(function (k) {
-      return '<code>' + _hrvEsc(k) + '</code> ' + tally[k];
-    })
+/* One text for each refusal reason, with its count. The raw name of the node stands in the hover text. */
+function _hrvRefusalWhy(refused) {
+  const said = {};
+  for (const [k, n] of Object.entries(refused || {})) {
+    const w = hrvReasonWords(k);
+    said[w] = said[w] || { n: 0, raw: [] };
+    said[w].n += n;
+    said[w].raw.push(k);
+  }
+  return Object.entries(said)
+    .map(([w, s]) => `<span title="${_hrvEsc(s.raw.join(', '))}">${w} (${s.n})</span>`)
     .join(', ');
 }
-
-/* ONE EXPLANATION PER REFUSAL REASON (HI-1). The alert said "a clock seam" for every refused row,
-   so a zero-span row would read as a seam. Each reason in the DSP's HRV_VALUE_REASONS gets its own
-   sentence, and a term outside the list gets a sentence that names no cause. */
-function _hrvRefusalWhy(refused) {
-  var why = {
-    'clock-seam': 'An upstream node recorded a clock seam inside the span, so this node published no value for that measurement.',
-    'zero-span': 'The upstream beats span no time, so the upstream refused every statistic and this node published none.',
-    'too-few-beats': 'The upstream record holds fewer than 20 beats, the floor its own HRV windows use, so this node published no value.',
-    'zero-variance': 'Every upstream interval had one value, so the upstream refused the variability statistics and this node published none.',
-    'upstream-refused': 'The upstream named an absence in a term this node does not know, so this node published no value.'
-  };
-  var out = [];
-  Object.keys(refused || {}).forEach(function (k) {
-    var line = why[k] || 'This node refused the measurement under the reason ' + _hrvEsc(k) + '.';
-    if (out.indexOf(line) < 0) out.push(line);
-  });
-  return out.join(' ');
+/* The rows with a value that no file examined for a step of the clock: a file with no validity block, or
+   a block that gives no count of the steps. A count of 0 is a measured clean row. The summary states this. */
+function hrvUnexaminedRows(rows) {
+  return (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object' && !r._valueReason && !Number.isFinite(r._upValidity && r._upValidity.seams)).length;
 }
 function _hrvProvenanceAlerts(rows) {
-  var all = Array.isArray(rows)
-    ? rows.filter(function (r) {
-        return r && typeof r === 'object';
-      })
-    : [];
-  if (!all.length) return [];
-  var refused = {};
-  var unexamined = {};
-  var noBlock = {};
-  var nRef = 0;
-  var nUnex = 0;
-  var nNoBlock = 0;
-  all.forEach(function (r) {
-    var v = r._upValidity && typeof r._upValidity === 'object' ? r._upValidity : null;
-    if (typeof r._valueReason === 'string' && r._valueReason) {
-      nRef++;
-      refused[r._valueReason] = (refused[r._valueReason] || 0) + 1;
-      return;
-    }
-    if (!v) {
-      nNoBlock++;
-      var why = typeof r._upReason === 'string' && r._upReason ? r._upReason : 'upstream-unknown';
-      noBlock[why] = (noBlock[why] || 0) + 1;
-      return;
-    }
-    /* `seams` absent or non-finite is the UNKNOWN channel (owner ruling 2026-11-05) — the numbers
-       stand, and the reader still learns nobody examined those stamps. A finite `0` falls through
-       to silence: a measured clean row earns no line. */
-    if (typeof v.seams !== 'number' || !isFinite(v.seams)) {
-      nUnex++;
-      var tok = typeof v.seamsReason === 'string' && v.seamsReason ? v.seamsReason : 'upstream-unknown';
-      unexamined[tok] = (unexamined[tok] || 0) + 1;
-    }
-  });
-  var out = [];
-  if (nRef)
-    out.push({
-      type: 'red',
-      icon: '⏱',
-      msg:
-        '<strong>' +
-        nRef +
-        ' of ' +
-        all.length +
-        ' measurements refused</strong> — ' +
-        _hrvTallyLine(refused) +
-        '. ' +
-        _hrvRefusalWhy(refused) +
-        ' The blanks below are refusals, not an absent column.'
-    });
-  if (nUnex)
-    out.push({
-      type: 'yellow',
-      icon: '❓',
-      msg:
-        '<strong>' +
-        nUnex +
-        ' of ' +
-        all.length +
-        ' measurements carry an UNKNOWN seam channel</strong> — ' +
-        _hrvTallyLine(unexamined) +
-        '. The upstream block reports no seam count, so nothing examined those stamps. Their numbers stand, and an unexamined channel is not a clean one.'
-    });
-  if (nNoBlock)
-    out.push({
-      type: 'yellow',
-      icon: '\u{1f4c4}',
-      msg:
-        '<strong>' +
-        nNoBlock +
-        ' of ' +
-        all.length +
-        ' measurements carry no upstream validity block</strong> — ' +
-        _hrvTallyLine(noBlock) +
-        '. ' +
-        (nRef ? 'This line counts only the measurements that this node did not refuse. ' : '') +
-        'This node cannot say whether a clock seam crosses those spans.'
-    });
-  return out;
+  const all = (Array.isArray(rows) ? rows : []).filter((r) => r && typeof r === 'object');
+  const refused = {};
+  let n = 0;
+  for (const r of all) {
+    if (typeof r._valueReason !== 'string' || !r._valueReason) continue;
+    n++;
+    refused[r._valueReason] = refused[r._valueReason] > 0 ? refused[r._valueReason] + 1 : 1;
+  }
+  if (!n) return [];
+  return [{ type: 'red', icon: '⏱', msg: `<strong>${n} of ${all.length} ${all.length === 1 ? 'row has' : 'rows have'} no value:</strong> ${_hrvRefusalWhy(refused)}.` }];
 }
 
 /* 🎫 EVERY NUMBER IN AN ALERT ROW CARRIES ITS BADGE, INLINE BEFORE ITS LABEL. The :814 template
@@ -1148,7 +1032,7 @@ function renderAlerts(rows) {
     alerts.push({
       type: 'red',
       icon: '⚠️',
-      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — The Stress Index of ${hrvRowWhen(r)} is ${HRV_BANDS.d_si.warn} or more. Elevated autonomic load.`
+      msg: `<strong>${evBadge('Baevsky SI')}Baevsky SI ${r.d_si != null ? r.d_si.toFixed(0) : undefined}</strong> — The Stress Index of ${hrvRowWhen(r)} is ${HRV_BANDS.d_si.warn} or more.`
     });
   /* A row whose MxDMn unit is not settled has no index and no ratio. The other alerts read the newest row, so
      these two count each refused row of the loaded log (Tern #20400). */
@@ -1247,7 +1131,7 @@ function renderAlerts(rows) {
       msg: `<strong>rMSSD above baseline</strong> — ${evBadge('rMSSD')}rMSSD of ${hrvRowWhen(r)} is ${(r.d_ari * 100 - 100).toFixed(0)}% above the mean of the 7 days before, beyond your usual day-to-day spread${_ariCoverage(r)}.`
     });
 
-  /* D17 — the node's own refusals and unexamined channels lead, because they qualify every
+  /* D17 — the node's own refusals lead, because they qualify every
      clinical line under them and every figure on the page. */
   var _prov = _hrvProvenanceAlerts(typeof allRows !== 'undefined' ? allRows : rows);
   if (_prov.length) alerts.unshift.apply(alerts, _prov);
@@ -1384,7 +1268,7 @@ function hileByMonth(rows) {
    1 of 20. A month that scored nothing has no ratio to state, so it says so. */
 function _hileBarTitle(count, measured) {
   if (!Number.isFinite(count) || !Number.isFinite(measured) || measured <= 0) return 'not measured';
-  return count + ' of ' + measured + ' days with scores';
+  return count + ' of ' + measured + (measured === 1 ? ' day' : ' days') + ' with scores';
 }
 /* The chart engine has no tooltip, so the population of each bar stands in text under the chart. */
 function hileCountsText(hile) {
@@ -1844,27 +1728,28 @@ function renderAllCharts(sessionRows, sm) {
 }
 
 /* ===== DISTRIBUTIONS & PATTERNS ===== */
-// Curated metric registry for the pickers (raw + derived). Each is a column on the row object.
+// Curated metric registry for the pickers (raw + derived). Each is a column on the row object. The
+// registry finds its grade by `label`, and the page shows `name`, the name of the card of that number.
 const PATTERN_METRICS = [
-  { key: '_rmssd', label: 'rMSSD (ms)' },
-  { key: '_sdnn', label: 'SDNN (ms)' },
-  { key: '_hr', label: 'Resting HR (bpm)' },
-  { key: '_stress', label: 'Stress' },
-  { key: '_energy', label: 'Energy (Welltory)' },
-  { key: 'd_lnrmssd', label: 'ln(rMSSD)' },
-  { key: 'd_lfhf', label: 'LF/HF' },
-  { key: 'd_hfnu', label: 'HFnu (%)' },
-  { key: 'd_si', label: 'Baevsky SI' },
-  { key: 'd_sd1', label: 'SD1 (ms)' },
-  { key: 'd_sd2', label: 'SD2 (ms)' },
-  { key: 'd_cvi', label: 'CVI' },
-  { key: 'd_csi', label: 'CSI' },
-  { key: 'd_ans_load', label: 'ANS Load' },
-  { key: 'd_vei', label: 'Vagal Efficiency' },
-  { key: 'd_ari', label: 'rMSSD vs baseline' },
-  { key: 'd_spectral_ent', label: 'Spectral Entropy' },
-  { key: 'd_cai', label: 'CAI' },
-  { key: 'd_vo2_hrv', label: 'VO₂max (HRV-adj)' }
+  { key: '_rmssd', label: 'rMSSD (ms)', name: 'rMSSD', unit: 'ms' },
+  { key: '_sdnn', label: 'SDNN (ms)', name: 'SDNN', unit: 'ms' },
+  { key: '_hr', label: 'Resting HR (bpm)', name: 'Resting HR', unit: 'bpm' },
+  { key: '_stress', label: 'Stress', name: 'Stress' },
+  { key: '_energy', label: 'Energy (Welltory)', name: 'Energy' },
+  { key: 'd_lnrmssd', label: 'ln(rMSSD)', name: 'ln(rMSSD)' },
+  { key: 'd_lfhf', label: 'LF/HF', name: 'LF/HF' },
+  { key: 'd_hfnu', label: 'HFnu (%)', name: 'HF share of power without VLF', unit: '%' },
+  { key: 'd_si', label: 'Baevsky SI', name: 'Baevsky stress index' },
+  { key: 'd_sd1', label: 'SD1 (ms)', name: 'SD1', unit: 'ms' },
+  { key: 'd_sd2', label: 'SD2 (ms)', name: 'SD2', unit: 'ms' },
+  { key: 'd_cvi', label: 'CVI', name: 'Cardiac vagal index (Toichi)' },
+  { key: 'd_csi', label: 'CSI', name: 'Cardiac sympathetic index (Toichi)' },
+  { key: 'd_ans_load', label: 'ANS Load', name: 'Autonomic load score' },
+  { key: 'd_vei', label: 'Vagal Efficiency', name: 'rMSSD ÷ heart rate', unit: 'ms/bpm' },
+  { key: 'd_ari', label: 'rMSSD vs baseline', name: 'rMSSD vs baseline' },
+  { key: 'd_spectral_ent', label: 'Spectral Entropy', name: 'Spectral entropy' },
+  { key: 'd_cai', label: 'CAI', name: '√(SD1 × SD2)', unit: 'ms' },
+  { key: 'd_vo2_hrv', label: 'VO₂max (HRV-adj)', name: 'VO₂max, estimated', unit: 'ml/kg/min' }
 ];
 // Smaller subset for the heatmap so the matrix stays readable
 const HEATMAP_METRICS = ['_rmssd', '_sdnn', '_hr', '_stress', '_energy', 'd_lfhf', 'd_si', 'd_cvi', 'd_csi', 'd_ans_load', 'd_vo2_hrv'];
@@ -1892,9 +1777,10 @@ function _patLabel(key) {
   const m = PATTERN_METRICS.find((x) => x.key === key);
   return m ? m.label : 'unlisted metric';
 }
-function _patShort(key) {
-  return _patLabel(key).replace(/\s*\(.*\)/, '');
-}
+const _patOf = (key) => PATTERN_METRICS.find((x) => x.key === key) || { name: 'unlisted metric' };
+const _patShort = (key) => _patOf(key).name;
+const _patUnit = (key) => _patOf(key).unit || '';
+const _patName = (key) => _patShort(key) + (_patUnit(key) ? ' (' + _patUnit(key) + ')' : '');
 const PAT_MIN_PAIRS = 3;
 function _patPearson(xs, ys) {
   const px = [],
@@ -1928,7 +1814,7 @@ function _patPearson(xs, ys) {
 function _patFillSelect(sel, defKey) {
   if (!sel) return;
   if (!sel.dataset.filled) {
-    sel.innerHTML = PATTERN_METRICS.map((m) => '<option value="' + m.key + '">' + m.label + '</option>').join('');
+    sel.innerHTML = PATTERN_METRICS.map((m) => '<option value="' + m.key + '">' + _patName(m.key) + '</option>').join('');
     sel.value = defKey;
     sel.dataset.filled = '1';
   }
@@ -1974,11 +1860,11 @@ function renderHistogram() {
      holds — so one badge before that metric's name grades all four, and the name makes the
      badge's subject readable. The grade comes from the registry (hrvdex-registry.js), which this
      change taught to resolve the PATTERN_METRICS spellings. */
-  if (sub) sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length;
+  if (sub) sub.innerHTML = evBadge(_patLabel(key)) + _patName(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length;
   barChart(
     'ch_hist',
     labels,
-    [{ label: _patLabel(key) + ' frequency', data: bins, backgroundColor: rgba('teal', 0.5), borderColor: rgba('teal', 1), borderWidth: 1, barPercentage: 1.0, categoryPercentage: 0.97 }],
+    [{ label: _patName(key) + ' frequency', data: bins, backgroundColor: rgba('teal', 0.5), borderColor: rgba('teal', 1), borderWidth: 1, barPercentage: 1.0, categoryPercentage: 0.97 }],
     { yAxis: { title: { display: true, text: 'readings', color: '#6e85a8', font: { size: 9 } } } }
   );
 }
@@ -2046,8 +1932,8 @@ function renderScatterExplorer() {
       animation: { duration: 300 },
       plugins: { legend: { labels: { color: '#6e85a8', font: { size: 10 } } } },
       scales: {
-        x: { title: { display: true, text: _patLabel(kx), color: '#6e85a8', font: { size: 10 } }, ticks: { color: '#3d5070', font: { size: 9 } }, grid: { color: 'rgba(30,45,66,0.6)' } },
-        y: { title: { display: true, text: _patLabel(ky), color: '#6e85a8', font: { size: 10 } }, ticks: { color: '#6e85a8', font: { size: 9 } }, grid: { color: 'rgba(30,45,66,0.6)' } }
+        x: { title: { display: true, text: _patName(kx), color: '#6e85a8', font: { size: 10 } }, ticks: { color: '#3d5070', font: { size: 9 } }, grid: { color: 'rgba(30,45,66,0.6)' } },
+        y: { title: { display: true, text: _patName(ky), color: '#6e85a8', font: { size: 10 } }, ticks: { color: '#6e85a8', font: { size: 9 } }, grid: { color: 'rgba(30,45,66,0.6)' } }
       }
     }
   });
@@ -2100,7 +1986,7 @@ function renderWeekday() {
       // Stress and the best day for rMSSD.
       sub.innerHTML =
         evBadge(_patLabel(key)) +
-        _patLabel(key) +
+        _patName(key) +
         ' · highest <strong>' +
         hiD +
         '</strong> (' +
@@ -2121,7 +2007,7 @@ function renderWeekday() {
     PATTERN_WEEKDAYS,
     [
       {
-        label: 'Avg ' + _patLabel(key),
+        label: 'Avg ' + _patName(key),
         data: avgs.map((v) => (isFinite(v) ? +v.toFixed(2) : null)),
         backgroundColor: PATTERN_WEEKDAYS.map((_, i) => (i >= 5 ? rgba('purple', 0.55) : rgba('blue', 0.55))),
         borderColor: PATTERN_WEEKDAYS.map((_, i) => (i >= 5 ? rgba('purple', 1) : rgba('blue', 1))),
@@ -2427,6 +2313,7 @@ function renderCardiovascularResearch(rows) {
   if (camqNote) camqNote.textContent = camqCountsText(camqPts);
 
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
+  return camqPts;
 }
 /* How many scores stand on 3, 2 or 1 indicators, and how many have no sympathetic correction. The
    chart shows the case of each point by its shape, and this line gives the counts. */
@@ -2570,7 +2457,17 @@ Object.assign(window, {
   _patHeatHeader, // Shrike A8
   _patLabel,
   _patShort,
+  _patUnit,
+  hrvReasonWords,
+  hrvUnexaminedRows,
   _patPearson,
+  _patVals,
+  _patMean,
+  _patMedian,
+  _patStd,
+  hrvCardRow, // the look reads the rows as the cards do
+  hrvRowWhen,
+  hrvKindDelta,
   PAT_MIN_PAIRS,
   HEATMAP_METRICS,
   hrvTableCountText, // Shrike A4
