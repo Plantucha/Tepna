@@ -275,5 +275,51 @@
   const tile = (iconName, name, label, v, unit, sub, extra) =>
     `<div class="ov-tile"><div class="ov-ti">${icon(iconName)}</div><div class="ov-tb"><div class="ov-tl">${name}${badge(label)}</div><div class="ov-tv">${v}${v === '—' || unit == null ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub ?? ''}</div></div>${extra ?? ''}</div>`;
 
-  global.DexParts = { COLORS, chartW, breakAtGaps, outlierTop, leftOut, hatchDef, hatchRect, hatchNote, extent, axisStops, lineChart, sparkline, num, icon, badge, tile, arrMinL, arrMaxL };
+  /* The numbers of the side column get their evidence mark here, after the app has written them. `rules` pairs the
+     text of a number with its label: [['[\\d.]+ bpm', 'Mean HR']]. A dash matches no rule, so it has no mark. Only text
+     is read, never a tag, and one pass covers all rules, so no rule reads the mark of another one. */
+  const sideMarks = (html, rules) => {
+    const any = new RegExp(rules.map((r) => '(' + r[0] + ')').join('|'), 'g');
+    return html
+      .split(/(<[^>]*>)/)
+      .map((s) => (s[0] === '<' ? s : s.replace(any, (t, ...hit) => `<span class="side-val">${badge(rules[hit.slice(0, rules.length).findIndex((h) => h != null)][1])}${t}</span>`)))
+      .join('');
+  };
+  /* `parts` names the text boxes inside the host. The buttons around them stay, and so do their click handlers. */
+  function markSide(id, parts, rules) {
+    const host = document.getElementById(id);
+    if (!host) return;
+    const run = () => {
+      for (const el of parts ? host.querySelectorAll(parts) : [host]) {
+        const now = el.innerHTML,
+          marked = el.querySelector('.side-val') ? now : sideMarks(now, rules);
+        if (marked !== now) el.innerHTML = marked; // no write without a change: a write wakes this observer again
+      }
+    };
+    run();
+    new MutationObserver(run).observe(host, { childList: true });
+  }
+
+  global.DexParts = {
+    sideMarks,
+    markSide,
+    COLORS,
+    chartW,
+    breakAtGaps,
+    outlierTop,
+    leftOut,
+    hatchDef,
+    hatchRect,
+    hatchNote,
+    extent,
+    axisStops,
+    lineChart,
+    sparkline,
+    num,
+    icon,
+    badge,
+    tile,
+    arrMinL,
+    arrMaxL
+  };
 })(window);

@@ -223379,6 +223379,87 @@
       T.eq('7b · PLANT · a chart color that the light theme leaves out is found', lightInk(oxyPage.replace('--cx-orange: var(--orange);', '')), 'orange');
       /* The word also stands in the side column, where a number can stand. Its legend writes the words itself. */
       T.ok('7b · the legend of the side column does not print a word two times', /:is\(main, aside\) :is\([^)]*\.dx-legend\) \.ev::after \{ content: none; \}/.test(sheet));
+      /* Each number of the side column has its mark: the file card and the list of recordings. */
+      var SIDE = {
+        'ecgdex-night-render.js': [
+          "window.DexParts.markSide('sidebarDataInfo', '', [\n      ['[\\\\d.]+ bpm', 'Mean HR'],\n      ['[\\\\d.]+% analyzable', '% Analyzable']",
+          "window.DexParts.markSide('recSwitcher', '.ri-q', [['[\\\\d.]+%', '% Analyzable']]",
+          "window.DexParts.markSide('recSwitcher', '.ri-sub', [\n      ['[\\\\d.]+ bpm', 'Mean HR'],\n      ['rMSSD [\\\\d.]+', 'rMSSD']"
+        ],
+        'pulsedex-look-render.js': [
+          "window.DexParts.markSide('sidebarDataInfo', '', [['[\\\\d.]+ bpm', 'Pulse HR']]",
+          "window.DexParts.markSide('recSwitcherPx', '.ri-q-px', [['[\\\\d.]+%', 'Coverage']]",
+          "window.DexParts.markSide('recSwitcherPx', '.ri-sub-px', [\n      ['[\\\\d.]+ bpm', 'Pulse HR'],\n      ['rMSSD [\\\\d.]+', 'rMSSD']"
+        ],
+        'ppgdex-app.js': ["sideVal('% Analyzable', s.analyzablePct,", "sideVal('Pulse HR', s.dispHr,", "sideVal('rMSSD', s.rmssd,"],
+        'eegdex-night-render.js': ["badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1)"],
+        'glucodex-app.js': ["(Number.isFinite(r.pctActive) ? evBadge('% Sensor active') : '')"]
+      };
+      var sideGap = (src) => Object.keys(SIDE).reduce((out, f) => out.concat(SIDE[f].filter((c) => String(src[f] || '').indexOf(c) < 0).map((c) => f + ': ' + c)), []);
+      T.eq('7b · each number of the side column has its mark, in five apps', sideGap(env.sources || {}).join(), '');
+      Object.keys(SIDE).forEach((f) => {
+        var without = SIDE[f].filter((c) => {
+          var one = Object.assign({}, env.sources);
+          one[f] = String(one[f]).replace(c, '');
+          return sideGap(one).length === 1;
+        });
+        T.eq('7b · PLANT · ' + f + ' · each number that loses its mark is found', without.length, SIDE[f].length);
+      });
+      /* The mark itself: a value has it, and an absent value does not. */
+      var ppgSide = (String((env.sources || {})['ppgdex-app.js'] || '').match(/function sideVal\(label, v, text\) \{[\s\S]*?\n {2}\}/) || ['function sideVal() { return "not found"; }'])[0];
+      var side = new Function('evBadge', ppgSide + '; return sideVal;')((l) => '[' + l + ']');
+      T.eq(
+        '7b · PpgDex · a value has its mark, a value of 0 too, and an absent value has none',
+        [side('rMSSD', 31, 'rMSSD 31'), side('rMSSD', 0, 'rMSSD 0'), side('rMSSD', null, 'rMSSD —')].join('|'),
+        '<span class="side-val">[rMSSD]rMSSD 31</span>|<span class="side-val">[rMSSD]rMSSD 0</span>|<span class="side-val">rMSSD —</span>'
+      );
+      var RULES = [
+        ['[\\d.]+ bpm', 'Mean HR'],
+        ['rMSSD [\\d.]+', 'rMSSD']
+      ];
+      var parts = (src) => {
+        var w = { evBadge: (l) => '<i title="rMSSD 9 of ' + l + '"></i>' };
+        new Function('window', src)(w);
+        return w.DexParts;
+      };
+      var mark = (src) => ['2.9 h · 56 bpm · rMSSD 0', '— · rMSSD —', '<b title="7 bpm">7 h</b>'].map((h) => parts(src).sideMarks(h, RULES)).join('|');
+      var MARKED =
+        '2.9 h · <span class="side-val"><i title="rMSSD 9 of Mean HR"></i>56 bpm</span> · <span class="side-val"><i title="rMSSD 9 of rMSSD"></i>rMSSD 0</span>|— · rMSSD —|<b title="7 bpm">7 h</b>';
+      T.eq('7b · a number of the side column has its mark, a dash has none, and a tag stays as it is', mark(partInk), MARKED);
+      T.ok('7b · PLANT · a reader that goes into the tags is found', mark(partInk.replace("s[0] === '<' ? s : ", '')) !== MARKED);
+      /* The box is read again only after a change. A write without a change would wake the observer without end. */
+      var runs = (src, text) => {
+        var box = { innerHTML: text, writes: 0, querySelector: () => (/side-val/.test(box.innerHTML) ? {} : null) },
+          cb = null,
+          host = new Proxy(box, {
+            set: (o, k, v) => {
+              o[k] = v;
+              if (k === 'innerHTML') o.writes++;
+              return true;
+            }
+          });
+        var P2 = new Function('window', 'document', 'MutationObserver', src + '; return window.DexParts;')({ evBadge: (l) => '[' + l + ']' }, { getElementById: () => host }, function (f) {
+          cb = f;
+          this.observe = function () {};
+        });
+        P2.markSide('x', '', RULES);
+        cb();
+        cb();
+        return box.writes + ' ' + box.innerHTML;
+      };
+      T.eq('7b · a box with a number is written one time', runs(partInk, '56 bpm'), '1 <span class="side-val">[Mean HR]56 bpm</span>');
+      T.eq('7b · a box with a dash is not written', runs(partInk, '—'), '0 —');
+      T.eq('7b · PLANT · a write without a change is found', runs(partInk.replace('if (marked !== now) ', ''), '—'), '3 —');
+      /* Faint notes: a solid gray in the light theme, not a pale ink and not a faded one. */
+      var faint = (t) => /body\.light main span\[style\^="opacity:"\] \{ opacity: 1 !important; color: var\(--text3\); \}/.test(t);
+      T.ok('7b · a faint note has its full ink in the light theme', faint(sheet));
+      T.ok('7b · PLANT · a note that stays faint is found', !faint(sheet.replace('main span[style^="opacity:"] { opacity: 1 !important;', 'main span[style^="opacity:"] { opacity: .6;')));
+      var noteInk = (f) => /body\.light \.prof-sublabel \{ color: var\(--text3\) !important; \}/.test(f);
+      ['OxyDex.src.html', 'HRVDex.src.html'].forEach((f) => {
+        var page = (env.srcHtml || {})[f] || '';
+        T.ok('7b · ' + f + ' · the notes of the profile have the solid gray', noteInk(page));
+        T.ok('7b · PLANT · ' + f + ' · the old gray of the notes is found', !noteInk(page.replace(/(body\.light \.prof-sublabel \{ color: )var\(--text3\)/, '$1#888')));
+      });
       /* A narrow card has no place beside its value, so the small line has its own row there. */
       var lineRow = (t) =>
         /@media screen and \(min-width: 721px\) and \(max-width: 1500px\) \{\s*\.ov-tile:has\(> \.ov-spark\) \{ flex-wrap: wrap;[^}]*\}[^}]*\}\s*\.ov-tile > \.ov-spark \{ position: static;/.test(t);

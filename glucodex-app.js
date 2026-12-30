@@ -563,6 +563,7 @@ import './glucodex-profile.js';
       ' ' +
       UI.pctText(r.gmi) +
       '<br>' +
+      (Number.isFinite(r.pctActive) ? evBadge('% Sensor active') : '') +
       r.pctActive +
       '% sensor active';
     drawPages();
