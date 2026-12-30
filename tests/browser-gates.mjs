@@ -896,10 +896,10 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-/* 2, and not 7: ECGDex, PpgDex, PulseDex, CPAPDex, OxyDex and HRVDex keep their exports in a menu, so they dock no bar. EEGDex and
+/* 1, and not 7: ECGDex, PpgDex, PulseDex, CPAPDex, OxyDex, HRVDex and GlucoDex keep their exports in a menu, so they dock no bar. EEGDex and
    MotionDex have such a menu too. `shellCensus` opens each menu. */
-const MOBILE_BAR_SEEN_FLOOR = 2;
-const MOBILE_SHELL_SEEN_FLOOR = 7;
+const MOBILE_BAR_SEEN_FLOOR = 1;
+const MOBILE_SHELL_SEEN_FLOOR = 9;
 const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on

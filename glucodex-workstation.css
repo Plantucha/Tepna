@@ -137,6 +137,8 @@ body.dx-paper main .gl-more .card:has(.gang-stream, table) { break-inside: auto 
 body.dx-paper main .gang-ev { break-inside: avoid; }
 body.dx-paper main .gl-more > summary { break-after: avoid; }
 body.dx-paper main .scope-card { break-inside: avoid; }
+/* The paper is narrow, so the phone height applies to it. The drawing takes that height before it prints. */
+body.dx-paper #gluCanvas { height: 250px; }
 body.dx-paper .gl-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media print {
   .gl-card, .gl-s7, .ov-tile { break-inside: avoid; }
