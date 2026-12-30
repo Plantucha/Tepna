@@ -125,19 +125,226 @@ import { PPGUI } from './ppgdex-render.js';
     const hit = (items || []).find((p) => String(p.name).toUpperCase() === want);
     return hit && typeof hit.text === 'string' ? { name: hit.name, text: toText(hit.text, leadMs) } : null;
   }
-  async function readMuseOptics(f) {
-    const reader = f.stream().pipeThrough(new TextDecoderStream()).getReader();
-    const ppg = new window.MuseFrame.OpticsPpg({
-      hostMs: (s) => {
-        const ts = DSP.parseTimestamp(s);
-        return ts ? ts.tMs : null;
-      }
+  /* ONE NIGHT, SEVERAL FILES. The recorder of the headband starts a new file at each reconnect, so one
+     night can arrive as three recordings. Files of one headband that follow each other within
+     `MUSE_JOIN_MS` become ONE optical text, in time order, under the name of the first file. Nothing
+     fills the time between them: the device time starts again in each file, so `parsePPG` sees a clock
+     restart there, puts the new stretch on the host stamps and names the restart in the result. Files
+     that overlap, or whose stamps do not parse, stay apart. `offsetMs` is the start of a file on the
+     axis of the joined record. PURE, so the suite reads it with no DOM. */
+  const MUSE_JOIN_MS = 3600000;
+  function joinMuseNight(items, stampOf) {
+    const cut = (t) => t.slice(t.indexOf('\n') + 1);
+    const list = items.map((p) => {
+      const body = cut(p.text).trimEnd(),
+        end = body.indexOf('\n'),
+        ts = (line) => (line ? stampOf(line.split(';')[0]) : null);
+      return { p, key: p.name.replace(/_\d{8}_?\d{6}_PPG\.txt$/i, ''), from: ts(end < 0 ? body : body.slice(0, end)), to: ts(body.slice(body.lastIndexOf('\n') + 1)) };
     });
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) return ppg.finish();
-      ppg.push(value);
+    const at = (x) => (x.from == null ? Infinity : x.from); // a file with no stamp goes last
+    list.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+    const nights = [];
+    for (const one of list) {
+      const night = nights.find((n) => {
+        const last = n[n.length - 1];
+        return last.key === one.key && last.to != null && one.from != null && one.from >= last.to && one.from - last.to <= MUSE_JOIN_MS;
+      });
+      if (night) night.push(one);
+      else nights.push([one]);
     }
+    return nights.map((n) => {
+      if (n.length === 1) return n[0].p;
+      return {
+        ...n[0].p,
+        text: n.map((x, i) => (i ? cut(x.p.text) : x.p.text).trimEnd()).join('\n') + '\n',
+        museParts: n.map((x, i) => ({ name: x.p.name, offsetMs: x.from - n[0].from, gapMs: i ? x.from - n[i - 1].to : 0 }))
+      };
+    });
+  }
+  /* The seam files of a joined night as one text. Each counts from the start of its own file, so its lead
+     moves back by the start of that file. One absent file leaves the seams of the night unknown. */
+  function museNightSeams(pf, seamsOf) {
+    const parts = (pf.museParts || [{ name: pf.name, offsetMs: 0 }]).map((x) => seamsOf(x.name, x.offsetMs));
+    if (parts.some((x) => !x)) return null;
+    return { name: parts[0].name, names: parts.map((x) => x.name), text: parts.map((x) => x.text).join('\n') };
+  }
+  function museJoinNote(pf) {
+    if (!pf.museParts) return null;
+    const lost = Math.round(pf.museParts.reduce((sum, x) => sum + x.gapMs, 0) / 1000);
+    return pf.museParts.length + ' Muse files are one recording; ' + (lost < 120 ? lost + ' s' : Math.round(lost / 60) + ' min') + ' between them have no signal';
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     THE LANE — one recording is read and analysed off the page's thread
+     ────────────────────────────────────────────────────────────────────────
+     `_ppgSteps` holds the whole work: the optical rows of a headband file, the parse, the analysis. Its
+     text travels to a worker beside the page's own inline modules, so there is one analysis and no copy.
+     It reads nothing of this file. The page runs the same steps on its own thread when no worker answers:
+     an unbuilt page has no inline text, and a worker without one of its modules refuses by name.
+     ════════════════════════════════════════════════════════════════════════ */
+  function _ppgSteps(/** @type {any} */ w) {
+    let held = null; // the parsed recording, between `parse` and `finish`
+    return {
+      async optics(/** @type {any} */ d, /** @type {any} */ say) {
+        const reader = d.file.stream().pipeThrough(new TextDecoderStream()).getReader();
+        const ppg = new w.MuseFrame.OpticsPpg({
+          hostMs: (s) => {
+            const ts = w.PPGDSP.parseTimestamp(s);
+            return ts ? ts.tMs : null;
+          }
+        });
+        for (let read = 0; ; ) {
+          const { done, value } = await reader.read();
+          if (done) return ppg.finish();
+          ppg.push(value);
+          read += value.length; // the frame file is plain ASCII: one character is one byte
+          say(null, null, read);
+        }
+      },
+      parse(/** @type {any} */ d) {
+        held = d.opts ? w.PPGDSP.parsePPG(d.text, { runsText: d.opts.runsText, seamsText: d.opts.seamsText }) : w.PPGDSP.parsePPG(d.text);
+        return held;
+      },
+      async finish(/** @type {any} */ d, /** @type {any} */ say) {
+        const DSP = w.PPGDSP,
+          { acc, accruns, gyro, magn, ppi } = d.texts;
+        // §3.2 — the ACC's own `_ACCRUNS.txt`, when the drop carried one, so a held run is not read as stillness.
+        held.acc = acc == null ? null : accruns != null ? DSP.parseSensorXYZ(acc, { runsText: accruns }) : DSP.parseSensorXYZ(acc);
+        held.gyro = gyro == null ? null : DSP.parseSensorXYZ(gyro);
+        held.magn = magn == null ? null : DSP.parseSensorXYZ(magn);
+        held.devicePPI = ppi == null ? null : DSP.parseDevicePPI(ppi);
+        Object.assign(held, d.facts);
+        const rec = DSP.settleRecord(held); // the edge-settle floor, before any channel is detected
+        // §2b: detect the 3 optical channels concurrently in the Worker pool (byte-identical
+        // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
+        // reuses rec._preChannels for the consensus merge + HRV.
+        say(42, 'Finding the pulses in each light channel…');
+        rec._preChannels = d.sign == null ? await DSP.detectChannelsAsync(rec) : rec.ch.map((c) => DSP.detectChannel(c, rec.fs, d.sign));
+        return DSP.analyze(rec, say);
+      }
+    };
+  }
+  const LANE_SCRIPTS = [
+    'clock.js',
+    'kernel-constants.js',
+    'signal-frame.js',
+    'export-schema.js',
+    'dex-export.js',
+    'metric-registry.js',
+    'ppgdex-registry.js',
+    'muse-frame.js',
+    'sq-table.js',
+    'ppgdex-dsp.js',
+    'ppgdex-morph.js'
+  ];
+  const LANE_NEEDS = ['DexClock', 'DexKernel', 'SignalFrame', 'MetricRegistry', 'PpgRegistry', 'MuseFrame', 'SQTable', 'PPGDSP', 'PPGMorph'];
+  /* The body of the worker. A refusal of a parser keeps the fields it carries: the ring twin reads them. */
+  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs, /** @type {any} */ makeSteps) {
+    let steps = null;
+    w.onmessage = async (/** @type {any} */ e) => {
+      const { id, step, data } = e.data;
+      try {
+        if (!steps) {
+          if (w.__dexEsm) w.__dexEsm.require('ppgdex-dsp.js');
+          const absent = needs.filter((n) => w[n] == null);
+          if (absent.length) throw new Error('not in the worker: ' + absent.join(', '));
+          steps = makeSteps(w);
+        }
+      } catch (err) {
+        w.postMessage({ id, cannot: err.message || String(err) });
+        return;
+      }
+      let out;
+      try {
+        out = await steps[step](data, (pct, msg, read) => w.postMessage({ id, pct, msg, read }));
+      } catch (err) {
+        w.postMessage({ id, refused: { ...err, message: (err && err.message) || String(err) } });
+        return;
+      }
+      try {
+        if (out && out._fmt) out._fmt = null; // four functions of the DSP: the page puts its own back
+        w.postMessage({ id, out });
+      } catch (err) {
+        w.postMessage({ id, cannot: err.message || String(err) });
+      }
+    };
+  }
+  let _laneURL = null;
+  function _laneWorker() {
+    if (typeof Worker === 'undefined') return null;
+    if (_laneURL === null) {
+      const src = LANE_SCRIPTS.map((n) => {
+        const el = document.querySelector('script[data-inline-src="' + n + '"]');
+        return el ? el.textContent : '';
+      });
+      const body = 'self.window = self;\n' + src.join('\n;\n') + '\n;(' + _laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ', ' + _ppgSteps + ');';
+      _laneURL = src.every((t) => t.trim()) ? URL.createObjectURL(new Blob([body], { type: 'application/javascript' })) : '';
+    }
+    return _laneURL ? new Worker(_laneURL) : null;
+  }
+  /* One lane for each drop. `run(step, data, say)` answers what the step answers, or throws its refusal.
+     When the worker cannot do a step, the page does it, and first repeats the parse that the worker held. */
+  function openLane() {
+    let worker = null,
+      here = null,
+      parsedFrom = null,
+      broken = null, // why the worker stopped: it can stop while no step waits for it
+      failed = (/** @type {string} */ _why) => {},
+      n = 0;
+    try {
+      worker = _laneWorker();
+      if (worker)
+        worker.onerror = (e) => {
+          if (e.preventDefault) e.preventDefault();
+          broken = e.message || 'the worker stopped';
+          failed(broken);
+        };
+    } catch (_e) {
+      worker = null; // the page does the work
+    }
+    const away = (step, data, say) =>
+      new Promise((resolve, reject) => {
+        const id = ++n;
+        failed = (why) => resolve({ cannot: why });
+        if (broken) {
+          failed(broken);
+          return;
+        }
+        worker.onmessage = (e) => {
+          const m = e.data;
+          if (m.id !== id) return;
+          if ('out' in m || m.cannot) resolve(m);
+          else if (m.refused) reject(Object.assign(new Error(m.refused.message), m.refused));
+          else say(m.pct, m.msg, m.read);
+        };
+        worker.postMessage({ id, step, data });
+      });
+    return {
+      async run(/** @type {string} */ step, /** @type {any} */ data, /** @type {any} */ say) {
+        if (worker) {
+          const got = await away(step, data, say);
+          if (!got.cannot) {
+            if (step === 'parse') parsedFrom = data;
+            if (step === 'finish') got.out._fmt = { fmtClock: DSP.fmtClock, fmtClockSec: DSP.fmtClockSec, fmtDate: DSP.fmtDate, fmtDateTime: DSP.fmtDateTime };
+            document.body.dataset.lane = 'worker';
+            return got.out;
+          }
+          console.warn('PpgDex: the page does this work itself —', got.cannot);
+          worker.terminate();
+          worker = null;
+        }
+        document.body.dataset.lane = 'page';
+        if (!here) {
+          here = _ppgSteps(window);
+          if (step === 'finish' && parsedFrom) here.parse(parsedFrom);
+        }
+        return here[step](data, say);
+      },
+      end() {
+        if (worker) worker.terminate();
+        worker = null;
+      }
+    };
   }
 
   // ── multi-part split files ────────────────────────────────────────────────
@@ -176,27 +383,44 @@ import { PPGUI } from './ppgdex-render.js';
     const files = picked.kept;
     if (!files.length) return;
     const seq = ++SEQ;
+    const lane = openLane();
+    const rawBytes = files.filter((f) => MUSE_RAW_RE.test(f.name)).reduce((a, f) => a + f.size, 0);
+    const allBytes = files.reduce((a, f) => a + f.size, 0);
+    UI.load.begin(seq, { kind: !rawBytes ? 'file' : rawBytes === allBytes ? 'headband' : 'mixed', mb: allBytes / 1e6 });
+    let shown = null; // the session of this drop that the page opened with, while the others are still read
+    const say = (pct, msg) => {
+      if (seq >= CLEAR_SEQ) progress(pct, msg);
+    };
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
     const museLeadMs = {}; // per optical primary, the device time from the first packet to the first optical sample
+    const museJoined = []; // the files of one night that became one recording, named in the result line
     const museLoss = []; // EVX-1 · a Muse recording's link loss, named in the result line
     const refused = []; // PS-2 A5: each file this drop refused, named on the refusal line
     const readPlain = (f) => f.text().then((text) => ({ name: f.name, text, kind: classify(f.name), stampMs: fnameStampMs(f.name) }));
     Promise.all(files.filter((f) => !MUSE_RAW_RE.test(f.name)).map(readPlain))
       .then(async (parsed) => {
         // One Muse recording at a time: each is up to 400 MB of text, and only its optical rows are kept.
+        const optical = [];
+        let rawDone = 0;
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
-          const got = await readMuseOptics(f);
+          const got = await lane.run('optics', { file: f }, (_p, _m, read) => UI.load.read(seq, (rawDone + read) / rawBytes));
           if (seq < CLEAR_SEQ) return;
+          rawDone += f.size;
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
           if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
-          if (got.text) parsed.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
+          if (got.text) optical.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
         if (seq < CLEAR_SEQ) return;
+        for (const p of joinMuseNight(optical, (raw) => (DSP.parseTimestamp(raw) || { tMs: null }).tMs)) {
+          parsed.push(p);
+          const joined = museJoinNote(p);
+          if (joined) museJoined.push(joined);
+        }
         if (!parsed.length && museRefused.length) {
           showErr('No PPG in ' + museRefused.join(', ') + '.');
           showRefusal(museRefused);
@@ -250,7 +474,8 @@ import { PPGUI } from './ppgdex-render.js';
         const plan = ING.planIngestPpg(parsed, { sniffedForeign });
         // the ring file of each session that the other ring file replaces
         let skipped = plan.skipped.concat(picked.dropped.map((f) => ({ name: f.name, kind: 'duplicate' }))); // foreign + sniff-foreign + duplicate-session (set aside, reported)
-        let ppgFiles = plan.ppgPrimaries; // deduped real PPG primaries, drop order
+        // Deduped real PPG primaries: the longest first, so the page opens with the night, and a headband last.
+        const ppgFiles = plan.ppgPrimaries.slice().sort((a, b) => Number(isMuse(a.name)) - Number(isMuse(b.name)) || b.text.length - a.text.length);
         if (plan.hr.length)
           showOK('Ignored ' + plan.hr.length + ' Polar `*_HR.txt` device-HR file' + (plan.hr.length > 1 ? 's' : '') + ' — PpgDex analyzes the raw PPG waveform; drop the matching `*_PPG.txt`.');
         if (!ppgFiles.length) {
@@ -267,9 +492,14 @@ import { PPGUI } from './ppgdex-render.js';
           let pf = ppgFiles[pi];
           let eligible = plan.eligibleByPrimary[pf.name] || {};
           let ringRawRefusal = null; // the refused raw file of a session that its pleth twin answers
+          UI.load.part(
+            seq,
+            pi,
+            ppgFiles.map((x) => x.text.length)
+          );
           progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + pf.name + '…');
           /* One primary with its own two sidecars. The raw ring file and its pleth twin each take this road. */
-          const parseOne = () => {
+          const parseOne = async () => {
             // SAMPLE-VALIDITY-ENVELOPE §3.2 — the `…_PPGRUNS.txt` validity sidecar is picked BEFORE the parse
             // (its text must reach parsePPG itself), so the nearest pick uses the FILENAME stamp, not the
             // parsed rec.t0Ms the other companions use below. Absent → the exact single-argument call as before.
@@ -277,20 +507,20 @@ import { PPGUI } from './ppgdex-render.js';
             // SEAM-SIDECAR-CONSUMPTION §4 — the `…_PPGSEAMS.txt` clock-seam sidecar is picked the same way and
             // for the same reason: parsePPG itself reads it, so the pick cannot wait for the parsed rec.t0Ms.
             // Absent → `_ppgSeamState` reads seams UNKNOWN (never zero), per the owner's 2026-11-05 ruling.
-            const seams = isMuse(pf.name) ? museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText) : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
+            const seams = isMuse(pf.name)
+              ? museNightSeams(pf, (name, at) => museSeamsOf(name, parsed, museLeadMs[name] - at, DSP.museSeamsText))
+              : ING.pickNearestByStamp(eligible.seams || [], pf.stampMs);
             // Both sidecars ride in ONE options object, as the two adapters pass them: a `null` member is
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
-            const got =
-              runs || seams
-                ? DSP.parsePPG(pf.text, { runsText: runs && typeof runs.text === 'string' ? runs.text : null, seamsText: seams && typeof seams.text === 'string' ? seams.text : null })
-                : DSP.parsePPG(pf.text);
+            const opts = runs || seams ? { runsText: runs && typeof runs.text === 'string' ? runs.text : null, seamsText: seams && typeof seams.text === 'string' ? seams.text : null } : null;
+            const got = await lane.run('parse', { text: pf.text, opts }, say);
             return { rec: got, runsF: runs, seamsF: seams };
           };
           let rec, runsF, seamsF;
           try {
             try {
-              ({ rec, runsF, seamsF } = parseOne());
+              ({ rec, runsF, seamsF } = await parseOne());
             } catch (e) {
               const twin = ringTwinOf(pf.name, picked.dropped);
               if (!twin) throw e;
@@ -301,7 +531,7 @@ import { PPGUI } from './ppgdex-render.js';
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
               skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
-              ({ rec, runsF, seamsF } = parseOne());
+              ({ rec, runsF, seamsF } = await parseOne());
             }
           } catch (e) {
             showErr(e.message || String(e));
@@ -309,6 +539,7 @@ import { PPGUI } from './ppgdex-render.js';
             if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
             continue;
           }
+          if (seq < CLEAR_SEQ) return;
           rec.source = 'file';
           rec.fname = pf.name;
           const muse = isMuse(pf.name);
@@ -331,17 +562,14 @@ import { PPGUI } from './ppgdex-render.js';
             ppiF = nearest('ppi'),
             markF = nearest('marker'),
             accRunsF = accF ? nearest('accruns') : null;
-          // §3.2 — the ACC's own `_ACCRUNS.txt`, when the drop carried one, so a held run is not read as stillness.
-          rec.acc = accF ? (accRunsF ? DSP.parseSensorXYZ(accF.text, { runsText: accRunsF.text }) : DSP.parseSensorXYZ(accF.text)) : null;
-          rec.gyro = gyroF ? DSP.parseSensorXYZ(gyroF.text) : null;
-          rec.magn = magF ? DSP.parseSensorXYZ(magF.text) : null;
-          rec.devicePPI = ppiF ? DSP.parseDevicePPI(ppiF.text) : null;
+          const textOf = (f) => (f ? f.text : null);
+          const texts = { acc: textOf(accF), accruns: textOf(accRunsF), gyro: textOf(gyroF), magn: textOf(magF), ppi: textOf(ppiF) }; // the lane parses them
           rec.companions = { acc: accF ? accF.name : null, gyro: gyroF ? gyroF.name : null, magn: magF ? magF.name : null, ppi: ppiF ? ppiF.name : null, marker: markF ? markF.name : null };
           rec.companions.runs = runsF ? runsF.name : null; // §3.2 — which validity sidecar fed parsePPG, or none
           rec.companions.accruns = accRunsF ? accRunsF.name : null; // and which one fed the ACC parse
           rec.companions.seams = seamsF ? seamsF.name : null; // §4 — which clock-seam sidecar fed parsePPG, or none
           // the planner sets a `_RAWSEAMS` file aside by its name; one that fed a parse was not set aside
-          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => x.name !== seamsF.name);
+          if (seamsF && isMuse(pf.name)) skipped = skipped.filter((x) => !seamsF.names.includes(x.name));
           if (markF) {
             const rows = markF.text.split(/\r?\n/);
             const mk = [];
@@ -361,13 +589,10 @@ import { PPGUI } from './ppgdex-render.js';
           const recWhole = rec; // the raw lanes the EDF export writes, before the settle cut
           try {
             if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
-            rec = DSP.settleRecord(rec); // the edge-settle floor, before any channel is detected
-            // §2b: detect the 3 optical channels concurrently in the Worker pool (byte-identical
-            // serial fallback when Worker is unavailable — the headless/gated path); analyze() then
-            // reuses rec._preChannels for the consensus merge + HRV on the main thread.
-            rec._preChannels = muse ? rec.ch.map((c) => DSP.detectChannel(c, rec.fs, MUSE_SIGN)) : await DSP.detectChannelsAsync(rec);
+            const facts = {};
+            for (const k of ['source', 'fname', 'site', 'companions', 'markers', 'footHiHz']) if (rec[k] !== undefined) facts[k] = rec[k];
+            r = await lane.run('finish', { texts, facts, sign: muse ? MUSE_SIGN : null }, say);
             if (seq < CLEAR_SEQ) return;
-            r = DSP.analyze(rec, progress);
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
             r.fileParts = pf.fileParts || null; // which parts of a split recording the export must name
@@ -386,6 +611,14 @@ import { PPGUI } from './ppgdex-render.js';
           addedKeys.push(key);
           if (ringRawRefusal) rawRefused.push(ringRawRefusal);
           added++;
+          /* The first session that is ready opens the page, and the others follow behind it. A headband
+             waits: it is the second opinion, and it leads only a drop that holds nothing else. */
+          if (shown === null && !muse && pi < ppgFiles.length - 1 && seq >= VIEW_SEQ) {
+            VIEW_SEQ = seq;
+            shown = activeKey = key;
+            await renderInTurns(r);
+            if (seq < CLEAR_SEQ) return;
+          }
         }
         /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
         if (refused.length || museRefused.length) showRefusal(refused.concat(museRefused));
@@ -409,8 +642,11 @@ import { PPGUI } from './ppgdex-render.js';
           const late = seq < VIEW_SEQ;
           if (!late) {
             VIEW_SEQ = seq;
-            activeKey = best;
-            renderSession(allSessions[activeKey]);
+            if (shown === null || activeKey === shown) activeKey = best; // a session that the person opened meanwhile stays
+            if (activeKey === shown) {
+              renderSwitcher();
+              renderCrossNight();
+            } else await renderInTurns(allSessions[activeKey]);
             try {
               localStorage.setItem('ppgdex_active', activeKey);
             } catch {}
@@ -426,9 +662,11 @@ import { PPGUI } from './ppgdex-render.js';
           }
           if (rawRefused.length) msg += ' The raw ring file refused and the pleth file answered: ' + rawRefused.map((x) => x.file + ' (' + x.reason + ')').join(', ') + '.';
           if (museRefused.length) msg += ' No PPG in ' + museRefused.join(', ') + '.';
+          if (museJoined.length) msg += ' ' + museJoined.join('; ') + '.';
           if (museLoss.length) msg += ' Muse link loss: ' + museLoss.join('; ') + '.';
           if (late) msg += ' The view stays on the newer drop.';
           showOK(msg);
+          UI.load.end(seq, true);
         }
         setTimeout(() => {
           $('prog').classList.remove('show');
@@ -440,6 +678,10 @@ import { PPGUI } from './ppgdex-render.js';
         showErr(e.message || String(e));
         showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
+      })
+      .finally(() => {
+        lane.end();
+        UI.load.end(seq);
       });
   }
   // §2 no-PPG report: distinguish "a foreign file was dropped" (route to the right Dex) from a truly
@@ -467,7 +709,35 @@ import { PPGUI } from './ppgdex-render.js';
   // ════════════════════════════════════════════════════════════════════════
   //  RENDER one session
   // ════════════════════════════════════════════════════════════════════════
+  /* The page of one session, as parts that are drawn in this order. The first part opens the page. */
+  function sessionParts(r) {
+    return [
+      () => drawTop(r),
+      () => renderQuality(r),
+      () => renderCharts(r),
+      () => renderMorph(r),
+      () => renderMotion(r),
+      () => renderValidation(r),
+      () => renderGanglior(r),
+      () => renderTable(r),
+      () => renderCrossNight()
+    ];
+  }
+  let _drawn = 0;
   function renderSession(r) {
+    _drawn++;
+    for (const part of sessionParts(r)) part();
+  }
+  /* The same page with a paint between two parts. A newer drawing ends this one. */
+  async function renderInTurns(r) {
+    const mine = ++_drawn;
+    for (const part of sessionParts(r)) {
+      part();
+      await new Promise((go) => setTimeout(go, 0));
+      if (mine !== _drawn) return;
+    }
+  }
+  function drawTop(r) {
     /* SITE-SCOPED BADGES (PPGDEX-SITE-WIRING §1). Must run BEFORE any render*, because every one of
        them resolves badges through evBadge → PpgRegistry.badgeForLabel, which now consults this.
        Until this line existed, `idForSite` had no caller at all: the O2Ring finger downgrade was
@@ -488,15 +758,7 @@ import { PPGUI } from './ppgdex-render.js';
     renderDeviceLine(r);
     renderContext(r);
     renderKPI(r);
-    renderQuality(r);
-    renderCharts(r);
-    renderMorph(r);
-    renderMotion(r);
-    renderValidation(r);
-    renderGanglior(r);
-    renderTable(r);
     renderSwitcher();
-    renderCrossNight();
 
     document.body.classList.add('has-data');
     document.body.dataset.source = /^Polar_Sense_synthetic_/.test(r.fname || '') ? 'synthetic' : '';
@@ -2217,6 +2479,8 @@ import { PPGUI } from './ppgdex-render.js';
   function clearAll() {
     clearRefusal();
     CLEAR_SEQ = VIEW_SEQ = ++SEQ;
+    _drawn++;
+    UI.load.end(null);
     allSessions = {};
     edfSources = {};
     activeKey = null;
@@ -2247,6 +2511,7 @@ import { PPGUI } from './ppgdex-render.js';
 
   // ── UI helpers ────────────────────────────────────────────────────────────
   function progress(pct, msg) {
+    UI.load.step(pct, msg);
     const p = $('prog');
     p.classList.add('show');
     $('progBar').style.width = Math.min(100, pct) + '%';
