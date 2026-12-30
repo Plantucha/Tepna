@@ -237,6 +237,8 @@ const ok = (cond, what) => {
     'Klimbat oximeter feature network, release v0.4.0',
     'This page carries the five only',
     'scores each night alone',
+    'these five networks alone agreed with the sleep laboratory at a kappa of 0.30 (95 % interval 0.28 to 0.32)',
+    'the laboratory scored wake in only about one in four of the epochs that they called wake',
     'A ring is another device',
     'Deep amount not validated',
     'ring motion byte is not an input',

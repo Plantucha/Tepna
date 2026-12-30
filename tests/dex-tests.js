@@ -12655,6 +12655,89 @@
       var winRows = DS.windowVerdict(back, t0 + 120000, t0 + 420000, { rows: { from: 4, to: 66 } });
       T.eq('CONTROL · a real row span still sees it', JSON.stringify([winRows.continuous, winRows.reason]), '[false,"clock-seam"]');
     });
+    group('∅ clock-seam — a window over a step that the scan could not settle has no verdict', 'clock · clock-seam · absence', function (T) {
+      var DS = env.DexSeam || (typeof DexSeam !== 'undefined' ? DexSeam : null);
+      if (!DS || typeof DS.windowVerdict !== 'function') {
+        T.ok('DexSeam.windowVerdict is reachable', false, 'clock-seam.js not loaded — this group cannot run and must not read as a pass');
+        return;
+      }
+      var t0 = Date.UTC(2026, 0, 5, 22, 0, 0);
+      /* `steps` is a list of [row, ms]: from that row on, the clock is off by that much more. */
+      var mk = function (n, steps) {
+        var a = [];
+        for (var i = 0; i < n; i++) {
+          var off = 0;
+          for (var k = 0; k < steps.length; k++) if (i >= steps[k][0]) off += steps[k][1];
+          a.push(t0 + i * 4000 + off);
+        }
+        return a;
+      };
+      var say = function (v) {
+        return JSON.stringify([v.decided, v.continuous, v.reason, v.coveragePct, v.coveredMs, v.dropoutMs]);
+      };
+      var OPEN = '[false,null,"clock-step-unsettled",null,null,null]';
+      var end = t0 + 120 * 4000;
+
+      // The clock goes back 89 s in the last five of 120 rows: the file ends before the scan can settle it.
+      var back = DS.seamScan(mk(120, [[115, -89000]]));
+      T.eq('PRECONDITION · the scan lists the late back-step as unsettled, and as no seam', JSON.stringify([back.seams.length, back.unsettled.length]), '[0,1]');
+      var over = DS.windowVerdict(back, t0, end);
+      T.eq('a window over that step is not continuous and not refused: it has no verdict', say(over), OPEN);
+      T.eq('…it names the step', JSON.stringify([over.unsettled.length, over.unsettled[0].idx, over.unsettled[0].reason]), '[1,115,"recovery-truncated"]');
+      T.eq('…and it still states its own length', over.spanMs, 480000);
+      T.eq('a window that ends before the step stays continuous', say(DS.windowVerdict(back, t0, t0 + 200000)), '[true,true,null,100,200000,0]');
+      T.eq('by rows, a window that holds both sides of the step has no verdict', DS.windowVerdict(back, t0, end, { rows: { from: 0, to: 115 } }).continuous, null);
+      T.eq('…and a window that stops one row earlier stays continuous', DS.windowVerdict(back, t0, end, { rows: { from: 0, to: 114 } }).continuous, true);
+
+      // Two off-phase jumps two rows apart: neither has three in-bar intervals on both sides.
+      var fwd = DS.seamScan(
+        mk(120, [
+          [60, 138000],
+          [62, 138000]
+        ])
+      );
+      T.eq('PRECONDITION · the scan settles neither of two close off-phase jumps', JSON.stringify([fwd.seams.length, fwd.unsettled.length]), '[0,2]');
+      T.eq('a window over two unsettled jumps has no verdict', say(DS.windowVerdict(fwd, t0, end + 276000)), OPEN);
+
+      // One settled seam and one unsettled step: the settled one decides.
+      var both = DS.seamScan(
+        mk(120, [
+          [40, -90000],
+          [115, -89000]
+        ])
+      );
+      T.eq('PRECONDITION · the scan holds one seam and one unsettled step', JSON.stringify([both.seams.length, both.unsettled.length]), '[1,1]');
+      var vBoth = DS.windowVerdict(both, t0, end);
+      T.eq('a settled seam still refuses, under its own reason', JSON.stringify([vBoth.decided, vBoth.continuous, vBoth.reason, vBoth.seams.length]), '[true,false,"clock-seam",1]');
+
+      // A re-ordered packet: its way back is off-phase and listed, and it is no open step.
+      var late = mk(120, []);
+      late[60] -= 7200;
+      var ro = DS.seamScan(late);
+      T.eq('PRECONDITION · the way back of a re-ordered packet is listed, with its mark', JSON.stringify([ro.reorders.length, ro.unsettled.map((q) => q.reorderReturn)]), '[1,[true]]');
+      T.eq('a window over one late row stays continuous, with nothing lost', say(DS.windowVerdict(ro, t0, end)), '[true,true,null,100,480000,0]');
+      // The same late row, and 160 s of rows are lost behind it: the loss is that of the dropout alone.
+      var alone = DS.windowVerdict(DS.seamScan(mk(120, [[61, 160000]])), t0, end + 160000);
+      var lateLost = mk(120, [[61, 160000]]);
+      lateLost[60] -= 7200;
+      T.eq('CONTROL · the dropout alone loses 160 s', alone.dropoutMs, 160000);
+      T.eq('a dropout on the way back of a late row costs the same coverage as the dropout alone', say(DS.windowVerdict(DS.seamScan(lateLost), t0, end + 160000)), say(alone));
+      // The limit of the rule: two late rows together are not told from a short clock fault.
+      var two = mk(120, []);
+      two[60] -= 7200;
+      two[61] -= 7200;
+      T.eq('LIMIT · two late rows together have no verdict', DS.windowVerdict(DS.seamScan(two), t0, end).continuous, null);
+      // The same packet, and the clock also jumps forward while it comes back.
+      var hid = mk(120, [[61, 138000]]);
+      hid[60] -= 7200;
+      var hs = DS.seamScan(hid);
+      T.eq('PRECONDITION · a jump inside the way back has no such mark', JSON.stringify([hs.reorders.length, hs.unsettled.map((q) => q.reorderReturn)]), '[1,[false]]');
+      T.eq('a jump inside the way back of a packet has no verdict', DS.windowVerdict(hs, t0, end + 138000).continuous, null);
+
+      // CONTROL · a dropout near the end is reduced coverage, and keeps its verdict.
+      var drop = DS.windowVerdict(DS.seamScan(mk(120, [[115, 160000]])), t0, end + 160000);
+      T.ok('CONTROL · a dropout in the last rows stays continuous with reduced coverage', drop.continuous === true && drop.coveragePct < 100, say(drop));
+    });
     group('∅ clock-seam tripwire — the MID-FILE step the endpoint guards cannot see', 'clock · clock-seam · oxydex-dsp · pulsedex-dsp · absence', function (T) {
       var DS = env.DexSeam || (typeof DexSeam !== 'undefined' ? DexSeam : null);
       if (!DS || typeof DS.seamScan !== 'function') {

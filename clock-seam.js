@@ -257,15 +257,21 @@
     /* The level each sample fell FROM: the running maximum over everything before it. A plain
        previous-stamp comparison cannot serve, because the stamp before a re-ordered one is itself
        inside the disordered patch. */
-    var runMaxBefore = [];
-    for (var rm = 0, hi = t[0]; rm < n; rm++) {
+    var runMaxBefore = [],
+      runMaxAt = []; // the stamp that holds that level
+    for (var rm = 0, hi = t[0], hiAt = 0; rm < n; rm++) {
       runMaxBefore.push(hi);
-      if (t[rm + 1] > hi) hi = t[rm + 1];
+      runMaxAt.push(hiAt);
+      if (t[rm + 1] > hi) {
+        hi = t[rm + 1];
+        hiAt = rm + 1;
+      }
     }
     var seams = [],
       dropouts = [],
       reorders = [],
       unsettled = [],
+      patchEnd = 0, // the transition after the last one that belongs to a re-ordered packet
       duplicates = 0;
     for (var s = 0; s < n; s++) {
       var gap = d[s];
@@ -289,6 +295,7 @@
         }
         if (recN != null) {
           reorders.push({ idx: idx[s], atMs: at[s], deltaMs: gap, recoverN: recN });
+          patchEnd = Math.max(patchEnd, s + recN);
         } else if (s + CK_SEAM_RECOVER_RUN <= n) {
           // A WHOLE recovery window was examined and the level never came back: that is a step.
           seams.push({ idx: idx[s], atMs: at[s], deltaMs: gap, kind: 'back-step', residualMs: null, recoverN: null, runBefore: runBack(s), runAfter: runFwd(s) });
@@ -325,7 +332,21 @@
       var rb = runBack(s),
         ra = runFwd(s);
       if (Math.min(rb, ra) < minRun) {
+        /* THE WAY BACK OF A RE-ORDERED PACKET IS SETTLED. Its gap is off-phase because it starts from
+           the late stamp, so the climb is judged from the level the packet fell from: still under that
+           level, or in phase with it, is delivery and no step. The count stays as it was; the mark
+           lets `windowVerdict` tell this entry from an open step.
+           ONE LATE ROW READS AS DELIVERY, AND NOT EACH LATE PACKET. Two late rows together can climb
+           over the old level before they are back in phase, and then they stay unsettled. A longer
+           late run reads as a seam. The scan cannot tell those from a short clock fault. */
+        var climb = t[s + 1] - runMaxBefore[s];
+        var isReturn = s < patchEnd && (climb <= 0 || Math.abs(climb - Math.round(climb / cad) * cad) <= jit);
+        /* A DROPOUT CAN HIDE IN THE WAY BACK (Tern #30395). The climb holds one cadence for each row
+           from that level to here, and the late rows did arrive. What is left over one cadence is lost. */
+        var lostGap = climb - (s - runMaxAt[s]) * cad;
+        if (isReturn && lostGap > cad + jit) dropouts.push({ idx: idx[s], atMs: at[s], deltaMs: lostGap, multiple: Math.round(lostGap / cad) });
         unsettled.push({
+          reorderReturn: isReturn,
           idx: idx[s],
           atMs: at[s],
           deltaMs: gap,
@@ -370,6 +391,13 @@
    * Does ONE window still describe one continuous stretch of signal?
    * `continuous` is `true`, `false`, or `null` when no scan examined the span —
    * absence is never reported as a clean window (§∅).
+   *
+   * A STEP THE SCAN COULD NOT SETTLE IS NOT A CLEAN WINDOW EITHER (Tern #29119, row E6). `seamScan`
+   * lists it in `unsettled`: the file ended before the recovery run did, or an off-phase gap had no
+   * established cadence on both sides. A window over it is `continuous: null` with the reason
+   * `clock-step-unsettled` and the entries in `unsettled`. Its covered span is `null` too, because
+   * nobody knows whether the clock or the signal moved. A settled seam in the same window still refuses.
+   * The way back of one late row (`reorderReturn`) is delivery, so it opens nothing.
    *
    * ⚠️ MEMBERSHIP IS THE TRANSITION, NOT THE STAMP. A seam sits BETWEEN two
    * consecutive samples, and after a backward step the later sample carries the
@@ -424,6 +452,22 @@
          gap and `forwardDecidable:false` travels beside it. */
       if (spans(g)) dropoutMs += g.deltaMs - (scan.cadenceMs != null ? scan.cadenceMs : 0);
     }
+    var open = [];
+    var pending = scan.unsettled || []; // absence-ok: `seamScan` always writes the list; a hand-built scan with none names no open step
+    for (var u = 0; u < pending.length; u++) if (!pending[u].reorderReturn && spans(pending[u])) open.push(pending[u]);
+    if (open.length && !inside.length)
+      return {
+        decided: false,
+        continuous: null,
+        reason: 'clock-step-unsettled',
+        seams: [],
+        unsettled: open,
+        dropoutMs: null,
+        spanMs: spanMs,
+        coveredMs: null,
+        coveragePct: null,
+        forwardDecidable: scan.forwardDecidable
+      };
     if (dropoutMs < 0) dropoutMs = 0;
     if (spanMs >= 0 && dropoutMs > spanMs) dropoutMs = spanMs; // coverage never goes negative
     var coveredMs = spanMs - dropoutMs;
