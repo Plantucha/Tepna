@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="daab1ca59f7b" data-compute-hash="e0aa5dea1c2f"><head>
+<html lang="en" data-manifest-hash="d0d241c38388" data-compute-hash="e0aa5dea1c2f"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-HkaOLTrRoDgUGUFQDuYMsrozj/X00lxUAJaet/Gath8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-b6/0oPx2HgCrw7uzfSKEg/axEXTJpJNKFp+fKzdwky8=' 'sha256-bkiygK/c32eeFBpzvHWg3rpJPPEO2cYLVp31l2R4qbs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FcciE+XYtUsGgMPICE0JNJIVa0lfXbaMXUHAuAFF9+0=' 'sha256-HkaOLTrRoDgUGUFQDuYMsrozj/X00lxUAJaet/Gath8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-bkiygK/c32eeFBpzvHWg3rpJPPEO2cYLVp31l2R4qbs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v5.1.0</title>
@@ -29880,14 +29880,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* ── load bundled sample exports from uploads/ (verification convenience) ─
      These MUST be git-tracked synthetic exports, never the author's real recordings —
      a demo that names a gitignored path 404s in every clone/deploy (CPAP-REAL-CORPUS
-     -FOLLOWUPS-II §3; gate: dex-tests.js "Demo-inputs"). The two trio/ node-exports below
-     are same-night (2026-06-12) synthetic ECG+Oxy, so the demo produces a real same-night
-     fusion finding. */
+     -FOLLOWUPS-II §3; gate: dex-tests.js "Demo-inputs"). The two files below are one made-up
+     night: tools/gen-ecg-night-pair.mjs builds the ECG half on the timeline of the synthetic SpO2
+     night, so the demo confirms all four desaturations. Until 2026-12-30 the demo read
+     uploads/trio/2026-06-12/, which this comment called synthetic and which is a recorded night. */
   function bindSamples() {
     var b = $('loadSamples');
     if (!b) return;
     b.addEventListener('click', function () {
-      var files = ['uploads/trio/2026-06-12/ECGDex_2026-06-12.node-export.json', 'uploads/trio/2026-06-12/OxyDex_2026-06-12.node-export.json'];
+      var files = ['uploads/synthetic_ecg_night.node-export.json', 'uploads/OxyDex_synthetic_ecg_paired_summary.json'];
       var pending = files.length;
       files.forEach(function (path) {
         fetch(path)
