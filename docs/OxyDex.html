@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f1100426a394" data-compute-hash="ca8a84e4717e">
+<html lang="en" data-manifest-hash="bfc0e7edd362" data-compute-hash="ca8a84e4717e">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EZfBlIr0+RQnw61+P048cU+Z0mbPg08Sje++D7C69zM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-N2dpkARKFuf5r/5kwNidYDx1OKdI49cH51XDrWS1uzA=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UYpiRhMwblZW7iIrgGGAYaSBDKxN71ibWmMnJE9jvtY=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-N2dpkARKFuf5r/5kwNidYDx1OKdI49cH51XDrWS1uzA=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UYpiRhMwblZW7iIrgGGAYaSBDKxN71ibWmMnJE9jvtY=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v5.1.0</title>
@@ -6712,6 +6712,12 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 /* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
 body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
 body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
+/* A number of the side column stays on one line with its mark and its unit. */
+aside .side-val { display: inline-block; white-space: nowrap; }
+aside .side-val > .ev, #egSideInfo > .ev, #sidebarDataInfo > .ev { margin-right: 5px; vertical-align: -1px; font-family: Inter, system-ui, sans-serif; }
+/* In the list of recordings the date keeps its own line, and the usable share stands below it. */
+aside :is(.si-top, .ri-top, .ri-top-px) { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; }
+aside :is(.si-date, .ri-date, .ri-date-px) { white-space: nowrap; }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }
@@ -44074,7 +44080,53 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
   const tile = (iconName, name, label, v, unit, sub, extra) =>
     `<div class="ov-tile"><div class="ov-ti">${icon(iconName)}</div><div class="ov-tb"><div class="ov-tl">${name}${badge(label)}</div><div class="ov-tv">${v}${v === '—' || unit == null ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub ?? ''}</div></div>${extra ?? ''}</div>`;
 
-  global.DexParts = { COLORS, chartW, breakAtGaps, outlierTop, leftOut, hatchDef, hatchRect, hatchNote, extent, axisStops, lineChart, sparkline, num, icon, badge, tile, arrMinL, arrMaxL };
+  /* The numbers of the side column get their evidence mark here, after the app has written them. `rules` pairs the
+     text of a number with its label: [['[\\d.]+ bpm', 'Mean HR']]. A dash matches no rule, so it has no mark. Only text
+     is read, never a tag, and one pass covers all rules, so no rule reads the mark of another one. */
+  const sideMarks = (html, rules) => {
+    const any = new RegExp(rules.map((r) => '(' + r[0] + ')').join('|'), 'g');
+    return html
+      .split(/(<[^>]*>)/)
+      .map((s) => (s[0] === '<' ? s : s.replace(any, (t, ...hit) => `<span class="side-val">${badge(rules[hit.slice(0, rules.length).findIndex((h) => h != null)][1])}${t}</span>`)))
+      .join('');
+  };
+  /* `parts` names the text boxes inside the host. The buttons around them stay, and so do their click handlers. */
+  function markSide(id, parts, rules) {
+    const host = document.getElementById(id);
+    if (!host) return;
+    const run = () => {
+      for (const el of parts ? host.querySelectorAll(parts) : [host]) {
+        const now = el.innerHTML,
+          marked = el.querySelector('.side-val') ? now : sideMarks(now, rules);
+        if (marked !== now) el.innerHTML = marked; // no write without a change: a write wakes this observer again
+      }
+    };
+    run();
+    new MutationObserver(run).observe(host, { childList: true });
+  }
+
+  global.DexParts = {
+    sideMarks,
+    markSide,
+    COLORS,
+    chartW,
+    breakAtGaps,
+    outlierTop,
+    leftOut,
+    hatchDef,
+    hatchRect,
+    hatchNote,
+    extent,
+    axisStops,
+    lineChart,
+    sparkline,
+    num,
+    icon,
+    badge,
+    tile,
+    arrMinL,
+    arrMaxL
+  };
 })(window);
 </script>
 <script data-inline-src="dex-timeline-render.js">/*
