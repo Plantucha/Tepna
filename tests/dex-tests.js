@@ -90114,16 +90114,139 @@
       turn.half[1].t = 'c';
       turn.run();
       T.eq('a block that comes with a deeper level takes the full row back', turn.wide(), '00');
-      var namesAt = render.indexOf('function oxyStripNames('),
-        strip = namesAt < 0 ? null : new Function(render.slice(namesAt, render.indexOf('\n}\n', namesAt) + 3) + 'return oxyStripNames;')();
-      T.ok('the rule of the stage names sliced', !!strip);
-      if (strip)
-        T.eq(
-          'the stage names stand at the left of the first epoch, and the epochs keep their places',
-          strip('<svg viewBox="0 0 640 56"><rect x="0.00"/><text x="2" y="9">wake</text><text x="2" y="23">rem</text></svg>'),
-          '<svg viewBox="-46 0 686 56"><rect x="0.00"/><text x="-44" y="9">wake</text><text x="-44" y="23">rem</text></svg>'
+      /* ── the stages of the night as a step chart (the form of ECGDex) ── */
+      var cut = (from, to) => {
+          var i = render.indexOf(from),
+            j = i < 0 ? -1 : render.indexOf(to, i + 1);
+          return j < 0 ? '' : render.slice(i, j);
+        },
+        axisCode = cut('function _ntAxis(', '/** Minutes at each whole SpO₂ percent'),
+        stageCode = cut('var OXY_NO_STAGE = ', "/* THE BUILT-IN NETWORK'S SECTION"),
+        cardCode = cut('function oxyStageNetInner(', 'function oxyStageNetSection('),
+        drawn = { DexParts: env.DexParts, OxyDexStager: { netPeek: (n) => n.answer } },
+        hue = { amber: 'AMBER', purple: 'PURPLE', teal: 'TEAL', blue: 'BLUE', text: 'TEXT', grid: 'GRID' },
+        chartOf = (phone) =>
+          new Function(
+            'window',
+            'C',
+            'escHTML',
+            '_ntPhone',
+            '_ntClock',
+            'makeSVG',
+            '_oxyBadgeById',
+            axisCode + stageCode + cardCode + 'return { stage: oxyStageSvg, awake: sleepWakeSvg, card: oxyStageNetInner };'
+          )(
+            drawn,
+            hue,
+            (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'),
+            () => phone,
+            (t0, sec) => 't' + (t0 / 1000 + sec),
+            (w, h, g) => '<svg viewBox="0 0 ' + w + ' ' + h + '">' + g + '</svg>',
+            (id) => '[badge ' + id + ']'
+          );
+      T.ok('the stage chart and its card sliced', !!axisCode && !!stageCode && !!cardCode && !!env.DexParts);
+      if (axisCode && stageCode && cardCode && env.DexParts) {
+        var stageNight = (stages, more) =>
+            Object.assign({ epochs: stages.map((x) => (/^!/.test(x) ? { stage: null, reason: x.slice(1) } : { stage: x, reason: null })), nEpochs: stages.length, epochSec: 30, droppedSec: 0 }, more),
+          barsOf = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="6" fill="(\w+)"/g)].map((m) => ({ x: +m[1], y: +m[2], w: +m[3], fill: m[4] })),
+          labelsOf = (svg) => [...svg.matchAll(/<text x="([\d.]+)" y="[\d.]+"[^>]*text-anchor="(?:start|middle|end)">(t[\d.]+|[\d.]+ h)</g)].map((m) => m[1] + ' ' + m[2]).join(),
+          wide = chartOf(false),
+          svg = wide.stage(stageNight(['wake', 'light', 'light', 'deep', 'REM']), 0),
+          bars = barsOf(svg);
+        T.eq('stage chart · the colors of ECGDex, one bar for each run of a stage', bars.map((b) => b.fill).join(), 'AMBER,TEAL,BLUE,PURPLE');
+        T.ok('stage chart · the rows from the top are Wake, REM, Light, Deep', bars[0].y < bars[3].y && bars[3].y < bars[1].y && bars[1].y < bars[2].y, JSON.stringify(bars));
+        T.eq('stage chart · …and the names of the rows stand in that order', [...svg.matchAll(/>(Wake|REM|Light|Deep)</g)].map((m) => m[1]).join(), 'Wake,REM,Light,Deep');
+        T.ok(
+          'stage chart · two epochs of one stage are one bar of two widths, with no line between them',
+          Math.abs(bars[1].w - 2 * bars[0].w) < 0.2 && Math.abs(bars[1].x + bars[1].w - bars[2].x) < 0.2,
+          JSON.stringify(bars)
         );
-      T.ok('the strip of the page goes through that rule', /oxyStripNames\(window\.OxyDexStager\.stageStripSvg\(/.test(render));
+        T.eq('stage chart · one step line goes through all epochs', (svg.match(/<path d="([^"]*)"/)[1].match(/M/g) || []).length, 1);
+        T.ok('stage chart · a night with no hole has no hatching', !/lc-hatch/.test(svg));
+        T.ok('stage chart · the height is that of ECGDex', /viewBox="0 0 680 230"/.test(svg) && /H = 230,/.test((src['ecgdex-render.js'] || '').split('function hypnogram(')[1].slice(0, 200)));
+        /* An epoch with no stage: hatched, with its reason, and no line across it. */
+        var gap = wide.stage(stageNight(['light', '!spo2-unmeasured', '!spo2-unmeasured', 'light']), 0);
+        T.eq('no stage · the two epochs draw no bar', barsOf(gap).length, 2);
+        T.eq('no stage · one hatched span for the hole', (gap.match(/class="lc-hatch"/g) || []).length, 1);
+        T.ok(
+          'no stage · the reason stands above the chart and in the tip',
+          /hatched: no stage, too few oxygen values</.test(gap) && /<title>No stage: too few oxygen values</.test(gap),
+          gap.slice(0, 400)
+        );
+        T.eq('no stage · the step line stops at the hole', (gap.match(/<path d="(M[^"]*)"/)[1].match(/M/g) || []).length, 2);
+        var two = wide.stage(stageNight(['!no-pulse-block', '!a<b', 'nap']), 0);
+        T.ok(
+          'no stage · a reason or a stage name that is not known is not hidden, and it is no markup',
+          /No stage: no pulse signal</.test(two) && /No stage: a&lt;b</.test(two) && /No stage: unknown stage name</.test(two) && !barsOf(two).length,
+          two
+        );
+        T.ok('no stage · with more than one reason the line above the chart names none', /hatched: no stage</.test(two));
+        /* The two charts share one time axis, so a reader can compare them. */
+        [false, true].forEach(function (phone) {
+          var both = chartOf(phone),
+            a = both.stage(stageNight(['light', 'light', 'wake', 'light'], { droppedSec: 7 }), 6e7),
+            b = both.awake(
+              {
+                nEpochs: 4,
+                epochSec: 30,
+                segments: [
+                  { tMin: 0, stage: 'Sleep' },
+                  { tMin: 1, stage: 'Wake' },
+                  { tMin: 1.5, stage: 'Sleep' }
+                ]
+              },
+              6e7,
+              127
+            );
+          T.eq('axis · the clock times and their places are those of Asleep / Awake' + (phone ? ', phone' : ''), labelsOf(a), labelsOf(b));
+          T.eq('axis · …five times' + (phone ? ', phone' : ''), labelsOf(a).split(',').length, 5);
+          var wakeA = barsOf(a).find((r) => r.fill === 'AMBER'),
+            wakeB = b.match(/<rect x="([\d.]+)" y="[\d.]+" width="([\d.]+)" height="[\d.]+" fill="AMBER"/);
+          T.eq('axis · the same epoch stands at the same place in both' + (phone ? ', phone' : ''), wakeA.x + ' ' + wakeA.w, +wakeB[1] + ' ' + +wakeB[2]);
+        });
+        T.ok(
+          'axis · a night with no start time shows hours and no invented clock',
+          !/>t\d/.test(wide.stage(stageNight(['light', 'wake']), null)) && />0\.0 h</.test(wide.stage(stageNight(['light', 'wake']), null))
+        );
+        T.ok(
+          'axis · the card gives the start time of its night to the chart',
+          />t60000</.test(wide.card({ t0Ms: 6e7, answer: stageNight(['light', 'wake']) })) && />0\.0 h</.test(wide.card({ answer: stageNight(['light', 'wake']) }))
+        );
+        /* The card: what stays in view, and what opens on a click. */
+        var limits = ['Fitted on X.', 'Agreed at a kappa of 0.30.', 'Deep amount not validated.', 'A research aid, and not a diagnosis.'],
+          card = wide.card({
+            t0Ms: 0,
+            answer: stageNight(['light', '!spo2-unmeasured'], {
+              id: 'net-1',
+              release: 'R 1',
+              licence: 'L',
+              scored: 1,
+              refused: 1,
+              limits: limits,
+              scoredWithoutSeconds: { spo2: 0, pulse: 0 },
+              droppedSec: 4
+            })
+          }),
+          view = card.split('<details')[0],
+          fold = card.split('<details')[1] || '';
+        T.ok(
+          'card · the kappa, the deep amount and "not a diagnosis" stay in view',
+          limits.slice(1).every((x) => view.indexOf(x) > 0 && fold.indexOf(x) < 0),
+          view
+        );
+        T.ok(
+          'card · the model, the counts and the other limit stand in the fold-out',
+          ['net-1', '1 of 2 epochs scored · 1 refused (too few oxygen values)', 'the last 4 s', 'Fitted on X.'].every((x) => fold.indexOf(x) > 0 && view.indexOf(x) < 0),
+          fold
+        );
+        T.ok('card · the badge stands on the series', /Sleep Stages · 30-s epochs \[badge stageNet\]/.test(view));
+        T.ok('card · no minutes and no share of a stage', !/\d\s*(min|%)\b/.test(card.replace(/<svg[\s\S]*?<\/svg>/, '')), card);
+        T.ok(
+          'card · a night that waits and a night that failed draw no chart',
+          !/<svg/.test(wide.card({}) + wide.card({ answer: { err: 'x' } })) && /scoring this night/.test(wide.card({})) && /not scored — x/.test(wide.card({ answer: { err: 'x' } }))
+        );
+      }
+      T.ok('the page has no old strip', !/stageStripSvg|oxyStripNames/.test(render) && !/svg\.hypnogram/.test(sheet));
       T.ok('a reason and a name wrap, so none is cut', /main :is\(\.m-unit, \.ss-label\) \{ white-space: normal; overflow: visible; text-overflow: clip; \}/.test(sheet));
       /* ── a column that the file does not have ── */
       var zeros = { 95: { secs: 0, pct: 0 }, 90: { secs: 0, pct: 0 } },

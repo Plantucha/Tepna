@@ -51,6 +51,7 @@ body[data-mode="advanced"] .ox-sec[data-tier="secondary"], body[data-mode="resea
 .ox-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); }
 .ox-fold[open] > summary { margin-bottom: 12px; }
 .ox-sec .smart-summary, .ox-fold .smart-summary { margin: 0; padding: 0; border: 0; background: none; }
+.ox-net .chart-wrap + .cite-note { margin-top: 8px; }
 .ox-sec .chart-svg { background: none; border: 0; border-radius: 0; padding: 0; }
 .ox-sec .chart-svg text { fill: var(--text3); }
 .ox-sec .chart-title .ev, .ox-line .ev { margin: 0 4px; }
@@ -195,8 +196,6 @@ body.dx-paper main .chart-grid.chart-grid { grid-template-columns: minmax(0, 1fr
   .proj-range { background: var(--surface2) !important; }
   body.oxy-review .dx-foot { display: none !important; }
 }
-/* The stage names of the strip are white in the drawing, and a light card hides white words. */
-body.light .ox-net svg.hypnogram text { fill: var(--text); opacity: 1; }
 /* Two controls had a fixed dark ground, so they were dark grey on the light page. */
 body.light main :is(.gc-btn-group, .proj-range) { background: var(--surface2); }
 body.light main .global-controls { background: var(--surface); }
