@@ -2,7 +2,7 @@
 bump: patch
 type: fixed
 nodes: [Integrator]
-brief: TRIO-OUT-OF-GIT-2026-11-28
+brief: TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md
 date: 2026-12-30
 ---
 
