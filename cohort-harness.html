@@ -19924,6 +19924,8 @@ const OxyDex = window.OxyDex;
       hr = 60000 / mean(a),
       durMin = durSec / 60;
     const hour = t0Ms != null && isFinite(t0Ms) ? new Date(t0Ms).getUTCHours() : null;
+    // The reason names the hour AND the minute of the first beat. The hour alone sets the class.
+    const clock = hour == null ? null : String(hour).padStart(2, '0') + ':' + String(new Date(t0Ms).getUTCMinutes()).padStart(2, '0');
     const k = Math.max(1, Math.floor(n * 0.2));
     const rising = 60000 / mean(a.slice(-k)) - 60000 / mean(a.slice(0, k)); // HR drift last-fifth vs first-fifth
     let mode, why;
@@ -19932,7 +19934,7 @@ const OxyDex = window.OxyDex;
       why = (durMin / 60).toFixed(1) + ' h continuous record';
     } else if (durMin >= 90) {
       mode = 'overnight';
-      why = (durMin / 60).toFixed(1) + ' h' + (hour != null ? ' from ' + String(hour).padStart(2, '0') + ':00' : '');
+      why = (durMin / 60).toFixed(1) + ' h' + (clock != null ? ' from ' + clock : '');
     } else if (hr >= 100 || rising > 15) {
       mode = 'exercise';
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
@@ -19941,7 +19943,7 @@ const OxyDex = window.OxyDex;
          and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
          published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
-      why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';
+      why = durMin.toFixed(1) + ' min' + (clock != null ? ' at ' + clock : '') + ' spot';
     } else {
       mode = 'spot';
       why = durMin.toFixed(1) + ' min reading';
