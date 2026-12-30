@@ -1869,6 +1869,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function klopRefused(k) {
     const n = (v) => v.toLocaleString('en-US'),
       by = k.beatsRefusedByDirection;
+    if (k.beatsRefused === 0) return '0 refused';
     if (by == null) return n(k.beatsRefused) + ' refused, near noise or a dropout';
     return n(k.beatsRefused) + ' refused: ' + n(k.beatsRefused - by) + ' near noise or a dropout, ' + n(by) + ' because the two directions do not agree';
   }

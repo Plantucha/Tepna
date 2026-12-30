@@ -93877,6 +93877,7 @@
           [line({ beatsRefused: 1033, beatsRefusedByDirection: 26 }), line({ beatsRefused: 7, beatsRefusedByDirection: null })],
           ['1,033 refused: 1,007 near noise or a dropout, 26 because the two directions do not agree', '7 refused, near noise or a dropout']
         );
+        T.eq('no refused beat gives no reason', [line({ beatsRefused: 0, beatsRefusedByDirection: 0 }), line({ beatsRefused: 0, beatsRefusedByDirection: null })], ['0 refused', '0 refused']);
         T.ok('the notice at this card depends on the second list', checksSrc.indexOf("id === 'wvKlopytat' && !!(r.morph && r.morph.oppositeIdx)") > 0);
       }
     });
@@ -94033,7 +94034,7 @@
             return Now.resolve({ state: 'done', nPVC: null, reason: 'too-few-beats' });
           }
         };
-        var rec1 = { int16: [], fs: 130, refIdx: [1, 2], morph: { joins: [7], beatMask: [1, 0] } };
+        var rec1 = { int16: [], fs: 130, refIdx: [1, 2], morph: { joins: [7], beatMask: [1, 0], oppositeIdx: [3, 4] } };
         page = new Function(
           'window',
           'document',
@@ -94056,7 +94057,7 @@
         );
         page.set(rec1);
         page.start(rec1);
-        T.eq('the caller gets the joins and the beat mask of its recording', calls[0], { cuts: [7], masked: [1, 0] });
+        T.eq('the caller gets the joins, the beat mask and the second list of its recording', calls[0], { cuts: [7], masked: [1, 0], opposite: [3, 4] });
         T.ok('CONTROL · the open recording draws its progress', card.drawn > 0);
         page.start(rec1);
         T.eq('a recording that is not open draws nothing', card.drawn, 0);
