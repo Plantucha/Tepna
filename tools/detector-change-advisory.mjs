@@ -97,6 +97,7 @@ export const DETECTORS = [
   { file: 'ecgdex-dsp.js', name: 'detectOriented', why: 'the first R-peak pass, on a sign-turned copy when the main wave points down' },
   { file: 'ecgdex-dsp.js', name: 'detectPeaksB', why: 'the bandpassed R-peak variant the live comparison uses' },
   { file: 'ecgdex-dsp.js', name: 'detectCVHR', why: 'cyclic-variation-of-heart-rate event detection over an NN series' },
+  { file: 'ecgdex-busit.js', name: 'detect', why: 'the Busit atrial fibrillation screen, one decision for each 64 beats of the raw ECG' },
   { file: 'ppgdex-dsp.js', name: 'detectBeats', why: 'PPG beat detection over one bandpassed channel' },
   { file: 'ppgdex-dsp.js', name: 'detectChannel', why: 'the per-LED channel detector the 3-LED consensus fuses' },
   { file: 'oxydex-dsp.js', name: 'detectDesatEvents', why: 'SpO2 desaturation event detection' },
