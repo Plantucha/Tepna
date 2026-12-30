@@ -598,17 +598,17 @@
     'ln(rmssd)': 'lnRMSSD',
     lnrmssd: 'lnRMSSD',
     /* 🎫 A3 — THE CLINICAL REVIEW CARD GRADED THE SAME METRICS TWO TIERS LOWER. Its labels
-       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`) or its own spelling (`Mean HR`), so
+       carry a scope suffix (`rMSSD (latest)`, `Mean rMSSD`, `HR (latest)`), so
        `idForLabel` answered null and `badgeForLabel`'s fallback drew a FABRICATED `experimental`
        disc over three numbers the dashboard grades `validated` and one it grades `measured`.
        Measured 2026-12-02 over all 13 review labels: 3 under-graded by two tiers, 1 by one tier.
-       `Mean HR` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
+       `HR (latest)` is the export's per-measurement `hr`, which `hrvdex-dsp.js:1595` writes from the
        same `_hr` column the dashboard labels `Resting HR (bpm)`, so the alias states no new claim.
        Shrike ABS-hrvdex-render-app A3. */
     'rmssd (latest)': 'rmssd',
     'sdnn (latest)': 'sdnn',
     'mean rmssd': 'rmssd',
-    'mean hr': 'hrRest',
+    'hr (latest)': 'hrRest',
     /* The review table heads that column `HR`, so the head's own text is the label the badge site
        passes. The quantity is the same `hrRest` the two spellings above resolve to. */
     hr: 'hrRest',

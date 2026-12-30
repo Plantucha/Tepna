@@ -34,12 +34,14 @@ const DXP = () => window.DexProfile;
    The stored value came first before, so each file took the heart rate of the file before it
    (item 3). `prefillFrom` keeps the newest recording, and this order agrees with that. */
 function _hrvRestInfer(rows) {
-  const hrs = rows
-    .filter(window.HRVDex._bare._hrvAtRest)
-    .map((r) => r._hr)
-    .filter((v) => v > 30 && v < 120)
-    .sort((a, b) => a - b);
-  const restingHR = hrs.length >= 3 ? hrs[Math.floor(hrs.length / 2)] : null;
+  const atRest = rows.filter((r) => window.HRVDex._bare._hrvAtRest(r) && r._hr > 30 && r._hr < 120);
+  const hrs = atRest.map((r) => r._hr).sort((a, b) => a - b);
+  const nGenerated = atRest.filter((r) => r._synthetic === true).length;
+  // An even count has two middle values, and its median is their mean. The rounding takes off the
+  // float noise only: 58.3 and 58.4 give 58.35.
+  const mid = Math.floor(hrs.length / 2);
+  const median = hrs.length % 2 ? hrs[mid] : Math.round(((hrs[mid - 1] + hrs[mid]) / 2) * 1e6) / 1e6;
+  const restingHR = hrs.length >= 3 ? median : null;
 
   const p = getProfile();
   // `ageKnown` false means a population age. The estimate then never reaches the shared record.
@@ -53,7 +55,7 @@ function _hrvRestInfer(rows) {
   const altF = p.elev == null || !isFinite(p.elev) || p.elev <= 1500 ? 1 : Math.max(0.55, 1 - ((p.elev - 1500) / 300) * 0.01);
   /* §∅ — Uth-Sørensen divides by the resting HR. With none, the quotient is undefined. Refuse. */
   const vo2Est = rest > 0 ? Math.round(15.3 * (hrmaxUsed / rest) * altF * 10) / 10 : null;
-  return { hrs, restingHR, vo2Est, vo2OnDefaultAge: _vo2RestsOnDefaultAge(_ageKnown, hrmaxUsed, tanaka) };
+  return { hrs, nGenerated, restingHR, vo2Est, vo2OnDefaultAge: _vo2RestsOnDefaultAge(_ageKnown, hrmaxUsed, tanaka) };
 }
 
 function inferFromData() {
@@ -82,6 +84,8 @@ function inferFromData() {
     try {
       DXP().prefillFrom({ hrRest: own.restingHR, vo2: own.vo2OnDefaultAge ? null : own.vo2Est });
     } catch {}
+    // The panel drew its hints before this load. A field that the user filled is in the record, so it keeps its value.
+    if (window._hrvPanel && window._hrvPanel.refresh) window._hrvPanel.refresh();
   }
   /* ⚠️ NO READER — measured 2026-09-05, repo-wide: `_projVO2` occurs at exactly three sites and all
      three are WRITES or comments in this file (:89, :520, :524). The live refresh at :524 is real and
@@ -131,14 +135,18 @@ function inferFromData() {
   const banner = document.getElementById('inferBanner');
   if (banner) {
     const ev = (label) => (window.HrvRegistry ? window.HrvRegistry.badgeForLabel('Resting HR') + ' ' : '') + label;
-    const restN = seen.hrs.length + ' morning or all-night reading' + (seen.hrs.length === 1 ? '' : 's') + (restingHR == null ? ', 3 needed' : '');
+    // The stored value and the JSON leave a generated row out, so each count here names its own.
+    const gen = (n) => (n ? ', ' + n + ' generated' : '');
+    const nGen = allRows.filter((r) => r._synthetic === true).length;
+    const nGenHr = allRows.filter((r) => r._synthetic === true && r._hr > 0).length;
+    const restN = seen.hrs.length + ' morning or all-night reading' + (seen.hrs.length === 1 ? '' : 's') + gen(seen.nGenerated) + (restingHR == null ? ', 3 needed' : '');
     banner.innerHTML = [
       '🔍 <strong>Auto-detected from your data</strong> &nbsp;·&nbsp;',
-      hrvSpanPhrase(allRows.length, _span),
+      hrvSpanPhrase(allRows.length, _span) + gen(nGen),
       ' &nbsp;·&nbsp; ' + morningPct + '% morning',
       ' &nbsp;·&nbsp; ' + ev('Resting HR: ') + '<strong>' + (restingHR != null ? restingHR + ' bpm' : 'not detected') + '</strong> (' + restN + ')',
       seen.hrs.length ? ' &nbsp;·&nbsp; ' + ev('Range of these: ') + '<strong>' + seen.hrs[0] + '–' + seen.hrs[seen.hrs.length - 1] + ' bpm</strong>' : '',
-      ' &nbsp;·&nbsp; ' + ev('Max HR observed: ') + '<strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong> (n ' + _hrAll.length + ')',
+      ' &nbsp;·&nbsp; ' + ev('Max HR observed: ') + '<strong>' + (hrMax != null ? hrMax + ' bpm' : 'not detected') + '</strong> (n ' + _hrAll.length + gen(nGenHr) + ')',
       ' &nbsp;·&nbsp; Enter your own values in the profile to replace these'
     ].join('');
     banner.style.display = 'block';
