@@ -92023,7 +92023,7 @@
           'performance',
           'evBadge',
           'pv',
-          'let RESULT = null; const WAITS = "waits";\n' + appSrc.slice(from, to) + '\n return { set: (r) => (RESULT = r), start: startKlopytat, draw: renderKlopytat };'
+          'let RESULT = null; function showWait(el) { el.innerHTML = "waits"; }\n' + appSrc.slice(from, to) + '\n return { set: (r) => (RESULT = r), start: startKlopytat, draw: renderKlopytat };'
         )(
           { ECGKlopytat: K2 },
           { createElement: () => ({}) },
@@ -92042,7 +92042,7 @@
         T.eq('a recording that is not open draws nothing', card.drawn, 0);
         T.eq('and its answer stays with it', rec1.morph.klopytat.reason, 'too-few-beats');
         /* the first cards: which ones draw, and what the page says for the sleep lane */
-        var fFrom = appSrc.indexOf('  const WAITS = '),
+        var fFrom = appSrc.indexOf('  function showWait('),
           fTo = appSrc.indexOf('  function drawScope(r) {', fFrom);
         T.ok('the first-cards part of ecgdex-app.js is there', fFrom > 0 && fTo > fFrom);
         var seen = [],
@@ -113219,7 +113219,7 @@
           w.read(n, job)();
         };
         w.job = function (t0) {
-          var j = { t0Ms: t0 };
+          var j = { t0Ms: t0, reads: 0 };
           w.api.queue.push(j);
           return j;
         };
