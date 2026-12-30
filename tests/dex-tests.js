@@ -181203,7 +181203,7 @@
         var _mbMarks = { B: 5, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 };
         var _mbBeat = [5, 10, 50, 200, -30, 5, 0, 60, 10, 5];
         var _amber = function (svg) {
-          var re = new RegExp('<circle cx="[^"]*" cy="([^"]*)" r="2.6" fill="' + EU.COLORS.amber + '"', 'g'),
+          var re = new RegExp('<circle cx="[^"]*" cy="([^"]*)" r="2.6" fill="' + EU.COLORS.amber.replace(/[()]/g, '\\$&') + '"', 'g'),
             out = [];
           svg.replace(re, function (_all, cy) {
             out.push(cy);
@@ -184318,8 +184318,8 @@
       function count(svg, re) {
         return (String(svg).match(re) || []).length;
       }
-      var FILLED = /<circle[^>]*fill="#58A6FF"/g,
-        HOLLOW = /<circle[^>]*fill="none"[^>]*stroke="#58A6FF"/g;
+      var FILLED = /<circle[^>]*fill="var\(--cx-blue,#58A6FF\)"/g,
+        HOLLOW = /<circle[^>]*fill="none"[^>]*stroke="var\(--cx-blue,#58A6FF\)"/g;
       function dots(extra) {
         var svg = env.OxySpikeTimeline([night(extra)]);
         return { svg: svg, filled: count(svg, FILLED), hollow: count(svg, HOLLOW) };
@@ -184327,7 +184327,7 @@
       // ── A stamped, measured event draws ONE filled disc, at the x its own stamp maps to.
       var one = dots({ desat: { events: [{ startTMs: AT_0200, depth: 8, duration: 50, nadir: 88 }] } });
       T.eq('one stamped desaturation draws one filled blue disc', one.filled, 1);
-      T.ok('the disc sits at the x of its own startTMs — 519.0, mid-axis', /<circle cx="519\.0"[^>]*fill="#58A6FF"/.test(one.svg), one.svg.slice(-240));
+      T.ok('the disc sits at the x of its own startTMs — 519.0, mid-axis', /<circle cx="519\.0"[^>]*fill="var\(--cx-blue,#58A6FF\)"/.test(one.svg), one.svg.slice(-240));
       // sqrt(8 * 50) / 2.5 = 20 / 2.5 = 8.0, inside the [2.5, 9] clamp
       T.ok('the radius is sqrt(depth * duration) / 2.5 = 8.0', /<circle cx="519\.0" cy="[0-9.]+" r="8\.0"/.test(one.svg), one.svg.slice(-240));
       /* ── THE MUTANT LEG. The shipped layer read `spo2Adv.events`, so THIS night was the only one it
@@ -184338,7 +184338,7 @@
       var both = dots({ desat: { events: [{ startTMs: AT_0200, startIdx: 0, depth: 8, duration: 50 }] } });
       T.ok(
         'the stamp decides x, never startIdx — no disc at the 22:00 left edge',
-        !/<circle cx="54\.0"[^>]*fill="#58A6FF"/.test(both.svg) && /<circle cx="519\.0"/.test(both.svg),
+        !/<circle cx="54\.0"[^>]*fill="var\(--cx-blue,#58A6FF\)"/.test(both.svg) && /<circle cx="519\.0"/.test(both.svg),
         both.svg.slice(-240)
       );
       // ── §∅ — an absent stamp has no honest x. `null + 1440` would place the dot at 24:00.
@@ -222364,7 +222364,7 @@
           if (!new RegExp('<template data-dx-empty="' + k + '">\\s*<p>[^<]').test(h)) out.push('no empty text: ' + k);
         });
         ['measured', 'validated', 'emerging', 'experimental', 'heuristic'].forEach(function (t) {
-          if (!new RegExp('main \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
+          if (!new RegExp(':is\\(main, aside\\) \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
         });
         return out;
       }
@@ -222377,7 +222377,7 @@
         ['a page with no hide rule', html, css.replace('[data-view]:not([data-view~="sleep"])', '[data-view]'), 'no rule: sleep'],
         ['a cause with no text for the empty page', html.replace('data-dx-empty="other"', 'data-dx-empty="others"'), css, 'no empty text: other'],
         ['a home page that no entry names', html.replace('data-home="night"', 'data-home="nite"'), css, 'no page for data-home: nite'],
-        ['a tier with no word', html, css.replace('main .ev-heuristic::after', 'main .ev-heuristics::after'), 'no word: heuristic']
+        ['a tier with no word', html, css.replace(') .ev-heuristic::after', ') .ev-heuristics::after'), 'no word: heuristic']
       ];
       plants.forEach(function (p) {
         T.ok('1 · PLANT · ' + p[0] + ' is found', (p[1] !== html || p[2] !== css) && faults(p[1], p[2]).join(' · ').indexOf(p[3]) >= 0, faults(p[1], p[2]).join(' · '));
@@ -222808,8 +222808,66 @@
         [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)), 0);
       var ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
       var word = (t) =>
-        /main \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) && [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
+        /:is\(main, aside\) \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) &&
+        [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
       T.ok('7b · CONTROL · the contrast of black on white is 21', Math.round(ratio('000000', 'ffffff')) === 21);
+      /* The status inks of the light theme. Its block is read by name: the sheet sets them for no other theme. */
+      var palest = (t) => {
+        var block = (t.match(/body\.light \{([^}]*)\}/) || ['', ''])[1];
+        var hex = (n) => {
+          var m = block.match(new RegExp('--' + n + ': #([0-9a-f]{3,6});')) || ['', ''];
+          return m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+        };
+        var out = [];
+        ['teal', 'blue', 'green', 'amber', 'orange', 'red', 'purple'].forEach((n) =>
+          ['bg', 'surface', 'surface2'].forEach((g) => {
+            if (!hex(n) || !hex(g)) out.push(n + ' on ' + g + ': no color');
+            else if (ratio(hex(n), hex(g)) < 4.5) out.push(n + ' on ' + g);
+          })
+        );
+        return out;
+      };
+      T.eq('7b · each status ink of the light theme has a contrast of 4.5 or more on the page and on a card', palest(sheet).join(), '');
+      T.ok('7b · PLANT · the pale amber of the dark theme is found', palest(sheet.replace('--amber: #8f5400', '--amber: #ffb84d')).indexOf('amber on surface') >= 0);
+      T.ok('7b · PLANT · an ink that the light theme does not set is found', palest(sheet.replace('--red: #c42b3c;', '')).indexOf('red on bg: no color') >= 0);
+      /* A drawing names a token, never one fixed color, so the light theme reaches it. */
+      var fixedInk = (js, from) =>
+        ((js.split(from)[1] || 'teal: none').split('}')[0].match(/(teal|blue|green|amber|orange|red|purple|dim): '(?!var\(--)[^']*'/g) || []).concat(js.indexOf(from) < 0 ? ['no palette'] : []);
+      var oxyInk = (env.sources || {})['oxydex-render.js'] || '',
+        partInk = (env.sources || {})['dex-parts-render.js'] || (env.docs || {})['dex-parts-render.js'] || '';
+      T.eq('7b · the shared charts take each color from the page', fixedInk(partInk, 'const COLORS = {').join(), '');
+      T.eq(
+        '7b · the charts of OxyDex take each color from the page',
+        fixedInk(oxyInk, 'var C = {')
+          .concat(oxyInk.match(/fill="#7E97AE"/g) || [])
+          .join(),
+        ''
+      );
+      T.ok('7b · PLANT · one fixed color in a palette is found', fixedInk(oxyInk.replace("'var(--cx-amber,#F59E0B)'", "'#F59E0B'"), 'var C = {').length === 1);
+      var oxyPage = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var lightInk = (h) =>
+        ['blue', 'green', 'amber', 'orange', 'red', 'purple', 'teal', 'axis', 'grid', 'bg']
+          .filter((n) => !new RegExp('body\\.light \\{[^}]*--cx-' + n + ': var\\(--' + ({ axis: 'text3', grid: 'border', bg: 'surface' }[n] || n) + '\\);').test(h))
+          .join();
+      T.eq('7b · the light theme of OxyDex gives each of those colors', lightInk(oxyPage), '');
+      T.eq('7b · PLANT · a chart color that the light theme leaves out is found', lightInk(oxyPage.replace('--cx-orange: var(--orange);', '')), 'orange');
+      /* The word also stands in the side column, where a number can stand. Its legend writes the words itself. */
+      T.ok('7b · the legend of the side column does not print a word two times', /:is\(main, aside\) :is\([^)]*\.dx-legend\) \.ev::after \{ content: none; \}/.test(sheet));
+      /* A narrow card has no place beside its value, so the small line has its own row there. */
+      var lineRow = (t) =>
+        /@media screen and \(min-width: 721px\) and \(max-width: 1500px\) \{\s*\.ov-tile:has\(> \.ov-spark\) \{ flex-wrap: wrap;[^}]*\}[^}]*\}\s*\.ov-tile > \.ov-spark \{ position: static;/.test(t);
+      T.ok('7b · the small line of a card does not cross its unit', lineRow(sheet));
+      T.ok('7b · PLANT · a small line beside the value in a narrow card is found', !lineRow(sheet.replace('.ov-tile > .ov-spark { position: static;', '.ov-tile > .ov-spark { position: absolute;')));
+      var ecgPage = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      var excl = (t) => /box-shadow:inset 0 0 0 1px var\(--red\)"><\/span>Excluded \(SQI\)/.test(t);
+      T.ok('7b · the mark of an excluded part has an edge in the ECG legend', excl(ecgPage));
+      T.ok('7b · PLANT · a mark with no edge is found', !excl(ecgPage.replace(';box-shadow:inset 0 0 0 1px var(--red)', '')));
+      var ppgInk = (env.sources || {})['ppgdex-profile.js'] || '';
+      T.ok(
+        '7b · the number in the side column of PpgDex has its mark',
+        /\$\('srbLabel'\)\.innerHTML = \(rm == null \|\| typeof evBadge !== 'function' \? '' : evBadge\('rMSSD'\)\) \+ 'rMSSD'/.test(ppgInk) &&
+          /id="srbLabel"/.test((env.srcHtml || {})['PpgDex.src.html'] || '')
+      );
       T.ok('7b · the evidence word has a contrast of 4.5 or more, in both themes', word(sheet));
       T.ok('7b · PLANT · a word that the badge sheet can fade is found', !word(sheet.replace('opacity: 1 !important', 'opacity: 1')));
       T.ok(

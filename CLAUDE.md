@@ -389,6 +389,9 @@ an unbadged number is a bug of wrong-unit severity. Two placements only: `.ev-co
 `position:relative` card, or inline `.ev` before the label in dense text. New surfaces inherit nothing —
 wire `MetricRegistry.badge()`. **Badge the series, not the caption** (owner 2026-08-16): an unbadged
 caption is correct when a badge sits on every series it draws.
+- **The word shows beside the disc on each number** (owner 2026-12-27: "Yes, every number"): measured ·
+  validated · emerging · experimental · rule of thumb (`heuristic`). `dex-ui.css` writes it as CSS text, so
+  an app that loads that file needs no code for it. Only a legend that already spells the words out omits it.
 - **Visuals:** `metric-registry.js` injects the CSS (`MetricRegistry.BADGE_CSS`); `dex-badges.css` is
   its byte-faithful mirror for static docs. Never hardcode disc CSS.
 - **Grades:** each node's `<node>-registry.js` `evidence` field; a tier is a node fact. `*_DEFS` in

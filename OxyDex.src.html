@@ -2029,7 +2029,7 @@ body.light .prof-input {
 }
 body.light .prof-input:focus { border-color: var(--teal); }
 body.light .prof-label { color: var(--text2) !important; }
-body.light .prof-sublabel { color: rgba(0,0,0,0.38) !important; }
+body.light .prof-sublabel { color: var(--text3) !important; }
 body.light .prof-zone-label { color: var(--text3); }
 body.light .prof-zone-val   { color: var(--text); }
 body.light #profileDerived  { background: var(--surface2); border-color: rgba(0,0,0,0.07); }
@@ -2092,13 +2092,25 @@ body.light .mode-bar {
   border-color: rgba(0,0,0,0.08);
 }
 body.light .mode-btn { color: var(--text3); }
-body.light .mode-btn.active { background: rgba(61,224,208,0.16); color: #0B7A6E; }
+body.light .mode-btn.active { background: rgba(61,224,208,0.16); color: var(--teal); }
 body.light .tab { color: var(--text3); }
 body.light .tab.active { color: var(--blue); }
 
 /* Charts + legend */
 body.light .chart-legend,
-body.light .legend-item { color: rgba(0,0,0,0.45) !important; }
+body.light .legend-item { color: var(--text3) !important; }
+/* The charts of `oxydex-render.js` take the dark inks of the light theme. The dark theme keeps its own values there. */
+body.light {
+  --cx-blue: var(--blue); --cx-green: var(--green); --cx-amber: var(--amber); --cx-orange: var(--orange);
+  --cx-red: var(--red); --cx-purple: var(--purple); --cx-teal: var(--teal); --cx-axis: var(--text3);
+  --cx-grid: var(--border); --cx-bg: var(--surface);
+}
+body.light #profileSaveNote { opacity: 1 !important; }
+body.light :is(.mode-hint, .hrv-proxy-note) { color: var(--text3) !important; opacity: 1; }
+body.light .cat-tag.cat-ox { color: var(--blue); }
+body.light .cat-tag.cat-hr { color: var(--red); }
+body.light .cat-tag.cat-slp { color: var(--purple); }
+body.light .cat-tag.cat-bp { color: var(--amber); }
 body.light .chart-note { color: var(--text3); }
 
 /* Tables */
@@ -2670,7 +2682,7 @@ body.light #exportBar {
 body.light .sec-count-badge {
   background: rgba(0,140,130,0.12);
   border-color: rgba(0,140,130,0.30);
-  color: #0B7A6E;
+  color: var(--teal);
 }
 
 /* ── 5. COLLAPSIBLE SECTION CHEVRON ─────────────────────────── */
