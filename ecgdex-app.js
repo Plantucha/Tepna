@@ -110,6 +110,8 @@ const _ecgRun = async (e) => {
     // lines auto-drop (non-numeric last column → handle() returns early), and the
     // \`timestamp [ms]\` column stays monotonic across part boundaries so gap
     // detection and t0Ms (from part 1) remain correct.
+    const total = files.reduce((a, f) => a + f.size, 0);
+    let read = 0, said = 0;
     for(const file of files){
       const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
       let buf = '';
@@ -117,7 +119,8 @@ const _ecgRun = async (e) => {
         const { done, value } = await reader.read();
         if(value){ buf += value; let i;
           while((i = buf.indexOf('\\n')) >= 0){ handle(buf.slice(0,i)); buf = buf.slice(i+1); }
-          if(n % 250000 < 50) self.postMessage({ type:'progress', n });
+          read += value.length;
+          if(read - said > 2e6){ said = read; self.postMessage({ type:'progress', n, at: read / total }); }
         }
         if(done){ if(buf){ handle(buf); buf = ''; } break; }
       }
@@ -205,7 +208,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   ];
 
   /* The body of the worker. Its text travels, so it reads nothing of this file. */
-  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
+  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs, /** @type {any} */ columns) {
     w.onmessage = (/** @type {any} */ e) => {
       const d = e.data;
       w.document = { getElementById: (id) => (id === 'ecBuiltinNet' && d.net != null ? { textContent: d.net } : null) };
@@ -223,13 +226,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       try {
         const DSP = w.ECGDSP,
           rec = d.rec;
+        if (d.motion != null) {
+          const m = DSP.parseDeviceACC(d.motion, d.runsText ? { runsText: d.runsText } : undefined),
+            cols = m.acc ? columns(m.acc) : null;
+          if (cols) m.acc = null;
+          w.postMessage({ type: 'motion', m, cols }, cols ? [cols.t.buffer, cols.x.buffer, cols.y.buffer, cols.z.buffer] : []);
+          return;
+        }
         if (d.scan) rec.tMsAt = DSP.ecgTimingResolve(d.scan).tMsAt;
         if (d.acc) {
           const { t, x, y, z } = d.acc;
           rec.deviceACC = Array.from(t, (tsMs, i) => ({ tsMs, x: x[i], y: y[i], z: z[i] }));
           Object.assign(rec.deviceACC, d.acc.facts);
         }
-        const r = DSP.analyzeSettled(rec, (pct, msg, early) => w.postMessage({ type: 'progress', pct, msg, early }));
+        const r = DSP.analyzeSettled(rec, d.first ? null : (pct, msg, early) => w.postMessage({ type: 'progress', pct, msg, early }));
+        // the helper: it holds no stage network, and it takes the motion comparison off the page
+        if (d.first) {
+          const motion = [r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource];
+          const has = { int16: r.int16 === rec.int16, deviceACC: r.deviceACC != null && r.deviceACC === rec.deviceACC };
+          if (has.int16) r.int16 = null;
+          if (has.deviceACC) r.deviceACC = null;
+          w.postMessage({ type: 'first', r, same: has });
+          w.postMessage({ type: 'accReady', a: DSP.accAnalyze(...motion) });
+          return;
+        }
         /* The table of the Signal Quality page needs the whole export. A throw leaves it to the page, which names it. */
         let sq = null;
         try {
@@ -256,7 +276,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return el ? el.textContent : '';
       });
       _laneURL = src.every((t) => t.trim())
-        ? URL.createObjectURL(new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + _laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ');'], { type: 'application/javascript' }))
+        ? URL.createObjectURL(
+            new Blob(
+              [
+                'self.window = self;\n' +
+                  src.join('\n;\n') +
+                  '\n;const ACC_FACTS = ' +
+                  JSON.stringify(ACC_FACTS) +
+                  ';(' +
+                  _laneBody +
+                  ')(self, ' +
+                  JSON.stringify(LANE_NEEDS) +
+                  ', ' +
+                  _accColumns +
+                  ');'
+              ],
+              { type: 'application/javascript' }
+            )
+          )
         : '';
     }
     return _laneURL ? new Worker(_laneURL) : null;
@@ -280,12 +317,53 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return c;
   }
 
+  /* The motion file of a night is long, and its parse stopped the page for some seconds. The same parser
+     runs in the worker, and the rows come back as columns. null: the page parses the text itself. */
+  function _motionAway(/** @type {string} */ text, /** @type {any} */ runsText) {
+    return new Promise((res) => {
+      let w = null;
+      const end = (/** @type {any} */ out) => {
+        if (w) w.terminate();
+        res(out);
+      };
+      try {
+        w = _laneWorker();
+        if (!w) {
+          end(null);
+          return;
+        }
+        w.onerror = () => end(null);
+        w.onmessage = (/** @type {any} */ ev) => {
+          const d = ev.data;
+          if (d.type !== 'motion') {
+            end(null);
+            return;
+          }
+          if (d.cols) {
+            const { t, x, y, z } = d.cols;
+            d.m.acc = Array.from(t, (tsMs, i) => ({ tsMs, x: x[i], y: y[i], z: z[i] }));
+            Object.assign(d.m.acc, d.cols.facts);
+          }
+          // a row array that did not travel as columns has lost its facts on the way
+          end(d.m.acc && !d.cols ? null : d.m);
+        };
+        w.postMessage({ motion: text, runsText: runsText || null });
+      } catch (_e) {
+        end(null);
+      }
+    });
+  }
+
   /* One analysis at a time, in the order of the calls. `task.live()` is false after Clear. */
   let _lane = [],
     _laneNow = null;
   const _sqReady = new WeakMap(); // result → the quality object that the worker built; read once
-  function analyzeAway(rec, scan, live, onDone, onFail) {
-    _lane.push({ rec, scan, live, onDone, onFail });
+  const _accReady = new WeakMap(); // result → the motion comparison that the helper worked out
+  /* `onFirst(r)` takes the result without the sleep stages. The stage network is the longest step, and it
+     changes the stages, their times and the events, and no other figure. So a second worker without the
+     network gives the rest of the page early. `onMotion(a)` takes the motion comparison. */
+  function analyzeAway(rec, scan, live, onDone, onFail, onFirst, onMotion) {
+    _lane.push({ rec, scan, live, onDone, onFail, onFirst, onMotion });
     _laneNext();
   }
   function _laneNext() {
@@ -293,6 +371,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const task = (_laneNow = _lane.shift());
     const end = (/** @type {() => void} */ f) => {
       if (task.w) task.w.terminate();
+      if (task.helper) task.helper.terminate();
       if (_laneNow !== task) return; // Clear took it
       _laneNow = null;
       try {
@@ -326,6 +405,31 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       here();
       return;
     }
+    let last = null, // the end of this task, when the result is here
+      motion; // undefined: the helper gave none, and the page works it out
+    const own = (/** @type {any} */ d) => {
+      if (d.same.int16) d.r.int16 = task.rec.int16;
+      if (d.same.deviceACC) d.r.deviceACC = task.rec.deviceACC;
+    };
+    const helperEnds = () => {
+      if (task.helper) task.helper.terminate();
+      task.helper = null;
+      if (last) last();
+    };
+    const onHelper = (/** @type {any} */ ev) => {
+      const d = ev.data;
+      const shown = _laneNow === task && task.live() && !last;
+      if (d.type === 'first') {
+        own(d);
+        if (shown) task.onFirst(d.r);
+        return;
+      }
+      if (d.type === 'accReady') {
+        motion = d.a;
+        if (shown) task.onMotion(d.a);
+      }
+      helperEnds();
+    };
     task.w.onerror = here;
     task.w.onmessage = (/** @type {any} */ ev) => {
       const d = ev.data;
@@ -333,13 +437,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         if (d.pct < 100) say(d.pct, d.msg, d.early); // the page still has to draw
       } else if (d.type === 'cannot') here();
       else if (d.type === 'error') end(() => task.onFail(new Error(d.message)));
-      else
-        end(() => {
-          if (d.same.int16) d.r.int16 = task.rec.int16;
-          if (d.same.deviceACC) d.r.deviceACC = task.rec.deviceACC;
-          if (d.sq) _sqReady.set(d.r, d.sq);
-          task.onDone(d.r, 'worker');
-        });
+      else {
+        last = () =>
+          end(() => {
+            own(d);
+            if (d.sq) _sqReady.set(d.r, d.sq);
+            if (motion !== undefined) _accReady.set(d.r, motion);
+            task.onDone(d.r, 'worker');
+          });
+        if (!task.helper) last(); // else the motion comparison ends it: the page would stop for it
+      }
     };
     const net = document.getElementById('ecBuiltinNet'),
       acc = _accColumns(task.rec.deviceACC),
@@ -350,10 +457,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       task.w.postMessage({ rec, scan: task.scan || null, acc, net: net ? net.textContent : null });
     } catch (_e) {
       here();
+      return;
+    }
+    // under an hour there are no sleep stages to wait for, and the whole run is short
+    if (!task.onFirst || !net || !(rec.durSec >= 3600)) return;
+    try {
+      task.helper = _laneWorker();
+      task.helper.onerror = helperEnds;
+      task.helper.onmessage = onHelper;
+      task.helper.postMessage({ rec, scan: task.scan || null, acc, net: null, first: true });
+    } catch (_e) {
+      helperEnds();
     }
   }
   function _laneStop() {
     if (_laneNow && _laneNow.w) _laneNow.w.terminate();
+    if (_laneNow && _laneNow.helper) _laneNow.helper.terminate();
     _laneNow = null;
     _lane = [];
     _draw = null;
@@ -422,6 +541,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           w.terminate();
           failRead(baseName, d.message);
         } else if (d.type === 'progress') {
+          if (UI.loadPart) UI.loadPart(d.at);
           progress(Math.min(40, 4 + (d.n / 5e6) * 36), 'Parsed ' + (d.n / 1e6).toFixed(1) + 'M samples…');
         } else if (d.type === 'done') {
           w.terminate();
@@ -631,6 +751,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /** @type {any} */
   let _running = null; // an analysis with no queue entry: a made-up recording
   const _waitSay = new WeakMap(); // rows that wait → the text of their load card, for the time when they are taken
+  /* The analysis of a recording reads the motion file of its drop, so it waits while that file is read.
+     Each reader holds the job once, and the call that comes back lets it go. The last one starts the run. */
+  function _hold(job) {
+    if (!job) return () => {};
+    job.reads++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      job.reads--;
+      const go = job.go;
+      if (job.reads || !go) return;
+      job.go = null;
+      go();
+    };
+  }
   function _companion(c, job) {
     c.own = !!job;
     const at = job || _loadQueue[0] || _running;
@@ -647,6 +783,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return;
     }
     _sqReady.delete(r); // the table of the worker is older than this file
+    _accReady.delete(r);
     c.attach(r, r === RESULT);
   }
   /* true when both sides carry time stamps and no moment is in both. With no stamp there is no answer. */
@@ -721,9 +858,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
   function loadDeviceACC(file, runsFile, job) {
     const fr = new FileReader();
+    const taken = _hold(job);
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
+      taken();
       if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     const readRuns = runsFile
@@ -735,69 +874,75 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         })
       : Promise.resolve(null);
     fr.onload = async (e) => {
-      const _rt = await readRuns;
-      if (gen !== _clearGen) return;
-      const parsed = _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
-      if (!parsed.acc) {
-        showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
-        return;
-      }
-      const out = parsed.acc,
-        fs = parsed.accFs,
-        fsSrc = parsed.accFsSource;
-      out._mount = DSP.accMount(file.name);
-      /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
+      try {
+        const _rt = await readRuns;
+        if (gen !== _clearGen) return;
+        const far = e.target.result.length > 2e6 ? await _motionAway(e.target.result, _rt) : null;
+        if (gen !== _clearGen) return;
+        const parsed = far ? far : _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
+        if (!parsed.acc) {
+          showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
+          return;
+        }
+        const out = parsed.acc,
+          fs = parsed.accFs,
+          fsSrc = parsed.accFsSource;
+        out._mount = DSP.accMount(file.name);
+        /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      const say = [
-        'acc',
-        '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
-      ];
-      setLoad(say[0], say[1]);
-      const attach = (r, draw) => {
-        /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
+        const say = [
+          'acc',
+          '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
+        ];
+        setLoad(say[0], say[1]);
+        const attach = (r, draw) => {
+          /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
            the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert when the twin
            returned absolute stamps (_relBase unset). */
-        if (out._relBase && r.t0Ms != null) {
-          out.forEach((o) => {
-            o.tsMs += r.t0Ms;
-          });
-          out._relBase = false;
-        }
-        r.deviceACC = out;
-        r.accFs = fs;
-        // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
-        // so the export carries posture even though the ECG was analyzed ACC-less.
-        if (DSP.stampEpochPositions && r.epochs) {
-          const ep = DSP.stampEpochPositions(r.epochs, out, fs, r.t0Ms, DSP.axisEndSec(r), out._accFsSource);
-          const posEntryAt = (sec) => {
-            const m = sec / 60;
-            for (const p of ep) {
-              if (m >= p.tMin && m < p.tMin + 5) return p;
-            }
-            return ep.length ? ep[ep.length - 1] : null;
-          };
-          (r.events || []).forEach((ev) => {
-            if (ev.impulse === 'autonomic_surge' && ev.meta && ev._sec != null) {
-              const p = posEntryAt(ev._sec);
-              ev.meta.position = p ? p.position : null;
-              // the first pass ran ACC-less and wrote 'no-acc-stream' on every event; the companion
-              // has now answered, so a stale token has to GO rather than survive its own state.
-              if (p && p.reason) ev.meta.positionReason = p.reason;
-              else delete ev.meta.positionReason;
-            }
-          });
-        }
-        if (!draw) return;
-        renderACCComparison(r);
-        /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
+          if (out._relBase && r.t0Ms != null) {
+            out.forEach((o) => {
+              o.tsMs += r.t0Ms;
+            });
+            out._relBase = false;
+          }
+          r.deviceACC = out;
+          r.accFs = fs;
+          // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
+          // so the export carries posture even though the ECG was analyzed ACC-less.
+          if (DSP.stampEpochPositions && r.epochs) {
+            const ep = DSP.stampEpochPositions(r.epochs, out, fs, r.t0Ms, DSP.axisEndSec(r), out._accFsSource);
+            const posEntryAt = (sec) => {
+              const m = sec / 60;
+              for (const p of ep) {
+                if (m >= p.tMin && m < p.tMin + 5) return p;
+              }
+              return ep.length ? ep[ep.length - 1] : null;
+            };
+            (r.events || []).forEach((ev) => {
+              if (ev.impulse === 'autonomic_surge' && ev.meta && ev._sec != null) {
+                const p = posEntryAt(ev._sec);
+                ev.meta.position = p ? p.position : null;
+                // the first pass ran ACC-less and wrote 'no-acc-stream' on every event; the companion
+                // has now answered, so a stale token has to GO rather than survive its own state.
+                if (p && p.reason) ev.meta.positionReason = p.reason;
+                else delete ev.meta.positionReason;
+              }
+            });
+          }
+          if (!draw) return;
+          renderACCComparison(r);
+          /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
            that rebuilds the table, and the first render ran while the motion stream was absent. So a
            late load must re-render it, or its motion cells keep stating an absence the comparison
            panel above them now contradicts. A review-mode RESULT carries its ingested object, and
            `_sqObject` returns that object unchanged. */
-        renderQuality(r);
-      };
-      _companion({ data: { deviceACC: out, accFs: fs }, attach, say }, job);
+          renderQuality(r);
+        };
+        _companion({ data: { deviceACC: out, accFs: fs }, attach, say }, job);
+      } finally {
+        taken();
+      }
     };
     fr.readAsText(file);
   }
@@ -810,6 +955,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      does not say which one it means. */
   function runPipeline(rec, primaryName, job, scan, fileParts) {
     const gen = _clearGen;
+    if (job && job.reads) {
+      progress(41, 'Reading the movement sensor file…');
+      job.go = () => {
+        if (gen === _clearGen && _jobLive(job)) runPipeline(rec, primaryName, job, scan, fileParts);
+      };
+      return;
+    }
     const at = job || (_running = {});
     const ended = () => {
       if (_running === at) _running = null;
@@ -867,7 +1019,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const onFail = (/** @type {any} */ err) => {
         progress(0, '');
         $('prog').classList.remove('show');
+        if (at.first && !RESULT) document.body.classList.remove('has-data'); // the page that opened early has no result
         failRun(err);
+      };
+      /* The page opens before the sleep stages are ready. `RESULT` stays empty until the whole result is here,
+         so no export and no late file reads a part of a night. A page that shows a recording keeps it. */
+      const onFirst = (/** @type {any} */ r) => {
+        if (RESULT) return;
+        at.first = r;
+        drawInTurns(r, () => {}, true);
+      };
+      const onMotion = (/** @type {any} */ a) => {
+        if (!at.first || RESULT) return;
+        drawRest();
+        _accReady.set(at.first, a);
+        renderACCComparison(at.first);
       };
       const onDone = (/** @type {any} */ r, /** @type {string} */ lane) => {
         ended();
@@ -876,7 +1042,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         at.result = r;
         // what came during the analysis: the page draws after this, and the table of the worker is too old
         const late = (at.files || []).splice(0);
-        if (late.length) _sqReady.delete(r);
+        if (late.length) {
+          _sqReady.delete(r);
+          _accReady.delete(r);
+        }
         for (const c of late) c.attach(r, false);
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
@@ -899,7 +1068,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         });
       };
       setTimeout(() => {
-        if (live()) analyzeAway(rec, scan, live, onDone, onFail);
+        if (live()) analyzeAway(rec, scan, live, onDone, onFail, onFirst, onMotion);
       }, 20);
     } catch (err) {
       failRun(err);
@@ -912,9 +1081,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* A new recording draws card by card, and the page answers between two cards. The page opens when the
      last card stands. `drawRest` ends the work at once, for a print or for a second recording. */
   let _draw = null;
-  function drawInTurns(r, done) {
+  function drawInTurns(r, done, first) {
     drawRest();
-    const d = (_draw = { steps: drawSteps(r), done });
+    const d = (_draw = { steps: first ? firstSteps(r) : drawSteps(r), done, first });
     const turn = () => {
       if (_draw !== d) return;
       drawStep(d);
@@ -932,7 +1101,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       // after the last card, and also after a card that threw: the load panel closes
       if (!ok || f === d.done) {
         if (_draw === d) _draw = null;
-        progress(100, 'Done');
+        if (!d.first) progress(100, 'Done');
         setTimeout(() => {
           if (_draw || _laneNow || _loadQueue.length) return; // the next recording uses the bar now
           $('prog').classList.remove('show');
@@ -976,13 +1145,48 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
     ];
   }
+  function showWait(el) {
+    el.innerHTML = '<div class="ld-c" role="status" aria-label="This part is not ready yet"><div class="ld-wait"></div></div>';
+  }
+  /* The cards that do not read the sleep stages. The others hold a turning mark until the whole result comes. */
+  function firstSteps(r) {
+    const all = drawSteps(r);
+    // the page says why the lane is empty, and the reason is the wait
+    if (r.longRec && !r.stageNet) r.stagesReason = 'the sleep stages are not ready yet';
+    const [scope, numbers, , charts, breath, , rr, hr] = all;
+    return [
+      scope,
+      numbers,
+      () => {
+        showWait($('hypnoBody'));
+        $('sleepStats').innerHTML = '';
+        $('hypnoCard').style.display = 'block';
+        if (r.deviceACC) {
+          showWait($('accBody'));
+          $('accCard').style.display = 'block';
+        }
+        document.body.classList.add('has-data');
+      },
+      charts,
+      breath,
+      rr,
+      hr
+    ];
+  }
   function drawScope(r) {
     $('scopeSection').style.display = 'block';
     if (!SCOPE) {
       SCOPE = new UI.ECGScope($('ecgCanvas'), $('ecgMini'));
       SCOPE.onView = updateScopeReadout;
     }
+    // the same samples again: the reader keeps the place on the trace
+    const was = SCOPE.data && SCOPE.data.int16 === r.int16 ? SCOPE.view : null;
     SCOPE.setData(r);
+    if (was) {
+      SCOPE.view = was;
+      SCOPE.draw();
+      SCOPE.drawMini();
+    }
     updateScopeReadout(SCOPE.view, r.fs, r.int16.length);
   }
   function drawSidebar(r) {
@@ -1625,7 +1829,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!el || !r.morph || !K) return;
     const k = r.morph.klopytat;
     if (!k) {
-      startKlopytat(r);
+      // on the first cards this caller waits: it starts one time, with the whole result
+      if (RESULT === r) startKlopytat(r);
+      else showWait(el);
       return;
     }
     if (k.state === 'running') {
@@ -2177,7 +2383,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderACCComparison(r) {
-    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
+    const a = _accReady.has(r) ? _accReady.get(r) : DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
     if (!a) {
       $('accCard').style.display = 'none';
       return;
@@ -3341,9 +3547,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     const drop = { runs: [], seams: [], ready: false };
-    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, stampMs: ING.stampMs(parts[0].name) }));
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
+    const joinParts = (parts, loader, job) => {
+      const free = _hold(job);
+      mergeFileParts(parts).then(
+        (file) => {
+          if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
+          free();
+        },
+        (err) => {
+          free();
+          throw err;
+        }
+      );
+    };
     // Companions (RR/HR/ACC): each lane is deduped part-groups — a single file loads directly, a
     // multi-part stream is concatenated first (header from part 1 only) into one File the loader takes.
     [
@@ -3355,10 +3574,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const job = jobOf(parts[0].name);
         if (parts.length === 1)
           loader(parts[0], job); // unchanged single-file path
-        else
-          mergeFileParts(parts).then((file) => {
-            if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
-          });
+        else joinParts(parts, loader, job);
       });
     });
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
