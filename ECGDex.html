@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a2c3ad9abfc4" data-compute-hash="4bb7c876e19f">
+<html lang="en" data-manifest-hash="006694255886" data-compute-hash="1c7001bdcc19">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-Au1gFA72BuAVLESNMGsfMNkW/B4LTVsAtQGMqq3SwOI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-PRPQqot70jpYS4YIjPEFyuEXk6FNQZbYyivze4XA9cI=' 'sha256-PYesSuamL9nTfVgv8Iw9Wb0wMG8z6eSE7g5fHO2CmV4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-YmBDXsiHFL4kch/9Q68rx/qiJTbZmHAv4n8eSWRgjZU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d/iSThwV94XOGSU/OQ0FNSDTcy75uoJZ7h4Y9NrIU1U=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-Au1gFA72BuAVLESNMGsfMNkW/B4LTVsAtQGMqq3SwOI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PRPQqot70jpYS4YIjPEFyuEXk6FNQZbYyivze4XA9cI=' 'sha256-PYesSuamL9nTfVgv8Iw9Wb0wMG8z6eSE7g5fHO2CmV4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-YmBDXsiHFL4kch/9Q68rx/qiJTbZmHAv4n8eSWRgjZU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-d/iSThwV94XOGSU/OQ0FNSDTcy75uoJZ7h4Y9NrIU1U=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.1.0</title>
@@ -6599,7 +6599,10 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
       /* The epochs a clock seam refused, per night: `{ series, tMin, reason, seams }`, two counts and two
          enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
          of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
-      'clockSeamRefusals'
+      'clockSeamRefusals',
+      /* OxyDex: why a value of the night is absent (Tern #31237, 2026-12-29). `oxydex-cross.js` reads it.
+         The scrub kept the null and dropped its reason. STRUCTURES below declares each word. */
+      'absentReasons'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -6626,6 +6629,8 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
       'therapyHours',
       'sessionCount',
       'sessions',
+      // how the night ended, the twin of the `recording` key (CPAPDex)
+      'ending',
       'offMaskGaps',
       /* The same three as `recording` above, for the same measured reason — a per-element recording
          block is the same content per night. */
@@ -6793,7 +6798,26 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 
   /* The same list for the envelope and its elements. It is empty: `signalQuality` was the last entry,
      and _SIGNAL_QUALITY below declares each of its leaves (2026-12-26). */
-  var ENVELOPE_DROPS = { open: [] };
+  var ENVELOPE_DROPS = {
+    open: [],
+    /* The same for one element of a series, read from a run of each builder with two records (2026-12-29).
+       `intended` names a file or an instrument. Nobody has read the `elementOpen` keys yet. */
+    elementIntended: ['file', 'recording.device', 'recording.fname'],
+    elementOpen: [
+      // PulseDex: the count of events with no place on the clock
+      'nEventsWithheld',
+      'eventsWithheldByReason',
+      'schema.bus',
+      // PpgDex
+      'morphologyReason',
+      'motion',
+      'validation',
+      'recording.cpapInUse',
+      'recording.site',
+      'recording.siteReason',
+      'recording.siteSource'
+    ]
+  };
 
   /* ES-C — the element has its own object, because the five keys below take a guard on the element
      only. The envelope has no guard on them: nobody read each envelope writer of `windows`. */
@@ -6925,7 +6949,23 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
      (HRV_METRIC_COLUMNS). A test holds this list to that one. */
   var HRV_COLUMN_NAMES = ['Measurement HR', 'Mean RR', 'SDNN', 'rMSSD', 'MxDMn', 'pNN50', 'AMo50', 'Mode', 'Total power', 'HF', 'LF', 'VLF'];
 
+  /* The metric ids of `oxydex-cross.js`, and each reason that OxyDex writes for one of them. A test holds
+     both lists to the source of the node. */
+  var OXY_ABSENT_METRICS = ['odi4', 'meanSpo2', 't90', 'nsi', 'sleepEff', 'meanHr', 'pbIndex'];
+  var OXY_ABSENT_REASONS = [
+    'motion-column-absent',
+    'motion-column-stuck',
+    'no-measured-spo2',
+    'under-60-measured-seconds',
+    'no-measured-component',
+    'no-measured-pulse',
+    'no-recorded-minutes',
+    'profile-limit'
+  ];
+  /* How a CPAP recording ended, in the words of `cpapdex-edf.js`. */
+  var ENDING_WORDS = { state: ['complete', 'interrupted', 'unknown'], reason: ['file-cut-short'], basis: ['device-header', 'file-size'] };
   var _REC_STRUCTURES = {
+    ending: _rec({ state: _oneOf(ENDING_WORDS.state), reason: _oneOf(ENDING_WORDS.reason), basis: _oneOf(ENDING_WORDS.basis) }),
     /* PulseDex: one record of the scan. GlucoDex: one entry for each change of the zone. */
     clockSeams: _listOrRec(_list(_rec(_with(_nums(['tMs', 'fromOffsetMin', 'toOffsetMin', 'stepMin']), { reason: _TOKEN }))), _rec(_nums(['n', 'maxDisagreeMs', 'boundMs']))),
     /* PulseDex, PpgDex and ECGDex: the parts of a split recording. Part numbers and one reason. */
@@ -7226,11 +7266,20 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 
   /* block → key → shape. The element has the shapes of the envelope, because one record and two
      records must give the same block. */
+  /* An element takes each structure of the envelope, and the reasons of an OxyDex night. */
+  var _ELEM_STRUCTURES = _with(_with({}, _ENV_STRUCTURES), {
+    absentReasons: _rec(
+      OXY_ABSENT_METRICS.reduce(function (parts, id) {
+        parts[id] = _oneOf(OXY_ABSENT_REASONS);
+        return parts;
+      }, {})
+    )
+  });
   var STRUCTURES = {
     recording: _REC_STRUCTURES,
     elementRecording: _REC_STRUCTURES,
     envelope: _ENV_STRUCTURES,
-    element: _ENV_STRUCTURES
+    element: _ELEM_STRUCTURES
   };
 
   /* ES-1 F2 — what `validateNodeExport` (crossnight-envelope.js) needs in `schema`. `required`
@@ -7442,6 +7491,9 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
     IDENTITY_KEYS: IDENTITY_KEYS,
     RECORDING_DROPS: RECORDING_DROPS,
     ENVELOPE_DROPS: ENVELOPE_DROPS,
+    OXY_ABSENT_METRICS: OXY_ABSENT_METRICS,
+    OXY_ABSENT_REASONS: OXY_ABSENT_REASONS,
+    ENDING_WORDS: ENDING_WORDS,
     STRUCTURES: STRUCTURES,
     HRV_COLUMN_NAMES: HRV_COLUMN_NAMES,
     SQ_FILES: SQ_FILES,
@@ -44870,7 +44922,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const why = (code) => reasonText(opts.words, code);
     const absentText = esc(opts.absentText || 'left out of the analysis'),
       head = opts.absentText ? absentText.charAt(0).toUpperCase() + absentText.slice(1) : 'Left out';
-    const S = { open: false, t0Ms: null, total: 0, sec: 0, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
+    const S = { open: false, t0Ms: null, total: 0, sec: 0, first: 0, moved: false, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
 
     function setView() {
       const T = S.total,
@@ -44946,8 +44998,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       point(id, S.lanes, S.view);
       if (S.second) point(S.second.id, S.second.lanes, S.second.view);
       const chip = opts.chip ? $(opts.chip) : null;
+      if (S.sec !== S.first) S.moved = true;
       if (chip) {
-        chip.hidden = false;
+        /* Before the reader moves the line there is no selected time to go back to. */
+        chip.hidden = !S.moved;
         (chip.querySelector('b') || chip).textContent = clock(S.t0Ms, S.sec, true);
       }
       marks();
@@ -45089,7 +45143,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       if (o.key !== S.key) {
         S.key = o.key;
         S.span = null;
-        S.sec = o.sec;
+        S.sec = S.first = o.sec;
+        S.moved = false;
       }
       build();
       setView();

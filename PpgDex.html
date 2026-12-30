@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3260fb6cda26" data-compute-hash="d8f98ef285e1">
+<html lang="en" data-manifest-hash="a7374b0652fd" data-compute-hash="f206deebfcb9">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-Jq6UP2cBkpuQOKR/7DQTvSS1TNsXNp+MCxfX5XPbWZQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-neo2+3Dcdd47qzrm9Yfzmlw2Mkg3fGSzFxlNMfUJ60I=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-uQgglH/dhAyI1KcmuqHlskyGUsg4A63j0jyt4VsywK0=' 'sha256-x2PUg/xesICkB5MNx7aONemKwB7fSPIzTSWobKmfVWA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-86/aNRuNP+BKH7ArrP8wckWaiESymFStdyyrhKC5dTc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-DSJtWkRV8RZO1lDkrOFuTGmH4PpBcmhQm9kKjSa2aLQ=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-uQgglH/dhAyI1KcmuqHlskyGUsg4A63j0jyt4VsywK0=' 'sha256-vws9jLEPTCBmkyFbsQj3KCGeVhpielLRPrVLOJSynfI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -3813,6 +3813,7 @@ body[data-dx="pulse"] #puNight { order: -1; }
 /* ── The rows under the number of a card ── */
 .pp-stack .ov-ts, #quTiles .ov-ts, #cnTiles .ov-ts { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; }
 .pp-r { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; color: var(--text2); }
+.pp-wide { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .pp-r > i { font-style: normal; color: var(--text3); }
 
 /* ── The time lanes ── */
@@ -7163,7 +7164,10 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
       /* The epochs a clock seam refused, per night: `{ series, tMin, reason, seams }`, two counts and two
          enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
          of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
-      'clockSeamRefusals'
+      'clockSeamRefusals',
+      /* OxyDex: why a value of the night is absent (Tern #31237, 2026-12-29). `oxydex-cross.js` reads it.
+         The scrub kept the null and dropped its reason. STRUCTURES below declares each word. */
+      'absentReasons'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -7190,6 +7194,8 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
       'therapyHours',
       'sessionCount',
       'sessions',
+      // how the night ended, the twin of the `recording` key (CPAPDex)
+      'ending',
       'offMaskGaps',
       /* The same three as `recording` above, for the same measured reason — a per-element recording
          block is the same content per night. */
@@ -7357,7 +7363,26 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
 
   /* The same list for the envelope and its elements. It is empty: `signalQuality` was the last entry,
      and _SIGNAL_QUALITY below declares each of its leaves (2026-12-26). */
-  var ENVELOPE_DROPS = { open: [] };
+  var ENVELOPE_DROPS = {
+    open: [],
+    /* The same for one element of a series, read from a run of each builder with two records (2026-12-29).
+       `intended` names a file or an instrument. Nobody has read the `elementOpen` keys yet. */
+    elementIntended: ['file', 'recording.device', 'recording.fname'],
+    elementOpen: [
+      // PulseDex: the count of events with no place on the clock
+      'nEventsWithheld',
+      'eventsWithheldByReason',
+      'schema.bus',
+      // PpgDex
+      'morphologyReason',
+      'motion',
+      'validation',
+      'recording.cpapInUse',
+      'recording.site',
+      'recording.siteReason',
+      'recording.siteSource'
+    ]
+  };
 
   /* ES-C — the element has its own object, because the five keys below take a guard on the element
      only. The envelope has no guard on them: nobody read each envelope writer of `windows`. */
@@ -7489,7 +7514,23 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
      (HRV_METRIC_COLUMNS). A test holds this list to that one. */
   var HRV_COLUMN_NAMES = ['Measurement HR', 'Mean RR', 'SDNN', 'rMSSD', 'MxDMn', 'pNN50', 'AMo50', 'Mode', 'Total power', 'HF', 'LF', 'VLF'];
 
+  /* The metric ids of `oxydex-cross.js`, and each reason that OxyDex writes for one of them. A test holds
+     both lists to the source of the node. */
+  var OXY_ABSENT_METRICS = ['odi4', 'meanSpo2', 't90', 'nsi', 'sleepEff', 'meanHr', 'pbIndex'];
+  var OXY_ABSENT_REASONS = [
+    'motion-column-absent',
+    'motion-column-stuck',
+    'no-measured-spo2',
+    'under-60-measured-seconds',
+    'no-measured-component',
+    'no-measured-pulse',
+    'no-recorded-minutes',
+    'profile-limit'
+  ];
+  /* How a CPAP recording ended, in the words of `cpapdex-edf.js`. */
+  var ENDING_WORDS = { state: ['complete', 'interrupted', 'unknown'], reason: ['file-cut-short'], basis: ['device-header', 'file-size'] };
   var _REC_STRUCTURES = {
+    ending: _rec({ state: _oneOf(ENDING_WORDS.state), reason: _oneOf(ENDING_WORDS.reason), basis: _oneOf(ENDING_WORDS.basis) }),
     /* PulseDex: one record of the scan. GlucoDex: one entry for each change of the zone. */
     clockSeams: _listOrRec(_list(_rec(_with(_nums(['tMs', 'fromOffsetMin', 'toOffsetMin', 'stepMin']), { reason: _TOKEN }))), _rec(_nums(['n', 'maxDisagreeMs', 'boundMs']))),
     /* PulseDex, PpgDex and ECGDex: the parts of a split recording. Part numbers and one reason. */
@@ -7790,11 +7831,20 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
 
   /* block → key → shape. The element has the shapes of the envelope, because one record and two
      records must give the same block. */
+  /* An element takes each structure of the envelope, and the reasons of an OxyDex night. */
+  var _ELEM_STRUCTURES = _with(_with({}, _ENV_STRUCTURES), {
+    absentReasons: _rec(
+      OXY_ABSENT_METRICS.reduce(function (parts, id) {
+        parts[id] = _oneOf(OXY_ABSENT_REASONS);
+        return parts;
+      }, {})
+    )
+  });
   var STRUCTURES = {
     recording: _REC_STRUCTURES,
     elementRecording: _REC_STRUCTURES,
     envelope: _ENV_STRUCTURES,
-    element: _ENV_STRUCTURES
+    element: _ELEM_STRUCTURES
   };
 
   /* ES-1 F2 — what `validateNodeExport` (crossnight-envelope.js) needs in `schema`. `required`
@@ -8006,6 +8056,9 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
     IDENTITY_KEYS: IDENTITY_KEYS,
     RECORDING_DROPS: RECORDING_DROPS,
     ENVELOPE_DROPS: ENVELOPE_DROPS,
+    OXY_ABSENT_METRICS: OXY_ABSENT_METRICS,
+    OXY_ABSENT_REASONS: OXY_ABSENT_REASONS,
+    ENDING_WORDS: ENDING_WORDS,
     STRUCTURES: STRUCTURES,
     HRV_COLUMN_NAMES: HRV_COLUMN_NAMES,
     SQ_FILES: SQ_FILES,
@@ -31593,6 +31646,12 @@ __exports.PPGUI = window.PPGUI;
      only artifact gives took the best grade. The value stays on the page and takes no colour, also
      with an entered age. */
   const RMSSD_GRADE_MAX_MS = 250;
+  /* ONE PLACE FOR THE WORDS (board #31670 point 4). The tiles, the table row, the 5 min chart and the
+     short-record note read this text. A record with no rMSSD gets none: there is no value to doubt. */
+  const RMSSD_PULSE_NOTE = 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.';
+  function rmssdPulseNote(rm) {
+    return Number.isFinite(rm) ? RMSSD_PULSE_NOTE : '';
+  }
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -31970,6 +32029,7 @@ __exports.PPGUI = window.PPGUI;
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
+      (rmssdPulseNote(rm) ? `<div class="readiness-note">${rmssdPulseNote(rm)}</div>` : '') +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
       `</div>`;
     const srbScore = $('srbScore'),
@@ -32237,6 +32297,7 @@ __exports.PPGUI = window.PPGUI;
     restingHold,
     gradeHold,
     rmssdGrade,
+    rmssdPulseNote,
     sdnnGrade,
     sdnnShown,
     sdnnBand,
@@ -35266,19 +35327,28 @@ const { PPGUI } = __require('ppgdex-render.js');
     document.title = (id.device || 'device unknown') + (id.site ? ' · ' + id.site.replace(/-/g, ' ') : '') + ' — PpgDex';
   }
 
+  /* The DSP label calls the rMSSD of a short record `valid`. The length is sufficient; the value can still
+     read too high (board #31670 point 4). The words change here, because the DSP text is compute code. */
+  const tierText = (r) =>
+    String(r.tierMsg == null ? '' : r.tierMsg)
+      .replace('rMSSD/pNN50/SD1/HF valid', 'long enough for rMSSD/pNN50/SD1/HF')
+      .replace('full short-term suite valid', 'long enough for the full short-term suite');
   function renderContext(r) {
     const tierColor = { 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
     let notes = '';
     if (r.tier === 'ultra-short')
       notes =
-        '<div class="ctx-note">⚠ Ultra-short / spot recording — rMSSD, pNN50, SD1 &amp; pulse morphology are valid; SDNN, LF, VLF need ≥5 min and are flagged. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length.</div>';
-    else if (r.tier === 'short') notes = '<div class="ctx-note">5-min standard window — full short-term HRV suite valid (Task Force 1996). The overnight CVHR apnea screen needs ≥90 min.</div>';
+        '<div class="ctx-note">⚠ Ultra-short / spot recording — long enough for rMSSD, pNN50, SD1 &amp; pulse morphology; SDNN, LF, VLF need ≥5 min and are flagged. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length. ' +
+        window.PPGProfile.rmssdPulseNote(r.rmssd) +
+        '</div>';
+    else if (r.tier === 'short')
+      notes = '<div class="ctx-note">5-min standard window — long enough for the full short-term HRV suite (Task Force 1996). The overnight CVHR apnea screen needs ≥90 min.</div>';
     else if (r.tier === 'overnight')
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
       <div class="ctx-why">${window.PPGProfile.durText(r)} · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
-      <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
+      <div class="ctx-conf ${tierColor}">${tierText(r)}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
     if (sel)
@@ -35563,7 +35633,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       $('trendBody').innerHTML =
         `<div><div class="mini-h">${evBadge('rMSSD')}rMSSD of each 5 min window <span class="mini-sub">dashed line: whole recording, ${numTxt(r.rmssd)} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 150, med: r.rmssd, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' ms', night: true, label: 'rMSSD of each 5 min window' }) +
-        `</div><div><div class="mini-h">${evBadge('Pulse HR')}Pulse rate of each 5 min window <span class="mini-sub">dashed line: ${r.dispHrEpochs != null ? 'median of the windows' : 'whole recording'}, ${numTxt(r.dispHr)} bpm</span></div>` +
+        `<div class="q-note">${window.PPGProfile.rmssdPulseNote((r.epochs.find((e) => Number.isFinite(e.rmssd)) || {}).rmssd)}</div></div><div><div class="mini-h">${evBadge('Pulse HR')}Pulse rate of each 5 min window <span class="mini-sub">dashed line: ${r.dispHrEpochs != null ? 'median of the windows' : 'whole recording'}, ${numTxt(r.dispHr)} bpm</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.teal, { W: 680, H: 150, med: r.dispHr, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' bpm', night: true, label: 'Pulse rate of each 5 min window' }) +
         '</div>';
       $('trendCard').style.display = 'block';
@@ -36056,7 +36126,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       ],
       /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
          a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
-      ['rMSSD', r.rmssd, 'ms', rmG.text, ''],
+      ['rMSSD', r.rmssd, 'ms', [rmG.text, window.PPGProfile.rmssdPulseNote(r.rmssd)].filter(Boolean).join(' · '), ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
@@ -37370,7 +37440,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     const why = (code) => reasonText(opts.words, code);
     const absentText = esc(opts.absentText || 'left out of the analysis'),
       head = opts.absentText ? absentText.charAt(0).toUpperCase() + absentText.slice(1) : 'Left out';
-    const S = { open: false, t0Ms: null, total: 0, sec: 0, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
+    const S = { open: false, t0Ms: null, total: 0, sec: 0, first: 0, moved: false, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
 
     function setView() {
       const T = S.total,
@@ -37446,8 +37516,10 @@ const { PPGUI } = __require('ppgdex-render.js');
       point(id, S.lanes, S.view);
       if (S.second) point(S.second.id, S.second.lanes, S.second.view);
       const chip = opts.chip ? $(opts.chip) : null;
+      if (S.sec !== S.first) S.moved = true;
       if (chip) {
-        chip.hidden = false;
+        /* Before the reader moves the line there is no selected time to go back to. */
+        chip.hidden = !S.moved;
         (chip.querySelector('b') || chip).textContent = clock(S.t0Ms, S.sec, true);
       }
       marks();
@@ -37589,7 +37661,8 @@ const { PPGUI } = __require('ppgdex-render.js');
       if (o.key !== S.key) {
         S.key = o.key;
         S.span = null;
-        S.sec = o.sec;
+        S.sec = S.first = o.sec;
+        S.moved = false;
       }
       build();
       setView();
@@ -37927,6 +38000,11 @@ const { PPGUI } = __require('ppgdex-render.js');
     if (g.reason !== 'no-reference') return 'Not graded: ' + esc(g.text);
     return r.ageEntered && fin(r.expRmssd) ? `App estimate ${r.expRmssd} ms` : 'None with a source';
   }
+  /** The sentence of the profile file takes the full width of the tile: a value column is 53 px at 1280 px. */
+  const rmssdCard = (r) => {
+    const note = PROF().rmssdPulseNote(r.rmssd);
+    return tile('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', rows(whole(r, r.rmssd), rmssdText(r)) + (note ? `<span class="pp-r pp-wide"><i>Note</i><span>${note}</span></span>` : ''));
+  };
   function perfusionCard(r) {
     const pi = r.perfusionIndex,
       b = PROF().perfusionBand(pi, r.site),
@@ -38002,7 +38080,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     set('ovCover', `${mins(r.durSec)} analysed${gap ? ', ' + gap : ''}`);
   }
   function nightPage(r) {
-    put('ovTiles', rateCard(r) + card('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', whole(r, r.rmssd), rmssdText(r)) + sdnnCard(r) + perfusionCard(r) + usableCard(r));
+    put('ovTiles', rateCard(r) + rmssdCard(r) + sdnnCard(r) + perfusionCard(r) + usableCard(r));
     const cut = (r.events || []).filter((e) => e.impulse === 'motion_artifact_segment').length;
     put(
       'nightNotes',
@@ -38069,7 +38147,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     const hold = PROF().gradeHold(r) || (r.hrvLowConfidence ? 'low confidence' : null);
     put(
       'hvTiles',
-      card('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', whole(r, r.rmssd), rmssdText(r)) +
+      rmssdCard(r) +
         sdnnCard(r) +
         card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None set') +
         card('bars', 'LF/HF', 'LF/HF', num(f.lfhf), '', whole(r, f.lfhf), 'None set') +
