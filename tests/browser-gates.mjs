@@ -896,10 +896,10 @@ const MOBILE_OVERFLOW_BASELINE = [];
    records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
    constrained nothing. */
 const MOBILE_BAR_MAX_PX = 96;
-/* 4, and not 7: ECGDex, PpgDex, PulseDex and CPAPDex keep their exports in a menu, so they dock no bar. EEGDex and
+/* 3, and not 7: ECGDex, PpgDex, PulseDex, CPAPDex and OxyDex keep their exports in a menu, so they dock no bar. EEGDex and
    MotionDex have such a menu too. `shellCensus` opens each menu. */
-const MOBILE_BAR_SEEN_FLOOR = 4;
-const MOBILE_SHELL_SEEN_FLOOR = 6;
+const MOBILE_BAR_SEEN_FLOOR = 3;
+const MOBILE_SHELL_SEEN_FLOOR = 7;
 const MOBILE_SHELL_INK_FLOOR = 500;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
@@ -973,6 +973,9 @@ async function printCensus(page, reducedMotion = null) {
   await page.setViewportSize({ width: 1680, height: 1200 }); // the report is printed from a desk screen
   await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   const before = await order();
+  /* OxyDex draws one card again when its network has the stages. A card that comes in the print is not in the lists. */
+  for (const t0 = Date.now(); Date.now() - t0 < 60000 && (await page.evaluate(() => /scoring this night/.test(document.querySelector('main').textContent))); )
+    await page.waitForTimeout(MOBILE_BAR_POLL_MS);
   const lists = () => page.evaluate(() => [...document.querySelectorAll('main details > summary')].map((s) => `${s.parentElement.open} ${s.textContent}`).join('|'));
   const listsBefore = await lists();
   const focusFrom = await page.evaluate(() => {
@@ -1133,6 +1136,106 @@ async function shellCensus(page) {
   });
   if (!(box.h > 0 && box.left >= 0 && box.right <= MOBILE_W)) faults.push(`the export menu opens at ${box.left} to ${box.right} px, height ${box.h}`);
   return { pages: keys.length, faults };
+}
+/* THE LEFT EDGE OF EACH AXIS LABEL. The shell keeps chart text at one size on the screen, so a small card makes each letter
+   wide in the units of its chart. A fixed left room then cut "100.0" to "00.0" and "−1.00" to "1.00", which is a wrong
+   number. A label is whole when its box starts and ends inside the box of its chart. The control moves one label out of its
+   chart and must be seen; the floor keeps a page with no charts from a pass. */
+const AXIS_PAGES = ['OxyDex.html'];
+const AXIS_WIDTHS = [360, 390, 1440];
+const AXIS_LABEL_FLOOR = 60;
+async function axisCensus() {
+  for (const p of AXIS_PAGES)
+    for (const width of AXIS_WIDTHS) {
+      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      try {
+        await page.goto(`${BASE}/${encodeURI(p)}`, { waitUntil: 'load', timeout: 60000 });
+        await page.evaluate(() => document.getElementById('genBtn').click());
+        let ready = false;
+        for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_BAR_DRAW_MS; ) {
+          ready = await page.evaluate(() => document.body.classList.contains('has-data') && !document.body.classList.contains('is-loading'));
+          if (!ready) await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+        }
+        const keys = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[data-page]')].map((a) => a.dataset.page))]);
+        const read = () =>
+          page.evaluate(() => {
+            const out = { seen: 0, cut: [] };
+            for (const t of document.querySelectorAll('main svg[viewBox] text')) {
+              const a = t.getBoundingClientRect();
+              if (!a.width) continue;
+              const s = t.ownerSVGElement.getBoundingClientRect();
+              out.seen++;
+              if (a.left < s.left - 1 || a.right > s.right + 1) out.cut.push(t.textContent);
+            }
+            return out;
+          });
+        let seen = 0;
+        const cut = [];
+        let control = false;
+        for (const key of keys) {
+          await page.evaluate((k) => {
+            window.DexUI.show(k);
+            for (const d of document.querySelectorAll('main details')) d.open = true;
+          }, key);
+          await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+          const r = await read();
+          seen += r.seen;
+          cut.push(...r.cut.map((x) => `${key} "${x}"`));
+          if (control || !r.seen) continue;
+          await page.evaluate(() => {
+            const t = [...document.querySelectorAll('main svg[viewBox] text')].find((x) => x.getBoundingClientRect().width > 0);
+            t.dataset.x = t.getAttribute('x');
+            t.setAttribute('x', '-9');
+          });
+          control = (await read()).cut.length > r.cut.length;
+          await page.evaluate(() => {
+            const t = document.querySelector('main svg text[data-x]');
+            t.setAttribute('x', t.dataset.x);
+          });
+        }
+        say(`   · axis labels · ${p} at ${width} px · ${seen} label(s) on ${keys.length} page(s), ${cut.length} cut`);
+        if (!control) FAILS.push(`mobile-viewport: ${p} axis labels at ${width} px — the moved label was not seen, so the check examined nothing`);
+        /* NO TEXT IS WIDER THAN ITS BOX, with each fold open, at the deepest level. A file name can stay short. */
+        await page.evaluate(() => document.querySelector('.mode-btn[data-mode="research"]').click());
+        const short = () =>
+          page.evaluate(() => {
+            const out = { seen: 0, cut: [] };
+            for (const d of document.querySelectorAll('main details')) d.open = true;
+            for (const e of document.querySelectorAll('main *')) {
+              if (e.closest('svg, .ndh-file, select, input') || !e.clientWidth || ![...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+              out.seen++;
+              if (getComputedStyle(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) out.cut.push(`${e.className} "${e.textContent.trim().slice(0, 40)}"`);
+            }
+            return out;
+          });
+        let words = 0;
+        const less = [];
+        for (const key of keys) {
+          await page.evaluate((k) => window.DexUI.show(k), key);
+          const r = await short();
+          words += r.seen;
+          less.push(...r.cut.map((x) => `${key} ${x}`));
+          const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+          if (over > 0) FAILS.push(`mobile-viewport: ${p} at ${width} px — the page ${key} is ${over} px too wide`);
+        }
+        const blind = await page
+          .evaluate(() => {
+            const e = document.createElement('div');
+            e.style.cssText = 'width:20px;overflow:hidden;white-space:nowrap';
+            e.textContent = 'a control text that has no room';
+            document.querySelector('main').prepend(e);
+          })
+          .then(short);
+        if (!blind.cut.some((x) => x.includes('a control text'))) FAILS.push(`mobile-viewport: ${p} text width at ${width} px — the control text was cut and the check did not see it`);
+        say(`   · text width · ${p} at ${width} px · ${words} text(s), ${less.length} cut`);
+        if (words < AXIS_LABEL_FLOOR) FAILS.push(`mobile-viewport: ${p} text width at ${width} px — ${words} text(s) against a floor of ${AXIS_LABEL_FLOOR}`);
+        if (less.length) FAILS.push(`mobile-viewport: ${p} text width at ${width} px — wider than the box: ${[...new Set(less)].slice(0, 8).join(', ')}`);
+        if (seen < AXIS_LABEL_FLOOR) FAILS.push(`mobile-viewport: ${p} axis labels at ${width} px — ${seen} label(s) against a floor of ${AXIS_LABEL_FLOOR}`);
+        if (cut.length) FAILS.push(`mobile-viewport: ${p} axis labels at ${width} px — cut at the edge of the chart: ${cut.slice(0, 6).join(', ')}`);
+      } finally {
+        await page.close();
+      }
+    }
 }
 async function gateMobileViewport() {
   const barSeen = [];
@@ -1371,6 +1474,7 @@ async function gateMobileViewport() {
   } finally {
     await mctx.close();
   }
+  await axisCensus();
 }
 
 // NN_ONLY=1 → run just the fast no-network gate (its own lightweight workflow, on every push);
