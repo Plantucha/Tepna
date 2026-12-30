@@ -1263,6 +1263,28 @@ window.evBadge = evBadge;
   }
   /** The analysed time as the page prints it, or '' when the engine measured none. */
   const analysedText = (r) => (Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : '');
+  /* The sentence for a doctor visit. The limits and the words stand in `dex-doctor-render.js`.
+     The heart-rate line holds one value for each second, and null where no beat supports it, so an unread
+     stretch ends a run. "At rest" needs a movement signal. The motion vote of this app only ranks the parts
+     of one night, so a high rate gets no sentence here. */
+  function doctorNote(r) {
+    const hr = (r.cvhr && r.cvhr.hrSeries) || [];
+    return global.DexDoctor.note(
+      [
+        { id: 'rhythm', value: r.morph && r.morph.af ? r.morph.af.verdict === 'possible-af' : null, label: 'AF screen' },
+        {
+          id: 'hrLow',
+          value: global.DexDoctor.lowRunMin(
+            hr.map((v, i) => ({ min: i / 60, v })),
+            1 / 60
+          ),
+          label: 'Mean HR'
+        }
+      ],
+      { sample: r.source === 'synthetic' }
+    );
+  }
+
   function renderOverview(scope) {
     const r = scope.data,
       tiles = ovEl('ovTiles'),
@@ -1271,6 +1293,8 @@ window.evBadge = evBadge;
     /* The menu marks made-up data on each page. */
     if (document.body) document.body.dataset.source = r.source || '';
     tiles.innerHTML = overviewTiles(r);
+    const doctor = ovEl('ovDoctor');
+    if (doctor) doctor.innerHTML = global.DexDoctor ? global.DexDoctor.html(doctorNote(r)) : '';
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
@@ -1724,7 +1748,9 @@ window.evBadge = evBadge;
   /* the headline of the position card: one position by name, several by the largest share */
   function postureHeadline(label, shares) {
     if (!shares || !shares.length) return postureName(label);
-    return shares.length > 1 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label;
+    if (shares.length === 1) return shares[0].label;
+    /* "Mostly" is a claim of more than half. Below that, the largest share is only the most frequent one. */
+    return shares[0].pct > 50 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label + ' most often';
   }
   function postureShares(breakdown) {
     const out = [];
@@ -1964,6 +1990,7 @@ window.evBadge = evBadge;
     axisStops,
     postureName,
     postureHeadline,
+    doctorNote,
     postureShares,
     qtcSev,
     prSev,

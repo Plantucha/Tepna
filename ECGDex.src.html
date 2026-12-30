@@ -499,6 +499,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night" data-part></div>
+      <div id="ovDoctor" data-view="night"></div>
       <div class="ov-tiles" id="btTiles" data-view="beats"></div>
       <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
       <div class="card" id="nightTl" data-view="night"></div>
@@ -974,6 +975,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="module" src="ecgdex-stager.js"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
 <script src="dex-parts-render.js"></script>
+<script src="dex-doctor-render.js"></script>
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>
 <script src="ecgdex-morph.js"></script>
