@@ -49,6 +49,7 @@ import './glucodex-profile.js';
   // the offset that aligns sensor mean to the lab-A1c-implied average glucose.
   function analyzeWithProfile(parsed, prog) {
     const baseOpts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
+    const switches = { levelSessions: !!CORR.levelSessions, deDrift: !!CORR.deDrift };
     let r = DSP.analyze(parsed, prog, baseOpts);
     const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
     if (p && p.calib && p.a1c > 0) {
@@ -58,6 +59,7 @@ import './glucodex-profile.js';
         r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
       }
     }
+    r.switches = switches; // the CSV files name each one that is on
     return r;
   }
 
@@ -279,7 +281,7 @@ import './glucodex-profile.js';
       '.grv-kpi .k-val{font-size:21px;font-weight:800;color:var(--text,#E6EDF5)}' +
       '.grv-kpi .k-sub{font-size:10.5px;color:var(--text3,#5E7187);margin-top:3px}' +
       '.grv-tl{display:flex;flex-direction:column;border:1px solid var(--border,#1f2e45);border-radius:10px;overflow:hidden}' +
-      '.grv-tlrow{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:10px;padding:8px 13px;font-size:12.5px;border-top:1px solid var(--border,#1f2e45)}' +
+      '.grv-tlrow{display:grid;grid-template-columns:142px 1fr auto;align-items:center;gap:10px;padding:8px 13px;font-size:12.5px;border-top:1px solid var(--border,#1f2e45)}' +
       '.grv-tlrow:first-child{border-top:none}' +
       '.grv-tlrow .tl-t{font-family:ui-monospace,monospace;color:var(--text3,#5E7187);font-size:12px}' +
       '.grv-tlrow .tl-conf{color:var(--text3,#5E7187);font-family:ui-monospace,monospace;font-size:11.5px;text-align:right}' +
@@ -318,7 +320,9 @@ import './glucodex-profile.js';
       '<div class="grv-tl">' +
       shown
         .map(function (e) {
-          var when = e.t || '\u2014';
+          // the day comes from `tMs`, or from the start of the recording by the clock rules; with neither, the time stands alone
+          var k = DSP && typeof DSP.eventClockMs === 'function' ? DSP.eventClockMs(e, typeof t0Ms === 'number' && isFinite(t0Ms) ? t0Ms : null) : null;
+          var when = (k == null ? '' : new Date(k).toISOString().slice(0, 10) + ' ') + (e.t || '\u2014');
           return (
             '<div class="grv-tlrow"><span class="tl-t">' +
             _gesc(when) +
@@ -1368,6 +1372,10 @@ import './glucodex-profile.js';
     // GQ-1 (report 240 F2) · the note of a daypart row names the analysed cells behind its CV.
     const dpNote = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
     const f = r.fusion;
+    /* The limits of a row follow the display unit. Its last cell keeps the registry label, so the badge and the
+       evidence column do not depend on the unit. */
+    const GD = window.GluDisp;
+    const nAtMeal = r.excursions ? r.excursions.filter((e) => e.annotated).length : 0; // absence-ok: read only beside a list with a row
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
       ['Tier', r.tierLabel, '—', '—', 'neutral', r.tierMsg],
@@ -1397,28 +1405,38 @@ import './glucodex-profile.js';
       ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
-      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal'],
-      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range · the colour steps are from this page'],
+      ['TIR ' + GD.range(70, 180), r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal', 'TIR 70–180'],
+      [
+        'TITR ' + GD.range(70, 140),
+        r.titr,
+        '%',
+        '—',
+        UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')),
+        'Time in tight range · the colour steps are from this page',
+        'TITR 70–140'
+      ],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
-        'TBR 54–69',
+        'TBR ' + GD.range(54, 69),
         r.tir.tbr1,
         '%',
         '<' + r.hypoGoalInForce + ' with ' + window.GluDisp.cmp('<', 54),
         window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce),
-        'Time below range (low) · the goal is for all time below 70'
+        'Time below range (low) · the goal is for all time below ' + GD.tick(70),
+        'TBR 54–69'
       ],
-      ['TBR <54', r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)'],
+      ['TBR ' + GD.cmp('<', 54), r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)', 'TBR <54'],
       /* the goal is for all time above 180, so this row takes the band of the sum, as the Time Above card does */
       [
-        'TAR 181–250',
+        'TAR ' + GD.range(181, 250),
         r.tir.tar1,
         '%',
         '<25 with ' + window.GluDisp.cmp('>', 250),
         window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2),
-        'Time above range (high) · the goal is for all time above 180'
+        'Time above range (high) · the goal is for all time above ' + GD.tick(180),
+        'TAR 181–250'
       ],
-      ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
+      ['TAR ' + GD.cmp('>', 250), r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)', 'TAR >250'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],
       ['MAGE', r.mage == null ? '—' : window.GluDisp.spread(r.mage), window.GluDisp.label(), '—', bandOf('mage', r.mage), 'Mean amplitude of excursions >1 SD'],
       ['CONGA-1h', r.conga1 == null ? '—' : window.GluDisp.spread(r.conga1), window.GluDisp.label(), '—', 'neutral', 'SD of 1-h differences'],
@@ -1452,7 +1470,7 @@ import './glucodex-profile.js';
         'Dawn phenomenon',
         r.dawn.present === true ? 'Present' : r.dawn.present === false ? 'Not flagged' : '—',
         r.dawn.medianDelta != null ? UI.signedText(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : '—',
-        '≥20 flags',
+        GD.cmp('≥', 20) + ' flags',
         r.dawn.present == null ? 'neutral' : bandOf('dawnRise', r.dawn.medianDelta),
         'Nadir(03–06h)→pre-breakfast rise'
       ],
@@ -1462,9 +1480,16 @@ import './glucodex-profile.js';
         'episodes',
         '0',
         !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok',
-        '00:00–06:00 ≥15 min <70'
+        '00:00–06:00 ≥15 min ' + GD.cmp('<', 70)
       ],
-      ['Excursions', r.excursions ? r.excursions.length : '—', 'events', '—', 'neutral', 'Slope-detected · unannotated'],
+      [
+        'Excursions',
+        r.excursions ? r.excursions.length : '—',
+        'events',
+        '—',
+        'neutral',
+        'Slope-detected' + (r.excursions && r.excursions.length ? ' · ' + nAtMeal + ' of ' + r.excursions.length + ' at a meal marker' : '')
+      ],
       [
         '— Personalised —',
         '',
@@ -1630,16 +1655,32 @@ import './glucodex-profile.js';
     return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 
+  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
+     shift to the lab A1c. The offset is in mg/dL, as the values of the cleaned file are. A switch that moved nothing says so. */
+  function traceChanges(r) {
+    const c = r.sessionCorr || {},
+      on = r.switches || {},
+      out = [];
+    if (on.levelSessions || c.leveled) out.push(['Level sessions', c.leveled ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
+    if (on.deDrift || c.deDrifted) out.push(['Remove drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
+    if (r.calib && r.calib.applied) out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + r.calib.appliedOffset + ' mg/dL', '']);
+    return out;
+  }
   function exportCleanCSV() {
     if (!RESULT) return;
     const r = RESULT,
       s = r.series;
     const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
-    const rows = [['timestamp', 'glucose_mgdl', 'flag']];
+    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
+    const mark = traceChanges(r)
+      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
+      .join('; ');
+    const tail = mark ? [mark] : [];
+    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
     // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
     for (let i = 0; i < s.N; i++) {
       const g = s.gV[i];
-      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown']);
+      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
     }
     dl(csvDoc(rows), 'glucodex_cleaned_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.csv', 'text/csv');
     showOK('Cleaned series exported (' + s.N.toLocaleString() + ' rows · warm-up/gap/compression flagged).');
@@ -1690,6 +1731,11 @@ import './glucodex-profile.js';
           : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
+    const changes = RESULT ? traceChanges(RESULT) : [];
+    if (changes.length) {
+      out.push(['Corrections of the trace', '', '', '', '(section)', '', '']);
+      changes.forEach((x) => out.push([x[0], x[1], '', '', '', '', x[2]]));
+    }
     return csvDoc(out);
   }
   function exportSummaryCSV() {

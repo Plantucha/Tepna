@@ -3455,7 +3455,9 @@
     }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
     const assumed = nut.dayOrderAssumed ? ['dates assumed ' + nut.dayOrderAssumed.order + ': the file does not prove the order'] : [];
-    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost, assumed).join(' · ') };
+    // servings give meal markers with no "Total" row; then there is no day to count, and a 0 would read as an empty log
+    const head = nut.nDays ? nut.nDays + '-day ' + what : 'no daily total · ' + what;
+    return { ok: true, text: ['✅ ' + head].concat(lost, assumed).join(' · ') };
   }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
@@ -4126,7 +4128,9 @@
               sigma_lnRMSSD_slope: f.slope,
               surgeEscalationPct: f.surgeEsc,
               cvhrIndex: f.cvhrIdx,
-              nEpochsRegressed: f.inputs.nEpochs
+              nEpochsRegressed: f.inputs.nEpochs,
+              // the points of the fit are windows of epochs; null when the slope came from the file or there is none
+              nWindowsRegressed: f.slopeRecomputed ? f.slopeWindows : null
             },
             autonomicRiskVector: {
               score: f.autoRisk,
@@ -4865,6 +4869,7 @@
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
     sortEventsByClock: _gluSortEvents,
+    eventClockMs: _gluEvSortKey,
     _evSortKeyMs: _gluEvSortKey,
     signalQuality: glucoSignalQuality,
     sqCensus: gdSqCensus,
