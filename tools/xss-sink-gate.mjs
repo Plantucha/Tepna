@@ -653,6 +653,12 @@ const ALLOW = [
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
   },
   {
+    file: 'dex-parts-render.js',
+    match: 'el.innerHTML = marked',
+    reason:
+      "the evidence marks of the side column, read when this diff added markSide(). `marked` is the box's own innerHTML, read back from the page, so each text of a file is escaped in it already. sideMarks() keeps each tag as it is and puts a literal span and badge() markup of a literal label around a number that a literal rule matches. It decodes nothing, and a text part stays a text part."
+  },
+  {
     file: 'ppgdex-profile.js',
     match: "$('srbLabel').innerHTML = (rm == null || typeof evBadge !== 'function' ? '' : evBadge('rMSSD')) + 'rMSSD'",
     reason:
