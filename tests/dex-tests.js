@@ -71715,6 +71715,9 @@
       SP.prototype.catch = function (g) {
         return this.then(null, g);
       };
+      SP.prototype.finally = function (f) {
+        return this.then(f, f);
+      };
       SP.resolve = function (v) {
         return new SP(function (ok) {
           ok(v);
@@ -71845,7 +71848,8 @@
         gen: function (src) {
           return src
             .replace(/async function (\w+)/g, 'function* $1')
-            .replace(/\.then\(async \((\w+)\) => \{/g, '.then(function* ($1) {')
+            .replace(/async \(((?:\/\*\*.*?\*\/ )?\w*)\) => \{/g, 'function* ($1) {')
+            .replace(/^( +)async (\w+)\(/gm, '$1*$2(')
             .replace(/\bawait /g, 'yield ');
         }
       };
@@ -71953,6 +71957,184 @@
         })
         .join(' ');
     }
+    group('PpgDex loading — the ring, the time left, and the work off the page', 'ppgdex-app · ppgdex-render · loading · worker', function (T) {
+      var src = (env.sources || {})['ppgdex-app.js'] || '',
+        U = env.PPGUI,
+        P = env.PPGDSP;
+      if (U && U.loadStep) {
+        T.eq(
+          'one recording has eight steps, and the read is the first',
+          [U.loadStep(6, 0, 1), U.loadStep(20, 0, 1), U.loadStep(92, 0, 1)],
+          [
+            { k: 0, at: 1, of: 8 },
+            { k: 1, at: 2, of: 8 },
+            { k: 7, at: 8, of: 8 }
+          ]
+        );
+        T.eq('the second of two recordings counts on', U.loadStep(42, 1, 2), { k: 2, at: 10, of: 15 });
+        var seen = [];
+        [0, 1].forEach(function (i) {
+          [20, 42, 62, 68, 74, 80, 92].forEach(function (pct) {
+            seen.push(U.loadShare('file', 1, U.loadStep(pct, i, 2).k, i, [300, 100]));
+          });
+        });
+        T.ok(
+          'the share of the work grows with each step and stays below one',
+          seen.every(function (x, i) {
+            return x < 1 && (i === 0 || x >= seen[i - 1]);
+          }),
+          seen.join(' ')
+        );
+        T.eq('a read half done is half of the part that reads', U.loadShare('headband', 0.5, 0, 0, []), 0.3);
+        T.eq('the time left comes from the load itself: 4 s for a quarter is 12 s more', U.loadLeft(undefined, 50, 0.25, 4, 4), 12);
+        T.eq('a pace of this page answers before any step does', U.loadLeft(0.1, 50, 0, 0, 1), 4);
+        T.eq('∅ too little behind gives no time', U.loadLeft(undefined, 50, 0.05, 1, 1), null);
+        T.eq('∅ a load past its estimate gives no time, never 0', [U.loadLeft(0.1, 50, 0, 0, 5), U.loadLeft(0.1, 50, 0, 0, 9)], [null, null]);
+      } else T.skip('PPGUI.loadStep', 'the render file is not loaded in this runner');
+
+      if (src.length < 1000 || !P) {
+        T.skip('the lane of ppgdex-app.js', 'not readable in this runner');
+        return;
+      }
+      var rig = _dropRig();
+      var code = rig.gen(
+        ['_ppgSteps', '_laneBody', 'openLane']
+          .map(function (n) {
+            return _appSlice(T, src, n);
+          })
+          .join('\n')
+      );
+      /* A worker of this thread: the real body, and the copy that a message makes. A copy refuses a function. */
+      var lane = function (scope, needs) {
+        var doc = { body: { dataset: {} } },
+          st = { doc: doc, ended: 0, said: 0 };
+        var api = new Function(
+          'DSP',
+          'window',
+          'document',
+          'Promise',
+          'console',
+          'st',
+          'scope',
+          'needs',
+          code + '\nfunction _laneWorker() { if (!scope) return null; _laneBody(scope, needs, _ppgSteps); return st.worker; }' + '\nreturn openLane();'
+        );
+        st.worker = {
+          postMessage: function (m) {
+            rig.SP.resolve(scope.onmessage({ data: structuredClone(m) }));
+          },
+          terminate: function () {
+            st.ended++;
+          }
+        };
+        if (scope)
+          scope.postMessage = function (m) {
+            st.worker.onmessage({ data: structuredClone(m) });
+          };
+        st.lane = api(P, { PPGDSP: P }, doc, rig.SP, { warn: function () {} }, st, scope, needs || ['PPGDSP']);
+        st.run = function (step, data) {
+          var got = {};
+          rig.SP.resolve(
+            st.lane.run(step, data, function () {
+              st.said++;
+            })
+          ).then(
+            function (v) {
+              got.out = v;
+            },
+            function (e) {
+              got.err = e;
+            }
+          );
+          return got;
+        };
+        return st;
+      };
+      var rows = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+      for (var i = 0; i < 180 * 55; i++) {
+        var x = i / 55,
+          v = 50000 - 600 * Math.exp(-Math.pow((x % 1) - 0.3, 2) / 0.006) + 60 * Math.sin(x / 9);
+        rows.push([new Date(Date.UTC(2026, 0, 5, 22, 0, 0) + x * 1000).toISOString().slice(0, 23), Math.round(x * 1e9), v.toFixed(1), (v * 0.8).toFixed(1), (v * 0.6).toFixed(1), 1].join(';'));
+      }
+      var text = rows.join('\n') + '\n',
+        fin = { texts: {}, facts: { fname: 'made-up_PPG.txt' }, sign: -1 };
+      var both = function (st) {
+        st.run('parse', { text: text, opts: null });
+        return st.run('finish', fin).out;
+      };
+      var flat = function (r) {
+        return JSON.stringify(r, function (k, val) {
+          return ArrayBuffer.isView(val) ? Array.from(val) : val;
+        });
+      };
+      var page = lane(null),
+        rPage = both(page),
+        far = lane({ PPGDSP: P }),
+        rFar = both(far);
+      T.ok('CONTROL · the page alone analyses the recording', !!rPage && rPage.nn.length > 100 && page.doc.body.dataset.lane === 'page');
+      T.eq('the worker answers', far.doc.body.dataset.lane, 'worker');
+      T.ok('…with the same result, value for value', !!rFar && flat(rFar) === flat(rPage));
+      T.ok('…the four functions that no message carries are back', typeof rFar._fmt.fmtClock === 'function' && Object.keys(rFar._fmt).length === 4);
+      T.ok('…and it says each step on the way', far.said >= 5, String(far.said));
+      far.lane.end();
+      T.eq('the end of a drop ends its worker', far.ended, 1);
+
+      var bare = lane({ PPGDSP: P }, ['PPGDSP', 'DexClock']),
+        rBare = both(bare);
+      T.ok('a worker without one of its modules leaves the work to the page', bare.doc.body.dataset.lane === 'page' && bare.ended === 1 && flat(rBare) === flat(rPage));
+
+      var dead = lane({ PPGDSP: P });
+      dead.run('parse', { text: text, opts: null });
+      dead.worker.onerror({ message: 'out of memory' });
+      var rDead = dead.run('finish', fin).out;
+      T.ok('a worker that stops after the parse: the page parses again and ends the work', !!rDead && dead.doc.body.dataset.lane === 'page' && flat(rDead) === flat(rPage));
+
+      var no = lane({
+        PPGDSP: {
+          parsePPG: function () {
+            throw Object.assign(new Error('no rate'), { reason: 'rate-refused', fs: 9, replies: 4 });
+          }
+        }
+      }).run('parse', { text: 'x', opts: null });
+      T.eq('a refusal of the parser keeps the fields that it carries', no.err && [no.err.message, no.err.reason, no.err.fs, no.err.replies], ['no rate', 'rate-refused', 9, 4]);
+
+      var drawn = [];
+      var draw = new Function(
+        'Promise',
+        'setTimeout',
+        'sessionParts',
+        'var _drawn = 0;\n' + _appSlice(T, src, 'renderSession') + rig.gen(_appSlice(T, src, 'renderInTurns', 'async ')) + '\nreturn { all: renderSession, turns: renderInTurns };'
+      )(rig.SP, rig.timer, function (r) {
+        return [1, 2, 3].map(function (k) {
+          return function () {
+            drawn.push(r + k);
+          };
+        });
+      });
+      rig.SP.resolve(draw.turns('a'));
+      T.eq('the first part stands before the others', drawn, ['a1']);
+      rig.tick();
+      T.eq('…and the others follow', drawn, ['a1', 'a2', 'a3']);
+      drawn.length = 0;
+      rig.SP.resolve(draw.turns('a'));
+      draw.all('b');
+      rig.tick();
+      T.eq('a newer drawing ends the older one', drawn, ['a1', 'b1', 'b2', 'b3']);
+
+      var J = new Function(src.slice(src.indexOf('  const MUSE_JOIN_MS = '), src.indexOf('  function _ppgSteps(')) + '\nreturn joinMuseNight;')();
+      var part = function (name, min) {
+        var at = new Date(Date.UTC(2026, 0, 5, 22, min, 0)).toISOString().slice(0, 23);
+        return { name: name, text: 'Phone timestamp;x\n' + at + ';1\n', kind: 'ppg', stampMs: null };
+      };
+      T.eq(
+        'a file name with its date and time in one number joins too',
+        J([part('Muse_S_20260105220000_PPG.txt', 0), part('Muse_S_20260105221000_PPG.txt', 10)], function (raw) {
+          return P.parseTimestamp(raw).tMs;
+        }).length,
+        1
+      );
+    });
+
     group('PpgDex app — the newest drop keeps the view, and an older one joins the list', 'ppgdex-app · drop-order · clear-all', function (T) {
       var src = (env.sources || {})['ppgdex-app.js'] || '';
       if (src.length < 1000) {
@@ -71981,6 +72163,10 @@
             'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
             'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
+            'var renderInTurns = renderSession, _drawn = 0;\nfunction renderSwitcher() {}\nfunction renderCrossNight() {}\nfunction joinMuseNight(a) { return a; }\n' +
+            'var none = function () {}, UI = { load: { begin: none, read: none, part: none, step: none, end: none } };\n' +
+            'function openLane() { var steps = _ppgSteps({ PPGDSP: DSP }); return { run: function (step, d, say) { return steps[step](d, say); }, end: none }; }\n' +
+            rig.gen(_appSlice(T, src, '_ppgSteps')) +
             rig.gen(_appSlice(T, src, 'loadFiles')) +
             _appSlice(T, src, 'clearAll') +
             _appSlice(T, src, 'partGapText') +
@@ -134552,8 +134738,138 @@
       };
       T.eq('the page takes the seam file of the same recording', of('Muse_S_AAAA_20260617_010000_PPG.txt', items, 7, tag), { name: 'Muse_S_AAAA_20260617_010000_RAWSEAMS.txt', text: 'own@7' });
       T.eq('…and none when that recording has none', of('Muse_S_AAAA_20260617_030000_PPG.txt', items, 7, tag), null);
-      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(pf.name, parsed, museLeadMs[pf.name], DSP.museSeamsText)').length - 1, 1);
+      T.eq('the page gives it the lead and the shared reader', app.split('museSeamsOf(name, parsed, museLeadMs[name] - at, DSP.museSeamsText)').length - 1, 1);
       T.eq('the lead of the frame file is kept in ms', app.split('museLeadMs[name] = got.info.leadNs / 1e6').length - 1, 1);
+    });
+
+    group('PpgDex · the Muse files of one night are one recording, and the time between them stays empty', 'ppgdex-app · join · absence', function (T) {
+      var P = env.PPGDSP,
+        app = (env.sources && env.sources['ppgdex-app.js']) || '';
+      var from = app.indexOf('  const MUSE_JOIN_MS = '),
+        to = app.indexOf('  function _ppgSteps(', from);
+      if (!P || from < 0 || to < 0) {
+        T.skip('the join of ppgdex-app.js', 'not readable in this runner');
+        return;
+      }
+      var J = new Function(app.slice(from, to) + '\nreturn { join: joinMuseNight, seams: museNightSeams, note: museJoinNote };')();
+      var T0 = Date.UTC(2026, 0, 5, 22, 30, 0),
+        HZ = 64,
+        HEAD = 'Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;optic 4\n';
+      var stampOf = function (raw) {
+        var ts = P.parseTimestamp(raw);
+        return ts ? ts.tMs : null;
+      };
+      // made-up light samples of a pulse of 1 s; each file starts its own device time
+      var file = function (key, atSec, durSec, bad) {
+        var rows = [],
+          d = new Date(T0 + atSec * 1000).toISOString();
+        for (var i = 0; i < durSec * HZ; i++) {
+          var x = atSec + i / HZ,
+            v = 50000 - 600 * Math.exp(-Math.pow((x % 1) - 0.3, 2) / 0.006) + 60 * Math.sin(x / 9);
+          rows.push(
+            (bad ? 'no stamp' : new Date(T0 + x * 1000).toISOString().slice(0, 23)) +
+              ';' +
+              Math.round((i / HZ) * 1e9) +
+              ';' +
+              v.toFixed(2) +
+              ';' +
+              (v * 0.8).toFixed(2) +
+              ';' +
+              (v * 0.6).toFixed(2) +
+              ';1'
+          );
+        }
+        return {
+          name: key + '_' + d.slice(0, 10).replace(/-/g, '') + '_' + d.slice(11, 19).replace(/:/g, '') + '_PPG.txt',
+          text: HEAD + rows.join('\n') + '\n',
+          kind: 'ppg',
+          stampMs: T0 + atSec * 1000
+        };
+      };
+      var names = function (l) {
+        return l.map(function (p) {
+          return p.museParts ? p.museParts.length : 1;
+        });
+      };
+      var A = file('Muse_S_AAAA', 0, 120),
+        B = file('Muse_S_AAAA', 124, 120),
+        C = file('Muse_S_AAAA', 264, 120);
+      var one = J.join([C, A, B], stampOf);
+      T.eq('three files in any order are one recording', names(one), [3]);
+      T.eq('it has the name and the stamp of the first', [one[0].name, one[0].stampMs], [A.name, A.stampMs]);
+      T.eq(
+        'each part knows its start and the empty time before it',
+        one[0].museParts.map(function (x) {
+          return [x.name, x.offsetMs, Math.round(x.gapMs / 100) / 10];
+        }),
+        [
+          [A.name, 0, 0],
+          [B.name, 124000, 4],
+          [C.name, 264000, 20]
+        ]
+      );
+      T.eq('the header stands one time', one[0].text.split('Phone timestamp').length - 1, 1);
+      T.eq('the page says what it did', J.note(one[0]), '3 Muse files are one recording; 24 s between them have no signal');
+      T.eq('CONTROL · one file passes as it came', [J.join([A], stampOf)[0] === A, J.note(A)], [true, null]);
+
+      T.eq('another headband stays apart', names(J.join([A, file('Muse_S_BBBB', 124, 60)], stampOf)), [1, 1]);
+      T.eq('files that overlap stay apart', names(J.join([A, file('Muse_S_AAAA', 60, 120)], stampOf)), [1, 1]);
+      T.eq('an hour between two files still joins them', names(J.join([A, file('Muse_S_AAAA', 120 + 3599, 30)], stampOf)), [2]);
+      T.eq('a longer time does not', names(J.join([A, file('Muse_S_AAAA', 120 + 3601, 30)], stampOf)), [1, 1]);
+      T.eq('∅ a file with no stamp stays apart', names(J.join([file('Muse_S_AAAA', 124, 30, true), A, B], stampOf)), [2, 1]);
+
+      var rec = P.parsePPG(one[0].text);
+      T.eq(
+        'the parser sees the two restarts of the device time',
+        (rec.clockResyncs || []).map(function (x) {
+          return x.idx;
+        }),
+        [120 * HZ, 240 * HZ]
+      );
+      T.eq('no sample is made for the empty time', rec.ch[0].length, 360 * HZ);
+      T.eq(
+        'each file stands at its own time',
+        [rec.relSec[120 * HZ], rec.relSec[240 * HZ]].map(function (x) {
+          return Math.round(x * 100) / 100;
+        }),
+        [124, 264]
+      );
+      rec.site = 'forehead';
+      rec.footHiHz = 3;
+      rec = P.settleRecord(rec);
+      rec._preChannels = rec.ch.map(function (c) {
+        return P.detectChannel(c, rec.fs, -1);
+      });
+      var r = P.analyze(rec, function () {});
+      T.eq('no beat interval goes across the empty time', r.nGapSpanIntervals, 2);
+      T.ok('…and no kept interval is longer than a beat', Math.max.apply(null, Array.from(r.nn)) < 1500, String(Math.max.apply(null, Array.from(r.nn))));
+      T.eq('a value that needs one clock refuses', r.clockSeam, true);
+
+      var lead = [];
+      var seamsOf = function (name, at) {
+        lead.push(at);
+        return name === B.name && seamsOf.none ? null : { name: name.replace('_PPG', '_RAWSEAMS'), text: 't' + at };
+      };
+      T.eq('the seam files become one text', J.seams(one[0], seamsOf), {
+        name: A.name.replace('_PPG', '_RAWSEAMS'),
+        names: [A, B, C].map(function (x) {
+          return x.name.replace('_PPG', '_RAWSEAMS');
+        }),
+        text: 't0\nt124000\nt264000'
+      });
+      T.eq('each one gets the start of its own file', lead, [0, 124000, 264000]);
+      seamsOf.none = true;
+      T.eq('∅ one absent seam file leaves the seams unknown', J.seams(one[0], seamsOf), null);
+      T.eq('CONTROL · a single file keeps its own seam file', J.seams(A, seamsOf).text, 't0');
+      var SEAM = '# rule=device-counter-step stream=muse bound_ms=1000 basis=x\nphone_ts;idx;a;b;c;d;at_rel_ms\n';
+      T.eq(
+        'a seam of the second file lands on the axis of the night',
+        P.museSeamsText(SEAM + 'x;9;0;0;0;0;5000.000\n', 100 - 124000)
+          .split('\n')[2]
+          .split(';')[6],
+        '128900.000'
+      );
+      T.eq('the loader joins what it read, and the result line says so', [app.split('joinMuseNight(optical,').length - 1, app.split("museJoined.join('; ')").length - 1], [1, 1]);
     });
 
     /* ════ SEAM-SIDECAR-CONSUMPTION §4 · THE PPG LEG (2026-11-06, residue row
@@ -145540,7 +145856,10 @@
         aPS = src['adapters/polar-sense-ppg.js'],
         eApp = src['ecgdex-app.js'];
       if (typeof app === 'string')
-        T.ok('source-mirror · ppgdex-app.js pairs `accruns` and passes it into parseSensorXYZ', /nearest\('accruns'\)/.test(app) && /parseSensorXYZ\(accF\.text,\s*\{\s*runsText:/.test(app));
+        T.ok(
+          'source-mirror · ppgdex-app.js pairs `accruns` and passes it into parseSensorXYZ',
+          /nearest\('accruns'\)/.test(app) && /accruns: textOf\(accRunsF\)/.test(app) && /parseSensorXYZ\(acc,\s*\{\s*runsText: accruns/.test(app)
+        );
       else T.skip('ppgdex-app.js source not in env.sources');
       if (typeof aPS === 'string') T.ok('source-mirror · polar-sense-ppg passes comp.accruns into parseSensorXYZ', /parseSensorXYZ\(comp\.acc,\s*\{\s*runsText:\s*comp\.accruns/.test(aPS));
       else T.skip('adapters/polar-sense-ppg.js source not in env.sources');
@@ -145714,7 +146033,11 @@
       var app = src['ppgdex-app.js'],
         aPS = src['adapters/polar-sense-ppg.js'],
         aO2 = src['adapters/o2ring-ppg.js'];
-      if (typeof app === 'string') T.ok('source-mirror · ppgdex-app.js passes runsText into DSP.parsePPG', /parsePPG\(pf\.text,\s*\{\s*runsText:/.test(app));
+      if (typeof app === 'string')
+        T.ok(
+          'source-mirror · ppgdex-app.js passes runsText into DSP.parsePPG',
+          /lane\.run\('parse', \{ text: pf\.text, opts \}/.test(app) && /parsePPG\(d\.text,\s*\{\s*runsText: d\.opts\.runsText/.test(app)
+        );
       else T.skip('ppgdex-app.js source not in env.sources');
       if (typeof aPS === 'string') T.ok('source-mirror · polar-sense-ppg passes ctx.companions.runs as runsText', /companions\.runs/.test(aPS) && /runsText:\s*runsText/.test(aPS));
       else T.skip('adapters/polar-sense-ppg.js source not in env.sources');
@@ -156754,7 +157077,7 @@
       var app = (env.sources || {})['ppgdex-app.js'] || '';
       if (app.length) {
         T.ok('the app sets footHiHz for the Muse only', /if \(muse\) rec\.footHiHz = MUSE_FOOT_HI_HZ;/.test(app));
-        T.eq('…and nowhere else', (app.match(/footHiHz/g) || []).length, 1);
+        T.eq('…and nowhere else', (app.match(/footHiHz\s*[:=]/g) || []).length, 1);
       } else T.skip('ppgdex-app.js source available', 'not in env.sources');
     });
 
@@ -168011,7 +168334,7 @@
       }
       T.ok(
         'PpgDex · the analysis keeps what the merge says about the parts',
-        /r = DSP\.analyze\(rec, progress\);[\s\S]{0,200}?r\.fileParts = pf\.fileParts \|\| null;/.test(ppg),
+        /r = await lane\.run\('finish',[\s\S]{0,260}?r\.fileParts = pf\.fileParts \|\| null;/.test(ppg),
         'no carry after analyze'
       );
       T.ok(
