@@ -32271,6 +32271,62 @@
       } else T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
     });
 
+    group('ECGDex shows the doctor sentence for its AF screen and for a low heart rate, and for nothing else (#29274)', 'ecgdex-render · dex-doctor-render · call site', function (T) {
+      var U = env.ECGUI,
+        src = env.sources && env.sources['ecgdex-render.js'];
+      if (!env.DexDoctor || !U || !U.doctorNote) {
+        T.skip('ECGUI.doctorNote exposed', 'not co-loaded in this runner');
+        return;
+      }
+      var line = function (bpm, sec) {
+        return Array.from({ length: sec }, function () {
+          return bpm;
+        });
+      };
+      var af = function (verdict) {
+        return { source: 'file', morph: { af: { verdict: verdict } } };
+      };
+      var hr = function (series, source) {
+        return { source: source || 'file', morph: { af: { verdict: 'no-af' } }, cvhr: { hrSeries: series } };
+      };
+      var ids = function (r) {
+        var n = U.doctorNote(r);
+        return n ? n.ids.join() : null;
+      };
+      T.eq('the flag of the AF screen gives the sentence', ids(af('possible-af')), 'rhythm');
+      ['short-episode', 'occasional-irregular', 'no-af', 'insufficient'].forEach(function (v) {
+        T.eq('the screen answer "' + v + '" gives none', ids(af(v)), null);
+      });
+      T.eq('ten minutes at 40 bpm give the sentence', ids(hr(line(40, 600))), 'hrLow');
+      T.eq('one second less gives none', ids(hr(line(40, 599))), null);
+      T.eq('ten minutes at 41 bpm give none', ids(hr(line(41, 600))), null);
+      T.eq('an absent second ends the run (§∅)', ids(hr(line(38, 599).concat([null], line(38, 599)))), null);
+      T.eq('a rate of 150 for an hour gives none: the app has no signal for "at rest"', ids(hr(line(150, 3600))), null);
+      T.eq('a synthetic recording gives none', ids(hr(line(38, 900), 'synthetic')), null);
+      T.eq('a result with no AF screen and no heart-rate line gives none', ids({ source: 'file' }), null);
+      var both = U.doctorNote({ source: 'file', morph: { af: { verdict: 'possible-af' } }, cvhr: { hrSeries: line(38, 900) } });
+      if (env.sources && env.sources['ecgdex-beats-render.js'] && env.sources['ecgdex-checks-render.js'])
+        T.ok(
+          'the count of beats has one evidence label on its two pages',
+          /'Beats found',\s*'Beats',/.test(env.sources['ecgdex-beats-render.js']) && /'Beats found',\s*'Beats',/.test(env.sources['ecgdex-checks-render.js'])
+        );
+      else T.skip('sources of the two pages', 'sources not provided in this runner');
+      T.eq('two reasons share one block', both && both.ids.join(), 'rhythm,hrLow');
+      T.ok('each reason names its measure for the evidence mark', !!both && both.labels.join() === 'AF screen,Mean HR');
+      if (src && env.srcHtml && env.srcHtml['ECGDex.src.html']) {
+        var page = env.srcHtml['ECGDex.src.html'];
+        T.ok('the overview draws the note into its place', /doctor\.innerHTML = global\.DexDoctor \? global\.DexDoctor\.html\(doctorNote\(r\)\)/.test(src));
+        T.ok(
+          'the place stands below the cards of Whole Night',
+          page.indexOf('id="ovTiles"') < page.indexOf('id="ovDoctor" data-view="night"') && page.indexOf('id="ovDoctor"') < page.indexOf('id="nightTl"')
+        );
+        T.ok(
+          'the page loads the shared file before the display file',
+          page.indexOf('src="dex-doctor-render.js"') > 0 && page.indexOf('src="dex-doctor-render.js"') < page.indexOf('src="ecgdex-render.js"')
+        );
+      } else T.skip('ECGDex page source', 'sources not provided in this runner');
+    });
+
     group('the doctor sentence — each limit, one step below it, an absent value and sample data (#29274)', 'dex-doctor-render · limits · words · §∅', function (T) {
       var D = env.DexDoctor;
       if (!D) {
@@ -139825,9 +139881,17 @@
             U.postureHeadline('Supine', [
               { label: 'Side', pct: 43 },
               { label: 'Supine', pct: 37 }
+            ]),
+            U.postureHeadline('Supine', [
+              { label: 'Side', pct: 50 },
+              { label: 'Supine', pct: 50 }
+            ]),
+            U.postureHeadline('Supine', [
+              { label: 'Side', pct: 51 },
+              { label: 'Supine', pct: 49 }
             ])
           ],
-          ['Side', 'Side', 'Supine', 'Mostly side']
+          ['Side', 'Side', 'Supine', 'Side most often', 'Side most often', 'Mostly side']
         );
       }
     );

@@ -4,4 +4,4 @@ type: added
 brief: none
 ---
 
-One shared file now holds the sentence that tells a reader to show a value to a doctor. It holds the limits, the words and the sources for eight values. An absent value, a value that failed its quality check and sample data give no sentence. No app shows the sentence yet, and no number changes.
+ECGDex shows one calm sentence on Whole Night when a value is worth showing to a doctor: the AF screen says "possible AF", or the heart rate stays at 40 or below for 10 minutes. One shared file holds the limits, the words and the sources for eight values, and the other apps can use it later. "Beats found" has the same evidence word on its two pages. The body position card says "mostly" only for more than half of the time. No calculation, limit, grade or export changes.

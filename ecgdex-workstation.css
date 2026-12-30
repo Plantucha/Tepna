@@ -565,3 +565,9 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .klop-run .ld-ring { flex: none; }
 .klop-run .ld-t { margin-top: 0; }
 #wvQuality > * { margin: 0 0 12px; padding: 7px 10px; }
+/* The sentence for a doctor visit: calm colours, no status colour. */
+.doctor-note { width: fit-content; max-width: 100%; margin: 0 0 16px; padding: 12px 16px; border: 1px solid var(--border2); border-radius: 10px; background: var(--surface); color: var(--text2); font-size: 13px; line-height: 1.55; break-inside: avoid; }
+.doctor-note p { margin: 0; max-width: 90ch; }
+.doctor-note b { color: var(--text); }
+.doctor-note b > span { margin-right: 6px; font-weight: 400; }
+.doctor-note .doctor-now { margin-top: 6px; color: var(--text3); font-size: 12px; }
