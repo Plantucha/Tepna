@@ -1741,8 +1741,8 @@ window.evBadge = evBadge;
   //  THE LOAD PANEL — page outline, ring, time left
   // ════════════════════════════════════════════════════════════════════════
   /* The analysis runs in a worker, so the ring follows its real steps. A TIME STANDS HERE ONLY WHEN THIS
-     BROWSER MEASURED ONE: a finished run gives seconds for each unit of input, and the next run of the same
-     kind reads that pace, also after the page closes. The first run measures how fast it reads its own file
+     PAGE MEASURED ONE: a finished run gives seconds for each unit of input, and the next run of the same
+     kind reads that pace. It lives as long as the page: nothing about a load is stored. The first run measures how fast it reads its own file
      and estimates the rest from that (`loadMark`, `loadGuess`).
      The steps do not take the same time, so the ring counts them and names no share of the work. */
   const LOAD_STEPS = [
@@ -1779,7 +1779,7 @@ window.evBadge = evBadge;
   }
   /* The part of a whole load that is behind at three marks: the end of the read, the start of the analysis,
      the start of the sleep stages. Measured on made-up nights of 6 h, on one computer. They serve the first
-     run of a browser only: its own pace replaces them. */
+     run of a page only: its own pace replaces them. */
   const LOAD_DONE = { file: [0.26, 0.29, 0.45], 'file+motion': [0.18, 0.5, 0.58] };
   /* The mark for a step, as the share of the load behind it, or null for a step with no mark. */
   function loadMark(kind, step, readShare) {
@@ -1793,18 +1793,6 @@ window.evBadge = evBadge;
     if (!mark || !(mark.done > 0) || !(mark.sec > 0)) return null;
     const left = mark.sec / mark.done - goneSec;
     return left > 0 ? Math.ceil(left) : null;
-  }
-  const PACE_KEY = 'ecgdex_load_pace';
-  /* The paces that this browser kept, each a number above zero. */
-  function loadPace() {
-    const out = {};
-    try {
-      const kept = JSON.parse(localStorage.getItem(PACE_KEY) || '{}');
-      for (const k of ['file', 'file+motion', 'synthetic', 'acc']) if (Number.isFinite(kept[k]) && kept[k] > 0) out[k] = kept[k];
-    } catch (_e) {
-      return {}; // no storage: this page measures its own
-    }
-    return out;
   }
   let _partRead = (_at) => {};
   const loadPart = (/** @type {number} */ at) => _partRead(at);
@@ -1823,7 +1811,7 @@ window.evBadge = evBadge;
       was = '',
       timer = 0,
       tick = 0;
-    const pace = loadPace();
+    const pace = {}; // seconds for each unit of input, by kind of run
     let mark = null;
     const reach = (step, readShare) => {
       const done = mode === 'file' ? loadMark(size.kind, step, readShare) : null;
@@ -1873,14 +1861,7 @@ window.evBadge = evBadge;
       clearInterval(tick);
       // a failed run says nothing about the pace, and a short one is mostly page overhead
       const sec = (performance.now() - t0) / 1000;
-      if (done && sec > 1 && size.n > 0) {
-        pace[size.kind] = sec / size.n;
-        try {
-          localStorage.setItem(PACE_KEY, JSON.stringify(pace));
-        } catch (_e) {
-          // no storage: the pace lives as long as the page
-        }
-      }
+      if (done && sec > 1 && size.n > 0) pace[size.kind] = sec / size.n;
       mode = null;
       el.hidden = true;
       el.innerHTML = '';

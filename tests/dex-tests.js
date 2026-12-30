@@ -4590,7 +4590,7 @@
         FR.prototype.readAsText = function () {
           this.onerror();
         };
-        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0;\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0, _hold = function () { return function () {}; };\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
           FR,
           function (m) {
             errs.push(m);
