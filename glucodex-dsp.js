@@ -3567,11 +3567,12 @@
         fat: num(cells, ci.fat)
       };
       const key = dayKeyStr(ms);
-      if (hasTime && carbVal != null && carbVal > 0) {
+      const isTotal = grp.includes('total'); // the sum of the day: it feeds the daily totals and is no meal
+      if (hasTime && !isTotal && carbVal != null && carbVal > 0) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
-      if (!hasTime || grp.includes('total') || ci.group < 0) {
+      if (!hasTime || isTotal || ci.group < 0) {
         // aggregate to the day (sum nutrients)
         /* ABSENCE F2 — the accumulator starts NULL, not 0, so a MEASURED 0 g total stays distinguishable
            from a day with no cell for that column. Starting at 0 made the two one state, and the map
