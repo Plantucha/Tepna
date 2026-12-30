@@ -72854,6 +72854,10 @@
       T.eq('a record that the analysis refuses ends the loading state too', !!s.cls['is-loading'], false);
 
       /* The line of the ECGDex file names the year, as before the new date form (board #31289). */
+      if (!env.GLUUI) {
+        T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
       var rigE = _dropRig(),
         errE = '';
       new Function('$', 'UI', 'FileReader', 'showErr', 'showOK', 'var RESULT = null, ECGJSON = null, FUSION = null;\n' + _appSlice(T, src, 'loadECGJSON') + '\nreturn loadECGJSON;')(
@@ -223483,7 +223487,11 @@
         js = SRC['glucodex-pages-render.js'] || '',
         parts = SRC['dex-parts-render.js'] || '',
         D = env.GLUDSP;
-      var ready = js.length > 5000 && parts.length > 1000 && !!D && !!env.GluDisp && !!env.GLUUI && !!env.DexTimeline && !!env.GlucoRegistry && !!env.escapeHTML;
+      if (!env.GLUUI) {
+        T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var ready = js.length > 5000 && parts.length > 1000 && !!D && !!env.GluDisp && !!env.DexTimeline && !!env.GlucoRegistry && !!env.escapeHTML;
       T.ok('control · the script was read, and its shared parts are here', ready, String(js.length));
       if (!ready) return;
       var UNIT = env.GluDisp.isMmol() ? 'mmol' : 'mgdl';
@@ -223667,6 +223675,8 @@
         /* The words of the second reader (2026-12-29). Each leg was red on the page before the repair. */
         var foodC = text(draw(js, D.analyze(rec, null, { mealMarkers: [] }), []).els.glFood.innerHTML);
         T.eq('12 · with no food log no text counts matched days', /\b0 matched days/.test(foodC), false);
+        var sharedOf = (nut) => (draw(js, Object.assign({}, R, { nutrition: nut }), []).els.glFood.innerHTML.match(/Shared days[\s\S]*?<b>([^<]*)<\/b>/) || [])[1];
+        T.eq('12 · with no food log the count of shared days is a dash, and a log with no shared day gives 0', [sharedOf(null), sharedOf({ matchedDays: 0, note: '', overlap: 0 })], ['—', '0']);
         T.eq('12 · the two risk cards do not say that the risk is low or high', /Low risk|High risk/.test(text(at('glSwings'))), false);
         T.ok('12 · they name the risk of lows and of highs', /Risk of lows/.test(text(at('glSwings'))) && /Risk of highs/.test(text(at('glSwings'))), '');
         T.ok('12 · the rate of a fast rise keeps two decimals in mmol/L', /0\.06 or more in a minute/.test(text(B.els.glDayCards.innerHTML)), '');

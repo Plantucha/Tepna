@@ -1288,12 +1288,12 @@
     const N = R.nutrition,
       f = R.fusion,
       u = G().label(),
-      has = N && (N.matchedDays || 0) > 0,
+      has = !!N && N.matchedDays > 0,
       ck = (N && N.carbsKey) || 'netCarbs',
       carb = ck === 'netCarbs' ? 'Net carbs' : 'Carbs',
       FOOD = 'Food amount, from your food log',
       list = (N && N.matched) || [],
-      n = N ? N.matchedDays || 0 : 0;
+      n = N ? N.matchedDays : null;
     const rel = (k) => {
       if (!N) return 'no food log loaded';
       if (!has) return 'the two files share no day';
@@ -1401,7 +1401,7 @@
             )}</div>`
           : '') +
         about([
-          ['Shared days', String(n), 'A day counts when the glucose file and the food log both hold it.', 'Active duration'],
+          ['Shared days', n == null ? '—' : String(n), 'A day counts when the glucose file and the food log both hold it.', 'Active duration'],
           ['r', '−1 to +1', 'It shows if two numbers move together. It does not show a cause. The page tests five relations, so one can stand out by chance.'],
           ['No clear relation', '5 % limit', 'The app gives no word when chance alone can explain the relation.']
         ])
