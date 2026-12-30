@@ -22,7 +22,7 @@
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
-      "clock-seam.js": "2f0de1c7c5c7",
+      "clock-seam.js": "5ae2a61834be",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
       "oxydex-profile.js": "4708fa38b765",
@@ -33,7 +33,7 @@
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
-      "clock-seam.js": "2f0de1c7c5c7",
+      "clock-seam.js": "5ae2a61834be",
       "pulsedex-dsp.js": "1db96f89a680"
     }
   },
@@ -1256,11 +1256,18 @@
       "old": "9a286f5a947c",
       "new": "56720c52f62f",
       "reason": "The reader of a stored ring file finds the end of its samples from the trailer, and one second with no reading does not end them. The cohort does not use that reader. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-29",
+      "file": "clock-seam.js",
+      "old": "2f0de1c7c5c7",
+      "new": "5ae2a61834be",
+      "reason": "The clock check gives no verdict for a window over a step that the scan could not settle, and a gap directly after a late row counts as lost time. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-29T18:16:00.945Z",
+  "measuredAt": "2026-12-29T22:51:20.946Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "022b2f31be"
+    "commit": "8c63eadae9"
   }
 }
