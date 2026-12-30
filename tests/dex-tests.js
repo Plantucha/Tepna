@@ -154986,6 +154986,7 @@
         'dex-timeline-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
+        'ecgdex-freq-render.js',
         'ecgdex-beats-render.js',
         'ecgdex-sleep-render.js',
         'ecgdex-nights-render.js',
@@ -155063,6 +155064,7 @@
           'a row of the coverage list': /<div class="mx-li"><span>\$\{name\} \$\{badge\('Coverage'\)\}<\/span>/,
           'the heads of the sensor table': /`Axis rate \$\{badge\('Axis rate'\)\}`, `Flat signal \$\{badge\('Flatline'\)\}`/
         },
+        'ecgdex-freq-render.js': { 'the name of a band': /<span style="top:\$\{sy\(f\)\}%">\$\{name\} \$\{badge\(label\)\}<\/span>/ },
         'ecgdex-hrv-render.js': {
           'a row of the table': /if \(q\.badge\) name\.append\(' ', q\.badge\.cloneNode\(true\)\);/,
           'the title of the beat distribution': /<div class="mini-h">\$\{badge\('Mean RR'\)\}Beats per bin/
@@ -223445,6 +223447,143 @@
           return at > 0 && at < page.indexOf('src="' + a.toLowerCase() + '-night-render.js"') && page.indexOf('href="dex-forms.css"') > 0;
         })
       );
+    });
+
+    group('Frequency picture — one window for each minute, with the rules of the analysis', 'frequency picture · epoch windows · refusal reasons', function (T) {
+      var js = (env.sources || {})['ecgdex-freq-render.js'] || '',
+        D = env.ECGDSP,
+        hv = (env.sources || {})['ecgdex-hrv-render.js'] || '';
+      T.ok('control · the file, the engine and the clock helper were read', js.length > 3000 && !!(D && D.epochEngine) && hv.length > 3000, String(js.length));
+      if (js.length < 3000 || !D || !D.epochEngine || hv.length < 3000) return;
+      var w = { evBadge: (l) => '[' + l + ']' },
+        stub = { getElementById: () => null, body: null };
+      new Function('window', 'document', hv)(w, stub);
+      new Function('window', 'document', js)(w, stub);
+      var F = w.ECGFreq;
+
+      /* A made-up hour. The heart beats each second, and the interval swings 40 ms at 0.25 Hz. */
+      var make = function (o) {
+        var nn = [],
+          tt = [],
+          gap = [],
+          seam = [],
+          q = [],
+          t = 0.4,
+          cut = false;
+        while (t < 3605) {
+          var v = (o.rr || 1000) + 40 * Math.sin(2 * Math.PI * 0.25 * t + 0.3);
+          t += v / 1000;
+          if (o.hole && t > o.hole[0] && t < o.hole[1]) {
+            cut = true;
+            continue;
+          }
+          nn.push(v);
+          tt.push(t);
+          gap.push(cut ? 1 : 0);
+          cut = false;
+          seam.push(o.seam && t > o.seam && t - v / 1000 <= o.seam ? 1 : 0);
+          q.push(o.low && t >= o.low[0] && t < o.low[1] ? 0.1 : 0.9);
+        }
+        var refused = [],
+          psd = [],
+          at = tt.filter((_, i) => seam[i]);
+        var epochs = D.epochEngine(nn, tt, 300, q, gap, at, refused, o.blank ? [{ t0: o.blank[0], t1: o.blank[1] }] : [], 0.3, undefined, psd);
+        return { r: { nn: nn, tt: tt, times: tt.slice(), sqi: q, nnSpansGap: gap, nnSpansSeam: seam, epochs: epochs, epochsRefused: refused, t0Ms: Date.UTC(2026, 5, 1, 22, 0) }, psd: psd };
+      };
+      var out = (got, reason) =>
+        (got.list || [])
+          .filter((c) => (reason ? c.reason === reason : c.reason))
+          .map((c) => Math.round(c.sec / 60))
+          .join();
+
+      var clean = make({}),
+        before = JSON.stringify(clean.r),
+        got = F.columns(clean.r, D.epochEngine);
+      T.eq('one hour gives the windows that open at minute 0 to 55', (got.list || []).map((c) => Math.round(c.sec / 60)).join(), Array.from({ length: 56 }, (_, i) => i).join());
+      T.eq('…and each one is drawn', out(got), '');
+      T.eq('each fifth window is the window of the analysis, with the same curve', JSON.stringify(got.list.filter((_, i) => i % 5 === 0).map((c) => c.psd)), JSON.stringify(clean.psd.slice(0, 12)));
+      T.ok('…and the window between two of them is another one', JSON.stringify(got.list[1].psd) !== JSON.stringify(got.list[0].psd));
+      T.eq('the picture changes nothing in the result of the analysis', JSON.stringify(clean.r), before);
+      var c0 = got.list[7].psd,
+        top = c0.p.indexOf(Math.max.apply(null, c0.p));
+      T.approx('the strongest place is the swing that the hour holds, 0.25 Hz', c0.fLoHz + top * c0.stepHz, 0.25, 0.006);
+
+      /* Seven minutes with no beat, from 20:00 to 27:00: only a window that lies in them holds no beat. */
+      T.eq('a hole leaves out the windows with no beat, by name', out(F.columns(make({ hole: [1200, 1620] }).r, D.epochEngine), 'no-beats'), '20,21,22');
+      T.eq('a clock step leaves out each window that holds it', out(F.columns(make({ seam: 2430 }).r, D.epochEngine)), '36,37,38,39,40');
+      T.eq('…with its own reason', out(F.columns(make({ seam: 2430 }).r, D.epochEngine), 'clock-seam'), '36,37,38,39,40');
+      T.ok(
+        'low signal quality leaves out a window that has beats',
+        out(F.columns(make({ low: [900, 1500] }).r, D.epochEngine), 'low-sqi')
+          .split(',')
+          .indexOf('17') >= 0
+      );
+      T.eq(
+        'a blanked stretch in the window 50 to 55 leaves out each window that shares time with it',
+        out(F.columns(make({ blank: [3060, 3070] }).r, D.epochEngine), 'blanking-run'),
+        '46,47,48,49,50,51,52,53,54'
+      );
+
+      var other = make({}).r;
+      other.epochs[3].n += 1;
+      T.ok('windows that differ from the analysis give no picture', /do not agree/.test(F.columns(other, D.epochEngine).reason || ''));
+      var why = make({ hole: [1200, 1620] }).r;
+      why.epochsRefused[0].reason = 'low-sqi';
+      T.ok('…also when only the reason of a refused window differs', /do not agree/.test(F.columns(why, D.epochEngine).reason || ''));
+      var none = make({}).r;
+      none.epochs = [];
+      T.ok('a recording with no accepted window gives a reason', /no five-minute window/.test(F.columns(none, D.epochEngine).reason || ''));
+      T.ok('…and so does one with no beats', /no beat intervals/.test(F.columns({ nn: [], tt: [] }, D.epochEngine).reason || ''));
+
+      var flat = (v) => ({ fLoHz: 0, stepHz: 0.1, nyquistHz: 0.35, p: [v, v, v, v, v] });
+      T.eq('the color scale goes from 1 to 100,000', [0, 1, 1000, 1e5, 1e7].map((v) => +F.shade(flat(v), 0.2).toFixed(3)).join(), '0,0,0.6,1,1');
+      T.eq('nothing is drawn above the limit that the beats set', F.shade(flat(1000), 0.4), null);
+      T.eq('…and nothing for a window with no curve', F.shade(null, 0.2), null);
+      T.eq('a power with no number is no color', F.shade({ fLoHz: 0, stepHz: 0.1, nyquistHz: 0.5, p: [null, NaN] }, 0), null);
+      T.eq(
+        'neighbor minutes with one reason make one stretch, and a second reason starts a new one',
+        JSON.stringify(
+          F.holes([
+            { sec: 0, psd: {} },
+            { sec: 60, reason: 'a' },
+            { sec: 120, reason: 'a' },
+            { sec: 180, reason: 'b' },
+            { sec: 300, reason: 'b' }
+          ])
+        ),
+        JSON.stringify([
+          { a: 180, b: 300, reason: 'a' },
+          { a: 300, b: 360, reason: 'b' },
+          { a: 420, b: 480, reason: 'b' }
+        ])
+      );
+
+      var hole = make({ hole: [1200, 1620], rr: 1400 }).r,
+        page = F.html(hole, F.columns(hole, D.epochEngine));
+      T.ok('the page names the reason of a hatched part', /<i class="h"><\/i>left out: [^<]*no beat found/.test(page), page.slice(-600));
+      T.eq('…and draws one hatch for one hole', (page.match(/class="fq-gap"/g) || []).length, 1);
+      T.ok('each band has its name and the evidence word of its power', /High band \[HF power\]/.test(page) && /Low band \[LF power\]/.test(page) && /Very low band \[VLF power\]/.test(page));
+      T.ok('a slow heart gives the sentence on the empty part', /above half the heart rate/.test(page));
+      T.ok('…and a faster one does not', !/above half the heart rate/.test(F.html(clean.r, got)));
+      T.ok('the page tells how many minutes are drawn', /56 of 56 minutes have a column/.test(F.html(clean.r, got)));
+      T.ok('the axis shows the time of day', />22:30</.test(F.html(clean.r, got)) && /time of day/.test(F.html(clean.r, got)));
+      var undated = Object.assign({}, clean.r, { t0Ms: null });
+      T.ok('with no date in the file it counts from the first sample', />00:30</.test(F.html(undated, got)) && /from the first sample/.test(F.html(undated, got)));
+
+      var src = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      T.eq('each canvas is plain, and no text is drawn in one', (js.match(/<canvas(?! data-plain)/g) || []).length + ' ' + (js.match(/fillText|strokeText/g) || []).length, '0 0');
+      var plain = Object.keys(env.sources || {}).filter((f) => f !== 'ecgdex-freq-render.js' && /<canvas[^>]*data-plain|dataset\.plain/.test(env.sources[f] || ''));
+      T.eq('…and no other file takes this mark, which the print gate reads', plain.join(), '');
+      T.ok('the card stands on the Research level only', /<div class="card" id="hvFreqCard" data-tier="research">/.test(src));
+      T.ok('the page loads the file after the clock helper', src.indexOf('src="ecgdex-freq-render.js"') > src.indexOf('src="ecgdex-hrv-render.js"') && src.indexOf('src="ecgdex-hrv-render.js"') > 0);
+      var readers = Object.keys(env.sources || {}).filter((f) => f !== 'ecgdex-freq-render.js' && /ECGFreq/.test(env.sources[f] || ''));
+      T.eq(
+        'no other file reads the picture, but for the one call that starts it',
+        readers.join() + ' ' + (((env.sources || {})['ecgdex-render.js'] || '').match(/ECGFreq\.\w+/g) || []).join(),
+        'ecgdex-render.js ECGFreq.render'
+      );
+      var floor = /const EC_SQI_FLOOR = ([\d.]+)/.exec((env.sources || {})['ecgdex-dsp.js'] || '');
+      T.eq('the quality floor is the one of the analysis', F.SQI_FLOOR, floor ? +floor[1] : 'not read');
     });
 
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is

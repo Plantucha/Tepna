@@ -1300,6 +1300,7 @@ window.evBadge = evBadge;
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
     if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
+    if (global.ECGFreq) global.ECGFreq.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
     if (global.ECGChecks) global.ECGChecks.render(scope);
