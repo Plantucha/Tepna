@@ -167271,7 +167271,7 @@
         T.ok(c[0] + ' through the helper', app.indexOf(c[1]) >= 0, 'not found: ' + c[1]);
       });
       /* The session list draws the rMSSD. That value does not come from the scored beats only, so the count stays off it. */
-      T.ok('the session list draws its rMSSD with no beat count', app.indexOf('rMSSD ${numTxt(s.rmssd)}</div>') >= 0, 'not found');
+      T.ok('the session list draws its rMSSD with no beat count', app.indexOf("${sideVal('rMSSD', s.rmssd, 'rMSSD ' + numTxt(s.rmssd))}</div>") >= 0, 'not found');
       T.ok('…and no call of the helper takes an rMSSD', !/withBeatCount\([^)]*rmssd/.test(app), 'a call names rmssd');
     });
 
