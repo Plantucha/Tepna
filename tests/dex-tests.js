@@ -68697,6 +68697,7 @@
         evBadge: () => '',
         addEventListener: () => {}
       };
+      new Function('window', 'document', (env.sources || {})['dex-forms-render.js'] || '')(w, {});
       new Function('window', 'document', js)(w, {
         getElementById: () => null,
         addEventListener: () => {},
@@ -154981,6 +154982,7 @@
         'dex-ui-render.js',
         'dex-parts-render.js',
         'dex-doctor-render.js',
+        'dex-forms-render.js',
         'dex-timeline-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
@@ -155028,6 +155030,10 @@
         'cpapdex-night-render.js': { 'the label of a lane': /name: 'Central apnea', ev: 'centralIndex'/, 'the label of a card': /return rawTile\(ic, name, id, has \? / },
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
         'dex-doctor-render.js': { 'a reason with its number': /n\.reasons\.map\(\(s, i\) => `<p class=\"doctor-why\">\$\{badge\(n\.labels\[i\]\)\}<b>\$\{s\}<\/b><\/p>`\)/ },
+        'dex-forms-render.js': {
+          'the name of a part of the bar': /<\/i>\$\{esc\(p\.name\)\} \$\{badge\(p\.label\)\}/,
+          'the name of a row': /<b>\$\{esc\(m\.name\)\}<\/b> \$\{badge\(m\.label\)\}/
+        },
         'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
         'dex-timeline-render.js': {
           'the name of a lane': /<span>\$\{def\.name\} \$\{badge\(def\.ev\)\}/,
@@ -223226,6 +223232,216 @@
         var src = js.split(p[1]).join(p[2]);
         T.ok('13 · PLANT · ' + p[0] + ' is found', src !== js && legs(load(src))[p[3]] !== R[p[3]], src === js ? 'no such text' : '');
       });
+    });
+
+    /* 2026-12-30: the owner picked two chart forms that more than one app draws. */
+    group('Chart forms — the parts of the recorded time add up, and the band of earlier nights starts at 10', 'chart forms · recorded time · earlier nights', function (T) {
+      var read = (f) => (env.sources || {})[f] || (env.docs || {})[f] || '';
+      var src = read('dex-forms-render.js');
+      T.ok('control · the shared forms were read', src.length > 5000, String(src.length));
+      if (src.length <= 5000) return;
+      var w = { evBadge: (l) => '<em>[' + l + ']</em>' };
+      new Function('window', src)(w);
+      var F = w.DexForms,
+        text = (h) =>
+          h
+            .replace(/<i [^>]*>/g, '')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ');
+      // 1 · stretches
+      T.eq(
+        '1 · two stretches that overlap count one time',
+        F.covered(
+          [
+            { a: 10, b: 30 },
+            { a: 20, b: 50 },
+            { a: 25, b: 28 }
+          ],
+          100
+        ),
+        40
+      );
+      T.eq(
+        '1 · a stretch ends at the edges of the recording',
+        F.covered(
+          [
+            { a: -20, b: 10 },
+            { a: 95, b: 200 }
+          ],
+          100
+        ),
+        15
+      );
+      var s = F.split(100, [
+        { k: 'cut', spans: [{ a: 0, b: 10 }] },
+        { k: 'none', spans: [{ a: 5, b: 20 }] },
+        {
+          k: 'low',
+          spans: [
+            { a: 15, b: 25 },
+            { a: 60, b: 65 }
+          ]
+        }
+      ]);
+      T.eq('1 · a second with two causes belongs to the first', JSON.stringify(s), JSON.stringify({ cut: 10, none: 10, low: 10, rest: 70 }));
+      // 2 · the words
+      T.eq('2 · lengths as text', [0, 42, 60, 200, 599.6, 2460, 3599, 22320].map(F.time).join(', '), '0 s, 42 s, 1 min, 3 min 20 s, 10 min, 41 min, 1 h 00 min, 6 h 12 min');
+      T.eq('2 · a small part is not 0 %, and the rest beside it is not 100 %', [0, 5, 10, 995, 1000].map((x) => F.share(x, 1000)).join(' '), '0 % <1 % 1 % >99 % 100 %');
+      T.eq(
+        '2 · the steps below the bar start at 0 and stay off its end',
+        F.lengths(27000)
+          .map((t) => t.text)
+          .join(' '),
+        '0 h 1 h 2 h 3 h 4 h 5 h 6 h 7 h'
+      );
+      // 3 · the bar
+      var bar = (parts) => F.timeBar({ title: 'Recorded <time>', label: 'A', say: 'with <b>', parts: parts, cap: '' });
+      var h = bar([
+        { k: 'on', name: 'On <i>', sec: 5400, label: 'A' },
+        { k: 'off', name: 'Off', sec: 0, label: 'B', why: 'why "<x>"' },
+        { k: 'none', name: 'None', sec: 1800, label: 'C' }
+      ]);
+      T.ok('3 · the sentence states the first part and the whole', text(h).indexOf('1 h 30 min with &lt;b&gt;, of 2 h 00 min recorded') > 0, text(h).slice(0, 120));
+      T.eq('3 · a part of zero has a row and no box in the bar', [(h.match(/<tr>/g) || []).length, (h.match(/style="flex:/g) || []).length].join('/'), '3/2');
+      T.eq('3 · each part has its evidence word, and so has the title', (h.match(/<em>\[[ABC]\]<\/em>/g) || []).join(''), '<em>[A]</em><em>[A]</em><em>[B]</em><em>[C]</em>');
+      T.ok('3 · no text of the app becomes markup', !/<time>|<x>|On <i>|with <b>/.test(h));
+      T.ok('3 · the caption says that the bar has no times', /It does not show when each part was\./.test(h));
+      T.ok('3 · an unknown length gives no bar', !/fm-bar/.test(bar([{ k: 'on', name: 'On', sec: NaN, label: 'A' }])) && !/fm-bar/.test(bar([{ k: 'on', name: 'On', sec: 0, label: 'A' }])));
+      // 4 · earlier nights
+      var old = (n, hole) => Array.from({ length: n }, (_, i) => ({ v: i < (hole || 0) ? null : 50 + i, when: 'day ' + i }));
+      var own = (rows, n) => F.ownNights({ count: n, rows: rows.map((r) => Object.assign({ name: 'M', label: 'A', unit: 'ms', digits: 1 }, r)) });
+      var bands = (x) => (x.match(/fm-mid" style/g) || []).length;
+      T.eq('4 · the smallest count for a band', F.BAND_FROM, 10);
+      T.eq('4 · nine nights have no band, and ten have one', [bands(own([{ now: 55, old: old(9) }], 9)), bands(own([{ now: 55, old: old(10) }], 10))].join('/'), '0/1');
+      var two = own(
+        [
+          { now: 55, old: old(12) },
+          { now: 55, old: old(12, 3) }
+        ],
+        12
+      );
+      T.eq('4 · each row counts its own nights with a value', bands(two) + ' ' + (text(two).match(/\d+ earlier nights/g) || []).join(', '), '1 12 earlier nights, 12 earlier nights, 9 earlier nights');
+      T.ok('4 · the legend names the band only where one is drawn', /middle half/.test(two) && !/middle half|normal range/.test(own([{ now: 55, old: old(9) }], 9)));
+      T.eq('4 · one dot for each night with a value', (own([{ now: 55, old: old(12, 3) }], 12).match(/class="fm-dot" style/g) || []).length, 9);
+      var q = own([{ now: 55, old: old(11) }], 11).match(/middle half of the earlier nights: ([\d.]+) to ([\d.]+)/) || [];
+      T.eq('4 · the band goes from one quarter to three quarters of the nights', q.slice(1).join(' to '), '52.5 to 57.5');
+      var none = own([{ now: null, why: 'no <beat>', old: old(4) }], 4);
+      T.ok('4 · a night with no value has a dash, its reason and no mark', /<b>—<\/b><small>no &lt;beat&gt;<\/small>/.test(none) && !/fm-this" style/.test(none));
+      T.ok('4 · no earlier night: the card states it', /no earlier night of the same kind is loaded/.test(own([{ now: 55, old: [] }], 0)));
+      T.ok('4 · one night is one night', /beside your 1 earlier night <.*>1 earlier night</.test(own([{ now: 55, old: old(1) }], 1)));
+      T.ok(
+        '4 · equal values draw, with no position that is not a number',
+        !/NaN|Infinity/.test(
+          own(
+            [
+              { now: 5, old: [{ v: 5 }, { v: 5 }] },
+              { now: 0, old: [{ v: 0 }] }
+            ],
+            2
+          )
+        )
+      );
+
+      // 5 · CPAPDex: the parts come from the sessions
+      var cp = read('cpapdex-night-render.js');
+      T.ok('5 · control · the night file of CPAPDex was read', cp.length > 20000, String(cp.length));
+      var from = cp.indexOf('  function timeParts(n) {'),
+        to = cp.indexOf('  function qualityPage(', from);
+      T.ok('5 · control · its parts were found', from > 0 && to > from);
+      if (from > 0 && to > from) {
+        var parts = new Function('window', 'fin', 'WORDS', cp.slice(from, to) + '\nreturn timeParts;')(w, Number.isFinite, { 'mask-unknown': 'mask words' });
+        var ses = (o) =>
+          Object.assign({ t0Ms: 1e12, durMin: 60, maskOnCellMs: 2000, maskOnSpans: [{ a: 1e12, b: 1e12 + 1798e3 }], _pool: { sq: { lanes: { pressure: { heldSec: 3000, declaredSec: 3600 } } } } }, o);
+        var rows = (n) =>
+          (parts(n).match(/<tr>.*?<\/tr>/g) || [])
+            .map(
+              (r) =>
+                text(r)
+                  .replace(/\[.*?\]/, '')
+                  .trim()
+                  .split(' ')[0] +
+                ' ' +
+                (r.match(/<td>([^<]*)<\/td>/) || [])[1]
+            )
+            .join(', ');
+        T.eq('5 · on, off and no signal', rows({ sessions: [ses({})] }), 'Mask 30 min, Mask 20 min, No 10 min');
+        T.eq('5 · a session without mask times is unknown', rows({ sessions: [ses({}), ses({ maskOnSpans: null })] }), 'Mask 30 min, Mask 20 min, No 10 min, Unknown 1 h 00 min');
+        var bare = parts({ sessions: [ses({ maskOnSpans: [], _pool: { sq: { lanes: {} } } })] });
+        T.ok('5 · no mask time at all gives the reason, and not 0 s with the mask on', !/fm-bar|0 s/.test(bare) && /mask words/.test(bare), text(bare));
+        T.eq(
+          '5 · a lane with no rate leaves the rest unknown',
+          rows({ sessions: [ses({ _pool: { sq: { lanes: { pressure: { heldSec: null, declaredSec: null } } } } })] }),
+          'Mask 30 min, Mask 0 s, No 0 s, Unknown 30 min'
+        );
+        T.ok('5 · sessions that share a time draw no bar', !/fm-bar/.test(parts({ overlap: true, sessions: [ses({})] })));
+        T.ok('5 · a session with no length draws no bar', !/fm-bar/.test(parts({ sessions: [ses({ durMin: null })] })));
+      }
+
+      // 6 · ECGDex: the parts come from the stretches of the signal lane
+      var ck = read('ecgdex-checks-render.js');
+      from = ck.indexOf('  function timeParts(r, total, toSec) {');
+      to = ck.indexOf('  function qualityCharts(', from);
+      T.ok('6 · control · the parts of ECGDex were found', from > 0 && to > from);
+      if (from > 0 && to > from) {
+        w.ECGNight = {
+          signalSpans: () => ({
+            out: [
+              { a: 0, b: 60, reason: 'settling time' },
+              { a: 940, b: 1000, reason: 'end-cut' },
+              { a: 200, b: 230, reason: 'no beat found' },
+              { a: 220, b: 240, reason: 'flat trace' }
+            ],
+            low: [{ a: 235, b: 250 }]
+          })
+        };
+        var ecg = new Function('window', 'HOLE_SEC', ck.slice(from, to) + '\nreturn timeParts;')(w, 5);
+        var secs = (r) => (ecg(r, 1000, (x) => x).match(/<td>([^<]*)<\/td><td>/g) || []).map((x) => x.replace(/<[^>]+>/g, '')).join(', ');
+        T.eq('6 · used, low, cut, no signal', secs({ times: [3, 998] }), '14 min, 10 s, 2 min, 40 s');
+        T.eq('6 · the time before the first beat and after the last one is no signal', secs({ times: [100, 900] }), '13 min, 10 s, 2 min, 2 min');
+        T.ok('6 · no beat: no bar', !/fm-bar/.test(ecg({ times: [] }, 1000, (x) => x)));
+      }
+
+      // 7 · ECGDex Across Nights: which nights count
+      var nt = read('ecgdex-nights-render.js');
+      from = nt.indexOf('  function ownNights(kept, open) {');
+      to = nt.indexOf('  function draw() {', from);
+      T.ok('7 · control · the card of ECGDex was found', from > 0 && to > from);
+      if (from > 0 && to > from) {
+        var DAY = 864e5;
+        var card = new Function('window', 'fin', 'rested', 'nightOf', 'dateOf', 'valueOf', 'CHARTS', 'OWN', nt.slice(from, to) + '\nreturn ownNights;')(
+          w,
+          Number.isFinite,
+          (r) => !r.nap,
+          (t) => Math.floor((t - DAY / 2) / DAY),
+          (n) => 'D' + n,
+          (c, r) => r.hr,
+          [{ name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 0 }],
+          ['Heart rate']
+        );
+        var rec = (d, hr, o) => Object.assign({ t0Ms: d * DAY + 0.9 * DAY, hr: hr, durSec: 100 }, o);
+        var list = [rec(1, 51), rec(2, 52), rec(2, 99, { durSec: 50, t0Ms: 2.95 * DAY }), rec(3, 53, { nap: true }), rec(4, 54), rec(5, 55)];
+        var vals = (x) => (x.match(/title="D\d+: (\d+)/g) || []).map((y) => y.slice(7)).join(', ') + ' | ' + ((text(x).match(/\] (\d+) bpm/) || [])[1] || '-');
+        T.eq('7 · the open night beside the nights before it, one dot for each night, and no nap', vals(card(list, list[4])), 'D1: 51, D2: 52 | 54');
+        var twice = (x, y) => vals(card([rec(2, 52, { durSec: x }), rec(2, 99, { durSec: y, t0Ms: 2.95 * DAY }), rec(4, 54)], null));
+        T.eq('7 · of two recordings of one night the longer one counts', [twice(100, 50), twice(50, 100)].join(' / '), 'D2: 52 | 54 / D2: 99 | 54');
+        T.eq(
+          '7 · a recording with no length does not take the place of one with a length',
+          [twice(100, null), twice(null, 100), twice(null, null)].join(' / '),
+          'D2: 52 | 54 / D2: 99 | 54 / D2: 52 | 54'
+        );
+        T.eq('7 · with no open recording the newest night takes its place', vals(card(list, null)), 'D1: 51, D2: 52, D4: 54 | 55');
+        T.ok('7 · an open nap is not compared', /not a night at rest/.test(card(list, list[3])));
+        T.ok('7 · an open recording outside the dates is not compared', /not in these dates/.test(card(list, rec(9, 50))));
+      }
+      T.ok(
+        '8 · both apps load the forms before the files that draw them',
+        ['ECGDex', 'CPAPDex'].every((a) => {
+          var page = (env.srcHtml || {})[a + '.src.html'] || '';
+
+          var at = page.indexOf('src="dex-forms-render.js"');
+          return at > 0 && at < page.indexOf('src="' + a.toLowerCase() + '-night-render.js"') && page.indexOf('href="dex-forms.css"') > 0;
+        })
+      );
     });
 
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is

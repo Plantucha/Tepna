@@ -1303,6 +1303,7 @@ window.evBadge = evBadge;
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
     if (global.ECGChecks) global.ECGChecks.render(scope);
+    if (global.ECGNights) global.ECGNights.open(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
