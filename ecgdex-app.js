@@ -1858,12 +1858,19 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     } else {
       const klopTiles = `<div class="klop-out"><div class="q-grid">
         <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
-        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout${k.beatsRefusedByDirection == null ? '' : `, ${k.beatsRefusedByDirection.toLocaleString('en-US')} of them because the two directions do not agree`}</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${klopRefused(k)}</div></div>
       </div></div>`;
       el.innerHTML = klopTiles;
       note.textContent = k.limits;
     }
     (el.querySelector('.klop-out') || el).appendChild(note);
+  }
+  /** Why the beats have no answer. With a clear direction, noise and dropouts are the only reasons. */
+  function klopRefused(k) {
+    const n = (v) => v.toLocaleString('en-US'),
+      by = k.beatsRefusedByDirection;
+    if (by == null) return n(k.beatsRefused) + ' refused, near noise or a dropout';
+    return n(k.beatsRefused) + ' refused: ' + n(k.beatsRefused - by) + ' near noise or a dropout, ' + n(by) + ' because the two directions do not agree';
   }
   function startKlopytat(r) {
     const K = window.ECGKlopytat,

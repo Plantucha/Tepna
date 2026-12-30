@@ -5179,8 +5179,9 @@
     r.bp = bp;
     r.peaks = up(r.peaks);
     r.refIdx = up(r.refIdx);
-    /* What the page reads later against the whole trace: the joins for Klopytat, and the start of each episode. */
+    /* What the page reads later against the whole trace: the joins and the second beat list for Klopytat, and the start of each episode. */
     if (r.morph && r.morph.joins) r.morph.joins = up(r.morph.joins);
+    if (r.morph && r.morph.oppositeIdx) r.morph.oppositeIdx = up(r.morph.oppositeIdx); // null stays null: the direction is clear
     if (r.morph && r.morph.af && r.morph.af.episodes) r.morph.af.episodes = r.morph.af.episodes.map((e) => ({ ...e, startSample: e.startSample + p.a }));
     r.peaksIdx = r.peaks;
     r.refIdxFrac = r.refIdx;

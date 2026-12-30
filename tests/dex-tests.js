@@ -93815,6 +93815,30 @@
       );
       T.eq('a flat signal gives an empty list and no error', list(new Int16Array(4000), { reason: 'main-wave-direction-changes' }).length, 0);
 
+      /* THE PAGE CUTS THE START OF A LONG RECORDING, so the second list must come back to the samples of the whole file
+         (Tern #31951). 15 minutes, with a deep S wave: the direction is not clear. */
+      var long = madeUpEcg(
+          rrList(1070, (i) => 0.84 + 0.01 * (i % 5)),
+          () => false
+        ),
+        deepS = Int16Array.from(long.x);
+      Array.from(long.P).forEach((p) => {
+        var top = long.x[Math.round(p)];
+        for (var j = -6; j <= 6; j++) deepS[Math.round(p) + 5 + j] -= Math.round(1.7 * top * Math.exp(-0.5 * Math.pow(j / 1.6, 2)));
+      });
+      var settled = (x) => D.analyzeSettled({ int16: x, fs: 130, durSec: x.length / 130, t0Ms: Date.UTC(2026, 0, 10, 22, 30), gaps: [], blankingSpans: [] }),
+        cut = settled(deepS),
+        a0 = cut.settle.a || 0,
+        withPartner = (list) => Array.from(K._.partners(Array.from(cut.refIdx, Math.round), Array.from(list, Math.round))).filter((v) => v >= 0).length / cut.refIdx.length;
+      T.ok(
+        'ANTI-VACUITY · the start is cut and the direction is not clear',
+        cut.settle.applied && a0 > 1000 && cut.mainWave.reason === 'main-wave-direction-not-clear',
+        a0 + ' ' + cut.mainWave.reason + ' ' + cut.mainWave.ratio
+      );
+      T.ok('the second list is in the frame of the whole record', withPartner(cut.morph.oppositeIdx) > 0.95, String(withPartner(cut.morph.oppositeIdx)));
+      T.ok('PLANT · a second list in the frame of the cut record is found', withPartner(Array.from(cut.morph.oppositeIdx, (v) => v - a0)) < 0.5);
+      T.eq('a clear direction keeps null after the cut', settled(long.x).morph.oppositeIdx, null);
+
       /* The words, and the way from the result to the caller. */
       var U = env.ECGUI,
         say = (w) => U.waveNotice(w, false, true).replace(/<[^>]+>/g, '');
@@ -93836,6 +93860,13 @@
       else {
         T.ok('the page gives the second list to the caller', app.indexOf('masked: m.beatMask, opposite: m.oppositeIdx }') > 0);
         T.ok('the page has words for the new reason', app.indexOf("'the-directions-do-not-agree': '") > 0);
+        var from = app.indexOf('  function klopRefused(k) {'),
+          line = new Function(app.slice(from, app.indexOf('  function startKlopytat(r) {', from)) + ' return klopRefused;')();
+        T.eq(
+          'the refused beats have two counts, and one count with a clear direction',
+          [line({ beatsRefused: 1033, beatsRefusedByDirection: 26 }), line({ beatsRefused: 7, beatsRefusedByDirection: null })],
+          ['1,033 refused: 1,007 near noise or a dropout, 26 because the two directions do not agree', '7 refused, near noise or a dropout']
+        );
         T.ok('the notice at this card depends on the second list', checksSrc.indexOf("id === 'wvKlopytat' && !!(r.morph && r.morph.oppositeIdx)") > 0);
       }
     });
