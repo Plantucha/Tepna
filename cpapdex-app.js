@@ -305,10 +305,10 @@ import { CpapRender } from './cpapdex-render.js';
     var ex = $('exportBtn');
     if (ex) {
       ex.style.display = 'inline-flex';
-      ex.textContent = LOADED_NIGHTS.length >= 3 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON' + latestOnlyNote(D);
+      ex.textContent = LOADED_NIGHTS.length >= 2 ? '⤓ Export multi-night JSON' : '⤓ Export node JSON';
     }
     var _bj = $('btnJSON');
-    if (_bj) _bj.title = LOADED_NIGHTS.length >= 3 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night' + latestOnlyNote(D);
+    if (_bj) _bj.title = LOADED_NIGHTS.length >= 2 ? 'All ' + LOADED_NIGHTS.length + ' nights' : 'One night';
     var _bc = $('btnCSV');
     if (_bc) _bc.style.display = '';
     var rv = $('resultsView');
@@ -320,10 +320,18 @@ import { CpapRender } from './cpapdex-render.js';
     drawPages(nowMs);
   }
 
-  /* With two nights loaded the JSON holds one of them, so the button names which one. */
-  function latestOnlyNote(D) {
-    if (LOADED_NIGHTS.length !== 2 || !CURRENT) return '';
-    return ' (' + (_cpFin(CURRENT.t0Ms) ? D.fmtDate(CURRENT.t0Ms) : 'undated night') + ' only)';
+  /* The first and the last date of a loaded export, or one date when they are the same.
+     `null` when no night has a date. */
+  function reviewDates(els, fmtDate) {
+    var t = (els || [])
+      .map(function (el) {
+        return el && el.recording ? el.recording.startEpochMs : null;
+      })
+      .filter(_cpFin);
+    if (!t.length || !fmtDate) return null;
+    var a = fmtDate(Math.min.apply(null, t)),
+      b = fmtDate(Math.max.apply(null, t));
+    return a === b ? a : a + ' to ' + b;
   }
 
   /* SELF-INGEST: paint the review-mode clinical view from a reloaded CPAPDex export (window._cpapReview).
@@ -346,12 +354,11 @@ import { CpapRender } from './cpapdex-render.js';
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
       } catch {}
     var els = review.elements || [];
-    var t0 = els[0] && els[0].recording ? els[0].recording.startEpochMs : null;
     var hdr = $('nightHeader');
     if (hdr) {
       hdr.innerHTML =
         '<div class="nh-date">' +
-        (D && t0 != null ? D.fmtDate(t0) : 'Export') +
+        (reviewDates(els, D && D.fmtDate) || 'Export') +
         ' <span style="color:var(--text3);font-size:.6em;font-weight:600">review mode \u00b7 ' +
         els.length +
         ' night' +
@@ -1052,8 +1059,8 @@ import { CpapRender } from './cpapdex-render.js';
     return out;
   }
 
-  /* export: a single-night ganglior.node-export, OR (≥3 nights) a multi-night array
-   wrapped in a ganglior.crossnight v1.0 aggregate header — same pattern as OxyDex. */
+  /* export: a single-night ganglior.node-export, OR (two or more nights) every loaded night in
+   one file. The ganglior.crossnight aggregate needs three nights, so with two it is null. */
   /* A user who asked for the scrub gets a scrubbed file or no file, never the full one. */
   function scrubReady() {
     if (!window._cpapScrub || typeof global.dexScrubExport === 'function') return true;
@@ -1097,12 +1104,12 @@ import { CpapRender } from './cpapdex-render.js';
     }
     if (!LOADED_NIGHTS.length || !global.CpapFusion) return;
     var payload, fname;
-    if (LOADED_NIGHTS.length >= 3 && global.CPAPCross && global.CrossNightEnvelope) {
+    if (LOADED_NIGHTS.length >= 2) {
       var chrono = LOADED_NIGHTS.slice().sort(_cpByStamp('t0Ms'));
       // CPAPDEX-PHASE9-FOLLOWUPS-IV §2: the multi-night envelope is now the shared
       // CpapFusion.cpapBuildMultiNightExport (lifted beside cpapBuildExport) so the gate
       // exercises the SAME builder the app runs (the -III in-test reconstruction + 4-assert
-      // source-pin is retired). The guard above confirmed CPAPCross + CrossNightEnvelope present.
+      // source-pin is retired). With two nights it writes `crossNight: null`: a trend needs three.
       payload = global.CpapFusion.cpapBuildMultiNightExport(chrono, Date.now() - new Date().getTimezoneOffset() * 60000);
       // EXPORT-HYGIENE §2: name through the shared exportName() (the cpapdex- D.fmtDate stamp was already
       // recording-anchored/Clock-Contract-clean — this is vocab + single-source adoption). series + span.
@@ -1157,9 +1164,9 @@ import { CpapRender } from './cpapdex-render.js';
 
   /* CSV export: one flat row per loaded night (longitudinal summary, chrono order).
    Dates via CpapDsp.fmt* (Clock Contract); every cell via csvCell so an un-computed
-   metric is blank, never a fabricated 0. Oximetry columns come from the one session of the night
-   that carries SpO₂. They stay blank with no such session, and also with two or more of them,
-   because one session is not the night. The last column names the reason. */
+   metric is blank, never a fabricated 0. Oximetry columns hold the night value that the page shows:
+   the session's own with one oximeter session, and the pooled one of CpapFusion with more. A cell
+   with no value stays blank, and the last column names the reason. */
   /* ∅ CTH-1 (Tern batch 248 F1) — `night.therapyHours` SUMS the sessions' wall spans, so the
      mask-off time inside a session is in it. The header printed it as "h therapy" and the CSV
      wrote it under "Therapy h": a night that recorded 2.0 h with the mask on for 1.0 h read as
@@ -1193,8 +1200,19 @@ import { CpapRender } from './cpapdex-render.js';
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
   }
-  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets. */
-  function summaryCsvRows(nights, fmtDate) {
+  /* The four oximetry cells of one night, with the digits of the page. `lanes` is not empty. */
+  function nightOxiCells(n, lanes, F, R) {
+    var one = lanes.length === 1 ? lanes[0] : null,
+      cross = one ? null : F.cpapCrossMetrics(n),
+      pool = one ? null : F.poolSpo2(n.sessions);
+    function shown(id, v, dec) {
+      return _cpFin(v) ? +R.fmtBand(id, v, dec) : null;
+    }
+    return [one ? one.odi : cross.odi, one ? one.t90Pct : cross.t90, shown('spo2Nadir', one ? one.spo2Nadir : pool.nadir.v, 0), shown('spo2Mean', one ? one.spo2Mean : pool.mean.v, 1)];
+  }
+  /* The rows of the summary CSV, header row first. Pure, so the test reads the rows the file gets.
+     `F` is CpapFusion and `R` is CpapRegistry; only a night with oximetry needs them. */
+  function summaryCsvRows(nights, fmtDate, F, R) {
     var head = [
       'Date',
       'Recorded h',
@@ -1219,13 +1237,25 @@ import { CpapRender } from './cpapdex-render.js';
     var rows = [head];
     (nights || []).forEach(function (n) {
       var nm = n.metrics || {};
-      var withOxi = (n.sessions || []).filter(function (s) {
-        return s.oximetry && s.oximetry.available;
-      });
-      var o = withOxi.length === 1 ? withOxi[0].oximetry : {};
+      var lanes = (n.sessions || [])
+        .filter(function (s) {
+          return s.oximetry && s.oximetry.available;
+        })
+        .map(function (s) {
+          return s.oximetry;
+        });
+      var oxi = lanes.length ? nightOxiCells(n, lanes, F, R) : [null, null, null, null];
       var oWhy = [];
-      if (withOxi.length > 1) oWhy.push('more-than-one-session-with-oximetry');
-      else if (!withOxi.length)
+      if (lanes.length) {
+        /* The same count as the pool of `cpapCrossMetrics`: a session with a count and a span. */
+        var noOdi = lanes.filter(function (o) {
+          return !(o.desatCount != null && o.analyzedHours > 0);
+        });
+        noOdi.forEach(function (o) {
+          if (o.odiReason && oWhy.indexOf(o.odiReason) < 0) oWhy.push(o.odiReason);
+        });
+        if (oxi[0] != null && lanes.length > 1 && noOdi.length) oWhy = ['ODI from ' + (lanes.length - noOdi.length) + ' of ' + lanes.length + ' sessions: ' + (oWhy.join(', ') || 'unstated')];
+      } else
         (n.sessions || []).forEach(function (s) {
           var w = (s.oximetry && s.oximetry.reason) || 'no-oximetry-lane';
           if (oWhy.indexOf(w) < 0) oWhy.push(w);
@@ -1246,10 +1276,10 @@ import { CpapRender } from './cpapdex-render.js';
         nm.p95Pressure,
         nm.largeLeakPct,
         nm.medianLeak,
-        o.odi,
-        o.t90Pct,
-        o.spo2Nadir,
-        o.spo2Mean,
+        oxi[0],
+        oxi[1],
+        oxi[2],
+        oxi[3],
         oWhy.join('; ') || null
       ]);
     });
@@ -1267,7 +1297,9 @@ import { CpapRender } from './cpapdex-render.js';
         ? function (t) {
             return D.fmtDate(t);
           }
-        : null
+        : null,
+      global.CpapFusion,
+      global.CpapRegistry
     );
     var blob = new Blob([csvDoc(rows)], { type: 'text/csv;charset=utf-8;' });
     var url = URL.createObjectURL(blob);
