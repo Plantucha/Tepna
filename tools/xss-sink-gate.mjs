@@ -216,6 +216,12 @@ function escaperSets(escapers) {
    FAILS the gate rather than sitting there. */
 const ALLOW = [
   {
+    file: 'data-unifier-app.js',
+    match: "rowsEl.insertAdjacentHTML('beforeend', savedHTML(res.saved))",
+    reason:
+      'the result rows of a saved export. Read 2026-12-30: `savedHTML` passes each value through `esc`. Each label, grade and note is a literal of `savedRows`; the file name only selects a literal note and never enters the markup.'
+  },
+  {
     file: 'capture-host/workbench.js',
     match: '$(id).innerHTML = html',
     reason:

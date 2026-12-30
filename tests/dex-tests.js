@@ -42052,9 +42052,10 @@
         });
         T.eq(tag + ': every source page either links the sheet or mirrors it', bad.join('; '), '');
         /* ANTI-VACUITY — both branches must be populated, or this block proves nothing. The mirror
-           floor is 3 because index.html is the node lane's fourth. */
+           floor was 3 until 2026-12-30, when Data Unifier took the shared look and began to link the sheet.
+           OverDex and PulseDex are the two that stay; index.html is one more in the node lane. */
         T.ok(tag + ': the sheet-linking branch is populated', inherits.length >= 9, inherits.length + ' page(s) inherit it (' + popSource + '): ' + inherits.join(' '));
-        T.ok(tag + ': the mirror branch is populated', mirrors.length >= 3, mirrors.length + ' page(s) mirror it: ' + mirrors.join(' '));
+        T.ok(tag + ': the mirror branch is populated', mirrors.length >= 2, mirrors.length + ' page(s) mirror it: ' + mirrors.join(' '));
         if (!fs) return;
         T.ok(
           tag + ': the node lane also examines the served landing page',
