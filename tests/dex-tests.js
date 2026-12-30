@@ -2008,7 +2008,7 @@
       T.eq('…and the summary CSV has no section of corrections', plainOut.sum.indexOf('Corrections of the trace'), -1);
       [
         ['leveling', { sessionCorr: { leveled: true, deDrifted: false, offsets: [4, -4] } }, 'Level sessions: on', 'Level sessions,on,'],
-        ['de-drift', { sessionCorr: { leveled: false, deDrifted: true, offsets: [0] } }, 'Remove drift: on', 'Remove drift,on,'],
+        ['de-drift', { sessionCorr: { leveled: false, deDrifted: true, offsets: [0] } }, 'De-drift: on', 'De-drift,on,'],
         ['the lab shift up', { calib: { applied: true, appliedOffset: 12, bias: 0, sensorMean: 144, labEAG: 144, magnitude: 'small' } }, 'Shift to lab A1c: +12 mg/dL', 'Shift to lab A1c,'],
         ['the lab shift down', { calib: { applied: true, appliedOffset: -7, bias: 0, sensorMean: 125, labEAG: 125, magnitude: 'small' } }, 'Shift to lab A1c: -7 mg/dL', 'Shift to lab A1c,']
       ].forEach(function (c) {
@@ -2024,6 +2024,11 @@
           cap.traceChanges({ switches: { levelSessions: true }, sessionCorr: { leveled: false, offsetsReason: 'no-median' } })[0].join('|') === 'Level sessions|on, no wear moved|no-median'
       );
       T.eq('all three together stand in one cell', cap.traceChanges({ sessionCorr: { leveled: true, deDrifted: true }, calib: { applied: true, appliedOffset: 3 } }).length, 3);
+      T.eq(
+        'leveling with each offset 0 or absent moved no wear',
+        [[0], [0, null], [], undefined, [0, 5]].map((o) => cap.traceChanges({ switches: { levelSessions: true }, sessionCorr: { leveled: true, offsets: o } })[0][1]),
+        ['on, no wear moved', 'on, no wear moved', 'on, no wear moved', 'on, no wear moved', 'on']
+      );
       T.eq('CONTROL · a lab value that is not applied is no correction', cap.traceChanges({ calib: { applied: false, appliedOffset: null } }).length, 0);
       if (env.GLUDSP) {
         var many = ['timestamp,glucose_mgdl,flag,corrections'];
@@ -2061,6 +2066,31 @@
           var inMmol = rowsOf(rU),
             csvMmol = cap._summaryCSV(),
             badges = els.tblBody.innerHTML;
+          var formulas = function (rows) {
+            return rows
+              .filter(function (x) {
+                return /0\.02392|28\.7|0\.001·/.test(x[5]);
+              })
+              .map(function (x) {
+                return / · the formula reads mg\/dL$/.test(x[5]);
+              });
+          };
+          T.eq('in mmol/L each of the three formula notes says that it reads mg/dL', formulas(inMmol), [true, true, true]);
+          T.eq('…and in mg/dL no note says it', formulas(inMg), [false, false, false]);
+          cap.runPipeline((box.__fixture = Object.assign(fixture(), { calib: { applied: true, appliedOffset: -18, bias: 0, sensorMean: 125, labEAG: 125, magnitude: 'small' } })) && {});
+          var shift = function () {
+            return cap
+              ._summaryCSV()
+              .split('\r\n')
+              .filter(function (l) {
+                return l.indexOf('Shift to lab A1c,') === 0;
+              })[0];
+          };
+          T.ok('the summary CSV gives the lab shift in the display unit', /^Shift to lab A1c,\t?-1(\.0)? mmol\/L,/.test(shift()), shift());
+          cap.exportCleanCSV();
+          T.ok('…and the cleaned CSV keeps mg/dL', String(lastBlob.parts[0]).indexOf('Shift to lab A1c: -18 mg/dL') > 0, '');
+          env.GluDisp.set('mgdl');
+          T.ok('…and in mg/dL display it is mg/dL', /^Shift to lab A1c,\t?-18 mg\/dL,/.test(shift()), shift());
           T.eq(
             'in mg/dL the six range names keep their bytes',
             inMg
@@ -2121,10 +2151,12 @@
         var stubDsp = box.GLUDSP.eventClockMs;
         box.GLUDSP.eventClockMs = env.GLUDSP.eventClockMs;
         var S0 = Date.UTC(2026, 5, 8, 22, 0, 0);
-        var times = function (evs, start) {
-          return (cap.glucoReviewView({ glucose: {}, recording: { startEpochMs: start }, provenance: {}, events: evs, derivedFrom: null }).match(/<span class="tl-t">[^<]*/g) || []).map(function (x) {
-            return x.slice(19);
-          });
+        var times = function (evs, start, span) {
+          return (cap.glucoReviewView({ glucose: {}, recording: { startEpochMs: start, spanMin: span }, provenance: {}, events: evs, derivedFrom: null }).match(/<span class="tl-t">[^<]*/g) || []).map(
+            function (x) {
+              return x.slice(19);
+            }
+          );
         };
         T.eq('the review list gives the date of an event with `tMs`', times([{ t: '03:10:00', tMs: Date.UTC(2026, 5, 11, 3, 10), impulse: 'dawn_surge', conf: 1 }], S0), ['2026-06-11 03:10:00']);
         T.eq(
@@ -2134,16 +2166,23 @@
               { t: '23:30', impulse: 'x', conf: 1 },
               { t: '02:00', impulse: 'x', conf: 1 }
             ],
-            S0
+            S0,
+            1440
           ),
           ['2026-06-08 23:30', '2026-06-09 02:00']
         );
         T.eq(
           '…a stamp outside the range of a date is not read: the start gives the date',
-          [times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], S0), times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], null)],
+          [times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], S0, 480), times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], null)],
           [['2026-06-09 02:00'], ['02:00']]
         );
-        T.eq('…and with no start it shows the time only', times([{ t: '02:00', impulse: 'x', conf: 1 }], null), ['02:00']);
+        T.eq('…and with no start it shows the time only', times([{ t: '02:00', impulse: 'x', conf: 1 }], null, 480), ['02:00']);
+        T.eq(
+          'a time alone in a record of 60 days, of 24 h and 1 min, or of no known span has no date',
+          [86400, 1441, null, undefined, NaN].map((m) => times([{ t: '02:00', impulse: 'x', conf: 1 }], S0, m)[0]),
+          ['02:00', '02:00', '02:00', '02:00', '02:00']
+        );
+        T.eq('CONTROL · `tMs` gives the date in a record of 60 days', times([{ t: '02:00', tMs: Date.UTC(2026, 6, 20, 2, 0), impulse: 'x', conf: 1 }], S0, 86400), ['2026-07-20 02:00']);
         box.GLUDSP.eventClockMs = stubDsp;
       } else T.ok('the DSP gives the clock key of an event', !env.GLUDSP, 'GLUDSP.eventClockMs absent');
 
@@ -224505,7 +224544,7 @@
           );
           [
             ['Level sessions', { levelSessions: true, deDrift: false }, null, (r) => r.sessionCorr.leveled && r.switches.levelSessions],
-            ['Remove drift', { levelSessions: false, deDrift: true }, null, (r) => r.sessionCorr.deDrifted && r.switches.deDrift],
+            ['De-drift', { levelSessions: false, deDrift: true }, null, (r) => r.sessionCorr.deDrifted && r.switches.deDrift],
             ['a lab value', OFF, { calib: true, a1c: 7.5 }, (r) => Math.abs(r.biasOffset) >= 10]
           ].forEach((c) => {
             var on = run17(c[1], c[2]);

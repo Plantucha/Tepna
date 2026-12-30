@@ -304,13 +304,14 @@ import './glucodex-profile.js';
     st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
   }
-  function glucoReviewTimeline(events, t0Ms) {
+  function glucoReviewTimeline(events, t0Ms, spanMin) {
     var evs = Array.isArray(events) ? events.slice() : [];
     if (!evs.length) return '<div class="grv-none">No scored events in this export.</div>';
     // Clock Contract §6 + §∅ — the producer ordered these on the rebuilt key already. The former
     // `(a.tMs || 0)` key here sorted a `t`-only event as 1970-01-01 and undid that order, so this view
     // reads the DSP's own function. With no key function reachable the producer's order stands.
     if (DSP && typeof DSP.sortEventsByClock === 'function') evs = DSP.sortEventsByClock(evs, typeof t0Ms === 'number' && isFinite(t0Ms) ? t0Ms : null);
+    var oneDay = typeof t0Ms === 'number' && isFinite(t0Ms) && typeof spanMin === 'number' && spanMin >= 0 && spanMin <= 1440;
     var CAP = 40,
       shown = evs.slice(0, CAP);
     var nm = function (e) {
@@ -320,8 +321,8 @@ import './glucodex-profile.js';
       '<div class="grv-tl">' +
       shown
         .map(function (e) {
-          // the day comes from `tMs`, or from the start of the recording by the clock rules; with neither, the time stands alone
-          var k = DSP && typeof DSP.eventClockMs === 'function' ? DSP.eventClockMs(e, typeof t0Ms === 'number' && isFinite(t0Ms) ? t0Ms : null) : null;
+          // the day comes from `tMs`. A time alone names a day only in a record of 24 hours or less; past that, it stands alone
+          var k = DSP && typeof DSP.eventClockMs === 'function' ? DSP.eventClockMs(e, oneDay ? t0Ms : null) : null;
           var when = (k == null ? '' : new Date(k).toISOString().slice(0, 10) + ' ') + (e.t || '\u2014');
           return (
             '<div class="grv-tlrow"><span class="tl-t">' +
@@ -447,7 +448,7 @@ import './glucodex-profile.js';
         .join('') +
       '</div>';
     var _rvT0 = review.recording && typeof review.recording.startEpochMs === 'number' ? review.recording.startEpochMs : null;
-    h += '<div class="grv-sec">Event timeline</div>' + glucoReviewTimeline(review.events, _rvT0);
+    h += '<div class="grv-sec">Event timeline</div>' + glucoReviewTimeline(review.events, _rvT0, review.recording ? review.recording.spanMin : null);
     h +=
       '<div class="grv-sec">Raw signal</div>' +
       '<div class="grv-greyed"><strong>Full-resolution CGM trace not included</strong>Per-reading glucose samples are not carried in the export \u2014 review mode shows the derived glycemic summary only. Re-run the original CGM file for the full AGP + daily-overlay charts.</div>';
@@ -1375,6 +1376,7 @@ import './glucodex-profile.js';
     /* The limits of a row follow the display unit. Its last cell keeps the registry label, so the badge and the
        evidence column do not depend on the unit. */
     const GD = window.GluDisp;
+    const mgNote = GD.unit === 'mmol' ? ' · the formula reads mg/dL' : ''; // the coefficients are for mg/dL in each display
     const nAtMeal = r.excursions ? r.excursions.filter((e) => e.annotated).length : 0; // absence-ok: read only beside a list with a row
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
@@ -1401,8 +1403,8 @@ import './glucodex-profile.js';
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
-      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c' + mgNote],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI' + mgNote],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR ' + GD.range(70, 180), r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal', 'TIR 70–180'],
@@ -1452,7 +1454,7 @@ import './glucodex-profile.js';
             ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', bandOf('cv', r.daypart.evening.cv), '18–24h' + dpNote(r.daypart.evening)]
           ]
         : []),
-      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²'],
+      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²' + mgNote],
       [
         'MAG',
         r.magRate == null ? '—' : window.GluDisp.spread(r.magRate),
@@ -1656,14 +1658,17 @@ import './glucodex-profile.js';
   }
 
   /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
-     shift to the lab A1c. The offset is in mg/dL, as the values of the cleaned file are. A switch that moved nothing says so. */
-  function traceChanges(r) {
+     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
+     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
+  function traceChanges(r, disp) {
     const c = r.sessionCorr || {},
       on = r.switches || {},
+      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
       out = [];
-    if (on.levelSessions || c.leveled) out.push(['Level sessions', c.leveled ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
-    if (on.deDrift || c.deDrifted) out.push(['Remove drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
-    if (r.calib && r.calib.applied) out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + r.calib.appliedOffset + ' mg/dL', '']);
+    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
+    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
+    if (r.calib && r.calib.applied)
+      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
     return out;
   }
   function exportCleanCSV() {
@@ -1731,7 +1736,7 @@ import './glucodex-profile.js';
           : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
-    const changes = RESULT ? traceChanges(RESULT) : [];
+    const changes = RESULT ? traceChanges(RESULT, window.GluDisp) : [];
     if (changes.length) {
       out.push(['Corrections of the trace', '', '', '', '(section)', '', '']);
       changes.forEach((x) => out.push([x[0], x[1], '', '', '', '', x[2]]));
