@@ -766,6 +766,7 @@ import { PPGUI } from './ppgdex-render.js';
        `PPGProfile.perfusionBand`, which the hero chip and the morphology row read too. */
     const pb = window.PPGProfile.perfusionBand(r.perfusionIndex, r.site);
     const piCover = window.PPGProfile.perfCoverText(r);
+    const piText = window.PPGProfile.perfAbsentText(r.perfusionIndex, r.perfusionIndexReason) || 'pulse part of the light';
     /* ONE RULE PER GRADE, held in `ppgdex-profile.js` and read here and on the hero: a record under
        5 min takes no grade (`gradeHold`), an SDNN over beats the page refused takes none (`sdnnGrade`),
        and a VO₂max from a session mean that may not stand in for a resting rate takes none. */
@@ -811,7 +812,7 @@ import { PPGUI } from './ppgdex-render.js';
         sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
         s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
       },
-      { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: 'pulse part of the light' + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
+      { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: piText + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
       {
         l: 'Motion-rejected',
         n: 'Strong movement',
@@ -983,11 +984,19 @@ import { PPGUI } from './ppgdex-render.js';
     if (el) el.innerHTML = html;
   }
 
-  /** A line stops at each hole of the recording: an empty point goes in at the middle of the hole. */
-  function holesCut(pts, r) {
-    const cuts = window.PPGNight ? window.PPGNight.holes(r).map((h) => ({ a: h.a / 60, b: h.b / 60 })) : [];
-    /* A series that already holds an empty point in the hole breaks there by itself. */
-    const add = cuts.filter((h) => !pts.some((p) => !Number.isFinite(p.y) && p.x > h.a - 2 && p.x < h.b + 2)).map((h) => ({ x: (h.a + h.b) / 2, y: null }));
+  /** A line stops at each hole of the recording: an empty point goes between the two points beside the hole.
+      `more` holds other stretches, in seconds of the file, where this line must also stop. */
+  function holesCut(pts, r, more) {
+    const cuts = (window.PPGNight ? window.PPGNight.holes(r) : []).concat(more || []);
+    const add = [];
+    for (const h of cuts) {
+      /* A point stands at the start of its window. So the line crosses the hole from the last point at or
+         before the start of the hole to the point after it, when both have a value (Tern #31091). */
+      const at = h.a / 60,
+        before = pts.reduce((q, p) => (p.x <= at && (!q || p.x > q.x) ? p : q), null),
+        after = pts.reduce((q, p) => (p.x > at && (!q || p.x < q.x) ? p : q), null);
+      if (before && after && Number.isFinite(before.y) && Number.isFinite(after.y)) add.push({ x: (before.x + after.x) / 2, y: null });
+    }
     return add.length ? pts.concat(add).sort((p, q) => p.x - q.x) : pts;
   }
 
@@ -1099,7 +1108,8 @@ import { PPGUI } from './ppgdex-render.js';
         /* A window with fewer than four clean pulses is mostly a part of a gap, and its index is the light of
            the gap. The analysis names that window, so the line takes no point there (Kestrel #30876). */
         m.perWindow.map((w) => ({ x: startMin + w.tMin, y: w.pi != null && w.reason !== 'under-four-clean-pulses' ? w.pi : null })),
-        r
+        r,
+        r.perfusionLeftOut
       );
       const nMeasured = (pts) => pts.filter((p) => Number.isFinite(p.y)).length;
       let html = '';
@@ -1575,7 +1585,7 @@ import { PPGUI } from './ppgdex-render.js';
           'Perfusion index',
           r.morph.perfusionIndexPct,
           '%',
-          morphPb.why ? 'pulse part of the light · ' + morphPb.why : 'pulse part of the light',
+          window.PPGProfile.perfAbsentText(r.morph.perfusionIndexPct, r.morph.perfusionIndexReason) || (morphPb.why ? 'pulse part of the light · ' + morphPb.why : 'pulse part of the light'),
           r.morph.perfusionIndexPct == null || morphPb.why ? '' : morphPb.sev
         ]
       ]);
