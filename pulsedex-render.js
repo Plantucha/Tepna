@@ -232,7 +232,7 @@ function renderContext(r) {
     .map((n) => `<div class="ctx-note">${n}</div>`)
     .join('');
   el.innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(pdModeWhy(r))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
+      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(String(r.modeWhy))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
       <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
@@ -497,12 +497,11 @@ function pdSignalLine(r) {
   return parts.join(' · ');
 }
 
-/* The recording line from the first beat. The text of the analysis holds the hour alone ("from 22:00"), and the
-   export keeps that text. */
-function pdModeWhy(r) {
-  const at = Number.isFinite(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '';
-  return at ? String(r.modeWhy).replace(/\b(from|at) \d\d:00\b/, '$1 ' + at) : String(r.modeWhy);
+/* The green line names the recording in view, so a page with two files never shows the line of the other one. */
+function pdOkLine(r) {
+  return 'Analyzed ' + (r.fname ? r.fname + ' · ' : '') + r.N + ' beats · ' + r.modeLabel + ' · ' + pdSignalLine(r);
 }
+
 /* A long recording has two values for one name: the cards show the middle value of the windows, and these rows
    read the whole recording. So the basis stands beside the value. */
 const PD_WHOLE_ROWS = ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'];
@@ -513,12 +512,16 @@ function pdRowBasis(r, name) {
   if (name !== 'ln(rMSSD)' && r.specBasis !== 'window-median') return '';
   return PD_WINDOW_ROWS.includes(name) ? 'middle value of the windows' : '';
 }
+/* The note of one row in the result CSV. The page prints the basis beside the value, and the file has the note only. */
+function pdCsvNote(r, name, note) {
+  return r && r.longRec && PD_WHOLE_ROWS.includes(name) ? note + ' · whole record' : note;
+}
 /* What the page says for one row: the state in words, its colour and the note. The rows themselves feed the CSV
    file, so this changes none of them. */
 function pdRowText(r, row, cards) {
   const name = row[0],
     out = { cls: row[4], state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[row[4]] || row[4], note: row[5] };
-  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(pdModeWhy(r)));
+  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(String(r.modeWhy)));
   if (name === 'Duration') out.note = pdCaptionWords(out.note);
   if (name === 'ln(rMSSD)' && pdRowBasis(r, name)) out.note = out.note.replace(' · rep. window', ''); // the value names its basis
   if (name === 'LF/HF' || name === 'SD1/SD2') {
@@ -842,8 +845,19 @@ const EXTRA_COLS = [
   'Resp Rate',
   'SDANN',
   'SDNN index',
-  'VO2 adj'
+  'VO2 adj',
+  'HRV basis'
 ];
+
+/* What the HRV figures of the daily line read. A long recording gives the middle value of its 5-min windows. With
+   fewer than three windows there is no such middle value, and the line holds the figures of the whole record. Five
+   columns always read the whole record. A refused record leaves those five empty, so its text does not name them. */
+function pdHrvBasis(r) {
+  const windows = r.longRec && r.nWindows >= 3,
+    basis = windows ? '5-min windows' : 'whole record';
+  if (r.hrvReason) return basis + '; whole record refused: ' + r.hrvReason;
+  return windows ? basis + '; whole record for Tri Index, TINN, Decel Cap, Accel Cap, PIP %' : basis;
+}
 
 // One measurement → {col:value}. Long recordings export per-window MEDIANS (the
 // representative daily value), with Mode & MxDMn in SECONDS like real Welltory.
@@ -899,7 +913,8 @@ function wtRowObj(r) {
     'Resp Rate': r.respRate,
     SDANN: r.sdann == null ? '' : r.sdann,
     'SDNN index': r.sdnnIdx == null ? '' : r.sdnnIdx,
-    'VO2 adj': r.vo2adj
+    'VO2 adj': r.vo2adj,
+    'HRV basis': pdHrvBasis(r)
   };
 }
 
@@ -1267,6 +1282,8 @@ Object.assign(window, {
   pdKeptGrade,
   pdIntegrityGrade,
   pdSignalLine,
+  pdOkLine,
+  pdCsvNote,
   evBadge,
   _tpTxt,
   tierBadge, // the compare card in pulsedex-app.js calls it by its bare name
