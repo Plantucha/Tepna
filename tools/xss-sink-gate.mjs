@@ -345,6 +345,12 @@ const ALLOW = [
       'the one writer that adds to an element of the OxyDex pages. It gets a badge of the registry with a literal grade, a literal sentence, or a flagged number whose name and value are the text of a tile and pass esc. No file name reaches it.'
   },
   {
+    file: 'hrvdex-look-render.js',
+    match: 'el.innerHTML = h',
+    reason:
+      'the one writer of the HRVDex pages. The charts hold literal markup, literal series names, numbers and dates that the app made from tMs. A metric name of the two lists and the date of a point or a row pass esc. A badge is the markup of the registry. A group in tests/dex-tests.js gives it a date with markup in it. No file name and no free text of a file reaches it.'
+  },
+  {
     file: 'pulsedex-look-render.js',
     match: 'el.innerHTML = html',
     reason:
@@ -610,13 +616,19 @@ const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
-    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length",
+    match: "sel.innerHTML = PATTERN_METRICS.map((m) => '<option value=\"' + m.key + '\">' + _patName(m.key) + '</option>').join('')",
+    reason:
+      'the options of the metric lists on the Patterns page. PATTERN_METRICS is a table in the source of the app, and m.key is a key of that table. _patName() looks the key up in a second table of the source, or returns the label and the unit of the first one. So no file name and no parsed cell reaches the markup.'
+  },
+  {
+    file: 'hrvdex-render.js',
+    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patName(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length",
     reason:
       "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(sdec), where sdec is a whole number from 1 to 6 that the bin width gives, or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."
   },
   {
     file: 'hrvdex-render.js',
-    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · highest <strong>' + hiD +",
+    match: "sub.innerHTML = evBadge(_patLabel(key)) + _patName(key) + ' · highest <strong>' + hiD +",
     opens: true,
     reason:
       "the stat line of the weekday card on the Patterns tab, read again on 2026-12-26 when the two days lost their status colour. hiD and loD are names from the in-source array PATTERN_WEEKDAYS, or an empty string. hi and lo are averages through toFixed(1), and hiN and loN are Array.length. The metric name comes from _patLabel(), which looks the key up in PATTERN_METRICS and returns the label of that in-source table, or the literal 'unlisted metric'. So no file name and no parsed cell reaches the markup. The only raw markup is the output of evBadge(), which is MetricRegistry.badge() over that label, and that helper escapes its own attributes."
