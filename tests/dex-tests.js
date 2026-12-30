@@ -89078,6 +89078,60 @@
         / 1 of \d+ pairs?, 1 not known$/.test(plain(one('time', 'Pairs with shared time'))) && / 60 min /.test(plain(one('night', 'Shared time, two sources or more'))),
         plain(one('time', 'Pairs with shared time'))
       );
+      /* The coupling of heart rhythm and glucose, from the join itself. */
+      var RFg = (env.IntegratorDSP || {}).runFusion || env.runFusion,
+        glyc = (list) =>
+          RFg(
+            list.flatMap((q, i) => {
+              var a = t0 + i * 24 * H,
+                r = (n, s) => ({ node: n, label: n + i, t0Ms: a, endMs: a + 8 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: s, series: {} });
+              return [r('ECGDex', { autonomicInstabilitySlope: q[0] }), r('GlucoDex', { glucoseCV: q[1] })];
+            }),
+            {}
+          ).autoGly,
+        gcard = () => plain(one('night', 'Heart rhythm and glucose'));
+      draw({ autoGly: glyc([[0.4, 28]]) });
+      T.ok(
+        '🔴 one night with both values: the card has a dash, its reason and no evidence mark',
+        / — 1 night has both values, and a correlation needs 3$/.test(gcard()) && !/data-g=/.test(one('night', 'Heart rhythm and glucose')),
+        gcard()
+      );
+      T.ok('🔴 the section of that night has no direction score', !/[Dd]irection/.test(el('glu').innerHTML + el('gluNote').textContent), plain(el('glu').innerHTML));
+      T.ok('🔴 the slope of a single night has no word on which night', /^ ?Slope of the heart rhythm 0\.4 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      T.ok('🔴 the title of the section names no single night', !/Heart rhythm and glucose, this night/.test((env.srcHtml || {})['Integrator.src.html'] || 'Heart rhythm and glucose, this night'));
+      var late2 = glyc([
+        [0.4, 20],
+        [0.7, 28]
+      ]);
+      late2.pairs.reverse();
+      draw({ autoGly: late2 });
+      T.ok('🔴 with more nights the row says "first night", and it is the first in time', /Slope of the heart rhythm, first night 0\.4 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      draw({ autoGly: glyc([[0.4, 28]]) });
+      T.ok('…and it states the count of nights', /Nights with both values 1 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      draw({
+        autoGly: glyc([
+          [0.4, 20],
+          [0.4, 28],
+          [0.4, 36]
+        ])
+      });
+      T.ok(
+        '🔴 three nights with equal slopes: the reason is not the count of nights',
+        / — the values do not change between the nights$/.test(gcard()) && !/needs 3/.test(el('ixSum').innerHTML),
+        gcard()
+      );
+      draw({
+        autoGly: glyc([
+          [0.1, 20],
+          [0.4, 28],
+          [0.7, 30]
+        ])
+      });
+      T.ok(
+        'CONTROL: three nights show r, its range and its count',
+        / \+0\.\d\d r correlation over 3 nights, from −1 to \+1$/.test(gcard()) && /data-g=/.test(one('night', 'Heart rhythm and glucose')),
+        gcard()
+      );
       draw({ positional: { available: false, note: 'positional analysis unavailable.' } });
       T.ok('🔴 a reason that ends with a full stop gets no second one', /analysis unavailable\.</.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML));
 
@@ -89255,8 +89309,12 @@
           [60, 72]
         ]),
         q = gaps.F.positional || {},
-        near10 = gaps.F.apnea.findings.filter((f) => f.meta.position == null || f.meta.position === 'unknown').length;
-      T.ok('CONTROL: the label of the nearest minute covers more events than the measured spans do', q.eventsNoPosition > 0 && near10 < q.eventsNoPosition, near10 + ' against ' + q.eventsNoPosition);
+        noPos = gaps.F.apnea.findings.filter((f) => f.meta.position === null && f.meta.positionReason === 'no-position-sample').length;
+      T.ok(
+        '🔴 the events with no position in the export are the events that the rates place nowhere',
+        q.eventsNoPosition > 0 && noPos === q.eventsNoPosition,
+        noPos + ' against ' + q.eventsNoPosition
+      );
       T.eq('🔴 the gray dots are the events that the card counts with no known position', gaps.gray, q.eventsNoPosition);
       T.ok('🔴 the card states that number', plain(one('events', 'No position')).indexOf(' ' + q.eventsNoPosition + ' ') > 0, plain(one('events', 'No position')));
       T.eq('🔴 the dots on the back are the events that the rate on the back counts', gaps.back, ((q.byBodyPosition || {}).supine || {}).events);
@@ -168198,7 +168256,24 @@
           bFindings.push({ tMs: btf, type: 'confirmed_apnea_event' });
           bPosture.push({ tMs: btf, pos: bi < 6 ? 'supine' : 'lateral' }); // 6 supine, 3 lateral
         }
-        var bPos = LP([{ node: 'ECGDex', summary: { posture: bPosture } }], { findings: bFindings });
+        var bPos = LP(
+          [
+            {
+              node: 'ECGDex',
+              summary: {
+                posture: bPosture,
+                postureGrid: {
+                  oldAxis: false,
+                  mount: null,
+                  spans: bPosture.map(function (q) {
+                    return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                  })
+                }
+              }
+            }
+          ],
+          { findings: bFindings }
+        );
         T.ok('boundary: analysis available on hand-built posture', bPos && bPos.available === true);
         T.eq('boundary: supine/nonsupine = 6/3 as built', bPos.supine + '/' + bPos.nonsupine, '6/3');
         T.eq('boundary: supineRate = 0.67 (6 of 9)', bPos.supineRate, 0.67);
@@ -168217,7 +168292,24 @@
             f.push({ tMs: tf, type: 'confirmed_apnea_event' });
             p.push({ tMs: tf, pos: i < nSupine ? 'supine' : 'lateral' });
           }
-          return LP([{ node: 'ECGDex', summary: { posture: p } }], { findings: f });
+          return LP(
+            [
+              {
+                node: 'ECGDex',
+                summary: {
+                  posture: p,
+                  postureGrid: {
+                    oldAxis: false,
+                    mount: null,
+                    spans: p.map(function (q) {
+                      return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                    })
+                  }
+                }
+              }
+            ],
+            { findings: f }
+          );
         };
         // The two cuts on the share (0.70, and 2 times) are gone (#29778). The share itself stays in the export.
         var p4 = mkPos(6, 2);
@@ -211536,11 +211628,15 @@
       var withGlu = RF([ecgRec(), gluRec(28)], {}).autoGly;
       var noGlu = RF([ecgRec(), gluRec(null)], {}).autoGly;
 
-      T.ok(
-        'baseline · with a glucose CV present the coupling IS estimated (anti-vacuity)',
-        !!withGlu && withGlu.glucoseAutonomicCorrelation != null,
-        withGlu && JSON.stringify({ v: withGlu.glucoseAutonomicCorrelation, n: withGlu.n })
-      );
+      /* One night with both values gives no coupling either (Tern #31849 §5). The old value was
+         0.5 + the slope of the heart rhythm, so the glucose value did not change it. */
+      var otherGlu = RF([ecgRec(), gluRec(55)], {}).autoGly;
+      var say = function (a) {
+        return a && [a.glucoseAutonomicCorrelation, a.directional, a.r, a.reason, a.nNights, a.note].join(' | ');
+      };
+      T.eq('🔴 one night with both values has no coupling, and the reason and the count say why', say(withGlu), ' |  |  | too-few-nights | 1 | 1 night has both values. A correlation needs 3.');
+      T.eq('🔴 two different glucose values with one slope give the same absence', say(otherGlu), say(withGlu));
+      T.ok('the note of one night claims no direction', !!withGlu && !/direction|co-travel/i.test(withGlu.note), withGlu && withGlu.note);
       // THE ASSERTION. Pre-fix this published 0.44 from the ECG slope alone.
       T.eq('§3.6 · with NO glucose value the coupling is NULL, never an ECG-only number', noGlu && noGlu.glucoseAutonomicCorrelation, null);
       T.eq('§3.6 · …and the directional estimate is null too (that was the fabricating branch)', noGlu && noGlu.directional, null);
@@ -211584,7 +211680,7 @@
 
         // ── F1 · each arm names itself, and the three counts name the populations it ran over
         var both = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 28)], {}).autoGly;
-        T.eq('F1 · one night carrying both values reads the directional arm by name', both && both.reason, 'single-pair-directional');
+        T.eq('F1 · one night carrying both values has too few nights, by name', both && both.reason, 'too-few-nights');
         T.eq('F1 · …over a population of one pair', both && both.nPairs, 1);
         T.eq('F1 · …one of which carried a slope', both && both.nSlope, 1);
         T.eq('F1 · …one a glucose CV', both && both.nGlucose, 1);
@@ -211621,6 +211717,35 @@
         T.eq('F1 · three paired nights read the Pearson arm by name', three && three.reason, 'pearson');
         T.eq('F1 · …with the pair count beside the denominator', three && three.nPairs, 3);
         T.eq('F1 · …and a measured r', three && three.r != null, true);
+        T.eq('F1 · …over three nights', three && three.nNights, 3);
+
+        /* Three pairs of files are not three nights: here one glucose file meets three ECG files of one night. */
+        var oneNight = RF([ecgRec(1, n1, 0.1), ecgRec(2, n1 + H, 0.4), ecgRec(3, n1 + 2 * H, 0.7), gluRec(1, n1, 20)], {}).autoGly;
+        var mixed = RF([ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n1 + H, 0.4), gluRec(2, n1 + H, 28), ecgRec(3, n2, 0.7), gluRec(3, n2, 36)], {}).autoGly;
+        T.eq('🔴 three pairs of one night give no r', oneNight && [oneNight.n, oneNight.nNights, oneNight.r, oneNight.reason].join(), '1,1,,too-few-nights');
+        T.eq('🔴 five pairs of two nights give no r', mixed && [mixed.n, mixed.nNights, mixed.r, mixed.reason].join(), '2,2,,too-few-nights');
+        T.eq('…and the note counts the nights', mixed && mixed.note, '2 nights have both values. A correlation needs 3.');
+        var flat = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 28), ecgRec(3, n3, 0.4), gluRec(3, n3, 36)], {}).autoGly;
+        T.eq('🔴 three nights with one equal slope give no r, and the reason is not the count', flat && [flat.nNights, flat.r, flat.glucoseAutonomicCorrelation, flat.reason].join(), '3,,,no-spread');
+
+        /* One night is one pair in r: the pair with the longest shared time (Tern #31984, point 2). */
+        var glyNights = [ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 36), ecgRec(3, n3, 0.7), gluRec(3, n3, 28)],
+          second = ecgRec(4, n1 + 3 * H, 0.9);
+        second.endMs = second.t0Ms + 2 * H; // it starts after midnight, and it is the same night
+        var alone = RF(glyNights, {}).autoGly,
+          say2 = function (a) {
+            return a && [a.r, a.n, a.nNights, a.nPairs].join();
+          };
+        T.eq('CONTROL · three nights with one pair each', say2(alone), '0.5,3,3,3');
+        T.eq('🔴 a second, shorter ECG file after midnight does not change r', say2(RF(glyNights.concat([second]), {}).autoGly), '0.5,3,3,4');
+        T.eq('🔴 …and the order of the files does not change it', say2(RF([second].concat(glyNights), {}).autoGly), '0.5,3,3,4');
+        var early = ecgRec(5, n1 - 9 * H, 0.9),
+          gluEarly = gluRec(5, n1 - 9 * H, 90);
+        T.eq(
+          '🔴 two pairs of one length: the first in time counts',
+          say2(RF([ecgRec(1, n1, 0.9), gluRec(1, n1, 90), early, gluEarly].concat(glyNights.slice(2)), {}).autoGly),
+          say2(RF([early, gluEarly].concat(glyNights.slice(2)), {}).autoGly).replace(/,3$/, ',4')
+        );
 
         // ── F4 · a same-node overlap is counted, and the fusion still refuses
         function oxyRec(id, startMs) {
@@ -211647,6 +211772,8 @@
         T.ok('source available · integrator-render.js', rsrc.length > 1000, 'len=' + rsrc.length);
         if (rsrc.length > 1000) {
           T.ok('F1 · the card unit reads the reason token when neither arm answered', /function _agUnit\(ag\) \{[\s\S]{0,260}IC_AG_REASON\[ag\.reason\]/.test(rsrc));
+          T.ok('F1 · too few nights and no spread carry words too', /'no-spread':/.test(rsrc) && /too few nights/.test(rsrc));
+          T.ok('🔴 no surface of the coupling prints a direction', !/ag\.directional|: 'directional'/.test(rsrc));
           T.ok('F1 · …and the three absences each carry words', /'no-glucose-cv':[\s\S]{0,200}'no-paired-slope-and-cv':/.test(rsrc));
           T.ok('F1 · the card calls the unit reader rather than printing "directional" for every null', /fc-unit[^\n]*esc\(_agUnit\(ag\)\)/.test(rsrc));
           T.ok('F1 · …and prints the population beside the note', /ag\.note \+ _agPopulation\(ag\)/.test(rsrc));
@@ -215965,7 +216092,15 @@
       var mj = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 4 * 3600 },
-        motion: { supineFrac: 0.25, dwellFrac: { supine: 0.25, prone: 0.75 }, sqi: 0.97 },
+        motion: {
+          supineFrac: 0.25,
+          dwellFrac: { supine: 0.25, prone: 0.75 },
+          sqi: 0.97,
+          postureRuns: [
+            { startMs: t0, endMs: t0 + H, pos: 'supine', reason: null },
+            { startMs: t0 + H, endMs: t0 + 4 * H, pos: 'prone', reason: null }
+          ]
+        },
         ganglior_events: [
           { t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } },
           { t: '23:00:00', tMs: t0 + H, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'prone' } }
@@ -215975,6 +216110,14 @@
       var unreg = (nf.warnings || []).filter(function (w) {
         return /not registered in the Integrator/.test(String(w));
       });
+      var unregOf = function (n) {
+        return (
+          NF({ schema: { name: 'ganglior.node-export', version: 1, node: n }, recording: { startEpochMs: t0, durSec: 3600 }, ganglior_events: [] }, n + '.node-export.json').warnings || []
+        ).filter(function (w) {
+          return /not registered in the Integrator/.test(String(w));
+        }).length;
+      };
+      T.eq('🔴 EEGDex gives its sleep stages to two pages, so no warning says that it is excluded', unregOf('EEGDex'), 0);
       T.ok('MotionDex is a REGISTERED node (no R2 unregistered warning)', unreg.length === 0, unreg.join('; ') || 'clean');
       T.ok('normalizeFile yields a MotionDex record', !!(nf.recs && nf.recs.length && nf.recs[0].node === 'MotionDex'));
       var rec = nf.recs[0];
@@ -216025,7 +216168,24 @@
           f.push({ tMs: t, type: 'confirmed_apnea_event' });
           pts.push({ tMs: t, pos: labels[i] });
         }
-        return LP([{ node: 'ECGDex', summary: { posture: pts } }], { findings: f });
+        return LP(
+          [
+            {
+              node: 'ECGDex',
+              summary: {
+                posture: pts,
+                postureGrid: {
+                  oldAxis: false,
+                  mount: null,
+                  spans: pts.map(function (q) {
+                    return { startMs: q.tMs, endMs: q.tMs + 300000, pos: q.pos };
+                  })
+                }
+              }
+            }
+          ],
+          { findings: f }
+        );
       };
       var rep = function (v, n) {
         var a = [];
@@ -216037,6 +216197,11 @@
       var dead = lab(rep('unknown', 9));
       T.eq('all-refused: the measured counts are 0/0, not 0/9', dead.supine + '/' + dead.nonsupine, '0/0');
       T.eq('all-refused: all nine land in unknown', dead.unknown, 9);
+      var refusedEv = [{ tMs: tb + 60000 }];
+      LP([{ node: 'ECGDex', summary: { posture: [{ tMs: tb, pos: 'unknown' }], postureGrid: { oldAxis: false, mount: null, spans: [{ startMs: tb, endMs: tb + 300000, pos: 'unknown' }] } } }], {
+        findings: refusedEv
+      });
+      T.eq('🔴 ∅ a refused part gives the event a null and its own reason', refusedEv[0].meta.position + ' ' + refusedEv[0].meta.positionReason, 'null position-refused');
       T.eq('all-refused: and the cause is named as REFUSED, not a missing sample', dead.unknownRefused + '/' + dead.unknownNoSample + '/' + dead.unknownUnrecognised, '9/0/0');
       T.eq('all-refused: supineRate REFUSES — a share over an empty population', dead.supineRate, null);
       T.eq('all-refused: positional REFUSES as null, never the false that claims we looked', dead.positional, null);
@@ -216521,6 +216686,7 @@
             return { tMs: e.tMs, impulse: 'desat_event', node: 'OxyDex', conf: 0.8, meta: { durSec: 20 } };
           })
         };
+        if (o.fixMs) ecgR = I._shiftRec(ecgR, o.fixMs, !!o.fitted);
         return LP([ecgR, oxyR], { findings: ev });
       };
       var full = night({});
@@ -216529,13 +216695,117 @@
         full.positional + ' ' + full.byBodyPosition.supine.perHour + ' ' + full.byBodyPosition.other.perHour + ' ' + full.bySensorDirection,
         'true 20 5 null'
       );
-      // 39 of 60 and not 40: the old label comes from the nearest sample, and one event before the turn takes the next one.
-      T.eq('the old share stays under its old name', full.supineRate, 0.65);
+      T.eq('🔴 the share counts the same 40 events as the rates', [full.supine, full.supineRate, full.byBodyPosition.supine.events].join(), '40,0.67,40');
+
+      /* The position of ONE event comes from the 5-minute part that holds it (Tern #31863, point 4). The old
+         rule took the nearest START of a part, so an event in the second half of a part got the next one. */
+      var turning = function (o) {
+        var labels = [];
+        for (var i = 0; i < 60; i++) labels.push(o.hole && i >= 20 && i < 24 ? null : i % 2 ? 'left' : 'supine');
+        var ev = o.at.map(function (m) {
+          return { tMs: t0 + m * MIN };
+        });
+        var J = {
+          schema: { name: 'ganglior.node-export', version: '2.0', node: 'ECGDex' },
+          recording: { startEpochMs: t0, durSec: 18000 },
+          timeseries: o.old
+            ? { epochs: eps(labels) }
+            : {
+                postureRule: 2,
+                postureMount: 'h10-strap',
+                epochs: o.bare
+                  ? []
+                  : eps(labels).map(function (e) {
+                      return o.noMount && e.position === 'left' ? Object.assign(e, { position: 'unknown', positionReason: 'mount-unknown' }) : e;
+                    })
+              },
+          ganglior_events: ev.map(function (e) {
+            return { tMs: e.tMs + 5000, impulse: 'autonomic_surge', node: 'ECGDex', conf: 0.8, meta: o.bare ? { position: 'supine' } : {} };
+          })
+        };
+        var oxy = {
+          node: 'OxyDex',
+          t0Ms: t0,
+          endMs: t0 + 300 * MIN,
+          dateUnknown: false,
+          offsetMin: null,
+          summary: {},
+          series: {},
+          events: ev.map(function (e) {
+            return { tMs: e.tMs, impulse: 'desat_event', node: 'OxyDex', conf: 0.8, meta: { durSec: 20 } };
+          })
+        };
+        return { r: LP([NF(J, 'ECGDex.node-export.json').recs[0], oxy], { findings: ev }), ev: ev };
+      };
+      var each = [];
+      for (var em = 1; em <= 59; em++) each.push(em * 5 - 1 + (em % 5) - 2.5);
+      var turn = turning({ at: each }),
+        wrong = turn.ev.filter(function (e) {
+          return e.meta.position !== (Math.floor((e.tMs - t0) / (5 * MIN)) % 2 ? 'left' : 'supine');
+        }).length;
+      T.eq('🔴 a position that changes each 5 minutes: none of 59 events has a wrong position', wrong, 0);
+      T.eq('🔴 …and the two counts of the export agree', turn.r.supine + ' ' + turn.r.nonsupine, turn.r.byBodyPosition.supine.events + ' ' + turn.r.byBodyPosition.other.events);
+      var late = turning({ at: [4, 9, 14, 19] });
+      T.eq(
+        '🔴 an event 4 min into a part has the position of that part',
+        late.ev
+          .map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join(),
+        'supine:null,left:null,supine:null,left:null'
+      );
+      var holeEv = turning({ at: [10, 101, 119, 121], hole: true });
+      T.eq(
+        '🔴 ∅ an event in a gap has no position, and a reason',
+        holeEv.ev
+          .map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join(),
+        'supine:null,null:no-position-sample,null:no-position-sample,supine:null'
+      );
+      T.eq('🔴 …and the counts agree on it', [holeEv.r.supine, holeEv.r.unknownNoSample, holeEv.r.unknown, holeEv.r.eventsNoPosition].join(), '2,2,2,2');
+      var bareF = turning({ at: [10, 20], bare: true });
+      T.eq(
+        '🔴 ∅ a file with labels on its events and no list of parts gives no position',
+        [bareF.ev[0].meta.position, bareF.ev[0].meta.positionReason, bareF.r.unknownNoSample, bareF.r.supineRate].join(),
+        ',no-position-sample,2,'
+      );
+      // "other" is a wide word, so the export says why it is wide (Kestrel #31980)
+      var words = function (o) {
+        return turning(o)
+          .ev.map(function (e) {
+            return e.meta.position + ':' + e.meta.positionReason;
+          })
+          .join();
+      };
+      T.eq('🔴 the old axis rule gives the wide word and its reason', words({ at: [2, 7], old: true }), 'supine:null,other:old-axis-rule');
+      T.eq('🔴 a file that names no mount gives the wide word and its own reason', words({ at: [2, 7], noMount: true }), 'supine:null,other:mount-unknown');
+      // the first axis rule can exchange upright and side, so its two labels name no position of an event
+      var oldA = night({ noKeys: true });
+      T.eq('an old file keeps "not on the back" and names no side', oldA.nonsupine + ' ' + oldA.bySensorDirection.notNamed.events, '20 20');
       var armN = night({ mount: null });
       T.eq('another mount: the counts stand under the name of the sensor', armN.positional + ' ' + armN.byBodyPosition + ' ' + armN.bySensorDirection.supine.events, 'null null 40');
       T.eq('an export with no key of the rule', night({ noKeys: true }).positionalReasonCode, 'old-axis-rule');
       var zoned = night({ ecgOff: 60, ecgShift: 60 * MIN, oxyOff: 0 });
       T.eq('two records in two declared zones meet on real time', zoned.positional + ' ' + zoned.byBodyPosition.supine.events, 'true 40');
+
+      /* A recorder 20 min behind, with a measured error: the labels and the spans both move (Tern #31863, point 5). */
+      var slow = -20 * MIN;
+      T.eq('🔴 a measured clock error moves the time in each position too', JSON.stringify(night({ ecgShift: slow, fixMs: -slow }).byBodyPosition), JSON.stringify(full.byBodyPosition));
+      T.ok('CONTROL: with no correction the same file gives other rates', JSON.stringify(night({ ecgShift: slow }).byBodyPosition) !== JSON.stringify(full.byBodyPosition));
+      T.eq(
+        'a fitted shift keeps the spans, as it keeps the labels',
+        JSON.stringify(night({ ecgShift: slow, fixMs: -slow, fitted: true }).byBodyPosition),
+        JSON.stringify(night({ ecgShift: slow }).byBodyPosition)
+      );
+      var still = { events: [], t0Ms: t0, summary: { postureGrid: grid([[60, 'supine']]) } };
+      T.eq(
+        'a record with spans and no labels moves them, and the first record keeps its own',
+        [I._shiftRec(still, MIN).summary.postureGrid.spans[0].startMs - t0, I._shiftRec(still, MIN).summary.postureGrid.mount, still.summary.postureGrid.spans[0].startMs - t0].join(),
+        '60000,h10-strap,0'
+      );
 
       // ── the card ──
       var RD = env.IntegratorRender;
@@ -216577,7 +216847,7 @@
       var gapNight = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 8 * 3600 },
-        motion: { supineFrac: 1, dwellFrac: { supine: 1 }, sqi: 0.97 },
+        motion: { supineFrac: 1, dwellFrac: { supine: 1 }, sqi: 0.97, postureRuns: [{ startMs: t0, endMs: t0 + H, pos: 'supine', reason: null }] },
         ganglior_events: [{ t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } }]
       };
       var rec = NF(gapNight, 'MotionDex.node-export.json').recs[0];
@@ -216609,7 +216879,7 @@
       var shortHold = {
         schema: { name: 'ganglior.node-export', version: 1, node: 'MotionDex' },
         recording: { startEpochMs: t0, durSec: 3600 },
-        motion: { dwellFrac: { supine: 0.5, prone: 0.5 }, sqi: 0.97 },
+        motion: { dwellFrac: { supine: 0.5, prone: 0.5 }, sqi: 0.97, postureRuns: [{ startMs: t0, endMs: t0 + 10 * 60000, pos: 'supine', reason: null }] },
         ganglior_events: [
           { t: '22:00:00', tMs: t0, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'supine' } },
           { t: '22:10:00', tMs: t0 + 10 * 60000, impulse: 'posture_change', node: 'MotionDex', conf: 0.97, meta: { position: 'prone' } }
@@ -229213,10 +229483,9 @@
 
     /* ════ ∅ · ONE CONFIDENCE CANNOT STAND FOR TWO ARMS ════
        Row `2026-11-15-integrator-fusion-correlation-from-one-pair`. The
-       `glucose_autonomic_correlation` finding carries a Pearson r over >= 3 overlapping nights, or,
-       with fewer, the single-pair directional estimate `0.5 + clamp(slope)`. Both arms published one
-       hard-coded `conf: 0.6`, so a correlation over several nights and a one-night direction read
-       equally trustworthy. No committed fixture produces this finding — the only three hits for its
+       `glucose_autonomic_correlation` finding carries a Pearson r over >= 3 nights. Below three nights
+       it once carried `0.5 + clamp(slope)`, a number that no glucose value could change. That arm is
+       gone (Tern #31849 §5), so one night has no finding. No committed fixture produces this finding — the only three hits for its
        name in `uploads/` are the `handshakes.glucodex_ready` stub, which is null — so the suite is
        its whole surface and these legs are what make the arm visible. */
     group('Integrator names the arm behind a glucose-autonomic number', 'integrator-dsp · autogly · conf-arm', function (T) {
@@ -229256,25 +229525,11 @@
         })[0];
       };
 
-      /* ONE overlapping night: r needs three pairs, so the directional arm answers. */
+      /* ONE overlapping night: r needs three nights, so nothing answers. */
       var one = RF([ecgRec(U0, 0.3, 'ecg1.json'), gluRec(U0, 22, 'glu1.json')]);
       var f1 = findOne(one);
-      T.ok(
-        'one overlapping night still publishes the finding',
-        !!f1,
-        JSON.stringify(
-          ((one && one.findings) || []).map(function (f) {
-            return f.type;
-          })
-        )
-      );
-      if (f1) {
-        T.eq('…the arm is named in meta, so no reader parses the note', f1.meta && f1.meta.basis, 'directional');
-        T.eq('…its r is absent', JSON.stringify(f1.meta && f1.meta.r), 'null');
-        T.eq('…and nothing measured a confidence for it, so conf is null', JSON.stringify(f1.conf), 'null');
-        T.ok('…the pre-fix 0.6 claimed the same trust as a real correlation', f1.conf !== 0.6);
-        T.ok('…while the directional estimate itself still reports', f1.meta && f1.meta.directional != null, JSON.stringify(f1.meta));
-      }
+      T.eq('🔴 one overlapping night publishes no finding', f1 === undefined, true);
+      T.eq('…and the join says why', one && one.autoGly && one.autoGly.reason, 'too-few-nights');
 
       /* THREE overlapping nights, each a separate pair: the Pearson arm answers, and it keeps the
          stated 0.6 it always carried. This is the control — the fix must not null a real r. */
@@ -237511,7 +237766,11 @@
             []
           );
           var iDsp = fs.readFileSync(require('path').resolve('integrator-dsp.js'), 'utf8');
-          T.eq('integrator N1 · the DSP publishes exactly the three posture sources the tag map holds', (iDsp.match(/src = '(?:chest|motion|limb)-acc'/g) || []).length, 3);
+          T.eq(
+            'integrator N1 · the DSP publishes exactly the three posture sources the tag map holds',
+            ((iDsp.match(/var src = has\(.*/) || [''])[0].match(/'[a-z]+-acc'/g) || []).join(),
+            "'chest-acc','motion-acc','limb-acc'"
+          );
         }
       }
     );

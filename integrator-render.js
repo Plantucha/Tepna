@@ -801,8 +801,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         )
       );
     }
-    if (fusion.autoGly && fusion.autoGly.glucoseAutonomicCorrelation != null) {
-      k.push(kpi('Autonomic⟷glycemic', fusion.autoGly.glucoseAutonomicCorrelation, fusion.autoGly.r != null ? 'r · ' + fusion.autoGly.n + ' nights' : 'directional', 'neutral', 'auto_glycemic'));
+    if (fusion.autoGly) {
+      var agK = fusion.autoGly;
+      k.push(kpi('Autonomic⟷glycemic', agK.r != null ? agK.r : '—', agK.r != null ? 'r · ' + agK.nNights + ' nights' : _agUnit(agK), 'neutral', 'auto_glycemic'));
     }
     if (fusion.periodicBreathing && fusion.periodicBreathing.blocks && fusion.periodicBreathing.blocks.length) {
       var pb0 = fusion.periodicBreathing.blocks[0];
@@ -1475,7 +1476,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         findingCard(
           'Autonomic ⟷ glycemic',
           '#FFB84D',
-          '<div class="fc-big">' + (ag.glucoseAutonomicCorrelation != null ? ag.glucoseAutonomicCorrelation : '—') + '<span class="fc-unit"> ' + esc(_agUnit(ag)) + '</span></div>',
+          '<div class="fc-big">' + (ag.r != null ? ag.r : '—') + '<span class="fc-unit"> ' + esc(_agUnit(ag)) + '</span></div>',
           ag.note + _agPopulation(ag) + wnote + ' Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).',
           ['ECGDex', 'GlucoDex'],
           'auto_glycemic'
@@ -1666,11 +1667,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   var IC_AG_REASON = {
     'no-glucose-cv': 'no glucose CV',
     'no-autonomic-slope': 'no autonomic slope',
-    'no-paired-slope-and-cv': 'no night carried both'
+    'no-paired-slope-and-cv': 'no night carried both',
+    'no-spread': 'one value is the same on each night'
   };
   function _agUnit(ag) {
     if (ag.r != null) return 'r';
-    if (ag.directional != null) return 'directional';
+    if (ag.reason === 'too-few-nights') return 'too few nights: ' + ag.nNights + ' of 3';
     return IC_AG_REASON[ag.reason] || ag.reason || 'reason not stated';
   }
   /* The populations the two arms ran over. A count with no population is the shape CLAUDE.md §∅
@@ -1680,13 +1682,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     return (
       ' Measured over ' +
       ag.nPairs +
-      (ag.nPairs === 1 ? ' overlapping night: ' : ' overlapping nights: ') +
+      (ag.nPairs === 1 ? ' overlapping pair of files: ' : ' overlapping pairs of files: ') +
       ag.nSlope +
       ' carried an autonomic slope, ' +
       ag.nGlucose +
-      ' a glucose CV, and ' +
-      ag.n +
-      ' both.'
+      ' a glucose CV. ' +
+      ag.nNights +
+      (ag.nNights === 1 ? ' night' : ' nights') +
+      ' had both.'
     );
   }
   /* IC-1b F2 (Tern batch 206, report 258) — A CARD OVER NO FINDING CANNOT CARRY A GRADE. The disc
