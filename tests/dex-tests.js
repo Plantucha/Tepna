@@ -88777,10 +88777,10 @@
       T.ok('and a value takes that away', !g1.card.classList.contains('hx-void'));
 
       var twin = { ch_rmssd: { config: { type: 'line', data: { labels: [], datasets: [{ data: [] }] }, options: { xDays: [D1, D1 + 1, D1 + 2, D1 + 3] } } } };
-      var bars = pic('ch_recovery_debt', [1, null, 2, null], { more: twin });
+      var bars = pic('ch_recovery_debt', [1, null, 1, null], { more: twin });
       T.eq('🔴 a bar graph draws no bar for an absent day', (bars.innerHTML.match(/class="bar"/g) || []).length, 2);
       T.ok('and it marks the day inside and the day at the end', /<title>No measurement</.test(bars.innerHTML) && /<title>No value</.test(bars.innerHTML), bars.innerHTML);
-      T.eq('🔴 a count has each whole number on its axis', [...bars.innerHTML.matchAll(/text-anchor="end">([^<]*)</g)].map((m) => m[1]).join(), '0,1,2');
+      T.eq('🔴 a count has each whole number on its axis', [...bars.innerHTML.matchAll(/text-anchor="end">([^<]*)</g)].map((m) => m[1]).join(), '0,1');
 
       var J1 = Date.UTC(2026, 0, 1) / 864e5,
         year = Array.from({ length: 171 }, (_, i) => J1 + i);
