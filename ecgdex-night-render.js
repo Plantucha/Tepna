@@ -469,4 +469,17 @@
     bindSecond: TL.bindSecond,
     LANES
   };
+
+  /* The numbers that the app writes into the side column. */
+  if (window.DexParts && window.DexParts.markSide) {
+    window.DexParts.markSide('sidebarDataInfo', '', [
+      ['[\\d.]+ bpm', 'Mean HR'],
+      ['[\\d.]+% analyzable', '% Analyzable']
+    ]);
+    window.DexParts.markSide('recSwitcher', '.ri-q', [['[\\d.]+%', '% Analyzable']]);
+    window.DexParts.markSide('recSwitcher', '.ri-sub', [
+      ['[\\d.]+ bpm', 'Mean HR'],
+      ['rMSSD [\\d.]+', 'rMSSD']
+    ]);
+  }
 })();

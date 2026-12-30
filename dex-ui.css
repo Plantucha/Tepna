@@ -753,6 +753,12 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 /* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
 body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
 body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
+/* A number of the side column stays on one line with its mark and its unit. */
+aside .side-val { display: inline-block; white-space: nowrap; }
+aside .side-val > .ev, #egSideInfo > .ev, #sidebarDataInfo > .ev { margin-right: 5px; vertical-align: -1px; font-family: Inter, system-ui, sans-serif; }
+/* In the list of recordings the date keeps its own line, and the usable share stands below it. */
+aside :is(.si-top, .ri-top, .ri-top-px) { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; }
+aside :is(.si-date, .ri-date, .ri-date-px) { white-space: nowrap; }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }

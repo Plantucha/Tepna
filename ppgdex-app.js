@@ -1921,6 +1921,10 @@ import { PPGUI } from './ppgdex-render.js';
     const id = DSP.deviceIdentity(s);
     return id.deviceKey === 'unknown' ? '' : ' · ' + id.deviceKey;
   }
+  /* A number of the session list with its evidence mark. An absent value has no mark. */
+  function sideVal(label, v, text) {
+    return `<span class="side-val">${Number.isFinite(v) ? evBadge(label) : ''}${text}</span>`;
+  }
   function renderSwitcher() {
     const list = sessionsSorted();
     const wrap = $('sessionSwitcher');
@@ -1937,8 +1941,8 @@ import { PPGUI } from './ppgdex-render.js';
           const active = key === activeKey;
           const q = pctCls(s.analyzablePct, 90, 75);
           return `<button class="sess-item ${active ? 'active' : ''}" data-key="${key}">
-      <div class="si-top"><span class="si-date">${DSP.fmtDateTime(s.t0Ms)}${sensorTag(s)}</span><span class="si-q ${q}">${pctTxt(s.analyzablePct)}</span></div>
-      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${numTxt(s.dispHr)} bpm · rMSSD ${numTxt(s.rmssd)}</div></button>`;
+      <div class="si-top"><span class="si-date">${DSP.fmtDateTime(s.t0Ms)}${sensorTag(s)}</span><span class="si-q ${q}">${sideVal('% Analyzable', s.analyzablePct, pctTxt(s.analyzablePct))}</span></div>
+      <div class="si-sub">${s.durMin == null ? numTxt(s.durMin) + ' min' : window.PPGProfile.durText(s)} · ${sideVal('Pulse HR', s.dispHr, numTxt(s.dispHr) + ' bpm')} · ${sideVal('rMSSD', s.rmssd, 'rMSSD ' + numTxt(s.rmssd))}</div></button>`;
         })
         .join('');
     wrap.querySelectorAll('.sess-item').forEach((btn) =>
