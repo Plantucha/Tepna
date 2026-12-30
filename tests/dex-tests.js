@@ -88795,6 +88795,7 @@
       draw({ nodes: [{ node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } }], window: { startMs: t0, endMs: t0 + 8 * H, intersectionMin: 480, nEventsInWindow: 65 } }, [
         rec('OxyDex', t0, t0 + 8 * H)
       ]);
+      T.ok('one file alone: the events are from this file', / 65 from this file$/.test(plain(one('time', 'Events, first start to last end'))), plain(one('time', 'Events, first start to last end')));
       [
         ['Pairs with shared time', 'one file has no pair'],
         ['Clocks moved', 'one file has no pair'],
@@ -88823,6 +88824,49 @@
       T.ok('🔴 no shared minute has no count of stretches', / 0 min$/.test(plain(one('time', 'Shared time, all sources together'))), plain(one('time', 'Shared time, all sources together')));
       draw({ pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: null }] });
       T.ok('CONTROL: a pair with no shared time does not count', / 0 of 1 pair$/.test(plain(one('time', 'Pairs with shared time'))), plain(one('time', 'Pairs with shared time')));
+      /* A file with no end: the fusion gives a total of 0 for a time that nobody knows. */
+      var openEnd = { a: 'OxyDex', b: 'MotionDex', overlap: null, aWin: { startMs: t0, endMs: t0 + 8 * H }, bWin: null },
+        noTime = (more) => ({ startMs: t0, endMs: t0 + 8 * H, overlapMin: 0, intersectionMin: null, nodesEndUnknown: more });
+      draw({ window: noTime([{ node: 'Motion<b>', reason: 'end-unknown' }]), pairs: [openEnd] });
+      [one('night', 'Shared time, two sources or more'), one('time', 'Pairs with shared time'), one('time', 'Shared time, all sources together')].forEach((h, k) =>
+        T.ok(
+          '🔴 a file with no end gives a dash and names the file, card ' + (k + 1),
+          h && / — Motion<b> does not say when it ends$/.test(plain(h).replace('&lt;b&gt;', '<b>')) && h.indexOf('<b>') < 0 && h.indexOf('data-g') < 0,
+          h
+        )
+      );
+      T.ok(
+        '🔴 the summary says that this time is not known',
+        /share is not known: Motion&lt;b&gt; does not say when it ends\. /.test(el('ixSum').innerHTML),
+        plain(el('ixSum').innerHTML).slice(0, 160)
+      );
+      draw({
+        window: noTime([{ node: 'MotionDex', reason: 'end-unknown' }]),
+        nodes: [
+          { node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } },
+          { node: 'MotionDex', window: null, windowReason: 'end-unknown' },
+          { node: 'GlucoDex', window: null, dateUnknown: true }
+        ]
+      });
+      T.ok(
+        '🔴 a file with no end has a start, and only a file with no date says so',
+        (el('win').innerHTML.match(/>has a start and no end</g) || []).length === 1 && (el('win').innerHTML.match(/>no date</g) || []).length === 1,
+        plain(el('win').innerHTML).slice(0, 200)
+      );
+      draw({ window: noTime([]), pairs: [{ ...openEnd, bWin: { startMs: t0 + 9 * H, endMs: t0 + 10 * H } }] });
+      T.ok(
+        '🔴 with each end known, a shared time of 0 stays 0',
+        / 0 min /.test(plain(one('night', 'Shared time, two sources or more'))) &&
+          / 0 of 1 pair$/.test(plain(one('time', 'Pairs with shared time'))) &&
+          /share 0 minutes/.test(plain(el('ixSum').innerHTML)),
+        plain(one('night', 'Shared time, two sources or more'))
+      );
+      draw({ window: { ...noTime([{ node: 'MotionDex', reason: 'end-unknown' }]), overlapMin: 60 }, pairs: [openEnd, { a: 'OxyDex', b: 'ECGDex', overlap: { overlapMin: 60 }, aWin: {}, bWin: {} }] });
+      T.ok(
+        '🔴 a known pair counts, and the pair with no end is named beside it',
+        / 1 of \d+ pairs?, 1 not known$/.test(plain(one('time', 'Pairs with shared time'))) && / 60 min /.test(plain(one('night', 'Shared time, two sources or more'))),
+        plain(one('time', 'Pairs with shared time'))
+      );
       draw({ positional: { available: false, note: 'positional analysis unavailable.' } });
       T.ok('🔴 a reason that ends with a full stop gets no second one', /analysis unavailable\.</.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML));
 

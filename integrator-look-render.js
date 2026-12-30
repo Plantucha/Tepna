@@ -222,6 +222,12 @@
     F = null,
     N = null; // the night: its axis, its events and its lanes
 
+  /* A file that does not say when it ends has no length to share. The fusion counts it as 0, so a total of 0
+     beside such a file is not known. With each end known, a 0 is a 0. */
+  const noEnd = () => ((F.window && F.window.nodesEndUnknown) || []).map((q) => q.node),
+    sharedMin = () => (F.window && !(F.window.overlapMin === 0 && noEnd().length) ? F.window.overlapMin : null),
+    noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end');
+
   const cellsOf = (list, key, a, b) =>
     (list || [])
       .filter((c) => fin(c.tMs) && c.tMs < b && c.tMs >= a - HOUR)
@@ -380,8 +386,7 @@
     );
   }
   function drawNight() {
-    const w = F.window,
-      h = F.heartRate,
+    const h = F.heartRate,
       s = F.respiration,
       g = posGroups(),
       pb = ((F.periodicBreathing && F.periodicBreathing.blocks) || [])[0],
@@ -396,9 +401,9 @@
           ? card('wave', 'Breathing rate', weakest((s.sources || []).map((q) => 'resp:' + q.node)) || 'emerging', nf(s.consensusBrpm), 'br/min', s.n > 1 ? `middle of ${s.n} sources` : 'one source')
           : card('wave', 'Breathing rate', '', '—', '', 'no source states a breathing rate'),
         hrvCard('rmssd', 'rMSSD'),
-        fin(w.overlapMin) && F.nodes.length > 1
-          ? card('clock', 'Shared time, two sources or more', 'measured', Math.round(w.overlapMin), 'min', 'the time that at least two files share')
-          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? 'not known' : 'one file cannot share time'),
+        fin(sharedMin()) && F.nodes.length > 1
+          ? card('clock', 'Shared time, two sources or more', 'measured', Math.round(sharedMin()), 'min', 'the time that at least two files share')
+          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not known') : 'one file cannot share time'),
         dipCard(),
         g && (g.supine || g.other) && (rate(g.supine) !== '—' || rate(g.other) !== '—')
           ? card(
@@ -708,9 +713,9 @@
       `${few(F.nodes.length, 'recording', 'recordings')}. ` +
         (F.nodes.length < 2
           ? 'The app needs two or more. '
-          : fin(w.overlapMin)
-            ? `Two or more of them share ${few(w.overlapMin, 'minute', 'minutes')} ${mark('measured')}. `
-            : 'The length of the time that they share is not known. ') +
+          : fin(sharedMin())
+            ? `Two or more of them share ${few(sharedMin(), 'minute', 'minutes')} ${mark('measured')}. `
+            : `The length of the time that they share is not known${noEnd().length ? ': ' + esc(noEndWhy()) : ''}. `) +
         (fin(w.intersectionMin) ? `All of them together share ${few(w.intersectionMin, 'minute', 'minutes')} ${mark('measured')}.` : ''),
       'Measured'
     ]);
@@ -1438,6 +1443,8 @@
       // A pair can share time of a length that nobody knows. It is a pair with shared time all the same.
       noLength = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin == null).length,
       shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length + noLength,
+      // A pair with a file that has no end was not measured. It has no window in the list of pairs.
+      noAnswer = (F.pairs || []).filter((p) => !p.overlap && (p.aWin === null || p.bWin === null)).length,
       // The second test shifts one heart rate against the other. A pair with a reason was not tested.
       byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
       wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length,
@@ -1457,14 +1464,21 @@
               'min',
               w.intersectionMin > 0 && fin(w.intersectionSegments) ? 'in ' + few(w.intersectionSegments, 'stretch', 'stretches') : ''
             )
-          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? 'not all recordings overlap' : 'one file cannot share time'),
+          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not all recordings overlap') : 'one file cannot share time'),
         card('list', 'Recordings', 'measured', n, null, (w.nodesEndUnknown || []).length ? few(w.nodesEndUnknown.length, 'does', 'do') + ' not say when it ends' : 'files that are open'),
-        n > 1
-          ? card('link', 'Pairs with shared time', 'measured', shared, null, 'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : ''))
-          : card('link', 'Pairs with shared time', '', '—', '', 'one file has no pair'),
+        n > 1 && (shared || !noAnswer)
+          ? card(
+              'link',
+              'Pairs with shared time',
+              'measured',
+              shared,
+              null,
+              'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : '') + (noAnswer ? `, ${noAnswer} not known` : '')
+            )
+          : card('link', 'Pairs with shared time', '', '—', '', n > 1 ? esc(noEndWhy()) : 'one file has no pair'),
         // The count runs over the whole span of the files. It is not the count inside the time that they share.
         fin(w.nEventsInWindow)
-          ? card('bell', 'Events, first start to last end', 'measured', w.nEventsInWindow, null, 'from all sources, also outside the shared time')
+          ? card('bell', 'Events, first start to last end', 'measured', w.nEventsInWindow, null, n > 1 ? 'from all sources, also outside the shared time' : 'from this file')
           : card('bell', 'Events, first start to last end', '', '—', '', 'the start or the end is not known'),
         n > 1 ? card('clock', 'Clocks moved', 'measured', moved, null, (moved ? 'see the notes on Files<br>' : '') + tests) : card('clock', 'Clocks moved', '', '—', '', 'one file has no pair'),
         n > 1
@@ -1517,7 +1531,7 @@
     const names = nodeNames(),
       rows = F.nodes.map((q, i) => ({ q, name: names[i] })),
       known = rows.filter((r) => r.q.window && fin(r.q.window.startMs));
-    if (!known.length) return html('win', none('no file has a date'));
+    if (!known.length) return html('win', none(F.nodes.some((q) => q.windowReason === 'end-unknown') ? 'no file has a start and an end' : 'no file has a date'));
     const a = lowOf(known.map((r) => r.q.window.startMs)),
       b = Math.max(a + HOUR, highOf(known.map((r) => (fin(r.q.window.endMs) ? r.q.window.endMs : r.q.window.startMs)))),
       w = width(1),
@@ -1531,7 +1545,7 @@
           win = q.window || {},
           rec = RECS.find((r) => r.node === q.node && !used.has(r) && (r.label === q.label || RECS.length === F.nodes.length)) || null;
         if (rec) used.add(rec);
-        if (!fin(win.startMs)) return tx(L - 8, y + 12, esc(name), 'end') + tx(L, y + 12, 'no date', 'start');
+        if (!fin(win.startMs)) return tx(L - 8, y + 12, esc(name), 'end') + tx(L, y + 12, q.windowReason === 'end-unknown' ? 'has a start and no end' : 'no date', 'start');
         if (!fin(win.endMs))
           return (
             tx(L - 8, y + 12, esc(name), 'end') +
