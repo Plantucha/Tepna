@@ -87724,6 +87724,9 @@
           select: function (k) {
             out.select(k);
           },
+          stub: function (name, f) {
+            store[name] = f;
+          },
           errs: errs
         };
       };
@@ -87757,9 +87760,13 @@
       T.eq('#31431 · …which is the longer one', two.r().fname, LONG);
       two.select(keyOf(NAME));
       T.eq('#31431 · a click on the other record writes its line', two.ok(), 'line of ' + NAME);
+      T.eq('#31431 · a short record ran no window calculation, so its count is absent', two.r().nWindows, null);
+      T.ok('#31431 CONTROL · a long record keeps its count', two.all()[keyOf(LONG)].nWindows > 30, String(two.all()[keyOf(LONG)].nWindows));
       var bare = page();
+      bare.stub('windowAnalysis', () => ({ wins: [], segs: [] }));
       bare.drop([[LONG, rec(12000, 1, 960)]]);
       T.eq('#31431 · one file writes its own line', bare.ok(), 'line of ' + LONG);
+      T.eq('#31431 · a calculation that finds no window gives 0', (bare.r() || {}).nWindows, 0);
 
       var P = page();
       P.drop([

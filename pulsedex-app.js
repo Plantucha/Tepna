@@ -1207,7 +1207,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
     ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
     health,
-    nWindows: win ? win.wins.length : 0,
+    nWindows: win ? win.wins.length : null, // ∅ — null: no window calculation ran. 0: it ran and found no window.
     windows: win ? win.wins : null,
     windowSpectra: winSpectra.length && !_specRefuses ? winSpectra : null,
     sdann,
