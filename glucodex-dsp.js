@@ -3445,6 +3445,7 @@
     const lost = [];
     if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
     if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
+    if (nut.servingsNoTime) lost.push(nut.servingsNoTime + (nut.servingsNoTime === 1 ? ' serving with no time is no meal marker' : ' servings with no time are no meal markers'));
     if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
     // rows with a date and nothing to use: no day for the correlation and no meal for the markers
     if (!nut.nDays && !(nut.mealMarkers && nut.mealMarkers.length)) {
@@ -3455,7 +3456,9 @@
     }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
     const assumed = nut.dayOrderAssumed ? ['dates assumed ' + nut.dayOrderAssumed.order + ': the file does not prove the order'] : [];
-    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost, assumed).join(' · ') };
+    // servings give meal markers with no "Total" row; then there is no day to count, and a 0 would read as an empty log
+    const head = nut.nDays ? nut.nDays + '-day ' + what : 'no daily total · ' + what;
+    return { ok: true, text: ['✅ ' + head].concat(lost, assumed).join(' · ') };
   }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
@@ -3530,6 +3533,7 @@
     const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
     let nutDayOrderDropped = 0,
       nutStampDropped = 0,
+      nNoTime = 0,
       nutRowsRead = 0;
 
     const days = new Map();
@@ -3565,11 +3569,15 @@
         fat: num(cells, ci.fat)
       };
       const key = dayKeyStr(ms);
-      if (hasTime && carbVal != null && carbVal > 0) {
+      const isTotal = grp.includes('total'); // the sum of the day: it feeds the daily totals and is no meal
+      // `hasTime` is a fact of the file and `_hasT` of the row: a serving with no time is counted, and never placed at 00:00
+      const isServing = hasTime && !isTotal && carbVal != null && carbVal > 0;
+      if (isServing && !_hasT) nNoTime++;
+      if (isServing && _hasT) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
-      if (!hasTime || grp.includes('total') || ci.group < 0) {
+      if (!hasTime || isTotal || ci.group < 0) {
         // aggregate to the day (sum nutrients)
         /* ABSENCE F2 — the accumulator starts NULL, not 0, so a MEASURED 0 g total stays distinguishable
            from a day with no cell for that column. Starting at 0 made the two one state, and the map
@@ -3686,6 +3694,7 @@
       mealMarkers,
       nDays: daily.length,
       nServings,
+      servingsNoTime: nNoTime,
       rowsRead: nutRowsRead,
       // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
       // not); `stamp` = refused because the date or the time could not be read.
@@ -4126,7 +4135,9 @@
               sigma_lnRMSSD_slope: f.slope,
               surgeEscalationPct: f.surgeEsc,
               cvhrIndex: f.cvhrIdx,
-              nEpochsRegressed: f.inputs.nEpochs
+              nEpochsRegressed: f.inputs.nEpochs,
+              // the points of the fit are windows of epochs; null when the slope came from the file or there is none
+              nWindowsRegressed: f.slopeRecomputed ? f.slopeWindows : null
             },
             autonomicRiskVector: {
               score: f.autoRisk,
@@ -4865,6 +4876,7 @@
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
     sortEventsByClock: _gluSortEvents,
+    eventClockMs: _gluEvSortKey,
     _evSortKeyMs: _gluEvSortKey,
     signalQuality: glucoSignalQuality,
     sqCensus: gdSqCensus,
