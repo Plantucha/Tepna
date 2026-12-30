@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "14cfe2fde372",
       "clock-seam.js": "5ae2a61834be",
-      "pulsedex-dsp.js": "1db96f89a680"
+      "pulsedex-dsp.js": "9c1dea1403e8"
     }
   },
   "yield": {
@@ -1277,11 +1277,18 @@
       "old": "56720c52f62f",
       "new": "45c1a307f386",
       "reason": "A saved review keeps every field of the night, the default age is 42, and a data gap is counted from one reading to the next reading. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-30",
+      "file": "pulsedex-dsp.js",
+      "old": "1db96f89a680",
+      "new": "9c1dea1403e8",
+      "reason": "The text about the recording gives the minute of its first beat. No calculation changed. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-30T00:37:46.229Z",
+  "measuredAt": "2026-12-30T03:20:14.019Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "e9a97b7170"
+    "commit": "b0d2341c61"
   }
 }

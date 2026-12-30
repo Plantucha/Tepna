@@ -87632,6 +87632,12 @@
         store.showPartGap = function (m) {
           store.gapLine = m;
         };
+        store.pdOkLine = function (r) {
+          return 'line of ' + r.fname;
+        };
+        store.showOK = function (m) {
+          store.okLine = m;
+        };
         store.console = { warn: quiet, log: quiet, info: quiet };
         store.welltoryData = null;
         store.cmpData = null;
@@ -87703,11 +87709,23 @@
           keys: function () {
             return Object.keys(out.all());
           },
+          all: function () {
+            return out.all();
+          },
           r: function () {
             return store.lastResult;
           },
           gap: function () {
             return store.gapLine;
+          },
+          ok: function () {
+            return store.okLine;
+          },
+          select: function (k) {
+            out.select(k);
+          },
+          stub: function (name, f) {
+            store[name] = f;
           },
           errs: errs
         };
@@ -87729,6 +87747,27 @@
       var NAME = 'Polar_H10_AAAA_20260601_070000_RR.txt',
         SIDE = 'Polar_H10_AAAA_20260601_070000_HRSEAMS.txt',
         shortRec = rec(1200, 7, 950);
+      // ── #31431 · the green line, and the count of the windows ──
+      var two = page(),
+        LONG = 'Polar_H10_BBBB_20260602_010000_RR.txt';
+      two.drop([
+        [LONG, rec(12000, 1, 960)],
+        [NAME, shortRec]
+      ]);
+      var keyOf = (n) => two.keys().filter((k) => two.r().constructor && two.all()[k].fname === n)[0];
+      T.eq('#31431 · two files give two records (ANTI-VACUITY)', two.keys().length, 2);
+      T.eq('#31431 · the green line after a drop names the file in view, not the last file', two.ok(), 'line of ' + two.r().fname);
+      T.eq('#31431 · …which is the longer one', two.r().fname, LONG);
+      two.select(keyOf(NAME));
+      T.eq('#31431 · a click on the other record writes its line', two.ok(), 'line of ' + NAME);
+      T.eq('#31431 · a short record ran no window calculation, so its count is absent', two.r().nWindows, null);
+      T.ok('#31431 CONTROL · a long record keeps its count', two.all()[keyOf(LONG)].nWindows > 30, String(two.all()[keyOf(LONG)].nWindows));
+      var bare = page();
+      bare.stub('windowAnalysis', () => ({ wins: [], segs: [] }));
+      bare.drop([[LONG, rec(12000, 1, 960)]]);
+      T.eq('#31431 · one file writes its own line', bare.ok(), 'line of ' + LONG);
+      T.eq('#31431 · a calculation that finds no window gives 0', (bare.r() || {}).nWindows, 0);
+
       var P = page();
       P.drop([
         [NAME, shortRec],
@@ -142207,6 +142246,11 @@
         T.eq('…with a null hour', noClock.hour, null);
         T.eq('…and a reason with no hour', noClock.why, '5.0 min reading');
         T.eq('an undefined start time is a spot too', C(rr, undefined, 300).mode, 'spot');
+        var from = (h, m, sec) => C(rr, Date.UTC(2026, 5, 1, h, m, 40), sec);
+        T.eq('#31431 · a long record names the hour and the minute of its first beat', from(2, 25, 3 * 3600).why, '3.0 h from 02:25');
+        T.eq('#31431 · …and a morning spot does too', from(7, 5, 300).why, '5.0 min at 07:05 spot');
+        T.eq('#31431 CONTROL · a full hour reads as before', from(22, 0, 7 * 3600).why, '7.0 h from 22:00');
+        T.eq('#31431 CONTROL · the minute does not move the limit at 11:00', from(10, 59, 300).mode + ' ' + from(11, 0, 300).mode, 'morning spot');
         T.eq('a NaN start time is a spot too', C(rr, NaN, 300).mode, 'spot');
         var fr = CR(freeP);
         T.ok('ANTI-VACUITY · compute over the free-form file gives a mode', !!fr && typeof fr.mode === 'string', fr ? String(fr.mode) : 'no result');
@@ -232975,13 +233019,12 @@
               'whole recording, whole recording, middle value of the windows, none'
             );
             T.ok('CONTROL · a short recording has one value for a name, and no basis', !/whole recording|middle value/.test(page({ longRec: false }).cells('SDNN')[0]));
-            var from = page({ modeWhy: '7.2 h from 22:00', t0Ms: Date.UTC(2026, 0, 1, 22, 30) });
+            var from = page({ modeWhy: '7.2 h from 22:30' });
             T.ok(
-              'the row Recording starts at the first beat, and the CSV row keeps its text',
-              /^7\.2 h from 22:30/.test(from.cells('Recording')[2]) && /^7\.2 h from 22:00/.test(from.row('Recording')[5]),
+              '#31431 · the row Recording and the CSV row give one start time',
+              /^7\.2 h from 22:30/.test(from.cells('Recording')[2]) && /^7\.2 h from 22:30/.test(from.row('Recording')[5]),
               from.cells('Recording')[2]
             );
-            T.ok('…and with no clock time the text stands as it is', /^7\.2 h from 22:00/.test(page({ modeWhy: '7.2 h from 22:00', t0Ms: null }).cells('Recording')[2]));
             Q.sb.__r = absent(Object.assign({}, GOOD, { hrvReason: 'clock-seam', dispRm: null }));
             var said = Q.run('seamContextNote(__r)');
             T.ok(
@@ -233197,13 +233240,103 @@
             T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).card('rMSSD')) && !BAND.test(page({ artifactPct: 20.01 }).card('rMSSD')));
             T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).card('rMSSD')) && !BAND.test(page({ coverage: 59.9 }).card('rMSSD')));
 
+            // ── #31431 · the green line, the basis of the daily line, and the notes of the result CSV ──
+            var said1 = (o) => {
+              Q.sb.__r = absent(Object.assign({}, GOOD, { modeLabel: 'Overnight' }, o));
+              return Q.run('pdOkLine(__r)');
+            };
+            T.eq('#31431 · the green line names its file', said1({ fname: 'made-up_RR.txt' }), 'Analyzed made-up_RR.txt · 1800 beats · Overnight · clean signal');
+            T.eq('#31431 · …and pasted beats have no file to name', said1({ fname: undefined }), 'Analyzed 1800 beats · Overnight · clean signal');
+            var LINE = {
+              longRec: true,
+              nWindows: 36,
+              datetime: '2026-06-10 22:30',
+              dispRm: 41,
+              dispSd: 52,
+              dispHr: 57.5,
+              dispPn: 12.1,
+              dispMeanRR: 1043.5,
+              rmssd: 88,
+              sdnn: 99,
+              expMo: 1040,
+              expMx: 310
+            };
+            var daily = (o) => {
+              Q.sb.__r = absent(Object.assign({}, GOOD, LINE, o));
+              return Q.run('wtRowObj(__r)');
+            };
+            var WINS = '5-min windows; whole record for Tri Index, TINN, Decel Cap, Accel Cap, PIP %';
+            T.eq(
+              '#31431 · the daily line names what its HRV figures read',
+              [{}, { nWindows: 3 }, { nWindows: 2 }, { longRec: false, nWindows: null }].map((o) => daily(o)['HRV basis']).join(' | '),
+              [WINS, WINS, 'whole record', 'whole record'].join(' | ')
+            );
+            T.eq(
+              '#31431 · …and a refused whole record adds its reason',
+              [{ hrvReason: 'ectopic-run' }, { longRec: false, nWindows: null, hrvReason: 'clock-seam' }].map((o) => daily(o)['HRV basis']).join(' | '),
+              '5-min windows; whole record refused: ectopic-run | whole record; whole record refused: clock-seam'
+            );
+            T.eq('#31431 · the new column stands last, after the PulseDex columns', Q.run('EXTRA_COLS.slice(-2).join()'), 'VO2 adj,HRV basis');
+            var appTxt = (env.sources || {})['pulsedex-app.js'] || '';
+            var fnOf = (n) => (new RegExp('\\nfunction ' + n + '\\([\\s\\S]*?\\n\\}\\n').exec(appTxt) || [''])[0];
+            var dailyCsv = (extra) => {
+              var got = '';
+              new Function('lastResult', 'welltoryData', 'wtRowObj', 'WT_COLS', 'EXTRA_COLS', 'dl', 'showOK', fnOf('csvCell') + fnOf('exportCSV') + 'exportCSV();')(
+                { datetime: LINE.datetime },
+                null,
+                () => daily({}),
+                Q.run('WT_COLS.slice()'),
+                extra,
+                (t) => (got = t),
+                () => {}
+              );
+              return got;
+            };
+            var cols = Q.run('EXTRA_COLS.slice()'),
+              newLine = dailyCsv(cols),
+              oldLine = dailyCsv(cols.filter((c) => c !== 'HRV basis'));
+            T.ok('#31431 · the file holds the column (ANTI-VACUITY)', /VO2 adj,HRV basis\r\n/.test(newLine) && newLine.includes(',"' + WINS + '"\r\n') && !/HRV basis/.test(oldLine), newLine);
+            if (env.HRVDex && typeof env.HRVDex.parseRows === 'function') {
+              var readBy = (csv) => {
+                var o = env.HRVDex.parseRows(csv);
+                return Array.isArray(o) ? o : o.rows;
+              };
+              var hNew = readBy(newLine);
+              T.eq('#31431 · HRVDex reads the values of the 5-min windows from the new line', hNew.map((r) => [r._rmssd, r._sdnn, r._hr, r._meanRR].join()).join(), '41,52,57.5,1043.5');
+              // HRVDex keeps each cell of the file under its header, so the new text is the one thing that differs.
+              var rest = hNew.map((r) => {
+                var o = Object.assign({}, r);
+                delete o['HRV basis'];
+                return o;
+              });
+              T.eq('#31431 · …and keeps the text of the new cell whole', hNew.map((r) => r['HRV basis']).join(), WINS);
+              T.eq('#31431 · …and finds the same row as without the column', JSON.stringify(rest), JSON.stringify(readBy(oldLine)));
+            } else T.skip('#31431 · HRVDex reads the new line', 'HRVDex not co-loaded in this runner');
+            var notes = (o) => {
+              var p = page(o),
+                csv = new Function('window', 'lastResult', 'pdCsvNote', 'csvDoc', fnOf('_summaryCSV') + 'return _summaryCSV();')(
+                  { __summaryRows: Q.sb.__summaryRows },
+                  Q.sb.__r,
+                  Q.run('pdCsvNote'),
+                  (rows) => rows
+                );
+              T.ok('#31431 · the result CSV holds its rows (ANTI-VACUITY)', csv.length > 30 && !!p.row('SDNN'), String(csv.length));
+              return csv.filter((x) => / · whole record$/.test(x[6])).map((x) => x[0]);
+            };
+            T.eq(
+              '#31431 · for a long record the notes of eleven names say whole record',
+              notes({ longRec: true }).sort().join(', '),
+              ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'].sort().join(', ')
+            );
+            T.eq('#31431 CONTROL · …and for a short record no note does', notes({ longRec: false }).join(), '');
+
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
             T.ok('#25122 · the table has no row named Health', !full.row('Health'));
             // #25157 · the CSV row is built by the shipped function: the Health cell is absent, and a measured cell stands.
             var rowSrc = /\nfunction wtRowObj\(r\) \{[\s\S]*?\n\}\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
             var tpSrc = /\nconst _tpTxt = [^\n]*\n/.exec((env.sources || {})['pulsedex-render.js'] || '');
-            var csvRow = rowSrc && tpSrc ? new Function(tpSrc[0] + rowSrc[0] + 'return wtRowObj;')()({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
+            var csvRow = rowSrc && tpSrc ? new Function('pdHrvBasis', tpSrc[0] + rowSrc[0] + 'return wtRowObj;')(() => 'whole record')({ health: 97, rmssd: 41, datetime: '2026-06-10 07:00' }) : {};
             T.eq('#25157 · the Welltory CSV row has no Health value, and keeps the rMSSD', ['Health' in csvRow, csvRow.rMSSD].join(' '), 'false 41');
             T.eq('PULSE-4 control · …and Clean signal is ok', full.row('Clean signal')[4], 'ok');
             var cut = page({ N: 4200, nRemoved: 1800, coverage: 70 });
