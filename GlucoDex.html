@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="eeee0ed1618b" data-compute-hash="708ba20724a0">
+<html lang="en" data-manifest-hash="d999bf76793a" data-compute-hash="af73700a414f">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EZfBlIr0+RQnw61+P048cU+Z0mbPg08Sje++D7C69zM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-IzGvDXro72J7jx6bEVGjEv3jMaHF7AjQ1H2jn5auIm8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QudR4D1l7gVjwjhE9P79esaamPtonK8pTHi4zgF9sLQ=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-op8BX8zkZ3uLmiy55wk6MZF+rOSzr+GBkbSHF+r6/r0=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4=' 'sha256-x2BHPpVxG6J4FyQtYgom4ZnU6XMvquRgXjLl+qUkFVE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-IzGvDXro72J7jx6bEVGjEv3jMaHF7AjQ1H2jn5auIm8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QudR4D1l7gVjwjhE9P79esaamPtonK8pTHi4zgF9sLQ=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fFwcXlv3VB0S/qomB5ssDxNGRktgXK37I93fNLzYKk4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v5.1.0</title>
@@ -3721,6 +3721,12 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 /* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
 body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
 body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
+/* A number of the side column stays on one line with its mark and its unit. */
+aside .side-val { display: inline-block; white-space: nowrap; }
+aside .side-val > .ev, #egSideInfo > .ev, #sidebarDataInfo > .ev { margin-right: 5px; vertical-align: -1px; font-family: Inter, system-ui, sans-serif; }
+/* In the list of recordings the date keeps its own line, and the usable share stands below it. */
+aside :is(.si-top, .ri-top, .ri-top-px) { flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; }
+aside :is(.si-date, .ri-date, .ri-date-px) { white-space: nowrap; }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }
@@ -11698,7 +11704,10 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
      C1 · the count is a count of DAY ROWS, and its name now says so. `perDay` writes the wear of the
      record on each of its day rows, so one record of 6 days counted 6 under the name of records.
      C2 · a row with no wear length is not a row of 14 days or more. Its count stands beside the short
-     count, so a 0 there reads as a 0 over the rows that state their wear. The label does not change. */
+     count, so a 0 there reads as a 0 over the rows that state their wear. The label does not change.
+     G1 (Tern #26018) · the two counts read only the rows with a GMI value. A day with no GMI is not in
+     the trend, so its wear named a short record that the trend did not hold. `gmiDays` keeps its
+     order and its length, because C4 ties it to the series. */
   function _gmiSeriesOrder(list) {
     const key = (r) => (r && typeof r.startMs === 'number' && isFinite(r.startMs) ? r.startMs : null);
     return (list || [])
@@ -11708,11 +11717,13 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
   }
   function _withGmiDays(block, list) {
     if (!block || !block.metrics || !block.metrics.gmi) return block;
-    const days = _gmiSeriesOrder(list).map((r) => _v(r && r.gmiDays));
-    const short = days.filter((d) => d != null && d < GMI_FULL_DAYS).length;
+    const rows = _gmiSeriesOrder(list);
+    const days = rows.map((r) => _v(r && r.gmiDays));
+    const valued = days.filter((_, i) => _v(rows[i] && rows[i].gmi) != null);
+    const short = valued.filter((d) => d != null && d < GMI_FULL_DAYS).length;
     block.metrics.gmi.gmiDays = days;
     block.metrics.gmi.gmiShortDays = short;
-    block.metrics.gmi.gmiUnknownDays = days.filter((d) => d == null).length;
+    block.metrics.gmi.gmiUnknownDays = valued.filter((d) => d == null).length;
     block.metrics.gmi.gmiLabel = short > 0 ? 'GMI (under 14 d)' : 'GMI';
     return block;
   }
@@ -13175,7 +13186,53 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
   const tile = (iconName, name, label, v, unit, sub, extra) =>
     `<div class="ov-tile"><div class="ov-ti">${icon(iconName)}</div><div class="ov-tb"><div class="ov-tl">${name}${badge(label)}</div><div class="ov-tv">${v}${v === '—' || unit == null ? '' : `<small>${unit}</small>`}</div><div class="ov-ts">${sub ?? ''}</div></div>${extra ?? ''}</div>`;
 
-  global.DexParts = { COLORS, chartW, breakAtGaps, outlierTop, leftOut, hatchDef, hatchRect, hatchNote, extent, axisStops, lineChart, sparkline, num, icon, badge, tile, arrMinL, arrMaxL };
+  /* The numbers of the side column get their evidence mark here, after the app has written them. `rules` pairs the
+     text of a number with its label: [['[\\d.]+ bpm', 'Mean HR']]. A dash matches no rule, so it has no mark. Only text
+     is read, never a tag, and one pass covers all rules, so no rule reads the mark of another one. */
+  const sideMarks = (html, rules) => {
+    const any = new RegExp(rules.map((r) => '(' + r[0] + ')').join('|'), 'g');
+    return html
+      .split(/(<[^>]*>)/)
+      .map((s) => (s[0] === '<' ? s : s.replace(any, (t, ...hit) => `<span class="side-val">${badge(rules[hit.slice(0, rules.length).findIndex((h) => h != null)][1])}${t}</span>`)))
+      .join('');
+  };
+  /* `parts` names the text boxes inside the host. The buttons around them stay, and so do their click handlers. */
+  function markSide(id, parts, rules) {
+    const host = document.getElementById(id);
+    if (!host) return;
+    const run = () => {
+      for (const el of parts ? host.querySelectorAll(parts) : [host]) {
+        const now = el.innerHTML,
+          marked = el.querySelector('.side-val') ? now : sideMarks(now, rules);
+        if (marked !== now) el.innerHTML = marked; // no write without a change: a write wakes this observer again
+      }
+    };
+    run();
+    new MutationObserver(run).observe(host, { childList: true });
+  }
+
+  global.DexParts = {
+    sideMarks,
+    markSide,
+    COLORS,
+    chartW,
+    breakAtGaps,
+    outlierTop,
+    leftOut,
+    hatchDef,
+    hatchRect,
+    hatchNote,
+    extent,
+    axisStops,
+    lineChart,
+    sparkline,
+    num,
+    icon,
+    badge,
+    tile,
+    arrMinL,
+    arrMaxL
+  };
 })(window);
 </script>
 <script data-inline-src="dex-timeline-render.js">/*
@@ -19208,6 +19265,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     const lost = [];
     if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
     if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
+    if (nut.servingsNoTime) lost.push(nut.servingsNoTime + (nut.servingsNoTime === 1 ? ' serving with no time is no meal marker' : ' servings with no time are no meal markers'));
     if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
     // rows with a date and nothing to use: no day for the correlation and no meal for the markers
     if (!nut.nDays && !(nut.mealMarkers && nut.mealMarkers.length)) {
@@ -19218,7 +19276,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     }
     const what = nut.shape === 'servings' ? 'servings → ' + nut.mealMarkers.length + ' meal markers' : 'daily summary';
     const assumed = nut.dayOrderAssumed ? ['dates assumed ' + nut.dayOrderAssumed.order + ': the file does not prove the order'] : [];
-    return { ok: true, text: ['✅ ' + nut.nDays + '-day ' + what].concat(lost, assumed).join(' · ') };
+    // servings give meal markers with no "Total" row; then there is no day to count, and a 0 would read as an empty log
+    const head = nut.nDays ? nut.nDays + '-day ' + what : 'no daily total · ' + what;
+    return { ok: true, text: ['✅ ' + head].concat(lost, assumed).join(' · ') };
   }
   function parseNutrition(text) {
     const lines = text.split(/\r?\n/).filter((l) => l.trim().length);
@@ -19293,6 +19353,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
     let nutDayOrderDropped = 0,
       nutStampDropped = 0,
+      nNoTime = 0,
       nutRowsRead = 0;
 
     const days = new Map();
@@ -19328,11 +19389,15 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
         fat: num(cells, ci.fat)
       };
       const key = dayKeyStr(ms);
-      if (hasTime && carbVal != null && carbVal > 0) {
+      const isTotal = grp.includes('total'); // the sum of the day: it feeds the daily totals and is no meal
+      // `hasTime` is a fact of the file and `_hasT` of the row: a serving with no time is counted, and never placed at 00:00
+      const isServing = hasTime && !isTotal && carbVal != null && carbVal > 0;
+      if (isServing && !_hasT) nNoTime++;
+      if (isServing && _hasT) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
-      if (!hasTime || grp.includes('total') || ci.group < 0) {
+      if (!hasTime || isTotal || ci.group < 0) {
         // aggregate to the day (sum nutrients)
         /* ABSENCE F2 — the accumulator starts NULL, not 0, so a MEASURED 0 g total stays distinguishable
            from a day with no cell for that column. Starting at 0 made the two one state, and the map
@@ -19449,6 +19514,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
       mealMarkers,
       nDays: daily.length,
       nServings,
+      servingsNoTime: nNoTime,
       rowsRead: nutRowsRead,
       // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
       // not); `stamp` = refused because the date or the time could not be read.
@@ -19889,7 +19955,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
               sigma_lnRMSSD_slope: f.slope,
               surgeEscalationPct: f.surgeEsc,
               cvhrIndex: f.cvhrIdx,
-              nEpochsRegressed: f.inputs.nEpochs
+              nEpochsRegressed: f.inputs.nEpochs,
+              // the points of the fit are windows of epochs; null when the slope came from the file or there is none
+              nWindowsRegressed: f.slopeRecomputed ? f.slopeWindows : null
             },
             autonomicRiskVector: {
               score: f.autoRisk,
@@ -20628,6 +20696,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     // Clock Contract §6 — the SELF-INGEST event order, read by the review view in glucodex-app.js so
     // the two surfaces cannot drift. `_evSortKeyMs` is the key the §∅ regression group drives directly.
     sortEventsByClock: _gluSortEvents,
+    eventClockMs: _gluEvSortKey,
     _evSortKeyMs: _gluEvSortKey,
     signalQuality: glucoSignalQuality,
     sqCensus: gdSqCensus,
@@ -24302,6 +24371,7 @@ __require('glucodex-profile.js');
   // the offset that aligns sensor mean to the lab-A1c-implied average glucose.
   function analyzeWithProfile(parsed, prog) {
     const baseOpts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
+    const switches = { levelSessions: !!CORR.levelSessions, deDrift: !!CORR.deDrift };
     let r = DSP.analyze(parsed, prog, baseOpts);
     const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
     if (p && p.calib && p.a1c > 0) {
@@ -24311,6 +24381,7 @@ __require('glucodex-profile.js');
         r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
       }
     }
+    r.switches = switches; // the CSV files name each one that is on
     return r;
   }
 
@@ -24532,7 +24603,7 @@ __require('glucodex-profile.js');
       '.grv-kpi .k-val{font-size:21px;font-weight:800;color:var(--text,#E6EDF5)}' +
       '.grv-kpi .k-sub{font-size:10.5px;color:var(--text3,#5E7187);margin-top:3px}' +
       '.grv-tl{display:flex;flex-direction:column;border:1px solid var(--border,#1f2e45);border-radius:10px;overflow:hidden}' +
-      '.grv-tlrow{display:grid;grid-template-columns:84px 1fr auto;align-items:center;gap:10px;padding:8px 13px;font-size:12.5px;border-top:1px solid var(--border,#1f2e45)}' +
+      '.grv-tlrow{display:grid;grid-template-columns:142px 1fr auto;align-items:center;gap:10px;padding:8px 13px;font-size:12.5px;border-top:1px solid var(--border,#1f2e45)}' +
       '.grv-tlrow:first-child{border-top:none}' +
       '.grv-tlrow .tl-t{font-family:ui-monospace,monospace;color:var(--text3,#5E7187);font-size:12px}' +
       '.grv-tlrow .tl-conf{color:var(--text3,#5E7187);font-family:ui-monospace,monospace;font-size:11.5px;text-align:right}' +
@@ -24555,13 +24626,14 @@ __require('glucodex-profile.js');
     st.textContent = css;
     (document.head || document.documentElement).appendChild(st);
   }
-  function glucoReviewTimeline(events, t0Ms) {
+  function glucoReviewTimeline(events, t0Ms, spanMin) {
     var evs = Array.isArray(events) ? events.slice() : [];
     if (!evs.length) return '<div class="grv-none">No scored events in this export.</div>';
     // Clock Contract §6 + §∅ — the producer ordered these on the rebuilt key already. The former
     // `(a.tMs || 0)` key here sorted a `t`-only event as 1970-01-01 and undid that order, so this view
     // reads the DSP's own function. With no key function reachable the producer's order stands.
     if (DSP && typeof DSP.sortEventsByClock === 'function') evs = DSP.sortEventsByClock(evs, typeof t0Ms === 'number' && isFinite(t0Ms) ? t0Ms : null);
+    var oneDay = typeof t0Ms === 'number' && isFinite(t0Ms) && typeof spanMin === 'number' && spanMin >= 0 && spanMin <= 1440;
     var CAP = 40,
       shown = evs.slice(0, CAP);
     var nm = function (e) {
@@ -24571,7 +24643,9 @@ __require('glucodex-profile.js');
       '<div class="grv-tl">' +
       shown
         .map(function (e) {
-          var when = e.t || '\u2014';
+          // the day comes from `tMs`. A time alone names a day only in a record of 24 hours or less; past that, it stands alone
+          var k = DSP && typeof DSP.eventClockMs === 'function' ? DSP.eventClockMs(e, oneDay ? t0Ms : null) : null;
+          var when = (k == null ? '' : new Date(k).toISOString().slice(0, 10) + ' ') + (e.t || '\u2014');
           return (
             '<div class="grv-tlrow"><span class="tl-t">' +
             _gesc(when) +
@@ -24696,7 +24770,7 @@ __require('glucodex-profile.js');
         .join('') +
       '</div>';
     var _rvT0 = review.recording && typeof review.recording.startEpochMs === 'number' ? review.recording.startEpochMs : null;
-    h += '<div class="grv-sec">Event timeline</div>' + glucoReviewTimeline(review.events, _rvT0);
+    h += '<div class="grv-sec">Event timeline</div>' + glucoReviewTimeline(review.events, _rvT0, review.recording ? review.recording.spanMin : null);
     h +=
       '<div class="grv-sec">Raw signal</div>' +
       '<div class="grv-greyed"><strong>Full-resolution CGM trace not included</strong>Per-reading glucose samples are not carried in the export \u2014 review mode shows the derived glycemic summary only. Re-run the original CGM file for the full AGP + daily-overlay charts.</div>';
@@ -24816,6 +24890,7 @@ __require('glucodex-profile.js');
       ' ' +
       UI.pctText(r.gmi) +
       '<br>' +
+      (Number.isFinite(r.pctActive) ? evBadge('% Sensor active') : '') +
       r.pctActive +
       '% sensor active';
     drawPages();
@@ -25201,6 +25276,8 @@ __require('glucodex-profile.js');
     <div class="q-grid" style="margin-bottom:10px"><div class="q-stat" style="border-color:rgba(61,224,208,.25)"><div class="q-val neutral">${evBadge('Total CV')}${d.total}<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span></div><div class="q-lbl">Total CV</div><div class="q-sub">whole recording</div></div>${cells}</div>`;
   }
 
+  // the coefficients of GMI, eA1c and the J-index are for mg/dL in each display
+  const mgNote = () => (window.GluDisp.unit === 'mmol' ? ' · the formula reads mg/dL' : '');
   function renderVariability(r) {
     const eb = (label, val, unit, sub, sev, note) =>
       `<div class="q-stat">${evBadge(label)}<div class="q-val ${sev}">${val == null ? '—' : val}${val != null && unit ? `<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${unit}</span>` : ''}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
@@ -25212,7 +25289,7 @@ __require('glucodex-profile.js');
       ${eb('CONGA-4h', window.GluDisp.spread(r.conga4), window.GluDisp.label(), 'SD of 4-h Δ', 'neutral')}
       ${eb('MODD', window.GluDisp.spread(r.modd), window.GluDisp.label(), 'mean |day-to-day Δ|' + moddCount(r), moddBand(r))}
       ${eb('GVP', r.gvp, '%', 'trace path-length', bandOf('gvp', r.gvp))}
-      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²', r.jIndex == null ? 'neutral' : bandOf('jIndex', r.jIndex))}
+      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²' + mgNote(), r.jIndex == null ? 'neutral' : bandOf('jIndex', r.jIndex))}
       ${eb('LBGI', r.lbgi, '', 'Kovatchev low-risk', bandOf('lbgi', r.lbgi))}
       ${eb('HBGI', r.hbgi, '', 'Kovatchev high-risk', bandOf('hbgi', r.hbgi))}
       ${eb('MAG', window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', 'mean abs rate' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'), bandOf('mag', r.magRate))}
@@ -25621,6 +25698,10 @@ __require('glucodex-profile.js');
     // GQ-1 (report 240 F2) · the note of a daypart row names the analysed cells behind its CV.
     const dpNote = (x) => (x && x.n != null ? ' · n ' + x.n.toLocaleString() : '');
     const f = r.fusion;
+    /* The limits of a row follow the display unit. Its last cell keeps the registry label, so the badge and the
+       evidence column do not depend on the unit. */
+    const GD = window.GluDisp;
+    const nAtMeal = r.excursions ? r.excursions.filter((e) => e.annotated).length : 0; // absence-ok: read only beside a list with a row
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
       ['Tier', r.tierLabel, '—', '—', 'neutral', r.tierMsg],
@@ -25646,32 +25727,42 @@ __require('glucodex-profile.js');
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
-      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c'],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI'],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c' + mgNote()],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI' + mgNote()],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
-      ['TIR 70–180', r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal'],
-      ['TITR 70–140', r.titr, '%', '—', UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')), 'Time in tight range · the colour steps are from this page'],
+      ['TIR ' + GD.range(70, 180), r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal', 'TIR 70–180'],
+      [
+        'TITR ' + GD.range(70, 140),
+        r.titr,
+        '%',
+        '—',
+        UI.gradeOf(r.titr, (v) => (v >= 50 ? 'ok' : v >= 30 ? 'warn' : 'bad')),
+        'Time in tight range · the colour steps are from this page',
+        'TITR 70–140'
+      ],
       /* the goal is for all time below 70, so this row takes the band of the sum, as the Time Below card does */
       [
-        'TBR 54–69',
+        'TBR ' + GD.range(54, 69),
         r.tir.tbr1,
         '%',
         '<' + r.hypoGoalInForce + ' with ' + window.GluDisp.cmp('<', 54),
         window.GlucoRegistry.belowBand(r.tir.tbr1, r.tir.tbr2, r.hypoGoalInForce),
-        'Time below range (low) · the goal is for all time below 70'
+        'Time below range (low) · the goal is for all time below ' + GD.tick(70),
+        'TBR 54–69'
       ],
-      ['TBR <54', r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)'],
+      ['TBR ' + GD.cmp('<', 54), r.tir.tbr2, '%', '<1', bandOf('tbr2', r.tir.tbr2), 'Time below range (very low)', 'TBR <54'],
       /* the goal is for all time above 180, so this row takes the band of the sum, as the Time Above card does */
       [
-        'TAR 181–250',
+        'TAR ' + GD.range(181, 250),
         r.tir.tar1,
         '%',
         '<25 with ' + window.GluDisp.cmp('>', 250),
         window.GlucoRegistry.aboveBand(r.tir.tar1, r.tir.tar2),
-        'Time above range (high) · the goal is for all time above 180'
+        'Time above range (high) · the goal is for all time above ' + GD.tick(180),
+        'TAR 181–250'
       ],
-      ['TAR >250', r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)'],
+      ['TAR ' + GD.cmp('>', 250), r.tir.tar2, '%', '<5', r.tir.tar2 < 5 ? 'ok' : 'bad', 'Time above range (very high)', 'TAR >250'],
       ['— Variability —', '', '', '', 'neutral', 'full series, not decimated'],
       ['MAGE', r.mage == null ? '—' : window.GluDisp.spread(r.mage), window.GluDisp.label(), '—', bandOf('mage', r.mage), 'Mean amplitude of excursions >1 SD'],
       ['CONGA-1h', r.conga1 == null ? '—' : window.GluDisp.spread(r.conga1), window.GluDisp.label(), '—', 'neutral', 'SD of 1-h differences'],
@@ -25687,7 +25778,7 @@ __require('glucodex-profile.js');
             ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', bandOf('cv', r.daypart.evening.cv), '18–24h' + dpNote(r.daypart.evening)]
           ]
         : []),
-      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²'],
+      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²' + mgNote()],
       [
         'MAG',
         r.magRate == null ? '—' : window.GluDisp.spread(r.magRate),
@@ -25705,7 +25796,7 @@ __require('glucodex-profile.js');
         'Dawn phenomenon',
         r.dawn.present === true ? 'Present' : r.dawn.present === false ? 'Not flagged' : '—',
         r.dawn.medianDelta != null ? UI.signedText(r.dawn.medianDelta) + ' ' + window.GluDisp.label() : '—',
-        '≥20 flags',
+        GD.cmp('≥', 20) + ' flags',
         r.dawn.present == null ? 'neutral' : bandOf('dawnRise', r.dawn.medianDelta),
         'Nadir(03–06h)→pre-breakfast rise'
       ],
@@ -25715,9 +25806,16 @@ __require('glucodex-profile.js');
         'episodes',
         '0',
         !r.nocturnalHypo ? 'neutral' : r.nocturnalHypo.length ? 'bad' : 'ok',
-        '00:00–06:00 ≥15 min <70'
+        '00:00–06:00 ≥15 min ' + GD.cmp('<', 70)
       ],
-      ['Excursions', r.excursions ? r.excursions.length : '—', 'events', '—', 'neutral', 'Slope-detected · unannotated'],
+      [
+        'Excursions',
+        r.excursions ? r.excursions.length : '—',
+        'events',
+        '—',
+        'neutral',
+        'Slope-detected' + (r.excursions && r.excursions.length ? ' · ' + nAtMeal + ' of ' + r.excursions.length + ' at a meal marker' : '')
+      ],
       [
         '— Personalised —',
         '',
@@ -25883,16 +25981,35 @@ __require('glucodex-profile.js');
     return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 
+  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
+     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
+     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
+  function traceChanges(r, disp) {
+    const c = r.sessionCorr || {},
+      on = r.switches || {},
+      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
+      out = [];
+    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
+    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
+    if (r.calib && r.calib.applied)
+      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
+    return out;
+  }
   function exportCleanCSV() {
     if (!RESULT) return;
     const r = RESULT,
       s = r.series;
     const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
-    const rows = [['timestamp', 'glucose_mgdl', 'flag']];
+    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
+    const mark = traceChanges(r)
+      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
+      .join('; ');
+    const tail = mark ? [mark] : [];
+    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
     // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
     for (let i = 0; i < s.N; i++) {
       const g = s.gV[i];
-      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown']);
+      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
     }
     dl(csvDoc(rows), 'glucodex_cleaned_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.csv', 'text/csv');
     showOK('Cleaned series exported (' + s.N.toLocaleString() + ' rows · warm-up/gap/compression flagged).');
@@ -25943,6 +26060,11 @@ __require('glucodex-profile.js');
           : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
+    const changes = RESULT ? traceChanges(RESULT, window.GluDisp) : [];
+    if (changes.length) {
+      out.push(['Corrections of the trace', '', '', '', '(section)', '', '']);
+      changes.forEach((x) => out.push([x[0], x[1], '', '', '', '', x[2]]));
+    }
     return csvDoc(out);
   }
   function exportSummaryCSV() {
