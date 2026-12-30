@@ -5910,9 +5910,10 @@
           /value="skip"/.test(html(0)),
         html(0).slice(-500)
       );
-      T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /pick the adapter below; no adapter read it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /not read yet — pick the file type below/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the line of the claims has one mark for its match values', (html(0).match(/ev ev-heuristic/g) || []).length === 1 && /Two file types fit: .* or .*Pick one\./.test(txt(0)), txt(0));
       T.ok('DU-1 · the card is amber, not a failure', /\bwarn\b/.test(st.cards[0].className) && !/unknown|bad/.test(st.cards[0].className), st.cards[0].className);
-      T.eq('DU-1 · the status counts the file that waits', last().text, 'Usable and valid: 1 of 2 files · 1 ambiguous: pick the adapter');
+      T.eq('DU-1 · the status counts the file that waits', last().text, 'Usable and valid: 1 of 2 files · 1 waits: pick the file type');
       T.eq('DU-1 · and the status is amber', last().cls, 'pill warn');
       click(0);
       T.eq('DU-1 · a click aimed at the waiting card exports nothing', st.downloads.length, 0);
@@ -5964,7 +5965,7 @@
       );
       T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, 'Usable and valid: 1 of 2 files · 1 set aside by the reader');
       pick(0, '');
-      T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === 'Usable and valid: 1 of 2 files · 1 ambiguous: pick the adapter', last().text);
+      T.ok('DU-1 · an empty pick waits again', /pick the file type below/.test(txt(0)) && last().text === 'Usable and valid: 1 of 2 files · 1 waits: pick the file type', last().text);
       T.eq('DU-1 · neither a skip nor an empty pick ran an adapter', st.ran.length, ranBefore);
       click(0);
       T.eq('DU-1 · and no export left the page after them', st.downloads.length, 2);
@@ -6134,7 +6135,23 @@
         'ORCH',
         '_hostFail',
         'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
-          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'signalName', 'verdictWord', 'numTile', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+          [
+            'head',
+            'processOne',
+            'pillClass',
+            'esc',
+            'fmtClock',
+            'signalName',
+            'verdictWord',
+            'numTile',
+            'claimLine',
+            'renderResult',
+            'ambiguousControl',
+            'isWaiting',
+            'statusLine',
+            'rerender',
+            'setStatus'
+          ]
             .map(function (n) {
               return sl(n);
             })
@@ -6158,7 +6175,8 @@
 
       /* A3 · :99 — a usable frame the validator REJECTS is not 'ok'. */
       T.eq('A3 · usable + invalid is bad', F.pill({ frame: { usable: true }, valid: { ok: false } }), 'bad');
-      T.eq('A3 control · usable + valid is ok', F.pill({ frame: { usable: true }, valid: { ok: true } }), 'ok');
+      T.eq('A3 control · usable + valid is ok', F.pill({ frame: { usable: true, t0Ms: 0 }, valid: { ok: true } }), 'ok');
+      T.eq('a usable file with no start time has the color of a warning', F.pill({ frame: { usable: true, t0Ms: null }, valid: { ok: true } }), 'warn');
       T.eq('A3 control · unusable + valid is warn', F.pill({ frame: { usable: false }, valid: { ok: true } }), 'warn');
       T.eq('A3 control · no frame is unknown', F.pill({ frame: null }), 'unknown');
 
@@ -6227,7 +6245,8 @@
           [{ frame: null }, false],
           [{ frame: { usable: false }, valid: ok }, false],
           [{ frame: { usable: true }, valid: { ok: false } }, false],
-          [{ frame: { usable: true }, valid: ok }, true],
+          [{ frame: { usable: true, t0Ms: 0 }, valid: ok }, true],
+          [{ frame: { usable: true, t0Ms: null }, valid: ok }, true],
           [{ frame: { usable: true }, valid: ok }, false]
         ].map(function (c) {
           return L.word(c[0], c[1]);
@@ -6235,7 +6254,7 @@
       T.eq(
         'each state of a card has its own word',
         words.join(' | '),
-        'Pick an adapter | Set aside | Not read | Read, but not usable | Read, but a check failed | Ready for the Integrator | Read, with no export here'
+        'Pick the file type | Set aside | Not read | Read, but not usable | Read, but a check failed | Ready for the Integrator | Ready, but with no start time | Read, with no export here'
       );
       T.ok(
         'a number has its evidence mark',
@@ -6244,8 +6263,8 @@
       );
       var absent = L.tile('Usable', 'measured', null, 'the adapter gives no count');
       T.ok(
-        'an absent number is a dash with its reason and no mark',
-        absent.indexOf('class="ov-tv">—<') > 0 && absent.indexOf('class="ev') < 0 && absent.indexOf('the adapter gives no count') > 0,
+        'an absent number is a dash with its reason, and the name keeps its mark',
+        absent.indexOf('class="ov-tv">—<') > 0 && absent.indexOf('ev ev-measured') > 0 && absent.indexOf('the adapter gives no count') > 0,
         absent
       );
       T.eq('a signal with no plain name shows its code', [L.name('rr'), L.name('new-type')], ['beat intervals', 'new-type']);
@@ -6670,7 +6689,23 @@
           'ORCH',
           '_hostFail',
           'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
-            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'signalName', 'verdictWord', 'numTile', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+            [
+              'head',
+              'processOne',
+              'pillClass',
+              'esc',
+              'fmtClock',
+              'signalName',
+              'verdictWord',
+              'numTile',
+              'claimLine',
+              'renderResult',
+              'ambiguousControl',
+              'isWaiting',
+              'statusLine',
+              'rerender',
+              'setStatus'
+            ]
               .map(function (n) {
                 return sl(n);
               })
@@ -6700,7 +6735,7 @@
         };
         T.ok('🔴 a JSON file names the pages that read a node-export', /JSON text/.test(noteOf('json-text')) && /Integrator or in OverDex/.test(noteOf('json-text')), noteOf('json-text'));
         T.ok('🔴 a summary table of a node says that it holds results', /summary table that a Tepna node wrote/.test(noteOf('tepna-summary-table')), noteOf('tepna-summary-table'));
-        T.ok('…and a file that no adapter knows keeps its own note', /no adapter recognized this file/.test(noteOf(undefined)), noteOf(undefined));
+        T.ok('…and a file that no adapter knows keeps its own note', /no file type fits this file/.test(noteOf(undefined)), noteOf(undefined));
         var draw = function (fr, valid) {
           return F.render({ frame: fr, valid: valid || { ok: true }, route: route(fr.signalType), file: { name: 'a.csv' } }, 0).innerHTML;
         };

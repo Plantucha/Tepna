@@ -67,10 +67,10 @@
       ORCH = window.SignalOrchestrate;
     var r = REG.route({ name: file.name }, head(text));
     if (r.reason === 'json-text')
-      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and each adapter reads a sensor file — open a node-export in the Integrator or in OverDex' };
+      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and this page reads the files of sensors — open a node-export in the Integrator or in OverDex' };
     if (r.reason === 'tepna-summary-table') return { file: file, route: r, frame: null, valid: null, note: 'this is a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     if (r.unknown || !r.best) {
-      return { file: file, route: r, frame: null, valid: null, note: 'no adapter recognized this file — set aside, never guessed' };
+      return { file: file, route: r, frame: null, valid: null, note: 'no file type fits this file — set aside, never guessed' };
     }
     wins = wins || {};
     /* AN AMBIGUOUS FILE IS READ BY THE ADAPTER THE READER PICKS, OR BY NONE. The router names a
@@ -88,7 +88,7 @@
         wins: wins,
         src: held,
         picked: null,
-        note: 'more than one adapter claims this file — pick the adapter below; no adapter read it'
+        note: 'this file is not read yet — pick the file type below'
       };
     var use = held ? pick : r.best;
     var ctx = { files: [file.name] };
@@ -151,7 +151,7 @@
   function pillClass(res) {
     if (isWaiting(res)) return 'warn'; // it waits for the reader; it did not fail
     if (!res.frame) return 'unknown';
-    if (res.frame.usable && res.valid.ok) return 'ok';
+    if (res.frame.usable && res.valid.ok) return res.frame.t0Ms == null ? 'warn' : 'ok';
     return res.valid.ok ? 'warn' : 'bad';
   }
 
@@ -196,20 +196,39 @@
 
   /* The word at the top of a card. It says the same as the color of the card. */
   function verdictWord(res, canEmit) {
-    if (isWaiting(res)) return 'Pick an adapter';
+    if (isWaiting(res)) return 'Pick the file type';
     if (res.skipped) return 'Set aside';
     if (!res.frame) return 'Not read';
     if (!res.frame.usable) return 'Read, but not usable';
     if (!res.valid.ok) return 'Read, but a check failed';
-    return canEmit ? 'Ready for the Integrator' : 'Read, with no export here';
+    if (!canEmit) return 'Read, with no export here';
+    /* The export of such a file has no start, and the Integrator cannot place it on a clock. */
+    return res.frame.t0Ms == null ? 'Ready, but with no start time' : 'Ready for the Integrator';
   }
 
-  /* One number of a card, with its evidence mark. An absent value is a dash and its reason. */
+  /* The claims on one file, best first, with one mark for the match values. The pick list shows the same four. */
+  function claimLine(all) {
+    var shown = all.slice(0, 4).map(function (c) {
+      return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
+    });
+    var last = shown.pop();
+    return (
+      (all.length > 4 ? 'More than four file types fit. The best four: ' : ['One file type fits: ', 'Two file types fit: ', 'Three file types fit: ', 'Four file types fit: '][shown.length]) +
+      (shown.length ? shown.join(', ') + ' or ' : '') +
+      last +
+      ' <span class="ev ev-heuristic"></span>.'
+    );
+  }
+
+  /* One number of a card, with its evidence mark. An absent value is a dash and its
+     reason. The mark stays, because it grades the metric and not the value (#11508). */
   function numTile(name, grade, value, sub) {
     return (
       '<div class="ov-tile"><div class="ov-tb"><div class="ov-tl">' +
       name +
-      (value == null ? '' : ' <span class="ev ev-' + grade + '"></span>') +
+      ' <span class="ev ev-' +
+      grade +
+      '"></span>' +
       '</div><div class="ov-tv">' +
       (value == null ? '—' : value) +
       '</div><div class="ov-ts">' +
@@ -236,15 +255,7 @@
         '</span>' +
         (r.ambiguous ? ' <span class="amb">picked by the reader</span>' : '')
       : r.ambiguous
-        ? '<span class="amb">⚠ ambiguous: ' +
-          r.candidates
-            .slice(0, 4)
-            .map(function (c) {
-              return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
-            })
-            .join(' vs ') +
-          (res.skipped ? ' — set aside' : ' — pick the adapter') +
-          '</span>'
+        ? '<span class="amb">⚠ ' + (res.skipped ? 'Set aside. ' : '') + claimLine(r.candidates) + (res.skipped ? '' : ' Pick one.') + '</span>'
         : '<span class="amb">unrecognized</span>';
 
     var body = '',
@@ -267,10 +278,10 @@
         };
       nums =
         '<div class="du-nums">' +
-        numTile(f.kind === 'intervals' ? 'Intervals' : 'Samples', 'measured', n == null ? null : n.toLocaleString('en-US'), n == null ? 'the adapter gave no list of values' : 'in this file') +
-        numTile('Usable', 'measured', kept == null ? null : count(kept), kept == null ? 'the adapter gives no count' : 'of ' + count(f.counts.nRaw) + ' values in the file') +
-        numTile('Starts', 'measured', f.t0Ms == null ? null : fmtClock(f.t0Ms), f.t0Ms == null ? 'the file has no time stamp' : 'clock of the recording') +
-        numTile('Match', 'heuristic', best ? best.confidence.toFixed(2) : null, 'how well the name and the first lines fit this adapter, 0 to 1') +
+        numTile(f.kind === 'intervals' ? 'Intervals' : 'Samples', 'measured', n == null ? null : n.toLocaleString('en-US'), n == null ? 'the file gave no list of values' : 'in this file') +
+        numTile('Usable', 'measured', kept == null ? null : count(kept), kept == null ? 'this file type gives no count' : 'of ' + count(f.counts.nRaw) + ' values in the file') +
+        numTile('Starts', 'measured', f.t0Ms == null ? null : fmtClock(f.t0Ms), f.t0Ms == null ? 'no readable time stamp in the file' : 'clock of the recording') +
+        numTile('Match', 'heuristic', best ? best.confidence.toFixed(2) : null, 'how well the name and the first lines fit this file type, 0 to 1') +
         '</div>';
       body += '<div class="kv"><span>signal</span><b>' + esc(f.signalType) + ' / ' + esc(f.kind) + '</b></div>';
       body += '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n) + '</b></div>';
@@ -306,6 +317,7 @@
     }
 
     var canEmit = f && f.usable && res.valid.ok && !!(window.SignalOrchestrate && window.SignalOrchestrate.canEmit(f.signalType));
+    if (canEmit && f.t0Ms == null) reasons += '<div class="reason">The Integrator reads it, but cannot place it beside other recordings.</div>';
     /* Tern batch 88 L3 — A CARD WITH NO FOOT EXPLAINS NOTHING. Three adapters route a file the
        orchestrator cannot emit, so the frame reads usable and valid and the export button simply
        never appears. The reader cannot tell that card from a page that failed to draw its button.
@@ -342,7 +354,7 @@
   /* The same control as the OverDex manifest: each claim with its confidence, and a way out. */
   function ambiguousControl(res, idx) {
     var opts =
-      '<option value="">— pick the adapter —</option>' +
+      '<option value="">— pick the file type —</option>' +
       res.route.candidates
         .slice(0, 4)
         .map(function (c, ci) {
@@ -393,7 +405,7 @@
         ' of ' +
         results.length +
         (results.length === 1 ? ' file' : ' files') +
-        (waiting ? ' · ' + waiting + ' ambiguous: pick the adapter' : '') +
+        (waiting ? ' · ' + waiting + (waiting === 1 ? ' waits' : ' wait') + ': pick the file type' : '') +
         (aside ? ' · ' + aside + ' set aside by the reader' : '') +
         (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
       cls: failedHosts.length ? 'bad' : waiting ? 'warn' : ok ? 'done' : aside === results.length ? 'idle' : 'bad'
@@ -579,7 +591,7 @@
       }
       if (v === 'skip') {
         next.skipped = true;
-        next.note = 'set aside by the reader — no adapter read this file';
+        next.note = 'set aside by the reader — this file is not read';
       }
       _lastExports[i] = next;
       rerender(_lastExports);
