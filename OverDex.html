@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="526476457417" data-compute-hash="f84e9501633b"><head>
+<html lang="en" data-manifest-hash="a8c5ba7ff369" data-compute-hash="123ac3ba9d3d"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7K8BHVbXNrXZyJBTE9ArNh9xjfI/+Lia76yMJ1/UfK8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9eRIKW2Y85+VoNq9d3yHuyUrxK/E0t8WyECN+FVX/4I=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-Lw3hx8XH4ERubGcyW3RrHWvRoHSXf8qmD1zmFroSFh4=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UWPNWkodICpOegZvP+L/q09Ut7mlHat3mlVANDHzThg=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WJjZLK01B1dV3QJWK7kcmc/qb8uOsmZaF2lFu2/hQx8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-bkiygK/c32eeFBpzvHWg3rpJPPEO2cYLVp31l2R4qbs=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-eMA4O0ya0zCC7Royuzu4PWT52ZFGtiVaU7aP/surw2E=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x2BHPpVxG6J4FyQtYgom4ZnU6XMvquRgXjLl+qUkFVE=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7K8BHVbXNrXZyJBTE9ArNh9xjfI/+Lia76yMJ1/UfK8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-TzpQ6bUkPAmAhwyIMyAV3V9uFZP1TWOEyMEAoCCXOls=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UWPNWkodICpOegZvP+L/q09Ut7mlHat3mlVANDHzThg=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-bkiygK/c32eeFBpzvHWg3rpJPPEO2cYLVp31l2R4qbs=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-eMA4O0ya0zCC7Royuzu4PWT52ZFGtiVaU7aP/surw2E=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x2BHPpVxG6J4FyQtYgom4ZnU6XMvquRgXjLl+qUkFVE=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -5877,15 +5877,21 @@
     /* The level each sample fell FROM: the running maximum over everything before it. A plain
        previous-stamp comparison cannot serve, because the stamp before a re-ordered one is itself
        inside the disordered patch. */
-    var runMaxBefore = [];
-    for (var rm = 0, hi = t[0]; rm < n; rm++) {
+    var runMaxBefore = [],
+      runMaxAt = []; // the stamp that holds that level
+    for (var rm = 0, hi = t[0], hiAt = 0; rm < n; rm++) {
       runMaxBefore.push(hi);
-      if (t[rm + 1] > hi) hi = t[rm + 1];
+      runMaxAt.push(hiAt);
+      if (t[rm + 1] > hi) {
+        hi = t[rm + 1];
+        hiAt = rm + 1;
+      }
     }
     var seams = [],
       dropouts = [],
       reorders = [],
       unsettled = [],
+      patchEnd = 0, // the transition after the last one that belongs to a re-ordered packet
       duplicates = 0;
     for (var s = 0; s < n; s++) {
       var gap = d[s];
@@ -5909,6 +5915,7 @@
         }
         if (recN != null) {
           reorders.push({ idx: idx[s], atMs: at[s], deltaMs: gap, recoverN: recN });
+          patchEnd = Math.max(patchEnd, s + recN);
         } else if (s + CK_SEAM_RECOVER_RUN <= n) {
           // A WHOLE recovery window was examined and the level never came back: that is a step.
           seams.push({ idx: idx[s], atMs: at[s], deltaMs: gap, kind: 'back-step', residualMs: null, recoverN: null, runBefore: runBack(s), runAfter: runFwd(s) });
@@ -5945,7 +5952,21 @@
       var rb = runBack(s),
         ra = runFwd(s);
       if (Math.min(rb, ra) < minRun) {
+        /* THE WAY BACK OF A RE-ORDERED PACKET IS SETTLED. Its gap is off-phase because it starts from
+           the late stamp, so the climb is judged from the level the packet fell from: still under that
+           level, or in phase with it, is delivery and no step. The count stays as it was; the mark
+           lets `windowVerdict` tell this entry from an open step.
+           ONE LATE ROW READS AS DELIVERY, AND NOT EACH LATE PACKET. Two late rows together can climb
+           over the old level before they are back in phase, and then they stay unsettled. A longer
+           late run reads as a seam. The scan cannot tell those from a short clock fault. */
+        var climb = t[s + 1] - runMaxBefore[s];
+        var isReturn = s < patchEnd && (climb <= 0 || Math.abs(climb - Math.round(climb / cad) * cad) <= jit);
+        /* A DROPOUT CAN HIDE IN THE WAY BACK (Tern #30395). The climb holds one cadence for each row
+           from that level to here, and the late rows did arrive. What is left over one cadence is lost. */
+        var lostGap = climb - (s - runMaxAt[s]) * cad;
+        if (isReturn && lostGap > cad + jit) dropouts.push({ idx: idx[s], atMs: at[s], deltaMs: lostGap, multiple: Math.round(lostGap / cad) });
         unsettled.push({
+          reorderReturn: isReturn,
           idx: idx[s],
           atMs: at[s],
           deltaMs: gap,
@@ -5990,6 +6011,13 @@
    * Does ONE window still describe one continuous stretch of signal?
    * `continuous` is `true`, `false`, or `null` when no scan examined the span —
    * absence is never reported as a clean window (§∅).
+   *
+   * A STEP THE SCAN COULD NOT SETTLE IS NOT A CLEAN WINDOW EITHER (Tern #29119, row E6). `seamScan`
+   * lists it in `unsettled`: the file ended before the recovery run did, or an off-phase gap had no
+   * established cadence on both sides. A window over it is `continuous: null` with the reason
+   * `clock-step-unsettled` and the entries in `unsettled`. Its covered span is `null` too, because
+   * nobody knows whether the clock or the signal moved. A settled seam in the same window still refuses.
+   * The way back of one late row (`reorderReturn`) is delivery, so it opens nothing.
    *
    * ⚠️ MEMBERSHIP IS THE TRANSITION, NOT THE STAMP. A seam sits BETWEEN two
    * consecutive samples, and after a backward step the later sample carries the
@@ -6044,6 +6072,22 @@
          gap and `forwardDecidable:false` travels beside it. */
       if (spans(g)) dropoutMs += g.deltaMs - (scan.cadenceMs != null ? scan.cadenceMs : 0);
     }
+    var open = [];
+    var pending = scan.unsettled || []; // absence-ok: `seamScan` always writes the list; a hand-built scan with none names no open step
+    for (var u = 0; u < pending.length; u++) if (!pending[u].reorderReturn && spans(pending[u])) open.push(pending[u]);
+    if (open.length && !inside.length)
+      return {
+        decided: false,
+        continuous: null,
+        reason: 'clock-step-unsettled',
+        seams: [],
+        unsettled: open,
+        dropoutMs: null,
+        spanMs: spanMs,
+        coveredMs: null,
+        coveragePct: null,
+        forwardDecidable: scan.forwardDecidable
+      };
     if (dropoutMs < 0) dropoutMs = 0;
     if (spanMs >= 0 && dropoutMs > spanMs) dropoutMs = spanMs; // coverage never goes negative
     var coveredMs = spanMs - dropoutMs;
@@ -52926,6 +52970,35 @@ __exports.GlucoDex = window.GlucoDex;
   const PI_EDGE_PERIODS = 3;
   const PI_EDGE_CORNER_HZ = 0.5;
   const PI_ABSENT_MIN_SEC = 2;
+  /* The fewest accepted pulses a perfusion index can rest on (Tern #30920, point 6). */
+  const PI_MIN_PULSES = 4;
+  // The shortest left-out stretch that stops the perfusion line of the page: one window of that line.
+  const PI_LEFT_OUT_SEC = 60;
+  /* THE STRETCHES WITH LIGHT AND NO ACCEPTED PULSE (Tern #30920, points 2 and 3). `feet` holds the
+     start sample of each accepted pulse, in order. A stretch starts one median interval after the
+     last accepted pulse, and it ends at the start of the next one. The part before the first pulse
+     and the part after the last pulse follow the same rule. Only a stretch longer than `maxSamp` is
+     returned, as an inclusive pair, so one lost pulse gives nothing. The count is in SAMPLES: a hole
+     in the stream holds no sample, so it is no light without a pulse. */
+  function noPulseStretches(feet, n, maxSamp) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    if (!(n > 0) || !(maxSamp > 0)) return out;
+    const add = (a, b) => {
+      if (b - a > maxSamp) out.push([a, b - 1]);
+    };
+    if (!feet.length) {
+      add(0, n);
+      return out;
+    }
+    const gaps = [];
+    for (let k = 1; k < feet.length; k++) gaps.push(feet[k] - feet[k - 1]);
+    const step = gaps.length ? Math.round(median(gaps)) : 0;
+    add(0, feet[0]);
+    for (let k = 1; k < feet.length; k++) add(feet[k - 1] + step, feet[k]);
+    add(feet[feet.length - 1] + step, n);
+    return out;
+  }
   function bandpass(x, fs, lo, hi) {
     if (!x.length) return new Float32Array(0);
     /* PAD = 3 * fs / lo — three periods of the high-pass corner, the slowest component the
@@ -61325,7 +61398,8 @@ __exports.GlucoDex = window.GlucoDex;
         if (covT.length) mi = r2(mean(covT.map((i) => motion.motionAtSec(tt[i]))));
       }
       // the epoch's own span, not its midpoint — the midpoint was passed and discarded
-      const pi = perfWindow ? perfWindow(e0, e0 + epLen) : null;
+      const piOut = /** @type {{ reason?: string }} */ ({});
+      const pi = perfWindow ? perfWindow(e0, e0 + epLen, piOut) : null;
       const post = motion && motion.postureDetailAtSec ? motion.postureDetailAtSec(e0, e0 + epLen) : null;
       const position = post ? post.position : 'unknown';
       const positionReason = post ? post.reason : 'no-posture-datum';
@@ -61400,6 +61474,8 @@ __exports.GlucoDex = window.GlucoDex;
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
         pi,
+        // Present only beside a refused index, so an epoch with a value keeps its shape.
+        ...(piOut.reason ? { piReason: piOut.reason } : {}),
         motionIndex: mi,
         ledAgreementPct,
         position,
@@ -61849,7 +61925,13 @@ __exports.GlucoDex = window.GlucoDex;
     const det = { peaks: cons.peaks, feet: cons.feet, T: 0 };
 
     P(62, 'Motion gate (ACC + GYRO)…');
-    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, rec.durSec, rec.magn);
+    /* The movement grid starts at `t0Ms` and ends at the time of the last analysed sample. `rec.durSec`
+       counts the kept samples, so after a cut start or lost signal it ends too early, and the last pulses
+       then read a movement of 0 (Kestrel #31006, Tern #31011). A clock jump of years would make a grid
+       that takes all memory, so the end has the limit of one record. */
+    const _lastSec = rec.relSec && rec.n > 0 ? rec.relSec[rec.n - 1] : NaN;
+    const _gridEndSec = Number.isFinite(_lastSec) && _lastSec > 0 ? Math.min(_lastSec, PPG_MAX_SPAN_S) : rec.durSec;
+    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, _gridEndSec, rec.magn);
     const motionAt = motion.hasData ? (samp) => /** @type {any} */ (motion).motionAtSec(rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(samp)))]) : null;
 
     P(68, 'Per-beat SQI (× 3-LED agreement)…');
@@ -62363,7 +62445,16 @@ __exports.GlucoDex = window.GlucoDex;
        on each side of the run: `bandpass` pads 3 periods of its 0.5 Hz high-pass corner for the same
        transient, and that is the margin here. No sidecar is needed; the census is of the samples. */
     const _envPI = raw.length === rec.n ? envelopeAbsent(rec.spans, rec.n) : null;
+    /* THREE NAMES FOR TWO MASKS. `_piLost` is the mask of the runs with no light signal, and the
+       contact verdict of the ring reads that one, so a record with no accepted pulse keeps its
+       `no-pulse-contact`. `_piSkip` adds each stretch with no accepted pulse, and each published
+       index reads it, here and in `ppgdex-morph.js`. */
+    let _piLost = null;
     let _piSkip = null;
+    const _piFeet = det.feet
+      .filter((f, k) => _pavOk[k] && Number.isFinite(f))
+      .map((f) => Math.round(f))
+      .sort((a, b) => a - b);
     {
       const edge = Math.round((PI_EDGE_PERIODS * rec.fs) / PI_EDGE_CORNER_HZ);
       /* Only a run longer than the longest interval this node accepts as a pulse (`correctRR` keeps
@@ -62379,11 +62470,42 @@ __exports.GlucoDex = window.GlucoDex;
          interval can last, no pulse amplitude was measured. */
       if (Array.isArray(rec.ch) && rec.ch.length && rec.ch[0].length === raw.length && minRun >= 1) for (const sp of heldTogether(rec.ch, minRun)) lost.push(sp);
       if (lost.length) {
-        _piSkip = new Uint8Array(raw.length);
-        for (const sp of lost) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+        _piLost = new Uint8Array(raw.length);
+        for (const sp of lost) _piLost.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+      }
+      _piSkip = _piLost ? _piLost.slice() : new Uint8Array(raw.length);
+      for (const sp of noPulseStretches(_piFeet, raw.length, PPG_BEAT_GAP_SEC * rec.fs)) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+    }
+    /* The stretches of 60 s or longer that the index leaves out, in seconds of the file. The page stops its
+       perfusion line at each one (Tern #31062). The list is not in the export. */
+    /** @type {Array<{a: number, b: number}>} */
+    const perfusionLeftOut = [];
+    if (_piSkip && rec.relSec) {
+      let from = -1;
+      for (const [i, v] of _piSkip.entries()) {
+        if (v && from < 0) from = i;
+        const end = v ? (i === _piSkip.length - 1 ? i : -1) : i - 1;
+        if (from < 0 || end < 0) continue;
+        const a = rec.relSec[from],
+          b = rec.relSec[Math.min(end, rec.n - 1)];
+        if (b - a >= PI_LEFT_OUT_SEC) perfusionLeftOut.push({ a, b });
+        from = -1;
       }
     }
-    const perfWindow = (t0Sec, t1Sec) => {
+    /* The index of one span over the published mask. `out.reason` names a refusal for too few pulses:
+       a noise floor has a deviation too, and it is not a pulse. */
+    const perfWindow = (t0Sec, t1Sec, out) => {
+      const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
+      const s1 = t1Sec == null ? raw.length : _secToIdx(t1Sec);
+      let nPulse = 0;
+      for (const f of _piFeet) if (f >= s0 && f < s1 && !_piSkip[f]) nPulse++;
+      if (nPulse < PI_MIN_PULSES) {
+        if (out) out.reason = 'too-few-pulses';
+        return null;
+      }
+      return perfOver(_piSkip, t0Sec, t1Sec);
+    };
+    const perfOver = (skip, t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
       const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
       const s1 = t1Sec == null ? nSpan : Math.min(nSpan, _secToIdx(t1Sec));
@@ -62391,7 +62513,7 @@ __exports.GlucoDex = window.GlucoDex;
       let dcSum = 0,
         dcN = 0;
       for (let i = s0; i < s1; i++) {
-        if (_piSkip && _piSkip[i]) continue;
+        if (skip && skip[i]) continue;
         const d = _ambRef ? raw[i] - _ambRef[i] : raw[i];
         if (!Number.isFinite(d)) continue;
         dcSum += d < 0 ? -d : d;
@@ -62400,7 +62522,7 @@ __exports.GlucoDex = window.GlucoDex;
       let acSum = 0,
         acN = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
+        if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
           acSum += bp[i];
           acN++;
         }
@@ -62410,7 +62532,7 @@ __exports.GlucoDex = window.GlucoDex;
       const m = acSum / acN;
       let v = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
+        if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
           const dd = bp[i] - m;
           v += dd * dd;
         }
@@ -62428,10 +62550,12 @@ __exports.GlucoDex = window.GlucoDex;
       const nSpan = Math.min(raw.length, bp.length);
       if (!(rec.fs > 0) || nSpan < 2) return { spanSec: null, coveredSec: null };
       let n = 0;
-      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) n++;
+      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !_piSkip[i]) n++;
       return { spanSec: Math.round((10 * nSpan) / rec.fs) / 10, coveredSec: Math.round((10 * n) / rec.fs) / 10 };
     };
     const _piCover = perfCover();
+    const _piRecOut = /** @type {{ reason?: string }} */ ({});
+    const _piRec = perfWindow(null, null, _piRecOut);
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec.epochGrid);
@@ -62803,7 +62927,7 @@ __exports.GlucoDex = window.GlucoDex;
        scales, so the wrist keeps its annotation. An unmeasured index (`null`) is no evidence of
        absent contact and refuses nothing. */
     const PPG_NO_CONTACT_PI = 0.4;
-    const _recPI = perfWindow();
+    const _recPI = perfOver(_piLost);
     const hrvRefusal = rec.site === 'finger' && _recPI != null && _recPI < PPG_NO_CONTACT_PI ? 'no-pulse-contact' : null;
     /* §∅ — BOTH ABSENCES HAVE THEIR OWN ARM. `null < 60` and `null > 20` coerce to `0 < 60` and
        `0 > 20`: the first answered `true` by accident over a record that scored nothing, the second
@@ -62946,7 +63070,7 @@ __exports.GlucoDex = window.GlucoDex;
       morphReason = /** @type {string | null} */ ('ppgdex-morph.js is not co-loaded in this realm — no morphology builder ran');
     if (global.PPGMorph) {
       try {
-        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec);
+        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec, _piSkip);
         morphReason = null;
       } catch (_e) {
         morph = null;
@@ -63434,9 +63558,11 @@ __exports.GlucoDex = window.GlucoDex;
       markers,
       morph,
       morphReason,
-      perfusionIndex: perfWindow(),
+      perfusionIndex: _piRec,
+      perfusionIndexReason: _piRec == null ? _piRecOut.reason || 'no-finite-sample' : null,
       perfusionIndexSpanSec: _piCover.spanSec,
       perfusionIndexCoveredSec: _piCover.coveredSec,
+      perfusionLeftOut,
       // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
       piP5Pct: piPercentileReason ? null : _piQ(0.05),
       piP50Pct: piPercentileReason ? null : _piQ(0.5),
@@ -63970,6 +64096,7 @@ __exports.GlucoDex = window.GlucoDex;
   global.PPGDSP = {
     settleRecord,
     heldTogether,
+    noPulseStretches,
     flatStretches,
     flatEndsInJump,
     parsePPG,
@@ -65947,6 +66074,8 @@ __exports.GlucoDex = window.GlucoDex;
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
       pi: _round(e.pi, 1),
+      // The key is present only beside a refused index, so an epoch with a value keeps its shape.
+      ...(e.piReason ? { piReason: e.piReason } : {}),
       motionIndex: _round(e.motionIndex, 3),
       ledAgreementPct: _round(e.ledAgreementPct, 0),
       position: e.position || 'unknown',
@@ -66206,7 +66335,10 @@ __exports.GlucoDex = window.GlucoDex;
                 }
               : null,
             perWindow: m.perWindow || [],
-            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null,
+            /* `tMin` of a window counts from the first analysed sample, and `tMin` of an epoch counts from
+               `startEpochMs`. This is the second of the file at minute 0 of the windows (Tern #31011). */
+            perWindowStartSec: m.perWindow && m.perWindow.length && r.relSec && Number.isFinite(r.relSec[0]) ? +r.relSec[0].toFixed(3) : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,
@@ -71381,7 +71513,7 @@ __exports.PpgDex = window.PpgDex;
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
-  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec) {
+  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec, edgesCut) {
     const durMin = durSec == null ? null : durSec / 60;
     const _p = (x) => String(x).padStart(2, '0');
     let clockStr = '—';
@@ -71402,7 +71534,8 @@ __exports.PpgDex = window.PpgDex;
        stated before the data — 1 min AND 5 % of the file. */
     const _fileMin = typeof fileSpanSec === 'number' && fileSpanSec > 0 ? fileSpanSec / 60 : null;
     const _edgeMin = _fileMin != null && durMin != null ? _fileMin - durMin : null;
-    const _fileWhy = _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' : '';
+    const _fileWhy =
+      _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' + (edgesCut ? ' (cut edges left out)' : '') : '';
 
     // ── activity evidence (all from ACC the node already computes) ──
     /* ∅ ABSENCE IS NULL. `accEx` is null whenever the record carried no usable ACC stream
@@ -71632,6 +71765,9 @@ __exports.PpgDex = window.PpgDex;
     r.bp = bp;
     r.peaks = up(r.peaks);
     r.refIdx = up(r.refIdx);
+    /* What the page reads later against the whole trace: the joins for Klopytat, and the start of each episode. */
+    if (r.morph && r.morph.joins) r.morph.joins = up(r.morph.joins);
+    if (r.morph && r.morph.af && r.morph.af.episodes) r.morph.af.episodes = r.morph.af.episodes.map((e) => ({ ...e, startSample: e.startSample + p.a }));
     r.peaksIdx = r.peaks;
     r.refIdxFrac = r.refIdx;
     r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
@@ -72592,7 +72728,7 @@ __exports.PpgDex = window.PpgDex;
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
         ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
-    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
+    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec, rec.indexBaseSec > 0);
     const ambulatory = modeInfo.ambulatory;
 
     // suppress-with-reason (NOT delete): a walk is not a sleep study, but consumers must
@@ -72681,6 +72817,20 @@ __exports.PpgDex = window.PpgDex;
           sqiType: _sqiTypeMorph,
           times
         });
+        /* Busit 0.3 answers the AF screen where its file is loaded. It reads the signal and finds its own
+           beats, so it takes the array, the samples where a dropout was joined, and the runs that the
+           device did not measure. The earlier rule on the RR intervals stays beside it as `rrRule`; in a
+           realm without the file that rule is the answer, as before, and `engine` says which one spoke. */
+        if (morph && global.ECGBusit) {
+          const _rrRule = morph.af;
+          const _g = Array.isArray(rec.gaps) ? rec.gaps.filter((g) => g && Number.isFinite(g.idx)) : [];
+          const _busit = global.ECGBusit.screen(int16, fs, {
+            cuts: _g.map((g) => g.idx),
+            holes: Array.isArray(rec.blankingSpans) ? rec.blankingSpans.filter((s) => s && Number.isFinite(s.first) && Number.isFinite(s.n)).map((s) => [s.first, s.first + s.n]) : [],
+            lostSec: _g.reduce((t, g) => t + (g.ms > 0 ? g.ms / 1000 : 0), 0)
+          });
+          morph.af = { ..._busit, rrRule: _rrRule };
+        }
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -72692,6 +72842,9 @@ __exports.PpgDex = window.PpgDex;
            which is a claim about what the gate found. The reason is `beatConfidence`'s own sentence,
            never a borrowed one, and `ecgBuildMeasurementBlocks` carries it to a reader. */
         if (morph) {
+          /* What Klopytat needs beside the beats, for the page that runs it later. */
+          morph.beatMask = Uint8Array.from(_sqiMorph, (v, k) => (v === 0 && sqi[k] > 0 ? 1 : 0));
+          morph.joins = (Array.isArray(rec.gaps) ? rec.gaps : []).filter((g) => g && Number.isFinite(g.idx)).map((g) => g.idx);
           morph.beatsArtifactMasked = _conf.calibrated ? _maskedBeats : null;
           morph.beatsArtifactMaskedReason = _conf.calibrated ? null : _conf.reason;
         }
@@ -72720,7 +72873,7 @@ __exports.PpgDex = window.PpgDex;
       /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
          both numbers, and grades nothing from the file length. */
       tier = 'insufficient';
-      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — no interval is usable, so no validity tier can be graded`;
     } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
@@ -72752,7 +72905,7 @@ __exports.PpgDex = window.PpgDex;
        continuous stretch, so the tier still grades the usable signal — the file is what carries
        less than the grade describes, and the grade says so rather than hiding it. */
     if (edgeMaterial && durMin != null && fileSpanSec != null && uncoveredEdgeSec != null) {
-      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
+      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
     }
 
     prog(100, 'Done');
@@ -72858,6 +73011,9 @@ __exports.PpgDex = window.PpgDex;
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* Aligned with `nn`: 1 where the interval holds a step of the clock. Empty when there is no step.
+         The RR file of the page reads it. No export carries it. */
+      nnSpansSeam: _seamIv,
       /* ∅ F1/F2 — the two populations the MEASURED interval set leaves out beside the dropouts, each
          under its own name. `nNoIntervalSlots` counts the kept slots holding no interval at all, and
          it is 1 whenever raw beat 0 survived the confidence filter. `nSeamIntervals` counts the
@@ -75224,6 +75380,36 @@ __exports.PpgDex = window.PpgDex;
     });
   }
 
+  /* The AF rule on the RR intervals, as the export has carried it since schema 2. */
+  function ecgRrRuleBlock(_rr) {
+    return {
+      verdict: _rr.verdict,
+      flaggedWindowsPct: _rr.suspiciousPct,
+      // the share is over the scored windows, of all the 32-beat windows of the record
+      windowsScored: _rr.windowsScored == null ? null : _rr.windowsScored,
+      windowsTotal: _rr.windowsTotal == null ? null : _rr.windowsTotal,
+      deltaRREntropy: _rr.shannon,
+      /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
+             refused because a dropout ran through them. `null` means the mask never arrived. */
+      windowsSpanningGap: _rr.windowsSpanningGap == null ? null : _rr.windowsSpanningGap,
+      /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
+             were left after the ectopic ones came out. They are in the denominator, unflagged. */
+      windowsNoFeature: _rr.windowsNoFeature == null ? null : _rr.windowsNoFeature
+    };
+  }
+  /* The 5-min windows that the epoch engine refused, each with its reason. The export of the page and
+     the node-export both write this list. No refused window gives no key. */
+  /** @param {any} r @returns {any} */
+  function epochsRefusedKeys(r) {
+    if (!Array.isArray(r.epochsRefused) || !r.epochsRefused.length) return {};
+    return {
+      epochsRefused: r.epochsRefused.map(function (/** @type {any} */ e) {
+        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
+        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
+        return row;
+      })
+    };
+  }
   function ecgBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {};
@@ -75294,6 +75480,7 @@ __exports.PpgDex = window.PpgDex;
         ...filePartsKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
+        ...epochsRefusedKeys(r),
         longRecording: r.longRec,
         timing: ecgTimingBlock(r) // the SAME block the node-export writes — see `ecgTimingBlock`
       },
@@ -75331,7 +75518,7 @@ __exports.PpgDex = window.PpgDex;
            is the division that would show a file edge carrying no beat; `coveragePct` divides by the
            beat span. Each number names its own divisor now. */
         coverageNote:
-          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one.'
+          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. When edgeSettle.applied is true, fileSpanMin leaves out the cut edges at the start and at the end of the file. Stray beats after strap-off do not inflate either one.'
       },
       hrv: {
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
@@ -75364,6 +75551,7 @@ __exports.PpgDex = window.PpgDex;
           wholeRecordHR: r.hr,
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
+          wholeRecordPNN50: r.pnn50 ?? null,
           amo50: _geom.amo50,
           mode: _geom.mode,
           mxDMn: _geom.mxDMn,
@@ -75371,7 +75559,7 @@ __exports.PpgDex = window.PpgDex;
           geometricNote:
             'Baevsky-SI inputs (Brennan/Welltory convention): amo50 = amplitude of the modal RR (%), mode = modal RR (ms), mxDMn = RR variation range (SECONDS). Same values as the ⬇ HRVDex CSV columns; null when the NN series is empty.',
           windowNote:
-            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
+            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD/wholeRecordPNN50 (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
         },
         poincare: {
           sd1: r.sd1,
@@ -75673,21 +75861,38 @@ __exports.PpgDex = window.PpgDex;
                   note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
-            afScreen: {
-              verdict: r.morph.af.verdict,
-              flaggedWindowsPct: r.morph.af.suspiciousPct,
-              // the share is over the scored windows, of all the 32-beat windows of the record
-              windowsScored: r.morph.af.windowsScored == null ? null : r.morph.af.windowsScored,
-              windowsTotal: r.morph.af.windowsTotal == null ? null : r.morph.af.windowsTotal,
-              deltaRREntropy: r.morph.af.shannon,
-              /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
-                 refused because a dropout ran through them. `null` means the mask never arrived. */
-              windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
-              /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
-                 were left after the ectopic ones came out. They are in the denominator, unflagged. */
-              windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
-            }
+            afScreen: r.morph.af.engine
+              ? {
+                  engine: r.morph.af.engine,
+                  verdict: r.morph.af.verdict,
+                  reason: r.morph.af.reason,
+                  /* the share of the analysed time in marked windows of 64 beats; the cut is 30 % */
+                  flaggedTimePct: r.morph.af.flaggedTimePct,
+                  windows: r.morph.af.windows,
+                  flaggedWindows: r.morph.af.flaggedWindows,
+                  /* each run of 5 or more marked windows; `startSample` indexes the joined signal */
+                  episodes: r.morph.af.episodes,
+                  windowCoverPct: r.morph.af.windowCoverPct,
+                  rrRule: ecgRrRuleBlock(r.morph.af.rrRule),
+                  note: 'Busit 0.3, a port of tenhz-af v2.2 (T. Jayarathna, MIT licence). It reads the signal in windows of 64 beats. `short-episode` is five or more marked windows in a row under the 30 % cut. Limits: bursts of noise and many early beats can read as fibrillation, atrial flutter has no answer of its own, and `no-af` does not exclude fibrillation. `rrRule` is the earlier rule on the RR intervals, with its own verdict. A screen of one lead, not a diagnosis.'
+                }
+              : {
+                  ...ecgRrRuleBlock(r.morph.af),
+                  note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+                },
+            /* A second PVC caller. The page runs it after the first paint, so an export without a run says so. */
+            klopytat: r.morph.klopytat
+              ? {
+                  state: r.morph.klopytat.state,
+                  reason: r.morph.klopytat.reason == null ? null : r.morph.klopytat.reason,
+                  version: r.morph.klopytat.version,
+                  pvc: r.morph.klopytat.nPVC == null ? null : r.morph.klopytat.nPVC,
+                  pvcBurdenPct: r.morph.klopytat.pvcBurden == null ? null : r.morph.klopytat.pvcBurden,
+                  beatsAnswered: r.morph.klopytat.beatsAnswered == null ? null : r.morph.klopytat.beatsAnswered,
+                  beatsRefused: r.morph.klopytat.beatsRefused == null ? null : r.morph.klopytat.beatsRefused,
+                  note: r.morph.klopytat.limits == null ? null : r.morph.klopytat.limits
+                }
+              : { state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }
           }
         : null,
       sleep: r.ambulatory
@@ -79932,12 +80137,7 @@ __exports.PpgDex = window.PpgDex;
        floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
-    if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
-      out.recording.epochsRefused = r.epochsRefused.map(function (e) {
-        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
-        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
-        return row;
-      });
+    Object.assign(out.recording, epochsRefusedKeys(r));
     if (r.deviceRR && r.deviceRR.length) {
       /* AN OUTPUT COMPUTED OVER ABSENT INPUT REPORTS THE ABSENCE (§∅). The self train handed to the
          cross-check excludes the intervals `analyze` marked as straddling a dropout — the same
