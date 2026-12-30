@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ae1aa16a8f25" data-compute-hash="8f20007ed12f">
+<html lang="en" data-manifest-hash="e5a31a3dccfb" data-compute-hash="8f20007ed12f">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3+QQvDvyakUBTy0XpMIsHXi9ltxW13wA5tFzF+K1cSs=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-ARYEQxVw5+vhxVxlGo71CtSkCQj5H8MsLoarTyMyDBw=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EZfBlIr0+RQnw61+P048cU+Z0mbPg08Sje++D7C69zM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Vx/h6FUQfSWzhA9JHrcy1agZQ3HMQ/v+2SwTME/Nq+k=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fYQlFMNUEViCY3OZcfLxnqT2FH8c4Vatgvhu+dQXcsc=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.1.0</title>
@@ -3241,6 +3241,12 @@ body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
 /* ── Motion and narrow screens ── */
+/* A narrow card has no free place beside the value: the small line takes its own row below the text. */
+@media screen and (min-width: 721px) and (max-width: 1500px) {
+  .ov-tile:has(> .ov-spark) { flex-wrap: wrap; align-content: space-between; }
+  .ov-tile:has(> .ov-spark) > .ov-tb { flex: 1 0 calc(100% - 40px); }
+  .ov-tile > .ov-spark { position: static; flex: 0 0 74px; width: 74px; height: 24px; margin: 0 0 0 33px; }
+}
 @media (max-width: 1240px) {
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ov-panels { grid-template-columns: minmax(0, 1fr); }
@@ -3478,24 +3484,28 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 .dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
 
 /* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
-main .ev {
+:is(main, aside) .ev {
   display: inline-flex; align-items: center; gap: 4px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
   color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1 !important; /* the badge sheet fades a mark; a word needs its full ink */
 }
-main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
-main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
-main .ev-measured::after { content: "measured"; }
-main .ev-validated::before { background:var(--ev-ink); }
-main .ev-validated::after { content: "validated"; }
-main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
-main .ev-emerging::after { content: "emerging"; }
-main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
-main .ev-experimental::after { content: "experimental"; }
-main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
-main .ev-heuristic::after { content: "rule of thumb"; }
+:is(main, aside) .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+:is(main, aside) .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-measured::after { content: "measured"; }
+:is(main, aside) .ev-validated::before { background:var(--ev-ink); }
+:is(main, aside) .ev-validated::after { content: "validated"; }
+:is(main, aside) .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-emerging::after { content: "emerging"; }
+:is(main, aside) .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-experimental::after { content: "experimental"; }
+:is(main, aside) .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+:is(main, aside) .ev-heuristic::after { content: "rule of thumb"; }
 
 /* A legend that prints the word itself needs the disc only. */
-main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+:is(main, aside) :is(.ov-disc, .dxp-legend, .dx-legend) .ev::after { content: none; }
+
+/* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
+body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
+body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }
@@ -13775,7 +13785,7 @@ global.EegRegistry = {
     teal: 'var(--teal,#3DE0D0)',
     blue: 'var(--blue,#58A6FF)',
     green: 'var(--green,#39D98A)',
-    amber: '#FFB84D',
+    amber: 'var(--amber,#FFB84D)',
     red: 'var(--red,#FF6B7A)',
     purple: 'var(--purple,#a78bfa)',
     grid: 'var(--chart-grid,rgba(255,255,255,.07))',
@@ -15033,7 +15043,7 @@ global.EegRegistry = {
     const t = s.stageTransitions;
     if (!t || !t.counts) return block('list', 'From one stage to the next', '', note(esc(N.review ? WORDS['not-in-export'] : ui().resultWhy(t && t.reason, 'no count of stage pairs'))));
     const cell = (a, b) => (t.counts[a] && t.counts[a][b] != null ? t.counts[a][b] : null);
-    const shade = (a, n) => (n ? Math.round(8 + 22 * Math.log10(1 + n)) : 0);
+    const shade = (a, n) => (n ? Math.round(8 + 20 * Math.log10(1 + n)) : 0);
     return block(
       'list',
       'From one stage to the next',
@@ -20620,7 +20630,7 @@ __exports.EEGDSP = window.EEGDSP;
        3 · THE AXIS STATES ITS OWN ENDS. A chart scaled to its own extremes says nothing about the
            size of what it draws, so every figure prints its top and bottom.
   */
-  var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: '#6F8096' };
+  var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: 'var(--dim,#6F8096)' };
 
   /* The band colors are those of `.eg-seg-*` in EEGDex.src.html and of the lanes of the pages: an SVG stroke
      cannot carry a CSS class that also sets a segment width. */

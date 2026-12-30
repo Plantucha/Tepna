@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a7374b0652fd" data-compute-hash="f206deebfcb9">
+<html lang="en" data-manifest-hash="1301f34aefb0" data-compute-hash="f206deebfcb9">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-86/aNRuNP+BKH7ArrP8wckWaiESymFStdyyrhKC5dTc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-DSJtWkRV8RZO1lDkrOFuTGmH4PpBcmhQm9kKjSa2aLQ=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-uQgglH/dhAyI1KcmuqHlskyGUsg4A63j0jyt4VsywK0=' 'sha256-vws9jLEPTCBmkyFbsQj3KCGeVhpielLRPrVLOJSynfI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-86/aNRuNP+BKH7ArrP8wckWaiESymFStdyyrhKC5dTc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-DSJtWkRV8RZO1lDkrOFuTGmH4PpBcmhQm9kKjSa2aLQ=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EZfBlIr0+RQnw61+P048cU+Z0mbPg08Sje++D7C69zM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aWbgpkgt77ZYaS5Z1PFWSicRE2iUxselS1aXfkaEi2k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uQgglH/dhAyI1KcmuqHlskyGUsg4A63j0jyt4VsywK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -3420,6 +3420,12 @@ body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
 /* ── Motion and narrow screens ── */
+/* A narrow card has no free place beside the value: the small line takes its own row below the text. */
+@media screen and (min-width: 721px) and (max-width: 1500px) {
+  .ov-tile:has(> .ov-spark) { flex-wrap: wrap; align-content: space-between; }
+  .ov-tile:has(> .ov-spark) > .ov-tb { flex: 1 0 calc(100% - 40px); }
+  .ov-tile > .ov-spark { position: static; flex: 0 0 74px; width: 74px; height: 24px; margin: 0 0 0 33px; }
+}
 @media (max-width: 1240px) {
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ov-panels { grid-template-columns: minmax(0, 1fr); }
@@ -3657,24 +3663,28 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 .dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
 
 /* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
-main .ev {
+:is(main, aside) .ev {
   display: inline-flex; align-items: center; gap: 4px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
   color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1 !important; /* the badge sheet fades a mark; a word needs its full ink */
 }
-main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
-main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
-main .ev-measured::after { content: "measured"; }
-main .ev-validated::before { background:var(--ev-ink); }
-main .ev-validated::after { content: "validated"; }
-main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
-main .ev-emerging::after { content: "emerging"; }
-main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
-main .ev-experimental::after { content: "experimental"; }
-main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
-main .ev-heuristic::after { content: "rule of thumb"; }
+:is(main, aside) .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+:is(main, aside) .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-measured::after { content: "measured"; }
+:is(main, aside) .ev-validated::before { background:var(--ev-ink); }
+:is(main, aside) .ev-validated::after { content: "validated"; }
+:is(main, aside) .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-emerging::after { content: "emerging"; }
+:is(main, aside) .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-experimental::after { content: "experimental"; }
+:is(main, aside) .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+:is(main, aside) .ev-heuristic::after { content: "rule of thumb"; }
 
 /* A legend that prints the word itself needs the disc only. */
-main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+:is(main, aside) :is(.ov-disc, .dxp-legend, .dx-legend) .ev::after { content: none; }
+
+/* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
+body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
+body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }
@@ -4168,7 +4178,7 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
         <div class="srb-score" id="srbScore">—</div>
-        <div><div class="srb-label">rMSSD</div><div class="srb-note" id="srbNote">—</div></div>
+        <div><div class="srb-label" id="srbLabel">rMSSD</div><div class="srb-note" id="srbNote">—</div></div>
       </div>
       <div class="loaded-card" id="sidebarDataCard" style="display:none">
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
@@ -30080,7 +30090,7 @@ __exports.PpgDex = window.PpgDex;
     teal: 'var(--teal,#3DE0D0)',
     blue: 'var(--blue,#58A6FF)',
     green: 'var(--green,#39D98A)',
-    amber: '#FFB84D',
+    amber: 'var(--amber,#FFB84D)',
     red: 'var(--red,#FF6B7A)',
     purple: 'var(--purple,#a78bfa)',
     grid: 'var(--chart-grid,rgba(255,255,255,.07))',
@@ -32074,6 +32084,7 @@ __exports.PPGUI = window.PPGUI;
       srbScore.textContent = rm == null ? '—' : rm.toFixed(0);
       srbScore.style.setProperty('--srb-color', css);
     }
+    if ($('srbLabel')) $('srbLabel').innerHTML = (rm == null || typeof evBadge !== 'function' ? '' : evBadge('rMSSD')) + 'rMSSD';
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];
     if (srb) srb.style.display = 'flex';
   }
