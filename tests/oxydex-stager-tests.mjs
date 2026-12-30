@@ -367,9 +367,14 @@ const ok = (cond, what) => {
     };
     const inner = (() => {
       const r = readFileSync(new URL('../oxydex-render.js', import.meta.url), 'utf8');
-      const src = r.slice(r.indexOf('function oxyStageNetInner('), r.indexOf('function oxyStageNetSection('));
+      const src = r.slice(r.indexOf('function oxyStripNames('), r.indexOf('function oxyStageNetSection('));
       const w = { OxyDexStager: { netPeek: (n) => n._stageNet, stageStripSvg } };
-      return new Function('window', 'escHTML', '_oxyBadgeById', src + '\nreturn oxyStageNetInner;')(w, String, (id) => `<b data-badge="${id}"></b>`);
+      return new Function('window', 'escHTML', '_oxyBadgeById', '_ntPhone', src + '\nreturn oxyStageNetInner;')(
+        w,
+        String,
+        (id) => `<b data-badge="${id}"></b>`,
+        () => false
+      );
     })();
     const page = (r) => inner({ _stageNet: r });
     const line = (sN, pN, n) => `scored epochs with no measured second of their own: SpO₂ ${sN} · pulse ${pN} (of ${n};`;

@@ -88489,6 +88489,518 @@
       T.ok('…the table names it once, and a clean card names none', /are refused — <code>clock-seam<\/code>/.test(seam.html) && !/refused/.test(out.html), seam.html.slice(0, 200));
     });
 
+    /* The pages of the OxyDex look, run with made-up results. The page below knows only an element that the source page
+       has or that the file itself wrote before, so a chart with no place on the page draws nothing and its leg reds. */
+    group('OxyDex pages — the pages show the finished result, and an absent value keeps its reason', 'oxydex-look-render · absence · escape', function (T) {
+      var src = env.sources || {},
+        look = src['oxydex-look-render.js'] || '',
+        parts = src['dex-parts-render.js'] || '',
+        page = (env.srcHtml || {})['OxyDex.src.html'] || '',
+        dsp = src['oxydex-dsp.js'] || '',
+        render = src['oxydex-render.js'] || '',
+        sheet = ((env.docs || {})['oxydex-workstation.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      if (!look || !parts || !page || !dsp || !render || !env.DexTimeline) {
+        T.skip('the OxyDex page file, its parts and the time line', 'not loaded in this runner');
+        return;
+      }
+      var esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      var open = function (rows) {
+        var els = {},
+          lanes = null;
+        var node = function (id) {
+          var cls = {},
+            el = {
+              id: id || '',
+              innerHTML: '',
+              textContent: '',
+              hidden: false,
+              value: '',
+              style: {},
+              dataset: {},
+              children: [],
+              childNodes: [],
+              classList: { contains: (c) => !!cls[c], add: (c) => (cls[c] = 1), remove: (c) => delete cls[c], toggle: (c, on) => (on ? (cls[c] = 1) : delete cls[c]) },
+              addEventListener: function () {},
+              appendChild: function (x) {
+                x.parentElement = el;
+                el.children.push(x);
+                return x;
+              },
+              setAttribute: function () {},
+              closest: () => node(''),
+              insertAdjacentHTML: function (_w, h) {
+                el.innerHTML += h;
+              },
+              querySelector: () => null,
+              querySelectorAll: (q) => (q === '.ox-sum > div' ? [node(''), node(''), node('')] : []),
+              replaceChildren: function (x) {
+                el.innerHTML = x ? x.innerHTML : '';
+              }
+            };
+          return el;
+        };
+        var made = [];
+        var text = () =>
+          Object.keys(els)
+            .map((k) => els[k].innerHTML)
+            .concat(made.map((x) => x.innerHTML))
+            .join('\n');
+        var doc = {
+          body: node('body'),
+          getElementById: function (id) {
+            if (els[id]) return els[id];
+            if (page.indexOf('id="' + id + '"') < 0 && text().indexOf('id="' + id + '"') < 0) return null;
+            els[id] = node(id);
+            els[id].previousElementSibling = node('');
+            made.push(els[id].previousElementSibling);
+            return els[id];
+          },
+          createElement: function () {
+            var x = node('');
+            made.push(x);
+            return x;
+          },
+          querySelector: () => null,
+          querySelectorAll: (q) => (/^(#oxOld-numbers|\.oxy-fulltable) tbody tr$/.test(q) ? rows || [] : []),
+          addEventListener: function () {}
+        };
+        var w = {
+          DexTimeline: Object.assign({}, env.DexTimeline, {
+            create: function (o) {
+              return {
+                open: function (x) {
+                  lanes = { night: x, opts: o };
+                },
+                time: () => 0,
+                setTime: function () {},
+                clear: function () {}
+              };
+            }
+          }),
+          MetricRegistry: { badge: (g) => '<i class="ev-probe" data-g="' + g + '"></i>' },
+          evBadge: (l) => '<i class="ev-probe" data-l="' + l + '"></i>',
+          escHTML: esc,
+          _oxyAdult: () => true,
+          renderAll: function () {},
+          addEventListener: function () {}
+        };
+        new Function('window', 'document', parts)(w, doc);
+        w.axisRoom = new Function(render.slice(render.indexOf('function axisRoom('), render.indexOf('function axisNum(')) + 'return axisRoom;')();
+        new Function('window', 'document', 'MutationObserver', 'matchMedia', look)(
+          w,
+          doc,
+          function () {
+            this.observe = function () {};
+          },
+          undefined
+        );
+        return {
+          L: w.OxyLook,
+          body: doc.body,
+          html: (id) => (els[id] ? els[id].innerHTML : ''),
+          text: (id) => (els[id] ? els[id].textContent : ''),
+          all: text,
+          lanes: () => lanes
+        };
+      };
+      var T0 = Date.UTC(2026, 0, 1, 22, 0, 0),
+        H = 3600;
+      /* A made-up night of 2 hours. `gap` is a stretch in seconds with no oxygen and no pulse. */
+      var night = function (o) {
+        o = o || {};
+        var sp = [],
+          hr = [],
+          i,
+          out = (s) => !!o.gap && s >= o.gap[0] && s < o.gap[1];
+        for (i = 0; i < 2 * H; i++) {
+          sp.push(out(i) ? null : 96 + (i % 2));
+          hr.push(out(i) ? null : 58 + (i % 5));
+        }
+        var ev = function (s, nadir) {
+          return { startTMs: T0 + s * 1000, endTMs: T0 + (s + 32) * 1000, nadir: nadir, depth: 96 - nadir, duration: 32, recovery: 4 };
+        };
+        return Object.assign(
+          {
+            t0Ms: T0,
+            tEndMs: T0 + 2 * H * 1000,
+            date: '2026-01-01',
+            fname: 'made-up.csv',
+            stats: { start: '22:00:00', end: '00:00:00', durationMin: 120, spo2MeasuredSec: 2 * H },
+            ctPrec: { ctAbsentSec: o.gap ? o.gap[1] - o.gap[0] : 0 },
+            sqCensus: { rows: 2 * H, stamps: 2 * H, stepSec: 1, expected: 2 * H, channels: {} },
+            desat: { events: [ev(1800, 88), ev(5400, 90)] },
+            odi4: { rate: 1, count: 2 },
+            tIdx: {},
+            hrQuart: null,
+            rmssdArc: [],
+            tchEpochs: Array.from({ length: 24 }, (_x, k) => ({ tMs: T0 + k * 300000, hr: out(k * 300) ? null : 60 + (k % 3) })),
+            spo2Series: sp,
+            hrSeries: hr
+          },
+          o.over || {}
+        );
+      };
+
+      // ── the parts of the page ─────────────────────────────────────────────
+      var ids = ((/const PARTS =\s*'([^']+)'/.exec(look) || [])[1] || '').split(' ');
+      T.ok('the file names its places on the page', ids.length > 15, String(ids.length));
+      T.eq('each place is on the source page', ids.filter((id) => page.indexOf('id="' + id + '"') < 0).join(), '');
+      var keys = (page.match(/<section class="dx-page" id="ox-(\w+)"/g) || []).map((x) => x.replace(/^.*ox-|"$/g, ''));
+      T.eq('the page has its nine pages in the order of the menu', keys.join(), 'night,oxygen,pulse,sleep,numbers,nights,quality,files,profile');
+      T.eq('each page has one place in the menu of the side', keys.filter((k) => page.split('href="#ox-' + k + '"').length < 3).join(), '');
+
+      // ── the words of the flags ────────────────────────────────────────────
+      var A = open(),
+        W = A.L.flagWords,
+        val = { SPO2_NADIR_GATED: '(64→88)', CADENCE_THINNED: '(0.5s)', CADENCE_HELD: '(4s)', RESTLESS_NIGHT: '(41%)', HRV_LOW_pNN3: '(0.1%)' },
+        codes = (dsp.match(/f\.push\(\{ code: '[A-Za-z0-9_]+|code: 'NOT_FULLY_ASSESSED/g) || []).map((x) => x.replace(/^.*'/, '')).filter((c, i, l) => l.indexOf(c) === i);
+      T.ok('the leg reads the flag codes of the calculation', codes.length >= 30, String(codes.length));
+      T.eq(
+        'each flag code of the calculation has words on the page',
+        codes
+          .filter(function (c) {
+            var bare = W(c),
+              withValue = W(c + (val[c] || '(7)'));
+            return !(bare || withValue) || /#/.test((withValue || bare).text) || (withValue || bare).text.indexOf(c) >= 0;
+          })
+          .join(),
+        ''
+      );
+      T.eq('a value of a code stands in its words', W('ODI4_NO_SUCH') === null && W('SBII_Q5(82.6)').text, 'SBII 82.6, group 5 of 5 in the SHHS study');
+      T.eq('a code that the table does not know has no words, so the page prints the code', W('<b>X</b>'), null);
+      T.eq('a night that is not fully assessed names its share', W('NOT_FULLY_ASSESSED', 0.412).text, 'Not fully assessed, oxygen measured in 41.2 % of the time');
+      T.eq('a name of every object is not a flag code', [W('constructor'), W('toString')].join(), ',');
+      T.ok('a fact of the recording is a note, and a finding is not', W('SENSOR_WARMUP_TRIMMED(60)').note === true && W('T90_ELEVATED').note === false);
+
+      // ── the cards ─────────────────────────────────────────────────────────
+      var cards = (/const CARDS = \[([\s\S]*?)\n  \];/.exec(look) || [])[1] || '',
+        named = [];
+      cards.replace(/\[\s*'(Night|Oxy|Pulse|Sleep)',\s*'[^']*',\s*'((?:[^'\\]|\\.)*)',\s*'((?:[^'\\]|\\.)*)'/g, function (_m, p, _name, old) {
+        named.push([p, old]);
+        return '';
+      });
+      T.ok('the leg reads the cards', named.length >= 45, String(named.length));
+      T.eq(
+        'no number has two cards',
+        named
+          .map((x) => x[1])
+          .filter((x, i, l) => l.indexOf(x) !== i)
+          .join(),
+        ''
+      );
+      T.eq(
+        'each card takes a tile that the render file writes',
+        named
+          .map((x) => x[1])
+          .filter((x) => render.indexOf("'" + x + "'") < 0 && render.indexOf('>' + x) < 0)
+          .join(),
+        ''
+      );
+      ['Night', 'Oxy', 'Pulse', 'Sleep'].forEach(function (p) {
+        var k = named.filter((x) => x[0] === p).length;
+        T.ok(p + ' has 10 to 15 cards', k >= 10 && k <= 15, String(k));
+      });
+
+      // ── a full night ──────────────────────────────────────────────────────
+      A.L.draw([night()]);
+      T.ok('a loaded night marks the page', A.body.classList.contains('has-data'));
+      T.eq('the time line gets the whole recording', [A.lanes().night.total, A.lanes().night.t0Ms].join(), [2 * H, T0].join());
+      T.ok('the head names the time and the seconds with no value', /^2\.0 h from start to end, 0 s with no oxygen value$/.test(A.text('ovCover')), A.text('ovCover'));
+      T.eq(
+        'the line of the pulse is one piece',
+        (
+          A.html('oxFive')
+            .match(/<path class="ln b" d="[^"]*/)[0]
+            .match(/M/g) || []
+        ).length,
+        1
+      );
+      T.eq('each dip has one dot', (A.html('oxDep').match(/<circle/g) || []).length, 2);
+      T.ok('a file with a row for each time has no absent row', /Absent rows[\s\S]{0,300}?none/.test(A.html('oxQualTiles')), A.html('oxQualTiles').slice(0, 400));
+      T.ok('no part of the page prints a missing value as a word of the code', !/undefined|NaN|\[object/.test(A.all()), (/.{40}(undefined|NaN|\[object).{40}/.exec(A.all()) || [''])[0]);
+
+      // ── a night whose length was not measured ─────────────────────────────
+      var U = open();
+      U.L.draw([night({ over: { stats: { start: null, end: null, durationMin: null } } })]);
+      T.eq('a night with no measured length says so, and prints no 0', [U.text('ovRange'), U.text('ovCover')].join('|'), 'length not known|');
+      // ── a night with a gap ────────────────────────────────────────────────
+      var B = open();
+      B.L.draw([night({ gap: [2400, 4200], over: { sqCensus: { rows: 5400, stamps: 5400, stepSec: 1, expected: 7200, channels: {} } } })]);
+      T.eq(
+        'the line of the pulse breaks at the gap',
+        (
+          B.html('oxFive')
+            .match(/<path class="ln b" d="[^"]*/)[0]
+            .match(/M/g) || []
+        ).length,
+        2
+      );
+      T.ok('the head names the gap in minutes', /, 30 min with no oxygen value$/.test(B.text('ovCover')), B.text('ovCover'));
+      T.ok('the quality page names one gap and its length', /1 gap, longest 30 min/.test(B.html('oxQualTiles')), B.html('oxQualTiles').slice(0, 500));
+      T.ok('the quality page counts the absent rows', /Absent rows[\s\S]{0,300}?1800/.test(B.html('oxQualTiles')));
+      T.eq('each channel has a hatch at the gap, and a full night has none', [B, A].map((x) => (x.html('oxStrip').match(/No value<\/title>/g) || []).length).join(), '2,0');
+      T.ok(
+        'a quarter with no pulse gives the reason and no point',
+        /at least one quarter of the night has no pulse value/.test(B.html('oxQuart')) && !/<circle/.test(B.html('oxQuart')),
+        B.html('oxQuart')
+      );
+      var S = open(),
+        sq = night({ over: { hrQuart: { hrQ1: 61, hrQ2: 60, hrQ3: 58, hrQ4: 59 } } });
+      S.L.draw([sq]);
+      T.ok('each quarter names its start time', /Q1 22:00/.test(S.html('oxQuart')) && /Q3 23:00/.test(S.html('oxQuart')), S.html('oxQuart').slice(0, 300));
+
+      // ── a saved review has no series ──────────────────────────────────────
+      var R = open();
+      R.L.draw([night({ over: { spo2Series: null, hrSeries: null } })], { events: [] });
+      T.eq('a review opens no time line', R.lanes(), null);
+      T.eq('a review puts each dip at its time, and not at the edge of the chart', (R.html('oxDep').match(/cx="[^"]*"/g) || []).join(), (A.html('oxDep').match(/cx="[^"]*"/g) || []).join());
+      T.ok('…and the axis of that chart has clock times', /23:00/.test(R.html('oxDep')), R.html('oxDep').slice(-300));
+      T.ok(
+        'on paper a review prints its clinical summary only',
+        /body\.oxy-review \.dx-page:not\(\[data-view="night"\]\)[^{]*body\.oxy-review #oxNotes > :not\(\.oxy-clinical\) \{ display: none !important; \}/.test(sheet)
+      );
+
+      // ── the table, the source and Clear ───────────────────────────────────
+      var row = (a, b, away) => ({
+        cells: [a, b, '', '', '', 'x raised'].map((t) => ({ textContent: t })),
+        dataset: {},
+        textContent: a + b,
+        hidden: false,
+        closest: () => (away ? null : {})
+      });
+      var rows = [
+        row('measured Active flags', 'T90_ELEVATED · MADE_UP_CODE'),
+        row('measured Gap Label', 'Clean'),
+        row('measured Other', 'Clean'),
+        row('Active flags', 'T90_ELEVATED · HRV_FLOOR_HIGH(66)'),
+        row('Active flags', 'OK'),
+        row('Active flags', 'NOT_FULLY_ASSESSED', true),
+        row('Active flags', 'NOT_FULLY_ASSESSED')
+      ];
+      var F = open(rows);
+      F.L.draw([night({ over: { flags: [{ code: 'NOT_FULLY_ASSESSED', sev: 'info', measuredShare: 0.4 }] } })]);
+      T.ok(
+        'the row of the flags has words, and a code with no words stays',
+        !/T90_ELEVATED/.test(rows[0].cells[1].textContent) && /MADE_UP_CODE$/.test(rows[0].cells[1].textContent),
+        rows[0].cells[1].textContent
+      );
+      T.eq('the search still finds the code', rows[0].dataset.find, 'T90_ELEVATED · MADE_UP_CODE');
+      T.eq('a night with no gap is not called clean, and another row keeps its text', [rows[1].cells[1].textContent, rows[2].cells[1].textContent].join(), 'none,Clean');
+      T.eq('the row counts the flags and the notes apart', [0, 3, 4].map((k) => rows[k].cells[5].textContent).join('|'), '2 flags|1 flag, 1 note|no flag');
+      T.eq('the measured share of the selected night goes in no table of another night', [5, 6].map((k) => /40 %/.test(rows[k].cells[1].textContent)).join(), 'false,true');
+      // ── a value that the lowest oxygen leaves out, and the amount of deep sleep ─
+      var leaves = (over) => {
+        var o = open();
+        o.L.draw([
+          night({ over: Object.assign({ tIdx: { 95: { secs: 120, pct: 2 }, 90: { secs: 60, pct: 1 } }, spo2Adv: { nadirBins: { above91: 1, b90_91: 0, b88_89: 1, b85_87: 0, below85: 0 } } }, over) })
+        ]);
+        return (o.html('oxOxyCards').match(/This chart includes the values that the lowest oxygen leaves out\./g) || []).length;
+      };
+      T.eq('two charts name a value left out, on a night with one only', [leaves({ stats: { minSpo2: 88, minSpo2Raw: 64 } }), leaves({ stats: { minSpo2: 88 } })].join(), '2,0');
+      T.ok('the time below each level takes the grade of the measured seconds', /'Time below each level', 'CT<90'/.test(look) && /name: 'Awake', unit: '', ev: 'Asleep \/ Awake'/.test(look));
+      var fus = src['oxydex-fusion.js'] || '',
+        deepAt = fus.indexOf("if (key === 'stageProxy' && /^nremDeep/.test(f)) {"),
+        deepRow = deepAt < 0 ? null : new Function('key', 'f', 'groupRows', '_oxyPretty', fus.slice(deepAt, fus.indexOf('return;', deepAt)) + '}'),
+        out = [];
+      T.ok('the rule of the deep rows sliced', !!deepRow);
+      T.ok('no text of the page gives an amount of deep sleep', !/deep ≈/i.test(fus + render + look) && fus.indexOf('REM ≈ ') > 0);
+      T.ok('a value with a plus sign keeps its unit', new RegExp((/got = \/(.*)\/\.exec\(text\)/.exec(look) || [])[1] || '$^').test('+3.99'));
+      T.ok('…and a word is no value', !new RegExp((/got = \/(.*)\/\.exec\(text\)/.exec(look) || [])[1] || '').test('— none'));
+      T.ok(
+        'an error of the drawing stands above all pages, and the next good drawing takes it away',
+        /showError\('Not all pages were drawn: ' \+ e\.message\)/.test(render) && /_told\.dataset\.render\) \{\s*delete _told\.dataset\.render;\s*_told\.style\.display = 'none';/.test(render)
+      );
+      if (deepRow) {
+        for (const f of ['nremDeepSec', 'nremDeepMin', 'nremDeepPct', 'nremDeepLabel', 'remProxyMin']) deepRow('stageProxy', f, out, String);
+        T.eq(
+          'each deep row stays, with a dash and its reason, and the REM row is not taken',
+          out.map((x) => x.m + x.v + x.note).join('|'),
+          ['Sec', 'Min', 'Pct', 'Label'].map((k) => 'nremDeep' + k + '—not shown: this app gives no count of deep sleep').join('|')
+        );
+      }
+      /* The charts across nights. The room at the left comes from the labels, and an area starts at zero only. */
+      var cutOf = (a, b) => render.slice(render.indexOf(a), render.indexOf(b)),
+        line = null;
+      try {
+        line = new Function(
+          'C',
+          'shortDate',
+          'escHTML',
+          'smoothVals',
+          'evBadge',
+          'var _gcSmooth = 0, _lineChartCache = {}, _hrvChartUid = 0;' +
+            cutOf('function _smoothPath(', 'function lineChart(').replace(/function lineChart[\s\S]*/, '') +
+            cutOf('function axisRoom(', '/* ONE PLACE GRADES THE SLEEP STABILITY SCORE.') +
+            cutOf('function lineChart(', 'function spikeTimeline(') +
+            'return { lineChart: lineChart, barChart: barChart };'
+        )(
+          { bg: '#000' },
+          String,
+          esc,
+          (v) => v,
+          () => ''
+        );
+      } catch (e) {
+        T.ok('the chart code of the nights sliced', false, String(e));
+      }
+      if (line) {
+        var chart = (values, opts) => line.lineChart([{ label: 'x', color: '#123456', fill: true, values: values }], ['2026-01-02', '2026-01-01'], opts),
+          ends = (svg) => [...svg.matchAll(/<text x="([\d.]+)" y="[\d.]+" text-anchor="end"[^>]*font-size="13"[^>]*>([^<]*)</g)].filter((m) => !/2026/.test(m[2])).map((m) => [+m[1], m[2]]),
+          fits = (svg) => ends(svg).length > 2 && ends(svg).every((m) => m[0] - m[1].length * 10.8 >= 0),
+          high = chart([96.5, 96], { yMin: 90, yMax: 100, dec: 1 }),
+          low = chart([-0.9, -0.5], { yMin: -1, yMax: 0, dec: 2 });
+        T.ok('a long label of a line chart has room at its left', fits(high) && ends(high).some((m) => m[1] === '100.0'), JSON.stringify(ends(high)));
+        T.ok('…and a negative label too, with the minus sign', fits(low) && ends(low).some((m) => m[1] === '−1.00') && !/>-\d/.test(low), JSON.stringify(ends(low)));
+        T.ok(
+          'the last value stands at the right of its dot, and it is whole',
+          [high, low].every((svg) => {
+            var dot = /<circle cx="([\d.]+)" cy="[\d.]+" r="3.5"/.exec(svg),
+              t = /<text x="([\d.]+)" y="[\d.]+" text-anchor="start"[^>]*font-weight="600"[^>]*>([^<]*)</.exec(svg);
+            return dot && t && +t[1] >= +dot[1] + 6 && +t[1] + t[2].length * 10.8 <= 460;
+          }),
+          high.slice(-400)
+        );
+        T.ok('…and a label of a bar chart', fits(line.barChart([{ label: 'x', color: '#123456', values: [1200, 900] }], ['2026-01-02', '2026-01-01'], { dec: 1 })));
+        T.eq('an area is drawn from zero, and an axis that starts higher draws the line alone', [chart([3, 2], { yMin: 0, yMax: 4 }), high].map((x) => /fill="url\(#lg/.test(x)).join(), 'true,false');
+      }
+      T.ok(
+        'oxygen is teal and the pulse is blue in the charts across nights',
+        /label: 'Mean SpO₂',\s*color: C\.teal/.test(render) && /label: 'Min SpO₂', color: C\.teal/.test(render) && /label: 'pNN3 %',\s*color: C\.blue/.test(render)
+      );
+      /* The blocks two in a row. A hidden block is no neighbor. */
+      var pairCode = look.slice(look.indexOf('  function pair() {'), look.indexOf('  /** One card at the end of the page: the sentence')),
+        blocks = (list) => {
+          var half = list.map((t) => {
+              var c = {};
+              return { t: t, classList: { add: (k) => (c[k] = 1), remove: (k) => delete c[k] }, matches: () => /c/.test(t), wide: () => !!c['ox-wide'] };
+            }),
+            run = new Function('doc', 'getComputedStyle', pairCode + 'return pair;')({ querySelectorAll: () => [{ querySelectorAll: () => half }] }, (x) => ({
+              display: /h/.test(x.t) ? 'none' : 'block'
+            }));
+          run();
+          return { half: half, run: run, wide: () => half.map((x) => +x.wide()).join('') };
+        };
+      T.eq(
+        'the block with no neighbor takes the full row: the last one that is no chart, or the last chart',
+        ['c,c,b', 'c,c,c', 'c,c', 'c,b,b,b', 'c,b'].map((x) => blocks(x.split(',')).wide()).join(),
+        '001,001,00,0000,00'
+      );
+      T.eq('a hidden block is no neighbor', [blocks(['c', 'ch', 'b', 'b']).wide(), blocks(['c', 'ch']).wide()].join(), '0001,10');
+      var turn = blocks(['c', 'ch']);
+      turn.half[1].t = 'c';
+      turn.run();
+      T.eq('a block that comes with a deeper level takes the full row back', turn.wide(), '00');
+      var namesAt = render.indexOf('function oxyStripNames('),
+        strip = namesAt < 0 ? null : new Function(render.slice(namesAt, render.indexOf('\n}\n', namesAt) + 3) + 'return oxyStripNames;')();
+      T.ok('the rule of the stage names sliced', !!strip);
+      if (strip)
+        T.eq(
+          'the stage names stand at the left of the first epoch, and the epochs keep their places',
+          strip('<svg viewBox="0 0 640 56"><rect x="0.00"/><text x="2" y="9">wake</text><text x="2" y="23">rem</text></svg>'),
+          '<svg viewBox="-46 0 686 56"><rect x="0.00"/><text x="-44" y="9">wake</text><text x="-44" y="23">rem</text></svg>'
+        );
+      T.ok('the strip of the page goes through that rule', /oxyStripNames\(window\.OxyDexStager\.stageStripSvg\(/.test(render));
+      T.ok('a reason and a name wrap, so none is cut', /main :is\(\.m-unit, \.ss-label\) \{ white-space: normal; overflow: visible; text-overflow: clip; \}/.test(sheet));
+      /* ── a column that the file does not have ── */
+      var zeros = { 95: { secs: 0, pct: 0 }, 90: { secs: 0, pct: 0 } },
+        ch = (hr, sp) => ({ rows: 7200, stamps: 7200, stepSec: 1, expected: 7200, channels: { hr: { flatRuns: hr, bar: 30, flatSamples: 0 }, spo2: { plateauRuns: sp, plateauSamples: 0 } } }),
+        nil = Array(2 * H).fill(null),
+        tileOf = (o, name) =>
+          (
+            o
+              .html('oxQualTiles')
+              .split('<div class="ov-tile">')
+              .find((x) => x.indexOf(name) >= 0) || ''
+          ).replace(/<[^>]*>/g, '|'),
+        noOx = open(),
+        noHr = open();
+      noOx.L.draw([night({ over: { spo2Series: nil, desat: { events: [] }, tIdx: zeros, sqCensus: ch(2, 0), spo2Adv: { nadirBins: { above91: 0, b90_91: 0, b88_89: 0, b85_87: 0, below85: 0 } } } })]);
+      noOx.lanes().opts.onTime(3600);
+      T.eq('a file with no oxygen names that, and does not count 0 dips', noOx.html('oxDip').replace(/<[^>]*>/g, ''), 'No result: the file has no oxygen value.');
+      T.eq('…and draws no zero below each level', noOx.html('oxLim').replace(/<[^>]*>/g, ''), 'No result: the file has no oxygen value.');
+      T.ok('…and no chart of 0 dips', noOx.html('oxOxyCards').indexOf('oxBin') < 0);
+      T.ok(
+        '…and the time with no oxygen value names no longest gap',
+        /the file has no oxygen value/.test(tileOf(noOx, 'Time with no oxygen value')) && !/longest/.test(tileOf(noOx, 'Time with no oxygen value')),
+        tileOf(noOx, 'Time with no oxygen value')
+      );
+      var kept = open();
+      kept.L.draw([night({ over: { spo2Series: null, hrSeries: null, desat: { events: [] }, tIdx: zeros, stats: { durationMin: 120, nSpo2: 0 } } })], { events: [] });
+      T.eq('a saved night with no oxygen gives the reason too', kept.html('oxLim').replace(/<[^>]*>/g, ''), 'No result: the file has no oxygen value.');
+      var early = open();
+      early.L.draw([night({ gap: [0, 1200], over: { ctPrec: { ctAbsentSec: 1140 } } })]);
+      T.ok(
+        'a gap at the start that is longer than the total prints no longest gap',
+        /1 gap/.test(tileOf(early, 'Time with no oxygen value')) && !/longest/.test(tileOf(early, 'Time with no oxygen value')),
+        tileOf(early, 'Time with no oxygen value')
+      );
+      T.ok('…and no count of runs at the ceiling', /\|—\|.*the file has no oxygen value/.test(tileOf(noOx, 'Oxygen runs at the ceiling')), tileOf(noOx, 'Oxygen runs at the ceiling'));
+      var full = open();
+      full.L.draw([night({ over: { desat: { events: [] }, tIdx: zeros, sqCensus: ch(0, 0) } })]);
+      full.lanes().opts.onTime(3600);
+      T.eq('a measured night with no dip says so', full.html('oxDip').replace(/<[^>]*>/g, ''), 'No dip of 4 % on this night.');
+      T.ok(
+        '…and its counts of 0 print',
+        [tileOf(full, 'Oxygen runs at the ceiling'), tileOf(full, 'Flat pulse runs')].every((x) => /\|0\|/.test(x)),
+        tileOf(full, 'Flat pulse runs')
+      );
+      var said = (frozen, n) => {
+        var o = open();
+        o.L.draw([night({ over: { stats: { durationMin: 120, spo2RunLongestSec: 90, spo2RunPulseFrozen: frozen, spo2RunPulseSamples: n } } })]);
+        return (/the pulse stood still too|the pulse moved in this time|no pulse value in this time|too few pulse values/.exec(tileOf(o, 'Longest run of one oxygen value')) || [''])[0];
+      };
+      T.eq(
+        'the pulse in the longest run stood still, moved, was absent, or had too few values',
+        [said(true, 90), said(false, 90), said(null, 0), said(null, 1)].join('|'),
+        'the pulse stood still too|the pulse moved in this time|no pulse value in this time|too few pulse values'
+      );
+      noHr.L.draw([night({ over: { hrSeries: nil, sqCensus: ch(0, 3) } })]);
+      T.ok('a file with no pulse has no count of flat pulse runs', /\|—\|.*the file has no pulse value/.test(tileOf(noHr, 'Flat pulse runs')), tileOf(noHr, 'Flat pulse runs'));
+
+      /* ── a saved file can hold any text in a field ── */
+      var bad = '<img src=x>',
+        evil = open();
+      evil.L.draw([
+        night({
+          over: {
+            stats: { durationMin: 120, spo2RunLongestSec: 90, motionOverlap: { below90MovingPct: 1, below90MovingN: bad, below90N: bad } },
+            rowsDropped: { total: 1, short: bad, unreadable: bad, outOfRange: bad, stamp: bad },
+            clockSeamScan: { scanned: true, seams: 0, unsettled: bad },
+            settle: { applied: true, firstRow: bad },
+            spo2Adv: { nadirBins: { above91: 1, b90_91: bad, b88_89: 0, b85_87: 0, below85: 0 } },
+            sqCensus: { rows: bad, stamps: 1, stepSec: 1, expected: bad, channels: { hr: { flatRuns: 1, bar: bad, flatSamples: bad }, spo2: { plateauRuns: 1, plateauSamples: bad } } }
+          }
+        })
+      ]);
+      T.ok('the markup of a saved file is text on the page', /&lt;img src=x&gt;/.test(evil.html('oxQualTiles')) && !/<img/.test(evil.all()), (/.{60}<img/.exec(evil.all()) || [''])[0]);
+
+      /* ── two recordings of one date ── */
+      var twin = open(),
+        rec = (rate, h) => night({ over: { date: '2026-01-02', t0Ms: T0 + 864e5 + h * 36e5, odi4: { rate: rate, count: 2 } } }),
+        three = [rec(7, 3), rec(5, 0), night({ over: { odi4: { rate: 1, count: 2 } } })],
+        lastBar = () => (/<title>01-02: ([^<]*)</.exec(twin.html('oxTrend')) || [])[1];
+      twin.L.draw(three);
+      var firstOne = lastBar();
+      twin.L.open(1);
+      twin.L.draw(three);
+      T.eq('two recordings of one date: the bar of that day is the selected recording', [firstOne, lastBar()].join(), '7,5');
+      var wide = open();
+      wide.L.draw([rec(1234.5, 0), night({ over: { odi4: { rate: 1, count: 2 } } })]);
+      T.ok('a long label of a bar chart of the pages has the room that its length needs', +(/<path d="M([\d.]+) /.exec(wide.html('oxTrend')) || [])[1] >= 6 * 10.8, wide.html('oxTrend').slice(0, 200));
+      T.ok('the paper of a print starts no redraw', /addEventListener\('change', \(\) => N && !body\.classList\.contains\('dx-paper'\) && phone\(\) !== DREW/.test(look));
+      T.ok(
+        'the charts across nights stand one in a row on paper, so the shell measures the printed size',
+        /body\.dx-paper main \.chart-grid\.chart-grid \{ grid-template-columns: minmax\(0, 1fr\) !important; \}/.test(sheet)
+      );
+      T.ok('the page names the source of the two group limits', /Hui 2024, Respirology, 4,485 people of the SHHS study/.test(look));
+      var X = open();
+      X.L.draw([night({ over: { date: '<img src=x>' } }), night({ over: { date: '2026-01-03', t0Ms: T0 + 2 * 864e5 } })]);
+      T.ok('the date of a night is escaped in the list of nights', /&lt;img src=x&gt;/.test(X.html('oxNight')) && !/<img/.test(X.html('oxNight')), X.html('oxNight'));
+      A.L.clear();
+      T.eq('Clear empties each place', ids.filter((id) => A.html(id) !== '').join(), '');
+      T.eq('…and the head, and the mark of a loaded night', [A.text('ovCover'), A.text('ovNight'), A.body.classList.contains('has-data')].join(), ',,false');
+    });
+
     /* The pages of the PulseDex look, run with made-up results. The file reads a finished result and draws it, so
        each leg here asks one thing: does the page show what the result holds, and does a gap stay a gap? */
     group('PulseDex pages — the charts show the finished result, and a gap keeps its reason', 'pulsedex-look-render · pulsedex-overview · absence · escape', function (T) {
@@ -127236,9 +127748,9 @@
       T.eq('CONTROL · the word `info` of this page still passes', (sevOf('info').match(/class="(ocl-flag [^"]*)"/) || [])[1], 'ocl-flag info');
 
       /* L330 — the reassurance string is gated on there being NO impression as well as no flags.
-         The mutant (`!imp` → `imp`) printed "No flags raised — all scored metrics within range"
+         The mutant (`!imp` → `imp`) printed "No flag raised by the limits of this app"
          directly under an impression that said the opposite. */
-      T.ok('L330 · no flags and no impression still says so', /No flags raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
+      T.ok('L330 · no flags and no impression still says so', /No flag raised/.test(M.oxyClinicalSummary({ events: [] }, [NA])));
       /* OX-6 S1 — the struck count is printed beside the ODI figure it was subtracted from. */
       T.eq('OX-6 · a night with no struck desaturation gets no note', M.oxyStruckNote({ rate: 4.5, count: 36 }) + M.oxyStruckNote(null) + M.oxyStruckNote({ artifactExcluded: 0 }), '');
       T.eq('OX-6 · twelve struck desaturations are named', M.oxyStruckNote({ rate: 4.5, count: 36, artifactExcluded: 12 }), '12 falls left out: the signal check did not pass');
@@ -127326,8 +127838,8 @@
         { date: '2026-11-01', stats: { durationMin: 400, meanSpo2: 96, minSpo2: 91 }, flags: [], summary: { impression: 'Min SpO₂ 91% — review with a clinician' } }
       ]);
       T.ok(
-        'L330 · …but an impression is never contradicted by "No flags raised"',
-        /ocl-impression/.test(withImp) && !/No flags raised/.test(withImp),
+        'L330 · …but an impression is never contradicted by "No flag raised"',
+        /ocl-impression/.test(withImp) && !/No flag raised/.test(withImp),
         (withImp.match(/ocl-impression">([^<]*)/) || [])[1]
       );
 
@@ -127492,7 +128004,7 @@
       );
       T.ok(
         'MSX-25 · CONTROL · an empty spike list still says that none was detected',
-        /No autonomic arousal events detected/.test(M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0))
+        /No fast pulse rise counted/.test(M.nightDetail({ date: '2026-11-01', stats: { meanSpo2: 96 }, spikes: [] }, 0))
       );
       /* JAY-OXY-1, 2 and 4 — a real night with one empty channel, drawn by the real builder. */
       var _jr = env.OxyDex && env.OxyDex._bare;
@@ -127511,7 +128023,7 @@
         var hNoH = jn('hr');
         T.ok('JAY-OXY-1 · a night with no SpO₂ draws its other traces and no error', !/Traces error/.test(hNoS) && /Pulse rate/.test(hNoS), (hNoS.match(/Traces error[^<]*/) || ['no pulse trace'])[0]);
         T.ok('JAY-OXY-3 · …and each CT card says that SpO₂ was not measured', (hNoS.match(/SpO₂ not measured/g) || []).length === 4 && !/>nullmin</.test(hNoS), '');
-        T.ok('JAY-OXY-4 · a night with no pulse says so, and claims no quiet night', /The pulse was not measured/.test(hNoH) && !/No autonomic arousal events detected/.test(hNoH), '');
+        T.ok('JAY-OXY-4 · a night with no pulse says so, and claims no quiet night', /The pulse was not measured/.test(hNoH) && !/No fast pulse rise counted/.test(hNoH), '');
       } else T.ok('OxyDex.processNight is reachable for the drawn legs', false, 'not loaded');
       T.ok('JAY-OXY-2 · the T90 card names the measured SpO₂ time as its base', src.indexOf('of measured SpO₂ time &lt; 90%') > 0 && src.indexOf('of recording &lt; 90%') < 0, '');
       var kpiClass = function (night, label) {
@@ -137224,10 +137736,17 @@
           });
         }
         var D5 = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+        /* The room at the left comes from the labels, and the room at the right from the last value, so the places come from the first grid line. An area is drawn from zero only. */
         var X = function (i) {
-          return 38 + (i / 4) * 404;
+          return left(gap) + (i / 4) * (right(gap) - left(gap));
         };
-        var gap = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, null, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        var left = function (svg) {
+          return +/<line x1="([\d.]+)"/.exec(svg)[1];
+        };
+        var right = function (svg) {
+          return +/<line [^>]*x2="([\d.]+)"/.exec(svg)[1];
+        };
+        var gap = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, null, 93, 94] }], D5, { noReverse: true, yMin: 0, yMax: 100 });
         var gs = strokes(gap);
         T.eq('gap · one absent night gives two strokes', gs.length, 2);
         T.eq('gap · the first stroke ends at the night before the gap', JSON.stringify([xs(gs[0] || '')[0], xs(gs[0] || '').pop()]), JSON.stringify([X(0), X(1)]));
@@ -137249,9 +137768,9 @@
         );
         T.ok('gap · no dot at the absent night', gap.indexOf('cx="' + X(2) + '"') < 0);
         T.ok('gap · the axis keeps the date of the absent night', gap.indexOf('>' + bare.shortDate('2026-11-03') + '<') >= 0, bare.shortDate('2026-11-03'));
-        var full = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, 92, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        var full = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, 91, 92, 93, 94] }], D5, { noReverse: true, yMin: 0, yMax: 100 });
         T.eq('CONTROL · five measured nights give one stroke and one fill', JSON.stringify([strokes(full).length, fills(full).length]), '[1,1]');
-        var lone = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, null, 92, null, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
+        var lone = M.lineChart([{ label: 'S', color: '#0af', fill: true, values: [90, null, 92, null, 94] }], D5, { noReverse: true, yMin: 0, yMax: 100 });
         T.eq('gap · three isolated nights draw no stroke and no fill', JSON.stringify([strokes(lone).length, fills(lone).length]), '[0,0]');
         T.eq('gap · …and one dot each', (lone.match(/<circle/g) || []).length, 3);
         var D16 = [],
@@ -137261,7 +137780,7 @@
           V16.push(di === 1 || di === 3 ? null : 90);
         }
         var crowded = M.lineChart([{ label: 'S', color: '#0af', values: V16 }], D16, { noReverse: true, yMin: 80, yMax: 100 });
-        var x2 = 38 + (2 / 15) * 404;
+        var x2 = left(crowded) + (2 / 15) * (right(crowded) - left(crowded));
         T.ok('gap · on a crowded chart an isolated night still gets its dot', crowded.indexOf('cx="' + x2 + '"') >= 0, 'x ' + x2);
         var dashed = M.lineChart([{ label: 'S', color: '#0af', dashed: true, values: [90, 91, null, 93, 94] }], D5, { noReverse: true, yMin: 80, yMax: 100 });
         T.eq('gap · a dashed series breaks too', strokes(dashed).length, 2);
@@ -154977,6 +155496,7 @@
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
         'eegdex-night-render.js',
+        'oxydex-look-render.js',
         'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
@@ -154994,7 +155514,8 @@
       var src = env.sources || {};
       // A value tile opens with a value class; it is BADGED if an `.ev ev-` disc / evBadge( / metricValue( /
       // MetricRegistry.badge( appears in the same tile construction (a short window before the value class).
-      var BADGED = /\bev\s+ev-|evBadge\s*\(|metricValue\s*\(|MetricRegistry\.badge\s*\(/;
+      // `rankBadge(` of oxydex-render.js reads the grade by the key of the number and falls back to evBadge(label).
+      var BADGED = /\bev\s+ev-|evBadge\s*\(|\brankBadge\s*\(|metricValue\s*\(|MetricRegistry\.badge\s*\(/;
       function valueTiles(text) {
         /* `nr-dur` and `ndh-dur` joined 2026-11-25 (triage row M5). The two OxyDex night durations are
            surfaced numbers that carry NO value class, so the five classes above never reached them and
@@ -155047,6 +155568,10 @@
           'a number card': /window\.DexParts\.tile\(icon, name, k\.l, v, /,
           'a row of the summary': /<div class="px-row"><span>\$\{name\} \$\{evBadge\(l\)\}/,
           'a limit of the reading': /`\$\{evBadge\('Artifacts'\)\} The app corrected /
+        },
+        'oxydex-look-render.js': {
+          'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
+          'a row of a card': /<div class="ox-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
         },
         'pulsedex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
@@ -169662,6 +170187,16 @@
       var Q = cf(part, linked);
       T.eq('F2 · 5 scored and 4 placed: the count stays, and the share divides by the placed', [Q.desScored, Q.desN, Q.coveredDesats, Q.confirmed, Q.coveragePct], [5, 4, 4, 1, 100]);
       T.ok('F2 · …the tile counts the 1 left out', /1 more scored with no time, left out/.test(sec(part, linked)));
+      var bareOx = (sec0) => sec(night({ desat: { events: [] }, stats: { spo2MeasuredSec: sec0 }, stageProxy: { plausible: true, remProxyPct: 20, nremDeepPct: 10 } }), linked);
+      T.ok(
+        'F2 · a night with no oxygen value says so on the card, and names no scored desaturation',
+        /the file has no oxygen value</.test(bareOx(0)) && !/no scored desaturations this night/.test(bareOx(0))
+      );
+      T.ok('F2 · …and in the line of the stages', bareOx(0).indexOf('The file has no oxygen value, so there is no desaturation to stage.') > 0 && !/No scored desaturations to stage/.test(bareOx(0)));
+      T.ok(
+        'F2 · …and a measured night keeps both texts',
+        /no scored desaturations this night/.test(bareOx(28000)) && /No scored desaturations to stage this night\./.test(bareOx(28000)) && !/no oxygen value/.test(bareOx(28000))
+      );
       T.eq('F2 · a night with an empty desaturation list still says so', csv(cf(night({ desat: { events: [] } }), linked))[0], '  Confirmed Apnea,no scored desaturations this night');
       // 4 · F3 — an unscored readiness has no status.
       var row = function (karv) {
@@ -216094,7 +216629,7 @@
         var nul = rowsOf({ tIdx: { 90: { pct: null, secs: null } } });
         T.eq('R · an entry whose pct is null is not measured either (all ten rows)', (nul.match(/not measured/g) || []).length, 10);
       }
-      // c05712440626 — "Clear" needs an oscillation search that ran and flagged nothing
+      // c05712440626 — "No window flagged" needs an oscillation search that ran and flagged nothing
       var oi = R.indexOf('if (!n.osc ||');
       var oe = R.indexOf("metric('Flagged Windows'", oi);
       var oscSrc = oi >= 0 && oe > oi ? R.slice(oi, R.lastIndexOf('} else {', oe)) + '}' : null;
@@ -216107,8 +216642,8 @@
             oscSrc +
             ' return html;'
         );
-        T.ok('R · no oscillation computed ⇒ not measured, never "Clear"', osc({}).indexOf('Clear') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
-        T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ Clear', osc({ osc: { episodeCount: 0 } }).indexOf('Clear') >= 0);
+        T.ok('R · no oscillation computed ⇒ not measured, never "No window flagged"', osc({}).indexOf('No window flagged') < 0 && osc({}).indexOf('not measured') >= 0, osc({}));
+        T.ok('R · CONTROL · a computed search with 0 flagged windows ⇒ No window flagged', osc({ osc: { episodeCount: 0 } }).indexOf('No window flagged') >= 0);
       }
     });
 
@@ -216156,31 +216691,9 @@
       T.ok('app · the `(_td.pct || 0)` default is gone from the CSV row', A.indexOf('(_td.pct || 0)') < 0, 'an absent threshold renders as 0 %');
       T.ok('app · ...and both cells are routed through csvNum', /csvNum\(_td\.pct\)/.test(A) && /csvNum\(_tMeas \?/.test(A), 'the util helper is the convention');
 
-      // ── SITE 2 · the sleep card's "Deep ~est" grade ──
-      var bBlk = block(R, "ssKPI(\n      'Deep ~est'", ');');
-      T.ok('render · the Deep ~est KPI extracted', !!bBlk);
-      /* the block starts at the line holding `html += ssKPI(`, so it carries its own assignment — the
-         stub captures the ARGUMENTS (value, class) and returns an empty string for the sink. */
-      var deep = bBlk
-        ? new Function(
-            'n',
-            'var cv = function (v) { return v == null ? "\u2014" : v; }; var _last = null; var ssKPI = function (l, v, c) { _last = [v, c]; return ""; }; var html = "";' + bBlk + ' return _last;'
-          )
-        : null;
-      if (deep) {
-        var u = deep({ stageProxy: { nremDeepMin: null } });
-        T.eq('render · an unmeasured deep-sleep estimate draws the dash', u[0], '\u2014');
-        T.eq('render · ...and earns NO band, not the worst one', u[1], 'neutral');
-        T.eq('render · CONTROL · 70 min => good', JSON.stringify(deep({ stageProxy: { nremDeepMin: 70 } })), '[70,"good"]');
-        T.eq('render · CONTROL · 45 min => warn', JSON.stringify(deep({ stageProxy: { nremDeepMin: 45 } })), '[45,"warn"]');
-        T.eq('render · CONTROL · 20 min => bad', JSON.stringify(deep({ stageProxy: { nremDeepMin: 20 } })), '[20,"bad"]');
-      }
-      T.ok('render · the `(n.stageProxy.nremDeepMin || 0) >= 60` grade is gone', R.indexOf('(n.stageProxy.nremDeepMin || 0)') < 0, 'an absent estimate read as a 0-minute night');
-      T.ok(
-        'render · ...and the no-op `!= null ? x : null` guard is gone too',
-        R.indexOf('nremDeepMin != null ? n.stageProxy.nremDeepMin : null') < 0,
-        'a guard that only re-states its input teaches the next reader nothing'
-      );
+      // ── SITE 2 · the sleep card's "Deep ~est" row: no page shows an amount of deep sleep (#29889) ──
+      T.ok('render · the deep row of the sleep card is a dash with its reason', R.indexOf("ssKPI('Deep ~est', '—', 'neutral', 'not shown: this app gives no count of deep sleep')") > 0);
+      T.ok('render · no amount of deep sleep reaches a page', !/nremDeep(Min|Sec|Pct|Label)/.test(R));
 
       // ── SITE 2b · the sleep card's "Motion" grade (its producer NULLS the field on purpose) ──
       var mLine = (R.match(/html \+= ssKPI\('Motion', cv\(_motPct[^\n]*\);/) || [])[0];
@@ -220872,7 +221385,24 @@
       T.ok('3 · the section publishes no stage minute count', !/\bminutes\b|sm\.deep|\bmin'/.test(bodyTxt), bodyTxt.slice(0, 160));
       T.ok('3 · …and no stage share', !/\* 100|toFixed\(0\) \+ '%'/.test(bodyTxt));
       T.ok('3 · it counts epochs instead, and names them', bodyTxt.indexOf('epochs scored') > 0);
-      T.ok('3 · it states the limits the answer carries rather than a list of its own', bodyTxt.indexOf('out.limits') > 0 && bodyTxt.indexOf('Deep amount') < 0);
+      /* The section shows each limit of the answer: three stay in view and the rest stand in a fold-out. The block runs
+         here over made-up limits, so a limit that neither part takes turns this red. */
+      var limAt = bodyTxt.indexOf('  var lim = '),
+        limEnd = bodyTxt.indexOf('  return h;', limAt),
+        limRun = limAt > 0 && limEnd > limAt ? new Function('out', 'escHTML', "var h = '';\n" + bodyTxt.slice(limAt, limEnd) + '\nreturn h;') : null;
+      T.ok('3 · the block of the limits sliced', !!limRun);
+      if (limRun) {
+        var made = ['Made-up kappa 0.1.', 'Deep amount is made up.', 'A made-up <other> limit.'],
+          shown = limRun({ limits: made }, function (t) {
+            return t.replace(/</g, '&lt;');
+          });
+        T.eq(
+          '3 · it states each limit that the answer carries',
+          shown.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'),
+          '|Made-up kappa 0.1. Deep amount is made up.|More about this network|A made-up &lt;other> limit.|'
+        );
+        T.ok('3 · …and has no list of its own', limRun({}, String).replace(/<[^>]*>/g, '') === '');
+      }
 
       /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
       T.ok('4 · the registry grades the network series experimental', /stageNet:\s*\{[\s\S]{0,900}?evidence: 'experimental'/.test(reg), 'no experimental grade for stageNet');
@@ -229675,160 +230205,49 @@
       T.eq('…so the night is still read as event-laden', out.spo2KurtLabel, 'Leptokurtic (heavy tails/events)');
       T.eq('…and all 1000 seconds count as measured', out.nMeasured + '/' + out.nTotal, '1000/1000');
     });
-    /* ── ABS-OX-1 / ABS-OX-2 · the OxyDex SHELL's inline readiness surfaces ───────────────────
-       `OxyDex.src.html`'s inline `renderAll` override paints the sidebar readiness badge
-       (`#srbScore`, `#srbNote`) and the mobile sticky header (`#mshScore`, `#mshSleep`). Nothing
-       executed that block before: `readSrcHtml()` reads the shell as TEXT for the CSP/co-load gates,
-       `csp-harness.mjs` boots the bundle but asserts only CSP violations, and a grep for the four ids
-       across `tests/` found 0 matches. The block therefore carried §∅ defects for as long as it has
-       existed: `parseInt(last.karv.readiness, 10) || 0` turned the DSP's deliberate `readiness: null`
-       (`_rdWeight === 0`) into a measured **0** in `--status-concern`, with `rb-bad` on the card and
-       the tier text reading literally `null · <date>`; and `last.stats.durationMin || 0` turned a
-       `_durBad` span into **`0h00m`**. Both shapes are F1/F5 of ABSENCE-SURVEY-2026-09-22.
-       The helpers are SLICED OUT OF THE SHELL AND EXECUTED — a text scan passes on a re-indented
-       copy whose behaviour has drifted. */
-    group(
-      'OxyDex §∅ — the shell’s readiness badge and Sleep pill refuse an unscored night (sliced from OxyDex.src.html)',
-      'oxydex · src-html · absence-as-value · §∅ · ABS-OX-1 · ABS-OX-2',
-      function (T) {
-        var shell = (env.srcHtml || {})['OxyDex.src.html'] || '';
-        if (!shell.length) {
-          T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
-          return;
-        }
-        // The value and the band are in the render file, because the hero reads them too. The duration helper is in the shell.
-        function slice(name) {
-          var src = name === '_oxyFmtDurMin' ? shell : (env.sources || {})[name === '_oxyHeadOdi' ? 'oxydex-render.js' : 'oxydex-util.js'] || '';
-          var head = '\nfunction ' + name + '(';
-          var i = src.indexOf(head);
-          var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
-          T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
-          return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
-        }
-        T.ok('the shell keeps no second copy of the value or the band', !/function _oxy(OdiBand|HeadOdi)\(|< 15 \? 'warn'/.test(shell));
-        var F = new Function(['_oxyHeadOdi', '_oxyOdiBand', '_oxyFmtDurMin'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand,d:_oxyFmtDurMin};')();
-        if (typeof F.s !== 'function' || typeof F.d !== 'function') {
-          T.ok('both shell helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' d=' + typeof F.d);
-          return;
-        }
-
-        // ── ABS-OX-1 · the night with no scorable coverage: `odi4.rate` is null ───────────────
-        T.eq('ABS-OX-1 · a night with a refused index projects to null, NOT 0', F.s({ odi4: { rate: null, count: null } }), null);
-        T.eq('ABS-OX-1 · …and a night with no odi4 block is null too', F.s({}), null);
-        T.eq('ABS-OX-1 · …and an absent night is null', F.s(null), null);
-        T.eq('ABS-OX-1 · …and NaN is null, never a number', F.s({ odi4: { rate: NaN } }), null);
-        /* CONTROL · §∅ runs both ways: a measured 0 events an hour is a real index and stays 0, so the
-         refusal can never be written as `!rate` or `|| null`. */
-        T.eq('ABS-OX-1 · CONTROL · a MEASURED index of 0 stays 0', F.s({ odi4: { rate: 0 } }), 0);
-        T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ odi4: { rate: 7.2 } }), 7.2);
-        T.eq('ABS-OX-1 · an absent index has no band', F.b(null), null);
-        T.eq('ABS-OX-1 · the bands change at 5 and at 15', [0, 4.9, 5, 14.9, 15].map(F.b).join(' '), 'good good warn warn bad');
-
-        // ── the block that paints the two surfaces, executed over a stub page ────────────────────
-        var pa = shell.indexOf('\nfunction _oxySetEl('),
-          pb = pa < 0 ? -1 : shell.indexOf('// ── Mobile nav scroll-to-section', pa);
-        T.ok('the paint block sliced', pa >= 0 && pb > pa);
-        if (pa >= 0 && pb > pa) {
-          var pels = {},
-            hooked = null;
-          var pdoc = {
-            getElementById: function (id) {
-              return (pels[id] = pels[id] || { textContent: '', innerHTML: '', className: '', style: {}, classList: { add: function () {}, remove: function () {} } });
-            }
-          };
-          var pwin = {
-            OxyDex: {
-              setHooks: function (h) {
-                hooked = h.renderAll;
-              }
-            }
-          };
-          var store = {};
-          new Function(
-            'renderAll',
-            'allNights',
-            'document',
-            'window',
-            'evBadge',
-            'escHTML',
-            ['_oxyHeadOdi', '_oxyOdiBand', '_oxyOdiShownBand', 'oxyFallsLeftOut', '_oxyFmtDurMin'].map(slice).join('\n') + shell.slice(pa, pb)
-          )(
-            function () {},
-            store,
-            pdoc,
-            pwin,
-            function (l) {
-              return '[' + l + ']';
-            },
-            String
-          );
-          T.eq('the engine hook gets the override, so a loaded file reaches the shell', typeof hooked, 'function');
-          if (typeof hooked === 'function') {
-            store.a = { date: '2026-11-01', odi4: { rate: 7.2 }, stats: { meanSpo2: 95.5, durationMin: 466 }, hrv: { rmssd: 31 } };
-            hooked();
-            T.eq('the sidebar and the phone header print the ODI-4', pels.srbScore.textContent + ' ' + pels.mshScore.textContent, '7.2 7.2');
-            T.eq('…with its disc', pels.srbLabel.innerHTML, '[ODI-4]ODI-4 /h');
-            T.eq('…and the status, SpO₂ and Sleep text', [pels.sidebarStatus.textContent, pels.mshSpo2.textContent, pels.mshSleep.textContent].join(' '), 'Data Loaded 95.5% 7h46m');
-            /* The two limits, on the surface: the ink of the sidebar and of the phone header. */
-            var inks = [4.9, 5, 14.9, 15].map(function (v) {
-              store.a.odi4.rate = v;
-              hooked();
-              return pels.srbScore.style.color.replace(/.*--status-(\w+).*/, '$1') + '/' + pels.mshScore.style.color.replace(/.*--status-(\w+).*/, '$1');
-            });
-            T.eq('the badge and the phone header change their band at 5 and at 15', inks.join(' '), 'ok/ok caution/caution caution/caution concern/concern');
-            /* The falls that the self-gate left out: no green when the rate with them has a higher band. */
-            var leftOut = function (odi) {
-              store.a.odi4 = odi;
-              hooked();
-              return pels.srbScore.style.color.replace(/.*--(\w+).*/, '$1') + ' | ' + pels.srbNote.textContent + ' | ' + pels.mshNote.textContent;
-            };
-            T.eq(
-              'ODI NOTE · the sidebar and the phone header name 160 falls left out, and show no green',
-              leftOut({ rate: 0, count: 0, artifactExcluded: 160, artifactFastFall: 160, rateUngated: 40 }),
-              'text3 | 2026-11-01 · 160 falls left out: faster than 1.5 % per second | 160 falls left out: faster than 1.5 % per second'
-            );
-            T.eq(
-              'ODI NOTE · CONTROL · one fall left out of a night that stays under 5 keeps the green',
-              leftOut({ rate: 1, count: 4, artifactExcluded: 1, artifactFastFall: 1, rateUngated: 1.3 }),
-              'status | 2026-11-01 · 1 fall left out: faster than 1.5 % per second | 1 fall left out: faster than 1.5 % per second'
-            );
-            T.eq('ODI NOTE · CONTROL · a night with none left out has no note', leftOut({ rate: 1, count: 4 }), 'status | 2026-11-01 | ');
-            store.b = { date: '2026-11-02', odi4: { rate: null }, stats: { meanSpo2: null, durationMin: null } };
-            hooked();
-            T.eq(
-              'a later night with no index prints em-dashes, not the value of the night before',
-              [pels.srbScore.textContent, pels.mshScore.textContent, pels.mshSpo2.textContent].join(' '),
-              '— — —'
-            );
-            T.eq('…and the note says why', pels.srbNote.textContent, 'Not scored · 2026-11-02');
-          }
-        }
-
-        // ── ABS-OX-2 · the unmeasured duration the DSP writes (`_durBad`) ─────────────────────
-        T.eq('ABS-OX-2 · an unmeasured duration is named, never printed as 0h00m', F.d(null), '—');
-        T.eq('ABS-OX-2 · …and so is undefined', F.d(undefined), '—');
-        T.eq('ABS-OX-2 · …and a NaN span does not print "NaNhNaNm"', F.d(NaN), '—');
-        /* CONTROL · a genuinely zero-length span is a measurement. It keeps the 0h00m text that the
-         absent span must not borrow. */
-        T.eq('ABS-OX-2 · CONTROL · a MEASURED span of 0 min still prints 0h00m', F.d(0), '0h00m');
-        T.eq('ABS-OX-2 · CONTROL · 7 h 05 min is unchanged', F.d(425), '7h05m');
-        T.eq('ABS-OX-2 · CONTROL · the minute pad is two digits past 9', F.d(430), '7h10m');
-        T.eq('ABS-OX-2 · CONTROL · a fractional minute rounds as before', F.d(425.4), '7h05m');
-
-        // ── the SURFACE, not only the helper: the two fabrications are gone from the shell ────
-        T.ok(
-          'ABS-OX-1 · the shell no longer coerces readiness with `parseInt(…)||0`',
-          shell.indexOf('parseInt(last.karv.readiness, 10)||0') < 0 && !/parseInt\(\s*last\.karv\.readiness[^)]*\)\s*\|\|\s*0/.test(shell)
-        );
-        T.ok('ABS-OX-2 · the shell no longer defaults durationMin to 0', !/last\.stats\.durationMin\s*\|\|\s*0/.test(shell));
-        T.ok('ABS-OX-1 · the sidebar score prints an em dash for an unscored night', /scoreEl\.textContent = _odi == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …the mobile header does too', /mshScore\.textContent = _odi == null \? '—'/.test(shell));
-        T.ok('ABS-OX-1 · …no rb-… severity class is added when the night is unscored', /if\(_odiBand\) rbEl\.classList\.add\(/.test(shell));
-        T.ok('ABS-OX-1 · …the note says "Not scored" for that night', /\(_odi == null \? 'Not scored · ' : ''\)/.test(shell));
-        T.ok('ABS-OX-1 · …and an absent band takes the neutral ink', /_odiBand === 'bad' \? 'var\(--status-concern\)' : 'var\(--text3\)'/.test(shell));
-        T.ok('the two surfaces that show at each depth read no Readiness field', !/last\.karv/.test(shell), 'the shell reads last.karv again');
+    /* ── ABS-OX-1 · the headline index of OxyDex ──────────────────────────────────────────────
+       The shell once painted a header badge and a phone header, and it printed a measured 0 for a
+       night with no result. The look of 2026-12-29 removed both. The two helpers that decide the
+       value and its band stay, and the hero and the cards read them. They are sliced and executed. */
+    group('OxyDex §∅ — the headline index refuses an unscored night, and the shell paints no value of its own', 'oxydex · src-html · absence-as-value · §∅ · ABS-OX-1 · ABS-OX-2', function (T) {
+      var shell = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      if (!shell.length) {
+        T.skip('OxyDex.src.html is readable', 'env.srcHtml carries no OxyDex.src.html — wire it in BOTH runners');
+        return;
       }
-    );
+      // The hero reads the value from the render file and the band from the util file.
+      function slice(name) {
+        var src = (env.sources || {})[name === '_oxyHeadOdi' ? 'oxydex-render.js' : 'oxydex-util.js'] || '';
+        var head = '\nfunction ' + name + '(';
+        var i = src.indexOf(head);
+        var j = i < 0 ? -1 : src.indexOf('\n}\n', i);
+        T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
+        return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 3);
+      }
+      T.ok('the shell keeps no second copy of the value or the band', !/function _oxy(OdiBand|HeadOdi)\(|< 15 \? 'warn'/.test(shell));
+      var F = new Function(['_oxyHeadOdi', '_oxyOdiBand'].map(slice).join('\n') + '\nreturn {s:_oxyHeadOdi,b:_oxyOdiBand};')();
+      if (typeof F.s !== 'function' || typeof F.b !== 'function') {
+        T.ok('both helpers sliced and evaluated', false, 'typeof s=' + typeof F.s + ' b=' + typeof F.b);
+        return;
+      }
+
+      // ── ABS-OX-1 · the night with no scorable coverage: `odi4.rate` is null ───────────────
+      T.eq('ABS-OX-1 · a night with a refused index projects to null, NOT 0', F.s({ odi4: { rate: null, count: null } }), null);
+      T.eq('ABS-OX-1 · …and a night with no odi4 block is null too', F.s({}), null);
+      T.eq('ABS-OX-1 · …and an absent night is null', F.s(null), null);
+      T.eq('ABS-OX-1 · …and NaN is null, never a number', F.s({ odi4: { rate: NaN } }), null);
+      /* CONTROL · §∅ runs both ways: a measured 0 events an hour is a real index and stays 0, so the
+         refusal can never be written as `!rate` or `|| null`. */
+      T.eq('ABS-OX-1 · CONTROL · a MEASURED index of 0 stays 0', F.s({ odi4: { rate: 0 } }), 0);
+      T.eq('ABS-OX-1 · CONTROL · a scored night is unchanged', F.s({ odi4: { rate: 7.2 } }), 7.2);
+      T.eq('ABS-OX-1 · an absent index has no band', F.b(null), null);
+      T.eq('ABS-OX-1 · the bands change at 5 and at 15', [0, 4.9, 5, 14.9, 15].map(F.b).join(' '), 'good good warn warn bad');
+
+      /* The header badge and the phone header are gone with the look of 2026-12-29. The pages print the length
+           of a night, and the group "OxyDex pages" holds that an unmeasured length is named there. */
+      T.ok('the shell paints no score, SpO₂ or duration of its own', !/srbScore|mshScore|mshSleep|mshSpo2|durationMin/.test(shell));
+      T.ok('the shell reads no Readiness field', !/last\.karv/.test(shell), 'the shell reads last.karv again');
+    });
 
     /* ── RECOVERY READINESS SHOWS AT A LOWER DEPTH (owner ruling 2026-12-23) ───────────────────────
        Recovery Readiness is an experimental composite of this suite. It was the headline of OxyDex at
@@ -229853,7 +230272,7 @@
       }
 
       /* ── OxyDex ── */
-      var a = OX.indexOf('    var last = nights[0];\n    if (last) {'),
+      var a = OX.indexOf('    if (last) {', OX.indexOf('    var last = nights[window.OxyLook ? window.OxyLook.pick(nights) : 0];\n')),
         b = a < 0 ? -1 : OX.indexOf("      try {\n        if (typeof oxyHeroBenchCard === 'function')", a);
       T.ok('the hero block of OxyDex sliced', a >= 0 && b > a);
       if (a >= 0 && b > a) {
@@ -229865,7 +230284,7 @@
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
           grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
         T.ok('the class helper of the Stability Score sliced', grade.length > 60 && grade.length < 600);
-        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '';\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '', last = nights[0];\n" + OX.slice(a, b) + '\n}\nreturn html;');
         var paint = function (n) {
           return hero(
             [n],
