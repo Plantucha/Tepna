@@ -119,35 +119,6 @@
 .research-accordion-body { /* Phase 4: max-height transition handles open/close */ }
 /* First sec-label inside body already follows the header — reduce its top margin */
 .research-accordion-body .sec-label { margin-top:6px; }
-/* Phase 4 max-height approach (below) handles open/close — display is always block */
-
-/* ══════════════════════════════════════════════════════════════
-   PHASE 3 — MOBILE BOTTOM NAVIGATION  (Section 7 / 13)
-══════════════════════════════════════════════════════════════ */
-.mobile-nav {
-  display:none;
-  position:fixed; bottom:0; left:0; right:0; z-index:200;
-  background:rgba(18,24,33,.97);
-  border-top:1px solid rgba(255,255,255,.06);
-  backdrop-filter:blur(20px);
-  -webkit-backdrop-filter:blur(20px);
-  padding:8px 0 max(8px, env(safe-area-inset-bottom));
-}
-.mobile-nav-items {
-  display:flex; justify-content:space-around; align-items:center;
-}
-.mobile-nav-item {
-  display:flex; flex-direction:column; align-items:center; gap:3px;
-  padding:6px 12px; border-radius:10px; cursor:pointer;
-  font-size:10px; font-weight:600; color:var(--text3);
-  transition:color .15s, background .15s;
-  -webkit-tap-highlight-color:transparent;
-  border:none; background:transparent;
-}
-.mobile-nav-item:hover,
-.mobile-nav-item.active { color:var(--teal); }
-.mobile-nav-item.active { background:rgba(61,224,208,.08); }
-.mobile-nav-icon { font-size:18px; line-height:1; }
 
 /* ── Sticky mobile readiness summary bar  (Section 13) ───── */
 .mobile-sticky-header {
@@ -160,24 +131,10 @@
   padding:10px 16px;
   flex-direction:row; align-items:center; gap:12px;
 }
-.msh-label { font-size:11px; color:var(--text3); }
-.msh-score {
-  font-size:22px; font-weight:800; line-height:1;
-}
-.msh-pills { display:flex; gap:6px; margin-left:auto; flex-wrap:nowrap; }
-.msh-pill {
-  background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06);
-  border-radius:8px; padding:4px 9px;
-  font-size:10px; font-weight:700;
-  color:var(--text2); white-space:nowrap;
-}
-.msh-pill .msh-pill-label { color:var(--text4); font-size:9px; display:block; }
 
 /* ── Mobile responsive overrides ────────────────────────── */
 @media (max-width:1080px) {
-  .mobile-sticky-header { display:flex; }
-  .mobile-nav { display:block; }
-  .main-wrap { padding-bottom:80px; } /* clear bottom nav */
+  .mobile-sticky-header { display:flex; } /* clear bottom nav */
 }
 
 /* ── Static HTML utility classes (replacing remaining inline styles) */
@@ -237,84 +194,8 @@
 
 @keyframes fadeIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
 @keyframes subtleGlow { 0%,100% { box-shadow:0 0 8px rgba(61,224,208,0.08); } 50% { box-shadow:0 0 16px rgba(61,224,208,0.18); } }
-
-/* Reset + body + scrollbars provided by ans-design.css base */
-
-/* App layout provided by ans-design.css base */
-
-/* ── SIDEBAR (chrome provided by ans-design.css base) ──────── */
-.logo { display:flex; gap:var(--sp-3); align-items:center; margin-bottom:var(--sp-6); padding:0 var(--sp-2); }
-.logo-badge {
-  width:38px; height:38px; border-radius:11px;
-  background:linear-gradient(135deg,var(--teal),var(--blue));
-  display:flex; align-items:center; justify-content:center;
-  color:#041014; font-weight:var(--fw-bold); font-size:18px;
-  box-shadow:0 0 20px rgba(61,224,208,0.22); flex-shrink:0;
-}
-.logo-title { font-weight:var(--fw-semibold); font-size:15px; letter-spacing:-.015em; }
-.logo-sub { font-size:11px; color:var(--text3); margin-top:2px; }
-.nav-section-label {
-  font-size:10px; text-transform:uppercase; letter-spacing:.1em;
-  color:var(--text4); padding:0 var(--sp-2); margin:var(--sp-5) 0 var(--sp-2); font-weight:var(--fw-semibold);
-}
 .nav { display:flex; flex-direction:column; gap:2px; }
-.nav-item {
-  display:flex; align-items:center; gap:var(--sp-3);
-  padding:9px var(--sp-3); border-radius:10px; color:var(--text2);
-  font-size:13px; font-weight:var(--fw-regular); cursor:default; transition:all .15s;
-}
-.nav-item.active { background:rgba(61,224,208,.12); color:var(--teal); font-weight:var(--fw-semibold); }
-.nav-item:hover { background:rgba(255,255,255,.04); color:var(--text); }
-.nav-badge {
-  margin-left:auto; background:rgba(61,224,208,.12); color:var(--teal);
-  padding:2px 7px; border-radius:999px; font-size:10px; font-weight:600;
-}
-/* Sidebar mode-tier buttons (Core / Advanced / Research) */
-.nav-mode .nav-mode-btn {
-  cursor:pointer;
-  font-size:12px;
-  letter-spacing:.04em;
-}
-.nav-mode .nav-mode-btn.active {
-  background:linear-gradient(90deg, rgba(61,224,208,.18), rgba(88,166,255,.10));
-  color:var(--teal);
-  box-shadow:inset 2px 0 0 var(--teal);
-}
-.nav-mode .nav-mode-btn:not(.active):hover {
-  background:rgba(88,166,255,.05);
-  color:var(--text);
-}
-.sidebar-bottom { margin-top:auto; padding-top:22px; }
-.sidebar-data-card {
-  background:rgba(45,212,191,.06);
-  border:1px solid rgba(45,212,191,.15);
-  border-radius:14px; padding:12px 14px;
-}
-.data-pill {
-  display:inline-flex; align-items:center; gap:6px;
-  background:rgba(45,212,191,.1); border:1px solid rgba(45,212,191,.18);
-  color:var(--green); padding:4px 10px; border-radius:999px;
-  font-size:11px; font-weight:600;
-}
 .data-dot { width:6px; height:6px; border-radius:50%; background:var(--green); }
-.sidebar-data-info { margin-top:8px; font-size:11px; color:var(--text3); line-height:1.55; }
-
-/* ── MAIN CONTENT ──────────────────────────────────────────── */
-/* v22.42: content centered with a comfortable reading width;
-   chart-grid sections opt-in to a wider container via .grid-wide. */
-.main-wrap {
-  padding:var(--sp-6) var(--sp-6) var(--sp-7);
-  max-width:var(--content-max);
-  margin:0 auto;
-  animation:fadeIn .3s ease;
-}
-.topbar {
-  display:flex; justify-content:space-between; align-items:center;
-  margin-bottom:var(--sp-6); gap:var(--sp-4);
-}
-.topbar-title { font-size:var(--fs-section); font-weight:var(--fw-bold); letter-spacing:-.02em; }
-.topbar-sub { font-size:var(--fs-help); color:var(--text3); margin-top:var(--sp-1); }
-.topbar-actions { display:flex; align-items:center; gap:var(--sp-3); flex-wrap:wrap; justify-content:flex-end; }
 
 /* ── HEADER (legacy — hidden) ──────────────────────────────── */
 .header { display:none; }
@@ -662,9 +543,6 @@ select.prof-input { appearance:none; -webkit-appearance:none; cursor:pointer; ba
 /* iOS: font-size<16px triggers auto-zoom on focus — prevent with 16px on mobile */
 @media (max-width:768px) {
   .prof-input, select.prof-input { font-size:16px; touch-action:manipulation; }
-  /* Profile panel starts collapsed on mobile — user opens via ⚙ nav button.
-     JS controls display via inline style (openProfile/toggleProfile). */
-  #profileBody { display:none; }
   #profileToggleBtn { font-size:13px; padding:6px 14px;
     background:rgba(61,224,208,.1); border:1px solid rgba(61,224,208,.2);
     border-radius:8px; color:var(--teal); }
@@ -883,16 +761,6 @@ select.prof-input { appearance:none; -webkit-appearance:none; cursor:pointer; ba
   background:rgba(61,224,208,.06); border:1px solid rgba(61,224,208,.18);
   border-radius:20px; padding:3px 11px; font-size:10px; color:var(--teal);
   white-space:nowrap; font-weight:700; letter-spacing:.03em;
-}
-
-/* ── RESPONSIVE ─────────────────────────────────────────────── */
-@media (min-width:1081px) {
-  /* Sidebar has Core/Advanced/Research — hide the duplicate in the topbar */
-  .topbar .mode-bar, .topbar .mode-hint { display:none; }
-}
-@media (max-width:1080px) {
-  .app { grid-template-columns:1fr; }
-  .main-wrap { padding:18px; }
 }
 @media (max-width:768px) {
   .chart-grid { grid-template-columns:1fr !important; }
@@ -1201,17 +1069,6 @@ body.light .readiness-ansage .ra-break { background:rgba(0,0,0,.04); }
 .fpill.bad  { background:rgba(248,113,113,.10); border-color:rgba(248,113,113,.22); }
 .fpill.info { background:rgba(88,166,255,.10);  color:var(--blue); border-color:rgba(88,166,255,.2); }
 
-/* ── Active sidebar nav ──────────────────────────────── */
-.nav-item.nav-active { background:rgba(61,224,208,.08); color:var(--text); }
-.sidebar-readiness-badge {
-  display:flex; align-items:center; gap:8px;
-  padding:10px 12px; border-radius:12px;
-  background:rgba(61,224,208,.06); border:1px solid rgba(61,224,208,.12);
-  margin-bottom:12px; font-size:12px;
-}
-.srb-score { font-size:22px; font-weight:700; color:var(--teal); }
-.srb-label { font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:.06em; }
-
 /* ── Typography enforcement ─────────────────────────── */
 .t-hero    { font-size:var(--text-hero)  !important; }
 .t-h1      { font-size:var(--text-h1)    !important; }
@@ -1283,7 +1140,6 @@ body.light .readiness-ansage .ra-break { background:rgba(0,0,0,.04); }
 
 /* ── T-index + misc label classes ─────────────────────────────── */
 .t-label  { font-size:10px; }
-.srb-note { font-size:11px; color:var(--text2); line-height:1.4; }
 .mt-sm  { margin-top:6px; }
 .mt-xs  { margin-top:4px; }
 .mt-18  { margin-top:18px; }
@@ -1411,9 +1267,6 @@ body[data-mode="research"] .sec-section[data-tier="research"] { display:block; }
   text-overflow:ellipsis; max-width:280px;
 }
 
-/* ── Sidebar nav cursor ──────────────────────────────────────── */
-.nav-item { cursor:pointer; }
-
 /* ── Research accordion smooth open/close (max-height) ──────── */
 .research-accordion-body {
   display:block;       /* always in DOM; height controls visibility */
@@ -1449,8 +1302,7 @@ body[data-mode="research"] .sec-section[data-tier="research"] { display:block; }
 .nr-expand-btn:focus-visible,
 .btn:focus-visible,
 .mode-btn:focus-visible,
-.gc-btn:focus-visible,
-.mobile-nav-item:focus-visible {
+.gc-btn:focus-visible{
   outline:2px solid var(--teal);
   outline-offset:2px;
 }
@@ -1479,9 +1331,6 @@ body[data-mode="research"] .sec-section[data-tier="research"] { display:block; }
   animation:heroEntrance .5s cubic-bezier(.16,1,.3,1) both,
             subtleGlow 3s ease-in-out 1s infinite;
 }
-
-/* ── Sidebar readiness badge entrance ────────────────────────── */
-.sidebar-readiness-badge { transition:opacity .3s; }
 
 /* ── Input focus states ──────────────────────────────────────── */
 .prof-input:focus {
@@ -1533,51 +1382,7 @@ body[data-mode="research"] .sec-section[data-tier="research"] { display:block; }
 }
 
 body { font-size:var(--fs-body); letter-spacing:-.01em; }
-
-/* ── Sidebar atmosphere now inherited from base ─── */
-.logo { margin-bottom:36px; padding:0 8px; }
-.logo-badge { width:34px; height:34px; border-radius:9px; font-size:15px; }
-.logo-title { font-size:14px; font-weight:700; letter-spacing:-.02em; }
-.logo-sub   { font-size:10px; color:var(--text4); margin-top:1px; }
-.nav-section-label {
-  font-size:9px; letter-spacing:.14em; color:var(--text4);
-  padding:0 10px; margin:28px 0 6px; font-weight:600;
-}
 .nav { gap:1px; }
-.nav-item {
-  padding:8px 10px; border-radius:8px;
-  font-size:13px; font-weight:400; letter-spacing:-.005em; color:var(--text3);
-}
-.nav-item:hover   { background:rgba(255,255,255,.03); color:var(--text2); }
-.nav-item.active,
-.nav-item.nav-active { background:rgba(61,224,208,.08); color:var(--teal); font-weight:500; }
-.nav-mode .nav-mode-btn.active {
-  background:rgba(61,224,208,.09);
-  box-shadow:inset 2px 0 0 rgba(61,224,208,.55);
-  font-weight:600;
-}
-.sidebar-data-card {
-  background:rgba(45,212,191,.04);
-  border:1px solid rgba(45,212,191,.09);
-  border-radius:12px;
-}
-.sidebar-readiness-badge {
-  background:rgba(61,224,208,.05);
-  border:1px solid rgba(61,224,208,.10);
-  border-radius:10px; margin-bottom:10px;
-}
-
-/* ── Topbar ─────────────────────────────────────────────────── */
-.topbar {
-  margin-bottom:36px;
-  padding-bottom:20px;
-  border-bottom:1px solid rgba(255,255,255,.045);
-}
-.topbar-title { font-size:20px; font-weight:700; letter-spacing:-.025em; }
-.topbar-sub   { font-size:12px; color:var(--text4); margin-top:2px; letter-spacing:.01em; }
-
-/* ── Main wrap ──────────────────────────────────────────────── */
-.main-wrap { padding:36px 44px 64px; max-width:1260px; }
 
 /* ── Section labels ─────────────────────────────────────────── */
 /* .sec-label v23 block removed — canonical rule below */
@@ -1836,46 +1641,6 @@ td { padding:9px 14px; font-size:12px; }
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
-.msh-label { font-size:11px; color:var(--text4); letter-spacing:.04em; }
-.msh-score { font-size:22px; font-weight:700; }
-.msh-pill {
-  background: rgba(255,255,255,.035);
-  border: 1px solid rgba(255,255,255,.055);
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text2);
-}
-/* .msh-pill .msh-pill-label color/size unchanged from original */
-
-/* ── Mobile bottom nav ──────────────────────────────────────── */
-.mobile-nav {
-  background: rgba(12,15,21,.97);
-  border-top: 1px solid rgba(255,255,255,.04);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-}
-.mobile-nav-item {
-  font-size: 10px;
-  font-weight: 500;
-  color: var(--text4);
-  border-radius: 10px;
-  padding: 6px 12px;
-}
-/* active/hover color (var(--teal)) unchanged from original */
-.mobile-nav-item.active { background: rgba(61,224,208,.07); }
-.mobile-nav-icon { font-size: 17px; }
-
-/* ── Mobile-nav density strip (Core / Advanced / Research) ───────
-   The topbar/sidebar mode-bar is hidden on phones, so this is the only
-   way to change detail level on mobile. Only renders inside .mobile-nav,
-   which itself is mobile-only. */
-.mobile-nav-modes {
-  display: flex;
-  gap: 5px;
-  justify-content: center;
-  padding: 7px 10px 2px;
-}
 .mnav-mode-btn {
   flex: 1 1 0;
   max-width: 130px;
@@ -1912,24 +1677,11 @@ td { padding:9px 14px; font-size:12px; }
     min-width: 0;
     overflow-wrap: anywhere;
   }
-  /* Taller bottom nav (mode strip + tabs) needs more scroll clearance
-     than the original 80px, or the last rows hide behind it. */
-  .main-wrap, .main-content { padding-bottom: 122px !important; }
   #results { padding-bottom: 122px !important; }
-}
-
-/* ── Responsive overrides ───────────────────────────────────── */
-/* 1080px: hide sidebar, full-width layout, preserve bottom nav clearance.
-   padding shorthand must include bottom (80px) to avoid original bug at
-   line 937 where padding:18px erases the padding-bottom:80px from line 236. */
-@media (max-width:1080px) {
-  .main-wrap { padding:24px 20px 80px; }
-  .topbar { margin-bottom:24px; padding-bottom:16px; }
 }
 
 /* 768px: single-column, compact hero */
 @media (max-width:768px) {
-  .main-wrap { padding:18px 14px 80px; }
   .readiness-hero { min-height:200px; padding:32px 20px; }
   .readiness-score { font-size:56px; }  /* keep original mobile size */
   .chart-grid { gap:10px; }
@@ -1942,9 +1694,6 @@ td { padding:9px 14px; font-size:12px; }
 
 /* 640px: tight layout, compact night rows */
 @media (max-width:640px) {
-  .main-wrap { padding:14px 12px 80px; }
-  .topbar { margin-bottom:16px; padding-bottom:12px; }
-  .topbar-title { font-size:17px; }
   .readiness-score { font-size:48px; }
   .readiness-hero { min-height:180px; padding:26px 16px; }
   .nr-kpi { padding:7px 10px; }
@@ -2057,14 +1806,6 @@ td { padding:9px 14px; font-size:12px; }
   font-weight: 600;
   border-radius: 9px;
 }
-/* .btn-destructive provided by base — overrides for v27 layer remain below */
-
-/* Topbar mode-bar: sidebar already has Core/Advanced/Research controls.
-   Hide the topbar duplicate on desktop to avoid redundancy. */
-@media (min-width: 1081px) {
-  .topbar .mode-bar { display: none; }
-  .topbar .mode-hint { display: none; }
-}
 
 /* nr-stat .label: 9px stat labels — keep uppercase at this size for legibility */
 /* .karv-read-label, .srb-label, .readiness-subscore .rs-label: intentional uppercase badges */
@@ -2123,35 +1864,6 @@ td { padding:9px 14px; font-size:12px; }
   font-size: 12px !important;
   font-weight: 400 !important;
   color: rgba(255,255,255,0.45) !important;
-}
-
-
-/* ── §2  MAIN CONTENT AREA — MAX-WIDTH + CENTERING ────────────  */
-.main-wrap {
-  max-width: 1100px !important;
-  /* margin-left/right handled by UX layer sidebar offset */
-  margin-right: auto !important;
-  padding-left: 24px !important;
-  padding-right: 24px !important;
-  padding-top: 40px !important;
-}
-
-/* Topbar — spacing below page title block */
-.topbar {
-  margin-bottom: 32px !important;
-  border-bottom: 1px solid rgba(255,255,255,0.08) !important;
-  padding-bottom: 16px !important;
-}
-/* Mobile breakpoints use padding shorthand — re-assert padding-top per breakpoint
-   so our value survives without being reset by the shorthand. */
-@media (max-width:1080px) {
-  .main-wrap { padding-top: 28px !important; }
-}
-@media (max-width:768px) {
-  .main-wrap { padding-top: 20px !important; }
-}
-@media (max-width:640px) {
-  .main-wrap { padding-top: 16px !important; }
 }
 
 
@@ -2246,33 +1958,6 @@ td { padding:9px 14px; font-size:12px; }
 .readiness-score {
   color: #4dd9ac !important;   /* teal accent — same as --accent */
 }
-/* Keep status coloring only on rs-val sub-scores (SpO₂, HR-VAR, SLEEP, HR FLOOR).
-   Those use .rs-val.ok / .rs-val.warn / .rs-val.bad which are fine. */
-/* Sidebar readiness badge — also neutralize to teal */
-.srb-score {
-  color: #4dd9ac !important;
-}
-
-
-/* ── §7  SIDEBAR — SECTION HIERARCHY ─────────────────────────── */
-/* Section labels NAVIGATE / DETAIL TIER */
-.nav-section-label {
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.12em !important;
-  color: rgba(255,255,255,0.35) !important;
-  text-transform: uppercase !important;
-}
-/* "DETAIL TIER" label — add top margin + top border for separation */
-.nav-section-label:nth-of-type(2) {
-  margin-top: 24px !important;
-  border-top: 1px solid rgba(255,255,255,0.08) !important;
-  padding-top: 16px !important;
-}
-/* Core / Advanced / Research links — indent 8px */
-.nav-mode .nav-item {
-  padding-left: 18px !important; /* base 10px + 8px indent */
-}
 
 /* Sidebar bottom — readiness widget in its own card */
 #sidebarReadinessBadge {
@@ -2283,10 +1968,6 @@ td { padding:9px 14px; font-size:12px; }
   display: flex !important;
   flex-direction: column !important;
   gap: 4px !important;
-}
-/* Data Loaded badge + session stats sit outside the card (already separate div) */
-.sidebar-data-card {
-  /* No change needed — already separate element */
 }
 
 
@@ -2309,38 +1990,6 @@ td { padding:9px 14px; font-size:12px; }
   justify-content: flex-start !important;
 }
 
-
-/* ── §9  LIGHT / DARK THEME TOGGLE ─────────────────────────────── */
-
-/* ── Theme toggle button — fixed top-right ─ */
-#themeToggleBtn {
-  position: fixed;
-  top: 14px;
-  right: 18px;
-  z-index: 600;
-  background: rgba(255,255,255,0.06);
-  border: 1px solid rgba(255,255,255,0.10);
-  border-radius: 20px;
-  padding: 5px 12px 5px 9px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text2);
-  transition: background 0.2s, border-color 0.2s, color 0.2s;
-  user-select: none;
-  -webkit-tap-highlight-color: transparent;
-  letter-spacing: 0.03em;
-}
-#themeToggleBtn:hover {
-  background: rgba(255,255,255,0.10);
-  border-color: rgba(255,255,255,0.18);
-  color: var(--text);
-}
-#themeToggleBtn .theme-icon { font-size: 14px; line-height: 1; }
-
 /* ── LIGHT THEME — token overrides on body.light ─ */
 body.light {
   --bg:       #F2F5F9;
@@ -2357,35 +2006,10 @@ body.light {
   --b2:       1px solid rgba(61,224,208,.18);
   --s:        0 4px 18px rgba(0,0,0,.10);
 }
-
-/* Sidebar */
-/* body.light .sidebar — using base atmospheric light gradient */
-body.light .logo-badge {
-  box-shadow: 0 0 18px rgba(61,224,208,0.20);
-}
-body.light .nav-item:hover { background: rgba(0,0,0,0.04); color: var(--text); }
-body.light .nav-item.active,
-body.light .nav-item.nav-active { background: rgba(61,224,208,0.12); color: #0B7A6E; }
-body.light .nav-section-label { color: rgba(0,0,0,0.30) !important; }
-body.light .nav-section-label:nth-of-type(2) {
-  border-top-color: rgba(0,0,0,0.07) !important;
-}
-body.light .sidebar-data-card {
-  background: rgba(45,212,191,0.06);
-  border-color: rgba(45,212,191,0.18);
-}
 body.light #sidebarReadinessBadge {
   background: rgba(0,0,0,0.03) !important;
   border: 1px solid rgba(0,0,0,0.06) !important;
 }
-body.light .srb-note { color: var(--text3); }
-
-/* Main content */
-body.light .main-wrap { background: transparent; }
-body.light .topbar {
-  border-bottom-color: rgba(0,0,0,0.08) !important;
-}
-body.light .topbar-sub { color: var(--text4); }
 
 /* Upload zone */
 body.light #uploadArea {
@@ -2498,17 +2122,6 @@ body.light .parse-warning-banner {
 body.light ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.14); }
 body.light ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.22); }
 
-/* Theme toggle button in light mode */
-body.light #themeToggleBtn {
-  background: rgba(0,0,0,0.05);
-  border-color: rgba(0,0,0,0.12);
-  color: var(--text3);
-}
-body.light #themeToggleBtn:hover {
-  background: rgba(0,0,0,0.09);
-  color: var(--text);
-}
-
 /* Text utility overrides */
 body.light .text-dim    { color: var(--text3); }
 body.light .m-label     { color: var(--text4); }
@@ -2516,37 +2129,12 @@ body.light .m-sub       { color: var(--text3); }
 body.light .sec-label,
 body.light .section-title { color: var(--text4); }
 body.light .chart-sub   { color: var(--text3); }
-body.light .nav-badge   { background: rgba(61,224,208,0.12); color: #0B7A6E; }
 
 
 /* ── Light theme: mobile sticky header ─────────────────────── */
 body.light .mobile-sticky-header {
   background: rgba(255,255,255,0.96);
   border-bottom: 1px solid rgba(0,0,0,0.07);
-}
-body.light .msh-label  { color: var(--text4); }
-body.light .msh-score  { color: var(--text);  }
-body.light .msh-pill {
-  background: rgba(0,0,0,0.04);
-  border: 1px solid rgba(0,0,0,0.08);
-  color: var(--text2);
-}
-body.light .msh-pill .msh-pill-label { color: var(--text4); }
-
-/* ── Light theme: mobile bottom navigation ──────────────────── */
-body.light .mobile-nav {
-  background: rgba(255,255,255,0.97);
-  border-top: 1px solid rgba(0,0,0,0.07);
-}
-body.light .mobile-nav-item {
-  color: var(--text4);
-}
-body.light .mobile-nav-item:hover,
-body.light .mobile-nav-item.active {
-  color: #0B7A6E;          /* same teal-on-light used in sidebar */
-}
-body.light .mobile-nav-item.active {
-  background: rgba(61,224,208,0.10);
 }
 /* ══ end §9 light theme ══ */
 
@@ -2569,9 +2157,6 @@ body.light .mobile-nav-item.active {
 .metric-val,
 .gc-range-val,
 .ss-range-val,
-.msh-score,
-.srb-score,
-.srb-score,
 .ndh-date,
 .nr-dur,
 .stab-score-val,
@@ -2645,12 +2230,6 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
   padding: 3px 8px 6px 0 !important;
   display: block !important;
   margin-top: 4px !important;
-}
-
-/* ── FIX 5 — Page title: top breathing room ───────────────────  */
-.topbar {
-  padding-top: 28px !important;
-  margin-bottom: 24px !important;
 }
 
 /* ── FIX 6 — Warning banner: bullet lines ─────────────────────  */
@@ -2749,20 +2328,6 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
     grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)) !important;
   }
 
-  /* Theme toggle: hug the corner tighter on small screens */
-  #themeToggleBtn {
-    top: 10px !important;
-    right: 10px !important;
-    padding: 4px 10px 4px 8px !important;
-    font-size: 10px !important;
-  }
-
-  /* Topbar: reduce top padding on mobile */
-  .topbar {
-    padding-top: 16px !important;
-    margin-bottom: 16px !important;
-  }
-
   /* Smart summary controls: stack vertically */
   .ss-controls {
     flex-direction: column !important;
@@ -2804,14 +2369,6 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
   .chart-title {
     font-size: 12px !important;
   }
-
-  /* Theme toggle: icon-only to save space */
-  #themeToggleBtn #themeLabel {
-    display: none !important;
-  }
-  #themeToggleBtn {
-    padding: 6px 8px !important;
-  }
 }
 
 /* ── FIX 3 — HRV proxy footnote ────────────────────────────── */
@@ -2832,7 +2389,6 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
 /* ── 1. 3-level type scale ───────────────────────────────────── */
 /* Section titles */
 .sec-label-lg, .section-title-lg,
-.topbar-title,
 .readiness-hero-label, .karv-card-title {
   font-size: 18px !important; font-weight: 600 !important; color: var(--text) !important;
 }
@@ -2842,7 +2398,7 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
 /* Field labels */
 .prof-label { font-size: 14px !important; font-weight: 500 !important; color: #e0e0e0 !important; }
 /* Helper/subtitle text */
-.prof-sublabel, .topbar-sub, .chart-sub, .mode-hint { font-size: 11px !important; font-weight: 400 !important; color: #888 !important; }
+.prof-sublabel, .chart-sub, .mode-hint { font-size: 11px !important; font-weight: 400 !important; color: #888 !important; }
 
 /* ── 2. Sub-section category labels ─────────────────────────── */
 .pd-group-label {
@@ -2880,66 +2436,10 @@ body.light .pd-group-sep { border-top-color: rgba(0,0,0,0.08); }
   font-weight: 600 !important;
 }
 
-/* ── 5. Sidebar logo area padding + rule ─────────────────────── */
-.logo { padding-bottom: 16px !important; margin-bottom: 0 !important; }
-.sidebar-logo-rule {
-  border: none;
-  border-top: 1px solid rgba(255,255,255,0.07);
-  margin: 0 0 4px;
-}
-
-/* ── 6. Sidebar section labels — spacing + rule ──────────────── */
-.nav-section-label {
-  margin-top: 20px !important;
-  padding-top: 12px !important;
-  border-top: 1px solid rgba(255,255,255,0.07) !important;
-  font-size: 10px !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.12em !important;
-}
-body.light .nav-section-label { border-top-color: rgba(0,0,0,0.08) !important; }
-
-/* ── 7. Unified active nav item style ───────────────────────── */
-.nav-item.active,
-.nav-item.nav-active,
-.nav-mode .nav-mode-btn.active {
-  background: rgba(61,224,208,0.10) !important;
-  color: var(--teal) !important;
-  font-weight: 600 !important;
-  border-left: 3px solid var(--teal) !important;
-  padding-left: 9px !important;  /* compensate for 3px border */
-}
-body.light .nav-item.active,
-body.light .nav-item.nav-active,
-body.light .nav-mode .nav-mode-btn.active {
-  color: #0B7A6E !important;
-  border-left-color: #0B7A6E !important;
-}
-.nav-item { border-left: 3px solid transparent; }
-
 /* ── 8. Readiness badge — dynamic border (set via JS) ──────── */
 #sidebarReadinessBadge {
   border: 1px solid rgba(61,224,208,0.25) !important;
   transition: border-color 0.3s, box-shadow 0.3s !important;
-}
-
-/* ── 9. Data Loaded pill badge ───────────────────────────────── */
-.data-pill {
-  display: inline-flex !important;
-  align-items: center !important;
-  gap: 6px !important;
-  border: 1px solid rgba(45,212,191,0.30) !important;
-  border-radius: 999px !important;
-  padding: 4px 12px !important;
-  font-size: 11px !important;
-  font-weight: 600 !important;
-  background: rgba(45,212,191,0.06) !important;
-}
-
-/* ── 10. Main content horizontal padding ─────────────────────── */
-.main-wrap {
-  padding-left: 24px !important;
-  padding-right: 24px !important;
 }
 
 /* ── 11. Form inputs full column width ───────────────────────── */
@@ -3043,25 +2543,12 @@ body.light .chart-wrap:hover {
 .zone-4 { background: rgba(251,146,60,0.09) !important;  border-bottom: 1px solid rgba(251,146,60,0.15) !important; }
 .zone-5 { background: rgba(248,113,113,0.09) !important; border-bottom: none !important; }
 
-/* ── 17. Theme toggle — pill style with smooth transition ─────── */
-#themeToggleBtn {
-  border-radius: 999px !important;
-  min-width: 80px !important;
-  justify-content: center !important;
-  transition: background 0.25s, color 0.25s, border-color 0.25s, box-shadow 0.25s !important;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.18) !important;
-}
-#themeToggleBtn:active { transform: scale(0.96); }
-
 /* ── 18. Focus outlines for accessibility ─────────────────────── */
-.nav-item:focus-visible,
 .mode-btn:focus-visible,
 .btn:focus-visible,
 .gc-btn:focus-visible,
 .ss-btn:focus-visible,
 .tab:focus-visible,
-.mobile-nav-item:focus-visible,
-#themeToggleBtn:focus-visible,
 .pwb-toggle:focus-visible,
 .pwb-dismiss:focus-visible {
   outline: 2px solid var(--teal) !important;
@@ -3084,34 +2571,6 @@ body.light .chart-wrap:hover {
 .proj-card  { padding: 16px !important; margin-bottom: 16px !important; }
 .night-row  { margin-bottom: 8px !important; }
 .metric-group { margin-bottom: 16px !important; }
-
-/* ══ end ui polish layer ══ */
-
-/* ══════════════════════════════════════════════════════════════
-   UX LAYER — v27 items 1-9
-   ══════════════════════════════════════════════════════════════ */
-
-/* ── 1. STICKY SIDEBAR — position:fixed ─────────────────────── */
-.sidebar {
-  position: fixed !important;
-  left: 0 !important;
-  top: 0 !important;
-  height: 100vh !important;
-  width: 260px !important;
-  z-index: 500 !important;
-  overflow-y: auto !important;
-}
-/* Remove sidebar from grid flow — main content fills full width then left-margins */
-.app {
-  display: block !important;
-}
-.main-wrap {
-  margin-left: 260px !important;
-}
-/* Mobile: sidebar was already hidden at ≤1080px so no margin needed */
-@media (max-width: 1080px) {
-  .main-wrap { margin-left: 0 !important; }
-}
 
 /* ── 2. STICKY EXPORT TOOLBAR ────────────────────────────────── */
 #exportBar {
@@ -3226,47 +2685,9 @@ body.light .sec-count-badge {
 .sec-label { display: flex !important; align-items: baseline !important; }
 .sec-label .sec-chev { align-self: center; }
 
-/* ── 6. BACK TO TOP BUTTON ───────────────────────────────────── */
-#backToTop {
-  position: fixed;
-  bottom: 68px; /* above sticky toolbar */
-  right: 20px;
-  z-index: 450;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--teal);
-  color: #041014;
-  border: none;
-  font-size: 16px;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 4px 16px rgba(61,224,208,0.35);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.25s ease, transform 0.2s ease;
-}
-/* #backToTop:hover and :focus-visible provided by base */
-@media (min-width: 1081px) { #backToTop { display: none !important; } }
-
 /* ── 7. HIDE DUPLICATE CORE/ADVANCED/RESEARCH BAR ───────────── */
 /* mobile-mode-bar is redundant with sidebar on all viewports */
 .mobile-mode-bar { display: none !important; }
-
-/* ── 8. SIDEBAR LOGO SEPARATOR ───────────────────────────────── */
-.logo {
-  padding-bottom: 12px !important;
-  margin-bottom: 0 !important;
-}
-.sidebar-logo-rule {
-  border: none !important;
-  border-top: 1px solid rgba(255,255,255,0.10) !important;
-  margin: 0 0 6px !important;
-}
-body.light .sidebar-logo-rule { border-top-color: rgba(0,0,0,0.09) !important; }
 
 /* ── 9. READINESS BADGE — COLORED BORDER (initial, JS sets dynamic) */
 #sidebarReadinessBadge {
@@ -3330,15 +2751,10 @@ body.light .metric.cite-note {
 
 /* ── Mobile responsive (v29 addition) ── */
 @media(max-width:1080px){
-  .app,.app-shell{grid-template-columns:1fr!important}
-  .main-wrap{margin-left:0!important;padding:24px 20px 124px!important}
   #exportBar{left:0!important;bottom:60px!important}
   .mobile-sticky-header{display:flex!important}
-  .mobile-nav{display:flex!important;flex-direction:column!important;gap:2px!important}
 }
 @media(max-width:768px){
-  .main-wrap{padding:16px 14px 124px!important}
-  .topbar{flex-direction:column!important;align-items:flex-start!important;padding-top:16px!important}
   .tab{padding:8px 12px!important;font-size:11px!important}
   th,td{padding:7px 10px!important;font-size:11px!important}
   .prof-grid{grid-template-columns:1fr!important}
@@ -3348,30 +2764,13 @@ body.light .metric.cite-note {
   .chart-wrap,.chart-card{padding:14px!important}
 }
 @media(max-width:480px){
-  .mobile-nav-item span{display:none}
   .mode-bar{max-width:100%;overflow-x:auto}
 }
 @media print{
-  .sidebar,#backToTop,#themeToggleBtn,#exportBar,
-  .mobile-nav,.mobile-sticky-header{display:none!important}
-  .app,.app-shell{display:block!important}
-  .main-wrap{margin:0!important;padding:0!important;max-width:100%!important}
+  #exportBar,.mobile-sticky-header{display:none!important}
   .chart-wrap,.chart-card{break-inside:avoid}
   body{background:#fff!important;color:#000!important}
 }
-
-/* ════════════════════════════════════════════════════════════════════════
-   OxyDex v2 — READABILITY & LAYOUT POLISH (appended override layer)
-   Single contained block. Delete it entirely to restore the original look.
-   Comes last in source, so its !important rules beat the earlier UX layer.
-   ════════════════════════════════════════════════════════════════════════ */
-
-/* ── A · LAYOUT — readiness hero to the top, profile form to the bottom ──
-   #results already begins with the readiness hero; it only sat low because
-   #userProfilePanel preceded it in the DOM. Flex-ordering the main column
-   hoists results above the (now collapsed) profile in one move. */
-.main-wrap                            { display:flex; flex-direction:column; }
-.topbar                               { order:-3; }
 #progressWrap, #errorMsg, #procStatus { order:-2; }
 #uploadArea                           { order:-1; }
 #results                              { order:1; }
@@ -3386,7 +2785,7 @@ body.light .metric.cite-note {
 }
 #profileHeader { border-radius:18px 18px 0 0 !important; }
 .metric, .metric-primary, .metric-secondary, .metric-research, .kpi,
-.global-controls, .alert, .sidebar-data-card, .data-pill, .karv-readiness,
+.global-controls, .alert, .karv-readiness,
 .disclosure-card, .readiness-subscore, .readiness-note,
 .proj-range, .proj-waterfall {
   border-radius:12px !important;
@@ -3395,12 +2794,11 @@ body.light .metric.cite-note {
 /* ── C · TYPE — no label below 11px; one tracking for micro-labels ──────
    Lifts the stragglers the UX layer never normalised (9–10px). */
 .kpi-label, .kpi-sub, .kpi-delta,
-.m-label, .m-sub, .m-unit,
-.nav-section-label, .sec-label,
+.m-label, .m-sub, .m-unit, .sec-label,
 th, .pill, .flag, .fpill, .badge, .text-muted-sm, .proj-badge {
   font-size:11px !important;
 }
-.kpi-label, .m-label, .nav-section-label, .sec-label, th {
+.kpi-label, .m-label, .sec-label, th {
   letter-spacing:.07em !important;
 }
 
@@ -3408,7 +2806,6 @@ th, .pill, .flag, .fpill, .badge, .text-muted-sm, .proj-badge {
    body:not(.light) outranks the :root tokens and the body.light overrides. */
 body:not(.light) { --text3:#8C9DB3; --text4:#6E7F94; --dim:#7A8DA4; }
 body:not(.light) .prof-sublabel,
-body:not(.light) .topbar-sub,
 body:not(.light) .chart-sub,
 body:not(.light) .mode-hint { color:#9DABBD !important; }
 
@@ -3637,7 +3034,223 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 .sq-sc-more>summary:hover{color:var(--text2)}
 .sq-sc-more>summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:3px}
 .oxy-sq{margin-bottom:14px}
+
+/* The frame of the page: menu, top bar and main column, as in PulseDex. dex-ui.css refines it. */
+.app,
+.app-shell {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+.sidebar {
+  background: linear-gradient(180deg,
+    rgba(18,24,33,.99) 0%,
+    rgba(15,20,29,.99) 60%,
+    rgba(11,15,20,.99) 100%);
+  border-right: var(--b);
+  padding: var(--sp-5) var(--sp-3);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  box-shadow:
+    inset -1px 0 0 rgba(255,255,255,.04),
+    2px 0 20px rgba(0,0,0,.3);
+}
+.sidebar::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 180px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(61,224,208,.07), transparent 70%);
+  pointer-events: none;
+}
+body.light .sidebar {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  box-shadow:
+    inset -1px 0 0 rgba(0,0,0,.07),
+    2px 0 20px rgba(0,0,0,.06);
+}
+body.light .sidebar::before {
+  background: radial-gradient(ellipse at 50% 0%, rgba(61,224,208,.08), transparent 70%);
+}
+.logo {
+  display: flex;
+  gap: var(--sp-3);
+  align-items: center;
+  margin-bottom: var(--sp-6);
+  padding: 0 var(--sp-2);
+}
+.logo-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, var(--teal), var(--blue));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #041014;
+  font-weight: var(--fw-bold);
+  font-size: 18px;
+  box-shadow: 0 0 20px rgba(61,224,208,.22);
+  flex-shrink: 0;
+  transition: box-shadow .2s, transform .2s;
+}
+.logo:hover .logo-badge {
+  box-shadow: 0 0 28px rgba(61,224,208,.35);
+  transform: scale(1.05);
+}
+.logo-title { font-weight: var(--fw-semibold); font-size: 15px; letter-spacing: -.015em; }
+.logo-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+.sidebar-bottom {
+  margin-top: auto;
+  padding-top: 22px;
+}
+.sidebar-data-card {
+  background: rgba(45,212,191,.06);
+  border: 1px solid rgba(45,212,191,.15);
+  border-radius: var(--r-sm);
+  padding: 12px 14px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 0 24px rgba(57,217,138,.08);
+}
+.sidebar-data-info { margin-top: 8px; font-size: 11px; color: var(--text3); line-height: 1.55; }
+.main-wrap,
+.main-content {
+  padding: var(--sp-6) var(--sp-6) var(--sp-7);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+  animation: fadeIn .3s ease;
+  padding-bottom: 80px;
+}
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: var(--sp-4);
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+  padding-bottom: var(--sp-5);
+  position: relative;
+}
+.topbar::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(61,224,208,.35), rgba(88,166,255,.2), transparent 70%);
+}
+body.light .topbar::after { opacity: .25; }
+.topbar-title {
+  font-size: var(--fs-section);
+  font-weight: var(--fw-bold);
+  letter-spacing: -.02em;
+}
+.topbar-sub {
+  font-size: var(--fs-help);
+  color: var(--text3);
+  margin-top: var(--sp-1);
+  opacity: .85;
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 1080px) {
+.app,
+  .app-shell { grid-template-columns: 1fr; }
+.sidebar { display: none; }
+.main-wrap,
+  .main-content { padding: 18px; padding-bottom: 80px; }
+}
+@media (max-width: 768px) {
+.topbar-actions .mode-bar,
+  .topbar-actions .mode-hint { display: none; }
+}
+.mobile-nav {
+  display: none;
+  position: fixed; bottom: 0; left: 260px; right: 0; z-index: 500;
+  background: rgba(12,15,21,.97);
+  border-top: 1px solid rgba(255,255,255,.06);
+  box-shadow: 0 -4px 24px rgba(0,0,0,.3);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  padding: 4px 0 max(4px, env(safe-area-inset-bottom));
+}
+.mobile-nav-items {
+  display: flex; justify-content: center; align-items: center;
+  gap: 2px; padding: 4px 10px; flex-wrap: wrap;
+}
+.mobile-nav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 6px 12px; border-radius: 10px; cursor: pointer;
+  border: none; background: transparent;
+  color: var(--text3); font-size: 10px; font-weight: 500;
+  transition: color .15s, background .15s;
+}
+.mobile-nav-item:hover,
+.mobile-nav-item.active { color: var(--teal); }
+.mobile-nav-item.active { background: rgba(61,224,208,.08); }
+.mobile-nav-icon { font-size: 17px; line-height: 1; }
+.mobile-nav-item:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+body.light .mobile-nav { background: rgba(255,255,255,.97); border-top-color: rgba(0,0,0,.07); box-shadow: 0 -4px 24px rgba(0,0,0,.08); }
+body.light .mobile-nav-item { color: var(--text4); }
+body.light .mobile-nav-item:hover,
+body.light .mobile-nav-item.active { color: #0B7A6E; }
+body.light .mobile-nav-item.active { background: rgba(61,224,208,.10); }
+@media (max-width: 1080px) {
+.mobile-nav { display: block; }
+.mobile-nav-items {
+    justify-content: flex-start;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+            mask-image: linear-gradient(to right, transparent 0, #000 16px, #000 calc(100% - 16px), transparent 100%);
+  }
+.mobile-nav-items::-webkit-scrollbar { display: none; }
+.mobile-nav-item { flex: 0 0 auto; }
+}
+
+.privacy-card {background:rgba(45,212,191,.06);border:1px solid rgba(45,212,191,.15);border-radius:var(--r-sm);padding:12px 14px;font-size:11px;color:var(--text3);line-height:1.6}
+.privacy-card strong {color:var(--green);font-weight:700}
+@media(max-width:1080px){
+.app-shell {grid-template-columns:1fr}
+.sidebar {display:none}
+}
+@media (max-width:1080px){
+.app-shell > .sidebar {
+    display:block !important;
+    position:fixed; top:0; left:0; bottom:0;
+    width:280px; max-width:86vw;
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
+    z-index:1003;
+    transform:translateX(-100%);
+    transition:transform .26s cubic-bezier(.4,0,.2,1);
+    box-shadow:0 0 40px rgba(0,0,0,.5);
+    padding-top:64px;
+  }
+.main-content .topbar { padding-left:0; }
+}
+
+@media (pointer: coarse) {
+html .mobile-nav-item { font-size: var(--dex-text-floor, 12px) !important; }
+}
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="oxydex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/OxyDex">
@@ -3671,94 +3284,162 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     <path d="M30 50 L40 50 L45 40 L52 62 L57 50 L70 50" fill="none" stroke="#4FA8FF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
   </svg>
 </template>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="ntHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" class="nt-hl"/></pattern><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
+<div class="app-shell">
 
-<!-- ── Back to top button ── -->
-<button id="backToTop" data-act="scrollTop" aria-label="Back to top" title="Back to top">↑</button>
-
-<!-- ── Theme toggle button (fixed, top-right) ── -->
-<button id="themeToggleBtn" data-act="toggleTheme" title="Toggle light / dark mode" aria-label="Toggle light/dark theme">
-  <span class="theme-icon" id="themeIcon">☀️</span>
-  <span id="themeLabel">Light</span>
-</button>
-
-<div class="app">
-
-<!-- SIDEBAR -->
-<aside class="sidebar">
-  <div class="logo">
-    <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
-    <div>
-      <div class="logo-title">OxyDex</div>
-      <div class="logo-sub">v1.0 · Tepna</div>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-badge"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
+      <div>
+        <div class="logo-title">OxyDex</div>
+        <div class="logo-sub">v1.0 · Tepna</div>
+      </div>
     </div>
-  </div>
-  <hr class="sidebar-logo-rule">
-
-  <div class="nav-section-label">Navigate</div>
-  <div class="nav">
-    <div class="nav-item" data-nav="profile">👤 Profile</div>
-    <div class="nav-item active" data-nav="overview">◈ Overview</div>
-    <div class="nav-item" data-nav="lastnight">🌙 Last night</div>
-    <div class="nav-item" data-nav="firstnight">🗓 First night</div>
-  </div>
-
-  <div class="nav-section-label">Detail Tier</div>
-  <div class="nav nav-mode">
-    <div class="nav-item nav-mode-btn active" data-mode="core"     data-act="setMode" data-mode="core">▣ Core</div>
-    <div class="nav-item nav-mode-btn"        data-mode="advanced" data-act="setMode" data-mode="advanced">▤ Advanced</div>
-    <div class="nav-item nav-mode-btn"        data-mode="research" data-act="setMode" data-mode="research">▥ Research</div>
-  </div>
-
-  <div class="sidebar-bottom">
-    <div id="sidebarReadinessBadge" class="sidebar-readiness-badge hidden">
-      <div><div class="srb-score" id="srbScore">—</div><div class="srb-label" id="srbLabel">ODI-4 /h</div></div>
-      <div id="srbNote" class="srb-note"></div>
+    <hr class="sidebar-logo-rule">
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
+      <div class="sec-label" id="dxg-night">This Night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="night" href="#ox-night"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="oxygen" href="#ox-oxygen"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Oxygen</span></a></li>
+        <li><a class="dx-item" data-page="pulse" href="#ox-pulse"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Pulse &amp; Training</span></a></li>
+        <li><a class="dx-item" data-page="sleep" href="#ox-sleep"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>Sleep &amp; Motion</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-num">Numbers</div>
+      <ul aria-labelledby="dxg-num">
+        <li><a class="dx-item" data-page="numbers" href="#ox-numbers"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+        <li><a class="dx-item" data-page="nights" href="#ox-nights"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Across Nights</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-trust">Can I trust it?</div>
+      <ul aria-labelledby="dxg-trust">
+        <li><a class="dx-item" data-page="quality" href="#ox-quality"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#ox-files"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" data-always href="#ox-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span></a></li>
+      </ul>
+    </nav>
+    <div class="side-foot">
+      <div class="loaded-card" id="sidebarDataCard" style="display:none">
+        <div class="status-pill"><span class="sdot"></span>&nbsp;<span id="sidebarStatus">Data Loaded</span></div>
+        <div class="ox-side" id="sidebarInfo">—</div>
+      </div>
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
+      </div>
+      <div class="privacy-card"><strong>🔒 100% local.</strong> The file is read in your browser. No data leaves your device.</div>
     </div>
-    <div class="sidebar-data-card">
-      <div class="data-pill"><span class="data-dot"></span> <span id="sidebarStatus">Ready</span></div>
-      <div class="sidebar-data-info" id="sidebarInfo">Drop CSV files to begin<br>All processing is local · no upload</div>
+  </aside>
+
+  <nav class="mobile-nav" aria-label="Pages">
+    <div class="mobile-nav-items">
+      <a class="mobile-nav-item" data-page="night" href="#ox-night"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+      <a class="mobile-nav-item" data-page="oxygen" href="#ox-oxygen"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Oxygen</a>
+      <a class="mobile-nav-item" data-page="pulse" href="#ox-pulse"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>Pulse</a>
+      <a class="mobile-nav-item" data-page="sleep" href="#ox-sleep"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>Sleep</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#ox-numbers"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="nights" href="#ox-nights"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Nights</a>
+      <a class="mobile-nav-item" data-page="quality" href="#ox-quality"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="files" href="#ox-files"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#ox-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
     </div>
-  </div>
-</aside>
+  </nav>
 
-<!-- STICKY EXPORT BAR (outside #results, no double-flow issue) -->
-<div id="exportBar" class="export-toolbar" style="display:none"></div>
-
-<!-- MAIN CONTENT -->
-<div class="main-wrap">
-
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
 <div class="topbar">
-  <div>
-    <div class="topbar-title">OxyDex <span class="version-badge">v1.0.0</span></div>
-    <div class="topbar-sub" id="topbarSub">Nocturnal oximetry · SpO₂ · HR · HRV · 75+ metrics · Tepna</div>
+  <div class="dx-head">
+    <h2 class="topbar-title" id="dxTitle" tabindex="-1">OxyDex</h2>
+    <p class="page-sub no-data-only">Oxygen and pulse of a night, one value each second. All on this device.</p>
+    <p class="page-sub ov-only"><span class="dx-when" id="ovNight">—</span><span class="dx-when" id="ovRange">—</span><span class="dx-when" id="ovNights"></span><span class="dx-cover" id="ovCover"></span></p>
   </div>
   <div class="topbar-actions">
-    <div class="mode-bar" id="modeBar">
-      <button class="mode-btn active" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-      <button class="mode-btn"        data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-      <button class="mode-btn"        data-mode="research" data-act="setMode" data-mode="research">Research</button>
+    <button class="dx-btn" type="button" data-act="clickEl" data-target="fileInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+    <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+    <div class="dx-export" id="dxExport">
+      <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+      <div id="exportBar" class="export-toolbar" style="display:none"></div>
     </div>
-    <div class="mode-hint" id="modeHint">SpO₂ · ODI · HR · Spikes · PB</div>
-    <span class="badge hidden" id="topBadgeOxy">⭕ 1Hz SpO₂</span>
-    <span class="badge hidden" id="topBadgeMetrics">📊 75+ Metrics</span>
+    <button id="themeToggleBtn" class="theme-toggle" type="button" data-act="toggleTheme" title="Toggle light / dark mode" aria-label="Toggle light/dark theme"><span class="theme-icon" id="themeIcon">☀️</span> <span id="themeLabel">Light</span></button>
   </div>
 </div>
-
-<!-- HEADER (hidden, for legacy compat) -->
-<div class="header hidden">
-  <div class="header-icon">⭕</div>
-  <div>
-    <h2>O2Ring Parser</h2>
-    <p>Sleep Oximetry Analysis Engine</p>
-  </div>
-  <div class="header-right"></div>
-</div>
+<div id="dxEmpty" class="card dx-empty" hidden></div>
+<template data-dx-empty="start"><p>No recording is open. Open a file of the ring, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make an example</button></template>
+<template data-dx-empty="other"><p>This recording has no result for this page.</p></template>
 
 <!-- Loading bar / status — positioned ABOVE upload area so it stays visible on mobile during file ingestion -->
 <div id="progressWrap" class="progress" role="progressbar" aria-label="Processing"><div id="progressBar" class="progress-bar" style="width:0"></div></div>
 <div id="errorMsg" class="error hidden"></div>
 <div id="procStatus" class="proc-status"></div>
 
+<div class="ox-row ov-only" data-part data-view="night oxygen pulse sleep numbers">
+  <label class="ox-pick" id="oxPick" hidden>Night <select id="oxNight"></select></label>
+  <div class="mode-bar" id="modeBar" role="group" aria-label="Detail level">
+      <button class="mode-btn active" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
+      <button class="mode-btn"        data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
+      <button class="mode-btn"        data-mode="research" data-act="setMode" data-mode="research">Research</button>
+  </div>
+  <div class="mode-hint" id="modeHint">SpO₂ · ODI · HR · Spikes · PB</div>
+</div>
+
+<section class="dx-page" id="ox-night" data-view="night">
+<h2 class="dx-print-title">Whole Night</h2>
+<div class="ox-notes" id="oxNotes"></div>
+<div class="ov-tiles" id="oxNightTiles"></div>
+<div class="card ov-only" id="oxNightTime"></div>
+<div id="oxNightCards"></div>
+<div class="ox-old" id="oxOld-night"></div>
+<div class="ov-only" id="oxNightSum"></div>
+</section>
+
+<section class="dx-page" id="ox-oxygen" data-view="oxygen">
+<h2 class="dx-print-title">Oxygen</h2>
+<div class="ov-tiles" id="oxOxyTiles"></div>
+<div id="oxOxyCards"></div>
+<div class="ox-old" id="oxOld-oxygen"></div>
+</section>
+
+<section class="dx-page" id="ox-pulse" data-view="pulse">
+<h2 class="dx-print-title">Pulse &amp; Training</h2>
+<div class="ov-tiles" id="oxPulseTiles"></div>
+<div id="oxPulseCards"></div>
+<div class="ox-old" id="oxOld-pulse"></div>
+</section>
+
+<section class="dx-page" id="ox-sleep" data-view="sleep">
+<h2 class="dx-print-title">Sleep &amp; Motion</h2>
+<div class="ov-tiles" id="oxSleepTiles"></div>
+<div id="oxSleepCards"></div>
+<div class="ox-old" id="oxOld-sleep"></div>
+</section>
+
+<section class="dx-page" id="ox-numbers" data-view="numbers">
+<h2 class="dx-print-title">All Numbers</h2>
+<label class="ox-find ov-only">Find a number <input type="search" id="numFind" placeholder="name, for example ODI-4" autocomplete="off"></label>
+<p class="tl-foot" id="numNone" hidden>No number has this name.</p>
+<div class="ox-old" id="oxOld-numbers"></div>
+</section>
+
+<section class="dx-page" id="ox-nights" data-view="nights">
+<h2 class="dx-print-title">Across Nights</h2>
+<div id="results" aria-live="polite" aria-atomic="false"></div>
+</section>
+
+<section class="dx-page" id="ox-quality" data-view="quality">
+<h2 class="dx-print-title">Signal Quality</h2>
+<div class="ov-tiles" id="oxQualTiles"></div>
+<div id="oxQualCards"></div>
+<div class="ox-old" id="oxOld-quality"></div>
+</section>
+
+<section class="dx-page" id="ox-files" data-view="files">
+<h2 class="dx-print-title">Files</h2>
 <div id="uploadArea" data-act="clickEl" data-target="fileInput" role="button" aria-label="Select O2Ring CSV files to upload — drag and drop or click">
   <div class="upload-icon">📂</div>
   <h2 class="upload-title">Drop O2Ring CSV files here</h2>
@@ -3827,8 +3508,14 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 <div id="stagerZone" class="ecg-xcheck">
   <div class="ecg-xcheck-h">🛏 Sleep stages <span>the built-in network stages every loaded night from SpO₂ and pulse · no file to load and no switch</span></div>
 </div>
+<input type="file" id="fileInput" accept=".csv,.json,.jsonl,.bin,.dat,.txt,text/csv,text/plain,application/json,application/octet-stream" multiple class="hidden">
+<div id="spo2wSection" style="overflow-x:auto;display:none"></div>
+<div class="ox-old" id="oxOld-files"></div>
+</section>
 
-<div id="userProfilePanel" role="complementary" aria-label="User Profile configuration panel" class="hidden">
+<section class="dx-page" id="ox-profile" data-view="profile">
+<h2 class="dx-print-title">Profile</h2>
+<div id="userProfilePanel" role="complementary" aria-label="User Profile configuration panel">
   <div id="profileHeader" data-act="toggleProfile">
     <h3>👤 User Profile &nbsp;<span class="inline-warn">— personalizes all formulas &amp; norms</span></h3>
     <button id="profileToggleBtn" data-act="toggleProfile" aria-expanded="true">▲ collapse</button>
@@ -3851,13 +3538,9 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
     <div id="profileSaveNote" class="profile-save-note">Values auto-saved to browser localStorage</div>
   </div>
 </div>
+</section>
 
-<input type="file" id="fileInput" accept=".csv,.json,.jsonl,.bin,.dat,.txt,text/csv,text/plain,application/json,application/octet-stream" multiple class="hidden">
-
-<div id="results" aria-live="polite" aria-atomic="false"></div>
-<div id="spo2wSection" style="overflow-x:auto;display:none"></div>
-
-
+<footer class="dx-foot">
 <!-- THE ATTRIBUTION TRAVELS WITH THE BYTES, because this page IS the produced work. This page
      inlines `oxy-klimbat-feature-net-v0.4.0-f16.json`, whose weights were fitted on six open sleep
      corpora, and two of the three licences ask for a notice wherever the fitted numbers go: CC BY
@@ -3917,6 +3600,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
   </div>
   <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
 </div>
+</footer>
 <script src="dex-actions.js"></script>
 <script src="kernel-constants.js"></script>
 <script src="dex-escape.js"></script>
@@ -3983,52 +3667,13 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
      attribution notice above the licence ribbon travels with these bytes. -->
 <script type="application/json" id="oxBuiltinNet" src="oxy-klimbat-feature-net-v0.4.0-f16.json"></script>
 <script type="module" src="oxydex-stager.js"></script>
+<script src="dex-parts-render.js"></script>
+<script src="dex-timeline-render.js"></script>
+<script type="module" src="oxydex-look-render.js"></script>
 <script type="module" src="oxydex-app.js"></script>
-</div><!-- /.main-wrap -->
-</div><!-- /.app -->
-
-<!-- ── Mobile sticky header (Section 13) — headline ODI-4 ─────── -->
-<div class="mobile-sticky-header" id="mobileStickyHeader">
-  <div>
-    <div class="msh-label" id="mshLabel">ODI-4 /h</div>
-    <div class="msh-score" id="mshScore">—</div>
-    <div class="msh-label" id="mshNote"></div>
-  </div>
-  <div class="msh-pills" id="mshPills">
-    <div class="msh-pill"><span class="msh-pill-label">SpO₂</span><span id="mshSpo2">—</span></div>
-    <div class="msh-pill"><span class="msh-pill-label">RMSSD</span><span id="mshRmssd">—</span></div>
-    <div class="msh-pill"><span class="msh-pill-label">Sleep</span><span id="mshSleep">—</span></div>
-  </div>
-</div>
-<!-- ── Mobile mode toggle bar ────────────────────────────────── -->
-<div class="mobile-mode-bar" id="mobileModeBar">
-  <button class="mode-btn active" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-  <button class="mode-btn"        data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-  <button class="mode-btn"        data-mode="research" data-act="setMode" data-mode="research">Research</button>
-</div>
-
-<!-- ── Mobile bottom navigation (Section 7 / 13) ─────────────── -->
-<nav class="mobile-nav" id="mobileNav" role="navigation" aria-label="Main navigation">
-  <div class="mobile-nav-modes" role="group" aria-label="Detail level">
-    <button class="mnav-mode-btn" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-    <button class="mnav-mode-btn" data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-    <button class="mnav-mode-btn" data-mode="research" data-act="setMode" data-mode="research">Research</button>
-  </div>
-  <div class="mobile-nav-items">
-    <button class="mobile-nav-item active" data-section="uploadArea" data-act="mobileNavTo" data-target="uploadArea">
-      <span class="mobile-nav-icon">📋</span>Overview
-    </button>
-    <button class="mobile-nav-item" data-section="sec-trends" data-act="mobileNavTo" data-target="sec-trends">
-      <span class="mobile-nav-icon">📈</span>Trends
-    </button>
-    <button class="mobile-nav-item" data-section="sec-nights" data-act="mobileNavTo" data-target="sec-nights">
-      <span class="mobile-nav-icon">◈</span>Nights
-    </button>
-    <button class="mobile-nav-item" data-section="userProfilePanel" data-act="openProfileNav" data-target="userProfilePanel">
-      <span class="mobile-nav-icon">⚙</span>Profile
-    </button>
-  </div>
-</nav>
+<script type="module" src="dex-ui-render.js"></script>
+  </main>
+</div><!-- /.app-shell -->
 
 <script>
 // ── Mode toggle ─────────────────────────────────────────────────
@@ -4050,7 +3695,7 @@ function setMode(mode, btn) {
     var labels = {
       core:     'SpO₂ · ODI · HR · Spikes · PB',
       advanced: '+ HRV · Motion · Hypoxic Burden · T-Index',
-      research: '+ VO₂max · BP Projection · Full Research Dump · Clinical Indices'
+      research: '+ VO₂max · Full Research Dump · Clinical Indices'
     };
     hint.textContent = labels[mode] || '';
   }
@@ -4069,26 +3714,13 @@ function setMode(mode, btn) {
     var labels = {
       core:     'SpO₂ · ODI · HR · Spikes · PB',
       advanced: '+ HRV · Motion · Hypoxic Burden · T-Index',
-      research: '+ VO₂max · BP Projection · Full Research Dump · Clinical Indices'
+      research: '+ VO₂max · Full Research Dump · Clinical Indices'
     };
     hint.textContent = labels[saved] || '';
   }
 })();
 
-// ── Sidebar data card + ODI-4 badge ─────────────────────────────
-/* The sidebar badge and the phone header show at each depth, so they carry ODI-4, a validated index
-   at Core depth. Recovery Readiness is an experimental composite and shows at the Advanced depth
-   only (owner ruling 2026-12-23).
-   The value and the band come from `_oxyHeadOdi` (oxydex-render.js) and `_oxyOdiShownBand`
-   (oxydex-util.js), so these surfaces and the hero agree.
-   ∅ CLAUDE.md §∅ — these helpers keep the refusals the DSP wrote: `odi4.rate` is `null` on a
-   night with no scorable coverage, and `durationMin` is `null` on a negative or inflated span
-   (`_durBad`). An absent index has no band and prints as '—'. A measured 0 prints as 0. */
-function _oxyFmtDurMin(m) {
-  if (m == null || !isFinite(m)) return '—';
-  var mm = Math.round(m % 60);
-  return Math.floor(m / 60) + 'h' + (mm < 10 ? '0' : '') + mm + 'm';
-}
+// ── The top line of the menu ────────────────────────────────────
 /* The shell's own setter. The block below called `safeSet`, a helper that no file defines, so the
    first line threw, `catch(_se) {}` hid it, and the sidebar and the phone header never got a value. */
 function _oxySetEl(id, prop, value) {
@@ -4097,50 +3729,14 @@ function _oxySetEl(id, prop, value) {
 }
 var _origRenderAll = renderAll;
 renderAll = function() {
-  try { _origRenderAll(); } catch(e) { throw e; }
+  _origRenderAll();
   try {
     var nights = Object.values(allNights).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0;});
+    var card = document.getElementById('sidebarDataCard');
+    if(card) card.style.display = nights.length ? '' : 'none';
     if(nights.length) {
-      // nights sorted DESC above; [0] = most recent
-      var last = nights[0];
-      var lastDate = last.date || '';
       _oxySetEl('sidebarStatus','textContent','Data Loaded');
-      _oxySetEl('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + ' · 75+ metrics<br>Last: ' + escHTML(lastDate));
-      _oxySetEl('topbarSub','textContent','Overnight Analysis · ' + nights.length + ' session' + (nights.length>1?'s':'') + ' · ' + lastDate);
-      // ODI-4 badge (sidebar + mobile sticky header)
-      var _odi = _oxyHeadOdi(last);
-      var _odiBand = _oxyOdiShownBand(last.odi4);
-      var _odiLeft = oxyFallsLeftOut(last.odi4).join(' · ');
-      var _odiCol = _odiBand === 'good' ? 'var(--status-ok)' : _odiBand === 'warn' ? 'var(--status-caution)' : _odiBand === 'bad' ? 'var(--status-concern)' : 'var(--text3)';
-      var _odiLabel = (typeof evBadge === 'function' ? evBadge('ODI-4') : '') + 'ODI-4 /h';
-      _oxySetEl('srbLabel','innerHTML', _odiLabel);
-      _oxySetEl('mshLabel','innerHTML', _odiLabel);
-      var rbEl = document.getElementById('sidebarReadinessBadge');
-      var scoreEl = document.getElementById('srbScore');
-      var noteEl  = document.getElementById('srbNote');
-      if(rbEl && scoreEl) {
-        rbEl.style.display = 'flex';
-        scoreEl.textContent = _odi == null ? '—' : _odi;
-        if(noteEl) noteEl.textContent = (_odi == null ? 'Not scored · ' : '') + lastDate + (_odiLeft ? ' · ' + _odiLeft : '');
-        scoreEl.className = 'srb-score';
-        scoreEl.style.color = _odiCol;
-        rbEl.classList.remove('rb-good','rb-warn','rb-bad');
-        if(_odiBand) rbEl.classList.add('rb-' + _odiBand);
-      }
-      // ── Mobile sticky header update ──────────────────────
-      var mshScore = document.getElementById('mshScore');
-      if(mshScore) {
-        mshScore.textContent = _odi == null ? '—' : _odi;
-        mshScore.style.color = _odiCol;
-      }
-      _oxySetEl('mshNote','textContent', _odiLeft);
-      // ── Mobile sticky header mini-metrics ───────────────────
-      var mshSpo2  = document.getElementById('mshSpo2');
-      var mshRmssd = document.getElementById('mshRmssd');
-      var mshSleep = document.getElementById('mshSleep');
-      if(mshSpo2  && last.stats)  mshSpo2.textContent  = last.stats.meanSpo2 == null ? '—' : last.stats.meanSpo2 + '%';
-      if(mshRmssd && last.hrv)    mshRmssd.textContent = (last.hrv.rmssd||'—');
-      if(mshSleep && last.stats)  mshSleep.textContent = _oxyFmtDurMin(last.stats.durationMin);
+      _oxySetEl('sidebarInfo','innerHTML', nights.length + ' night' + (nights.length>1?'s':'') + '<br>Last: ' + escHTML(nights[0].date || 'no date'));
     }
   } catch(_se) {}
   // Re-apply mode state to newly rendered night rows + accordions
@@ -4149,113 +3745,6 @@ renderAll = function() {
 /* The engine draws through the hook that `oxydex-render.js` set, and that hook held the function from
    before this override. So the engine gets the override too, or a loaded file never reaches it. */
 if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ renderAll: renderAll });
-
-// ── Mobile nav scroll-to-section (Section 7 / 13) ───────────────
-function mobileNavTo(sectionId, btn) {
-  document.querySelectorAll('.mobile-nav-item').forEach(function(b){
-    b.classList.remove('active');
-  });
-  if(btn) btn.classList.add('active');
-  var el = document.getElementById(sectionId);
-  // If target element is hidden (e.g. uploadArea after data loads), use
-  // the results container instead, or scroll to the top of the page.
-  if (el && el.style.display === 'none') {
-    var res = document.getElementById('results');
-    el = (res && res.style.display !== 'none') ? res : null;
-  }
-  if (el) {
-    el.scrollIntoView({ behavior:'smooth', block:'start' });
-  } else {
-    window.scrollTo({ top:0, behavior:'smooth' });
-  }
-}
-
-// ── Sidebar nav click → scroll to section ───────────────────────
-(function() {
-  // data-nav attribute → target element ID (or 'lastnight' special-case)
-  var navTargets = {
-    profile:    'userProfilePanel',
-    overview:   'sec-readiness',     // top "ODI-4 · Last Night" hero (the id is older than the headline)
-    lastnight:  '__lastnight__',     // sentinel — resolved dynamically at click time
-    firstnight: '__firstnight__',    // sentinel — oldest night
-    export:     'exportBar',
-  };
-  document.querySelectorAll('.nav-item[data-nav]').forEach(function(item) {
-    var key = item.getAttribute('data-nav');
-    var targetId = navTargets[key];
-    if(!targetId) return;
-    item.addEventListener('click', function() {
-      // Mark active among non-mode nav items only (don't disturb mode buttons)
-      document.querySelectorAll('.nav-item[data-nav]').forEach(function(n){
-        n.classList.remove('active','nav-active');
-      });
-      item.classList.add('active');
-      // Profile needs panel to open first
-      if(targetId === 'userProfilePanel') {
-        if(typeof openProfile === 'function') openProfile();
-        setTimeout(function(){
-          var el = document.getElementById('userProfilePanel');
-          if(el) el.scrollIntoView({ behavior:'smooth', block:'start' });
-        }, 60);
-        return;
-      }
-      // Night jump — nights render newest-first, so details[0] is the most
-      // recent ("last night") and details[length-1] is the oldest ("first night").
-      if(targetId === '__lastnight__' || targetId === '__firstnight__') {
-        var details = document.querySelectorAll('.night-detail');
-        if (!details.length) {
-          // No data yet — fall back to top of page
-          window.scrollTo({ top:0, behavior:'smooth' });
-          return;
-        }
-        var det = (targetId === '__lastnight__') ? details[0] : details[details.length - 1];
-        // Expand if collapsed
-        if (!det.classList.contains('open')) {
-          if (det.id && typeof toggleDetail === 'function') {
-            toggleDetail(det.id);
-          } else {
-            det.classList.add('open');
-            var pr = det.previousElementSibling;
-            if (pr) pr.setAttribute('aria-expanded', 'true');
-          }
-        }
-        // Land at the start of the night's section (the clickable header row)
-        var row = det.previousElementSibling;
-        var target = row || det;
-        setTimeout(function(){
-          target.scrollIntoView({ behavior:'smooth', block:'start' });
-        }, 60);
-        return;
-      }
-      var el = document.getElementById(targetId);
-      if(el) el.scrollIntoView({ behavior:'smooth', block:'start' });
-      else window.scrollTo({ top:0, behavior:'smooth' }); // fallback before data loaded
-    });
-  });
-
-  // IntersectionObserver: highlight the nav item for the section currently in view
-  var observerMap = {
-    'sec-readiness':  'overview',
-    'exportBar':      'export',
-  };
-  if(!window.IntersectionObserver) return;
-  var observer = new IntersectionObserver(function(entries) {
-    entries.forEach(function(e) {
-      var navKey = observerMap[e.target.id];
-      if(!navKey) return;
-      var navEl = document.querySelector('.nav-item[data-nav="'+navKey+'"]');
-      if(navEl) navEl.classList.toggle('nav-active', e.isIntersecting);
-    });
-  }, { threshold: 0.10 });
-  Object.keys(observerMap).forEach(function(id) {
-    function tryObserve() {
-      var el = document.getElementById(id);
-      if(el) { observer.observe(el); }
-    }
-    tryObserve();
-    document.addEventListener('renderComplete', tryObserve, { once: true });
-  });
-})();
 
 // ── Theme toggle (light / dark) ───────────────────────────────
 (function () {
@@ -4341,105 +3830,6 @@ function toggleResearchAccordion(el) {
   // Initial sync
   syncAccordions();
 })();
-
-// ── Collapsible sec-label sections (item 5) ────────────────────
-(function() {
-  var CKEY = 'oxydex_collapse_v1';
-  var colState = {};
-  try { colState = JSON.parse(localStorage.getItem(CKEY) || localStorage.getItem('o2ring_collapse_v1') || '{}'); } catch(e) {}
-
-  function saveState() {
-    try { localStorage.setItem(CKEY, JSON.stringify(colState)); } catch(e) {}
-  }
-
-  function initCollapsible(root) {
-    // Find all .sec-label elements that immediately precede a collapsible grid
-    var labels = (root || document).querySelectorAll('.sec-label, .section-title');
-    labels.forEach(function(label) {
-      // Skip if already initialised or if it's an export toolbar or special label
-      if (label.dataset.colInit) return;
-      if (label.closest('#sec-export') || label.closest('.research-accordion-header')) return;
-      label.dataset.colInit = '1';
-
-      // Find the next grid sibling (metric grids, chart grids, etc.)
-      var next = label.nextElementSibling;
-      if (!next) return;
-      // Must be a collapsible container
-      var collapsible = (
-        next.classList.contains('grid') ||
-        next.classList.contains('metric-grid') ||
-        next.classList.contains('chart-grid') ||
-        next.classList.contains('proj-grid') ||
-        next.classList.contains('ss-kpi-grid') ||
-        next.classList.contains('adv-trends') ||
-        next.classList.contains('night-table') ||
-        next.classList.contains('metric-group') ||
-        next.classList.contains('table-wrap') ||
-        next.classList.contains('flags-wrap') ||
-        next.classList.contains('sec-section')
-      );
-      if (!collapsible) return;
-
-      // Build a stable key from label text
-      var key = (label.textContent || '').trim().slice(0, 60).replace(/\s+/g, '_');
-
-      // Add chevron
-      var chev = document.createElement('span');
-      chev.className = 'sec-chev';
-      chev.innerHTML = '&#9660;'; // ▼
-      label.appendChild(chev);
-      label.style.cursor = 'pointer';
-      label.style.userSelect = 'none';
-
-      // Restore state
-      var collapsed = colState[key] === true;
-      next.dataset.colKey = key;
-
-      function applyState(anim) {
-        if (collapsed) {
-          next.style.display = 'none';
-          chev.style.transform = 'rotate(-90deg)';
-        } else {
-          next.style.display = '';
-          chev.style.transform = 'rotate(0deg)';
-        }
-      }
-      applyState(false);
-
-      label.addEventListener('click', function(e) {
-        // Don't trigger on links or buttons inside the label
-        if (e.target.tagName === 'A' || e.target.tagName === 'BUTTON') return;
-        collapsed = !collapsed;
-        colState[key] = collapsed;
-        saveState();
-        applyState(true);
-      });
-    });
-  }
-
-  // Run on initial render and whenever results are updated
-  // Run once on renderComplete event (belt-and-suspenders for async edge cases)
-  document.addEventListener('renderComplete', function() { initCollapsible(null); });
-  window.initCollapsible = initCollapsible;
-})();
-
-// ── Back to top visibility (item 6) ────────────────────────────
-(function() {
-  var btn = document.getElementById('backToTop');
-  if (!btn) return;
-  var visible = false;
-  function update() {
-    var should = window.scrollY > 300;
-    if (should !== visible) {
-      visible = should;
-      btn.style.opacity = visible ? '1' : '0';
-      btn.style.pointerEvents = visible ? 'auto' : 'none';
-    }
-  }
-  window.addEventListener('scroll', update, { passive: true });
-  update();
-})();
-
 </script>
 
 <!-- SECURITY-REMEDIATION-2026-07-11 F4 (drop) + F1: the inline "reload last
