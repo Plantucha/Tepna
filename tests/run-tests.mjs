@@ -3312,6 +3312,7 @@ function readDocs() {
   // text artifacts the cohesion-badge group diffs against the engine
   const wanted = [
     'dex-badges.css',
+    'eegdex-workstation.css',
     'dex-ui.css',
     'ecgdex-workstation.css',
     'pulsedex-workstation.css',
