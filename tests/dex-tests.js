@@ -216473,17 +216473,17 @@
           .join(),
         'supine:null,left:null,supine:null,left:null'
       );
-      var hole = turning({ at: [10, 101, 119, 121], hole: true });
+      var holeEv = turning({ at: [10, 101, 119, 121], hole: true });
       T.eq(
         '🔴 ∅ an event in a gap has no position, and a reason',
-        hole.ev
+        holeEv.ev
           .map(function (e) {
             return e.meta.position + ':' + e.meta.positionReason;
           })
           .join(),
         'supine:null,null:no-position-sample,null:no-position-sample,supine:null'
       );
-      T.eq('🔴 …and the counts agree on it', [hole.r.supine, hole.r.unknownNoSample, hole.r.unknown, hole.r.eventsNoPosition].join(), '2,2,2,2');
+      T.eq('🔴 …and the counts agree on it', [holeEv.r.supine, holeEv.r.unknownNoSample, holeEv.r.unknown, holeEv.r.eventsNoPosition].join(), '2,2,2,2');
       var bareF = turning({ at: [10, 20], bare: true });
       T.eq(
         '🔴 ∅ a file with labels on its events and no list of parts gives no position',
