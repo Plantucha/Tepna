@@ -141,7 +141,8 @@ import { PPGUI } from './ppgdex-render.js';
         ts = (line) => (line ? stampOf(line.split(';')[0]) : null);
       return { p, key: p.name.replace(/_\d{8}_?\d{6}_PPG\.txt$/i, ''), from: ts(end < 0 ? body : body.slice(0, end)), to: ts(body.slice(body.lastIndexOf('\n') + 1)) };
     });
-    list.sort((a, b) => (a.from == null ? Infinity : a.from) - (b.from == null ? Infinity : b.from) || 0);
+    const at = (x) => (x.from == null ? Infinity : x.from); // a file with no stamp goes last
+    list.sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
     const nights = [];
     for (const one of list) {
       const night = nights.find((n) => {
