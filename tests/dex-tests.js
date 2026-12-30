@@ -5860,6 +5860,7 @@
       var html = function (i) {
         return String((st.cards[i] || {}).innerHTML || '');
       };
+      st.rows = [];
       var click = function (i) {
         var note = { textContent: '' };
         var btn = {
@@ -5869,6 +5870,11 @@
           parentElement: {
             querySelector: function () {
               return note;
+            },
+            parentElement: {
+              querySelector: function (q) {
+                return q === '.du-rows' ? { insertAdjacentHTML: (at, h) => st.rows.push({ i: i, at: at, html: h }) } : null;
+              }
             }
           }
         };
@@ -6016,6 +6022,20 @@
       pick(0, 'skip');
       T.eq('DU-1 N5 · a drop that the reader set aside is not red', last().cls, 'pill idle');
       T.eq('DU-1 N5 · and the status says who set it aside', last().text, 'Usable and valid: 0 of 1 file · 1 set aside by the reader');
+
+      /* ── The click draws the results of the export on the card (Petrel #31987) ─────────────── */
+      var emitPlain = win.SignalOrchestrate.emitNodeExport;
+      win.SignalOrchestrate.emitNodeExport = () => ({ schema: { node: 'PulseDex', ingest: {} }, ganglior_events: [], hrv: { time: { rmssd: 31.4 } } });
+      DU.handleFiles([mk('made_up_RR.txt', rrText(300, POLAR)), mk('made_up_PPI_RR.txt', rrText(300, POLAR))]);
+      st.rows = [];
+      click(0);
+      click(1);
+      T.eq('a click adds the results at the end of the rows of its own card', st.rows.map((r) => r.i + ' ' + r.at).join(), '0 beforeend,1 beforeend');
+      T.ok('the added rows show the rMSSD of the export', st.rows.length === 2 && st.rows.every((r) => /rMSSD/.test(r.html) && /31\.4/.test(r.html)), JSON.stringify(st.rows).slice(0, 500));
+      T.eq('the click gives the file name: only the pulse file has the warning', st.rows.map((r) => /pulse sensor/.test(r.html)).join(), 'false,true');
+      click(0);
+      T.eq('a second click adds no second copy', st.rows.length, 2);
+      win.SignalOrchestrate.emitNodeExport = emitPlain;
 
       /* ── DU-3 · the count stands alone; the unit has its own row ──────────────────────────── */
       DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR))]);
@@ -6362,8 +6382,8 @@
           { schema: { node: 'OxyDex' }, nights: [{ odi4: { rate: 6.4 }, stats: { minSpo2: 81 } }, {}] },
           { schema: { node: 'HRVDex' }, ganglior_events: ev, recording: { measurements: 17 } },
           { schema: { node: 'GlucoDex' }, ganglior_events: ev, glucose: { nMeasured: 288 } },
-          { schema: { node: 'PpgDex' }, ganglior_events: ev },
-          { schema: { node: 'ECGDex' }, ganglior_events: ev, sleep: { stagesReason: 'no-network' } },
+          { schema: { node: 'PpgDex' }, ganglior_events: ev, hrv: { time: { rmssd: 29.7 } } },
+          { schema: { node: 'ECGDex' }, ganglior_events: ev, hrv: { time: { rmssd: 29.9 } }, sleep: { stagesReason: 'no-network' } },
           { schema: { node: 'MotionDex' }, ganglior_events: ev },
           { schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 2.5 }, recording: { sessionCount: 4 } },
           { schema: { node: 'CPAPDex' }, nights: [{ schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 7.5 }, recording: { sessionCount: 2 } }, {}] }
@@ -6378,7 +6398,7 @@
           []
         );
       });
-      var REG = { PulseDex: env.PULSE_REGISTRY, OxyDex: env.OXY_REGISTRY, CPAPDex: env.CPAP_REGISTRY, MotionDex: env.MOTION_REGISTRY },
+      var REG = { PulseDex: env.PULSE_REGISTRY, OxyDex: env.OXY_REGISTRY, ECGDex: env.ECG_REGISTRY, PpgDex: env.PPG_REGISTRY, CPAPDex: env.CPAP_REGISTRY, MotionDex: env.MOTION_REGISTRY },
         keyed = [].concat
           .apply(
             [],
@@ -6386,11 +6406,11 @@
           )
           .filter((r) => r.key);
       T.eq(
-        'five kinds of result name their registry entry',
+        'seven kinds of result name their registry entry',
         Array.from(new Set(keyed.map((r) => r.key)))
           .sort()
           .join(),
-        'CPAPDex.residualAHI,MotionDex.events,OxyDex.minSpo2,OxyDex.odi4,PulseDex.rmssd'
+        'CPAPDex.residualAHI,ECGDex.rmssd,MotionDex.events,OxyDex.minSpo2,OxyDex.odi4,PpgDex.rmssd,PulseDex.rmssd'
       );
       keyed.forEach(function (r) {
         var k = r.key.split('.'),
@@ -6401,6 +6421,18 @@
         rr = D.rows(docs[0], 'H10_RR.txt'),
         words = /RMSSD_PULSE_NOTE = '([^']+)'/.exec((env.sources || {})['ppgdex-profile.js'] || '');
       T.eq('the rMSSD of a pulse file carries the warning of PpgDex, and that of a strap does not', [ppi[1].note, rr[1].note], [words && words[1], '']);
+      var warns = (doc, file) =>
+        D.rows(doc, file)
+          .filter((r) => /rmssd$/.test(r.key))
+          .map((r) => !!r.note)
+          .join();
+      T.eq(
+        'only a file with PPI as a word of its own is a pulse file',
+        ['Verity_PPI.txt', 'PPI.txt', 'sense-ppi_2.csv', 'Mississippi_RR.txt', 'Mississippi.txt', ''].map((f) => warns(docs[0], f)).join(' '),
+        'true true true false false false'
+      );
+      var byNode = (n) => docs.filter((d) => d.schema.node === n)[0];
+      T.eq('PpgDex warns for each file name, and ECGDex for none of a strap', [warns(byNode('PpgDex'), 'a.txt'), warns(byNode('ECGDex'), 'a.txt')], ['true', 'false']);
       T.eq(
         'an absent result is null, not 0',
         D.rows({ schema: { node: 'PulseDex' } }, 'a').map((r) => r.value),

@@ -182,17 +182,23 @@
     if (nights.length > 1) add('night shown', '1 of ' + nights.length, null);
     if (node === 'CPAPDex' && nights[0])
       return rows.concat(savedRows({ schema: exp.schema, ganglior_events: nights[0].ganglior_events, recording: nights[0].recording, metrics: nights[0].metrics }, fileName));
-    if (node === 'PulseDex') {
-      var time = (exp.hrv && exp.hrv.time) || {};
-      events('events');
-      /* A PPI file holds the intervals of a pulse sensor. The words are those of PpgDex. */
+    var time = exp.hrv && exp.hrv.time;
+    /* PulseDex, ECGDex and PpgDex. The registries of the three give the rMSSD one grade each. */
+    var beats = function () {
+      /* A PPI file holds the intervals of a pulse sensor. PPI must be a word of its own in the name:
+         "Mississippi_RR.txt" is no pulse file. The warning has the words of PpgDex. */
+      var pulse = node === 'PpgDex' || /(^|[^a-z])PPI([^a-z]|$)/i.test(fileName || '');
       add(
         'rMSSD, ms',
-        time.rmssd,
+        time && time.rmssd,
         'validated',
-        'PulseDex.rmssd',
-        /PPI/i.test(fileName || '') ? 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.' : ''
+        node + '.rmssd',
+        pulse ? 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.' : ''
       );
+    };
+    if (node === 'PulseDex') {
+      events('events');
+      beats();
     } else if (node === 'OxyDex') {
       var n = nights[0] || {};
       add('ODI 4 %, per hour', n.odi4 && n.odi4.rate, 'validated', 'OxyDex.odi4');
@@ -211,6 +217,7 @@
       add('sessions', rec.sessionCount != null ? rec.sessionCount : Array.isArray(rec.sessions) ? rec.sessions.length : null, 'measured');
     } else {
       events('events');
+      if (time) beats();
       if (exp.sleep && !exp.sleep.suppressed && exp.sleep.stagesReason) add('sleep stages', 'not scored: ' + exp.sleep.stagesReason, null);
     }
     return rows;
