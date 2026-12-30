@@ -88867,6 +88867,50 @@
         / 1 of \d+ pairs?, 1 not known$/.test(plain(one('time', 'Pairs with shared time'))) && / 60 min /.test(plain(one('night', 'Shared time, two sources or more'))),
         plain(one('time', 'Pairs with shared time'))
       );
+      /* The coupling of heart rhythm and glucose, from the join itself. */
+      var RFg = (env.IntegratorDSP || {}).runFusion || env.runFusion,
+        glyc = (list) =>
+          RFg(
+            list.flatMap((q, i) => {
+              var a = t0 + i * 24 * H,
+                r = (n, s) => ({ node: n, label: n + i, t0Ms: a, endMs: a + 8 * H, dateUnknown: false, offsetMin: null, events: [], nEvents: 0, summary: s, series: {} });
+              return [r('ECGDex', { autonomicInstabilitySlope: q[0] }), r('GlucoDex', { glucoseCV: q[1] })];
+            }),
+            {}
+          ).autoGly,
+        gcard = () => plain(one('night', 'Heart rhythm and glucose'));
+      draw({ autoGly: glyc([[0.4, 28]]) });
+      T.ok(
+        '🔴 one night with both values: the card has a dash, its reason and no evidence mark',
+        / — 1 night has both values, and a correlation needs 3$/.test(gcard()) && !/data-g=/.test(one('night', 'Heart rhythm and glucose')),
+        gcard()
+      );
+      T.ok('🔴 the section of that night has no direction score', !/[Dd]irection/.test(el('glu').innerHTML + el('gluNote').textContent), plain(el('glu').innerHTML));
+      T.ok('…and it states the count of nights', /Nights with both values 1 /.test(plain(el('glu').innerHTML)), plain(el('glu').innerHTML));
+      draw({
+        autoGly: glyc([
+          [0.4, 20],
+          [0.4, 28],
+          [0.4, 36]
+        ])
+      });
+      T.ok(
+        '🔴 three nights with equal slopes: the reason is not the count of nights',
+        / — the values do not change between the nights$/.test(gcard()) && !/needs 3/.test(el('ixSum').innerHTML),
+        gcard()
+      );
+      draw({
+        autoGly: glyc([
+          [0.1, 20],
+          [0.4, 28],
+          [0.7, 30]
+        ])
+      });
+      T.ok(
+        'CONTROL: three nights show r, its range and its count',
+        / \+0\.\d\d r correlation over 3 nights, from −1 to \+1$/.test(gcard()) && /data-g=/.test(one('night', 'Heart rhythm and glucose')),
+        gcard()
+      );
       draw({ positional: { available: false, note: 'positional analysis unavailable.' } });
       T.ok('🔴 a reason that ends with a full stop gets no second one', /analysis unavailable\.</.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML));
 
@@ -211293,11 +211337,15 @@
       var withGlu = RF([ecgRec(), gluRec(28)], {}).autoGly;
       var noGlu = RF([ecgRec(), gluRec(null)], {}).autoGly;
 
-      T.ok(
-        'baseline · with a glucose CV present the coupling IS estimated (anti-vacuity)',
-        !!withGlu && withGlu.glucoseAutonomicCorrelation != null,
-        withGlu && JSON.stringify({ v: withGlu.glucoseAutonomicCorrelation, n: withGlu.n })
-      );
+      /* One night with both values gives no coupling either (Tern #31849 §5). The old value was
+         0.5 + the slope of the heart rhythm, so the glucose value did not change it. */
+      var otherGlu = RF([ecgRec(), gluRec(55)], {}).autoGly;
+      var say = function (a) {
+        return a && [a.glucoseAutonomicCorrelation, a.directional, a.r, a.reason, a.nNights, a.note].join(' | ');
+      };
+      T.eq('🔴 one night with both values has no coupling, and the reason and the count say why', say(withGlu), ' |  |  | too-few-nights | 1 | 1 night has both values. A correlation needs 3.');
+      T.eq('🔴 two different glucose values with one slope give the same absence', say(otherGlu), say(withGlu));
+      T.ok('the note of one night claims no direction', !!withGlu && !/direction|co-travel/i.test(withGlu.note), withGlu && withGlu.note);
       // THE ASSERTION. Pre-fix this published 0.44 from the ECG slope alone.
       T.eq('§3.6 · with NO glucose value the coupling is NULL, never an ECG-only number', noGlu && noGlu.glucoseAutonomicCorrelation, null);
       T.eq('§3.6 · …and the directional estimate is null too (that was the fabricating branch)', noGlu && noGlu.directional, null);
@@ -211341,7 +211389,7 @@
 
         // ── F1 · each arm names itself, and the three counts name the populations it ran over
         var both = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 28)], {}).autoGly;
-        T.eq('F1 · one night carrying both values reads the directional arm by name', both && both.reason, 'single-pair-directional');
+        T.eq('F1 · one night carrying both values has too few nights, by name', both && both.reason, 'too-few-nights');
         T.eq('F1 · …over a population of one pair', both && both.nPairs, 1);
         T.eq('F1 · …one of which carried a slope', both && both.nSlope, 1);
         T.eq('F1 · …one a glucose CV', both && both.nGlucose, 1);
@@ -211378,6 +211426,16 @@
         T.eq('F1 · three paired nights read the Pearson arm by name', three && three.reason, 'pearson');
         T.eq('F1 · …with the pair count beside the denominator', three && three.nPairs, 3);
         T.eq('F1 · …and a measured r', three && three.r != null, true);
+        T.eq('F1 · …over three nights', three && three.nNights, 3);
+
+        /* Three pairs of files are not three nights: here one glucose file meets three ECG files of one night. */
+        var oneNight = RF([ecgRec(1, n1, 0.1), ecgRec(2, n1 + H, 0.4), ecgRec(3, n1 + 2 * H, 0.7), gluRec(1, n1, 20)], {}).autoGly;
+        var mixed = RF([ecgRec(1, n1, 0.1), gluRec(1, n1, 20), ecgRec(2, n1 + H, 0.4), gluRec(2, n1 + H, 28), ecgRec(3, n2, 0.7), gluRec(3, n2, 36)], {}).autoGly;
+        T.eq('🔴 three pairs of one night give no r', oneNight && [oneNight.n, oneNight.nNights, oneNight.r, oneNight.reason].join(), '3,1,,too-few-nights');
+        T.eq('🔴 five pairs of two nights give no r', mixed && [mixed.n, mixed.nNights, mixed.r, mixed.reason].join(), '5,2,,too-few-nights');
+        T.eq('…and the note counts the nights', mixed && mixed.note, '2 nights have both values. A correlation needs 3.');
+        var flat = RF([ecgRec(1, n1, 0.4), gluRec(1, n1, 20), ecgRec(2, n2, 0.4), gluRec(2, n2, 28), ecgRec(3, n3, 0.4), gluRec(3, n3, 36)], {}).autoGly;
+        T.eq('🔴 three nights with one equal slope give no r, and the reason is not the count', flat && [flat.nNights, flat.r, flat.glucoseAutonomicCorrelation, flat.reason].join(), '3,,,no-spread');
 
         // ── F4 · a same-node overlap is counted, and the fusion still refuses
         function oxyRec(id, startMs) {
@@ -211404,6 +211462,8 @@
         T.ok('source available · integrator-render.js', rsrc.length > 1000, 'len=' + rsrc.length);
         if (rsrc.length > 1000) {
           T.ok('F1 · the card unit reads the reason token when neither arm answered', /function _agUnit\(ag\) \{[\s\S]{0,260}IC_AG_REASON\[ag\.reason\]/.test(rsrc));
+          T.ok('F1 · too few nights and no spread carry words too', /'no-spread':/.test(rsrc) && /too few nights/.test(rsrc));
+          T.ok('🔴 no surface of the coupling prints a direction', !/ag\.directional|: 'directional'/.test(rsrc));
           T.ok('F1 · …and the three absences each carry words', /'no-glucose-cv':[\s\S]{0,200}'no-paired-slope-and-cv':/.test(rsrc));
           T.ok('F1 · the card calls the unit reader rather than printing "directional" for every null', /fc-unit[^\n]*esc\(_agUnit\(ag\)\)/.test(rsrc));
           T.ok('F1 · …and prints the population beside the note', /ag\.note \+ _agPopulation\(ag\)/.test(rsrc));
@@ -228901,10 +228961,9 @@
 
     /* ════ ∅ · ONE CONFIDENCE CANNOT STAND FOR TWO ARMS ════
        Row `2026-11-15-integrator-fusion-correlation-from-one-pair`. The
-       `glucose_autonomic_correlation` finding carries a Pearson r over >= 3 overlapping nights, or,
-       with fewer, the single-pair directional estimate `0.5 + clamp(slope)`. Both arms published one
-       hard-coded `conf: 0.6`, so a correlation over several nights and a one-night direction read
-       equally trustworthy. No committed fixture produces this finding — the only three hits for its
+       `glucose_autonomic_correlation` finding carries a Pearson r over >= 3 nights. Below three nights
+       it once carried `0.5 + clamp(slope)`, a number that no glucose value could change. That arm is
+       gone (Tern #31849 §5), so one night has no finding. No committed fixture produces this finding — the only three hits for its
        name in `uploads/` are the `handshakes.glucodex_ready` stub, which is null — so the suite is
        its whole surface and these legs are what make the arm visible. */
     group('Integrator names the arm behind a glucose-autonomic number', 'integrator-dsp · autogly · conf-arm', function (T) {
@@ -228944,25 +229003,11 @@
         })[0];
       };
 
-      /* ONE overlapping night: r needs three pairs, so the directional arm answers. */
+      /* ONE overlapping night: r needs three nights, so nothing answers. */
       var one = RF([ecgRec(U0, 0.3, 'ecg1.json'), gluRec(U0, 22, 'glu1.json')]);
       var f1 = findOne(one);
-      T.ok(
-        'one overlapping night still publishes the finding',
-        !!f1,
-        JSON.stringify(
-          ((one && one.findings) || []).map(function (f) {
-            return f.type;
-          })
-        )
-      );
-      if (f1) {
-        T.eq('…the arm is named in meta, so no reader parses the note', f1.meta && f1.meta.basis, 'directional');
-        T.eq('…its r is absent', JSON.stringify(f1.meta && f1.meta.r), 'null');
-        T.eq('…and nothing measured a confidence for it, so conf is null', JSON.stringify(f1.conf), 'null');
-        T.ok('…the pre-fix 0.6 claimed the same trust as a real correlation', f1.conf !== 0.6);
-        T.ok('…while the directional estimate itself still reports', f1.meta && f1.meta.directional != null, JSON.stringify(f1.meta));
-      }
+      T.eq('🔴 one overlapping night publishes no finding', f1 === undefined, true);
+      T.eq('…and the join says why', one && one.autoGly && one.autoGly.reason, 'too-few-nights');
 
       /* THREE overlapping nights, each a separate pair: the Pearson arm answers, and it keeps the
          stated 0.6 it always carried. This is the control — the fix must not null a real r. */

@@ -4421,7 +4421,8 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
   var ecg = _byNode(recs, 'ECGDex'),
     glu = _byNode(recs, 'GlucoDex');
   if (!ecg.length || !glu.length) return null;
-  var pairs = [];
+  var pairs = [],
+    nights = {}; // the noon-to-noon days of the pairs that carry both values
   ecg.forEach(function (g) {
     glu.forEach(function (c) {
       var win = overlapInterval(g, c);
@@ -4445,11 +4446,12 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
         cv = c.summary && c.summary.glucoseCV;
         dawn = c.summary && c.summary.dawnSurge;
       }
+      if (slope != null && cv != null) nights[Math.floor((win.startMs - 43200000) / 86400000)] = true;
       pairs.push({ ecg: g.label, glu: c.label, overlapMin: win.overlapMin, slope: slope, glucoseCV: cv, dawnSurge: dawn, coverage: coverage, windowed: windowed });
     });
   });
   if (!pairs.length) return null;
-  // r from paired (slope, CV) across overlapping nights when ≥3 pairs; else directional single-pair note
+  // r from paired (slope, CV), and only with three nights or more
   var xs = [],
     ys = [];
   pairs.forEach(function (p) {
@@ -4458,21 +4460,16 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
       ys.push(p.glucoseCV);
     }
   });
-  var r = xs.length >= 3 ? pearson(xs, ys) : null;
-  /* Single-pair directional estimate: positive slope + elevated CV ⇒ positive coupling.
-     DEEP-AUDIT-2026-07-11 §13: this used to fall back to `p0.slope` ALONE. With glucoseCV absent (which
-     it ALWAYS was on a ganglior export — see the read-chain fix above) it still published a confident
-     glucose⟷autonomic coupling of 0.44 with n=0, computed entirely from the ECG side. A coupling between
-     two signals cannot be estimated from one of them: it now requires the pair to actually CARRY a
-     glucose value, and is null (with a reason) otherwise. */
-  var directional = null;
-  if (r == null && pairs.length) {
-    var p0 = pairs.find(function (p) {
-      return p.slope != null && p.glucoseCV != null;
-    });
-    if (p0) directional = clamp(0.5 + clamp(p0.slope, -0.5, 0.5), 0, 1);
-  }
-  var value = r != null ? r : directional != null ? +directional.toFixed(2) : null;
+  /* FEWER THAN THREE NIGHTS GIVE NO VALUE (Tern #31849 §5). This arm once gave `0.5 + slope` for one
+     night. No glucose value changed that number, so it was not a coupling. Now the value is null, and
+     `reason` and `nNights` say why. Files are not nights: one long glucose file meets each ECG file of a
+     night, so the nights are counted by the noon-to-noon day in which the shared time starts. */
+  var nNights = Object.keys(nights).length;
+  // equal values have no spread; the rounding of their mean can leave a tiny one, so compare the values
+  var changes = function (v) {
+    return v !== this[0];
+  };
+  var r = nNights >= 3 && xs.some(changes, xs) && ys.some(changes, ys) ? pearson(xs, ys) : null;
   var nGlucose = 0,
     nSlope = 0;
   pairs.forEach(function (p) {
@@ -4484,29 +4481,32 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
      nothing told a reader WHICH of the three absences it had met or over what population. The prose
      `note` carried the distinction, and prose is not machine-readable: a consumer of the export, and
      the KPI strip beside the card, both read the dash as one state. The token below names the state,
-     and the three counts name the populations the arms ran over. `n` stays the count of pairs that
-     carried BOTH values, because that is the Pearson denominator. */
-  var reason = r != null ? 'pearson' : directional != null ? 'single-pair-directional' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : 'no-paired-slope-and-cv';
+     and the counts name the populations. `n` stays the count of pairs that carried BOTH values,
+     because that is the Pearson denominator; `nNights` counts their nights. */
+  var reason = r != null ? 'pearson' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : !xs.length ? 'no-paired-slope-and-cv' : nNights < 3 ? 'too-few-nights' : 'no-spread'; // three nights, and one of the two values never changes
   return {
     pairs: pairs,
     r: r,
-    directional: directional != null ? +directional.toFixed(2) : null,
-    glucoseAutonomicCorrelation: value,
+    directional: null, // no night count gives a direction; the key stays for a reader of an older export
+    glucoseAutonomicCorrelation: r,
     n: xs.length,
+    nNights: nNights,
     nPairs: pairs.length,
     nSlope: nSlope,
     nGlucose: nGlucose,
     reason: reason,
     note:
       r != null
-        ? 'Pearson r over ' + xs.length + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Directional, small n.'
-        : reason === 'single-pair-directional'
-          ? 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+        ? 'Pearson r over ' + nNights + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Small n.'
+        : reason === 'too-few-nights'
+          ? nNights + (nNights === 1 ? ' night has' : ' nights have') + ' both values. A correlation needs 3.'
           : reason === 'no-glucose-cv'
             ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
             : reason === 'no-autonomic-slope'
               ? 'No overlapping night carried an autonomic-instability slope, so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
-              : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so neither arm could run on a pair. Reported as unknown, not zero.'
+              : reason === 'no-spread'
+                ? nNights + ' nights have both values, but one of the two values is the same on each night. A correlation needs values that change.'
+                : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so no pair has the two values. Reported as unknown, not zero.'
   };
 }
 
@@ -11732,19 +11732,12 @@ function runFusion(recs, opts) {
     findings.push({
       tMs: startMs ?? null,
       type: 'glucose_autonomic_correlation',
-      /* ── ∅ ONE CONFIDENCE CANNOT STAND FOR TWO ARMS ───────────────────────────────
-         `glucoseAutonomicCorrelation` carries a Pearson r over >=3 overlapping nights, or, with
-         fewer, the single-pair directional estimate `0.5 + clamp(slope)`. The two arms published
-         one hard-coded conf of 0.6, so a correlation over seven nights and a one-night direction
-         read equally trustworthy. Nothing measures a confidence for the directional arm, so it
-         reports null, which `integrator-render.js` already draws as an em dash. `meta.basis` names
-         the arm, so a reader no longer has to parse `note` to learn which one answered.
-         PROVENANCE: the 0.6 is a heuristic constant which predates this change, and no paper sets
-         it. This change narrows what it covers to the pearson arm alone. */
-      conf: autoGly.r != null ? 0.6 : null,
+      /* The finding exists only with a Pearson r over three nights or more. PROVENANCE: the 0.6 is a
+         heuristic constant, and no paper sets it. `meta.basis` names the method. */
+      conf: 0.6,
       nodes: ['ECGDex', 'GlucoDex'],
       sources: [],
-      meta: { r: autoGly.r, directional: autoGly.directional, n: autoGly.n, basis: autoGly.r != null ? 'pearson' : 'directional' },
+      meta: { r: autoGly.r, directional: null, n: autoGly.n, nNights: autoGly.nNights, basis: 'pearson' },
       note: autoGly.note
     });
   }

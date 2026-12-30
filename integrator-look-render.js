@@ -425,9 +425,9 @@
               (pb.nObservers === 1 ? 'only ' : 'from ') + esc((pb.observerNodes || []).map(nameOf).join(' and '))
             )
           : card('wave', 'Periodic breathing', '', '—', '', 'no signal reports it'),
-        ag && fin(ag.directional)
-          ? card('link', 'Heart rhythm and glucose', 'auto_glycemic', nf(ag.directional, 2), 'of 1', 'direction score: 0.5 is no direction')
-          : card('link', 'Heart rhythm and glucose', '', '—', '', ag ? 'no night has both values' : 'needs an ECG and a glucose recording'),
+        ag && fin(ag.r)
+          ? card('link', 'Heart rhythm and glucose', 'auto_glycemic', signed(ag.r, 2), 'r', `correlation over ${ag.nNights} nights, from −1 to +1`)
+          : card('link', 'Heart rhythm and glucose', '', '—', '', ag ? agWhy(ag) : 'needs an ECG and a glucose recording'),
         hrvCard('sdnn', 'SDNN')
       ].join('')
     );
@@ -699,6 +699,10 @@
     text('nearNote', g.includes('class="band"') ? `Shaded: the time in which a heart surge can answer an oxygen dip, ${mw.leadMaxSec} s before to ${mw.trailMaxSec} s after.` : '');
   }
 
+  /* Why heart rhythm and glucose have no correlation. */
+  const agWhy = (ag) =>
+    !ag.nNights ? 'no night has both values' : ag.nNights < 3 ? few(ag.nNights, 'night has', 'nights have') + ' both values, and a correlation needs 3' : 'the values do not change between the nights';
+
   /* ── The summary in words ───────────────────────────────────────────────────────────────────── */
   function drawSummary() {
     const w = F.window,
@@ -753,9 +757,7 @@
     if (ag)
       rows.push([
         'Heart rhythm and glucose',
-        fin(ag.r)
-          ? `Over ${ag.n} nights the correlation is ${signed(ag.r, 2)}. A relation is not a cause ${mark('auto_glycemic')}.`
-          : `${few(ag.n, 'night has', 'nights have')} both values. That cannot show a relation: the app needs 3 nights or more.`,
+        fin(ag.r) ? `Over ${ag.nNights} nights the correlation is ${signed(ag.r, 2)}. A relation is not a cause ${mark('auto_glycemic')}.` : `This cannot show a relation: ${agWhy(ag)}.`,
         fin(ag.r) ? 'Rule of thumb' : 'Not enough data'
       ]);
     rows.push(['Important limitations', 'The app joins files of other apps. It gives no diagnosis and no advice on treatment.', 'Limits']);
@@ -1417,12 +1419,11 @@
     if (!ag) return;
     html(
       'glu',
-      `<div class="row"><span>Direction score</span><b>${fin(ag.directional) ? nf(ag.directional, 2) : '— no night has both values'}</b></div>` +
-        `<div class="row"><span>Slope of the heart rhythm</span><b>${p && fin(p.slope) ? minus(p.slope) : '— no slope'}</b></div>` +
-        `<div class="row"><span>Nights with both values</span><b>${ag.n}</b></div>` +
-        `<div class="row"><span>Correlation (r)</span><b>${fin(ag.r) ? signed(ag.r, 2) : '— needs 3 nights'}</b></div>`
+      `<div class="row"><span>Slope of the heart rhythm</span><b>${p && fin(p.slope) ? minus(p.slope) : '— no slope'}</b></div>` +
+        `<div class="row"><span>Nights with both values</span><b>${ag.nNights}</b></div>` +
+        `<div class="row"><span>Correlation (r)</span><b>${fin(ag.r) ? signed(ag.r, 2) : '— ' + agWhy(ag)}</b></div>`
     );
-    text('gluNote', 'The direction score goes from 0 to 1. At 0.5 the rhythm has no direction. Below it falls, above it rises.');
+    text('gluNote', 'A correlation goes from −1 to +1. At 0 the two values have no relation. The app needs 3 nights with both values.');
   }
 
   /* ── Time & Clocks ──────────────────────────────────────────────────────────────────────────── */
