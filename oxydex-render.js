@@ -30,6 +30,29 @@ var C = {
   bg: '#0C0F15'
 };
 
+/** The left room of a chart, from its longest axis label. The shell keeps the text at one size on the screen, so a
+    small card makes a letter up to 11 units wide. A fixed room cut "100.0" to "00.0" and "−1.00" to "1.00". */
+function axisRoom(labels, least) {
+  return Math.max(
+    least,
+    Math.max.apply(
+      null,
+      labels.map(function (s) {
+        return Math.ceil(8 + String(s).length * 10.8);
+      })
+    )
+  );
+}
+function axisNum(v, dec) {
+  return v.toFixed(dec).replace('-', '−');
+}
+/** The five values of an axis, as they print. */
+function axisLabels(lo, hi, dec) {
+  return [0, 1, 2, 3, 4].map(function (i) {
+    return axisNum(lo + ((hi - lo) * i) / 4, dec);
+  });
+}
+
 function makeSVG(w, h, content) {
   return '<svg class="chart-svg" viewBox="0 0 ' + w + ' ' + h + '" xmlns="http://www.w3.org/2000/svg">' + content + '</svg>';
 }
@@ -347,14 +370,14 @@ function oxyClinicalSummary(review, nights) {
 
   // SELF-INGEST-FOLLOWUPS-IV F1: honest empty-nights placeholder. A nights[]-less export (e.g. an
   // events-only reload) carries no per-night clinical KPIs — say so plainly instead of rendering the
-  // misleading "No flags raised — all scored metrics within range" skeleton over zero data. The banner
+  // misleading "No flag raised by the limits of this app" skeleton over zero data. The banner
   // (prepended by reviewView), the "Clinical Summary" header above, the event timeline + the disclaimer
   // all still render, so the review chrome stays intact. (oxyClinicalSummary was already crash-safe on
   // [] via the `first ?` / `nights[0]||{}` guards; this just makes the empty case HONEST.)
   if (!nights.length) {
     h += '<div class="ocl-none">No per-night summary is included in this export — nothing to review here. (An events-only export carries the event timeline below but no clinical KPIs.)</div>';
     var evN0 = (review.events || []).length;
-    h += '<div class="ocl-sec">Event timeline' + (evN0 ? ' · ' + evN0 + ' events' : '') + '</div>';
+    h += '<div class="ocl-sec">Event timeline, time of the lowest oxygen' + (evN0 ? ' · ' + evN0 + ' events' : '') + '</div>';
     h += oxyEventTimeline(review.events, !!review.multiNight, review.recording && review.recording.startEpochMs);
     h += '<div class="ocl-disc">';
     h +=
@@ -386,11 +409,11 @@ function oxyClinicalSummary(review, nights) {
     h += '<div class="ocl-flags" style="margin-top:9px">';
     flagCodes.forEach(function (code) {
       var sev = flagMap[code];
-      h += '<span class="ocl-flag ' + sev + '">' + (typeof evBadge === 'function' ? evBadge(code) : '') + escHTML(code) + '</span>';
+      h += '<span class="ocl-flag ' + sev + '">' + (typeof evBadge === 'function' ? evBadge(code) : '') + escHTML(flagText(code)) + '</span>';
     });
     h += '</div>';
   } else if (!imp) {
-    h += '<div class="ocl-none">No flags raised — all scored metrics within range.</div>';
+    h += '<div class="ocl-none">No flag raised by the limits of this app.</div>';
   }
 
   // ── KPIs (basic tier; each carries an inline evidence badge — coverage mandate) ──
@@ -466,7 +489,7 @@ function oxyClinicalSummary(review, nights) {
 
   // ── event timeline (each event badged) ──
   var evN = (review.events || []).length;
-  h += '<div class="ocl-sec">Event timeline' + (evN ? ' · ' + evN + ' events' : '') + '</div>';
+  h += '<div class="ocl-sec">Event timeline, time of the lowest oxygen' + (evN ? ' · ' + evN + ' events' : '') + '</div>';
   h += oxyEventTimeline(review.events, !!review.multiNight, review.recording && review.recording.startEpochMs);
 
   // ── intended-use disclaimer + dxl- license stamp (§4) ──
@@ -576,11 +599,11 @@ function lineChart(series, xLabels, opts) {
   // HRV-style proportions: ~2.55:1, more breathing room
   var W = 460,
     H = 180,
-    PL = 38,
-    PR = 18,
+    PL,
+    PR,
     PT = 18,
     PB = 30;
-  var cW = W - PL - PR,
+  var cW,
     cH = H - PT - PB;
   var allVals = [];
   series.forEach(function (s) {
@@ -601,6 +624,17 @@ function lineChart(series, xLabels, opts) {
   if (yMax === yMin) {
     yMax += 1;
   }
+  var yText = axisLabels(yMin, yMax, opts.dec);
+  PL = axisRoom(yText, 38);
+  /* The last value of the first line stands at the right of its dot. Above the dot it lay on the line. */
+  var firstVals = series.length
+    ? series[0].values.filter(function (v) {
+        return v != null && isFinite(v);
+      })
+    : [];
+  var endText = firstVals.length ? axisNum(firstVals[firstVals.length - 1], opts.dec) : '';
+  PR = endText ? axisRoom([endText], 18) + 2 : 18;
+  cW = W - PL - PR;
   var n = xLabels.length;
   function xp(i) {
     return n === 1 ? PL + cW / 2 : PL + (i / (n - 1)) * cW;
@@ -613,13 +647,15 @@ function lineChart(series, xLabels, opts) {
   var svg = '';
 
   // ── linear-gradient defs (one per filled series) ──
-  var hasFill = series.some(function (s) {
-    return s.fill;
-  });
+  /* An area says "this much from zero", so an axis that starts at another value draws the line alone. */
+  var filled = function (s) {
+    return s.fill && yMin === 0;
+  };
+  var hasFill = series.some(filled);
   if (hasFill) {
     var defs = '<defs>';
     series.forEach(function (s, si) {
-      if (!s.fill) return;
+      if (!filled(s)) return;
       defs +=
         '<linearGradient id="lg' +
         uid +
@@ -644,7 +680,7 @@ function lineChart(series, xLabels, opts) {
     var yv = yMin + ((yMax - yMin) * i) / ySteps;
     var ypos = PT + cH - ((yv - yMin) / (yMax - yMin)) * cH;
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
-    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yv.toFixed(opts.dec || 0) + '</text>';
+    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yText[i] + '</text>';
   }
   // ── x labels — first, last + a few evenly-spaced between (readable) ──
   var _maxTicks = 6;
@@ -710,7 +746,7 @@ function lineChart(series, xLabels, opts) {
       }
       var linePath = _smoothPath(rp);
       // gradient area fill
-      if (s.fill) {
+      if (filled(s)) {
         var apath = linePath + ' L ' + rp[rp.length - 1][0] + ' ' + (PT + cH) + ' L ' + rp[0][0] + ' ' + (PT + cH) + ' Z';
         svg += '<path d="' + apath + '" fill="url(#lg' + uid + '-' + si + ')"/>';
       }
@@ -736,19 +772,17 @@ function lineChart(series, xLabels, opts) {
       svg += '<circle cx="' + last[0] + '" cy="' + last[1] + '" r="3.5" fill="' + C.bg + '" stroke="' + s.color + '" stroke-width="2"/>';
       // only label primary (first) series — avoid overlap with multi-series
       if (si === 0) {
-        var labelY = last[1] - 10;
-        // keep label inside plot area
-        if (labelY < PT + 10) labelY = last[1] + 16;
-        var labelX = Math.min(last[0], W - PR - 4);
+        var labelY = Math.min(last[1] + 5, H - PB);
+        var labelX = last[0] + 8;
         svg +=
           '<text x="' +
           labelX +
           '" y="' +
           labelY +
-          '" text-anchor="end" fill="' +
+          '" text-anchor="start" fill="' +
           s.color +
           '" font-size="13" font-weight="600" font-family="\'IBM Plex Mono\',monospace" opacity="0">' +
-          lastVal.toFixed(opts.dec || 0) +
+          endText +
           '<animate attributeName="opacity" from="0" to="1" dur="0.3s" begin="0.7s" fill="freeze"/>' +
           '</text>';
       }
@@ -789,11 +823,11 @@ function barChart(series, xLabels, opts) {
   }
   var W = 460,
     H = 180,
-    PL = 38,
+    PL,
     PR = 18,
     PT = 18,
     PB = 30;
-  var cW = W - PL - PR,
+  var cW,
     cH = H - PT - PB;
   var allVals = [];
   series.forEach(function (s) {
@@ -804,6 +838,8 @@ function barChart(series, xLabels, opts) {
     );
   });
   var yMax = opts.yMax || (allVals.length ? Math.ceil(Math.max.apply(null, allVals) * 1.1) : 0) || 1;
+  PL = axisRoom(axisLabels(0, yMax, opts.dec), 38);
+  cW = W - PL - PR;
   var n = xLabels.length,
     nS = series.length;
   if (!n || !nS) return '';
@@ -838,7 +874,8 @@ function barChart(series, xLabels, opts) {
     var yv = yMax * f,
       ypos = PT + cH - f * cH;
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
-    if (f > 0)
+    /* A count axis names whole numbers only, so 0.5 does not print as a second "1". */
+    if (f > 0 && (opts.dec || yMax >= 10 || yv % 1 === 0))
       svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yv.toFixed(opts.dec || 0) + '</text>';
   });
   // x labels — first, last + a few evenly-spaced between (readable)
@@ -1259,14 +1296,6 @@ function trendVal(n, key) {
 function renderAll() {
   if (typeof window.UP === 'undefined') window.UP = {};
   try {
-    // Detach the profile panel back to .main-wrap before we rebuild #results,
-    // so the upcoming innerHTML wipe can't destroy it (it gets re-nested under
-    // the hero after render). Preserves its form state + listeners.
-    var _ppDetach = document.getElementById('userProfilePanel');
-    if (_ppDetach && _ppDetach.parentElement && _ppDetach.parentElement.id === 'results') {
-      var _mw = document.querySelector('.main-wrap');
-      if (_mw) _mw.appendChild(_ppDetach);
-    }
     // Each part of the page reads the shown view of a night (oxydex-fusion.js, `oxyShownNight`).
     var nights = Object.values(allNights)
       .map(window.oxyShownNight || Object)
@@ -1321,8 +1350,8 @@ function renderAll() {
        the Advanced depth (owner ruling 2026-12-23). The block shows the Stability Score when no
        readiness block answered. */
     if (nights[0] && !_oxyAdult(true)) html += '<div class="proj-range" id="oxyAgeLimit">' + escHTML(nights[0].shownLimits.oximetry.text) + '</div>';
-    // nights sorted DESC at line ~10275; [0] = most recent
-    var last = nights[0];
+    // The night that the pages show. The list is sorted with the newest first, and the newest is the default.
+    var last = nights[window.OxyLook ? window.OxyLook.pick(nights) : 0];
     if (last) {
       var rScore = last.karv ? last.karv.readiness : last.stab ? last.stab.score : null;
       var rColor = last.karv ? last.karv.readinessColor : stabGradeClass(last.stab);
@@ -1464,7 +1493,7 @@ function renderAll() {
         [
           {
             label: 'Mean SpO₂',
-            color: C.blue,
+            color: C.teal,
             fill: true,
             values: nights.map(function (n) {
               return n.stats ? n.stats.meanSpo2 : null;
@@ -1475,7 +1504,7 @@ function renderAll() {
         { yMin: 90, yMax: 100, dec: 1 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div>' + _oxyBadgeById('meanSpo2') + 'Mean SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.teal + '"></div>' + _oxyBadgeById('meanSpo2') + 'Mean SpO₂ %</div>';
       html += '</div></div>';
 
       // Chart 1b: T95 is a share near 0 to 20 %, so it has an axis of its own
@@ -1507,7 +1536,7 @@ function renderAll() {
         [
           {
             label: 'HR Spikes',
-            color: C.purple,
+            color: C.blue,
             values: nights.map(function (n) {
               return trendVal(n, 'spikes');
             })
@@ -1524,7 +1553,7 @@ function renderAll() {
         { dec: 0 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>' + _oxyBadgeById('hrSpikes') + 'HR spikes</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.blue + '"></div>' + _oxyBadgeById('hrSpikes') + 'HR spikes</div>';
       html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.teal + '"></div>' + _oxyBadgeById('oscWindows') + 'Osc windows</div>';
       html += '</div></div>';
 
@@ -1539,9 +1568,9 @@ function renderAll() {
       });
       var minSpo2Floor = minSpo2Defined.length ? Math.max(80, Math.min.apply(null, minSpo2Defined) - 2) : 90;
       var minSpo2Ceil = minSpo2Defined.length ? Math.min(100, Math.max.apply(null, minSpo2Defined) + 2) : 100;
-      html += lineChart([{ label: 'Min SpO₂', color: C.green, fill: true, values: minSpo2Vals }], dates, { yMin: minSpo2Floor, yMax: minSpo2Ceil, dec: 0 });
+      html += lineChart([{ label: 'Min SpO₂', color: C.teal, fill: true, values: minSpo2Vals }], dates, { yMin: minSpo2Floor, yMax: minSpo2Ceil, dec: 0 });
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.green + '"></div>' + _oxyBadgeById('minSpo2') + 'Min SpO₂ %</div>';
+      html += '<div class="legend-item"><div class="legend-line" style="background:' + C.teal + '"></div>' + _oxyBadgeById('minSpo2') + 'Min SpO₂ %</div>';
       html += '</div></div>';
 
       // Chart 4: ODI-4 rate trend
@@ -1578,7 +1607,7 @@ function renderAll() {
           [
             {
               label: 'HR-Var SD',
-              color: C.purple,
+              color: C.blue,
               fill: true,
               values: nights.map(function (n) {
                 return n.hrv ? n.hrv.hrSdnn : null;
@@ -1591,7 +1620,7 @@ function renderAll() {
         html += '<div class="chart-legend">';
         html +=
           '<div class="legend-item"><div class="legend-line" style="background:' +
-          C.purple +
+          C.blue +
           '"></div><span title="SD of 1Hz HR values (bpm) — higher = more variable night">HR variability (SD)</span></div>';
         html += '</div></div>';
 
@@ -1602,7 +1631,7 @@ function renderAll() {
           [
             {
               label: 'pNN3 %',
-              color: C.teal,
+              color: C.blue,
               fill: true,
               values: nights.map(function (n) {
                 return n.hrv ? n.hrv.pnn3 : null;
@@ -1614,7 +1643,7 @@ function renderAll() {
         );
         html += '<div class="chart-legend">';
         html +=
-          '<div class="legend-item"><div class="legend-line" style="background:' + C.teal + '"></div><span title="% consecutive HR pairs ≥3 bpm apart — HF vagal proxy">pNN3 HF proxy</span></div>';
+          '<div class="legend-item"><div class="legend-line" style="background:' + C.blue + '"></div><span title="% consecutive HR pairs ≥3 bpm apart — HF vagal proxy">pNN3 HF proxy</span></div>';
         html += '</div></div>';
 
         // Chart C: HR Floor (p5 bpm) + HR Slope
@@ -1624,7 +1653,7 @@ function renderAll() {
           [
             {
               label: 'HR Floor p5',
-              color: C.green,
+              color: C.blue,
               fill: true,
               values: nights.map(function (n) {
                 return n.hrv ? n.hrv.hrFloor : null;
@@ -1637,7 +1666,7 @@ function renderAll() {
         html += '<div class="chart-legend">';
         html +=
           '<div class="legend-item"><div class="legend-line" style="background:' +
-          C.green +
+          C.blue +
           '"></div><span title="5th-percentile HR during sleep — lower = better parasympathetic tone">HR floor (p5)</span></div>';
         html += '</div></div>';
 
@@ -1648,7 +1677,7 @@ function renderAll() {
           [
             {
               label: 'HR Slope',
-              color: C.amber,
+              color: C.blue,
               fill: false,
               values: nights.map(function (n) {
                 return n.hrv ? n.hrv.hrSlope : null;
@@ -1661,7 +1690,7 @@ function renderAll() {
         html += '<div class="chart-legend">';
         html +=
           '<div class="legend-item"><div class="legend-line" style="background:' +
-          C.amber +
+          C.blue +
           '"></div><span title="Negative = HR falling overnight (recovery) · Positive = rising (stress/fragmentation)">HR slope overnight</span></div>';
         html += '</div></div>';
       }
@@ -1673,7 +1702,7 @@ function renderAll() {
         [
           {
             label: 'Motion %',
-            color: C.orange,
+            color: C.purple,
             values: nights.map(function (n) {
               return trendVal(n, 'motionPct');
             })
@@ -1690,7 +1719,7 @@ function renderAll() {
         { dec: 1 }
       );
       html += '<div class="chart-legend">';
-      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.orange + '"></div>Overall motion %</div>';
+      html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.purple + '"></div>Overall motion %</div>';
       html += '<div class="legend-item"><div class="legend-dot" style="background:' + C.amber + '"></div><span title="Restless windows % (≥2% per 30min block)">Restless windows</span></div>';
       html += '</div></div>';
 
@@ -1876,10 +1905,10 @@ function renderAll() {
         var roll7spo2 = _r7s.values;
         html += '<div class="chart-wrap">';
         html += chartTitle('7-Day Rolling Mean SpO₂ (%)', 'Mean SpO₂');
-        html += lineChart([{ label: '7d SpO₂', color: C.blue, fill: true, values: roll7spo2 }], dates, { yMin: 93, yMax: 100, dec: 2 });
+        html += lineChart([{ label: '7d SpO₂', color: C.teal, fill: true, values: roll7spo2 }], dates, { yMin: 93, yMax: 100, dec: 2 });
         html +=
           '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
-          C.blue +
+          C.teal +
           '"></div>Chronic drift indicator — flag if trending down</div>' +
           oxyRollCountLegend(_r7s.counts) +
           '</div></div>';
@@ -1972,7 +2001,7 @@ function renderAll() {
           [
             {
               label: 'RMSSD',
-              color: C.teal,
+              color: C.blue,
               fill: true,
               values: nights.map(function (n) {
                 return n.hrAdv ? n.hrAdv.rmssd : null;
@@ -1984,7 +2013,7 @@ function renderAll() {
         );
         html +=
           '<div class="chart-legend"><div class="legend-item"><div class="legend-line" style="background:' +
-          C.teal +
+          C.blue +
           '"></div>√(mean diff²) of clean HR — 1Hz proxy only · higher = more HRV variability</div></div></div>';
       }
 
@@ -2358,67 +2387,40 @@ function renderAll() {
       _exportBar.style.display = 'flex';
     }
 
-    safeStyle('uploadArea', 'display', 'none');
     setIfPresent('results', 'innerHTML', html);
     safeStyle('results', 'display', 'block');
     try {
       document.dispatchEvent(new Event('renderComplete'));
     } catch (_rce) {}
-    if (window.initCollapsible) window.initCollapsible(null);
     // Auto-detect profile from uploaded data
     try {
       profileAutoDetectUpdate(nights);
     } catch (_pe) {}
-    // Reveal profile panel — preserve profileBody open/closed state
-    var _pp = document.getElementById('userProfilePanel');
-    if (_pp) {
-      _pp.style.display = 'block';
-      _pp.style.animation = 'fadeIn 0.4s ease';
-      // Relocate the panel to sit directly under the readiness hero + ANS-age
-      // row (full-width, like ECGDex) so the user can change/add data instantly.
-      // IMPORTANT: insert AFTER the #heroTop grid container, not inside it —
-      // nesting it between the hero and the ANS-age card squished the grid.
-      var _heroTopEl = document.getElementById('heroTop');
-      if (_heroTopEl && _heroTopEl.parentElement) {
-        _heroTopEl.parentElement.insertBefore(_pp, _heroTopEl.nextSibling);
-        _pp.style.marginTop = 'var(--sp-4)';
-      } else {
-        var _heroForPanel = document.getElementById('sec-readiness');
-        if (_heroForPanel && _heroForPanel.parentElement) {
-          _heroForPanel.parentElement.insertBefore(_pp, _heroForPanel.nextSibling);
-          _pp.style.marginTop = 'var(--sp-4)';
-        }
-      }
-      // Restore profileBody state: keep it open if it was open before re-render
-      var _pb = document.getElementById('profileBody');
-      var _pBtn = document.getElementById('profileToggleBtn');
-      if (_pb) {
-        var _wasOpen = _pb.dataset.open !== 'false';
-        // v2: profile starts COLLAPSED on first render (both desktop + mobile).
-        // Readers see the readiness hero first; the form opens on demand.
-        if (_pb.dataset.open === undefined || _pb.dataset.open === '') {
-          _wasOpen = false;
-        }
-        _pb.style.display = _wasOpen ? 'block' : 'none';
-        _pb.dataset.open = _wasOpen ? 'true' : 'false';
-        if (_pBtn) _pBtn.textContent = _wasOpen ? '▲ collapse' : '▼ expand';
-      }
+    if (window.OxyLook) window.OxyLook.draw(nights, _review);
+    var _told = document.getElementById('errorMsg');
+    if (_told && _told.dataset && _told.dataset.render) {
+      delete _told.dataset.render;
+      _told.style.display = 'none';
     }
   } catch (e) {
     var errDetail = e.message + (e.stack ? ' @ ' + e.stack.split('\n').slice(1, 3).join(' | ') : '');
-    // Do NOT call showError() here — it scrolls to page top (looks like "back to front page" on Android)
-    // Instead, show the error inline where the results would appear
     var errEl = document.getElementById('results');
     if (errEl) {
       errEl.innerHTML =
-        '<div class="results-error-block">' +
+        '<div class="results-error-block card">' +
         '<strong>⚠ Render Error</strong><br><code class="error-code">' +
         escHTML(errDetail) +
         '</code>' +
         '<br><br><button class="btn btn-outline" data-act="clearAll">Clear &amp; try again</button></div>';
       errEl.style.display = 'block';
     }
-    safeStyle('uploadArea', 'display', 'none');
+    /* The block above stands on the page Across Nights, and a page with no result is hidden. So the message also
+       stands in the line above all pages, and it goes with the next drawing that ends well. */
+    var _tell = document.getElementById('errorMsg');
+    if (_tell && typeof showError === 'function') {
+      showError('Not all pages were drawn: ' + e.message);
+      if (_tell.dataset) _tell.dataset.render = '1';
+    }
     console.error('renderAll crash:', e);
   }
 }
@@ -2605,18 +2607,8 @@ function renderSmartSummary(n) {
       _remImplausible ? 'bad' : n.stageProxy.remProxyMin >= 45 ? 'good' : n.stageProxy.remProxyMin >= 20 ? 'warn' : 'bad',
       _remImplausible ? 'unreliable — see note' : null
     );
-    /* §∅ — THE FIGURE ABOVE ALREADY KNEW IT COULD BE ABSENT (it tested `!= null` and passed the null
-       on) while the grade beside it read `|| 0`: an unmeasured deep-sleep estimate took the WORST band
-       ('bad', red) on the card next to its own em dash. An absence earns NO band, never the strictest
-       one — note 34a's rule (take the stricter arm unless cited otherwise) chooses a BOUND for an input
-       that was ENTERED but ambiguous; a value nobody measured has no bound at all. Same ruling as the
-       Osc Windows KPI below and as the ppgdex host KPI/HR guards. The `x != null ? x : null` ternary is
-       also gone — it is `x`, and a no-op guard is how the next reader learns nothing. */
-    html += ssKPI(
-      'Deep ~est',
-      cv(n.stageProxy.nremDeepMin, 'min'),
-      n.stageProxy.nremDeepMin == null ? 'neutral' : n.stageProxy.nremDeepMin >= 60 ? 'good' : n.stageProxy.nremDeepMin >= 30 ? 'warn' : 'bad'
-    );
+    /* No page shows an amount of deep sleep (#29889). The row stays with its reason, and the export keeps the field. */
+    html += ssKPI('Deep ~est', '—', 'neutral', 'not shown: this app gives no count of deep sleep');
     if (_remImplausible && n.stageProxy.plausibilityNote) {
       html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">⚠ ' + escapeHTML(n.stageProxy.plausibilityNote) + '</div>';
     }
@@ -2773,6 +2765,17 @@ function chartTitle(title, metricLabel) {
   var b = typeof evBadge === 'function' ? evBadge(metricLabel || title) : '';
   return '<div class="chart-title">' + b + title + '</div>';
 }
+/* A ranked number names its metric by key. Its label can be a short form that the registry does not know ('T95%',
+   'ODI-4/hr'), and that lookup gives the fallback grade. So the key goes first, then the label. */
+function rankBadge(m) {
+  var d = typeof window !== 'undefined' && window.OXY_REGISTRY ? window.OXY_REGISTRY[m.key] : null;
+  return (d && d.evidence && _oxyBadgeById(m.key)) || evBadge(m.label);
+}
+/* The page prints a flag in words. The export, the CSV and the filters keep the code. */
+function flagText(code, share) {
+  var w = typeof window !== 'undefined' && window.OxyLook && window.OxyLook.flagWords ? window.OxyLook.flagWords(code, share) : null;
+  return w ? w.text : String(code);
+}
 function ssIssuesBars(top5, cat) {
   if (!top5 || !top5.length) return '';
   var items = top5
@@ -2786,7 +2789,7 @@ function ssIssuesBars(top5, cat) {
     var barW = Math.round(m.score * 10);
     h +=
       '<div class="ss-row"><div class="ss-label">' +
-      evBadge(m.label) +
+      rankBadge(m) +
       escHTML(m.label) +
       '</div>' +
       '<div class="ss-bar-wrap"><div class="ss-bar ' +
@@ -2993,7 +2996,7 @@ function nightRowInner(n) {
   // flags (always show — status-coded, short)
   var flagChips = (n.flags || [])
     .map(function (f) {
-      return nrChip(f.code, '', f.sev);
+      return nrChip(flagText(f.code, f.measuredShare), '', f.sev);
     })
     .join('');
 
@@ -3023,6 +3026,8 @@ function nightRowInner(n) {
 function toggleDetail(id) {
   var el = document.getElementById(id);
   if (!el) return;
+  // The pages show one night. A click on a row selects that night.
+  if (window.OxyLook) return window.OxyLook.open(+id.slice(3));
   el.classList.toggle('open');
   var row = el.previousElementSibling;
   if (row) row.setAttribute('aria-expanded', el.classList.contains('open') ? 'true' : 'false');
@@ -3034,6 +3039,7 @@ function toggleDetail(id) {
 function jumpToNight(idx) {
   var det = document.getElementById('det' + idx);
   if (!det) return;
+  if (window.OxyLook) return window.OxyLook.open(idx);
   if (!det.classList.contains('open')) {
     det.classList.add('open');
     var row = det.previousElementSibling;
@@ -3218,10 +3224,15 @@ function _ntClock(t0Ms, sec) {
   return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
 }
 /** opts: { nSec, yMin, yMax, color, refs:[{y,label,color}], spans:[{a,b}], spanColor, bars:[{a,b,v}], intY, unit, H } */
+/* On a phone the drawing is narrow and higher, so its letters keep their size and do not collide. */
+function _ntPhone() {
+  return typeof matchMedia === 'function' && matchMedia('(max-width: 720px)').matches;
+}
 function nightTraceSvg(arr, t0Ms, opts) {
-  var W = 680,
-    H = opts.H || 130,
-    P = { l: 40, r: 10, t: 8, b: 20 },
+  var small = _ntPhone() || opts.small,
+    W = small ? 360 : 680,
+    H = (opts.H || 130) + (small ? 30 : 0),
+    P = { l: 62, r: 10, t: 8, b: 20 },
     pw = W - P.l - P.r,
     ph = H - P.t - P.b,
     nSec = opts.nSec,
@@ -3246,7 +3257,7 @@ function nightTraceSvg(arr, t0Ms, opts) {
       '" fill="' +
       C.text +
       '" font-size="9" text-anchor="end">' +
-      (opts.intY || hi - lo >= 4 ? Math.round(yv) : yv.toFixed(2)) +
+      (opts.intY || hi - lo >= 4 ? Math.round(yv) : yv === 0 ? 0 : yv.toFixed(hi - lo < 0.1 ? 3 : 2)) +
       '</text>';
   }
   for (var k = 0; k <= 4; k++) {
@@ -3269,7 +3280,7 @@ function nightTraceSvg(arr, t0Ms, opts) {
   });
   (opts.refs || []).forEach(function (r) {
     g += '<line x1="' + P.l + '" y1="' + sy(r.y).toFixed(1) + '" x2="' + (W - P.r) + '" y2="' + sy(r.y).toFixed(1) + '" stroke="' + r.color + '" stroke-dasharray="4 3" opacity=".8"/>';
-    g += '<text x="' + (W - P.r - 2) + '" y="' + (sy(r.y) - 3).toFixed(1) + '" fill="' + r.color + '" font-size="9" text-anchor="end">' + r.label + '</text>';
+    g += '<text x="' + (W - P.r - 2) + '" y="' + (sy(r.y) + (r.below ? 10 : -3)).toFixed(1) + '" fill="' + r.color + '" font-size="9" text-anchor="end">' + r.label + '</text>';
   });
   if (opts.bars) {
     opts.bars.forEach(function (b) {
@@ -3309,9 +3320,9 @@ function nightTraceSvg(arr, t0Ms, opts) {
 }
 /** Asleep/Awake strip on the traces' time axis: two lanes, one bar per run, a null run left blank. */
 function sleepWakeSvg(sw, t0Ms, nSec) {
-  var W = 680,
-    H = 70,
-    P = { l: 40, r: 10, t: 6, b: 20 },
+  var W = _ntPhone() ? 360 : 680,
+    H = _ntPhone() ? 90 : 70,
+    P = { l: 62, r: 10, t: 6, b: 20 },
     pw = W - P.l - P.r,
     lane = (H - P.t - P.b) / 2,
     g = '';
@@ -3364,9 +3375,9 @@ function sleepWakeSvg(sw, t0Ms, nSec) {
 }
 /** Minutes at each whole SpO₂ percent, lo..100. An absent second counts in no bin. */
 function spo2HistSvg(sp, lo) {
-  var W = 680,
-    H = 120,
-    P = { l: 40, r: 10, t: 8, b: 20 },
+  var W = 360,
+    H = 150,
+    P = { l: 62, r: 10, t: 8, b: 20 },
     pw = W - P.l - P.r,
     ph = H - P.t - P.b,
     nb = 101 - lo,
@@ -3397,7 +3408,7 @@ function spo2HistSvg(sp, lo) {
     var pct = lo + i,
       h = (cnt[i] / mx) * ph,
       x = P.l + i * bw,
-      col = pct < 88 ? C.red : pct < 90 ? C.amber : C.blue;
+      col = pct < 88 ? C.red : pct < 90 ? C.amber : C.teal;
     if (cnt[i]) {
       g +=
         '<rect x="' +
@@ -3433,6 +3444,14 @@ function _oxyBadgeById(id) {
   var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
   return window.MetricRegistry.badge(d.evidence, d.cite);
 }
+/** The stager writes the stage names on the first epochs of the strip. This moves them into a column at the left, so a reader sees both. */
+function oxyStripNames(svg) {
+  return svg
+    .replace(/viewBox="0 0 (\d+) /, function (_m, w) {
+      return 'viewBox="-46 0 ' + (+w + 46) + ' ';
+    })
+    .replace(/<text x="2"/g, '<text x="-44"');
+}
 /* THE BUILT-IN NETWORK'S SECTION — the node's one stage source
    (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, units KL-1 and KL-4a). The stager scores a night in
    the background, one member a tick, so this function never runs the network: it draws what the
@@ -3456,7 +3475,7 @@ function oxyStageNetInner(n) {
     (out.release ? ' · ' + escHTML(String(out.release)) : '') +
     (out.licence ? ' · weights ' + escHTML(String(out.licence)) : '') +
     '</div>';
-  h += window.OxyDexStager.stageStripSvg(out.epochs, out.classes, 640, 56, 'built-in stage network strip');
+  h += oxyStripNames(window.OxyDexStager.stageStripSvg(out.epochs, out.classes, _ntPhone() ? 340 : 640, _ntPhone() ? 80 : 56, 'built-in stage network strip'));
   var firstReason = null;
   for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
   /* §🎫 — the tally counts epochs of the same series, so it carries the series badge (Shrike 927). */
@@ -3486,7 +3505,17 @@ function oxyStageNetInner(n) {
       out.scored +
       '; the network reads the signal around them)</div>';
   if (out.droppedSec > 0) h += '<div class="cite-note">' + _oxyBadgeById('stageNet') + 'the last ' + out.droppedSec + ' s are shorter than one epoch and have no stage</div>';
-  h += '<div class="cite-note">' + (out.limits || []).map(escHTML).join(' ') + '</div>';
+  /* What the reader must know beside the strip stays in view: the agreement, the deep amount and the use. The other
+     limits stand in a fold-out, which the shell opens on paper. */
+  var lim = (out.limits || []).map(escHTML);
+  var keep = function (t) {
+    return /kappa|^Deep amount|not a diagnosis/.test(t);
+  };
+  var rest = lim.filter(function (t) {
+    return !keep(t);
+  });
+  h += '<div class="cite-note">' + lim.filter(keep).join(' ') + '</div>';
+  if (rest.length) h += '<details class="acc-details"><summary class="cite-note">More about this network</summary><div class="cite-note">' + rest.join(' ') + '</div></details>';
   return h;
 }
 function oxyStageNetSection(n, idx) {
@@ -3510,7 +3539,7 @@ function nightTraces(n) {
     html = '<div class="sec-section" data-tier="primary"><div class="sec-label">Night traces</div>';
   var sw = n.sleepWake;
   if (sw && Array.isArray(sw.segments) && sw.segments.length) {
-    var swCite = 'Motion + pulse-rate heuristic, 2 states. Like any motion-led detector it reads still, quiet wake as asleep, so it over-counts sleep. Not sleep staging.';
+    var swCite = 'Motion and pulse rate by rule of thumb, 2 states. Like any motion-led detector it reads still, quiet wake as asleep, so it over-counts sleep. Not sleep staging.';
     html += '<div class="chart-wrap"><div class="chart-title">' + _ntBadge('heuristic', swCite) + 'Asleep / Awake · 30-s epochs';
     /* ∅ An epoch with no motion reading is unscored, so the two sums need not fill the night. The rest
        is named, never folded into either state; the clause is absent when nothing was unscored. */
@@ -3551,11 +3580,11 @@ function nightTraces(n) {
       nSec: nSec,
       yMin: yMin,
       yMax: 100,
-      color: C.blue,
+      color: C.teal,
       spans: spans,
       refs: [
         { y: 90, label: '90 %', color: C.amber },
-        { y: 88, label: '88 %', color: C.red }
+        { y: 88, label: '88 %', color: C.red, below: true }
       ]
     });
     html += '</div>';
@@ -3580,7 +3609,7 @@ function nightTraces(n) {
       _ntBadge('validated', 'AASM 4 % desaturation events, counted per clock hour. The first and last hours are partial.') +
       'Desaturations per hour';
     html += ' <span class="cite-note">first and last hours partial</span></div>';
-    html += nightTraceSvg(null, t0, { nSec: nSec, yMin: 0, yMax: Math.max(2, hMax + (hMax % 2)), intY: true, color: C.red, bars: hb, H: 90 });
+    html += nightTraceSvg(null, t0, { nSec: nSec, yMin: 0, yMax: Math.max(2, hMax + (hMax % 2)), intY: true, color: C.teal, bars: hb, H: 120, small: true });
     html += '</div>';
   }
   // Time at each SpO₂ level — minutes per whole percent, the floor of the trace above as the lowest bin.
@@ -3616,7 +3645,7 @@ function nightTraces(n) {
           (oSpans.length === 1 ? '' : 's') +
           ' shaded';
       html += '</div>';
-      html += nightTraceSvg(hr, t0, { nSec: nSec, yMin: Math.floor(hLo / 5) * 5 - 5, yMax: Math.ceil(hHi / 5) * 5 + 5, color: C.green, spans: oSpans, spanColor: C.purple });
+      html += nightTraceSvg(hr, t0, { nSec: nSec, yMin: Math.floor(hLo / 5) * 5 - 5, yMax: Math.ceil(hHi / 5) * 5 + 5, color: C.blue, spans: oSpans, spanColor: C.purple });
       html += '</div>';
     }
   }
@@ -3795,7 +3824,7 @@ function nightDetail(n, idx) {
             escHTML(f.sev) +
             '">' +
             '<div class="m-label">' +
-            evBadge(f.m.label) +
+            rankBadge(f.m) +
             escHTML(f.m.label) +
             '</div>' +
             '<div class="m-val ' +
@@ -4156,7 +4185,12 @@ function nightDetail(n, idx) {
       ) +
       metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
       metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
-      metric('Diverge %', cx.divergePct != null ? cx.divergePct + '%' : '—', 'blunted arousal', cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : '') +
+      metric(
+        'Diverge %',
+        cx.divergePct != null ? cx.divergePct + '%' : '—',
+        cx.divergePct != null ? 'blunted arousal' : cx.divergePctReason === 'no pulse' ? 'no pulse value' : 'no period with regular oxygen swings',
+        cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : ''
+      ) +
       '</div>' +
       _spikeNote(n);
   }
@@ -4497,7 +4531,7 @@ function nightDetail(n, idx) {
       (n.stats && n.stats.meanHr === null ? 'The pulse was not measured, so no spike count exists' : 'This export carries no HR spike data') +
       '</div></div>';
   } else if (!n.spikes.length) {
-    html += '<div class="metric"><div class="m-label">No autonomic arousal events detected</div></div>';
+    html += '<div class="metric"><div class="m-label">No fast pulse rise counted</div></div>';
   } else if (!Array.isArray(n.spikes)) {
     html += '<div class="metric"><div class="m-label">' + n.spikes.length + ' HR spike(s) recorded — per-event detail unavailable in summary import</div></div>';
   } else {
@@ -4562,13 +4596,11 @@ function nightDetail(n, idx) {
     html += '<div class="metric"><div class="m-label">' + evBadge('SpO₂ oscillation index') + 'SpO₂ oscillation index</div><div class="m-val">—</div><div class="m-unit">not measured</div></div>';
   } else if (!n.osc.episodeCount) {
     html +=
-      '<div class="metric ' +
-      _oxyAdult('good') +
-      '"><div class="m-label">' +
+      '<div class="metric"><div class="m-label">' +
       evBadge('SpO₂ oscillation index') +
       'SpO₂ oscillation index</div><div class="m-val">' +
-      _oxyAdult('Clear', 'None') +
-      '</div><div class="m-unit">No periodic breathing windows detected</div></div>';
+      'No window flagged' +
+      '</div><div class="m-unit">5-minute windows with no overlap</div></div>';
   } else {
     html +=
       '<div class="grid">' +
@@ -4781,7 +4813,8 @@ function renderResearchMetrics(n) {
           else if (/\b(low|normal|stable|mild|none|occasional|regular|symmetric|platykurtic)\b/i.test(v)) cls = 'good lbl';
           else if (/\b(moderate|elevated|variable|mixed|early|blunted)\b/i.test(v)) cls = 'warn lbl';
         }
-        rows += metric(prettify(f), vDisplay, prettify(key), cls, 'research', vTip);
+        if (key === 'stageProxy' && /^nremDeep/.test(f)) rows += metric(prettify(f), '—', 'not shown: this app gives no count of deep sleep', '', 'research', '');
+        else rows += metric(prettify(f), vDisplay, prettify(key), cls, 'research', vTip);
         shown++;
       });
     });
@@ -4874,6 +4907,7 @@ function stsCls(sev) {
 // GC + detail/night controls). Bare cross-file reads resolve through window at call time.
 Object.assign(window, {
   renderAll,
+  axisRoom,
   evBadge,
   setGCWindow,
   setGCSmooth,
