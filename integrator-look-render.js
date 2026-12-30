@@ -159,7 +159,7 @@
   function bars(items, w, h, o = {}) {
     const vals = items.map((x) => x.v).filter(fin);
     if (!vals.length) return none(o.none || 'no value');
-    const ys = stops(0, Math.max(highOf(vals), o.min || 0) || 1),
+    const ys = stops(0, Math.max(highOf(vals), o.min || 0) || 1), // absence-ok: the axis of the bars starts at 0, no value is drawn from it
       m = ys[ys.length - 1],
       step = (w - 50) / items.length,
       Y = (v) => h - 24 - (v / m) * (h - 46),
@@ -254,7 +254,7 @@
     return ((block && block.series) || [])
       .filter((q) => q.cells && q.cells.length)
       .map((q) => {
-        at[q.node] = (at[q.node] || 0) + 1;
+        at[q.node] = (at[q.node] || 0) + 1; // absence-ok: a count of the files of each app
         return {
           node: q.node,
           name: nameOf(q.node) + (at[q.node] > 1 ? ' ' + at[q.node] : ''),
@@ -314,7 +314,7 @@
       cut = true;
       const noon = (t) => Math.floor((t - DAY / 2) / DAY) * DAY + DAY / 2,
         count = new Map();
-      for (const f of all) count.set(noon(f.tMs), (count.get(noon(f.tMs)) || 0) + 1);
+      for (const f of all) count.set(noon(f.tMs), (count.get(noon(f.tMs)) || 0) + 1); // absence-ok: a count of the entries of each night
       let best = noon(b - 1),
         n = 0;
       for (const [d, c] of count)
@@ -954,7 +954,7 @@
       lg = Math.log,
       top = fin(p.rateRatioHi) ? p.rateRatioHi : null,
       a = Math.min(0.1, p.rateRatioLo > 0 ? p.rateRatioLo : 0.1),
-      b = Math.max(10, top || 0),
+      b = top == null ? 10 : Math.max(10, top),
       X = (v) => 40 + ((lg(Math.max(v, a)) - lg(a)) / (lg(b) - lg(a))) * (w - 70),
       y = 84;
     let g = [0.1, 0.5, 1, 2, 5, 10].map((v) => `<path class="${v === 1 ? 'mid' : 'grid'}" d="M${X(v).toFixed(1)} 40V${h - 40}"/>` + tx(X(v), h - 20, '×' + v)).join('');
@@ -1428,7 +1428,7 @@
   /* ── Time & Clocks ──────────────────────────────────────────────────────────────────────────── */
   function nodeNames() {
     const n = {};
-    for (const q of F.nodes) n[q.node] = (n[q.node] || 0) + 1;
+    for (const q of F.nodes) n[q.node] = (n[q.node] || 0) + 1; // absence-ok: a count of the files of each app
     return F.nodes.map((q) => nameOf(q.node) + (n[q.node] > 1 ? ' ' + (fin(q.window && q.window.startMs) ? iso(q.window.startMs).slice(5, 10) : '?') : ''));
   }
   function drawTime() {
