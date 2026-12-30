@@ -240,6 +240,12 @@ const ALLOW = [
   },
   {
     file: 'ecgdex-render.js',
+    match: "doctor.innerHTML = global.DexDoctor ? global.DexDoctor.html(doctorNote(r)) : ''",
+    reason:
+      'the doctor sentence of Whole Night. doctorNote passes one true or false, one run length in minutes and two literal labels. DexDoctor.html prints the literal reasons and texts of dex-doctor-render.js and badge markup. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
     match: 'panels.innerHTML = overviewPanels(r)',
     reason:
       'the three panels of the first screen. overviewPanels prints counts, percentages, literal labels, the absence reasons of ecgdex-dsp.js, the poincare chart and the version badge of this page. It names the source as one of two literals, never by its file name.'
