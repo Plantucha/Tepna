@@ -5912,7 +5912,7 @@
       );
       T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /pick the adapter below; no adapter read it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
       T.ok('DU-1 · the card is amber, not a failure', /\bwarn\b/.test(st.cards[0].className) && !/unknown|bad/.test(st.cards[0].className), st.cards[0].className);
-      T.eq('DU-1 · the status counts the file that waits', last().text, '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter');
+      T.eq('DU-1 · the status counts the file that waits', last().text, 'Usable and valid: 1 of 2 files · 1 ambiguous: pick the adapter');
       T.eq('DU-1 · and the status is amber', last().cls, 'pill warn');
       click(0);
       T.eq('DU-1 · a click aimed at the waiting card exports nothing', st.downloads.length, 0);
@@ -5935,7 +5935,7 @@
         html(0).slice(0, 400)
       );
       T.ok('DU-1 · the control stays, with the pick selected', new RegExp('<option value="0" selected>').test(html(0)) && !/<option value="1" selected>/.test(html(0)), html(0).slice(-500));
-      T.eq('DU-1 · the status no longer counts it as waiting', last().text, '2/2 → usable and valid SignalFrame');
+      T.eq('DU-1 · the status no longer counts it as waiting', last().text, 'Usable and valid: 2 of 2 files');
       T.eq('DU-1 · and the status is green', last().cls, 'pill done');
       click(0);
       T.ok(
@@ -5962,9 +5962,9 @@
         !/button class="emit"/.test(html(0)) && /set aside by the reader/.test(txt(0)) && /<option value="skip" selected>/.test(html(0)),
         txt(0)
       );
-      T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, '1/2 → usable and valid SignalFrame · 1 set aside by the reader');
+      T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, 'Usable and valid: 1 of 2 files · 1 set aside by the reader');
       pick(0, '');
-      T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter', last().text);
+      T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === 'Usable and valid: 1 of 2 files · 1 ambiguous: pick the adapter', last().text);
       T.eq('DU-1 · neither a skip nor an empty pick ran an adapter', st.ran.length, ranBefore);
       click(0);
       T.eq('DU-1 · and no export left the page after them', st.downloads.length, 2);
@@ -6014,7 +6014,7 @@
       T.eq('DU-1 N5 fixture · the one file waits, and the status is amber', last().cls, 'pill warn');
       pick(0, 'skip');
       T.eq('DU-1 N5 · a drop that the reader set aside is not red', last().cls, 'pill idle');
-      T.eq('DU-1 N5 · and the status says who set it aside', last().text, '0/1 → usable and valid SignalFrame · 1 set aside by the reader');
+      T.eq('DU-1 N5 · and the status says who set it aside', last().text, 'Usable and valid: 0 of 1 file · 1 set aside by the reader');
 
       /* ── DU-3 · the count stands alone; the unit has its own row ──────────────────────────── */
       DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR))]);
@@ -6043,7 +6043,7 @@
         /<span>usable<\/span><b class="bad">false<\/b>/.test(html(0)) && /<span>validateFrame<\/span><b class="good">ok<\/b>/.test(html(0)),
         txt(0)
       );
-      T.eq('DU-4 · the status counts usable and valid, and says so', last().text, '0/1 → usable and valid SignalFrame');
+      T.eq('DU-4 · the status counts usable and valid, and says so', last().text, 'Usable and valid: 0 of 1 file');
       T.eq('DU-4 · none of one is red', last().cls, 'pill bad');
     });
 
@@ -6133,8 +6133,8 @@
         'readText',
         'ORCH',
         '_hostFail',
-        'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+        'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
+          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'signalName', 'verdictWord', 'numTile', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
             .map(function (n) {
               return sl(n);
             })
@@ -6200,10 +6200,85 @@
         { name: 'a.csv', size: 1 },
         { name: 'b.csv', size: 1 }
       ]);
-      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], '1/2 → usable and valid SignalFrame');
+      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], 'Usable and valid: 1 of 2 files');
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
+    group('Data Unifier look — three pages, a word on each card, and a mark on each number', 'data-unifier-app · look · evidence · absence', function (T) {
+      var S = env.sources || {},
+        src = S['data-unifier-app.js'] || '',
+        page = (env.srcHtml || {})['Data Unifier.src.html'] || '';
+      if (!src || !page) {
+        T.skip('data-unifier-app.js and its page readable', 'not loaded in this lane');
+        return;
+      }
+      var from = src.indexOf('  var SIGNAL_NAME = {'),
+        to = src.indexOf('  function renderResult(', from),
+        make = function (code) {
+          return new Function('isWaiting', code + '\nreturn { name: signalName, word: verdictWord, tile: numTile };')(function (r) {
+            return !!r.waits;
+          });
+        },
+        L = make(src.slice(from, to));
+      var ok = { ok: true },
+        words = [
+          [{ waits: true }, false],
+          [{ skipped: true }, false],
+          [{ frame: null }, false],
+          [{ frame: { usable: false }, valid: ok }, false],
+          [{ frame: { usable: true }, valid: { ok: false } }, false],
+          [{ frame: { usable: true }, valid: ok }, true],
+          [{ frame: { usable: true }, valid: ok }, false]
+        ].map(function (c) {
+          return L.word(c[0], c[1]);
+        });
+      T.eq(
+        'each state of a card has its own word',
+        words.join(' | '),
+        'Pick an adapter | Set aside | Not read | Read, but not usable | Read, but a check failed | Ready for the Integrator | Read, with no export here'
+      );
+      T.ok(
+        'a number has its evidence mark',
+        L.tile('Usable', 'measured', '0', 'x').indexOf('<span class="ev ev-measured"></span></div><div class="ov-tv">0<') > 0,
+        L.tile('Usable', 'measured', '0', 'x')
+      );
+      var absent = L.tile('Usable', 'measured', null, 'the adapter gives no count');
+      T.ok(
+        'an absent number is a dash with its reason and no mark',
+        absent.indexOf('class="ov-tv">—<') > 0 && absent.indexOf('class="ev') < 0 && absent.indexOf('the adapter gives no count') > 0,
+        absent
+      );
+      T.eq('a signal with no plain name shows its code', [L.name('rr'), L.name('new-type')], ['beat intervals', 'new-type']);
+      var types = env.SignalAdapters
+        ? env.SignalAdapters.list().map(function (a) {
+            return a.signalType;
+          })
+        : [];
+      T.eq(
+        'each signal of an adapter has a plain name',
+        types
+          .filter(function (t) {
+            return src.slice(from, to).indexOf('    ' + t + ": '") < 0;
+          })
+          .join(),
+        ''
+      );
+      var keys = function (re) {
+        return (page.match(re) || [])
+          .map(function (m) {
+            return m.replace(/.*="/, '').replace('"', '');
+          })
+          .sort()
+          .join();
+      };
+      T.eq('each page has an entry in the side menu and in the phone menu', keys(/data-page="\w+"/g), 'files,files,how,how,reads,reads');
+      T.eq('… and one section', keys(/<section class="dx-page" id="s-\w+" data-view="\w+"/g), 'files,how,reads');
+      T.ok(
+        'the page takes the shared sheets and the shell script',
+        ['ans-design.css', 'dex-badges.css', 'dex-ui.css', 'dex-ui-render.js'].every((f) => page.indexOf('="' + f + '"') > 0)
+      );
+    });
+
     group('Data Unifier emit — a click with no export says which of its causes it has', 'data-unifier-app · signal-orchestrate · §∅ · absence · known-answer', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '',
         SO = env.SignalOrchestrate,
@@ -6594,8 +6669,8 @@
           'readText',
           'ORCH',
           '_hostFail',
-          'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+          'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
+            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'signalName', 'verdictWord', 'numTile', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
               .map(function (n) {
                 return sl(n);
               })
@@ -6724,7 +6799,7 @@
           }).length,
           0
         );
-        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === '1/2 → usable and valid SignalFrame', JSON.stringify(st.statuses));
+        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === 'Usable and valid: 1 of 2 files', JSON.stringify(st.statuses));
         st.paired = null;
         F.handle([
           { name: 'ecg.txt', size: 1 },

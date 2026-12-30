@@ -177,6 +177,47 @@
     return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
   }
 
+  /* The plain name of a signal. A type with no name here shows its own code. */
+  var SIGNAL_NAME = {
+    rr: 'beat intervals',
+    hr: 'heart rate',
+    hrv: 'heart rate variability',
+    ecg: 'ECG',
+    ppg: 'pulse wave',
+    spo2: 'blood oxygen',
+    cgm: 'glucose',
+    cpap: 'CPAP',
+    acc: 'movement',
+    sleepstage: 'sleep stages'
+  };
+  function signalName(type) {
+    return SIGNAL_NAME[type] || type;
+  }
+
+  /* The word at the top of a card. It says the same as the color of the card. */
+  function verdictWord(res, canEmit) {
+    if (isWaiting(res)) return 'Pick an adapter';
+    if (res.skipped) return 'Set aside';
+    if (!res.frame) return 'Not read';
+    if (!res.frame.usable) return 'Read, but not usable';
+    if (!res.valid.ok) return 'Read, but a check failed';
+    return canEmit ? 'Ready for the Integrator' : 'Read, with no export here';
+  }
+
+  /* One number of a card, with its evidence mark. An absent value is a dash and its reason. */
+  function numTile(name, grade, value, sub) {
+    return (
+      '<div class="ov-tile"><div class="ov-tb"><div class="ov-tl">' +
+      name +
+      (value == null ? '' : ' <span class="ev ev-' + grade + '"></span>') +
+      '</div><div class="ov-tv">' +
+      (value == null ? '—' : value) +
+      '</div><div class="ov-ts">' +
+      sub +
+      '</div></div></div>'
+    );
+  }
+
   function renderResult(res, idx) {
     var f = res.frame,
       r = res.route;
@@ -191,10 +232,7 @@
         esc(best.vendor || 'maker not stated') +
         '</span> <span class="muted">·</span> ' +
         '<span class="sig">' +
-        esc(best.signalType) +
-        '</span> ' +
-        '<span class="conf">detect ' +
-        best.confidence.toFixed(2) +
+        esc(signalName(best.signalType)) +
         '</span>' +
         (r.ambiguous ? ' <span class="amb">picked by the reader</span>' : '')
       : r.ambiguous
@@ -209,7 +247,9 @@
           '</span>'
         : '<span class="amb">unrecognized</span>';
 
-    var body = '';
+    var body = '',
+      nums = '',
+      reasons = '';
     if (f) {
       /* ∅ Tern batch 157 S4 — AN ABSENT PAYLOAD IS NOT A COUNT OF ZERO. `toSignalFrame` stores
          `null` whenever the adapter sent no array at all (SF-1 F1 stores null for any other shape
@@ -221,6 +261,17 @@
       var payload = f.kind === 'intervals' ? f.intervals : f.samples;
       var n = payload ? payload.length : null;
       var unit = window.SignalSpec.unitOf(f.signalType);
+      var kept = f.counts ? f.counts.nUsable : null,
+        count = function (v) {
+          return v == null ? 'an unknown number of' : v.toLocaleString('en-US');
+        };
+      nums =
+        '<div class="du-nums">' +
+        numTile(f.kind === 'intervals' ? 'Intervals' : 'Samples', 'measured', n == null ? null : n.toLocaleString('en-US'), n == null ? 'the adapter gave no list of values' : 'in this file') +
+        numTile('Usable', 'measured', kept == null ? null : count(kept), kept == null ? 'the adapter gives no count' : 'of ' + count(f.counts.nRaw) + ' values in the file') +
+        numTile('Starts', 'measured', f.t0Ms == null ? null : fmtClock(f.t0Ms), f.t0Ms == null ? 'the file has no time stamp' : 'clock of the recording') +
+        numTile('Match', 'heuristic', best ? best.confidence.toFixed(2) : null, 'how well the name and the first lines fit this adapter, 0 to 1') +
+        '</div>';
       body += '<div class="kv"><span>signal</span><b>' + esc(f.signalType) + ' / ' + esc(f.kind) + '</b></div>';
       body += '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n) + '</b></div>';
       /* THE UNIT IS THE UNIT OF ONE VALUE, NOT OF THE COUNT. The row above printed `300 ms` for 300
@@ -246,12 +297,12 @@
       body += '<div class="kv"><span>t0Ms (floating)</span><b>' + (f.t0Ms == null ? '<i class="muted">null — no stamp</i>' : fmtClock(f.t0Ms)) + '</b></div>';
       body += '<div class="kv"><span>offsetMin</span><b>' + (f.offsetMin == null ? 'null' : f.offsetMin) + '</b></div>';
       body += '<div class="kv"><span>usable</span><b class="' + (f.usable ? 'good' : 'bad') + '">' + f.usable + '</b></div>';
-      if (!f.usable && f.reason) body += '<div class="reason">' + esc(f.reason) + '</div>';
+      if (!f.usable && f.reason) reasons += '<div class="reason">' + esc(f.reason) + '</div>';
       body += '<div class="kv"><span>validateFrame</span><b class="' + (res.valid.ok ? 'good' : 'bad') + '">' + (res.valid.ok ? 'ok' : res.valid.errors.join('; ')) + '</b></div>';
-      if (f.provenance.warnings && f.provenance.warnings.length) body += '<div class="reason">' + esc(f.provenance.warnings.join(' · ')) + '</div>';
+      if (f.provenance.warnings && f.provenance.warnings.length) reasons += '<div class="reason">' + esc(f.provenance.warnings.join(' · ')) + '</div>';
       body += '<div class="prov">adapter <code>' + esc(f.provenance.adapter) + '</code> · kernel <code>' + esc(f.provenance.kernelHash || '—') + '</code></div>';
     } else {
-      body += '<div class="reason">' + esc(res.note || 'unrecognized file') + '</div>';
+      reasons += '<div class="reason">' + esc(res.note || 'unrecognized file') + '</div>';
     }
 
     var canEmit = f && f.usable && res.valid.ok && !!(window.SignalOrchestrate && window.SignalOrchestrate.canEmit(f.signalType));
@@ -265,18 +316,21 @@
        for it, so the two causes now read apart. */
     var hostWhy = f && noComputePath ? _hostFail[f.signalType] : null;
     card.innerHTML =
-      '<div class="reshead"><span class="dot"></span><span class="fname">' +
+      '<div class="reshead"><span class="fname">' +
       esc(res.file.name) +
-      '</span>' +
-      '<span class="route">' +
+      '</span><span class="verdict">' +
+      verdictWord(res, canEmit) +
+      '</span><span class="route">' +
       routeLine +
       '</span></div>' +
       '<div class="resbody">' +
-      body +
+      nums +
+      reasons +
+      (body ? '<details class="acc-details du-more"><summary>All details of the file</summary><div class="du-rows">' + body + '</div></details>' : '') +
       '</div>' +
       (r.ambiguous ? '<div class="resfoot">' + ambiguousControl(res, idx) + '</div>' : '') +
       (canEmit
-        ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>'
+        ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">Save for the Integrator</button><span class="emitnote"></span></div>'
         : noComputePath
           ? '<div class="resfoot"><span class="emitnote">' +
             (hostWhy ? 'the ' + esc(f.signalType) + ' parser host did not boot: ' + esc(String(hostWhy)) : 'no compute path for signalType ' + esc(f.signalType)) +
@@ -334,10 +388,11 @@
     }).length;
     return {
       text:
+        'Usable and valid: ' +
         ok +
-        '/' +
+        ' of ' +
         results.length +
-        ' → usable and valid SignalFrame' +
+        (results.length === 1 ? ' file' : ' files') +
         (waiting ? ' · ' + waiting + ' ambiguous: pick the adapter' : '') +
         (aside ? ' · ' + aside + ' set aside by the reader' : '') +
         (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
@@ -537,10 +592,16 @@
     if (inv && window.SignalAdapters) {
       inv.innerHTML = window.SignalAdapters.list()
         .map(function (a) {
-          return '<span class="adp"><b>' + esc(a.id) + '</b> <span class="muted">' + esc(a.signalType) + '</span> ' + esc(a.vendor) + '</span>';
+          return '<span class="adp"><b>' + esc(a.vendor) + '</b> ' + esc(signalName(a.signalType)) + ' <span class="muted">' + esc(a.id) + '</span></span>';
         })
         .join('');
     }
+
+    var theme = document.getElementById('themeToggle');
+    if (theme)
+      theme.addEventListener('click', function () {
+        document.body.classList.toggle('light');
+      });
 
     // expose for the verifier / programmatic checks
     window.DataUnifier = { handleFiles: handleFiles, processOne: processOne, emitNodeExport: emitNodeExport, pulseHost: pulseHost };
