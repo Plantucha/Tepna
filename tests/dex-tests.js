@@ -181112,7 +181112,7 @@
         var _mbMarks = { B: 5, Pon: 1, Ppk: 2, Qon: 3, R: 3, Joff: 4, Tpk: 6, Tend: 7 };
         var _mbBeat = [5, 10, 50, 200, -30, 5, 0, 60, 10, 5];
         var _amber = function (svg) {
-          var re = new RegExp('<circle cx="[^"]*" cy="([^"]*)" r="2.6" fill="' + EU.COLORS.amber + '"', 'g'),
+          var re = new RegExp('<circle cx="[^"]*" cy="([^"]*)" r="2.6" fill="' + EU.COLORS.amber.replace(/[()]/g, '\\$&') + '"', 'g'),
             out = [];
           svg.replace(re, function (_all, cy) {
             out.push(cy);
@@ -184227,8 +184227,8 @@
       function count(svg, re) {
         return (String(svg).match(re) || []).length;
       }
-      var FILLED = /<circle[^>]*fill="#58A6FF"/g,
-        HOLLOW = /<circle[^>]*fill="none"[^>]*stroke="#58A6FF"/g;
+      var FILLED = /<circle[^>]*fill="var\(--cx-blue,#58A6FF\)"/g,
+        HOLLOW = /<circle[^>]*fill="none"[^>]*stroke="var\(--cx-blue,#58A6FF\)"/g;
       function dots(extra) {
         var svg = env.OxySpikeTimeline([night(extra)]);
         return { svg: svg, filled: count(svg, FILLED), hollow: count(svg, HOLLOW) };
@@ -184236,7 +184236,7 @@
       // ── A stamped, measured event draws ONE filled disc, at the x its own stamp maps to.
       var one = dots({ desat: { events: [{ startTMs: AT_0200, depth: 8, duration: 50, nadir: 88 }] } });
       T.eq('one stamped desaturation draws one filled blue disc', one.filled, 1);
-      T.ok('the disc sits at the x of its own startTMs — 519.0, mid-axis', /<circle cx="519\.0"[^>]*fill="#58A6FF"/.test(one.svg), one.svg.slice(-240));
+      T.ok('the disc sits at the x of its own startTMs — 519.0, mid-axis', /<circle cx="519\.0"[^>]*fill="var\(--cx-blue,#58A6FF\)"/.test(one.svg), one.svg.slice(-240));
       // sqrt(8 * 50) / 2.5 = 20 / 2.5 = 8.0, inside the [2.5, 9] clamp
       T.ok('the radius is sqrt(depth * duration) / 2.5 = 8.0', /<circle cx="519\.0" cy="[0-9.]+" r="8\.0"/.test(one.svg), one.svg.slice(-240));
       /* ── THE MUTANT LEG. The shipped layer read `spo2Adv.events`, so THIS night was the only one it
@@ -184247,7 +184247,7 @@
       var both = dots({ desat: { events: [{ startTMs: AT_0200, startIdx: 0, depth: 8, duration: 50 }] } });
       T.ok(
         'the stamp decides x, never startIdx — no disc at the 22:00 left edge',
-        !/<circle cx="54\.0"[^>]*fill="#58A6FF"/.test(both.svg) && /<circle cx="519\.0"/.test(both.svg),
+        !/<circle cx="54\.0"[^>]*fill="var\(--cx-blue,#58A6FF\)"/.test(both.svg) && /<circle cx="519\.0"/.test(both.svg),
         both.svg.slice(-240)
       );
       // ── §∅ — an absent stamp has no honest x. `null + 1440` would place the dot at 24:00.
