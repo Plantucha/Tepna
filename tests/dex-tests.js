@@ -90010,7 +90010,9 @@
           evBadge: (l) => '<i class="ev-probe" data-l="' + l + '"></i>',
           addEventListener: function () {}
         };
-        new Function('window', 'document', parts)(w, doc);
+        new Function('window', 'document', 'MutationObserver', parts)(w, doc, function () {
+          this.observe = function () {};
+        });
         new Function('window', 'document', 'MutationObserver', 'matchMedia', look)(
           w,
           doc,
@@ -223048,7 +223050,13 @@
       T.ok('4 · PLANT · a page name and a block name in a shared file are found', names(bare(js) + "show('night'); $('#gangSection');") === 'page night, #gangSection');
       T.ok('4 · the parts are a plain script', html.indexOf('<script src="dex-parts-render.js"></script>') > 0);
       T.ok('4 · the parts load before the file that takes them', html.indexOf('src="dex-parts-render.js"') < html.indexOf('src="ecgdex-render.js"') && /= global\.DexParts;/.test(rnd));
-      T.ok('4 · the parts call no analysis part and write to no element', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|\bfetch\(/.test(bare(parts)));
+      /* One function of the parts writes to the page: `markSide`, for the numbers of the side column. The rest only gives markup. */
+      var drawn = (t) => {
+        var rest = bare(t).replace(/\n {2}function markSide\([\s\S]*?\n {2}\}\n/, '\n');
+        return rest.length < bare(t).length && !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|MutationObserver|\bfetch\(/.test(rest);
+      };
+      T.ok('4 · the parts call no analysis part, and only markSide writes to an element', drawn(parts));
+      T.ok('4 · PLANT · a second function that writes is found', !drawn(parts.replace('  function markSide(', "  function other(el) {\n    el.innerHTML = '';\n  }\n  function markSide(")));
     });
 
     group('Shared page parts — touching left-out windows are one hatch, and all hatches lean one way', 'dex-timeline · dex-parts · dex-ui.css · shared · absence', function (T) {
@@ -223455,7 +223463,17 @@
         eegLine = (eegSrc.match(/s\.quality && s\.quality\.analyzablePct != null \? badge\('% Analyzable'\)[^\n]*/) || [''])[0],
         eegCard = (line) => {
           var draw = new Function('s', 'badge', 'esc', 'num', 'DASH', 'return ' + (line || "'absent'"));
-          return [97.5, 0, null].map((v) => draw({ quality: { analyzablePct: v } }, () => '[M]', String, (n, d) => n.toFixed(d), '—')).join(' | ');
+          return [97.5, 0, null]
+            .map((v) =>
+              draw(
+                { quality: { analyzablePct: v } },
+                () => '[M]',
+                String,
+                (n, d) => n.toFixed(d),
+                '—'
+              )
+            )
+            .join(' | ');
         },
         eegWant = '[M]97.5 % analyzable | [M]0.0 % analyzable | — analyzable';
       T.eq('7b · EEGDex marks a usable share and not a dash', eegCard(eegLine), eegWant);
