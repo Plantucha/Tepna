@@ -223450,6 +223450,19 @@
       T.eq('7b · a box with a number is written one time', runs(partInk, '56 bpm'), '1 <span class="side-val">[Mean HR]56 bpm</span>');
       T.eq('7b · a box with a dash is not written', runs(partInk, '—'), '0 —');
       T.eq('7b · PLANT · a write without a change is found', runs(partInk.replace('if (marked !== now) ', ''), '—'), '3 —');
+      /* EEGDex writes its own mark: a usable share gets one, and the dash of an absent share gets none. */
+      var eegSrc = String((env.sources || {})['eegdex-night-render.js'] || ''),
+        eegLine = (eegSrc.match(/s\.quality && s\.quality\.analyzablePct != null \? badge\('% Analyzable'\)[^\n]*/) || [''])[0],
+        eegCard = (line) => {
+          var draw = new Function('s', 'badge', 'esc', 'num', 'DASH', 'return ' + (line || "'absent'"));
+          return [97.5, 0, null].map((v) => draw({ quality: { analyzablePct: v } }, () => '[M]', String, (n, d) => n.toFixed(d), '—')).join(' | ');
+        },
+        eegWant = '[M]97.5 % analyzable | [M]0.0 % analyzable | — analyzable';
+      T.eq('7b · EEGDex marks a usable share and not a dash', eegCard(eegLine), eegWant);
+      T.ok('7b · PLANT · a mark on the dash is found', eegCard(eegLine.replace("esc(DASH + ' analyzable')", "badge('% Analyzable') + esc(DASH + ' analyzable')")) !== eegWant);
+      var oneLine = (t) => /aside :is\(\.si-date, \.ri-date, \.ri-date-px\) \{ white-space: nowrap; \}/.test(t);
+      T.ok('7b · the date of a recording stays on one line', oneLine(sheet));
+      T.ok('7b · PLANT · a date that can break is found', !oneLine(sheet.replace('.ri-date-px) { white-space: nowrap; }', '.ri-date-px) { }')));
       /* Faint notes: a solid gray in the light theme, not a pale ink and not a faded one. */
       var faint = (t) => /body\.light main span\[style\^="opacity:"\] \{ opacity: 1 !important; color: var\(--text3\); \}/.test(t);
       T.ok('7b · a faint note has its full ink in the light theme', faint(sheet));
