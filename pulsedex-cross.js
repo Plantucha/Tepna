@@ -670,9 +670,13 @@
     const block = crossNightBlock(list);
     const envelope = !!(block && block.schema && block.schema.name === 'ganglior.crossnight');
     const rows = (envelope ? block.series : block.nights) || [];
+    /* The box of the card speaks of the newest recording. A z describes the last recording that holds its
+       metric, which can be an older one, so `zNewest` says if the z belongs to the newest DATED recording. */
+    const newest = envelope ? rows.reduce((k, row, i) => (row.t0Ms != null ? i : k), -1) : -1;
     const metrics = METRICS.map((m) => {
       const M = (block.metrics || {})[m.id] || null;
-      const st = envelope ? _cardStat(M) : M || {};
+      const st = envelope ? _cardStat(M) : Object.assign({}, M);
+      st.zNewest = st.zLatest != null && (!envelope || M.baseline.zItem === newest);
       /* XW-1 (F-3) — AN ABSENT RECORDING KEEPS ITS POSITION AS A NULL. The filter here closed the
          gap, so the spark joined the two neighbours of a recording with no value. */
       const values = rows.map((row) => {

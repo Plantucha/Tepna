@@ -1011,6 +1011,7 @@ function readSources() {
     'cpapdex-night-render.js',
     'cpapdex-workstation.css',
     'pulsedex-overview.js',
+    'pulsedex-look-render.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
        #30164). The union below reads the pages on disk, and main holds a page from before a new file
        until the walker builds it. So the guard skipped these files on a fresh tree. */
@@ -3311,6 +3312,7 @@ function readDocs() {
     'dex-badges.css',
     'dex-ui.css',
     'ecgdex-workstation.css',
+    'pulsedex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
     'ppgdex-night-render.js',

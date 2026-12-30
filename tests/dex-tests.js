@@ -11920,12 +11920,19 @@
         // The live strip is `renderKpiGridPx` in pulsedex-overview.js. Its formatter keeps a null, and its
         // emitter prints the em-dash. The old `renderKPI` in pulsedex-render.js had no caller (residue
         // 2026-11-08-pulsedex-renderkpi-has-no-caller), so this leg reads the surface the reader sees.
-        /const _kn = \(v\) => \(v == null \? null/.test(ovw) && /k\.v === null[^\n]*\? '—' : k\.v/.test(ovw) && !/\br\.(sdnn|rmssd|sdann|dispSd|dispRm) \+ '/.test(rnd + ovw),
+        /const _kn = \(v\) => \(v == null \? null/.test(ovw) &&
+          /k\.none = k\.v === undefined \|\| k\.v === null/.test(ovw) &&
+          /const v = k\.none \? '—'/.test(ovw) &&
+          !/\br\.(sdnn|rmssd|sdann|dispSd|dispRm) \+ '/.test(rnd + ovw),
         'a KPI still coerces a null into a string'
       );
       T.ok(
         'and grades absence NEUTRAL rather than red, since a threshold test on null is false',
-        /v == null \|\| !Number\.isFinite\(\+v\)\) return 'neutral'/.test(rnd) && /hold \? 'neutral' : _triCls\(pdBand\('rmssd', rm\)\)/.test(ovw) && /rmC === 'neutral' \? '' :/.test(ovw),
+        /v == null \|\| !Number\.isFinite\(\+v\)\) return 'neutral'/.test(rnd) &&
+          /c: _triCls\(pdBand\('rmssd', r\.dispRm\)\)/.test(ovw) &&
+          /k\.c = 'neutral';/.test(ovw) &&
+          /const words = \{ good: [^}]*\}\[k\.c\];/.test(ovw) &&
+          !/const words = \{[^}]*neutral/.test(ovw),
         'absence still falls through a grade ternary'
       );
       T.ok(
@@ -60408,7 +60415,7 @@
       var pulseApp = (env.sources && env.sources['pulsedex-app.js']) || '';
       /* The ECGDex page builds no headline of its own (XN-1). It prints the headline of the block, and the leg on `a1c` above holds the count there. */
       T.ok('A2 · ECGDex prints the headline of the block and builds no baseline count of its own', /block\.headline\.map\(/.test(ecgApp) && !/-night baseline/.test(ecgApp));
-      T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\) \+ '-recording baseline'/.test(pulseApp) && !/st\.n \+ '-recording baseline'/.test(pulseApp));
+      T.ok('A2 · PulseDex headline counts st.n − 1 prior recordings', /\(st\.n - 1\)\s*\+\s*'-recording baseline'/.test(pulseApp) && !/st\.n\s*\+\s*'-recording baseline'/.test(pulseApp));
     });
 
     /* ════ A4 (Tern batch 76, decision on board #7) — an undated item sorts last in the envelope, and
@@ -87728,7 +87735,7 @@
           return k < 0 ? '' : ren.slice(k, ren.indexOf(end, k));
         };
       var say = function (rr) {
-        return new Function('r', 'pdTrendCaption', 'tr', 'return `' + cap + '`;')(rr, String, 'W');
+        return new Function('r', 'pdTrendCaption', 'pdCaptionWords', 'tr', 'return `' + cap + '`;')(rr, String, String, 'W');
       };
       T.eq('the trend caption prints a dash for an absent median', cap ? say(r) + ' | ' + say({ dispRm: 21 }) : 'anchor moved', 'median — · W | median 21 ms · W');
       T.ok('…the SDNN row names SDANN only when it is there', /r\.sdann == null \? '' : ' — use SDANN/.test(rowOf("'Whole-night spread'", 'Total HRV')), rowOf("'Whole-night spread'", 'Total HRV'));
@@ -87855,6 +87862,14 @@
         .filter(function (s) {
           return /^[A-Za-z_$][\w$]*$/.test(s);
         });
+      /* The tiles come from the shared parts file, run here over a window that has this badge. */
+      var parts = {};
+      (function () {
+        var w = { evBadge: () => '<i class="ev-probe"></i>' };
+        new Function('window', 'document', (env.sources || {})['dex-parts-render.js'] || '')(w, {});
+        parts = w.DexParts;
+      })();
+      T.ok('the shared parts file gives the tile', !!parts && typeof parts.tile === 'function');
       var draw = function (published, reason, kinds, noStamps) {
         var els = { cmpCard: { style: {}, innerHTML: '' }, slCmp: { style: {} } };
         var doc = {
@@ -87882,7 +87897,7 @@
           { vals: b, tsMs: noStamps ? null : ts, kind: kinds ? kinds[1] : 'ppi', label: 'b.txt' },
           B.compareIntervalSeries,
           String,
-          {}
+          { DexParts: parts }
         ];
         var err = null;
         try {
@@ -87949,6 +87964,349 @@
       T.eq('the mean interval compares beats and stays', JSON.stringify(cells(seam.html, 'Mean interval')), JSON.stringify(cells(out.html, 'Mean interval')));
       T.eq('the three spread tiles name the refusal', (seam.html.match(/refused — clock-seam/g) || []).length, 3);
       T.ok('…the table names it once, and a clean card names none', /are refused — <code>clock-seam<\/code>/.test(seam.html) && !/refused/.test(out.html), seam.html.slice(0, 200));
+    });
+
+    /* The pages of the PulseDex look, run with made-up results. The file reads a finished result and draws it, so
+       each leg here asks one thing: does the page show what the result holds, and does a gap stay a gap? */
+    group('PulseDex pages — the charts show the finished result, and a gap keeps its reason', 'pulsedex-look-render · pulsedex-overview · absence · escape', function (T) {
+      var src = env.sources || {},
+        look = src['pulsedex-look-render.js'] || '',
+        parts = src['dex-parts-render.js'] || '',
+        page = (env.srcHtml || {})['PulseDex.src.html'] || '',
+        B = (env.PulseDex && env.PulseDex._bare) || null;
+      if (!look || !parts || !B || !env.DexTimeline) {
+        T.skip('the PulseDex page file, its parts and the time line', 'not loaded in this runner');
+        return;
+      }
+      var open = function () {
+        var els = {},
+          lanes = null;
+        var node = function (id) {
+          var cls = {};
+          return {
+            id: id,
+            innerHTML: '',
+            textContent: '',
+            hidden: false,
+            style: {},
+            childNodes: [],
+            classList: { contains: (c) => !!cls[c], add: (c) => (cls[c] = 1), remove: (c) => delete cls[c], toggle: (c, on) => (on ? (cls[c] = 1) : delete cls[c]) },
+            addEventListener: function () {},
+            querySelector: () => null,
+            querySelectorAll: () => []
+          };
+        };
+        var doc = {
+          body: node('body'),
+          getElementById: (id) => (els[id] = els[id] || node(id)),
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          addEventListener: function () {}
+        };
+        var w = {
+          PulseDex: { _bare: B },
+          DexTimeline: Object.assign({}, env.DexTimeline, {
+            create: function (o) {
+              return {
+                open: function (x) {
+                  lanes = { night: x, opts: o };
+                },
+                time: () => 0,
+                setTime: function () {},
+                clear: function () {}
+              };
+            }
+          }),
+          evBadge: (l) => '<i class="ev-probe" data-l="' + l + '"></i>',
+          addEventListener: function () {}
+        };
+        new Function('window', 'document', parts)(w, doc);
+        new Function('window', 'document', 'MutationObserver', 'matchMedia', look)(
+          w,
+          doc,
+          function () {
+            this.observe = function () {};
+          },
+          undefined
+        );
+        return {
+          L: w.PulseLook,
+          els: els,
+          body: doc.body,
+          html: (id) => (els[id] ? els[id].innerHTML : ''),
+          all: () =>
+            Object.keys(els)
+              .map((k) => els[k].innerHTML)
+              .join('\n'),
+          lanes: () => lanes
+        };
+      };
+      var T0 = Date.UTC(2026, 0, 1, 22, 0, 0);
+      /* Twelve windows of 5 minutes. "out" names the windows that leave the list, with the reason of each one. */
+      var made = function (out) {
+        var windows = [],
+          lost = [],
+          vals = [],
+          ts = [],
+          t = T0,
+          i;
+        for (i = 0; i < 12; i++) {
+          if (out && out[i]) lost.push({ tMin: i * 5, reason: out[i], beats: 200 });
+          else windows.push({ tMin: i * 5, rmssd: 40 + i, sdnn: 50 + i, pnn: 10 + i, hr: 60 + i, beats: 300, nReplaced: 3, replacedPct: 1 });
+        }
+        for (i = 0; i < 3500; i++) {
+          vals.push(1000 + 30 * Math.sin(i / 3));
+          t += vals[i];
+          ts.push(t);
+        }
+        return {
+          N: 3500,
+          durMin: 60,
+          t0Ms: T0,
+          coverage: 98,
+          longRec: true,
+          windows: windows,
+          windowSpectra: windows.map((w) => ({ tMin: w.tMin, lf: 500 + w.tMin, hf: 400 + w.tMin, lfhf: 1.2, respRate: 14 })),
+          shortWindows: lost,
+          _series: { vals: vals, tsMs: ts, kind: 'rr' }
+        };
+      };
+      var CH = ['pxRm', 'pxHr', 'pxSd', 'pxPn', 'pxHf', 'pxLf', 'pxLfhf', 'pxResp', 'pxRep'];
+      var A = open();
+      A.L.draw(made());
+      T.eq('each window chart draws a line, and the corrected beats are bars', CH.filter((id) => !/<svg[^]*<path class="ln/.test(A.html(id))).join(), 'pxRep');
+      T.eq('…one bar for each window', (A.html('pxRep').match(/<rect class="[^"]*" x="[^"]*" y=/g) || []).length, 12);
+      T.ok('no chart holds NaN, undefined or Infinity', !/NaN|undefined|Infinity/.test(A.all()), (/.{60}(NaN|undefined|Infinity).{40}/.exec(A.all()) || [''])[0]);
+      T.eq('CONTROL · with no window left out, no chart has a hatch', CH.filter((id) => /<rect[^>]*url\(#/.test(A.html(id))).join(), '');
+
+      var G = open();
+      G.L.draw(made({ 4: 'clock-seam', 5: 'clock-seam', 9: 'short-window' }));
+      T.eq('two stretches with no value are two hatches in each window chart', CH.map((id) => (G.html(id).match(/<rect[^>]*url\(#/g) || []).length).join(), CH.map(() => 2).join());
+      T.ok('…each with its reason in words', /the clock jumps here/.test(G.html('pxRm')) && /too few beats/.test(G.html('pxRm')), G.html('pxRm').slice(0, 300));
+      var starts = (h) => ((/<path class="ln[^>]* d="([^"]*)"/.exec(h) || ['', ''])[1].match(/M/g) || []).length;
+      T.eq('…and the line is broken there and not joined: three pieces, against one', starts(G.html('pxRm')) + ' ' + starts(A.html('pxRm')), '3 1');
+
+      /* The dashed line is the middle value of the windows. A value of the whole recording is not that (#31200). */
+      var BAND = { lf: 527, hf: 427, lfhf: 1.2 },
+        dash = (basis) => {
+          var p = open();
+          p.L.draw(Object.assign(made(), BAND, { specBasis: basis }));
+          return ['pxHf', 'pxLf', 'pxLfhf'].map((id) => (p.html(id).match(/class="mid"/g) || []).length).join();
+        };
+      T.eq('CONTROL · a median of the windows stands as a dashed line in each frequency chart', dash('window-median'), '1,1,1');
+      T.eq('a value of the whole recording draws no such line', dash('whole-record'), '0,0,0');
+      /* An open export with no recording behind it puts the page in its own state (#31200). */
+      var RV = open(),
+        isReview = () => RV.body.classList.contains('px-review');
+      RV.L.state();
+      T.ok('CONTROL · with nothing open the page is not in the review state', !isReview());
+      RV.els.pulseReviewCard.childNodes.push({});
+      RV.L.state();
+      T.ok('an open export with no recording sets the review state', isReview());
+      RV.L.draw(made());
+      T.ok('…a recording ends it', !isReview());
+      RV.L.clear();
+      T.ok('…and it is back when a clear takes the recording away', isReview());
+
+      /* ── Six drawing rules that no leg held (#31194) ── */
+      var xy = (h) => [...h.matchAll(/<circle class="[^"]*" r="[^"]*" cx="([^"]*)" cy="([^"]*)"/g)].map((m) => [+m[1], +m[2]]);
+      // Across Days: a recording with no value breaks the line, and it keeps its place on the axis.
+      var DY = open();
+      DY.L.days(
+        {
+          metrics: [
+            { label: 'rMSSD', unit: 'ms', values: [30, 32, null, 31, 35] },
+            { label: 'SDNN', unit: 'ms', values: [50, 52, 51, 53, 54] }
+          ]
+        },
+        ['1', '2', '3', '4', '5'],
+        ''
+      );
+      T.eq('Across Days · a recording with no value breaks the line in two pieces, and a full row has one', starts(DY.html('pxDay0')) + ' ' + starts(DY.html('pxDay1')), '2 1');
+      // The beats of the minutes 20 to 24 leave the recording: a hatch stands there, and no pair of beats joins its two sides.
+      var hollow = made(),
+        whole = open(),
+        cut = open(),
+        keep = hollow._series.tsMs.map((t) => t < T0 + 1200000 || t >= T0 + 1500000);
+      whole.L.draw(made());
+      hollow._series.vals = hollow._series.vals.filter((_, i) => keep[i]);
+      hollow._series.tsMs = hollow._series.tsMs.filter((_, i) => keep[i]);
+      cut.L.draw(hollow);
+      var hatches = (h) => (h.match(/<rect[^>]*url\(#/g) || []).length;
+      T.eq('a hole of five minutes in the beats has one hatch more than the full recording', hatches(cut.html('pxRr')) - hatches(whole.html('pxRr')), 1);
+      T.eq('…and one break more in its line', starts(cut.html('pxRr')) - starts(whole.html('pxRr')), 1);
+      T.eq('the scatter has each pair of neighbour beats', xy(whole.html('pxPair')).length, 3499);
+      T.eq('…and no pair across the hole', xy(cut.html('pxPair')).length, keep.filter(Boolean).length - 2);
+      var oval = made();
+      Object.assign(oval, { sd1: 10, sd2: 40, meanRR: 1000 });
+      var OV = open();
+      OV.L.draw(oval);
+      var el = /<ellipse[^>]* rx="([^"]*)" ry="([^"]*)" transform="rotate\(([^ ]*) /.exec(OV.html('pxPair')) || [];
+      T.ok('the long half of the oval is SD2, and it lies along the line where both beats are equal', +el[1] > +el[2] && el[3] === '-45', el.join(' '));
+      // One value far outside the chart: the chart leaves it out and counts it.
+      var far = made();
+      far._series.vals[1700] = 9000;
+      far._series.vals[1800] = 200;
+      var FR = open();
+      FR.L.draw(far);
+      T.ok(
+        'the values outside the histogram are counted, with the full range',
+        /2 of 3,500 values are outside this chart: the range is 200 to 9000 ms\./.test(FR.all()),
+        (/[^>]*outside this chart[^<]*/.exec(FR.all()) || ['no sentence'])[0]
+      );
+      T.ok('CONTROL · with each value inside, no such sentence stands', !/outside this chart/.test(whole.all()));
+      // The second signal runs up: with the mean m and the difference d (second minus first), the point is (m − d/2, m + d/2).
+      var AB = open();
+      AB.L.compare({
+        matched: 3,
+        agreement: { biasMs: 10, loaLoMs: 0, loaHiMs: 20 },
+        blandAltman: [
+          [1000, 0],
+          [1100, 0],
+          [1050, 60]
+        ]
+      });
+      var q = xy(AB.html('pxAb')),
+        diag = (p) => p[0] - q[0][0] + (p[1] - q[0][1]); // 0 on the line of equal values; the vertical axis of a picture runs down
+      T.ok('One signal against the other · equal signals lie on the line', q.length === 3 && Math.abs(diag(q[1])) < 0.3, JSON.stringify(q));
+      T.ok('…and a larger second signal stands above it', q.length === 3 && diag(q[2]) < -5, JSON.stringify(q));
+
+      /* "Clear all" (#31148): the next file may be an export, and no number of the cleared night may stand above it. */
+      var PXAPP = (env.sources && env.sources['pulsedex-app.js']) || '';
+      var K = open(),
+        KEEP = ['prog', 'exportBar', 'numFind', 'cmpNone', 'cmpCard', 'cmpStatus', 'slCmp', 'pulseReviewCard'],
+        inner = new Set(['pxRm', 'pxHr', 'pxSd', 'pxPn']), // these four stand in `graphWrap`, and `resetAll` of the app empties it
+        // The leg adds each part that stands inside another block: a browser removes it with its block, this stub does not
+        left = () =>
+          Object.keys(K.els)
+            .filter((id) => !KEEP.includes(id) && !inner.has(id) && (K.els[id].innerHTML || K.els[id].textContent))
+            .join();
+      K.L.draw(made());
+      T.ok('CONTROL · a drawn night fills its charts', /<svg/.test(K.all()) && /pxTime/.test(left()), left());
+      for (const m of K.all().matchAll(/ id="([^"]+)"/g)) inner.add(m[1]);
+      T.ok('CONTROL · the blocks that the clear must empty are still in the list', /pxTime/.test(left()) && /pxSummary|pxNightCards/.test(left()), left());
+      K.L.clear();
+      T.ok(
+        'the reset of the app empties the four window charts, the review and these blocks',
+        /function resetAll\(/.test(PXAPP) && ["getElementById('graphWrap').innerHTML = ''", 'pulseClearReview()', 'PulseLook.clear()'].every((c) => PXAPP.split('function resetAll(')[1].includes(c))
+      );
+      T.eq('after a clear no block holds a word or a chart of the night', left(), '');
+      /* A window that stands in no list of the result is a hole too. */
+      var U = open(),
+        hole = made();
+      hole.windows.splice(6, 1);
+      U.L.draw(hole);
+      T.eq('a window that no list names breaks the line and gets its hatch', starts(U.html('pxRm')) + ' ' + (U.html('pxRm').match(/<rect[^>]*url\(#/g) || []).length, '2 1');
+      T.ok('…with the words of a window that is absent', /no full window/.test(U.html('pxRm')));
+
+      /* A file that the app wrote can be opened again, so a reason can come from outside. */
+      var E = open(),
+        bad = {};
+      bad[3] = '<img src=x onerror=1>';
+      E.L.draw(made(bad));
+      T.ok('a reason with markup in it reaches no page as markup', !/<img/.test(E.all()) && /&lt;img/.test(E.all()));
+
+      var Z = open(),
+        none = made();
+      none.windowSpectra = [];
+      Z.L.draw(none);
+      T.eq(
+        'a value that no window holds gives a sentence with the reason, and no empty chart',
+        ['pxHf', 'pxLf', 'pxLfhf', 'pxResp'].map((id) => /No window of this recording has a value: no frequency result\./.test(Z.html(id)) && !/<svg/.test(Z.html(id))).join(),
+        'true,true,true,true'
+      );
+      T.ok('CONTROL · the beat charts of that recording stand', /<path class="ln/.test(Z.html('pxRm')));
+
+      // ── the second file ──
+      var pair = { vals: made()._series.vals, tsMs: made()._series.tsMs, kind: 'rr' },
+        other = { vals: pair.vals.map((v, i) => v + (i % 5)), tsMs: pair.tsMs, kind: 'ppi' };
+      var res = B.compareIntervalSeries(pair, other);
+      T.ok('the page says that no second file is open', A.els.cmpNone && A.els.cmpNone.hidden === false && A.html('cmpCharts') === '');
+      A.L.compare(res);
+      T.ok(
+        '…and with a second file it draws the three charts and drops the sentence',
+        A.els.cmpNone.hidden === true && ['pxBa', 'pxAb', 'pxDd'].every((id) => /<svg/.test(A.html(id))),
+        A.html('cmpCharts').slice(0, 200)
+      );
+      A.L.compare({ weak: true, matched: 2, beatsCompared: 300 });
+      T.ok('two files that do not match take the charts of the earlier pair away, and a second file is still open', A.html('cmpCharts') === '' && A.els.cmpNone.hidden === true);
+      var app = src['pulsedex-app.js'] || '',
+        rc = app.slice(app.indexOf('function renderComparison('));
+      T.ok(
+        '…because the card tells the charts before its two early exits',
+        rc.indexOf('PulseLook.compare(res)') > 0 && rc.indexOf('PulseLook.compare(res)') < rc.indexOf('if (res.error)') && rc.indexOf('if (res.error)') < rc.indexOf('if (res.weak)')
+      );
+
+      // ── the pages and their cards ──
+      var ov = src['pulsedex-overview.js'] || '',
+        lit = function (name) {
+          var m = new RegExp('\\nconst ' + name + ' = (\\{[^]*?\\n\\});').exec(ov);
+          return m ? new Function('return ' + m[1])() : null;
+        };
+      var PG = lit('PX_PAGES'),
+        CD = lit('PX_CARD');
+      T.ok('the page list and the card list are readable', !!PG && !!CD);
+      if (PG && CD) {
+        var shown = [].concat.apply(
+          [],
+          Object.keys(PG).map((k) => PG[k])
+        );
+        T.eq(
+          'each card has a name and stands on a page',
+          Object.keys(CD)
+            .filter((l) => shown.indexOf(l) < 0)
+            .concat(shown.filter((l) => !CD[l]))
+            .join(),
+          ''
+        );
+        T.eq('each card label is a number of the list', shown.filter((l) => ov.indexOf("l: '" + l + "'") < 0).join(), '');
+        if (page)
+          T.eq(
+            'each page has the place that its cards go to',
+            Object.keys(PG)
+              .filter((id) => page.indexOf('id="' + id + '"') < 0)
+              .join(),
+            ''
+          );
+        else T.skip('PulseDex.src.html', 'its text is not in this runner');
+      }
+
+      /* The printed report. The shared page file measures each chart before the print rules apply, and it starts each
+         page on a new sheet. */
+      var sheet = ((env.docs || {})['pulsedex-workstation.css'] || '').replace(/\/\*[\s\S]*?\*\//g, ''),
+        inPrint = sheet.slice(sheet.indexOf('@media print {'));
+      if (!sheet || !page) T.skip('the printed report', 'the style file or the page text is not in this runner');
+      else {
+        T.ok(
+          'print · one card in a row is set outside the print rules, so a chart is measured at its printed width',
+          /(^|\n)body\.dx-paper main :is\(\.px-g2, \.px-g3\) \{ display: block; \}/.test(sheet) && !/\.px-g2, \.px-g3 \{ display/.test(inPrint)
+        );
+        var secs = page.split('<section class="dx-page"').slice(1),
+          keys = {};
+        secs.forEach((s) => {
+          var k = (/data-view="([a-z]+)"/.exec(s) || [])[1];
+          keys[k] = (keys[k] || 0) + (/^[^>]*>\s*<h2 class="dx-print-title">[^<]+<\/h2>/.test(s) ? 1 : 0);
+        });
+        T.eq('print · each page of the menu has one print title', keys, { home: 1, freq: 1, quality: 1, days: 1, hrv: 1, numbers: 1, files: 1, profile: 1 });
+        T.ok(
+          'print · one recording prints no empty sheet for the days',
+          inPrint.indexOf('.dx-page:has(> #crossNightSectionPx[style*="none"])') > 0 &&
+            /<section class="dx-page" data-view="days">[\s\S]{0,160}<div id="crossNightSectionPx" style="display:none">/.test(page)
+        );
+        T.ok(
+          'print · no Welltory file prints no empty sheet',
+          inPrint.indexOf('.dx-page:has(> #slWT[style*="none"])') > 0 &&
+            /<section class="dx-page" data-view="quality">\s*<!--[^>]*-->\s*<div class="section-title" id="slWT" style="display:none">/.test(page)
+        );
+        T.ok('print · an empty profile prints no sheet', /:has\(#profileDerived\[style\*="none"\]\) \.dx-page\[data-view="profile"\]/.test(inPrint));
+        T.ok(
+          'print · with no recording open the pages of a recording do not print',
+          /body:is\(\.px-review, :not\(\.has-data\)\) \.dx-page:is\(\[data-view="hrv"\], \[data-view="freq"\], \[data-view="numbers"\], \[data-view="days"\], \[data-view="quality"\]\) \{ display: none !important; \}/.test(
+            inPrint
+          )
+        );
+        T.ok('print · a page title does not print two times', /#slKPI, #slANS, #slTbl, #sec-profile \{ display: none !important; \}/.test(inPrint));
+      }
     });
 
     group('PulseDex compareIntervalSeries — two signals, one heart (mutation bootstrap)', 'pulsedex-dsp · known-answer · mutation-pinned', function (T) {
@@ -113791,7 +114149,7 @@
         /rMSSD under 90 % of the log mean /.test(ov) && /sdzSub = /.test(ov),
         'chip: ' + (ov.match(/rMSSD under 90 %[^\n]*/) || ['absent'])[0].slice(0, 90)
       );
-      var mChip = ov.match(/chips \+= `<div class="readiness-zone-chip \$\{dc\}">rMSSD under 90 % of the log mean[^\n]*/);
+      var mChip = ov.match(/chips \+= `<span>\$\{evBadge\('rMSSD'\)\}rMSSD under 90 % of the log mean[^\n]*/);
       T.ok('the recovery-debt chip line survives', !!mChip, mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('no nominal 14-day denominator stands on the chip line', !!mChip && !/14d/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
       T.ok('the chip asks the span helper for its denominator', !!mChip && /pxSpanTxt\(last14\)/.test(mChip[0]), mChip ? mChip[0].slice(0, 120) : 'absent');
@@ -128641,10 +128999,16 @@
         // every hero number in the fleet now carries a badge
         var HEROES = [
           ['hrvdex-render.js', 'HRV Score'],
-          ['pulsedex-overview.js', 'rMSSD'],
           ['oxydex-render.js', 'Recovery Readiness'],
           ['cpapdex-render.js', 'residualAHI']
         ];
+        // PulseDex has no large first card since its look of 2026-12-29: each value stands on a number card.
+        if (S['pulsedex-overview.js'])
+          T.ok(
+            '§21 · each number card of pulsedex-overview.js passes its own label to the badge',
+            /window\.DexParts\.tile\(icon, name, k\.l, v, /.test(S['pulsedex-overview.js']),
+            'a card with no badge label'
+          );
         HEROES.forEach(function (h) {
           var src = S[h[0]];
           if (!src) return;
@@ -136027,9 +136391,11 @@
       if (rnd && app) {
         T.ok(
           'the trend points come from the merged series, not from the published rows alone',
-          /const tr = pdTrendSeries\(r\);[\s\S]{0,200}tr\.rows\.map\(\(w\) => \(\{ x: w\.tMin, y: w\.rmssd \}\)\)[\s\S]{0,120}tr\.rows\.map\(\(w\) => \(\{ x: w\.tMin, y: w\.hr \}\)\)/.test(rnd)
+          /const tr = window\.PulseDex\._bare\.pdTrendSeries\(r\)[\s\S]{0,300}for \(const t of tr \? tr\.rows : \[\]\)[\s\S]{0,300}rmssd: t\.rmssd,\s*hr: t\.hr,/.test(
+            (env.sources || {})['pulsedex-look-render.js'] || ''
+          )
         );
-        T.ok('the caption of the trend card is the counted one', /\$\{pdTrendCaption\(tr\)\}/.test(rnd) && !/r\.windows\.length\} × 5-min windows/.test(rnd));
+        T.ok('the caption of the trend card is the counted one', /\$\{pdCaptionWords\(pdTrendCaption\(tr\)\)\}/.test(rnd) && !/r\.windows\.length\} × 5-min windows/.test(rnd));
         T.ok('the app road lists its seam windows on the result', /clockSeamWindows: win && win\.seamWins && win\.seamWins\.length \? win\.seamWins : null,/.test(app));
       } else T.skip('pulsedex-render.js / pulsedex-app.js source unavailable');
     });
@@ -153154,6 +153520,7 @@
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
         'eegdex-night-render.js',
+        'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
         'dex-timeline-render.js',
@@ -153216,6 +153583,15 @@
           'a number card': /tile\(ic, name, label, f\.v, f\.u, /,
           'a row of a card': /<div class="eg-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}/,
           'the label of a lane': /name: 'Spindles', unit: 'in this epoch', ev: 'Spindles'/
+        },
+        'pulsedex-overview.js': {
+          'a number card': /window\.DexParts\.tile\(icon, name, k\.l, v, /,
+          'a row of the summary': /<div class="px-row"><span>\$\{name\} \$\{evBadge\(l\)\}/,
+          'a limit of the reading': /`\$\{evBadge\('Artifacts'\)\} The app corrected /
+        },
+        'pulsedex-look-render.js': {
+          'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
+          'a row of a card': /<div class="px-row"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
         },
         'motiondex-night-render.js': {
           'the label of a lane': /name: 'Respiratory rate',\s+unit: 'br\/min',\s+ev: 'Respiratory rate'/,
@@ -178307,7 +178683,7 @@
           if (typeof _note === 'function') {
             var _ref = _note({ hrvReason: 'clock-seam' });
             T.ok("D17 §PD · a refused record names the node's OWN reason token to the reader", _ref.indexOf('clock-seam') >= 0, JSON.stringify(_ref).slice(0, 160));
-            T.ok('D17 §PD · …and says the figures refused rather than measured low', /refused/i.test(_ref), JSON.stringify(_ref).slice(0, 160));
+            T.ok('D17 §PD · …and says the figures are absent for that reason, not measured low', /absent for that reason, not low/.test(_ref), JSON.stringify(_ref).slice(0, 160));
             /* PU-1 · THE SENTENCE FOLLOWS THE TOKEN. A clock reason refuses because the record is not
                one continuous stretch. `ectopic-run` refuses while it IS one, because a run of flagged
                beats filled the cleaner's median pool. One shared sentence would explain the absence
@@ -216531,6 +216907,45 @@
             /covAbsentPx == null/.test(appSrc) && /count of recordings without coverage is absent/.test(appSrc),
             'pulsedex-app.js prints a named absence for a null count'
           );
+          /* The box of the card has three cases, and it speaks of the newest dated recording only. */
+          var boxOf = function (src, recs) {
+            var i = src.indexOf('function _pxNightKey('),
+              j = src.indexOf('\n}\n', src.indexOf('function renderCrossNightPx() {'));
+            var els = {};
+            var doc = {
+              getElementById: (id) => {
+                if (!els[id]) els[id] = { style: {}, innerHTML: '' };
+                return els[id];
+              }
+            };
+            new Function('window', 'document', 'allRecordings', 'DexKernel', src.slice(i, j + 3) + '\nrenderCrossNightPx();')({ PulseCross: CN }, doc, recs, env.DexKernel);
+            return (els.crossNightHeadlinePx || { innerHTML: 'absent' }).innerHTML;
+          };
+          var D0 = Date.UTC(2026, 5, 10, 22, 0, 0);
+          var recs = (vals, over) => vals.map((v, k) => Object.assign({ t0Ms: D0 + k * 86400000, coverage: 90, durSec: 28800, dispRm: v }, over ? over(k) : null));
+          var NONE = 'No baseline yet. A metric needs three recordings with a value.',
+            NOCMP = 'There is a baseline, but the app cannot compare the newest recording with it. That recording has no usable value or no date, or the earlier recordings all have the same value.';
+          T.ok('box · two recordings give no baseline', boxOf(appSrc, recs([30, 32])).indexOf(NONE) >= 0, boxOf(appSrc, recs([30, 32])));
+          var near = boxOf(appSrc, recs([30, 34, 32, 34.2]));
+          T.ok(
+            'box · a z below the limit names the limit of the kernel',
+            near.indexOf('In the 1 metric with a baseline, the newest recording is within ±' + env.DexKernel.K.Z_HEADLINE + 'σ.') >= 0,
+            near
+          );
+          var far = boxOf(appSrc, recs([30, 34, 32, 60]));
+          T.ok('box · a z above the limit is named with its baseline of three', /rMSSD [^<]*σ vs your 3-recording baseline/.test(far), far);
+          var older = recs([30, 34, 32, 60, null], (k) => ({ dispSd: [50, 54, null, null, 52][k] }));
+          var old = boxOf(appSrc, older);
+          T.ok('box · a high z of an older recording stays out, and only the compared metric counts', !/σ vs/.test(old) && old.indexOf('In 1 of the 2 metrics with a baseline') >= 0, old);
+          var gone = boxOf(appSrc, recs([30, 34, 32, 33, null]));
+          T.ok('box · the newest recording has no value', gone.indexOf(NOCMP) >= 0, gone);
+          var noDate = boxOf(
+            appSrc,
+            recs([30, 34, 32, 33], () => ({ t0Ms: null }))
+          );
+          T.ok('box · no recording has a date', noDate.indexOf(NOCMP) >= 0, noDate);
+          var plant = appSrc.replace('if (st.zNewest) nOwn++;', 'if (st.zLatest != null) nOwn++;');
+          T.ok('box · PLANT · a count of each z is found', plant !== appSrc && boxOf(plant, recs([30, 34, 32, 33, null])).indexOf(NOCMP) < 0, 'the plant did not change the box');
         }
       }
     });
@@ -231189,7 +231604,7 @@
           T.eq('pulsedex R1 · 130 clamps at 100', P.run('_ansPct(130)'), 100);
           P.sb.__ans = absent({ sns: 95, psns: 95, hf: 1, lf: 1, tp: 2 });
           P.run('renderANS(__ans)');
-          T.ok('pulsedex R1 · the SNS bar fill reads width:95%', P.doc.els.ansWrap.innerHTML.indexOf('width:95%;background:var(--red)') >= 0);
+          T.ok('pulsedex R1 · the part of the sympathetic score reads width:95%', P.doc.els.ansWrap.innerHTML.indexOf('width:95%;background:var(--blue)') >= 0);
           var rowOf = function (o, label) {
             P.sb.__r = absent(Object.assign({ mode: 'overnight', longRec: false, artifactPct: 1, durMin: 480 }, o));
             P.run('renderTable(__r)');
@@ -231313,12 +231728,12 @@
           T.eq('pulsedex PR-1 · an edit of the resting HR reaches the summary rows', JSON.stringify(_edit({ age: 30, hrmax: 195, rhr: 50, vo2gt: 48 })), '[59.7,48]');
           T.eq('pulsedex PR-1 · a second edit replaces the first', JSON.stringify(_edit({ age: 30, hrmax: 195, rhr: 65 })), '[45.9,"—"]');
 
-          /* ── JAY-PULSE-1..4 (Tern #19311) ── the hero, the sidebar badge, the bench card and the KPI
-             tiles run here with the table, over the shipped render and overview files. */
+          /* ── JAY-PULSE-1..4 (Tern #19311) ── the notes above the cards, the summary and
+             the number cards run here with the table, over the shipped render and overview files. */
           var Q;
           try {
             Q = realm(
-              ['dex-escape.js', 'pulsedex-render.js', 'pulsedex-overview.js'],
+              ['dex-escape.js', 'dex-parts-render.js', 'pulsedex-render.js', 'pulsedex-overview.js'],
               { PulseDex: { _bare: Object.assign({}, pbare, { parseTimestamp: env.DexClock.parseTimestamp }) }, welltoryData: null, DexClock: env.DexClock },
               // Each file is a module on the page; one scope here would collide on the imports both name.
               {
@@ -231350,12 +231765,17 @@
             };
             var page = function (o) {
               Q.sb.__r = absent(Object.assign({}, GOOD, o));
-              Q.run('renderHeroPx(__r); renderHrvBenchPx(__r); renderKpiGridPx(__r); renderTable(__r)');
+              Q.run('renderHeroPx(__r); renderKpiGridPx(__r); renderTable(__r)');
               var e = Q.doc.els,
-                kpi = e.kpiGrid.innerHTML,
+                kpi = ['kpiGrid', 'hrvTiles', 'freqTiles', 'qualTiles', 'numTiles'].map((id) => e[id].innerHTML).join(''),
+                drawn = e.tblBody.innerHTML,
                 all = Q.sb.__summaryRows;
+              // The text of the first card of one label. A label on two pages draws the same card twice.
+              var card = function (l) {
+                return (kpi.split('<div class="ov-tile" ').filter((h) => h.indexOf('data-k="' + l + '"') === 0)[0] || '').replace(/<svg[^]*?<\/svg>/g, '');
+              };
               var tile = function (l) {
-                var m = new RegExp('class="kpi (\\w+)"><div class="kpi-label">[^]*?</div>').exec(kpi.slice(kpi.lastIndexOf('<div class="kpi ', kpi.indexOf(l + '</div>'))));
+                var m = /data-grade="(\w+)"/.exec(card(l));
                 return m && m[1];
               };
               var row = function (l) {
@@ -231365,30 +231785,37 @@
               };
               return {
                 hero: e.heroWrap.innerHTML,
+                sum: e.pxSummary.innerHTML,
                 kpi: kpi,
+                card: card,
                 tile: tile,
                 row: row,
+                // The value, the state and the note that the page draws for one row of the table.
+                cells: function (l) {
+                  var h = (drawn.split('<tr data-old="').filter((x) => x.indexOf(l + '">') === 0)[0] || '').split('<td').slice(1);
+                  return [1, 4, 5].map((i) =>
+                    (h[i] || '')
+                      .replace(/^[^>]*>/, '')
+                      .replace(/<\/?(small|td|tr)[^>]*>/g, ' ')
+                      .replace(/\s+/g, ' ')
+                      .trim()
+                  );
+                },
                 line: Q.run('typeof pdSignalLine === "function" ? pdSignalLine(__r) : ""')
               };
             };
-            var subs = function (h) {
-              return (h.match(/rs-val (\w+)/g) || []).join(' ');
-            };
             var full = page({});
-            var BAND = /Reference band ≥35 ms/;
-            T.ok(
-              'PULSE-1 control · a 30 min reading prints its rMSSD and the reference band',
-              /readiness-score" style="color:var\(--status-ok\)">58 ms</.test(full.hero) && BAND.test(full.hero),
-              full.hero.slice(0, 400)
-            );
-            T.eq('PULSE-1 control · …and its tiles and subscore keep their grades', [full.tile('SDNN'), full.tile('rMSSD'), subs(full.hero)].join(' '), 'good good rs-val ok');
+            var BAND = /in range \(from 35 ms\)/,
+              VAL58 = />58<small>ms</;
+            T.ok('PULSE-1 control · a 30 min reading prints its rMSSD and the reference band', VAL58.test(full.card('rMSSD')) && BAND.test(full.card('rMSSD')), full.card('rMSSD'));
+            T.eq('PULSE-1 control · …its cards keep their grades, and the page shows no note', [full.tile('SDNN'), full.tile('rMSSD'), full.hero].join(' '), 'good good ');
             var brief = page({ durMin: 0.2, N: 12 });
             T.ok(
               'PULSE-1 · a 12-beat reading keeps its value and loses its band',
-              /color:var\(--text3\)">58 ms</.test(brief.hero) && !BAND.test(brief.hero) && /needs ≥5 min/.test(brief.hero),
-              brief.hero.slice(0, 400)
+              VAL58.test(brief.card('rMSSD')) && !BAND.test(brief.card('rMSSD')) && /needs ≥5 min/.test(brief.hero),
+              brief.card('rMSSD') + brief.hero
             );
-            T.eq('PULSE-1 · every subscore is neutral', subs(brief.hero), 'rs-val neutral');
+            T.ok('PULSE-1 · the summary compares nothing for it, and says why', !/px-row/.test(brief.sum) && /compares no value with a range: [^<]*needs ≥5 min/.test(brief.sum), brief.sum);
             T.eq('PULSE-1 · the KPI tiles are neutral, and Coverage keeps its grade', [brief.tile('SDNN'), brief.tile('rMSSD'), brief.tile('Coverage')].join(' '), 'neutral neutral good');
             T.ok('PULSE-1 · a neutral tile names the reason', /needs ≥5 min/.test(brief.kpi));
 
@@ -231396,24 +231823,14 @@
             var SHARE = 'median of the 4 of 31 windows that hold an rMSSD';
             var headline = function (o) {
               var g = page(o),
-                bench = Q.doc.els.heroBenchPx ? Q.doc.els.heroBenchPx.innerHTML : '',
-                at = g.kpi.indexOf('ms · parasymp.'),
                 ban = Q.run('seamContextNote(__r)');
-              return [g.hero, bench, g.kpi.slice(at, at + 120), String(ban || '')].map(function (h) {
+              return [g.card('rMSSD'), String(ban || '')].map(function (h) {
                 return h.indexOf(SHARE) >= 0;
               });
             };
             var NIGHT = { mode: 'overnight', longRec: true, durMin: 155, diffsKept: 400, diffsPremature: 3600, diffReason: 'irregular-rhythm' };
-            T.eq(
-              'the hero, the bench, the tile and the banner name the 4 of 31 windows',
-              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 4, of: 31 } }, NIGHT))),
-              '[true,true,true,true]'
-            );
-            T.eq(
-              'CONTROL · with all windows in the median, none of them has the text',
-              JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 31, of: 31 } }, NIGHT))),
-              '[false,false,false,false]'
-            );
+            T.eq('the card and the banner name the 4 of 31 windows', JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 4, of: 31 } }, NIGHT))), '[true,true]');
+            T.eq('CONTROL · with all windows in the median, none of them has the text', JSON.stringify(headline(Object.assign({ rmssdWindows: { read: 31, of: 31 } }, NIGHT))), '[false,false]');
             var baseSub = function (o) {
               var k = page(o).kpi;
               return [/no rMSSD in this recording/.test(k), /needs 3 measurements in the log/.test(k)].join(' ');
@@ -231449,7 +231866,7 @@
               ['a short reading', { durMin: 0.2, N: 12 }]
             ].forEach(function (c) {
               var p = page(c[1]);
-              T.ok('#19919 · the hero gives no advice for ' + c[0], p.hero.length > 200 && !ADVICE.test(p.hero), p.hero.slice(0, 500));
+              T.ok('#19919 · the notes, the cards and the summary give no advice for ' + c[0], p.kpi.length > 200 && p.sum.length > 200 && !ADVICE.test(p.hero + p.kpi + p.sum), p.hero.slice(0, 500));
               T.eq(
                 '#19931 · …and the page has no row and no tile of the four',
                 ['Energy est', 'Focus est', 'EFC Readiness', 'Focus Effic'].filter((k) => p.row(k)).join(' ') + (/>(Energy|EFC Ready)</.test(p.hero + p.kpi) ? ' tile' : ''),
@@ -231457,12 +231874,117 @@
               );
               T.ok('#19919 · …and the page names neither score', !/HRV Score|Stress</.test(p.hero + p.kpi) && !p.row('HRV Score') && !p.row('Stress est'));
             });
+            /* Which part of the summary holds the rMSSD: 0 in the range, 1 outside it, 2 the limits of the reading. */
+            var place = function (o) {
+              return page(o)
+                .sum.split('<h4>')
+                .slice(1)
+                .map((h, i) =>
+                  /px-row"><span>rMSSD /.test(h) ? i + (/^[^]*px-row"><span>rMSSD (?:(?!px-row)[^])*far outside/.test(h) ? ' far' : '') : /No value for [^.]*rMSSD(?! to )/.test(h) ? 'none' : ''
+                )
+                .filter((x) => x !== '')
+                .join();
+            };
             T.eq(
-              '#19919 · the hero grades the rMSSD with the limits of the table',
-              [35, 34, 19].map((v) => /color:var\(--status-(\w+)\)/.exec(page({ dispRm: v }).hero)[1]).join(' '),
-              'ok caution concern'
+              '#19919 · the summary places the rMSSD with the limits of the table, and an absent one under the limits of the reading',
+              [35, 34, 19].map((v) => place({ dispRm: v })).join(' | ') + ' | ' + place({ dispRm: null, diffReason: 'irregular-rhythm' }),
+              '0 | 1 | 1 far | none'
             );
-            T.ok('#19919 · the hero corner carries the badge of the metric it prints', /ev-corner">\$\{evBadge\('rMSSD'\)\}/.test((env.sources || {})['pulsedex-overview.js'] || ''));
+            T.ok(
+              '#19919 · an rMSSD that the rhythm refused names that cause on its card',
+              /no value: the rhythm is too irregular/.test(page({ dispRm: null, diffReason: 'irregular-rhythm' }).card('rMSSD'))
+            );
+            // ── The words of the summary and of the table (#31138, #31139) ──
+            var limits = (o) => page(o).sum.split('Limits of this reading')[1] || '';
+            var PB = 'Breathing rate: not compared. The heart rate shows a sign of periodic breathing, so this rate is not reliable.';
+            T.ok(
+              'strong periodic breathing · a rate of 14 is not compared, and the summary says why',
+              limits({ respRate: 14, pb: { strong: true, frac: 0.5 } }).includes(PB),
+              limits({ respRate: 14, pb: { strong: true, frac: 0.5 } })
+            );
+            T.ok('strong periodic breathing · …and the rate stands in no part with a range', !/<span>Breathing rate /.test(page({ respRate: 14, pb: { strong: true, frac: 0.5 } }).sum));
+            var calm = page({ respRate: 14, pb: { strong: false, frac: 0.1 } }).sum;
+            T.ok('CONTROL · the same rate with no such sign is in the range', !calm.includes(PB) && /<span>Breathing rate /.test(calm.split('Outside the reference range')[0]), calm.slice(0, 400));
+            T.ok(
+              'an absent breathing rate with bands names the missing peak',
+              /no value: the frequency result has no clear breathing peak/.test(page({ respRate: null, freqReason: null }).card('Resp Rate')),
+              page({ respRate: null, freqReason: null }).card('Resp Rate')
+            );
+            var alone = page({ dispRm: null, dispPn: null, sd1sd2: null, diffReason: null, hrvReason: null, pairs: 0 });
+            T.eq(
+              'kept beats with no pair · each card of a pair number gives that cause',
+              ['rMSSD', 'pNN50', 'SD1/SD2'].filter((l) => !/no value: no two kept beats stand side by side/.test(alone.card(l))).join(),
+              ''
+            );
+            T.ok('CONTROL · a recording with pairs does not give that cause', !/no two kept beats/.test(page({ dispRm: null, diffReason: null, hrvReason: null, pairs: 9 }).card('rMSSD')));
+            T.eq(
+              'the window caption gives words on the page, and each count stays',
+              Q.run("pdCaptionWords('78 of 86 × 5-min windows · 8 refused (7 no-beats, 1 short-window) · 2 too irregular for rMSSD')"),
+              '78 of 86 × 5-min windows · 8 with no values: 7 with no beats, 1 with too few beats · 2 too irregular for rMSSD'
+            );
+            T.eq('CONTROL · a caption with no refused window stands as it is', Q.run("pdCaptionWords('36 × 5-min windows')"), '36 × 5-min windows');
+            var gone = limits({ longRec: true, windows: [{}, {}, {}], clockSeamWindows: [{ reason: 'clock-seam' }, { reason: 'clock-seam' }], shortWindows: [{ reason: 'no-beats' }] });
+            T.ok('the summary counts the windows with no values, for each reason', gone.includes('3 of 6 windows have no values: 2 with a break in the clock, 1 with no beats.'), gone);
+            T.ok(
+              'CONTROL · with no window left out, the summary has no such sentence',
+              !/have no values|has no values/.test(limits({ longRec: true, windows: [{}, {}, {}], clockSeamWindows: [], ectopicRunWindows: [], shortWindows: [] }))
+            );
+            T.ok(
+              'an absent coverage names the two end beats',
+              /no value: the first or the last beat has no usable clock time/.test(page({ coverage: null }).card('Coverage')),
+              page({ coverage: null }).card('Coverage')
+            );
+            T.ok(
+              'one code has one text: an early beat stands beside each pair',
+              /no value: an early beat stands beside each pair/.test(page({ dispRm: null, diffReason: 'premature-beats' }).card('rMSSD'))
+            );
+            T.ok(
+              'a short recording says why it has no SDANN',
+              /No value for SDANN: it needs a long recording\./.test(limits({ longRec: false, hrvReason: null })),
+              limits({ longRec: false, hrvReason: null })
+            );
+            var split = limits({ longRec: true, sdann: null, sdnn: null, dispSd: null, hrvReason: 'clock-seam' });
+            T.ok('…and a split recording gives SDANN the reason of the SDNN', /No value for [^.]*SDNN[^.]*SDANN[^.]*: a break in the clock splits the recording\./.test(split), split);
+            var low = page({ rmssd: 10, dispRm: 10, sdnn: 10, dispSd: 10, pnn50: 1, dispPn: 1, lfhf: 9, si: 900, respRate: 30, sd1sd2: 3, coherence: 1 }).sum;
+            T.ok('a part of the summary with no number says None, not No value', /In the reference range<\/h4><p>None\.<\/p>/.test(low), low.slice(0, 400));
+            var bal = page({ lfhf: 1.2, sd1sd2: 0.4 }),
+              off = page({ lfhf: 3, sd1sd2: 0.7 });
+            T.eq(
+              'LF/HF and SD1/SD2 have the state of their card in the table',
+              [bal, off].map((p) => p.cells('LF/HF')[1] + ', ' + p.cells('SD1/SD2')[1]).join(' | '),
+              'in range, in range | outside the range, outside the range'
+            );
+            T.eq('…and the rows of the CSV file keep their word', [bal, off].map((p) => p.row('LF/HF')[4] + ' ' + p.row('SD1/SD2')[4]).join(' | '), 'neutral neutral | neutral neutral');
+            var cov = page({ artifactPct: 0, health: 100, coverage: 90.8, nRemoved: 0 }),
+              art = page({ artifactPct: 3, health: 94, coverage: 99, nRemoved: 0 });
+            T.eq('Clean signal says that the coverage gives its state', cov.cells('Clean signal')[1], 'coverage below its range');
+            T.ok(
+              '…with the coverage in the note of the page and not in the CSV row',
+              / The status also counts the coverage of 90\.8 %\.$/.test(cov.cells('Clean signal')[2]) && !/status also/.test(cov.row('Clean signal')[5]),
+              cov.cells('Clean signal')[2]
+            );
+            T.eq('…and that the corrected beats do', art.cells('Clean signal')[1], 'corrected beats above their range');
+            var long = page({ longRec: true, specBasis: 'window-median', sdnn: 54.2, hr: 62.5, lfhf: 1.2 });
+            T.eq(
+              'a long recording gives the basis beside the values of the table',
+              ['SDNN', 'HR', 'LF/HF', 'Coverage'].map((l) => (/(whole recording|middle value of the windows)$/.exec(long.cells(l)[0]) || ['none'])[0]).join(', '),
+              'whole recording, whole recording, middle value of the windows, none'
+            );
+            T.ok('CONTROL · a short recording has one value for a name, and no basis', !/whole recording|middle value/.test(page({ longRec: false }).cells('SDNN')[0]));
+            var from = page({ modeWhy: '7.2 h from 22:00', t0Ms: Date.UTC(2026, 0, 1, 22, 30) });
+            T.ok(
+              'the row Recording starts at the first beat, and the CSV row keeps its text',
+              /^7\.2 h from 22:30/.test(from.cells('Recording')[2]) && /^7\.2 h from 22:00/.test(from.row('Recording')[5]),
+              from.cells('Recording')[2]
+            );
+            T.ok('…and with no clock time the text stands as it is', /^7\.2 h from 22:00/.test(page({ modeWhy: '7.2 h from 22:00', t0Ms: null }).cells('Recording')[2]));
+            Q.sb.__r = absent(Object.assign({}, GOOD, { hrvReason: 'clock-seam', dispRm: null }));
+            var said = Q.run('seamContextNote(__r)');
+            T.ok(
+              'the note of the night has the words of the cards and no code',
+              /No whole-record HRV<\/b>: a break in the clock splits the recording\./.test(said) && !/<code>|clock-seam/.test(said),
+              said
+            );
             // Made-up intervals through the shipped compute(): the export holds neither value.
             var wave = [];
             for (var wi = 0; wi < 900; wi++) wave.push(950 + 45 * Math.sin(wi / 2.1));
@@ -231494,16 +232016,15 @@
               return p;
             };
             var ratio = function (p) {
-              var h = /([\d.]+)<\/div><div class="rs-label">rMSSD vs baseline/.exec(p.hero);
+              var h = /<div class="ov-tv">([\d.]+)</.exec(p.card('rMSSD vs baseline'));
               return h ? h[1] : 'none';
             };
             var r7 = withLog([40, 40, 40], { dispRm: 58 });
-            T.eq('#19919 · the hero and the tile print one ratio under one name', [ratio(r7), r7.tile('rMSSD vs baseline'), /1\.45/.test(r7.kpi)].join(' '), '1.45 good true');
+            T.eq('#19919 · the card prints the ratio, with its grade', [ratio(r7), r7.tile('rMSSD vs baseline'), /1\.45/.test(r7.kpi)].join(' '), '1.45 good true');
             /* #20014 F5 — the note follows the LABEL, so a renamed tile lost it with no error. */
             var CUT = { dispRm: 58, hrvReason: null, beatsExcluded: 20, ectopicRuns: { runSharePct: 1.67 } };
             var baseTile = function (p) {
-              var i = p.kpi.indexOf('rMSSD vs baseline</div>');
-              return i < 0 ? 'no tile' : /1\.67 % of beats left out/.test(p.kpi.slice(i).split('<div class="kpi ')[0]);
+              return !p.card('rMSSD vs baseline') ? 'no card' : /1\.67 % of beats left out/.test(p.card('rMSSD vs baseline'));
             };
             T.eq(
               '#20014 F5 · the baseline tile of a short record states the beats left out, and a long or uncut record states nothing',
@@ -231663,14 +232184,14 @@
             T.ok('PULSE-3 · neither is a constant series', !/clock seam/.test(noteOf('zero-variance')) && /no variability to report/.test(noteOf('zero-variance')));
             T.ok('PULSE-3 · an unknown token is printed as itself', !/clock seam/.test(noteOf('some-token')) && /\(some-token\)/.test(noteOf('some-token')));
             var noisy = page({ dispRm: 100, artifactPct: 31.18, nArtifact: 1871, N: 6000, health: 38 });
-            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', noisy.hero.indexOf('>100 ms</div>') > 0 && !BAND.test(noisy.hero), noisy.hero.slice(0, 400));
+            T.ok('PULSE-3 · a record with 31 % corrected beats keeps 100 ms and earns no band', />100<small>ms</.test(noisy.card('rMSSD')) && !BAND.test(noisy.card('rMSSD')), noisy.card('rMSSD'));
             T.eq(
               'PULSE-3 · its rows are neutral, and Clean signal still reports the fault',
               [noisy.row('rMSSD')[4], noisy.row('Artifacts')[4], noisy.row('Clean signal')[4]].join(' '),
               'neutral bad bad'
             );
-            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).hero) && !BAND.test(page({ artifactPct: 20.01 }).hero));
-            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).hero) && !BAND.test(page({ coverage: 59.9 }).hero));
+            T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).card('rMSSD')) && !BAND.test(page({ artifactPct: 20.01 }).card('rMSSD')));
+            T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).card('rMSSD')) && !BAND.test(page({ coverage: 59.9 }).card('rMSSD')));
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');
