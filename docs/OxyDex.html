@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0614b26a4f9a" data-compute-hash="ca8a84e4717e">
+<html lang="en" data-manifest-hash="f1100426a394" data-compute-hash="ca8a84e4717e">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UYpiRhMwblZW7iIrgGGAYaSBDKxN71ibWmMnJE9jvtY=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cOBS3EroWQTloBtyr8vtN3hfApZTg1c6Wp6WSx+ZpcA=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-EZfBlIr0+RQnw61+P048cU+Z0mbPg08Sje++D7C69zM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-N2dpkARKFuf5r/5kwNidYDx1OKdI49cH51XDrWS1uzA=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UYpiRhMwblZW7iIrgGGAYaSBDKxN71ibWmMnJE9jvtY=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v5.1.0</title>
@@ -4725,7 +4725,7 @@ body.light .prof-input {
 }
 body.light .prof-input:focus { border-color: var(--teal); }
 body.light .prof-label { color: var(--text2) !important; }
-body.light .prof-sublabel { color: rgba(0,0,0,0.38) !important; }
+body.light .prof-sublabel { color: var(--text3) !important; }
 body.light .prof-zone-label { color: var(--text3); }
 body.light .prof-zone-val   { color: var(--text); }
 body.light #profileDerived  { background: var(--surface2); border-color: rgba(0,0,0,0.07); }
@@ -4788,13 +4788,25 @@ body.light .mode-bar {
   border-color: rgba(0,0,0,0.08);
 }
 body.light .mode-btn { color: var(--text3); }
-body.light .mode-btn.active { background: rgba(61,224,208,0.16); color: #0B7A6E; }
+body.light .mode-btn.active { background: rgba(61,224,208,0.16); color: var(--teal); }
 body.light .tab { color: var(--text3); }
 body.light .tab.active { color: var(--blue); }
 
 /* Charts + legend */
 body.light .chart-legend,
-body.light .legend-item { color: rgba(0,0,0,0.45) !important; }
+body.light .legend-item { color: var(--text3) !important; }
+/* The charts of `oxydex-render.js` take the dark inks of the light theme. The dark theme keeps its own values there. */
+body.light {
+  --cx-blue: var(--blue); --cx-green: var(--green); --cx-amber: var(--amber); --cx-orange: var(--orange);
+  --cx-red: var(--red); --cx-purple: var(--purple); --cx-teal: var(--teal); --cx-axis: var(--text3);
+  --cx-grid: var(--border); --cx-bg: var(--surface);
+}
+body.light #profileSaveNote { opacity: 1 !important; }
+body.light :is(.mode-hint, .hrv-proxy-note) { color: var(--text3) !important; opacity: 1; }
+body.light .cat-tag.cat-ox { color: var(--blue); }
+body.light .cat-tag.cat-hr { color: var(--red); }
+body.light .cat-tag.cat-slp { color: var(--purple); }
+body.light .cat-tag.cat-bp { color: var(--amber); }
 body.light .chart-note { color: var(--text3); }
 
 /* Tables */
@@ -5366,7 +5378,7 @@ body.light #exportBar {
 body.light .sec-count-badge {
   background: rgba(0,140,130,0.12);
   border-color: rgba(0,140,130,0.30);
-  color: #0B7A6E;
+  color: var(--teal);
 }
 
 /* ── 5. COLLAPSIBLE SECTION CHEVRON ─────────────────────────── */
@@ -6435,6 +6447,12 @@ body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
 /* ── Motion and narrow screens ── */
+/* A narrow card has no free place beside the value: the small line takes its own row below the text. */
+@media screen and (min-width: 721px) and (max-width: 1500px) {
+  .ov-tile:has(> .ov-spark) { flex-wrap: wrap; align-content: space-between; }
+  .ov-tile:has(> .ov-spark) > .ov-tb { flex: 1 0 calc(100% - 40px); }
+  .ov-tile > .ov-spark { position: static; flex: 0 0 74px; width: 74px; height: 24px; margin: 0 0 0 33px; }
+}
 @media (max-width: 1240px) {
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ov-panels { grid-template-columns: minmax(0, 1fr); }
@@ -6672,24 +6690,28 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 .dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
 
 /* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
-main .ev {
+:is(main, aside) .ev {
   display: inline-flex; align-items: center; gap: 4px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
   color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1 !important; /* the badge sheet fades a mark; a word needs its full ink */
 }
-main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
-main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
-main .ev-measured::after { content: "measured"; }
-main .ev-validated::before { background:var(--ev-ink); }
-main .ev-validated::after { content: "validated"; }
-main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
-main .ev-emerging::after { content: "emerging"; }
-main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
-main .ev-experimental::after { content: "experimental"; }
-main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
-main .ev-heuristic::after { content: "rule of thumb"; }
+:is(main, aside) .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+:is(main, aside) .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-measured::after { content: "measured"; }
+:is(main, aside) .ev-validated::before { background:var(--ev-ink); }
+:is(main, aside) .ev-validated::after { content: "validated"; }
+:is(main, aside) .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-emerging::after { content: "emerging"; }
+:is(main, aside) .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-experimental::after { content: "experimental"; }
+:is(main, aside) .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+:is(main, aside) .ev-heuristic::after { content: "rule of thumb"; }
 
 /* A legend that prints the word itself needs the disc only. */
-main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+:is(main, aside) :is(.ov-disc, .dxp-legend, .dx-legend) .ev::after { content: none; }
+
+/* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
+body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
+body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }
@@ -33533,17 +33555,17 @@ const { linReg, fmtDate, fmtTime, shortDate } = window.OxyDex._bare;
 // CHARTS  (pure SVG, no dependencies)
 // ═══════════════════════════════════════════
 var C = {
-  // chart colors — aligned to CSS :root token system
-  blue: '#58A6FF',
-  green: '#2DD4BF',
-  amber: '#F59E0B',
-  orange: '#fb923c',
-  red: '#F87171',
-  purple: '#a78bfa',
-  teal: '#3DE0D0',
-  grid: '#1f2e45',
+  // The page gives each color, so one drawing serves both themes. The value after the comma is the dark one.
+  blue: 'var(--cx-blue,#58A6FF)',
+  green: 'var(--cx-green,#2DD4BF)',
+  amber: 'var(--cx-amber,#F59E0B)',
+  orange: 'var(--cx-orange,#fb923c)',
+  red: 'var(--cx-red,#F87171)',
+  purple: 'var(--cx-purple,#a78bfa)',
+  teal: 'var(--cx-teal,#3DE0D0)',
+  grid: 'var(--cx-grid,#1f2e45)',
   text: '#3E5068',
-  bg: '#0C0F15'
+  bg: 'var(--cx-bg,#0C0F15)'
 };
 
 /** The left room of a chart, from its longest axis label. The shell keeps the text at one size on the screen, so a
@@ -34196,7 +34218,7 @@ function lineChart(series, xLabels, opts) {
     var yv = yMin + ((yMax - yMin) * i) / ySteps;
     var ypos = PT + cH - ((yv - yMin) / (yMax - yMin)) * cH;
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
-    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yText[i] + '</text>';
+    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yText[i] + '</text>';
   }
   // ── x labels — first, last + a few evenly-spaced between (readable) ──
   var _maxTicks = 6;
@@ -34213,7 +34235,16 @@ function lineChart(series, xLabels, opts) {
   _tickIdx.forEach(function (i) {
     var anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     var tx = i === 0 ? PL : i === n - 1 ? W - PR : xp(i);
-    svg += '<text x="' + tx + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + shortDate(xLabels[i]) + '</text>';
+    svg +=
+      '<text x="' +
+      tx +
+      '" y="' +
+      (H - 8) +
+      '" text-anchor="' +
+      anchor +
+      '" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+      shortDate(xLabels[i]) +
+      '</text>';
   });
 
   // ── series ──
@@ -34392,7 +34423,14 @@ function barChart(series, xLabels, opts) {
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
     /* A count axis names whole numbers only, so 0.5 does not print as a second "1". */
     if (f > 0 && (opts.dec || yMax >= 10 || yv % 1 === 0))
-      svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yv.toFixed(opts.dec || 0) + '</text>';
+      svg +=
+        '<text x="' +
+        (PL - 6) +
+        '" y="' +
+        (ypos + 4) +
+        '" text-anchor="end" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+        yv.toFixed(opts.dec || 0) + // absence-ok: the number of decimals of an axis, not a value
+        '</text>';
   });
   // x labels — first, last + a few evenly-spaced between (readable)
   var _bMaxTicks = 6;
@@ -34409,7 +34447,16 @@ function barChart(series, xLabels, opts) {
   _bTickIdx.forEach(function (i) {
     var anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     var gx = i === 0 ? PL : i === n - 1 ? W - PR : PL + i * groupW + groupW / 2;
-    svg += '<text x="' + gx + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + shortDate(xLabels[i]) + '</text>';
+    svg +=
+      '<text x="' +
+      gx +
+      '" y="' +
+      (H - 8) +
+      '" text-anchor="' +
+      anchor +
+      '" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+      shortDate(xLabels[i]) +
+      '</text>';
   });
   // bars — enforce minimum 3px visible width
   var barWMin = Math.max(barW, 3);
@@ -43773,7 +43820,7 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
     teal: 'var(--teal,#3DE0D0)',
     blue: 'var(--blue,#58A6FF)',
     green: 'var(--green,#39D98A)',
-    amber: '#FFB84D',
+    amber: 'var(--amber,#FFB84D)',
     red: 'var(--red,#FF6B7A)',
     purple: 'var(--purple,#a78bfa)',
     grid: 'var(--chart-grid,rgba(255,255,255,.07))',
