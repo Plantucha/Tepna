@@ -761,6 +761,21 @@ window.evBadge = evBadge;
           this.drawMini();
         }
       });
+      /* The data can come while the page of the chart is hidden. A hidden canvas has no size, so nothing
+         is drawn then. The chart must measure and draw again when its page opens. */
+      if (typeof ResizeObserver === 'function') {
+        let w0 = 0;
+        new ResizeObserver(() => {
+          const w = Math.round(this.canvas.getBoundingClientRect().width);
+          /* Forget the width of a hidden chart, so that the same width draws again. */
+          if (!w) w0 = 0;
+          if (!this.gV || !w || w === w0) return;
+          w0 = w;
+          this.resize();
+          this.draw();
+          this.drawMini();
+        }).observe(this.canvas);
+      }
     }
   }
 

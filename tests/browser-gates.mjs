@@ -901,6 +901,8 @@ const MOBILE_BAR_MAX_PX = 96;
 const MOBILE_BAR_SEEN_FLOOR = 1;
 const MOBILE_SHELL_SEEN_FLOOR = 9;
 const MOBILE_SHELL_INK_FLOOR = 500;
+const MOBILE_LATE_CANVASES = ['gluCanvas', 'gluMini'];
+let lateCanvases = 0;
 /* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
    1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
    its own anti-vacuity floor with OxyDex in the absent list (run 42996603653). A fixed span measures
@@ -1086,6 +1088,24 @@ async function shellCensus(page) {
     if (!r.title || r.current !== 'page') faults.push(`the entry ${key} is not marked as the open page`);
     if (!r.drawn) faults.push(`the entry ${key} is hidden`);
     if (iw !== MOBILE_W) faults.push(`the page ${key} needs ${iw} px`);
+  }
+  /* The data came while another page was open. The canvas charts of GlucoDex must draw when their page opens,
+     with no size change. This stands before the size change below, which would draw them. */
+  for (const id of MOBILE_LATE_CANVASES) {
+    const got = await page.evaluate(async (c) => {
+      const cv = document.getElementById(c);
+      if (!cv) return null;
+      const key = cv.closest('.dx-page').dataset.view;
+      document.querySelector(`.mobile-nav a[data-page="${key}"]`).click();
+      await new Promise((r) => setTimeout(r, 300));
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+      return { key, n, w: cv.width, h: cv.height };
+    }, id);
+    if (!got) continue;
+    lateCanvases++;
+    if (!(got.n > MOBILE_SHELL_INK_FLOOR)) faults.push(`${id} has ${got.n} drawn pixel(s) in ${got.w} × ${got.h} when the page ${got.key} opens after a load`);
   }
   /* A chart that is on a hidden page while the window changes size must draw again when its page opens. */
   const size = page.viewportSize();
@@ -1463,6 +1483,8 @@ async function gateMobileViewport() {
     say(`   · export bar · ${barSeen.length} page(s) measured${barAbsent.length ? `, ${barAbsent.length} drew none: ${barAbsent.join(', ')}` : ''}`);
     if (shellSeen.length < MOBILE_SHELL_SEEN_FLOOR)
       FAILS.push(`mobile-viewport: ${shellSeen.length} page(s) have a page menu against a floor of ${MOBILE_SHELL_SEEN_FLOOR}, so the page-switch check examined nothing`);
+    if (lateCanvases !== MOBILE_LATE_CANVASES.length)
+      FAILS.push(`mobile-viewport: ${lateCanvases} of ${MOBILE_LATE_CANVASES.length} canvas charts were looked at after a load, so the check examined less than it names`);
     if (barSeen.length < MOBILE_BAR_SEEN_FLOOR)
       FAILS.push(
         `mobile-viewport: only ${barSeen.length} page(s) drew an export bar at ${MOBILE_W} px against a floor of ${MOBILE_BAR_SEEN_FLOOR}, so the bar assertions constrained almost nothing — ${barAbsent.join(', ') || 'no page named'}`
