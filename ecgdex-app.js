@@ -755,7 +755,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      Each reader holds the job once, and the call that comes back lets it go. The last one starts the run. */
   function _hold(job) {
     if (!job) return () => {};
-    job.reads = (job.reads || 0) + 1;
+    job.reads++;
     let held = true;
     return () => {
       if (!held) return;
@@ -1145,7 +1145,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
     ];
   }
-  const WAITS = '<div class="ld-c" role="status" aria-label="This part is not ready yet"><div class="ld-wait"></div></div>';
+  function showWait(el) {
+    el.innerHTML = '<div class="ld-c" role="status" aria-label="This part is not ready yet"><div class="ld-wait"></div></div>';
+  }
   /* The cards that do not read the sleep stages. The others hold a turning mark until the whole result comes. */
   function firstSteps(r) {
     const all = drawSteps(r);
@@ -1156,11 +1158,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       scope,
       numbers,
       () => {
-        $('hypnoBody').innerHTML = WAITS;
+        showWait($('hypnoBody'));
         $('sleepStats').innerHTML = '';
         $('hypnoCard').style.display = 'block';
         if (r.deviceACC) {
-          $('accBody').innerHTML = WAITS;
+          showWait($('accBody'));
           $('accCard').style.display = 'block';
         }
         document.body.classList.add('has-data');
@@ -1829,7 +1831,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!k) {
       // on the first cards this caller waits: it starts one time, with the whole result
       if (RESULT === r) startKlopytat(r);
-      else el.innerHTML = WAITS;
+      else showWait(el);
       return;
     }
     if (k.state === 'running') {
@@ -3545,7 +3547,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     const drop = { runs: [], seams: [], ready: false };
-    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, stampMs: ING.stampMs(parts[0].name) }));
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
     const joinParts = (parts, loader, job) => {
