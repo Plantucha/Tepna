@@ -237405,7 +237405,11 @@
             []
           );
           var iDsp = fs.readFileSync(require('path').resolve('integrator-dsp.js'), 'utf8');
-          T.eq('integrator N1 · the DSP publishes exactly the three posture sources the tag map holds', (iDsp.match(/src = '(?:chest|motion|limb)-acc'/g) || []).length, 3);
+          T.eq(
+            'integrator N1 · the DSP publishes exactly the three posture sources the tag map holds',
+            ((iDsp.match(/var src = has\(.*/) || [''])[0].match(/'[a-z]+-acc'/g) || []).join(),
+            "'chest-acc','motion-acc','limb-acc'"
+          );
         }
       }
     );
