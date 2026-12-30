@@ -1368,7 +1368,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
+        "globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, traceChanges: typeof traceChanges === 'function' ? traceChanges : function () { return []; }, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };"
       );
 
       var els = {};
@@ -1994,6 +1994,204 @@
       var at2 = th2.indexOf('Dawn phenomenon');
       T.ok('CONTROL · a measured no-rise is still graded Good', at2 >= 0 && th2.slice(at2, th2.indexOf('</tr>', at2)).indexOf('\u2705 Good') >= 0);
 
+      /* 7b · THE EXPORT REPAIRS (Tern #31393). The CSV files name each switch that is on; the table counts the rises at a
+         meal marker; the limits follow the display unit; the review list gives the date. */
+      var cleanCSV = function (r) {
+        box.__fixture = r;
+        cap.runPipeline({});
+        lastBlob = null;
+        cap.exportCleanCSV();
+        return { clean: String(lastBlob.parts[0]).replace(/^\uFEFF/, ''), sum: cap._summaryCSV().replace(/^\uFEFF/, '') };
+      };
+      var plainOut = cleanCSV(fixture());
+      T.eq('with no switch on the cleaned CSV keeps its three columns', plainOut.clean.split('\r\n')[0], 'timestamp,glucose_mgdl,flag');
+      T.eq('…and the summary CSV has no section of corrections', plainOut.sum.indexOf('Corrections of the trace'), -1);
+      [
+        ['leveling', { sessionCorr: { leveled: true, deDrifted: false, offsets: [4, -4] } }, 'Level sessions: on', 'Level sessions,on,'],
+        ['de-drift', { sessionCorr: { leveled: false, deDrifted: true, offsets: [0] } }, 'De-drift: on', 'De-drift,on,'],
+        ['the lab shift up', { calib: { applied: true, appliedOffset: 12, bias: 0, sensorMean: 144, labEAG: 144, magnitude: 'small' } }, 'Shift to lab A1c: +12 mg/dL', 'Shift to lab A1c,'],
+        ['the lab shift down', { calib: { applied: true, appliedOffset: -7, bias: 0, sensorMean: 125, labEAG: 125, magnitude: 'small' } }, 'Shift to lab A1c: -7 mg/dL', 'Shift to lab A1c,']
+      ].forEach(function (c) {
+        var o = cleanCSV(Object.assign(fixture(), c[1])),
+          ln = o.clean.split('\r\n');
+        T.eq('the cleaned CSV names ' + c[0] + ' in a fourth column', ln[0], 'timestamp,glucose_mgdl,flag,corrections');
+        T.eq('…on each row, beside the same value', ln[2].split(',').slice(1).join('|'), '100|ok|' + c[2]);
+        T.ok('…and the summary CSV names it', o.sum.indexOf('\r\n' + c[3]) > o.sum.indexOf('Corrections of the trace'), o.sum.slice(-160));
+      });
+      T.ok(
+        'a switch that is on and moved nothing says so',
+        cleanCSV(Object.assign(fixture(), { sessionCorr: { leveled: false, deDrifted: false, offsets: [null], offsetsReason: 'no-median' } })).clean.indexOf('corrections') < 0 &&
+          cap.traceChanges({ switches: { levelSessions: true }, sessionCorr: { leveled: false, offsetsReason: 'no-median' } })[0].join('|') === 'Level sessions|on, no wear moved|no-median'
+      );
+      T.eq('all three together stand in one cell', cap.traceChanges({ sessionCorr: { leveled: true, deDrifted: true }, calib: { applied: true, appliedOffset: 3 } }).length, 3);
+      T.eq(
+        'leveling with each offset 0 or absent moved no wear',
+        [[0], [0, null], [], undefined, [0, 5]].map((o) => cap.traceChanges({ switches: { levelSessions: true }, sessionCorr: { leveled: true, offsets: o } })[0][1]),
+        ['on, no wear moved', 'on, no wear moved', 'on, no wear moved', 'on, no wear moved', 'on']
+      );
+      T.eq('CONTROL · a lab value that is not applied is no correction', cap.traceChanges({ calib: { applied: false, appliedOffset: null } }).length, 0);
+      if (env.GLUDSP) {
+        var many = ['timestamp,glucose_mgdl,flag,corrections'];
+        for (var ci = 0; ci < 40; ci++) many.push(new Date(T0 + ci * 300000).toISOString() + ',' + (100 + (ci % 7) * 3) + ',ok,Level sessions: on; Shift to lab A1c: +12 mg/dL');
+        var again = env.GLUDSP.parseCSV(many.join('\r\n'));
+        T.eq('the app reads its own cleaned CSV with the fourth column', again.vMgdl.length + ' ' + again.vMgdl[0] + ' ' + again.vMgdl[39], '40 100 112');
+      }
+
+      var rowsOf = function (r) {
+        cap.renderTable(r);
+        return JSON.parse(JSON.stringify(box.__summaryRows));
+      };
+      var riseNote = function (list) {
+        var r = fixture();
+        r.excursions = list;
+        return rowsOf(r).filter(function (x) {
+          return x[0] === 'Excursions';
+        })[0][5];
+      };
+      T.eq('the row of fast rises gives the real count at a meal marker', riseNote([{ annotated: true }, { annotated: false }, { annotated: true }]), 'Slope-detected · 2 of 3 at a meal marker');
+      T.eq('…a count of none is a measured 0', riseNote([{ annotated: false }]), 'Slope-detected · 0 of 1 at a meal marker');
+      T.eq('…and with no rise there is no count', riseNote([]) + ' | ' + riseNote(null), 'Slope-detected | Slope-detected');
+
+      if (env.GluDisp) {
+        var stubDisp = box.GluDisp,
+          unitWas = env.GluDisp.unit;
+        try {
+          box.GluDisp = env.GluDisp;
+          var rU = fixture();
+          rU.dawn = { present: true, medianDelta: 25, days: [{ delta: 25 }] };
+          env.GluDisp.set('mgdl');
+          var inMg = rowsOf(rU),
+            csvMg = cap._summaryCSV();
+          env.GluDisp.set('mmol');
+          var inMmol = rowsOf(rU),
+            csvMmol = cap._summaryCSV(),
+            badges = els.tblBody.innerHTML;
+          var formulas = function (rows) {
+            return rows
+              .filter(function (x) {
+                return /0\.02392|28\.7|0\.001·/.test(x[5]);
+              })
+              .map(function (x) {
+                return / · the formula reads mg\/dL$/.test(x[5]);
+              });
+          };
+          T.eq('in mmol/L each of the three formula notes says that it reads mg/dL', formulas(inMmol), [true, true, true]);
+          T.eq('…and in mg/dL no note says it', formulas(inMg), [false, false, false]);
+          var jCard = function (unit) {
+            env.GluDisp.set(unit);
+            cap.renderVariability(rU);
+            return (els.variBody.innerHTML.match(/0\.001·\(mean\+SD\)²[^<]*/) || [])[0];
+          };
+          T.eq('the card of the J-index carries the same note', [jCard('mgdl'), jCard('mmol')], ['0.001·(mean+SD)²', '0.001·(mean+SD)² · the formula reads mg/dL']);
+          cap.runPipeline((box.__fixture = Object.assign(fixture(), { calib: { applied: true, appliedOffset: -18, bias: 0, sensorMean: 125, labEAG: 125, magnitude: 'small' } })) && {});
+          var shift = function () {
+            return cap
+              ._summaryCSV()
+              .split('\r\n')
+              .filter(function (l) {
+                return l.indexOf('Shift to lab A1c,') === 0;
+              })[0];
+          };
+          T.ok('the summary CSV gives the lab shift in the display unit', /^Shift to lab A1c,\t?-1(\.0)? mmol\/L,/.test(shift()), shift());
+          cap.exportCleanCSV();
+          T.ok('…and the cleaned CSV keeps mg/dL', String(lastBlob.parts[0]).indexOf('Shift to lab A1c: -18 mg/dL') > 0, '');
+          env.GluDisp.set('mgdl');
+          T.ok('…and in mg/dL display it is mg/dL', /^Shift to lab A1c,\t?-18 mg\/dL,/.test(shift()), shift());
+          T.eq(
+            'in mg/dL the six range names keep their bytes',
+            inMg
+              .filter(function (x) {
+                return /^(TIR|TITR|TBR|TAR) /.test(x[0]);
+              })
+              .map(function (x) {
+                return x[0];
+              })
+              .join(' | '),
+            'TIR 70–180 | TITR 70–140 | TBR 54–69 | TBR <54 | TAR 181–250 | TAR >250'
+          );
+          T.eq(
+            'in mmol/L they give the limits in mmol/L',
+            inMmol
+              .filter(function (x) {
+                return /^(TIR|TITR|TBR|TAR) /.test(x[0]);
+              })
+              .map(function (x) {
+                return x[0];
+              })
+              .join(' | '),
+            'TIR 3.9–10.0 | TITR 3.9–7.8 | TBR 3.0–3.8 | TBR <3.0 | TAR 10.1–13.9 | TAR >13.9'
+          );
+          var OLD = /\b(54|69|70|140|180|181|250)\b|≥20 flags/;
+          var holds = function (rows) {
+            return rows
+              .filter(function (x) {
+                return OLD.test(x[0]) || OLD.test(String(x[3])) || OLD.test(String(x[5]));
+              })
+              .map(function (x) {
+                return x[0];
+              });
+          };
+          T.ok('CONTROL · in mg/dL the search finds the limits', holds(inMg).length >= 8, holds(inMg).join(' | '));
+          // the A1c goal of the profile text and `>70` of the TIR goal are percents, so the goal of TIR is the one hit that stays
+          T.eq('in mmol/L no name, goal or note holds a limit in mg/dL', holds(inMmol), ['Sensor active', 'TIR 3.9–10.0']);
+          var tierOf = function (csv, i) {
+            return csv.split('\r\n')[i + 1].split(',')[5];
+          };
+          T.eq(
+            'the evidence column does not depend on the unit',
+            inMmol.map(function (_, i) {
+              return tierOf(csvMmol, i);
+            }),
+            inMg.map(function (_, i) {
+              return tierOf(csvMg, i);
+            })
+          );
+          T.ok('…and the page asks the registry with its own label', badges.indexOf('TIR 3.9–10.0') > 0);
+        } finally {
+          env.GluDisp.set(unitWas);
+          box.GluDisp = stubDisp;
+        }
+      }
+
+      if (env.GLUDSP && env.GLUDSP.eventClockMs) {
+        var stubDsp = box.GLUDSP.eventClockMs;
+        box.GLUDSP.eventClockMs = env.GLUDSP.eventClockMs;
+        var S0 = Date.UTC(2026, 5, 8, 22, 0, 0);
+        var times = function (evs, start, span) {
+          return (cap.glucoReviewView({ glucose: {}, recording: { startEpochMs: start, spanMin: span }, provenance: {}, events: evs, derivedFrom: null }).match(/<span class="tl-t">[^<]*/g) || []).map(
+            function (x) {
+              return x.slice(19);
+            }
+          );
+        };
+        T.eq('the review list gives the date of an event with `tMs`', times([{ t: '03:10:00', tMs: Date.UTC(2026, 5, 11, 3, 10), impulse: 'dawn_surge', conf: 1 }], S0), ['2026-06-11 03:10:00']);
+        T.eq(
+          '…an event with `t` alone takes it from the start, past midnight',
+          times(
+            [
+              { t: '23:30', impulse: 'x', conf: 1 },
+              { t: '02:00', impulse: 'x', conf: 1 }
+            ],
+            S0,
+            1440
+          ),
+          ['2026-06-08 23:30', '2026-06-09 02:00']
+        );
+        T.eq(
+          '…a stamp outside the range of a date is not read: the start gives the date',
+          [times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], S0, 480), times([{ t: '02:00', tMs: 1e20, impulse: 'x', conf: 1 }], null)],
+          [['2026-06-09 02:00'], ['02:00']]
+        );
+        T.eq('…and with no start it shows the time only', times([{ t: '02:00', impulse: 'x', conf: 1 }], null, 480), ['02:00']);
+        T.eq(
+          'a time alone in a record of 60 days, of 24 h and 1 min, or of no known span has no date',
+          [86400, 1441, null, undefined, NaN].map((m) => times([{ t: '02:00', impulse: 'x', conf: 1 }], S0, m)[0]),
+          ['02:00', '02:00', '02:00', '02:00', '02:00']
+        );
+        T.eq('CONTROL · `tMs` gives the date in a record of 60 days', times([{ t: '02:00', tMs: Date.UTC(2026, 6, 20, 2, 0), impulse: 'x', conf: 1 }], S0, 86400), ['2026-07-20 02:00']);
+        box.GLUDSP.eventClockMs = stubDsp;
+      } else T.ok('the DSP gives the clock key of an event', !env.GLUDSP, 'GLUDSP.eventClockMs absent');
+
       /* 8 · THE SELF-INGEST REVIEW (glucodex-app.js:275/292/294). Three null-arm drops: the conf token,
          a measured 0 printed as absent, and a 0 % below-range band printed as absent. */
       var review = {
@@ -2266,6 +2464,19 @@
       rR.fusion.nocturnalGlucoseRisk = 0.41;
       cap.renderFusion(rR);
       T.ok('CONTROL · a measured night risk prints its number', /nocturnal_glucose_risk<\/b> 0\.41/.test(els.fusionBody ? els.fusionBody.innerHTML : els.fusionCard.innerHTML));
+
+      /* 10-W · THE COUNT OF WINDOWS HAS ITS OWN FIELD (Tern #31393, finding 2). The fit reads windows of epochs, and
+         `nEpochsRegressed` counts epochs. The old field keeps its name and its value. */
+      if (env.GLUDSP && env.GLUDSP.glucoBuildSummaryExport) {
+        var ecgInputs = function (f) {
+          var r = Object.assign({}, rvR, { fusion: f });
+          return env.GLUDSP.glucoBuildSummaryExport(r, {}).fusion.ecgInputs;
+        };
+        var fBase = rR.fusion,
+          wOut = ecgInputs(Object.assign({}, fBase, { slopeRecomputed: true, slopeWindows: 7, inputs: Object.assign({}, fBase.inputs, { nEpochs: 90 }) }));
+        T.eq('the JSON gives the windows of the fit beside the epochs', wOut.nWindowsRegressed + ' ' + wOut.nEpochsRegressed, '7 90');
+        T.eq('…and null when the slope is not from the epochs', ecgInputs(Object.assign({}, fBase, { slopeRecomputed: false, slopeWindows: 2 })).nWindowsRegressed, null);
+      }
 
       /* 10-0 · A VALUE OF THE ECGDEX FILE IS A NUMBER, OR IT IS ABSENT (board #31079). The file comes from outside.
          Text in one field went through the fusion and into the page as a tag. Each leg puts a tag in one field.
@@ -161004,7 +161215,34 @@
         T.eq(
           'food log · the status line names a refused row',
           JSON.stringify(stat(half)),
-          '{"ok":true,"text":"✅ 0-day servings → 1 meal markers · 1 row(s) refused: the date or the time could not be read"}'
+          '{"ok":true,"text":"✅ no daily total · servings → 1 meal markers · 1 row(s) refused: the date or the time could not be read"}'
+        );
+        var sumOf = function (log) {
+          return [log.nDays, log.daily[0] && log.daily[0].carbs, (log.mealMarkers || []).map((m) => m.minOfDay + ':' + m.carbsTotal).join()].join('|');
+        };
+        var dinner = pn('Date,Time,Group,Carbs (g)\n2026-07-13,6:30 PM,Dinner,45');
+        var atDinner = (dinner.mealMarkers || []).map((m) => m.minOfDay + ':' + m.carbsTotal).join();
+        T.ok('food log · CONTROL · the dinner alone is one meal', dinner.mealMarkers.length === 1 && /:45$/.test(atDinner), atDinner);
+        T.eq('food log · a Total row with no time is the sum of the day and no meal', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
+        T.eq('food log · …and one with a time is no meal too', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,11:59 PM,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
+        var snack = pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Snack,30\n2026-07-13,6:30 PM,Dinner,45');
+        T.eq('food log · a serving with no time is no meal at 00:00', sumOf(snack), '0||' + atDinner);
+        T.eq('food log · …and the status line counts it', stat(snack).text, '✅ no daily total · servings → 1 meal markers · 1 serving with no time is no meal marker');
+        T.eq(
+          'food log · …two of them, and a Total row with no time is not one',
+          stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,105\n2026-07-13,,Snack,30\n2026-07-14,,Snack,30\n2026-07-13,6:30 PM,Dinner,45')).text.split(' · ').pop(),
+          '2 servings with no time are no meal markers'
+        );
+        var noClock = pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-14,,Total,130');
+        T.eq(
+          'food log · CONTROL · a log where no row has a time stays a daily summary',
+          [noClock.shape, noClock.nDays, noClock.servingsNoTime, stat(noClock).text].join('|'),
+          'daily|2|0|✅ 2-day daily summary'
+        );
+        T.eq(
+          'food log · CONTROL · a log with a Total row still gives its count of days',
+          stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')).text.split(' servings')[0],
+          '✅ 1-day'
         );
         T.eq(
           'food log · a file with no row read has no tick',
@@ -224797,6 +225035,75 @@
         T.ok('15 · an export with no date says so', v15.els.glWhen.textContent === '' && /no date/.test(v15.els.glCover.textContent), v15.els.glCover.textContent);
         v15.P.render(R, { meals: MEALS });
         T.eq('15 · a record after a review draws its pages again', v15.els.glSwings.innerHTML === full15 && v15.els.glNumNote.innerHTML + v15.els.glProfNote.innerHTML === '', true);
+        /* 17 · A SWITCH OF THE TRACE DRAWS THE PAGES AGAIN (Tern #31393, finding 1). Two made-up wears of six days with one
+           hole of a day between them: the second reads 30 higher and rises by 3 each day. The leg runs the path of the app
+           from the switch to the page. The page must be the page of the new result, and not the page of the old one. */
+        var app17 = SRC['glucodex-app.js'] || '';
+        if (app17.length > 1000) {
+          var rec17 = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+          for (var k17 = 0; k17 < 13 * 288; k17++) {
+            var d17 = k17 / 288;
+            if (d17 >= 6 && d17 < 7) continue;
+            rec17.tMs.push(T0 + k17 * 300000);
+            rec17.vMgdl.push(Math.round(120 + 25 * Math.sin(k17 / 23) + (d17 >= 7 ? 30 + 3 * (d17 - 7) : 0)));
+          }
+          var STUBS17 = [
+            'renderKPI',
+            'renderPatterns',
+            'renderVariability',
+            'renderPPGR',
+            'renderNutrition',
+            'renderSessions',
+            'renderGanglior',
+            'renderTable',
+            'renderContext',
+            'renderSensor',
+            'renderQuality',
+            'renderAGP',
+            'renderDaily'
+          ];
+          var run17 = function (corr, profile) {
+            var p = page(js),
+              seen = {};
+            new Function(
+              'DSP',
+              'window',
+              'CORR',
+              'LASTPARSED',
+              'seen',
+              'var RESULT = null, ECGJSON = null, FUSION = null, SCOPE = null, MEALS = [], NUTRITION = null;\nfunction showOK() {}\n' +
+                STUBS17.map((n) => 'function ' + n + '(r) { seen.' + n + ' = r; }').join('\n') +
+                '\n' +
+                ['analyzeWithProfile', 'drawPages', 'reanalyzeMeals'].map((n) => _appSlice(T, app17, n)).join('\n') +
+                '\nreanalyzeMeals(true);\nseen.result = RESULT;'
+            )(D, { GluPages: p.P, GLUProfile: profile ? { getProfile: () => profile, render: function () {} } : null }, corr, rec17, seen);
+            var days = p.els.glDays.innerHTML,
+              part = (title) => (days.split('<div class="card gl-card">').filter((c) => c.indexOf('<div class="card-h">' + title) === 0)[0] || '').replace(/\s+/g, ' ');
+            return { seen: seen, r: seen.result, profile: part('A usual day'), ranges: part('Time in the five ranges'), dayCards: p.els.glDayCards.innerHTML };
+          };
+          var OFF = { levelSessions: false, deDrift: false },
+            off17 = run17(OFF, null);
+          T.ok(
+            '17 · control · the record has two wears, a daily profile, a range bar and a table of days',
+            off17.r.nSessions === 2 && off17.profile.length > 500 && off17.ranges.length > 200,
+            [off17.r.nSessions, off17.profile.length, off17.ranges.length].join(' ')
+          );
+          [
+            ['Level sessions', { levelSessions: true, deDrift: false }, null, (r) => r.sessionCorr.leveled && r.switches.levelSessions],
+            ['De-drift', { levelSessions: false, deDrift: true }, null, (r) => r.sessionCorr.deDrifted && r.switches.deDrift],
+            ['a lab value', OFF, { calib: true, a1c: 7.5 }, (r) => Math.abs(r.biasOffset) >= 10]
+          ].forEach((c) => {
+            var on = run17(c[1], c[2]);
+            T.ok('17 · ' + c[0] + ' changes the result', !!c[3](on.r), JSON.stringify([on.r.sessionCorr, on.r.biasOffset]).slice(0, 200));
+            T.ok('17 · ' + c[0] + ' draws the daily profile again', on.profile.length > 500 && on.profile !== off17.profile);
+            T.ok('17 · ' + c[0] + ' draws the range bar again', on.ranges.length > 200 && on.ranges !== off17.ranges);
+            T.ok(
+              '17 · ' + c[0] + ' gives the profile and the table of days the new result',
+              on.seen.renderAGP === on.r && on.seen.renderDaily === on.r && JSON.stringify(on.r.daily) !== JSON.stringify(off17.r.daily)
+            );
+          });
+        } else T.skip('17 · the switches', 'env.sources entry missing in this lane');
+
         /* 16 · The Profile page shows its panel for a recording only, so it needs the reason in the other states (Tern #31304). */
         var prof16 = (page0.match(/<a class="dx-item" data-page="profile"[^>]*>/) || [''])[0];
         T.eq('16 · with no recording the Profile page gives the offer of an empty page', prof16 !== '' && !/data-always/.test(prof16), true);
@@ -242740,8 +243047,18 @@
       if (withNull) {
         T.eq('C3 · the three rows with a value are in the mean', withNull.metrics.mean.n, 3);
         T.eq('C3 · the null row is in the census of dropped items', withNull.metrics.mean.droppedItems.n, 1);
-        T.eq('C3 · and its wear is unknown', withNull.metrics.gmi.gmiUnknownDays, 1);
+        /* DELIBERATE UPDATE (Tern #26018, G1): a null row has no GMI value, so no count reads it. */
+        T.eq('C3 · its wear is in no count, and the list keeps its place', [withNull.metrics.gmi.gmiUnknownDays, JSON.stringify(withNull.metrics.gmi.gmiDays)].join('|'), '0|[20,20,20,null]');
       }
+      /* G1 (Tern #26018) · a day with no GMI value is not in the trend, so its wear sets no label. */
+      var noGmi = GC.crossNightBlock([day(0), day(1), day(2, { gmi: null, gmiDays: 3 }), day(3), day(4), day(5)]).metrics.gmi;
+      T.eq('G1 · CONTROL · five values are in the trend', noGmi.n, 5);
+      T.eq('🔴 G1 · a day with no GMI and 3 days of wear leaves the plain label', [noGmi.gmiShortDays, noGmi.gmiUnknownDays, noGmi.gmiLabel].join('|'), '0|0|GMI');
+      T.eq('G1 · the list keeps its order and its length', JSON.stringify(noGmi.gmiDays), '[20,20,3,20,20,20]');
+      var noGmiUnk = GC.crossNightBlock([day(0), day(1, { gmi: null, gmiDays: null }), day(2), day(3)]).metrics.gmi;
+      T.eq('🔴 G1 · a day with no GMI and no wear length is not an unknown day', noGmiUnk.gmiUnknownDays, 0);
+      var withGmi = GC.crossNightBlock([day(0), day(1), day(2, { gmiDays: 3 }), day(3), day(4), day(5)]).metrics.gmi;
+      T.eq('G1 · CONTROL · the same day with a GMI value counts, and sets the label', [withGmi.gmiShortDays, withGmi.gmiLabel].join('|'), '1|GMI (under 14 d)');
     });
 
     /* The owner ruled "lower depth" for the GlucoDex Stability Score on 2026-12-23 (board #19919). The
