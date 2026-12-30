@@ -106740,15 +106740,33 @@
         ]
       );
       T.eq('an empty night list writes the head alone', api.rows([], null).length, 1);
-      /* One row is one night, so an oximetry cell needs one session to describe. */
-      var oxs = function (n) {
-        var ss = [];
-        for (var q = 0; q < n; q++) ss.push({ oximetry: { available: true, odi: 5 + q, t90Pct: 1, spo2Nadir: 88, spo2Mean: 95 } });
-        return api.rows([{ t0Ms: null, nSessions: n + 1, metrics: {}, sessions: ss.concat([{ oximetry: { available: false, reason: 'low-coverage' } }]) }], null)[1].slice(14);
-      };
-      T.eq('one session with oximetry fills the cells, and no reason stands', JSON.stringify(oxs(1)), '[5,1,88,95,null]');
-      T.eq('two sessions with oximetry leave the cells empty, with the reason', JSON.stringify(oxs(2)), '[null,null,null,null,"more-than-one-session-with-oximetry"]');
-      T.eq('no session with oximetry gives the reason of the lane', JSON.stringify(oxs(0)), '[null,null,null,null,"low-coverage"]');
+      /* One row is one night, so two sessions with oximetry give the pooled value that the page shows. */
+      var CF = env.CpapFusion,
+        CReg = env.CpapRegistry;
+      if (!CF || !CReg) T.skip('CpapFusion and CpapRegistry', 'CPAPDex not co-loaded in this runner');
+      else {
+        var ox1 = { available: true, odi: 10, desatCount: 10, analyzedHours: 1, t90Pct: 1, below90Samples: 10, validSamples: 1000, spo2Nadir: 88.00000000000001, spo2Mean: 94 };
+        var ox2 = { available: true, odi: 1.25, desatCount: 5, analyzedHours: 4, t90Pct: 0.67, below90Samples: 20, validSamples: 3000, spo2Nadir: 84.00000000000001, spo2Mean: 96 };
+        var oxs = function (lanes) {
+          var ss = lanes.concat([{ available: false, reason: 'low-coverage' }]).map(function (o) {
+            return { oximetry: o };
+          });
+          return JSON.stringify(api.rows([{ t0Ms: null, nSessions: ss.length, metrics: {}, sessions: ss }], null, CF, CReg)[1].slice(14));
+        };
+        T.eq('one session with oximetry fills the cells, and no reason stands', oxs([ox1]), '[10,1,88,94,null]');
+        T.eq('two sessions with oximetry fill the cells with the pooled values of the page', oxs([ox1, ox2]), '[3,0.75,84,95.5,null]');
+        T.eq('no session with oximetry gives the reason of the lane', oxs([]), '[null,null,null,null,"low-coverage"]');
+        T.eq('a lowest value that rounds over a band edge keeps the digit of the page', oxs([Object.assign({}, ox1, { spo2Nadir: 89.96 })]), '[10,1,89.96,94,null]');
+        T.eq(
+          'an oximeter with no span leaves the ODI cell empty and names the reason',
+          oxs([Object.assign({}, ox1, { odi: null, analyzedHours: null, odiReason: 'no-session-duration' })]),
+          '[null,1,88,94,"no-session-duration"]'
+        );
+        var noSpan = Object.assign({}, ox1, { odi: null, analyzedHours: null, odiReason: 'no-session-duration' });
+        T.eq('an ODI from one of two sessions names the count and the reason beside the value', oxs([noSpan, ox2]), '[1.25,0.75,84,95.5,"ODI from 1 of 2 sessions: no-session-duration"]');
+        T.eq('CONTROL · both sessions with a span leave the reason empty', oxs([ox1, ox2]), '[3,0.75,84,95.5,null]');
+        T.eq('two sessions with no span leave the cell empty and name the reason once', oxs([noSpan, noSpan]), '[null,1,88,94,"no-session-duration"]');
+      }
 
       /* 3 · the page wires both. */
       T.eq('the header calls the clause once', (src.match(/nightHoursLine\(CURRENT, \{/g) || []).length, 1);
@@ -169774,6 +169792,99 @@
         }
         T.eq(name + ' refuses and names the cause', got, name + ' export refused: the shared scrub did not load.');
       });
+    });
+
+    group('CPAPDex writes each loaded night into the JSON, also when there are two', 'cpapdex · export · reload · integrator · known-answer', function (T) {
+      var D = env.CpapDsp,
+        F = env.CpapFusion,
+        I = env.IntegratorDSP,
+        src = (env.sources || {})['cpapdex-app.js'] || '';
+      if (!D || typeof D._synthEdfSet !== 'function' || !F || !I) {
+        T.skip('CpapDsp, CpapFusion and IntegratorDSP', 'not co-loaded in this runner');
+        return;
+      }
+      var cut = function (from, to) {
+        var a = src.indexOf(from),
+          b = src.indexOf(to, a + 1);
+        T.ok('the app holds ' + from, a >= 0 && b > a, 'the function is gone: the leg examined nothing');
+        return a >= 0 && b > a ? src.slice(a, b) : 'throw new Error("absent");';
+      };
+      var DAY = 86400000;
+      var night = function (delta) {
+        var set = D._synthEdfSet({ oxi: true, cs: true });
+        ['PLD', 'BRP', 'SA2', 'EVE', 'CSL'].forEach(function (k) {
+          var f = set[k];
+          if (f && f.clock && f.clock.t0Ms != null) f.clock.t0Ms += delta;
+          if (f && f.annotations)
+            f.annotations.forEach(function (x) {
+              if (x.tMs != null) x.tMs += delta;
+            });
+        });
+        return D.buildNight([D.buildSessionFromEdf(set, {})]);
+      };
+      var nights = [night(0), night(DAY), night(2 * DAY)];
+      var starts = nights.map(function (n) {
+        return n.t0Ms;
+      });
+      var body = cut('function _cpSpanDays(', 'var FILE_TYPES') + cut('function scrubReady()', '/* ── CSV toolkit');
+      /* The real export of the page, run with a made-up page around it. */
+      var save = function (loaded) {
+        var out = [],
+          asked = null;
+        new Function('window', 'global', 'setStatus', 'exportName', 'Blob', 'URL', 'document', 'setTimeout', 'LOADED_NIGHTS', 'CURRENT', body + '\nexportNight();')(
+          { _cpapScrub: false, _cpapReview: null },
+          { CpapFusion: F },
+          () => {},
+          (o) => {
+            asked = o;
+            return 'made-up.json';
+          },
+          function (parts) {
+            out.push(parts.join(''));
+          },
+          { createObjectURL: () => 'blob:', revokeObjectURL: () => {} },
+          { createElement: () => ({ click: () => {} }), body: { appendChild: () => {}, removeChild: () => {} } },
+          () => {},
+          loaded,
+          loaded[loaded.length - 1]
+        );
+        return { json: JSON.parse(out[0]), asked: asked, files: out.length };
+      };
+      var two = save([nights[1], nights[0]]);
+      T.eq('two nights make one file', two.files, 1);
+      T.eq(
+        'the file holds both nights, the earlier one first',
+        (two.json.nights || []).map(function (n) {
+          return n.recording.startEpochMs;
+        }),
+        starts.slice(0, 2)
+      );
+      T.eq('two nights have no trend', [two.json.nightCount, two.json.crossNight], [2, null]);
+      T.eq('the file name says series and one day', [two.asked.kind, two.asked.spanDays], ['series', 1]);
+      var again = F.cpapLoadOwnExport(two.json);
+      T.eq('the file loads again with both nights', [again.ok, again.elements && again.elements.length, again.multiNight], [true, 2, true]);
+      T.eq('the loaded events are the events of the two nights', again.events.length, save([nights[0]]).json.ganglior_events.length + save([nights[1]]).json.ganglior_events.length);
+      var read = I.normalizeFile(save([nights[0], nights[1]]).json, 'two.json');
+      T.eq(
+        'the Integrator reads two nights from the file, each at its own start',
+        read.recs.map(function (r) {
+          return r.t0Ms;
+        }),
+        starts.slice(0, 2)
+      );
+      T.ok('and each night brings its events', read.recs.length === 2 && read.recs.every((r) => r.events.length > 0), read.recs.map((r) => (r.events || []).length).join(','));
+      var one = save([nights[0]]);
+      T.eq('CONTROL · one night keeps the file of one night', [one.json.nights === undefined, one.json.recording.startEpochMs, one.asked.kind], [true, starts[0], 'ganglior']);
+      T.eq('CONTROL · three nights hold three', save(nights).json.nights.length, 3);
+
+      /* The header of a loaded file. */
+      var dates = new Function('_cpFin', cut('function reviewDates(', '/* SELF-INGEST: paint') + '\nreturn reviewDates;')((v) => typeof v === 'number' && isFinite(v));
+      var at = (t) => ({ recording: { startEpochMs: t } });
+      T.eq('the header names the first and the last date', dates([at(starts[1]), at(null), at(starts[0]), at(starts[2])], D.fmtDate), D.fmtDate(starts[0]) + ' to ' + D.fmtDate(starts[2]));
+      T.eq('one date is named once', dates([at(starts[0]), at(starts[0])], D.fmtDate), D.fmtDate(starts[0]));
+      T.eq('no dated night gives no date', dates([at(null), {}], D.fmtDate), null);
+      T.eq('the page calls it once', (src.match(/reviewDates\(els, D && D\.fmtDate\)/g) || []).length, 1);
+      T.eq('no button says that one of two nights is left out', src.indexOf('latestOnlyNote'), -1);
     });
 
     group('The pages of CPAPDex and MotionDex write no file when the scrub for sharing cannot run', 'cpapdex · motiondex · scrub · call sites · known-answer', function (T) {
