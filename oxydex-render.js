@@ -1045,6 +1045,22 @@ function oxySpo2NightCV(sd, mean) {
   return +((sd / mean) * 100).toFixed(2);
 }
 
+/* The spread from night to night: the rule of the `crossNight` block in the JSON, count less one. The page
+   divided by the count of the nights, so with three nights it showed a spread 18 % too small. */
+function oxyNightSpread(vals) {
+  if (!vals || vals.length < 2) return null;
+  var mean =
+    vals.reduce(function (a, b) {
+      return a + b;
+    }, 0) / vals.length;
+  return Math.sqrt(
+    vals.reduce(function (a, v) {
+      return a + (v - mean) * (v - mean);
+    }, 0) /
+      (vals.length - 1)
+  );
+}
+
 /* OX-7 S2 — T90 is a share of the MEASURED seconds, and the share alone does not say how many
    seconds that was: 0 % over three measured seconds printed the same green as 0 % over a night.
    The node now publishes `stats.spo2MeasuredSec`, and this note prints it beside the share. */
@@ -2107,11 +2123,7 @@ function renderAll() {
                 return a + b;
               }, 0) / nsiVals.length
             ).toFixed(1);
-            var nsiSD = +Math.sqrt(
-              nsiVals.reduce(function (a, v) {
-                return a + (v - nsiMean) * (v - nsiMean);
-              }, 0) / nsiVals.length
-            ).toFixed(1);
+            var nsiSD = +oxyNightSpread(nsiVals).toFixed(1);
             t4html += metric('NSI Mean', nsiMean, nsiVals.length + 'n · ± ' + nsiSD, '');
           }
           // SpO2 night-to-night CV
@@ -2130,12 +2142,7 @@ function renderAll() {
               spo2Vals.reduce(function (a, b) {
                 return a + b;
               }, 0) / spo2Vals.length;
-            var spo2SD = Math.sqrt(
-              spo2Vals.reduce(function (a, v) {
-                return a + (v - spo2Mean) * (v - spo2Mean);
-              }, 0) / spo2Vals.length
-            );
-            var spo2CV = oxySpo2NightCV(spo2SD, spo2Mean);
+            var spo2CV = oxySpo2NightCV(oxyNightSpread(spo2Vals), spo2Mean);
             t4html += metric('SpO2 Night CV', spo2CV + '%', 'variability', spo2CV < 0.5 ? 'good' : spo2CV < 1 ? 'warn' : 'bad');
           }
           t4html += oxyPbTrendCard(nights);
