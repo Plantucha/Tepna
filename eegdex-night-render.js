@@ -801,7 +801,7 @@
       [
         sim ? 'Not a recording' : '',
         esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`),
-        esc((s.quality && s.quality.analyzablePct != null ? num(s.quality.analyzablePct, 1) + ' %' : DASH) + ' analyzable')
+        s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable')
       ]
         .filter(Boolean)
         .join('<br>')

@@ -628,5 +628,15 @@
     state();
   }
 
+  /* The numbers that the app writes into the side column. */
+  if (window.DexParts && window.DexParts.markSide) {
+    window.DexParts.markSide('sidebarDataInfo', '', [['[\\d.]+ bpm', 'Pulse HR']]);
+    window.DexParts.markSide('recSwitcherPx', '.ri-q-px', [['[\\d.]+%', 'Coverage']]);
+    window.DexParts.markSide('recSwitcherPx', '.ri-sub-px', [
+      ['[\\d.]+ bpm', 'Pulse HR'],
+      ['rMSSD [\\d.]+', 'rMSSD']
+    ]);
+  }
+
   window.PulseLook = { draw, compare, days, clear, state, filter: () => find && filter(), KEY };
 })();

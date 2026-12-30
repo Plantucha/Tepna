@@ -90010,7 +90010,9 @@
           evBadge: (l) => '<i class="ev-probe" data-l="' + l + '"></i>',
           addEventListener: function () {}
         };
-        new Function('window', 'document', parts)(w, doc);
+        new Function('window', 'document', 'MutationObserver', parts)(w, doc, function () {
+          this.observe = function () {};
+        });
         new Function('window', 'document', 'MutationObserver', 'matchMedia', look)(
           w,
           doc,
@@ -167271,7 +167273,7 @@
         T.ok(c[0] + ' through the helper', app.indexOf(c[1]) >= 0, 'not found: ' + c[1]);
       });
       /* The session list draws the rMSSD. That value does not come from the scored beats only, so the count stays off it. */
-      T.ok('the session list draws its rMSSD with no beat count', app.indexOf('rMSSD ${numTxt(s.rmssd)}</div>') >= 0, 'not found');
+      T.ok('the session list draws its rMSSD with no beat count', app.indexOf("${sideVal('rMSSD', s.rmssd, 'rMSSD ' + numTxt(s.rmssd))}</div>") >= 0, 'not found');
       T.ok('…and no call of the helper takes an rMSSD', !/withBeatCount\([^)]*rmssd/.test(app), 'a call names rmssd');
     });
 
@@ -223048,7 +223050,13 @@
       T.ok('4 · PLANT · a page name and a block name in a shared file are found', names(bare(js) + "show('night'); $('#gangSection');") === 'page night, #gangSection');
       T.ok('4 · the parts are a plain script', html.indexOf('<script src="dex-parts-render.js"></script>') > 0);
       T.ok('4 · the parts load before the file that takes them', html.indexOf('src="dex-parts-render.js"') < html.indexOf('src="ecgdex-render.js"') && /= global\.DexParts;/.test(rnd));
-      T.ok('4 · the parts call no analysis part and write to no element', !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|\bfetch\(/.test(bare(parts)));
+      /* One function of the parts writes to the page: `markSide`, for the numbers of the side column. The rest only gives markup. */
+      var drawn = (t) => {
+        var rest = bare(t).replace(/\n {2}function markSide\([\s\S]*?\n {2}\}\n/, '\n');
+        return rest.length < bare(t).length && !/ECGDSP|DexClock|SignalOrchestrate|innerHTML|getElementById|MutationObserver|\bfetch\(/.test(rest);
+      };
+      T.ok('4 · the parts call no analysis part, and only markSide writes to an element', drawn(parts));
+      T.ok('4 · PLANT · a second function that writes is found', !drawn(parts.replace('  function markSide(', "  function other(el) {\n    el.innerHTML = '';\n  }\n  function markSide(")));
     });
 
     group('Shared page parts — touching left-out windows are one hatch, and all hatches lean one way', 'dex-timeline · dex-parts · dex-ui.css · shared · absence', function (T) {
@@ -223379,6 +223387,110 @@
       T.eq('7b · PLANT · a chart color that the light theme leaves out is found', lightInk(oxyPage.replace('--cx-orange: var(--orange);', '')), 'orange');
       /* The word also stands in the side column, where a number can stand. Its legend writes the words itself. */
       T.ok('7b · the legend of the side column does not print a word two times', /:is\(main, aside\) :is\([^)]*\.dx-legend\) \.ev::after \{ content: none; \}/.test(sheet));
+      /* Each number of the side column has its mark: the file card and the list of recordings. */
+      var SIDE = {
+        'ecgdex-night-render.js': [
+          "window.DexParts.markSide('sidebarDataInfo', '', [\n      ['[\\\\d.]+ bpm', 'Mean HR'],\n      ['[\\\\d.]+% analyzable', '% Analyzable']",
+          "window.DexParts.markSide('recSwitcher', '.ri-q', [['[\\\\d.]+%', '% Analyzable']]",
+          "window.DexParts.markSide('recSwitcher', '.ri-sub', [\n      ['[\\\\d.]+ bpm', 'Mean HR'],\n      ['rMSSD [\\\\d.]+', 'rMSSD']"
+        ],
+        'pulsedex-look-render.js': [
+          "window.DexParts.markSide('sidebarDataInfo', '', [['[\\\\d.]+ bpm', 'Pulse HR']]",
+          "window.DexParts.markSide('recSwitcherPx', '.ri-q-px', [['[\\\\d.]+%', 'Coverage']]",
+          "window.DexParts.markSide('recSwitcherPx', '.ri-sub-px', [\n      ['[\\\\d.]+ bpm', 'Pulse HR'],\n      ['rMSSD [\\\\d.]+', 'rMSSD']"
+        ],
+        'ppgdex-app.js': ["sideVal('% Analyzable', s.analyzablePct,", "sideVal('Pulse HR', s.dispHr,", "sideVal('rMSSD', s.rmssd,"],
+        'eegdex-night-render.js': ["badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1)"],
+        'glucodex-app.js': ["(Number.isFinite(r.pctActive) ? evBadge('% Sensor active') : '')"]
+      };
+      var sideGap = (src) => Object.keys(SIDE).reduce((out, f) => out.concat(SIDE[f].filter((c) => String(src[f] || '').indexOf(c) < 0).map((c) => f + ': ' + c)), []);
+      T.eq('7b · each number of the side column has its mark, in five apps', sideGap(env.sources || {}).join(), '');
+      Object.keys(SIDE).forEach((f) => {
+        var without = SIDE[f].filter((c) => {
+          var one = Object.assign({}, env.sources);
+          one[f] = String(one[f]).replace(c, '');
+          return sideGap(one).length === 1;
+        });
+        T.eq('7b · PLANT · ' + f + ' · each number that loses its mark is found', without.length, SIDE[f].length);
+      });
+      /* The mark itself: a value has it, and an absent value does not. */
+      var ppgSide = (String((env.sources || {})['ppgdex-app.js'] || '').match(/function sideVal\(label, v, text\) \{[\s\S]*?\n {2}\}/) || ['function sideVal() { return "not found"; }'])[0];
+      var side = new Function('evBadge', ppgSide + '; return sideVal;')((l) => '[' + l + ']');
+      T.eq(
+        '7b · PpgDex · a value has its mark, a value of 0 too, and an absent value has none',
+        [side('rMSSD', 31, 'rMSSD 31'), side('rMSSD', 0, 'rMSSD 0'), side('rMSSD', null, 'rMSSD —')].join('|'),
+        '<span class="side-val">[rMSSD]rMSSD 31</span>|<span class="side-val">[rMSSD]rMSSD 0</span>|<span class="side-val">rMSSD —</span>'
+      );
+      var RULES = [
+        ['[\\d.]+ bpm', 'Mean HR'],
+        ['rMSSD [\\d.]+', 'rMSSD']
+      ];
+      var parts = (src) => {
+        var w = { evBadge: (l) => '<i title="rMSSD 9 of ' + l + '"></i>' };
+        new Function('window', src)(w);
+        return w.DexParts;
+      };
+      var mark = (src) => ['2.9 h · 56 bpm · rMSSD 0', '— · rMSSD —', '<b title="7 bpm">7 h</b>'].map((h) => parts(src).sideMarks(h, RULES)).join('|');
+      var MARKED =
+        '2.9 h · <span class="side-val"><i title="rMSSD 9 of Mean HR"></i>56 bpm</span> · <span class="side-val"><i title="rMSSD 9 of rMSSD"></i>rMSSD 0</span>|— · rMSSD —|<b title="7 bpm">7 h</b>';
+      T.eq('7b · a number of the side column has its mark, a dash has none, and a tag stays as it is', mark(partInk), MARKED);
+      T.ok('7b · PLANT · a reader that goes into the tags is found', mark(partInk.replace("s[0] === '<' ? s : ", '')) !== MARKED);
+      /* The box is read again only after a change. A write without a change would wake the observer without end. */
+      var runs = (src, text) => {
+        var box = { innerHTML: text, writes: 0, querySelector: () => (/side-val/.test(box.innerHTML) ? {} : null) },
+          cb = null,
+          host = new Proxy(box, {
+            set: (o, k, v) => {
+              o[k] = v;
+              if (k === 'innerHTML') o.writes++;
+              return true;
+            }
+          });
+        var P2 = new Function('window', 'document', 'MutationObserver', src + '; return window.DexParts;')({ evBadge: (l) => '[' + l + ']' }, { getElementById: () => host }, function (f) {
+          cb = f;
+          this.observe = function () {};
+        });
+        P2.markSide('x', '', RULES);
+        cb();
+        cb();
+        return box.writes + ' ' + box.innerHTML;
+      };
+      T.eq('7b · a box with a number is written one time', runs(partInk, '56 bpm'), '1 <span class="side-val">[Mean HR]56 bpm</span>');
+      T.eq('7b · a box with a dash is not written', runs(partInk, '—'), '0 —');
+      T.eq('7b · PLANT · a write without a change is found', runs(partInk.replace('if (marked !== now) ', ''), '—'), '3 —');
+      /* EEGDex writes its own mark: a usable share gets one, and the dash of an absent share gets none. */
+      var eegSrc = String((env.sources || {})['eegdex-night-render.js'] || ''),
+        eegLine = (eegSrc.match(/s\.quality && s\.quality\.analyzablePct != null \? badge\('% Analyzable'\)[^\n]*/) || [''])[0],
+        eegCard = (line) => {
+          var draw = new Function('s', 'badge', 'esc', 'num', 'DASH', 'return ' + (line || "'absent'"));
+          return [97.5, 0, null]
+            .map((v) =>
+              draw(
+                { quality: { analyzablePct: v } },
+                () => '[M]',
+                String,
+                (n, d) => n.toFixed(d),
+                '—'
+              )
+            )
+            .join(' | ');
+        },
+        eegWant = '[M]97.5 % analyzable | [M]0.0 % analyzable | — analyzable';
+      T.eq('7b · EEGDex marks a usable share and not a dash', eegCard(eegLine), eegWant);
+      T.ok('7b · PLANT · a mark on the dash is found', eegCard(eegLine.replace("esc(DASH + ' analyzable')", "badge('% Analyzable') + esc(DASH + ' analyzable')")) !== eegWant);
+      var oneLine = (t) => /aside :is\(\.si-date, \.ri-date, \.ri-date-px\) \{ white-space: nowrap; \}/.test(t);
+      T.ok('7b · the date of a recording stays on one line', oneLine(sheet));
+      T.ok('7b · PLANT · a date that can break is found', !oneLine(sheet.replace('.ri-date-px) { white-space: nowrap; }', '.ri-date-px) { }')));
+      /* Faint notes: a solid gray in the light theme, not a pale ink and not a faded one. */
+      var faint = (t) => /body\.light main span\[style\^="opacity:"\] \{ opacity: 1 !important; color: var\(--text3\); \}/.test(t);
+      T.ok('7b · a faint note has its full ink in the light theme', faint(sheet));
+      T.ok('7b · PLANT · a note that stays faint is found', !faint(sheet.replace('main span[style^="opacity:"] { opacity: 1 !important;', 'main span[style^="opacity:"] { opacity: .6;')));
+      var noteInk = (f) => /body\.light \.prof-sublabel \{ color: var\(--text3\) !important; \}/.test(f);
+      ['OxyDex.src.html', 'HRVDex.src.html'].forEach((f) => {
+        var page = (env.srcHtml || {})[f] || '';
+        T.ok('7b · ' + f + ' · the notes of the profile have the solid gray', noteInk(page));
+        T.ok('7b · PLANT · ' + f + ' · the old gray of the notes is found', !noteInk(page.replace(/(body\.light \.prof-sublabel \{ color: )var\(--text3\)/, '$1#888')));
+      });
       /* A narrow card has no place beside its value, so the small line has its own row there. */
       var lineRow = (t) =>
         /@media screen and \(min-width: 721px\) and \(max-width: 1500px\) \{\s*\.ov-tile:has\(> \.ov-spark\) \{ flex-wrap: wrap;[^}]*\}[^}]*\}\s*\.ov-tile > \.ov-spark \{ position: static;/.test(t);
