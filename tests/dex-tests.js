@@ -2077,6 +2077,12 @@
           };
           T.eq('in mmol/L each of the three formula notes says that it reads mg/dL', formulas(inMmol), [true, true, true]);
           T.eq('…and in mg/dL no note says it', formulas(inMg), [false, false, false]);
+          var jCard = function (unit) {
+            env.GluDisp.set(unit);
+            cap.renderVariability(rU);
+            return (els.variBody.innerHTML.match(/0\.001·\(mean\+SD\)²[^<]*/) || [])[0];
+          };
+          T.eq('the card of the J-index carries the same note', [jCard('mgdl'), jCard('mmol')], ['0.001·(mean+SD)²', '0.001·(mean+SD)² · the formula reads mg/dL']);
           cap.runPipeline((box.__fixture = Object.assign(fixture(), { calib: { applied: true, appliedOffset: -18, bias: 0, sensorMean: 125, labEAG: 125, magnitude: 'small' } })) && {});
           var shift = function () {
             return cap
@@ -160693,6 +160699,20 @@
         T.ok('food log · CONTROL · the dinner alone is one meal', dinner.mealMarkers.length === 1 && /:45$/.test(atDinner), atDinner);
         T.eq('food log · a Total row with no time is the sum of the day and no meal', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
         T.eq('food log · …and one with a time is no meal too', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,11:59 PM,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
+        var snack = pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Snack,30\n2026-07-13,6:30 PM,Dinner,45');
+        T.eq('food log · a serving with no time is no meal at 00:00', sumOf(snack), '0||' + atDinner);
+        T.eq('food log · …and the status line counts it', stat(snack).text, '✅ no daily total · servings → 1 meal markers · 1 serving with no time is no meal marker');
+        T.eq(
+          'food log · …two of them, and a Total row with no time is not one',
+          stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,105\n2026-07-13,,Snack,30\n2026-07-14,,Snack,30\n2026-07-13,6:30 PM,Dinner,45')).text.split(' · ').pop(),
+          '2 servings with no time are no meal markers'
+        );
+        var noClock = pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-14,,Total,130');
+        T.eq(
+          'food log · CONTROL · a log where no row has a time stays a daily summary',
+          [noClock.shape, noClock.nDays, noClock.servingsNoTime, stat(noClock).text].join('|'),
+          'daily|2|0|✅ 2-day daily summary'
+        );
         T.eq(
           'food log · CONTROL · a log with a Total row still gives its count of days',
           stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')).text.split(' servings')[0],
