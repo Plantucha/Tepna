@@ -215838,6 +215838,14 @@
       var unreg = (nf.warnings || []).filter(function (w) {
         return /not registered in the Integrator/.test(String(w));
       });
+      var unregOf = function (n) {
+        return (
+          NF({ schema: { name: 'ganglior.node-export', version: 1, node: n }, recording: { startEpochMs: t0, durSec: 3600 }, ganglior_events: [] }, n + '.node-export.json').warnings || []
+        ).filter(function (w) {
+          return /not registered in the Integrator/.test(String(w));
+        }).length;
+      };
+      T.eq('🔴 EEGDex gives its sleep stages to two pages, so no warning says that it is excluded', unregOf('EEGDex'), 0);
       T.ok('MotionDex is a REGISTERED node (no R2 unregistered warning)', unreg.length === 0, unreg.join('; ') || 'clean');
       T.ok('normalizeFile yields a MotionDex record', !!(nf.recs && nf.recs.length && nf.recs[0].node === 'MotionDex'));
       var rec = nf.recs[0];

@@ -2254,7 +2254,8 @@ function _normalizeFile(json, filename) {
   // ── R2 GUARD: every recognized node must resolve to a registered color + a
   //    summary adapter, or it silently becomes grey "Unknown" and drops out of
   //    fusion (the PpgDex bug). Surface it loudly instead of failing quietly. ──
-  var KNOWN_NODES = ['ECGDex', 'OxyDex', 'GlucoDex', 'PulseDex', 'PpgDex', 'HRVDex', 'CPAPDex', 'MotionDex'];
+  // EEGDex has no summary adapter: it gives its sleep stages through `series.stage`, and two pages use them.
+  var KNOWN_NODES = ['ECGDex', 'OxyDex', 'GlucoDex', 'PulseDex', 'PpgDex', 'HRVDex', 'CPAPDex', 'MotionDex', 'EEGDex'];
   if (node !== 'Unknown' && KNOWN_NODES.indexOf(node) < 0) {
     warnings.push('Node "' + node + '" is not registered in the Integrator (no color / summary adapter) — ' + 'it will load but be excluded from fusion. Add it to NODE_COLORS + the summary branch.');
   }
