@@ -4221,7 +4221,7 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('Sleep Eff', ms2.sleepEff + '%', 'motion=0 time', '') +
-      metric('WASO %', ms2.wasoPct + '%', 'post-onset awake', '') +
+      metric('WASO %', ms2.wasoPct + '%', 'share of 5-minute windows with more than 5 % movement', '') +
       metric('WASO Win', ms2.wasoWindows, '5-min windows', '') +
       metric('Pos Shifts', ms2.posShifts, 'position changes', ms2.posShifts <= 2 ? 'good' : ms2.posShifts <= 4 ? 'warn' : 'bad') +
       '</div>';
@@ -4234,7 +4234,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Sleep Architecture <span class="cite-note">(HR-valley ultradian proxy)</span></div>';
     html +=
       '<div class="grid">' +
-      metric('WASO', sla.wasoMin != null ? sla.wasoMin : '—', 'min awake post-onset', '') +
+      metric('WASO', sla.wasoMin != null ? sla.wasoMin : '—', 'minutes with movement after the first sleep', '') +
       metric('SOL', sla.solMin != null ? sla.solMin : '—', 'min to sleep onset', sla.solMin == null ? '' : sla.solMin < 15 ? 'good' : sla.solMin < 30 ? 'warn' : 'bad') +
       metric(
         'Ultradian Cycles',

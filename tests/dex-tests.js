@@ -89924,6 +89924,20 @@
         var k = named.filter((x) => x[0] === p).length;
         T.ok(p + ' has 10 to 15 cards', k >= 10 && k <= 15, String(k));
       });
+      /* The three WASO cards name what the file counts: WASO is seconds with movement, the other two are windows. */
+      var wasoRow = (old) =>
+          cards
+            .split('\n')
+            .filter((l) => l.indexOf("'" + old + "'") > 0)
+            .join(),
+        WASO_MIN = 'minutes with movement after the first sleep',
+        WASO_SHARE = 'share of 5-minute windows with more than 5 % movement';
+      T.ok('WASO says minutes with movement', wasoRow('WASO').indexOf("'" + WASO_MIN + "'") > 0, wasoRow('WASO'));
+      T.ok('WASO % says share of windows, with the tip', wasoRow('WASO %').indexOf("'" + WASO_SHARE + "', FROM30]") > 0, wasoRow('WASO %'));
+      T.ok('WASO windows says windows, with the tip', wasoRow('WASO Win').indexOf("'5-minute windows with more than 5 % movement', FROM30]") > 0, wasoRow('WASO Win'));
+      T.ok('the tip names the start of the windows', look.indexOf("FROM30 = 'The windows start 30 minutes into the file.'") > 0 && /\$\{tip \? ` title="\$\{esc\(tip\)\}"`/.test(look));
+      T.ok('the tiles of the render file have the same words', render.indexOf("'%', '" + WASO_SHARE + "'") > 0 && render.indexOf("'—', '" + WASO_MIN + "'") > 0);
+      T.ok('no WASO text says awake', !/post-onset awake|awake post-onset|awake after the first sleep/.test(look + render));
 
       // ── a full night ──────────────────────────────────────────────────────
       A.L.draw([night()]);
