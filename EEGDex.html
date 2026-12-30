@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="6cd3fb1a99bb" data-compute-hash="0f0b1407f870">
+<html lang="en" data-manifest-hash="fda7c8007795" data-compute-hash="3fc653a5119e">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3+QQvDvyakUBTy0XpMIsHXi9ltxW13wA5tFzF+K1cSs=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-D+jI9caQun6lqGAtTqigdxWi6zuQXjuii1TzceqhK9A=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-gQasNRk916DoeVQ79ZuVUBZHkC8e+yiHpAFtnsa7+bU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-3+QQvDvyakUBTy0XpMIsHXi9ltxW13wA5tFzF+K1cSs=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-ARYEQxVw5+vhxVxlGo71CtSkCQj5H8MsLoarTyMyDBw=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.1.0</title>
@@ -3717,6 +3717,8 @@ main .eg-pow { display: block; width: 100%; height: auto; }
   .eg-scr { display: none; }
   .eg-prt { display: inline; }
   .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
+  /* The summary leaves its page for the time of the print. An empty page would take a sheet of its own. */
+  .dx-page:not(:has(> *)) { display: none; }
 }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
@@ -15416,9 +15418,6 @@ global.EegRegistry = {
     'egSpectroEv nightSummary nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
       ' '
     );
-  /* The report goes on white paper. A dark page would print pale titles on it, so the print takes the
-     light colors and the page gets its own colors back after it. */
-  let wasDark = false;
   /* The first part of the report ends with its summary, and the spectrogram belongs to a later part. */
   let home = null;
   window.addEventListener('beforeprint', () => {
@@ -15433,14 +15432,10 @@ global.EegRegistry = {
       home = sum.parentNode;
       end.after(sum);
     }
-    wasDark = !document.body.classList.contains('light');
-    if (wasDark) document.body.classList.add('light');
   });
   window.addEventListener('afterprint', () => {
     if (home) home.append($('nightSummary'));
     home = null;
-    if (wasDark) document.body.classList.remove('light');
-    wasDark = false;
   });
 
   function clear() {
@@ -18979,8 +18974,7 @@ global.EegRegistry = {
   var EEG_NO_SNR = 'not-measured: this node computes a per-epoch band spectrum and no in-band-to-out-of-band ratio, so the ratio is uncomputed rather than absent from the signal';
   var EEG_NO_MAINS =
     'not-measured: this node runs no mains census, so the share of power at the mains line is uncomputed — the rate does see the line, which is why this reads as uncomputed and not as unreachable';
-  var EEG_NO_RAIL_RANGE =
-    'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip (the ACC-rail rule, board #9467 item 4)';
+  var EEG_NO_RAIL_RANGE = 'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip';
 
   var EEG_DECLARED_IS_SCALE =
     'declared-range-is-not-a-limit: samples of this channel go past the declared range, so that range is a scale and not a rail, and this road gives no stored full scale to count a clip against';
