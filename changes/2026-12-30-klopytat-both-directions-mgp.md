@@ -11,4 +11,4 @@ The card says that the direction is not clear and that Klopytat can miss PVCs. I
 
 With a clear direction, each beat, score and call stays the same.
 
-The app uses the beat finder of ECGDex, so its beats can differ from those of the released tool.
+With the same beat marks, the app and the released tool gave the same answer for each beat of 17 made-up signals. The app uses the current beat finder of ECGDex, and the released tool holds an older one. So some marks differ by up to 0.1 s, and a few answers differ for this reason.
