@@ -225,6 +225,11 @@
     if (!Number.isFinite(c) || !Number.isFinite(sp) || sp - c < 1) return '';
     return ' · ' + Math.round(c) + ' of ' + Math.round(sp) + ' s';
   }
+  /* Why the index is absent, in the words of the page. One text for the card, the tile and the row. */
+  function perfAbsentText(value, reason) {
+    if (Number.isFinite(value)) return '';
+    return reason === 'too-few-pulses' ? 'Fewer than 4 clean pulses in the part that was read' : 'No light signal to read';
+  }
   /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
      `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
      The chip read 4 / 1 / 0.4 here, which no source gives, so one index graded two ways on one page.
@@ -829,6 +834,7 @@
     renderHrvBench,
     perfusionBand,
     perfCoverText,
+    perfAbsentText,
     rateLabel,
     pnn50Sev,
     rateSub,

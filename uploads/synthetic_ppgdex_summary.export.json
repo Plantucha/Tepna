@@ -367,7 +367,8 @@
         "reason": null
       }
     ],
-    "perWindowReason": null
+    "perWindowReason": null,
+    "perWindowStartSec": 0
   },
   "morphologyReason": null,
   "channelStability": null,
