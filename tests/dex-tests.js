@@ -93740,6 +93740,106 @@
       T.ok('the beat mask holds the beats that the artifact gate left out', masked > 0 && res.morph.beatMask.length === res.refIdx.length, masked + ' of ' + res.refIdx.length);
     });
 
+    group('ECGDex Klopytat · both directions · an answer stays only where the two directions agree', 'ecgdex-klopytat · ecgdex-dsp · absence', function (T) {
+      var K = env.ECGKlopytat,
+        D = env.ECGDSP;
+      if (!K || !env.klopytatNet || !D || typeof D.oppositeBeats !== 'function') {
+        T.skip('ecgdex-klopytat.js, its net file and ECGDSP.oppositeBeats loaded', 'not loaded');
+        return;
+      }
+      K.net = env.klopytatNet;
+      /* The rule alone, on made-up answers. The wanted partners follow `pairs` of `tools/direction.py` v0.2.0. */
+      var pairs = (P, Q) => Array.from(K._.partners(P, Q)).join(' ');
+      T.eq('marks 13 samples apart are one beat, and 14 are not', [pairs([100], [113]), pairs([100], [87]), pairs([100], [114]), pairs([100], [86])], ['0', '0', '-1', '-1']);
+      T.eq('the nearest pair goes first, and a beat has one partner', [pairs([100, 110], [109]), pairs([100], [92, 103])], ['-1 0', '1']);
+      T.eq('at the same distance the earlier pair goes first', [pairs([100], [95, 105]), pairs([95, 105], [100])], ['0', '0 -1']);
+      var rule = (c, d) => K._.directionRule({ P: [100], called: [c] }, { P: [104], called: [d] })[0];
+      T.eq(
+        'one answer stays when the two are the same, and each other pair gives no answer',
+        [rule(true, true), rule(false, false), rule(true, false), rule(false, true), rule(true, null), rule(null, true)],
+        [true, false, null, null, null, null]
+      );
+
+      /* The whole caller. */
+      var isV = (i) => i > 10 && i % 17 === 9,
+        r = madeUpEcg(
+          rrList(60, (i) => (isV(i + 1) ? 0.56 : isV(i) ? 1.12 : 0.84 + 0.01 * (i % 5))),
+          isV
+        ),
+        V = [26, 43],
+        run = (opposite) => K.call(r.x, 130, r.P, false, opposite === undefined ? {} : { opposite: opposite }),
+        one = run(),
+        figures = (o) => JSON.stringify([o.called, Array.from(o.score), o.nPVC, o.pvcBurden, o.beatsAnswered, o.beatsRefused, o.beatsByNets, o.reason]);
+      T.eq('CONTROL · one direction calls the two wide early beats', [one.nPVC, V.map((i) => one.called[i])], [2, [true, true]]);
+      T.eq('a clear direction compares nothing, and the count says so with null', [one.beatsRefusedByDirection, run(null).beatsRefusedByDirection], [null, null]);
+      T.eq('a clear direction gives each call and each score of before', figures(run(null)), figures(one));
+      var both = run(r.P);
+      T.eq('the same marks for both directions refuse no beat', [both.called, both.nPVC, both.beatsRefusedByDirection], [one.called, 2, 0]);
+      var absent = run(Array.from(r.P).filter((_, i) => i !== 26));
+      T.eq('a PVC that the other direction does not hold gets no answer', [absent.called[26], absent.beatsAnswered < one.beatsAnswered, absent.beatsRefusedByDirection > 0], [null, true, true]);
+      T.eq(
+        '… and the count, the share and the refused beats follow',
+        [absent.nPVC, absent.beatsRefused + absent.beatsAnswered, absent.pvcBurden],
+        [absent.called.filter((c) => c === true).length, 60, +((100 * absent.nPVC) / absent.beatsAnswered).toFixed(2)]
+      );
+      var none = run([]);
+      T.eq(
+        'no beat in the other direction gives no count, with its own reason',
+        [none.state, none.nPVC, none.pvcBurden, none.reason, none.beatsRefusedByDirection],
+        ['done', null, null, 'the-directions-do-not-agree', 60]
+      );
+      T.eq('… and no beat with a neighbourhood keeps the old reason', K.call(r.x, 130, r.P, false, { masked: r.P.map(() => 1), opposite: [] }).reason, 'every-beat-refused');
+      /* The page works in slices: the share rises over both lists and ends at 1, with the same answer. */
+      var st = K.start(r.x, 130, r.P, { opposite: r.P }),
+        shares = [];
+      T.eq('an unfinished run gives no answer', K.finish(st).state, 'running');
+      while (!shares.length || (shares[shares.length - 1] < 1 && shares.length < 50)) shares.push(K.step(st, 20));
+      T.eq('the share rises over both lists', shares, [20 / 120, 40 / 120, 60 / 120, 80 / 120, 100 / 120, 1]);
+      T.eq('… and the slices give the answer of the whole run', figures(K.finish(st)), figures(both));
+
+      /* Which recording gets the second list. */
+      var neg = (x) => Int16Array.from(x, (v) => (v === -32768 ? 32767 : -v)),
+        list = (x, wave, turnedX) => D.oppositeBeats(x, 130, wave, turnedX || x, r.P),
+        refined = (x) => {
+          var bp = D.bandpass(x, 130);
+          return Array.from(D.refinePeaks(bp, D.detectPeaks(x, bp, 130), 130, x).refIdx);
+        };
+      T.eq('a clear direction and a recording with no beat get no second list', [list(r.x, { reason: null }), list(r.x, { reason: 'no-beat-to-read' })], [null, null]);
+      ['main-wave-direction-not-clear', 'main-wave-direction-changes'].forEach((reason) =>
+        T.eq(reason + ' gets the beats of the opposite samples', Array.from(list(r.x, { reason: reason })), refined(neg(r.x)))
+      );
+      T.eq('a turned signal that points up after the turn gets none', list(neg(r.x), { turnedOver: true, reason: null }, r.x), null);
+      T.ok(
+        '… and one that does not point up after the turn gets the beats of the samples as stored',
+        JSON.stringify(Array.from(list(r.x, { turnedOver: true, reason: null }, neg(r.x)))) === JSON.stringify(refined(r.x))
+      );
+      T.eq('a flat signal gives an empty list and no error', list(new Int16Array(4000), { reason: 'main-wave-direction-changes' }).length, 0);
+
+      /* The words, and the way from the result to the caller. */
+      var U = env.ECGUI,
+        say = (w) => U.waveNotice(w, false, true).replace(/<[^>]+>/g, '');
+      if (!U || typeof U.waveNotice !== 'function') T.skip('ECGUI.waveNotice loaded', 'not loaded');
+      else {
+        var miss = 'Klopytat gives an answer only where both directions agree, so it can miss PVCs.';
+        T.eq('the text for a direction that is not clear', say({ reason: 'main-wave-direction-not-clear' }), 'The direction of the main wave is not clear. ' + miss);
+        T.eq('the text for a direction that changes', say({ reason: 'main-wave-direction-changes' }), 'The main wave points up in some parts of this recording and down in others. ' + miss);
+        T.eq(
+          'the text for a turned signal',
+          say({ turnedOver: true, reason: null }),
+          'The main wave points down in this recording. The app turned the signal, and the direction is still not clear. ' + miss
+        );
+      }
+      var src = env.sources || {},
+        app = String(src['ecgdex-app.js'] || ''),
+        checksSrc = String(src['ecgdex-checks-render.js'] || '');
+      if (!app || !checksSrc) T.skip('the sources of the page', 'not loaded');
+      else {
+        T.ok('the page gives the second list to the caller', app.indexOf('masked: m.beatMask, opposite: m.oppositeIdx }') > 0);
+        T.ok('the page has words for the new reason', app.indexOf("'the-directions-do-not-agree': '") > 0);
+        T.ok('the notice at this card depends on the second list', checksSrc.indexOf("id === 'wvKlopytat' && !!(r.morph && r.morph.oppositeIdx)") > 0);
+      }
+    });
+
     group('ECGDex Klopytat · the port gives the answers of the original program, and it refuses by name', 'ecgdex-klopytat · parity · absence', function (T) {
       var K = env.ECGKlopytat;
       if (!K || !env.klopytatNet) {

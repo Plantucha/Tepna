@@ -1273,6 +1273,21 @@
     return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave, samples: copy };
   }
 
+  /* THE BEATS OF THE OTHER DIRECTION, for Klopytat (its rule `tools/direction.py`, v0.2.0). They are null where the
+     direction is clear. They exist where it is not clear or changes, and where the turned signal still does not
+     clearly point up. No other figure reads them. */
+  /** @param {Int16Array} int16 @param {number} fs @param {any} wave @param {Int16Array} oriented @param {ArrayLike<number>} refIdx */
+  function oppositeBeats(int16, fs, wave, oriented, refIdx) {
+    if (wave.turnedOver) {
+      const after = mainWaveDirection(oriented, refIdx, fs);
+      if (after.reason == null && !after.turnedOver) return null;
+    } else if (wave.reason !== 'main-wave-direction-not-clear' && wave.reason !== 'main-wave-direction-changes') return null;
+    const copy = wave.turnedOver ? int16 : oppositeSamples(int16),
+      bp = bandpass(copy, fs),
+      peaks = detectPeaks(copy, bp, fs);
+    return peaks.length < 12 ? new Float64Array(0) : refinePeaks(bp, peaks, fs, copy).refIdx;
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  SUB-SAMPLE R-PEAK REFINEMENT — parabolic vertex on the band-passed signal.
   //  delta = 0.5*(a-c)/(a-2b+c);  t = (i+delta)/fs.  Recovers ~Ts/10 (~0.8 ms).
@@ -6242,6 +6257,7 @@
            never a borrowed one, and `ecgBuildMeasurementBlocks` carries it to a reader. */
         if (morph) {
           /* What Klopytat needs beside the beats, for the page that runs it later. */
+          morph.oppositeIdx = oppositeBeats(int16, fs, mainWave, oriented, refIdx);
           morph.beatMask = Uint8Array.from(_sqiMorph, (v, k) => (v === 0 && sqi[k] > 0 ? 1 : 0));
           morph.joins = (Array.isArray(rec.gaps) ? rec.gaps : []).filter((g) => g && Number.isFinite(g.idx)).map((g) => g.idx);
           morph.beatsArtifactMasked = _conf.calibrated ? _maskedBeats : null;
@@ -9289,6 +9305,8 @@
                   pvcBurdenPct: r.morph.klopytat.pvcBurden == null ? null : r.morph.klopytat.pvcBurden,
                   beatsAnswered: r.morph.klopytat.beatsAnswered == null ? null : r.morph.klopytat.beatsAnswered,
                   beatsRefused: r.morph.klopytat.beatsRefused == null ? null : r.morph.klopytat.beatsRefused,
+                  /* null: the direction of the main wave is clear, so nothing was compared */
+                  beatsRefusedByDirection: r.morph.klopytat.beatsRefusedByDirection == null ? null : r.morph.klopytat.beatsRefusedByDirection,
                   note: r.morph.klopytat.limits == null ? null : r.morph.klopytat.limits
                 }
               : { state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }
@@ -9662,6 +9680,7 @@
     beatHeights,
     mainWaveDirection,
     detectOriented,
+    oppositeBeats,
     cardiorespCoupling,
     plvWindows: _plvWindows, // the one phase-lock function of the record and its moved copies
     crcChance: _crcChance, // the chance level and its four refusals

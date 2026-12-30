@@ -1821,7 +1821,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
     'net-not-loaded': 'its networks are not in this page',
     'too-few-beats': 'the recording holds too few beats',
-    'every-beat-refused': 'no beat had a neighbourhood it can read'
+    'every-beat-refused': 'no beat had a neighbourhood it can read',
+    'the-directions-do-not-agree': 'the direction of the main wave is not clear, and the two directions agree on no beat'
   };
   function renderKlopytat(r) {
     const el = $('klopytatBody'),
@@ -1857,7 +1858,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     } else {
       const klopTiles = `<div class="klop-out"><div class="q-grid">
         <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
-        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout${k.beatsRefusedByDirection == null ? '' : `, ${k.beatsRefusedByDirection.toLocaleString('en-US')} of them because the two directions do not agree`}</div></div>
       </div></div>`;
       el.innerHTML = klopTiles;
       note.textContent = k.limits;
@@ -1878,7 +1879,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         k.waits = false;
         show();
         const t0 = performance.now();
-        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
+        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask, opposite: m.oppositeIdx }, (share) => {
           k.share = share;
           if (share >= 0.1 && share < 1) k.left = Math.ceil(((performance.now() - t0) / 1000) * (1 / share - 1));
           show();
