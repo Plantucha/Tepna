@@ -233265,10 +233265,11 @@
               Q.sb.__r = absent(Object.assign({}, GOOD, LINE, o));
               return Q.run('wtRowObj(__r)');
             };
+            var WINS = '5-min windows; whole record for Tri Index, TINN, Decel Cap, Accel Cap, PIP %';
             T.eq(
               '#31431 · the daily line names what its HRV figures read',
-              [{}, { nWindows: 2 }, { longRec: false, nWindows: null }].map((o) => daily(o)['HRV basis']).join(' | '),
-              '5-min windows | whole record | whole record'
+              [{}, { nWindows: 3 }, { nWindows: 2 }, { longRec: false, nWindows: null }].map((o) => daily(o)['HRV basis']).join(' | '),
+              [WINS, WINS, 'whole record', 'whole record'].join(' | ')
             );
             T.eq(
               '#31431 · …and a refused whole record adds its reason',
@@ -233294,7 +233295,7 @@
             var cols = Q.run('EXTRA_COLS.slice()'),
               newLine = dailyCsv(cols),
               oldLine = dailyCsv(cols.filter((c) => c !== 'HRV basis'));
-            T.ok('#31431 · the file holds the column (ANTI-VACUITY)', /VO2 adj,HRV basis\r\n/.test(newLine) && /,5-min windows\r\n/.test(newLine) && !/HRV basis/.test(oldLine), newLine);
+            T.ok('#31431 · the file holds the column (ANTI-VACUITY)', /VO2 adj,HRV basis\r\n/.test(newLine) && newLine.includes(',"' + WINS + '"\r\n') && !/HRV basis/.test(oldLine), newLine);
             if (env.HRVDex && typeof env.HRVDex.parseRows === 'function') {
               var readBy = (csv) => {
                 var o = env.HRVDex.parseRows(csv);
@@ -233308,6 +233309,7 @@
                 delete o['HRV basis'];
                 return o;
               });
+              T.eq('#31431 · …and keeps the text of the new cell whole', hNew.map((r) => r['HRV basis']).join(), WINS);
               T.eq('#31431 · …and finds the same row as without the column', JSON.stringify(rest), JSON.stringify(readBy(oldLine)));
             } else T.skip('#31431 · HRVDex reads the new line', 'HRVDex not co-loaded in this runner');
             var notes = (o) => {

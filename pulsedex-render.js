@@ -850,10 +850,13 @@ const EXTRA_COLS = [
 ];
 
 /* What the HRV figures of the daily line read. A long recording gives the middle value of its 5-min windows. With
-   fewer than three windows there is no such middle value, and the line holds the figures of the whole record. */
+   fewer than three windows there is no such middle value, and the line holds the figures of the whole record. Five
+   columns always read the whole record. A refused record leaves those five empty, so its text does not name them. */
 function pdHrvBasis(r) {
-  const basis = r.longRec && r.nWindows >= 3 ? '5-min windows' : 'whole record';
-  return r.hrvReason ? basis + '; whole record refused: ' + r.hrvReason : basis;
+  const windows = r.longRec && r.nWindows >= 3,
+    basis = windows ? '5-min windows' : 'whole record';
+  if (r.hrvReason) return basis + '; whole record refused: ' + r.hrvReason;
+  return windows ? basis + '; whole record for Tri Index, TINN, Decel Cap, Accel Cap, PIP %' : basis;
 }
 
 // One measurement → {col:value}. Long recordings export per-window MEDIANS (the
