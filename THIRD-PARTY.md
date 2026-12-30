@@ -614,10 +614,71 @@ one ECG lead*, version 0.1.1. Software. Zenodo.
 blind read, and the papers behind the method. This repository holds no signal of those sets.
 
 **The false-alarm study.** `pre-statements/2026-12-19-busit-false-alarm-study.result.md` gives counts from
-three open sets, and this repository holds no signal of them. ECGDex prints one share, from the set
+three open sets, and this repository holds no signal of them. ECGDex prints two results of the earlier rule,
+6.07 % of 1,121 people and 32 of 560 people. Both come from the set
 Autonomic Aging 1.0.0 (ODbL 1.0). Its paper: Schumann A, Bär KJ. (2022). *Autonomic aging – A dataset to
 quantify changes of cardiovascular autonomic function during healthy aging.* Scientific Data 9:95.
 doi:10.1038/s41597-022-01202-y. The plan of the study names the two other sets.
+
+## Busit 0.3 and tenhz-af in ECGDex
+
+`ecgdex-busit.js` is the AF screen of ECGDex. It holds the engine of Busit 0.3.0 with its settings. The
+engine is a port of the program tenhz-af v2.2, and its numbers come from the model file of that program.
+
+| artefact | source | identifier and version | licence | what this project did |
+|---|---|---|---|---|
+| `ecgdex-busit.js` | Busit, `engine3.mjs` and the answer rule of `screen.mjs` | Planicka 2026, release `v0.3.0`; the DOI of all versions is `10.5281/zenodo.25418381`; <https://github.com/Plantucha/busit> | Apache-2.0 in both, © 2026 Michal Planicka | It put the engine and its numbers in one file for the page. It splits the record at a dropout, and it counts the lost time as time with no window. The release counts the time with beats. ECGDex counts the time in windows of 64 beats, so it says "Insufficient" more often |
+| the detector, the features and the model in that file | tenhz-af v2.2, Titus Jayarathna | the copy in `third-party/tenhz-af/` of Busit | MIT | Busit wrote the Python program again in JavaScript |
+
+ECGDex states two results of Busit 0.3: 96.9 % over 42 patients, and 2 of 560 people. Both come from the
+original Python program. The notice of
+tenhz-af:
+
+```
+MIT License
+
+Copyright (c) 2026 Titus Jayarathna
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## The Klopytat nets in ECGDex
+
+`ecgdex-klopytat.js` and `ecg-klopytat-plan15-net.json` are a second caller of PVCs. Klopytat is a
+separate project of the same author. The release is `v0.1.0`: <https://github.com/Plantucha/klopytat>.
+Planicka 2026: the DOI of all versions is `10.5281/zenodo.25683939`.
+
+- The code, `ecgdex-klopytat.js`, is Apache-2.0, © 2026 Michal Planicka.
+- The numbers, `ecg-klopytat-plan15-net.json`, are CC BY 4.0
+  (<https://creativecommons.org/licenses/by/4.0/>). Credit: "Klopytat v0.1.0, © 2026 Michal Planicka,
+  CC BY 4.0". One change: each weight is rounded to one signed byte.
+
+The nets were fitted on the three sets below. This repository holds no recording of them.
+
+| corpus | identifier and version | licence |
+|---|---|---|
+| MIT-BIH Arrhythmia Database | PhysioNet `mitdb` | Open Data Commons Attribution License v1.0 |
+| MIT-BIH Normal Sinus Rhythm Database | PhysioNet `nsrdb` | Open Data Commons Attribution License v1.0 |
+| MIT-BIH Noise Stress Test Database | PhysioNet `nstdb` | Open Data Commons Attribution License v1.0 |
+
+The Klopytat project read the three licences on the project pages on 2026-12-20. A later form of the nets
+used a set with a non-commercial licence. That form is not in this repository.
 
 ## LOINC codes in the FHIR export
 

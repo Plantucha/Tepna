@@ -377,10 +377,16 @@
       af = m.af || {},
       out = [],
       ev = [];
-    if (fin(af.suspiciousPct) && af.windowsScored > 0) {
-      out.push(`The rhythm screen flagged ${af.suspiciousPct} % of ${some(af.windowsScored, 'window', 'windows')}.`);
+    const screen = window.ECGUI.afView(af);
+    if (fin(screen.pct)) {
+      const n = af.engine ? af.windows : af.windowsScored;
+      out.push(
+        af.engine
+          ? `The rhythm screen marked ${screen.pct} % of the analysed time, over ${some(n, 'window', 'windows')} of 64 beats.`
+          : `The rhythm screen flagged ${screen.pct} % of ${some(n, 'window', 'windows')}.`
+      );
       ev.push('Rhythm screen', 'AF screen');
-    } else out.push(`The rhythm screen gave no result: ${af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen'}.`);
+    } else out.push(`The rhythm screen gave no result: ${screen.why}.`);
     if (m.beatsAssessed > 0 && fin(m.nPAC) && fin(m.nPVC)) {
       out.push(
         `The beat classifier marked ${some(m.nPAC, 'PAC', 'PACs')} and ${some(m.nPVC, 'PVC', 'PVCs')} in ${some(m.beatsAssessed, 'assessed beat', 'assessed beats')}${m.beatsUnassessed > 0 ? `, and ${m.beatsUnassessed.toLocaleString('en-US')} more could not be assessed` : ''}.`
