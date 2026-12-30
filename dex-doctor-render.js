@@ -7,8 +7,9 @@
  * one note or null. The limits and the words live here, and no app keeps a copy (boards #29274 and #29286).
  *
  * WHO GETS NO NOTE: an absent or refused value, a value whose quality check failed (`ok: false`), and sample data.
- * WHAT HAS NO RULE, ON PURPOSE: QTc, a pause, Cheyne-Stokes, extra beats, one low oxygen sample, HRV, scores,
- * sleep stages, EEG and movement. No sourced limit applies to our figure of them.
+ * WHAT HAS NO RULE, ON PURPOSE: QTc, because Tepna did not test its QT against the marks of experts. A pause,
+ * Cheyne-Stokes, extra beats, one low oxygen sample, HRV, scores, sleep stages, EEG and movement, because we
+ * found no limit with a source.
  *
  * `ours` names the part of a limit that Tepna chose. The guide of each app prints "chosen by Tepna" beside it.
  * Exposes window.DexDoctor
@@ -68,13 +69,13 @@
     /* `value` is the longest run in minutes, from `longestRunMin`, over minutes with no movement. */
     hrHigh: {
       hit: (x) => num(x.value) && x.value >= LIMITS.hrMin,
-      reason: () => 'Your heart rate stayed above 130 at rest.',
+      reason: () => `Your heart rate stayed above 130 at rest for ${LIMITS.hrMin} minutes or more.`,
       source: NEWS2 + ', the highest score of the pulse',
       ours: '10 minutes or more in one run'
     },
     hrLow: {
       hit: (x) => num(x.value) && x.value >= LIMITS.hrMin,
-      reason: () => 'Your heart rate stayed at 40 or below.',
+      reason: () => `Your heart rate stayed at 40 or below for ${LIMITS.hrMin} minutes or more.`,
       more: 'A low heart rate can be normal in sleep and in trained persons.',
       source: NEWS2 + ', the highest score of the pulse',
       ours: '10 minutes or more in one run'
@@ -120,7 +121,8 @@
       }
       if (from == null || p.min - last > stepMin * 1.5) from = p.min;
       last = p.min;
-      best = Math.max(best, last - from + stepMin);
+      /* Fractions of a minute add up to a hair under 10. The step of a millionth of a minute removes that. */
+      best = Math.max(best, Math.round((last - from + stepMin) * 1e6) / 1e6);
     }
     return best;
   }

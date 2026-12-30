@@ -32299,6 +32299,15 @@
       });
       T.eq('ten minutes at 40 bpm give the sentence', ids(hr(line(40, 600))), 'hrLow');
       T.eq('one second less gives none', ids(hr(line(40, 599))), null);
+      T.eq('ten minutes that start at second 370 give the sentence too', ids(hr(line(60, 370).concat(line(40, 600)))), 'hrLow');
+      T.eq('599 seconds that start at second 370 give none', ids(hr(line(60, 370).concat(line(40, 599), line(60, 9)))), null);
+      var starts = Array.from({ length: 3000 }, (_, k) => k),
+        run = (k, n) =>
+          env.DexDoctor.lowRunMin(
+            Array.from({ length: n }, (_, i) => ({ min: (k + i) / 60, v: 40 })),
+            1 / 60
+          );
+      T.eq('the start second does not change the length: 3,000 starts, 600 and 599 seconds', starts.filter((k) => run(k, 600) !== 10 || !(run(k, 599) < 10)).length, 0);
       T.eq('ten minutes at 41 bpm give none', ids(hr(line(41, 600))), null);
       T.eq('an absent second ends the run (§∅)', ids(hr(line(38, 599).concat([null], line(38, 599)))), null);
       T.eq('a rate of 150 for an hour gives none: the app has no signal for "at rest"', ids(hr(line(150, 3600))), null);
@@ -32347,8 +32356,8 @@
           FAULT + 'If it shows again, or if you feel unwell, show this page to the team that manages your therapy.'
         ],
         ['rhythm', { value: true }, { value: false }, 'Your heartbeat was irregular in this recording.', DOCTOR],
-        ['hrHigh', { value: 10 }, { value: 9 }, 'Your heart rate stayed above 130 at rest.', DOCTOR],
-        ['hrLow', { value: 10 }, { value: 9 }, 'Your heart rate stayed at 40 or below.', 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR],
+        ['hrHigh', { value: 10 }, { value: 9 }, 'Your heart rate stayed above 130 at rest for 10 minutes or more.', DOCTOR],
+        ['hrLow', { value: 10 }, { value: 9 }, 'Your heart rate stayed at 40 or below for 10 minutes or more.', 'A low heart rate can be normal in sleep and in trained persons. ' + DOCTOR],
         ['gluLow', { value: 15 }, { value: 14 }, 'Your glucose was below 3.0 mmol/L for 15 minutes or more.', FAULT + 'Tell your diabetes team about it, also if you felt nothing.'],
         ['gluHigh', { value: 120 }, { value: 119 }, 'Your glucose stayed at 16.7 mmol/L or above for 2 hours or more.', DOCTOR]
       ];
@@ -32393,7 +32402,7 @@
           .join(),
         'ox88,odi4,ahi,hrHigh,hrLow,gluHigh'
       );
-      T.eq('two values give one note with both reasons', two.reasons.join('|'), 'Your oxygen was below 88 % for 12.3 minutes.|Your heart rate stayed at 40 or below.');
+      T.eq('two values give one note with both reasons', two.reasons.join('|'), 'Your oxygen was below 88 % for 12.3 minutes.|Your heart rate stayed at 40 or below for 10 minutes or more.');
       var h = D.html(two);
       T.eq('…and the common text and the last line stand one time', [h.split('A sensor fault').length, h.split('call the emergency number').length, h.split('<aside').length].join(), '2,2,2');
       T.eq('each reason stands on its own line', h.split('<p class="doctor-why">').length - 1, 2);
