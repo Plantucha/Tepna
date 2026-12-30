@@ -70,6 +70,7 @@ body[data-dx="pulse"] #puNight { order: -1; }
 /* ── The rows under the number of a card ── */
 .pp-stack .ov-ts, #quTiles .ov-ts, #cnTiles .ov-ts { display: grid; gap: 4px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; }
 .pp-r { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 8px; color: var(--text2); }
+.pp-wide { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .pp-r > i { font-style: normal; color: var(--text3); }
 
 /* ── The time lanes ── */
