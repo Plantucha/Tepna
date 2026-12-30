@@ -369,6 +369,17 @@ const ALLOW = [
       'the Measurement Summary of the Whole Night page. summary prints literal row names, sentences and tags, evBadge markup of literal labels, and numbers that pass Number.isFinite or a comparison with 0. Each reason of the analysis passes esc. No file name reaches it.'
   },
   {
+    file: 'ecgdex-freq-render.js',
+    match: 'host.innerHTML = html(R, got)',
+    reason:
+      'the picture of the power by frequency. html prints literal names, evBadge markup of literal labels, coordinates and counts that it calculates from finite numbers, and clock times. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-freq-render.js',
+    match: 'host.innerHTML = `<p class="hv-p">There is no picture: ${got.reason}.</p>`',
+    reason: 'the picture of the power by frequency. The reason is one of the literal texts of columns. No file name reaches it.'
+  },
+  {
     file: 'ecgdex-hrv-render.js',
     match: "$('hvSpecBody').innerHTML = spectrum(r)",
     reason:
