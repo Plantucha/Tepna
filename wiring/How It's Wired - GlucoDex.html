@@ -94,6 +94,10 @@
               <div class="fc-top"><span class="fname">glucodex-render.js</span><span class="ftag">Render · UI</span></div>
               <div class="fdesc">GlucoScope canvas trace explorer (TIR bands, greyed warm-up/gap spans, pan/zoom + minimap) and hand-rolled SVG charts: AGP envelope, TIR stacked bar, daily overlay, distribution, the autonomic↔glycemic plot. Exposes window.GLUUI.</div>
             </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">glucodex-pages-render.js</span><span class="ftag">Render · UI</span></div>
+              <div class="fdesc">The pages All Days, One Day, Swings, Night &amp; Meals, Food &amp; Heart and Signal Quality: number cards, charts and tables. It draws the numbers of the result and computes no clinical figure of its own. <code>glucodex-workstation.css</code> holds its styles. Exposes window.GluPages.</div>
+            </div>
         </div>
       </div>
       <div class="flow-row" style="--lc:var(--L-app)">
@@ -101,7 +105,11 @@
         <div class="flow-cards">
             <div class="fcard">
               <div class="fc-top"><span class="fname">glucodex-app.js</span><span class="ftag">App · glue</span></div>
-              <div class="fdesc">Glue + the FUSION engine: CGM ingest, pipeline, UI population, reading an ECGDex JSON into an autonomic-risk vector, reading a food log, and all exports.</div>
+              <div class="fdesc">Glue: CGM ingest, pipeline, UI population, reading a food log, and all exports.</div>
+            </div>
+            <div class="fcard">
+              <div class="fc-top"><span class="fname">glucodex-fusion.js</span><span class="ftag">App · glue</span></div>
+              <div class="fdesc">The FUSION engine: it reads an ECGDex JSON into an autonomic-risk vector and sets it beside the glycemic variability.</div>
             </div>
         </div>
       </div>
@@ -127,7 +135,7 @@
         <div class="pstep"><div><h4>Load CGM data</h4><p>Drop a CGM CSV or generate a realistic synthetic trace. Ingest is robust to vendor column layouts.</p><div class="pf"><b>glucodex-app.js → ingest</b></div></div></div>
         <div class="pstep"><div><h4>Parse on MDY clock</h4><p>Timestamps become floating tMs; a slash date uses the day order that the file proves, and month first when the file proves none. Never locale parsing.</p><div class="pf"><b>glucodex-dsp.js → parseCSV</b></div></div></div>
         <div class="pstep"><div><h4>Compute on the full series</h4><p>All glycemic math runs on the full cleaned series — decimation is render-only. Core metrics, variability suite, pattern detection and AGP percentiles.</p><div class="pf"><b>glucodex-dsp.js (GLUDSP)</b></div></div></div>
-        <div class="pstep"><div><h4>Optional fusion</h4><p>If an ECGDex export is dropped, the page puts the autonomic risk beside the glycemic variability, says if the two agree, and draws the autonomic↔glycemic plot.</p><div class="pf"><b>glucodex-app.js → FUSION</b></div></div></div>
+        <div class="pstep"><div><h4>Optional fusion</h4><p>If an ECGDex export is dropped, the page puts the autonomic risk beside the glycemic variability, says if the two agree, and draws the autonomic↔glycemic plot.</p><div class="pf"><b>glucodex-fusion.js → computeFusion</b></div></div></div>
         <div class="pstep"><div><h4>Render + emit</h4><p>GlucoScope and the AGP/TIR charts are drawn; events and metrics export onto Ganglior.</p><div class="pf"><b>GLUUI + ganglior.node-export</b></div></div></div>
     </div>
   </section>

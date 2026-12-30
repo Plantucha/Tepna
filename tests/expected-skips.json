@@ -177,6 +177,8 @@
       "SAMPLE-VALIDITY-ENVELOPE done-when 4 — no NEW caller reads a sample parser without its validity sidecar :: env.validitySidecarScan provided to the runner",
       "Shrike MUT render survivors — cpapdex · ecgdex · eegdex builders pin the refusal, the tie and the unit :: CpapRender, ECGUI and EEGUI builders wired",
       "Shrike MUT render survivors — glucodex cadence note, day count and AGP name what they did not measure :: env.GLUUI cadNote, durText and agpChart wired",
+      "GlucoDex app — the newest act owns the page, and the chip names the file on it :: env.GLUUI wired",
+      "GlucoDex pages — each card agrees with the result, and an absent value names its reason :: env.GLUUI wired",
       "GlucoDex reading weight · a slower stretch and a repeated hour count by their time :: env.GLUUI gridText wired",
       "The virtual oximeter states how many seconds back each value :: StageLab not in env (browser lane — .mjs)",
     "Stage-lab — GBDT, HMM, kappa, absence and the WFDB adapter (STAGE-LAB) :: StageLab not in env (browser lane — .mjs)",

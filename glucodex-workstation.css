@@ -1,0 +1,162 @@
+/*
+ * glucodex-workstation.css: the parts of the look that only GlucoDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="days"] [data-view]:not([data-view~="days"]):not(#_),
+  body[data-dx="day"] [data-view]:not([data-view~="day"]):not(#_),
+  body[data-dx="swings"] [data-view]:not([data-view~="swings"]):not(#_),
+  body[data-dx="meals"] [data-view]:not([data-view~="meals"]):not(#_),
+  body[data-dx="food"] [data-view]:not([data-view~="food"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+
+/* ── Grids of cards ── */
+.gl-g3, .gl-g2, .gl-g22 { display: grid; gap: 12px; margin-top: 12px; }
+.gl-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gl-g2 { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+.gl-g22 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main .gl-card { margin: 12px 0 0; min-width: 0; }
+:is(.gl-g3, .gl-g2, .gl-g22) > .gl-card { margin: 0; }
+.gl-card .card-h { flex-wrap: wrap; }
+.gl-tl { margin-top: 12px; }
+.gl-none { margin: 14px 0; color: var(--text3); font-size: 13px; line-height: 1.6; }
+
+/* ── Drawn charts ── */
+.gl-svg text { fill: var(--text3); font-size: 11px; }
+.gl-svg rect { fill: var(--teal); }
+.gl-svg circle { fill: var(--teal); }
+.gl-svg .hi { fill: var(--amber); }
+.gl-svg .low { fill: var(--red); }
+.gl-svg .sel { fill: var(--blue); }
+.gl-svg .part { fill-opacity: .3; stroke: var(--teal); stroke-width: 1.2; }
+.gl-svg .sel.part { stroke: var(--blue); }
+.gl-svg .none { fill: none; stroke: var(--text4); stroke-dasharray: 3 3; }
+.gl-svg .rng { fill: var(--green); opacity: .08; }
+.gl-svg .band { fill: var(--blue); opacity: .16; }
+.gl-svg .band2 { fill: var(--blue); opacity: .26; }
+.gl-svg .hat { fill: url(#ntHatch); }
+.nt-hl { stroke: var(--text3); stroke-width: 2; opacity: .55; }
+:is(.gl-row, .gl-table, .gl-key) .gl-mk { margin-left: 4px; }
+.tl-name .ev:first-of-type { margin-left: 4px; }
+.gl-mk { white-space: nowrap; }
+body.light .unit-btn.on { color: #fff; }
+.gl-svg .frame { fill: none; stroke: var(--blue); stroke-width: 1.2; }
+.gl-svg .axis { fill: none; stroke: var(--border2); }
+.gl-svg .grid { fill: none; stroke: var(--border); }
+.gl-svg .now { fill: none; stroke: var(--blue); stroke-width: 2; }
+.gl-svg .ln { fill: none; stroke: var(--teal); stroke-width: 1.8; }
+.gl-svg .ln.thin { stroke-width: 1; }
+.gl-svg .ln.bl { stroke: var(--blue); }
+.gl-svg .faint { fill: none; stroke: var(--teal); stroke-width: 1; opacity: .3; }
+
+/* ── Rows of text, keys and tables ── */
+.gl-row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.gl-row b { color: var(--text); text-align: right; }
+.gl-about { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.gl-about p { margin: 0; color: var(--text3); font-size: 12px; line-height: 1.6; }
+.gl-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+.gl-sw.round { border-radius: 50%; }
+.gl-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; color: var(--text2); font-size: 12px; }
+.gl-key b { margin-left: 4px; color: var(--text); }
+.gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gl-table :is(td, th) { padding: 7px 8px; border-top: 1px solid var(--border); text-align: right; }
+.gl-table :is(td, th):first-child { text-align: left; }
+.gl-table th { color: var(--text3); font-weight: 600; }
+.gl-hint { display: none; }
+.gl-side { overflow-x: auto; }
+.gl-s7 { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.gl-s7 p { margin: 0; color: var(--text2); line-height: 1.6; }
+.gl-tag { padding: 2px 9px; border: 1px solid var(--border2); border-radius: 9px; color: var(--text2); font-size: 11px; white-space: nowrap; }
+.gl-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--text3); font-size: 13px; }
+.gl-pick b { color: var(--text); font-size: 15px; }
+.gl-pick .tl-g { margin-left: auto; }
+
+/* ── All Days: one row for each day ── */
+.gl-rows { position: relative; }
+.gl-at { width: var(--tl-label, 208px); padding: 0 12px 4px 0; color: var(--blue); font-size: 12px; font-weight: 650; text-align: right; }
+.gl-rows .tl-row { min-height: 0; cursor: pointer; }
+.gl-rows .tl-row.tl-rule { cursor: default; }
+.gl-rows .tl-name { flex-direction: row; align-items: center; justify-content: space-between; gap: 6px; }
+.gl-rows .tl-row.on { box-shadow: inset 3px 0 var(--blue); }
+.gl-rows .tl-row.on .tl-name { padding-left: 10px; color: var(--blue); font-weight: 700; }
+.gl-rows .tl-v { font-size: 14px; white-space: nowrap; }
+.gl-rows .tl-plot svg .rg { fill: var(--green); opacity: .08; }
+.gl-rows .tl-plot svg .hi { fill: var(--amber); opacity: .85; stroke: none; }
+.gl-rows .tl-plot svg .low { fill: var(--red); opacity: .9; stroke: none; }
+
+/* ── The time line of one day: the usual day is a line with no fill, and an outside block has no word on it ── */
+#glDayTl .tl-plot.c-blue .a { display: none; }
+#glDayTl .tl-word { min-width: 3px; padding: 0; border-left: 0; background: var(--red); color: transparent; }
+#glDayTl .tl-word[title="high"] { background: var(--amber); }
+
+/* ── A block of the earlier page, in a closed part of its new page ── */
+/* An export in review holds no reading, so these parts have nothing to show. */
+body.grv-reviewing main .gl-more, body.grv-reviewing #glDayTl { display: none; }
+.gl-more { margin: 14px 0 6px; }
+main .gl-more.how { max-width: none; font-size: 12px; }
+main .gl-more > summary { width: auto; white-space: normal; }
+.gl-block { min-width: 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius, 10px); background: var(--surface); }
+.gl-more > .gl-block { margin-top: 12px; }
+.gl-block:has(> div[style="display:none"]:only-child), .gl-block:has(> div[style="display: none;"]:only-child) { display: none; }
+main .gl-block .section-title { flex-wrap: wrap; margin: 0 0 12px; }
+
+/* ── All Numbers ── */
+#tblWrap table { font-size: 13px; }
+#tblWrap .ev-word { margin-right: 6px; }
+
+@media (max-width: 900px) {
+  .gl-g3, .gl-g2, .gl-g22, .gl-about { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .tl-rule .tl-plot > span:nth-of-type(even) { visibility: hidden; }
+  .gl-at { width: auto; padding-right: 0; text-align: left; }
+  .gl-s7 { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .gl-tag { justify-self: start; }
+  .gl-table th .gl-mk { display: block; margin: 2px 0 0; font-weight: 400; }
+  .gl-table :is(td, th) { padding: 7px 5px; font-size: 12px; vertical-align: top; }
+  .gl-table.wide { min-width: 620px; }
+  .gl-hint { display: block; }
+  .gl-block { padding: 14px 12px; }
+}
+
+/* ── Paper: one card in a row, so a chart has the width of the sheet. The class comes before the shared file
+      measures the charts; a print rule comes after it. ── */
+body.dx-paper :is(.gl-g2, .gl-g22) { grid-template-columns: minmax(0, 1fr); }
+/* Paper cannot scroll: an event list shows each row, and a long earlier card goes on to the next sheet. */
+body.dx-paper main .gang-stream { max-height: none !important; overflow: visible !important; }
+body.dx-paper main .gl-more .card:has(.gang-stream, table) { break-inside: auto !important; }
+body.dx-paper main .gang-ev { break-inside: avoid; }
+body.dx-paper main .gl-more > summary { break-after: avoid; }
+body.dx-paper main .scope-card { break-inside: avoid; }
+/* The paper is narrow, so the phone height applies to it. The drawing takes that height before it prints. */
+body.dx-paper #gluCanvas { height: 250px; }
+body.dx-paper .gl-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media print {
+  .gl-card, .gl-s7, .ov-tile { break-inside: avoid; }
+  body.has-data [data-view="files"], .tl-head button, .gl-pick button { display: none !important; }
+  .gl-side { overflow: visible; }
+  .unit-toggle { display: none !important; }
+  main .gl-table.gl-table.gl-table td:first-child { white-space: nowrap !important; }
+  .gl-table.wide { min-width: 0; }
+}
+
+/* The blue line stops above the clock times, so it covers none of them. A day link keeps its color after a visit. */
+.gl-rows .tl-cur, #glDayTl .tl-cur { bottom: 30px; }
+main a:not([class]), main a:not([class]):visited { color: var(--teal); }
+/* The Profile page is a little smaller on paper, so the foot of the page needs no sheet of its own. */
+/* The report must hold on A4 and on US Letter, which is 18 mm shorter. */
+body.dx-paper #dexProfilePanel { zoom: .79; }
+body.dx-paper .dx-foot { display: none; }
+body.dx-paper main .gl-more > .gl-block { margin-top: 4px; zoom: .92; }
+body.dx-paper main .gl-more .card { padding-top: 11px; padding-bottom: 9px; margin-bottom: 8px; }
+body.dx-paper main .gl-more .section-title { margin-top: 8px; margin-bottom: 8px; }
+body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
