@@ -497,6 +497,11 @@ function pdSignalLine(r) {
   return parts.join(' · ');
 }
 
+/* The green line names the recording in view, so a page with two files never shows the line of the other one. */
+function pdOkLine(r) {
+  return 'Analyzed ' + (r.fname ? r.fname + ' · ' : '') + r.N + ' beats · ' + r.modeLabel + ' · ' + pdSignalLine(r);
+}
+
 /* A long recording has two values for one name: the cards show the middle value of the windows, and these rows
    read the whole recording. So the basis stands beside the value. */
 const PD_WHOLE_ROWS = ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'];
@@ -1261,6 +1266,7 @@ Object.assign(window, {
   pdKeptGrade,
   pdIntegrityGrade,
   pdSignalLine,
+  pdOkLine,
   evBadge,
   _tpTxt,
   tierBadge, // the compare card in pulsedex-app.js calls it by its bare name

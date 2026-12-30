@@ -87632,6 +87632,12 @@
         store.showPartGap = function (m) {
           store.gapLine = m;
         };
+        store.pdOkLine = function (r) {
+          return 'line of ' + r.fname;
+        };
+        store.showOK = function (m) {
+          store.okLine = m;
+        };
         store.console = { warn: quiet, log: quiet, info: quiet };
         store.welltoryData = null;
         store.cmpData = null;
@@ -87703,11 +87709,20 @@
           keys: function () {
             return Object.keys(out.all());
           },
+          all: function () {
+            return out.all();
+          },
           r: function () {
             return store.lastResult;
           },
           gap: function () {
             return store.gapLine;
+          },
+          ok: function () {
+            return store.okLine;
+          },
+          select: function (k) {
+            out.select(k);
           },
           errs: errs
         };
@@ -87729,6 +87744,23 @@
       var NAME = 'Polar_H10_AAAA_20260601_070000_RR.txt',
         SIDE = 'Polar_H10_AAAA_20260601_070000_HRSEAMS.txt',
         shortRec = rec(1200, 7, 950);
+      // ── #31431 · the green line, and the count of the windows ──
+      var two = page(),
+        LONG = 'Polar_H10_BBBB_20260602_010000_RR.txt';
+      two.drop([
+        [LONG, rec(12000, 1, 960)],
+        [NAME, shortRec]
+      ]);
+      var keyOf = (n) => two.keys().filter((k) => two.r().constructor && two.all()[k].fname === n)[0];
+      T.eq('#31431 · two files give two records (ANTI-VACUITY)', two.keys().length, 2);
+      T.eq('#31431 · the green line after a drop names the file in view, not the last file', two.ok(), 'line of ' + two.r().fname);
+      T.eq('#31431 · …which is the longer one', two.r().fname, LONG);
+      two.select(keyOf(NAME));
+      T.eq('#31431 · a click on the other record writes its line', two.ok(), 'line of ' + NAME);
+      var bare = page();
+      bare.drop([[LONG, rec(12000, 1, 960)]]);
+      T.eq('#31431 · one file writes its own line', bare.ok(), 'line of ' + LONG);
+
       var P = page();
       P.drop([
         [NAME, shortRec],
@@ -233200,6 +233232,14 @@
             );
             T.ok('PULSE-3 · exactly 20 % is inside the limit, 20.01 % is outside', BAND.test(page({ artifactPct: 20 }).card('rMSSD')) && !BAND.test(page({ artifactPct: 20.01 }).card('rMSSD')));
             T.ok('PULSE-3 · a record kept at 60 % keeps its tier, 59.9 % does not', BAND.test(page({ coverage: 60 }).card('rMSSD')) && !BAND.test(page({ coverage: 59.9 }).card('rMSSD')));
+
+            // ── #31431 · the green line ──
+            var said1 = (o) => {
+              Q.sb.__r = absent(Object.assign({}, GOOD, { modeLabel: 'Overnight' }, o));
+              return Q.run('pdOkLine(__r)');
+            };
+            T.eq('#31431 · the green line names its file', said1({ fname: 'made-up_RR.txt' }), 'Analyzed made-up_RR.txt · 1800 beats · Overnight · clean signal');
+            T.eq('#31431 · …and pasted beats have no file to name', said1({ fname: undefined }), 'Analyzed 1800 beats · Overnight · clean signal');
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');

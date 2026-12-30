@@ -1396,7 +1396,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm (whole recording) · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
+  showOK(pdOkLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');
@@ -1538,6 +1538,7 @@ function selectRecordingPx(key) {
   if (cmpData) renderComparison();
   document.getElementById('sidebarDataInfo').innerHTML =
     r.modeLabel + '<br>' + r.N + ' beats · ' + r.hr + ' bpm (whole recording) · ' + (r.durMin >= 60 ? (r.durMin / 60).toFixed(1) + ' h' : Math.round(r.durMin) + ' min');
+  showOK(pdOkLine(r));
 }
 function _pxSpark(vals, color) {
   const W = 180,
