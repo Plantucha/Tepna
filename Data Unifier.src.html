@@ -17,61 +17,75 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' __DEX_SCRIPT_HASHES__; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
-<style>
-  :root{
-    --bg:#0c0f14; --surface:#141922; --surface2:#1b212c; --line:rgba(255,255,255,.08);
-    --text:#e6edf6; --text2:#aab8cc; --text3:#6f8096; --teal:#3DE0D0; --blue:#58A6FF;
-    --green:#39D98A; --amber:#FFB84D; --red:#FF6B7A; --purple:#B98AFF;
-    --mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
-    --sans:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-  }
-  *{box-sizing:border-box;}
-  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;padding:0 0 80px;}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 24px;}
-  header{padding:28px 0 18px;border-bottom:1px solid var(--line);margin-bottom:24px;}
-  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--teal);}
-  h1{margin:7px 0 4px;font-size:26px;font-weight:650;letter-spacing:-.01em;}
-  h1 .g{color:var(--teal);}
-  .sub{color:var(--text3);font-size:13px;max-width:760px;line-height:1.55;}
-  .pill{font-family:var(--mono);font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);display:inline-block;}
-  .pill.idle{color:var(--text3);} .pill.run{color:var(--teal);border-color:rgba(61,224,208,.35);}
-  .pill.done{color:var(--green);border-color:rgba(57,217,138,.35);} .pill.bad{color:var(--red);border-color:rgba(255,107,122,.4);} .pill.warn{color:var(--amber);border-color:rgba(255,184,77,.4);}
-  .toprow{display:flex;align-items:center;gap:12px;margin-top:16px;flex-wrap:wrap;}
-  #drop{border:1.5px dashed rgba(255,255,255,.16);border-radius:14px;padding:34px 24px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;background:var(--surface);}
-  #drop:hover,#drop.over{border-color:var(--teal);background:var(--surface2);}
-  #drop .big{font-size:15px;font-weight:600;}
-  #drop .small{color:var(--text3);font-size:12px;margin-top:6px;font-family:var(--mono);}
-  .adapters{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;}
-  .adp{font-family:var(--mono);font-size:11px;color:var(--text2);border:1px solid var(--line);border-radius:7px;padding:4px 9px;background:var(--surface);}
-  .adp b{color:var(--teal);font-weight:600;}
-  .adp .muted{color:var(--text3);}
-  #results{display:flex;flex-direction:column;gap:14px;margin-top:18px;}
-  .rescard{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:0;overflow:hidden;}
-  .rescard.ok{border-color:rgba(57,217,138,.3);} .rescard.warn{border-color:rgba(255,184,77,.32);}
-  .rescard.bad,.rescard.unknown{border-color:rgba(255,107,122,.32);}
-  .reshead{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap;}
-  .dot{width:9px;height:9px;border-radius:50%;background:var(--text3);flex:none;}
-  .rescard.ok .dot{background:var(--green);} .rescard.warn .dot{background:var(--amber);} .rescard.bad .dot,.rescard.unknown .dot{background:var(--red);}
-  .fname{font-family:var(--mono);font-size:13px;font-weight:600;}
-  .route{margin-left:auto;font-size:12px;color:var(--text2);}
-  .route .vendor{color:var(--text);font-weight:600;} .route .sig{font-family:var(--mono);color:var(--blue);}
-  .route .conf{font-family:var(--mono);color:var(--text3);font-size:11px;}
-  .route .amb{color:var(--amber);font-size:11px;}
-  .resbody{padding:14px 18px;display:grid;grid-template-columns:1fr 1fr;gap:7px 26px;}
-  .kv{display:flex;justify-content:space-between;gap:14px;font-size:12.5px;border-bottom:1px dotted rgba(255,255,255,.05);padding-bottom:5px;}
-  .kv span{color:var(--text3);} .kv b{font-family:var(--mono);font-weight:500;}
-  .kv b.good{color:var(--green);} .kv b.bad{color:var(--red);}
-  .reason{grid-column:1/-1;color:var(--amber);font-size:12px;background:rgba(255,184,77,.07);border:1px solid rgba(255,184,77,.2);border-radius:8px;padding:8px 11px;line-height:1.5;}
-  .prov{grid-column:1/-1;color:var(--text3);font-size:11px;margin-top:2px;}
-  .resfoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;gap:12px;background:var(--surface2);}
-  code{font-family:var(--mono);color:var(--blue);background:var(--surface2);padding:1px 5px;border-radius:4px;font-size:11px;}
-  .muted{color:var(--text3);}
-  button{font-family:var(--sans);font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:8px;border:1px solid transparent;background:var(--teal);color:#06251f;cursor:pointer;}
-  button:hover{filter:brightness(1.05);}
-  .emitnote{font-size:11.5px;color:var(--text2);font-family:var(--mono);}
-  #empty{color:var(--text3);font-size:13px;text-align:center;padding:30px 0;font-family:var(--mono);}
-  .note{background:rgba(88,166,255,.06);border:1px solid rgba(88,166,255,.2);border-radius:10px;padding:12px 15px;font-size:12px;color:var(--text2);line-height:1.55;margin-top:18px;}
-  @media(max-width:680px){ .resbody{grid-template-columns:1fr;} .route{margin-left:0;width:100%;} }
+<link rel="stylesheet" href="licensing/dex-license.css">
+<link rel="stylesheet" href="ans-design.css">
+<link rel="stylesheet" href="dex-badges.css">
+<link rel="stylesheet" href="dex-ui.css">
+<style id="du-look">
+/* The look of the Data Unifier on top of the shared shell. */
+@media screen {
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="reads"] [data-view]:not([data-view~="reads"]):not(#_),
+  body[data-dx="how"] [data-view]:not([data-view~="how"]):not(#_) { display: none !important; }
+}
+main [hidden] { display: none !important; }
+@media screen and (min-width: 1081px) { .mobile-nav { display: none !important; } }
+.mobile-nav-item { text-decoration: none; }
+.topbar .topbar-actions #themeToggle { position: static; }
+#status { display: inline-block; margin: 0 0 12px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--border2); background: var(--surface); color: var(--text2); font-size: 13px; }
+#status.done { color: var(--green); border-color: var(--green); }
+#status.warn { color: var(--amber); border-color: var(--amber); }
+#status.bad { color: var(--red); border-color: var(--red); }
+#drop { border: 1px dashed var(--border2); border-radius: var(--r-lg); background: var(--surface); padding: 26px 20px; text-align: center; cursor: pointer; }
+#drop:hover, #drop.over { border-color: var(--teal); background: var(--surface2); }
+#drop .big { font-size: 16px; font-weight: 600; }
+#drop .small { margin-top: 6px; color: var(--text3); font-size: 13px; }
+#drop .dx-btn { margin-top: 14px; }
+/* A control does nothing on paper. */
+@media print {
+  body.dx-paper :is(#drop, .resfoot:has(button, select)) { display: none; }
+  body.dx-paper #results { margin-bottom: 12px; }
+}
+#empty { padding: 28px 0; color: var(--text3); font-size: 14px; text-align: center; }
+#results { display: grid; gap: 12px; margin-top: 12px; padding: 0 !important; }
+.rescard { min-width: 0; border: 1px solid var(--border); border-left: 3px solid var(--border2); border-radius: var(--r-lg); background: var(--surface); }
+.rescard.ok { border-left-color: var(--green); }
+.rescard.warn { border-left-color: var(--amber); }
+.rescard.bad, .rescard.unknown { border-left-color: var(--red); }
+.reshead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 14px 18px 0; }
+.fname { min-width: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.verdict { font-size: 13px; font-weight: 600; }
+.rescard.ok .verdict { color: var(--green); }
+.rescard.warn .verdict { color: var(--amber); }
+.rescard.bad .verdict, .rescard.unknown .verdict { color: var(--red); }
+.route { flex: 1 1 100%; color: var(--text2); font-size: 13px; }
+.route .amb { color: var(--amber); }
+.resbody { padding: 12px 18px 14px; }
+.du-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 10px; }
+main .du-nums .ov-tv { font-size: 20px; }
+.emit { min-height: 36px; padding: 6px 14px; border: 1px solid var(--teal); border-radius: var(--r-md); background: transparent; color: var(--teal); font-weight: 600; cursor: pointer; }
+.emit:hover { background: var(--surface2); }
+.sidebar .privacy-card { margin-top: 18px; }
+.reason { margin: 0 0 10px; padding: 9px 12px; border-left: 3px solid var(--amber); background: var(--surface2); color: var(--text2); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.du-more summary { color: var(--text3); font-size: 13px; cursor: pointer; }
+.du-saved { margin-top: 8px; font-weight: 600; color: var(--text2); }
+.du-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 26px; margin-top: 10px; }
+.kv { display: flex; justify-content: space-between; gap: 14px; padding-bottom: 5px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.kv span { color: var(--text3); }
+.kv b { font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.kv b.good { color: var(--green); }
+.kv b.bad { color: var(--red); }
+.prov { grid-column: 1 / -1; color: var(--text3); font-size: 12px; overflow-wrap: anywhere; }
+.muted { color: var(--text3); }
+.resfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 18px; border-top: 1px solid var(--border); }
+.emitnote { color: var(--text2); font-size: 13px; overflow-wrap: anywhere; }
+.ambsel { max-width: 100%; min-height: 36px; padding: 4px 10px; border: 1px solid var(--border2); border-radius: var(--r-md); background: var(--surface2); color: var(--text); }
+#adapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.adp { padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); font-size: 13px; }
+.adp b { display: block; font-weight: 600; }
+main .card p { max-width: 76ch; line-height: 1.6; }
+main .dxl.dxl-ribbon { max-width: none !important; margin: 24px 0 0 !important; }
+@media (max-width: 680px) { .du-rows { grid-template-columns: 1fr; } }
 </style>
 <style>
 /* TOUCH-FLOOR-BLOCK v1 — canonical copy: ans-design.css §29. Every mirror is byte-identical
@@ -138,36 +152,90 @@
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div class="eyebrow">Tepna · ingest layer</div>
-    <h1>Data <span class="g">Unifier</span></h1>
-    <div class="sub">Drop any vendor's raw export. Every registered adapter's <code>detect()</code> runs over each file; the best match parses it into one canonical <code>SignalFrame</code> — Clock-Contract-normalized, signal-typed, provenance-stamped. A usable RR frame can emit a schema-valid <code>ganglior.node-export</code> for the Integrator. One signal, one math, many vendors.</div>
-    <div class="toprow">
-      <span id="status" class="pill idle">idle</span>
-      <span class="pill idle">100% local · no network</span>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol></svg>
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-badge" style="background:linear-gradient(135deg,#3DE0D0,#58A6FF);display:flex;align-items:center;justify-content:center;font-weight:800;color:#041014;"><svg viewBox="0 0 100 100" aria-hidden="true" style="width:23px;height:23px" fill="none" stroke="#06121A" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><polyline points="15,33 52,33 60,15 66,49 71,33 86,33"/><line x1="49" y1="33" x2="49" y2="86"/></svg></div>
+      <div><div class="logo-title">Data Unifier</div><div class="logo-sub">Reads the files of many makers</div></div>
     </div>
-  </header>
+    <nav class="dx-nav" aria-label="Pages" data-home="files" data-files="files" data-print="Files">
+      <ul>
+        <li><a class="dx-item" data-page="files" data-always href="#s-files"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="reads" data-always href="#s-reads"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>What It Can Read</span></a></li>
+        <li><a class="dx-item" data-page="how" data-always href="#s-how"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>How It Works</span></a></li>
+      </ul>
+    </nav>
+    <div class="privacy-card">All work is done on this device. Nothing is sent.</div>
+  </aside>
+  <nav class="mobile-nav" aria-label="Pages"><div class="mobile-nav-items">
+    <a class="mobile-nav-item" data-page="files" data-always href="#s-files"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+    <a class="mobile-nav-item" data-page="reads" data-always href="#s-reads"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>Reads</a>
+    <a class="mobile-nav-item" data-page="how" data-always href="#s-how"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>How</a>
+  </div></nav>
+  <main class="main-content">
+    <div class="topbar">
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">Files</h2>
+        <p class="page-sub">Turns the export of a sensor into one common file for the Integrator.</p>
+      </div>
+      <div class="topbar-actions">
+        <button class="dx-btn" type="button" id="themeToggle" aria-label="Light or dark">◐ Theme</button>
+      </div>
+    </div>
+    <div class="dx-empty" id="dxEmpty" hidden></div>
 
-  <div class="adapters" id="adapters"></div>
-
+    <section class="dx-page" id="s-files" data-view="files">
+      <span id="status" class="pill idle" role="status">No file yet</span>
   <div id="drop">
-    <div class="big">Drop files here, or click to choose</div>
-    <div class="small">Polar <code>*_RR.txt</code> · Coospo RR CSV · (more adapters = more vendors)</div>
-    <button class="btn" type="button" style="margin-top:12px">Choose files</button>
+    <div class="big">Drop files here</div>
+    <div class="small">For example <code>*_RR.txt</code> of Polar, or the RR table of Coospo. Add an ECG or a pulse file together with its side files.</div>
+    <button class="dx-btn" type="button">Choose files</button>
   </div>
+      <input type="file" id="file" multiple style="display:none">
+      <div id="results"></div>
+      <div id="empty">Each file gets a card here: who made it, what it holds, and whether the Integrator can use it.</div>
+    </section>
 
-  <input type="file" id="file" multiple style="display:none">
+    <section class="dx-page" id="s-reads" data-view="reads">
+      <div class="card">
+        <div class="card-h"><span>Makers and signals</span></div>
+        <div id="adapters"></div>
+      </div>
+    </section>
 
-  <div id="results"></div>
-  <div id="empty">No files routed yet — drop a vendor export to see its normalized SignalFrame.</div>
-
-  <div class="note">
-    <b>Scope (read the brief §0):</b> the Unifier is the one place a new vendor lands — adding an adapter makes that vendor work <i>here</i> and feed fusion. It does not retroactively teach a sealed node bundle a new vendor until that node is migrated (Phase 9). Unknown files are set aside, never guessed; ambiguous routes are flagged for you to confirm.
+    <section class="dx-page" id="s-how" data-view="how">
+      <div class="card">
+        <div class="card-h"><span>From a file to an export</span></div>
+        <p>There is one <i>adapter</i> for each kind of file. Each adapter looks at the name and the first lines of a file, and says how sure it is that it knows the file. The surest one reads it.</p>
+        <p>The result has one form for all makers (a <code>SignalFrame</code>): one kind of signal, one clock and one unit. It also keeps the name of the adapter.</p>
+        <p>A file that passes the checks can become an export (<code>ganglior.node-export</code>). The Integrator reads that export.</p>
+      </div>
+      <div class="card">
+        <div class="card-h"><span>Limits</span></div>
+        <p>An unknown file is set aside, never guessed. When two adapters are about as sure, you pick one, and no adapter reads the file before that.</p>
+        <p>A new maker works here and in OverDex. The other apps do not get it from here.</p>
+      </div>
+    </section>
+    <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
+  <div class="dxl-seg">
+    <span class="dxl-mark">T</span>
+    <span style="display:flex;flex-direction:column">
+      <b style="font-size:13px">Tepna</b>
+      <span class="dxl-colophon">physiological-signal suite</span>
+    </span>
   </div>
+  <div class="dxl-seg dxl-grow">
+    <span style="font-size:11.5px;color:var(--text2,#9FB0C3)">© 2026 <b>Michal Planicka</b> — Concept · Architecture · Algorithms</span>
+    <span class="dxl-disclaimer">Not a medical device · does not diagnose or treat · not FDA/CE cleared · research &amp; personal use only · ◈ Made in Asheville, NC</span>
+  </div>
+  <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
+</div>
+  </main>
 </div>
 
 <!-- CORE (DOM-free, headless-safe) -->
+<script src="entrance-guard.js"></script>
 <script src="dex-actions.js"></script>
 <script src="kernel-constants.js"></script>
 <script src="dex-escape.js"></script>
@@ -235,5 +303,6 @@
 <script src="signal-orchestrate.js"></script>
 <!-- the tool (routes each file to a co-loaded node's public headless compute()) -->
 <script src="data-unifier-app.js"></script>
+<script src="dex-ui-render.js"></script>
 </body>
 </html>
