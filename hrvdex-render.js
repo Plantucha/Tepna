@@ -987,7 +987,7 @@ function _hrvProvenanceAlerts(rows) {
   for (const r of all) {
     if (typeof r._valueReason !== 'string' || !r._valueReason) continue;
     n++;
-    refused[r._valueReason] = (refused[r._valueReason] || 0) + 1;
+    refused[r._valueReason] = refused[r._valueReason] > 0 ? refused[r._valueReason] + 1 : 1;
   }
   if (!n) return [];
   return [{ type: 'red', icon: '⏱', msg: `<strong>${n} of ${all.length} ${all.length === 1 ? 'row has' : 'rows have'} no value:</strong> ${_hrvRefusalWhy(refused)}.` }];

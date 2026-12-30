@@ -616,6 +616,12 @@ const ALLOW = [
   },
   {
     file: 'hrvdex-render.js',
+    match: "sel.innerHTML = PATTERN_METRICS.map((m) => '<option value=\"' + m.key + '\">' + _patName(m.key) + '</option>').join('')",
+    reason:
+      'the options of the metric lists on the Patterns page. PATTERN_METRICS is a table in the source of the app, and m.key is a key of that table. _patName() looks the key up in a second table of the source, or returns the label and the unit of the first one. So no file name and no parsed cell reaches the markup.'
+  },
+  {
+    file: 'hrvdex-render.js',
     match: "sub.innerHTML = evBadge(_patLabel(key)) + _patName(key) + ' · μ ' + mean.toFixed(sdec) + ' · median ' + med.toFixed(sdec) + ' · σ ' + sd.toFixed(sdec) + ' · n ' + vals.length",
     reason:
       "the histogram stat line of the Distributions and Patterns tab, read when this diff gave it the badge the card carried nowhere. Every interpolated value is a number through toFixed(sdec), where sdec is a whole number from 1 to 6 that the bin width gives, or Array.length, except the metric name: _patLabel() looks the key up in PATTERN_METRICS and returns that table's own in-source label, and the key itself comes from the select whose options the page wrote from the same table, so no file name and no parsed cell reaches the markup. The only raw markup is evBadge() output, which is MetricRegistry.badge() over a registry key, and that helper escapes its own attributes."

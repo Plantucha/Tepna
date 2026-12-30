@@ -300,7 +300,7 @@
     const named = lines.some((l) => l.word) ? 88 : 0;
     const a = days[0];
     const b = days[n - 1];
-    const X0 = 50;
+    const X0 = 54;
     const X = (d) => (b > a ? X0 + ((d - a) / (b - a)) * (W - X0 - 12 - named) : X0 + (W - X0 - 12 - named) / 2);
     const Y = (v) => y0 + 8 + ((hi - v) / (hi - lo)) * (H - 8 - foot);
     let h = '';
@@ -495,7 +495,7 @@
     const neg = Math.min(0, ...y.filter(fin));
     const top = Math.max(kind === 'weekday' ? 1e-9 : 1, ...y.filter(fin));
     const n = y.length;
-    const X0 = 50;
+    const X0 = 54;
     const x0 = kind === 'day' ? lab[0] : 0;
     const slots = kind === 'day' ? lab[n - 1] - lab[0] + 1 : n;
     const bw = (W - X0 - 12) / slots;
@@ -528,7 +528,7 @@
       }
       if (kind !== 'day' && i % each === 0) {
         const mid = kind === 'range' ? x : x + (bw - 6) / 2;
-        h += `<text x="${mid.toFixed(1)}" y="${H - (under.length ? 20 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
+        h += `<text x="${mid.toFixed(1)}" y="${H - (under.length ? 21 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
         if (under.length) h += `<text x="${mid.toFixed(1)}" y="${H - 6}" text-anchor="middle">${under[i]}</text>`;
       }
     });
@@ -568,7 +568,7 @@
     };
     const [a, b] = range('x');
     const [lo, hi] = range('y');
-    const X0 = 50;
+    const X0 = 54;
     const X = (v) => X0 + ((v - a) / (b - a)) * (W - X0 - 14);
     const Y = (v) => 20 + ((hi - v) / (hi - lo)) * (H - 60);
     const end = q[q.length - 1];
