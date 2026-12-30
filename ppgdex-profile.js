@@ -594,6 +594,7 @@
       srbScore.textContent = rm == null ? '—' : rm.toFixed(0);
       srbScore.style.setProperty('--srb-color', css);
     }
+    if ($('srbLabel')) $('srbLabel').innerHTML = (rm == null || typeof evBadge !== 'function' ? '' : evBadge('rMSSD')) + 'rMSSD';
     if (srbNote) srbNote.textContent = tier.split(' · ')[0];
     if (srb) srb.style.display = 'flex';
   }

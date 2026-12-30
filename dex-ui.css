@@ -725,24 +725,28 @@ html .dx-export #exportBar#exportBar .eb-btn { width: 100% !important; min-heigh
 .dx-foot .version-badge { background: none; border: 0; padding: 0; margin: 0; color: inherit; font-size: inherit; font-weight: 400; }
 
 /* ── Evidence mark: the disc and its word. The word is CSS text, so each card keeps its own text. ── */
-main .ev {
+:is(main, aside) .ev {
   display: inline-flex; align-items: center; gap: 4px; width: auto !important; height: auto !important; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0;
   color: var(--text3); font-size: 11px !important; font-weight: 500; line-height: 1.2; letter-spacing: 0; text-transform: none; white-space: nowrap; opacity: 1 !important; /* the badge sheet fades a mark; a word needs its full ink */
 }
-main .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
-main .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
-main .ev-measured::after { content: "measured"; }
-main .ev-validated::before { background:var(--ev-ink); }
-main .ev-validated::after { content: "validated"; }
-main .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
-main .ev-emerging::after { content: "emerging"; }
-main .ev-experimental::before { border:1.5px solid var(--ev-ink); }
-main .ev-experimental::after { content: "experimental"; }
-main .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
-main .ev-heuristic::after { content: "rule of thumb"; }
+:is(main, aside) .ev::before { content: ""; box-sizing: border-box; flex: none; width: 10px; height: 10px; border-radius: 50%; }
+:is(main, aside) .ev-measured::before { background:radial-gradient(circle, var(--ev-ink) 0 2.4px, transparent 2.9px); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-measured::after { content: "measured"; }
+:is(main, aside) .ev-validated::before { background:var(--ev-ink); }
+:is(main, aside) .ev-validated::after { content: "validated"; }
+:is(main, aside) .ev-emerging::before { background:linear-gradient(90deg, var(--ev-ink) 0 50%, transparent 50%); border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-emerging::after { content: "emerging"; }
+:is(main, aside) .ev-experimental::before { border:1.5px solid var(--ev-ink); }
+:is(main, aside) .ev-experimental::after { content: "experimental"; }
+:is(main, aside) .ev-heuristic::before { border:1.5px dashed var(--ev-ink); }
+:is(main, aside) .ev-heuristic::after { content: "rule of thumb"; }
 
 /* A legend that prints the word itself needs the disc only. */
-main :is(.ov-disc, .dxp-legend) .ev::after { content: none; }
+:is(main, aside) :is(.ov-disc, .dxp-legend, .dx-legend) .ev::after { content: none; }
+
+/* ── Light theme: faint text. A half-clear ink on white falls below 4.5 to 1, so this text takes the solid gray. ── */
+body.light :is(.page-sub, .hx-info-how) { opacity: 1; }
+body.light main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
 /* The mark follows the name that it grades. */
 main .card-h > .ev { order: 1; }
 main .card-h > span:not(.ev) { order: 2; }

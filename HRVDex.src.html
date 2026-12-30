@@ -35,7 +35,7 @@
 
 /* Profile field sublabels — gray to match OxyDex (base is amber) */
 .prof-sublabel { font-size: 11px !important; font-weight: 400 !important; color: #888 !important; opacity: 1 !important; }
-body.light .prof-sublabel { color: rgba(0,0,0,0.38) !important; }
+body.light .prof-sublabel { color: var(--text3) !important; }
 
 /* Export toolbar groups + outline button (matches OxyDex export bar) */
 .export-primary, .export-secondary { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -607,6 +607,9 @@ body.light #heroTop .proj-card .proj-waterfall {
 .srb-score { font-size: 24px; font-weight: 700; line-height: 1; font-family: 'IBM Plex Mono', monospace; color: var(--srb-color, var(--teal)); }
 .srb-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: .06em; margin-top: 3px; }
 .srb-note { font-size: 11px; color: var(--text2); line-height: 1.4; }
+/* The label carries its evidence word, so the note takes the line below. */
+#sidebarReadinessBadge { flex-wrap: wrap; gap: 6px; }
+#sidebarReadinessBadge > div { flex: 1 1 100%; }
 body.light .sidebar-readiness-badge { background: rgba(61,224,208,.06); border-color: rgba(0,0,0,.06); }
 body.light .srb-note { color: var(--text3); }
 

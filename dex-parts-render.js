@@ -21,7 +21,7 @@
     teal: 'var(--teal,#3DE0D0)',
     blue: 'var(--blue,#58A6FF)',
     green: 'var(--green,#39D98A)',
-    amber: '#FFB84D',
+    amber: 'var(--amber,#FFB84D)',
     red: 'var(--red,#FF6B7A)',
     purple: 'var(--purple,#a78bfa)',
     grid: 'var(--chart-grid,rgba(255,255,255,.07))',

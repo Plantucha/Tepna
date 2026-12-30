@@ -222273,7 +222273,7 @@
           if (!new RegExp('<template data-dx-empty="' + k + '">\\s*<p>[^<]').test(h)) out.push('no empty text: ' + k);
         });
         ['measured', 'validated', 'emerging', 'experimental', 'heuristic'].forEach(function (t) {
-          if (!new RegExp('main \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
+          if (!new RegExp(':is\\(main, aside\\) \\.ev-' + t + '::after \\{ content: "[^"]+"').test(c)) out.push('no word: ' + t);
         });
         return out;
       }
@@ -222286,7 +222286,7 @@
         ['a page with no hide rule', html, css.replace('[data-view]:not([data-view~="sleep"])', '[data-view]'), 'no rule: sleep'],
         ['a cause with no text for the empty page', html.replace('data-dx-empty="other"', 'data-dx-empty="others"'), css, 'no empty text: other'],
         ['a home page that no entry names', html.replace('data-home="night"', 'data-home="nite"'), css, 'no page for data-home: nite'],
-        ['a tier with no word', html, css.replace('main .ev-heuristic::after', 'main .ev-heuristics::after'), 'no word: heuristic']
+        ['a tier with no word', html, css.replace(') .ev-heuristic::after', ') .ev-heuristics::after'), 'no word: heuristic']
       ];
       plants.forEach(function (p) {
         T.ok('1 · PLANT · ' + p[0] + ' is found', (p[1] !== html || p[2] !== css) && faults(p[1], p[2]).join(' · ').indexOf(p[3]) >= 0, faults(p[1], p[2]).join(' · '));
@@ -222717,8 +222717,57 @@
         [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)), 0);
       var ratio = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
       var word = (t) =>
-        /main \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) && [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
+        /:is\(main, aside\) \.ev \{[^}]*color: var\(--text3\);[^}]*opacity: 1 !important;/.test(t) &&
+        [0, 1].every((l) => ['surface', 'surface2'].every((b) => ratio(tone(t, 'text3', l), tone(t, b, l)) >= 4.5));
       T.ok('7b · CONTROL · the contrast of black on white is 21', Math.round(ratio('000000', 'ffffff')) === 21);
+      /* The status inks of the light theme. Its block is read by name: the sheet sets them for no other theme. */
+      var palest = (t) => {
+        var block = (t.match(/body\.light \{([^}]*)\}/) || ['', ''])[1];
+        var hex = (n) => {
+          var m = block.match(new RegExp('--' + n + ': #([0-9a-f]{3,6});')) || ['', ''];
+          return m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+        };
+        var out = [];
+        ['teal', 'blue', 'green', 'amber', 'orange', 'red', 'purple'].forEach((n) =>
+          ['bg', 'surface', 'surface2'].forEach((g) => {
+            if (!hex(n) || !hex(g)) out.push(n + ' on ' + g + ': no color');
+            else if (ratio(hex(n), hex(g)) < 4.5) out.push(n + ' on ' + g);
+          })
+        );
+        return out;
+      };
+      T.eq('7b · each status ink of the light theme has a contrast of 4.5 or more on the page and on a card', palest(sheet).join(), '');
+      T.ok('7b · PLANT · the pale amber of the dark theme is found', palest(sheet.replace('--amber: #8f5400', '--amber: #ffb84d')).indexOf('amber on surface') >= 0);
+      T.ok('7b · PLANT · an ink that the light theme does not set is found', palest(sheet.replace('--red: #c42b3c;', '')).indexOf('red on bg: no color') >= 0);
+      /* A drawing names a token, never one fixed color, so the light theme reaches it. */
+      var fixedInk = (js, from) =>
+        ((js.split(from)[1] || 'teal: none').split('}')[0].match(/(teal|blue|green|amber|orange|red|purple|dim): '(?!var\(--)[^']*'/g) || []).concat(js.indexOf(from) < 0 ? ['no palette'] : []);
+      var oxyInk = (env.sources || {})['oxydex-render.js'] || '',
+        partInk = (env.sources || {})['dex-parts-render.js'] || (env.docs || {})['dex-parts-render.js'] || '';
+      T.eq('7b · the shared charts take each color from the page', fixedInk(partInk, 'const COLORS = {').join(), '');
+      T.eq(
+        '7b · the charts of OxyDex take each color from the page',
+        fixedInk(oxyInk, 'var C = {')
+          .concat(oxyInk.match(/fill="#7E97AE"/g) || [])
+          .join(),
+        ''
+      );
+      T.ok('7b · PLANT · one fixed color in a palette is found', fixedInk(oxyInk.replace("'var(--cx-amber,#F59E0B)'", "'#F59E0B'"), 'var C = {').length === 1);
+      var oxyPage = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      var lightInk = (h) =>
+        ['blue', 'green', 'amber', 'orange', 'red', 'purple', 'teal', 'axis', 'grid', 'bg']
+          .filter((n) => !new RegExp('body\\.light \\{[^}]*--cx-' + n + ': var\\(--' + ({ axis: 'text3', grid: 'border', bg: 'surface' }[n] || n) + '\\);').test(h))
+          .join();
+      T.eq('7b · the light theme of OxyDex gives each of those colors', lightInk(oxyPage), '');
+      T.eq('7b · PLANT · a chart color that the light theme leaves out is found', lightInk(oxyPage.replace('--cx-orange: var(--orange);', '')), 'orange');
+      /* The word also stands in the side column, where a number can stand. Its legend writes the words itself. */
+      T.ok('7b · the legend of the side column does not print a word two times', /:is\(main, aside\) :is\([^)]*\.dx-legend\) \.ev::after \{ content: none; \}/.test(sheet));
+      var ppgInk = (env.sources || {})['ppgdex-profile.js'] || '';
+      T.ok(
+        '7b · the number in the side column of PpgDex has its mark',
+        /\$\('srbLabel'\)\.innerHTML = \(rm == null \|\| typeof evBadge !== 'function' \? '' : evBadge\('rMSSD'\)\) \+ 'rMSSD'/.test(ppgInk) &&
+          /id="srbLabel"/.test((env.srcHtml || {})['PpgDex.src.html'] || '')
+      );
       T.ok('7b · the evidence word has a contrast of 4.5 or more, in both themes', word(sheet));
       T.ok('7b · PLANT · a word that the badge sheet can fade is found', !word(sheet.replace('opacity: 1 !important', 'opacity: 1')));
       T.ok(
