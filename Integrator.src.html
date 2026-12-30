@@ -298,8 +298,9 @@ body.dx-paper main :is(.ix-two, .ix-three) { grid-template-columns: repeat(2, mi
 body.dx-paper main .ix-wide { grid-template-columns: minmax(0, 1fr); }
 body.dx-paper main :is(.ix-two, .ix-three, .ix-wide) > .card, body.dx-paper main .ov-tile, body.dx-paper main .ix-sum { break-inside: avoid; }
 body.dx-paper main .ix-tab .wide { min-width: 0; }
-body.dx-paper main .ix-screen { display: none !important; }
+body.dx-paper main .section-block:has(> .cg-scroll), body.dx-paper main .ix-screen { display: none !important; }
 .ix-paper { display: none; }
+body.light :is(.btn-destructive, .eb-btn.eb-danger) { color: var(--red); border-color: var(--red); opacity: 1; }
 body.dx-paper main .ix-paper { display: block; }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
@@ -459,7 +460,7 @@ body.dx-paper main .ix-paper { display: block; }
       <div class="ix-two"><div class="card"><div class="card-h"><span>Lowest oxygen</span></div><div class="keys" id="t5Key"></div><div class="ix-g" id="t5"></div><p class="tl-foot" id="t5Note"></p></div><div class="card"><div class="card-h"><span>Which source has which date</span><span data-ev="measured"></span></div><div class="ix-g" id="cov"></div><p class="tl-foot" id="covNote">One mark for each date with a summary.</p></div></div>
       <div class="ix-two" id="ixGlu"><div class="card"><div class="card-h"><span>Heart rhythm and glucose, this night</span><span data-ev="auto_glycemic"></span></div><div class="ix-g" id="glu"></div><p class="tl-foot" id="gluNote"></p></div></div>
       <details class="card acc-details ix-list"><summary>Heart rhythm and glucose: full note</summary><div class="ix-moved" id="movedNights"></div></details>
-      <details class="card acc-details ix-list" id="ixLong"><summary>All trends and all pairs across the nights</summary><div id="longBody"></div></details>
+      <details class="card acc-details ix-list" id="ixLong"><summary>All trends and all pairs across the nights</summary><div id="longBody"></div><p class="tl-foot ix-paper">The table of dates stays on the screen, because it is wider than the paper. The graph "Which source has which date" has all dates.</p></details>
       </div>
       <div class="card" id="ixStore"><div class="card-h"><span>Stored day summaries</span></div><div id="longStoreBar" class="long-store-bar"></div><p class="tl-foot">The summaries stay on this device.</p></div>
     </section>

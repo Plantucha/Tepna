@@ -379,9 +379,6 @@
       n > 1 ? 'heart rhythm, whole night' : 'one source: ' + esc(nameOf(k.values[0].node))
     );
   }
-  function sharedText() {
-    return few(F.window.overlapMin, 'minute', 'minutes');
-  }
   function drawNight() {
     const w = F.window,
       h = F.heartRate,
@@ -709,7 +706,11 @@
     rows.push([
       'Recording',
       `${few(F.nodes.length, 'recording', 'recordings')}. ` +
-        (F.nodes.length < 2 ? 'The app needs two or more. ' : `Two or more of them share ${sharedText()} ${mark('measured')}. `) +
+        (F.nodes.length < 2
+          ? 'The app needs two or more. '
+          : fin(w.overlapMin)
+            ? `Two or more of them share ${few(w.overlapMin, 'minute', 'minutes')} ${mark('measured')}. `
+            : 'The length of the time that they share is not known. ') +
         (fin(w.intersectionMin) ? `All of them together share ${few(w.intersectionMin, 'minute', 'minutes')} ${mark('measured')}.` : ''),
       'Measured'
     ]);
@@ -732,7 +733,7 @@
       g && rate(g.supine) !== '—' && rate(g.other) !== '—'
         ? `The rate is ${rate(g.supine)} each hour on the back and ${rate(g.other)} in other positions ${mark('positional_apnea')}. ` +
           (pv == null ? 'The events do not decide if position matters.' : pv ? 'The events point to a position effect.' : 'The events show no position effect.')
-        : 'No rate for two positions: ' + esc(posWhy()) + '.',
+        : 'No rate for two positions: ' + esc(posWhy().replace(/\.+$/, '')) + '.',
       pv == null ? 'No answer' : 'Estimated'
     ]);
     const parts = [];
@@ -1434,7 +1435,9 @@
       bad = ((F.kernelAudit && F.kernelAudit.mismatches) || []).length,
       n = F.nodes.length,
       gaps = RECS.filter((r) => r.coverage && r.coverage.segments).length,
-      shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length,
+      // A pair can share time of a length that nobody knows. It is a pair with shared time all the same.
+      noLength = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin == null).length,
+      shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length + noLength,
       // The second test shifts one heart rate against the other. A pair with a reason was not tested.
       byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
       wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length,
@@ -1452,16 +1455,17 @@
               'measured',
               Math.round(w.intersectionMin),
               'min',
-              fin(w.intersectionSegments) ? 'in ' + few(w.intersectionSegments, 'stretch', 'stretches') : ''
+              w.intersectionMin > 0 && fin(w.intersectionSegments) ? 'in ' + few(w.intersectionSegments, 'stretch', 'stretches') : ''
             )
           : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? 'not all recordings overlap' : 'one file cannot share time'),
         card('list', 'Recordings', 'measured', n, null, (w.nodesEndUnknown || []).length ? few(w.nodesEndUnknown.length, 'does', 'do') + ' not say when it ends' : 'files that are open'),
         n > 1
-          ? card('link', 'Pairs with shared time', 'measured', shared, null, 'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs'))
+          ? card('link', 'Pairs with shared time', 'measured', shared, null, 'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : ''))
           : card('link', 'Pairs with shared time', '', '—', '', 'one file has no pair'),
-        fin(w.nEventsInWindow) && n > 1
-          ? card('bell', 'Events in the shared time', 'measured', w.nEventsInWindow, null, 'from all sources')
-          : card('bell', 'Events in the shared time', '', '—', '', n > 1 ? 'no shared time' : 'one file cannot share time'),
+        // The count runs over the whole span of the files. It is not the count inside the time that they share.
+        fin(w.nEventsInWindow)
+          ? card('bell', 'Events, first start to last end', 'measured', w.nEventsInWindow, null, 'from all sources, also outside the shared time')
+          : card('bell', 'Events, first start to last end', '', '—', '', 'the start or the end is not known'),
         n > 1 ? card('clock', 'Clocks moved', 'measured', moved, null, (moved ? 'see the notes on Files<br>' : '') + tests) : card('clock', 'Clocks moved', '', '—', '', 'one file has no pair'),
         n > 1
           ? card(
@@ -1470,7 +1474,7 @@
               'measured',
               tested.length,
               null,
-              tested.length ? esc(tested.map((p) => nameOf(p.a) + ' and ' + nameOf(p.b)).join(', ')) + '<br>' + tests : 'too few events in common<br>' + tests
+              tested.length ? esc(tested.map((p) => nameOf(p.a) + ' and ' + nameOf(p.b)).join(', ')) : 'too few events in common'
             )
           : card('clock', 'Clock pairs tested with events', '', '—', '', 'one file has no pair'),
         F.matchWindow && fin(F.matchWindow.unionPrefilterSec) ? card('check', 'Smallest clock step that counts', '', F.matchWindow.unionPrefilterSec, 's', 'Setting, you can change it in Files') : '',

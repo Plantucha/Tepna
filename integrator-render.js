@@ -1973,7 +1973,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '<td>' +
           evBadge(TYPE_EV[f.type] || '') +
           '<span class="tbl-type" style="--c:' +
-          (f.type === 'confirmed_apnea_event' ? '#FF6B7A' : '#FFB84D') +
+          (f.type === 'confirmed_apnea_event' ? 'var(--red)' : 'var(--amber)') +
           '">' +
           esc(f.type) +
           '</span></td>' +

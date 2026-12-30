@@ -88796,7 +88796,6 @@
         rec('OxyDex', t0, t0 + 8 * H)
       ]);
       [
-        ['Events in the shared time', 'one file cannot share time'],
         ['Pairs with shared time', 'one file has no pair'],
         ['Clocks moved', 'one file has no pair'],
         ['Clock pairs tested with events', 'one file has no pair']
@@ -88805,7 +88804,78 @@
         T.ok('🔴 one file alone gives a dash and a reason on "' + k[0] + '"', h && plain(h).indexOf('—') >= 0 && h.indexOf(k[1]) >= 0 && !/\d/.test(plain(h)) && h.indexOf('data-g') < 0, plain(h));
       });
       draw({ window: { startMs: t0, endMs: t0 + 8 * H, intersectionMin: 470, nEventsInWindow: 65 } });
-      T.ok('CONTROL: two files that share time show the count of events', / 65 /.test(plain(one('time', 'Events in the shared time'))), plain(one('time', 'Events in the shared time')));
+      T.ok(
+        '🔴 the count of events names its span, which is wider than the shared time',
+        / 65 from all sources, also outside the shared time/.test(plain(one('time', 'Events, first start to last end'))),
+        plain(one('time', 'Events, first start to last end'))
+      );
+      draw({ window: { startMs: t0, endMs: t0 + 8 * H, overlapMin: null, intersectionMin: 0, intersectionSegments: 0 }, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: null } }] });
+      T.ok(
+        '🔴 a shared time of unknown length has words and no number in the summary',
+        /The length of the time that they share is not known\./.test(el('ixSum').innerHTML) && !/null|NaN|undefined/.test(el('ixSum').innerHTML),
+        plain(el('ixSum').innerHTML).slice(0, 160)
+      );
+      T.ok(
+        '🔴 a pair with a shared time of unknown length counts as a pair',
+        / 1 of 1 pair, 1 of unknown length/.test(plain(one('time', 'Pairs with shared time'))),
+        plain(one('time', 'Pairs with shared time'))
+      );
+      T.ok('🔴 no shared minute has no count of stretches', / 0 min$/.test(plain(one('time', 'Shared time, all sources together'))), plain(one('time', 'Shared time, all sources together')));
+      draw({ pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: null }] });
+      T.ok('CONTROL: a pair with no shared time does not count', / 0 of 1 pair$/.test(plain(one('time', 'Pairs with shared time'))), plain(one('time', 'Pairs with shared time')));
+      draw({ positional: { available: false, note: 'positional analysis unavailable.' } });
+      T.ok('🔴 a reason that ends with a full stop gets no second one', /analysis unavailable\.</.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML));
+
+      /* One made-up night: two sources, one value for each 5 minutes. The first one has no value in cell 5, and
+         no cell at all from 9 to 11. */
+      var C5 = 300000,
+        cells = (key, v, out, gone) =>
+          Array.from({ length: 20 }, (_, k) => k)
+            .filter((k) => !gone.includes(k))
+            .map((k) => ({ tMs: t0 + k * C5, [key]: out.includes(k) ? null : v })),
+        two5 = (key, a, b) => ({
+          cellSec: 300,
+          sources: [],
+          pairs: [],
+          series: [
+            { node: 'ECGDex', n: 16, of: 20, cells: cells(key, a, [5], [9, 10, 11]) },
+            { node: 'PpgDex', n: 20, of: 20, cells: cells(key, b, [], []) }
+          ]
+        });
+      draw({
+        heartRate: two5('bpm', 63, 60),
+        respiration: {
+          consensusBrpm: 14.5,
+          n: 2,
+          sources: [
+            { node: 'ECGDex', brpm: 14 },
+            { node: 'PpgDex', brpm: 15 }
+          ],
+          night: two5('brpm', 14, 15)
+        }
+      });
+      var lines = (id) => (el(id).innerHTML.match(/<path class="ln"[^>]* d="[^"]*"/g) || []).map((q) => / d="([^"]*)"/.exec(q)[1]),
+        dotsOf = (d) => [...String(d).matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map((q) => +q[2]),
+        moves = (d) => (String(d).match(/M/g) || []).length;
+      T.ok(
+        '🔴 a value that two sources give together has the mark of the weaker one',
+        IR.RESP_EV.ECGDex.evidence === 'emerging' && IR.RESP_EV.PpgDex.evidence === 'experimental' && /data-g="experimental"/.test(one('night', 'Breathing rate')),
+        one('night', 'Breathing rate')
+      );
+      ['hr3', 'rs3'].forEach((id) => {
+        var d = lines(id);
+        T.eq('🔴 the first line in "' + id + '" stops at each break, and the second one does not', d.map(moves).join(), '3,1');
+        T.eq('🔴 a cell with no value has no point in "' + id + '"', d.map((q) => dotsOf(q).length).join(), '16,20');
+        T.ok('🔴 and all its points stand at one height, so no point is a 0', d.length === 2 && d.every((q) => new Set(dotsOf(q)).size === 1), d.join(' | '));
+        T.eq('🔴 each of the two breaks has its hatch, with the name of the source', (el(id).innerHTML.match(/<title>no value: Chest ECG<\/title>/gi) || []).length, 2);
+      });
+      var zero = +(/ y="([\d.]+)"[^>]*>0<\/text>/.exec(el('hrd').innerHTML) || [])[1] - 4,
+        diff = dotsOf(lines('hrd')[0]);
+      T.ok(
+        '🔴 the difference is the first source minus the second, so +3 stands above 0',
+        diff.length === 16 && diff.every((y) => y < zero - 5) && /Chest ECG − Optical/.test(el('hrdKey').innerHTML),
+        diff[0] + ' against ' + zero
+      );
       draw({ clockSkew: { pairs: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 0, hits: 9, nA: 10, skewed: false }], applied: [] } });
       T.ok(
         '🔴 with no clock moved, the card says how many pairs the app could test',
@@ -88830,9 +88900,16 @@
         /Test with the heart rates, 1 pair</.test(el('clk').innerHTML) && /no shift found/.test(el('clk').innerHTML),
         plain(el('clk').innerHTML)
       );
-      ['Clocks moved', 'Clock pairs tested with events'].forEach((k) => {
-        T.ok('🔴 the card "' + k + '" names the two tests, as the list below does', /0 pairs tested with events, 1 with heart rates/.test(one('time', k)), plain(one('time', k)));
-      });
+      T.ok(
+        '🔴 the card "Clocks moved" names the two tests, as the list below does',
+        /0 pairs tested with events, 1 with heart rates/.test(one('time', 'Clocks moved')),
+        plain(one('time', 'Clocks moved'))
+      );
+      T.ok(
+        'and the card beside it does not say it again',
+        / 0 too few events in common$/.test(plain(one('time', 'Clock pairs tested with events'))),
+        plain(one('time', 'Clock pairs tested with events'))
+      );
 
       var at = (n, pos) => ({ type: 'confirmed_apnea_event', tMs: t0 + n * H, durSec: 20, conf: 0.9, meta: { desatDepth: 5 + n, position: pos } });
       var events = (list) => ({ apnea: { matched: { desat: list.length }, total: { desat: list.length }, overlapHours: 8, confirmedAHI: 1, confirmedAHIReportable: true, findings: list } });
@@ -88971,6 +89048,14 @@
         /Hatched: no value on these dates\. 1 of 4 day summaries here are made up\./.test(el('t1Note').textContent),
         el('t1Note').textContent
       );
+      days([0, 1], [0, 1]);
+      days([0, 1, 2, 3], []);
+      w.IntegratorLong.crossCorrelations = () => [
+        { aNode: 'OxyDex', bNode: 'ECGDex', aMid: 'odi4', bMid: 'rmssd', aLabel: bad, bLabel: bad, aEvidence: 'validated', bEvidence: 'emerging', r: 0.9, n: 4 }
+      ];
+      draw();
+      var sp = one('nights', 'Strongest pair');
+      T.ok('🔴 a stored label with markup in it is text on the card "Strongest pair"', sp && (sp.match(/&lt;img/g) || []).length === 2 && !/<img/.test(sp), sp);
       days([0, 1], [0, 1]);
       T.ok('and it says so when each day is made up', /All values here come from made-up days\./.test(el('t1Note').textContent), el('t1Note').textContent);
       delete w.IntegratorLong;
