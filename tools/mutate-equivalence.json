@@ -4286,40 +4286,6 @@
    "fn": "parseNutrition"
   },
   {
-   "line": 1850,
-   "op": "cmp < → <=",
-   "before": "if (!hasTime || grp.includes('total') || ci.group < 0) {",
-   "after": "if (!hasTime || grp.includes('total') || ci.group <= 0) {",
-   "class": "no-distinguishing-input",
-   "why": "In parseNutrition. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseNutrition · header + delimiter (46 survivors): 20 inputs, 10 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-26",
-    "from": 1767,
-    "commit": "81d094bca4b3",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
-   },
-   "fn": "parseNutrition"
-  },
-  {
-   "line": 1850,
-   "op": "bool || → &&",
-   "before": "if (!hasTime || grp.includes('total') || ci.group < 0) {",
-   "after": "if (!hasTime && grp.includes('total') || ci.group < 0) {",
-   "class": "no-distinguishing-input",
-   "why": "In parseNutrition. Original and mutant produced byte-identical output on every input.",
-   "probe": "parseNutrition · header + delimiter (46 survivors): 20 inputs, 10 distinct baseline answers; 12/12 same-function controls separated. tools/probe-equivalence.mjs --file glucodex-dsp.js",
-   "reanchored": {
-    "at": "2026-10-27",
-    "from": 1767,
-    "commit": "d8f1fc31b1f8",
-    "outcome": "survived",
-    "probe": "mutate.mjs --only over the groups tagged glucodex-dsp (29 group(s))"
-   },
-   "fn": "parseNutrition"
-  },
-  {
    "line": 1884,
    "op": "cmp > → >=",
    "before": ".filter((d) => d._n > 0)",

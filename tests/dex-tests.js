@@ -161227,6 +161227,11 @@
         T.ok('food log · CONTROL · the dinner alone is one meal', dinner.mealMarkers.length === 1 && /:45$/.test(atDinner), atDinner);
         T.eq('food log · a Total row with no time is the sum of the day and no meal', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
         T.eq('food log · …and one with a time is no meal too', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,11:59 PM,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
+        T.eq(
+          'food log · with the Group column first, the Total row alone is the sum of the day',
+          sumOf(pn('Group,Date,Time,Carbs (g)\nLunch,2026-07-13,12:30 PM,45\nDinner,2026-07-13,6:30 PM,60\nTotal,2026-07-13,,105')),
+          '1|105|750:45,1110:60'
+        );
         var snack = pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Snack,30\n2026-07-13,6:30 PM,Dinner,45');
         T.eq('food log · a serving with no time is no meal at 00:00', sumOf(snack), '0||' + atDinner);
         T.eq('food log · …and the status line counts it', stat(snack).text, '✅ no daily total · servings → 1 meal markers · 1 serving with no time is no meal marker');
