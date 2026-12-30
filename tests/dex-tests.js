@@ -223566,6 +223566,9 @@
       T.ok('a slow heart gives the sentence on the empty part', /above half the heart rate/.test(page));
       T.ok('…and a faster one does not', !/above half the heart rate/.test(F.html(clean.r, got)));
       T.ok('the page tells how many minutes are drawn', /56 of 56 minutes have a column/.test(F.html(clean.r, got)));
+      T.ok('the color scale names the values outside its ends', /1 or less <canvas/.test(page) && /<\/canvas> 100,000 or more, in ms² per Hz/.test(page));
+      T.ok('the page tells that a column beside a gap can hold less time', /A column beside a gap can hold less than five minutes of beats\./.test(page));
+      T.ok('…and what the evidence word of a band grades', /The evidence word beside a band is the grade of its power number\./.test(page));
       T.ok('the axis shows the time of day', />22:30</.test(F.html(clean.r, got)) && /time of day/.test(F.html(clean.r, got)));
       var undated = Object.assign({}, clean.r, { t0Ms: null });
       T.ok('with no date in the file it counts from the first sample', />00:30</.test(F.html(undated, got)) && /from the first sample/.test(F.html(undated, got)));

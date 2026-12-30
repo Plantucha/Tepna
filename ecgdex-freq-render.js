@@ -191,9 +191,9 @@
         .join('') +
       `</div><div class="fq-x">${ticks.map((t) => `<span style="left:${sx(t.x)}%">${t.label}</span>`).join('')}</div></div>` +
       `<div class="hv-key"><span>Across: ${clock ? 'time of day' : 'hours and minutes from the first sample'}. Up: frequency in Hz.</span>` +
-      `<span class="fq-k">1 <canvas data-plain class="fq-ramp fq-dark"></canvas><canvas data-plain class="fq-ramp fq-light"></canvas> 100,000 ms² per Hz, log scale</span>` +
+      `<span class="fq-k">1 or less <canvas data-plain class="fq-ramp fq-dark"></canvas><canvas data-plain class="fq-ramp fq-light"></canvas> 100,000 or more, in ms² per Hz, log scale</span>` +
       (gaps.length ? `<span><i class="h"></i>left out: ${reasons.join(', ')}</span>` : '') +
-      `</div><p class="hv-p">${shown} of ${list.length} minutes have a column.${fast ? ' The empty part at the top is above half the heart rate, and the beats show nothing there.' : ''} No number of the app comes from this picture.</p>`
+      `</div><p class="hv-p">${shown} of ${list.length} minutes have a column.${fast ? ' The empty part at the top is above half the heart rate, and the beats show nothing there.' : ''} A column beside a gap can hold less than five minutes of beats. No number of the app comes from this picture. The evidence word beside a band is the grade of its power number.</p>`
     );
   }
 

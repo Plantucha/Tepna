@@ -1010,9 +1010,9 @@ async function printCensus(page, reducedMotion = null) {
     /* The letters of a canvas are part of its picture, so a canvas that changes its shape prints flat letters.
        A canvas with `data-plain` holds colors and no letters. The unit group of its file proves that. */
     for (const [c, h, w] of window.__printH) {
-      if (c.hasAttribute('data-plain')) continue;
       const b = c.getBoundingClientRect();
       if (b.height && c.clientWidth !== c.offsetWidth) out.push(`${c.id} has a border on paper, so its picture does not stand above its marks`);
+      if (c.hasAttribute('data-plain')) continue;
       if (b.height && (Math.abs(b.height / h - 1) > 0.05 || Math.abs(b.width / w - 1) > 0.05))
         out.push(`${c.id} was drawn at ${Math.round(w)} × ${Math.round(h)} and prints at ${Math.round(b.width)} × ${Math.round(b.height)}`);
     }
