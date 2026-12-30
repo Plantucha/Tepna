@@ -1897,7 +1897,9 @@ function _summaryCSV() {
       .trim();
     const isSection = (row[1] === '' || row[1] == null) && (row[2] === '' || row[2] == null);
     out.push(
-      isSection ? [metric, '', '', '', '(section)', '', ''] : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[0]), dash(row[5])]
+      isSection
+        ? [metric, '', '', '', '(section)', '', '']
+        : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[0]), pdCsvNote(lastResult, row[0], dash(row[5]))]
     );
   });
   return csvDoc(out);

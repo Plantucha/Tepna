@@ -512,6 +512,10 @@ function pdRowBasis(r, name) {
   if (name !== 'ln(rMSSD)' && r.specBasis !== 'window-median') return '';
   return PD_WINDOW_ROWS.includes(name) ? 'middle value of the windows' : '';
 }
+/* The note of one row in the result CSV. The page prints the basis beside the value, and the file has the note only. */
+function pdCsvNote(r, name, note) {
+  return r && r.longRec && PD_WHOLE_ROWS.includes(name) ? note + ' · whole record' : note;
+}
 /* What the page says for one row: the state in words, its colour and the note. The rows themselves feed the CSV
    file, so this changes none of them. */
 function pdRowText(r, row, cards) {
@@ -841,8 +845,16 @@ const EXTRA_COLS = [
   'Resp Rate',
   'SDANN',
   'SDNN index',
-  'VO2 adj'
+  'VO2 adj',
+  'HRV basis'
 ];
+
+/* What the HRV figures of the daily line read. A long recording gives the middle value of its 5-min windows. With
+   fewer than three windows there is no such middle value, and the line holds the figures of the whole record. */
+function pdHrvBasis(r) {
+  const basis = r.longRec && r.nWindows >= 3 ? '5-min windows' : 'whole record';
+  return r.hrvReason ? basis + '; whole record refused: ' + r.hrvReason : basis;
+}
 
 // One measurement → {col:value}. Long recordings export per-window MEDIANS (the
 // representative daily value), with Mode & MxDMn in SECONDS like real Welltory.
@@ -898,7 +910,8 @@ function wtRowObj(r) {
     'Resp Rate': r.respRate,
     SDANN: r.sdann == null ? '' : r.sdann,
     'SDNN index': r.sdnnIdx == null ? '' : r.sdnnIdx,
-    'VO2 adj': r.vo2adj
+    'VO2 adj': r.vo2adj,
+    'HRV basis': pdHrvBasis(r)
   };
 }
 
@@ -1267,6 +1280,7 @@ Object.assign(window, {
   pdIntegrityGrade,
   pdSignalLine,
   pdOkLine,
+  pdCsvNote,
   evBadge,
   _tpTxt,
   tierBadge, // the compare card in pulsedex-app.js calls it by its bare name
