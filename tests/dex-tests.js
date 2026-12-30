@@ -223299,8 +223299,8 @@
       /* The section shows each limit of the answer: three stay in view and the rest stand in a fold-out. The block runs
          here over made-up limits, so a limit that neither part takes turns this red. */
       var limAt = bodyTxt.indexOf('  var lim = '),
-        limEnd = bodyTxt.indexOf('  return h;', limAt),
-        limRun = limAt > 0 && limEnd > limAt ? new Function('out', 'escHTML', "var h = '';\n" + bodyTxt.slice(limAt, limEnd) + '\nreturn h;') : null;
+        limEnd = bodyTxt.indexOf('  return h + ', limAt),
+        limRun = limAt > 0 && limEnd > limAt ? new Function('out', 'escHTML', "var h = '', more = '';\n" + bodyTxt.slice(limAt)) : null;
       T.ok('3 · the block of the limits sliced', !!limRun);
       if (limRun) {
         var made = ['Made-up kappa 0.1.', 'Deep amount is made up.', 'A made-up <other> limit.'],
@@ -223310,9 +223310,9 @@
         T.eq(
           '3 · it states each limit that the answer carries',
           shown.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'),
-          '|Made-up kappa 0.1. Deep amount is made up.|More about this network|A made-up &lt;other> limit.|'
+          '|Made-up kappa 0.1. Deep amount is made up.|Model, scored epochs and more limits|A made-up &lt;other> limit.|'
         );
-        T.ok('3 · …and has no list of its own', limRun({}, String).replace(/<[^>]*>/g, '') === '');
+        T.ok('3 · …and has no list of its own', limRun({}, String).replace(/<[^>]*>/g, '') === 'Model, scored epochs and more limits');
       }
 
       /* ── 4 · §🎫 THE SERIES CARRIES A BADGE, AND THE GRADE IS THE NODE'S FACT ─────────────────── */
@@ -247781,7 +247781,7 @@
       /* Shrike 927 · the OxyDex epoch tally carries the series badge. */
       var rnd = src['oxydex-render.js'],
         fn = rnd.slice(rnd.indexOf('function oxyStageNetInner('), rnd.indexOf('function oxyStageNetSection(')),
-        tally = fn.split('h +=').filter(function (st) {
+        tally = fn.split(/\b(?:h|more) \+=/).filter(function (st) {
           return st.indexOf("' epochs scored · '") > 0;
         });
       T.eq('927 · one statement writes the epoch tally', tally.length, 1);
