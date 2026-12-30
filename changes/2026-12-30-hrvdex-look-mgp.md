@@ -9,7 +9,7 @@ HRVDex has the look of ECGDex: a menu at the side, and one page for each questio
 
 Each page starts with its number cards, and the graphs follow. A card gives the value, its evidence mark and its limit. "Reference range" stands only at the five numbers that have a published range. Each other limit is an "app limit". Each graph shows its newest value with the date.
 
-An empty card or graph names the cause, such as a profile with no age. A day with no reading stays a gap. When no measurement is in the chosen scope, the page shows that reason and no empty graphs.
+An empty card or graph names the cause, such as a profile with no age. BMI and Mean arterial pressure are empty until the profile has your own values. A day with no value stays a gap, and stripes mark it, also at the end of a graph. When no measurement is in the chosen scope, the page shows that reason and no empty graphs.
 
 All Numbers finds a number by its new name and by its old name. The old links still open, and the link to "Clinical Risk" opens Fitness & Load.
 

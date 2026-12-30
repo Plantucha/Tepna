@@ -805,9 +805,10 @@ body.dx-paper .paper-only { display: block; }
 /* Paper: four cards of graphs on a page, and no part of a table is cut off without a word. */
 body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 body.dx-paper main .ov-tile { padding: 10px; }
-body.dx-paper main .chart-grid { gap: 10px; }
-body.dx-paper main .chart-card.gc:not(#_) { padding: 10px 12px; row-gap: 2px; }
-body.dx-paper main .chart-card.gc .gr svg { display: block; width: 80%; margin: 0 auto; }
+body.dx-paper main .chart-grid { gap: 0 10px; }
+body.dx-paper main .chart-card.gc:not(#_) { padding: 7px 12px 5px; row-gap: 0; margin-bottom: 10px; }
+body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin: 0 auto; }
+body.dx-paper main .chart-card.gc .gr svg:is([viewBox^="0 0 6"], [viewBox^="0 0 7"], [viewBox^="0 0 8"], [viewBox^="0 0 9"]) { width: 100%; }
 body.dx-paper main .hx-none { min-height: 110px; }
 body.dx-paper main .chart-card.gc .how:not([open]) { display: none; }
 body.dx-paper main .mx { min-width: 0; }
@@ -829,6 +830,47 @@ body.dx-paper main #uploadZone { display: none !important; }
 body.dx-paper main #derivedTable :is(th, td):first-child { white-space: nowrap !important; min-width: max-content; }
 main .ov-tv small { display: inline-block; }
 .hx-refused { padding: 12px 16px; }
+
+/* The name, the value and the line below of each card stand level with those of its neighbours. */
+main .ov-tiles, body.dx-paper main .ov-tiles { row-gap: 0; margin-bottom: 4px; }
+main .ov-tile { display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: auto minmax(0, 1fr); gap: 0 11px; min-height: 0; margin-bottom: 16px; }
+main .ov-tb { display: contents; }
+main .ov-tile > .ov-ti { grid-column: 1; grid-row: 1; }
+main .ov-tile :is(.ov-tl, .ov-tv, .ov-ts) { grid-column: 2; min-width: 0; }
+main .ov-tl { align-content: flex-start; }
+main .ov-tv { margin-top: 5px; }
+main .ov-tiles[data-t="numbers"] .ov-tile { grid-row: span 4; }
+main .ov-tiles[data-t="numbers"] .ov-spark { grid-column: 2; margin: 6px 0 0; }
+body.dx-paper main .ov-tile { margin-bottom: 10px; break-inside: avoid; }
+/* An empty graph is low, and it stands after the graphs that have values. */
+main .chart-card.gc.hx-void:not(#_) { order: 1; grid-row: span 2; grid-template-rows: none; align-content: start; }
+main .gc.hx-void .hx-none, body.dx-paper main .hx-none { min-height: 30px; place-items: center start; text-align: left; font-size: 12px; }
+/* No grade of a number is green. Amber stays for a value outside a limit. */
+main .pill-green, main .pill-teal { color: var(--text) !important; background: none !important; border-color: transparent !important; }
+#srbScore[style*="status-ok"], .pattern-stat [style*="status-ok"] { color: var(--text) !important; }
+main #smoothRange { -webkit-appearance: none; appearance: none; width: 130px; height: 18px; padding: 0; margin: 0; background: none; border: 0; }
+main #smoothRange::-webkit-slider-runnable-track { height: 4px; background: var(--text3); border-radius: 2px; }
+main #smoothRange::-moz-range-track { height: 4px; background: var(--text3); border-radius: 2px; }
+main #smoothRange::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; background: var(--teal); border: 0; border-radius: 50%; box-shadow: none; }
+main #smoothRange::-moz-range-thumb { width: 16px; height: 16px; background: var(--teal); border: 0; border-radius: 50%; }
+#hxNeed { display: block; margin: 0 2px 12px; }
+#hxNeed a { color: var(--teal); }
+main .gc.hx-void > .ft { display: none; }
+/* One graph beside empty ones keeps its own height. */
+main .chart-grid:has(> .hx-void):not(:has(> .gc:not(.hx-void) ~ .gc:not(.hx-void))) > .gc:not(.hx-void):not(#_) { grid-template-rows: none; align-content: start; }
+/* The view of one reading: two plain cards of equal width. */
+main .hx-bench { max-width: none; }
+main .hx-bench #heroTop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+main #heroTop > div { min-width: 0; margin: 0; }
+main #heroTop > div > :is(.proj-card, .readiness-hero) { height: 100%; margin: 0; padding: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: none; }
+main #heroTop > div > :is(.proj-card, .readiness-hero):is(::before, ::after), main #heroTop .proj-icon { display: none; }
+main #heroTop .readiness-scores-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; gap: 8px; }
+main #heroTop .readiness-zones { width: 100%; padding-bottom: 14px; }
+main #heroTop :is(.rs-val, .pf-val, .ps-val, .proj-value, .readiness-zone-chip):is(.ok, .good, .cv-good, .proj-val-good), main #heroTop .ps-good .ps-val { color: var(--text) !important; }
+main #heroTop .readiness-zone-chip.ok { background: none; border-color: var(--border); }
+main #heroTop .readiness-score { color: var(--text) !important; }
+main #heroTop .ev { margin-right: 6px; }
+@media (max-width: 900px) { main .hx-bench #heroTop { grid-template-columns: minmax(0, 1fr); } }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -1100,7 +1142,7 @@ main .ov-tv small { display: inline-block; }
       </div>
       <div class="card" id="hxNotes"><div class="card-h">Notes on these days</div><div id="alertPanel"></div></div>
       <div class="card" id="hxSumCard"><div class="card-h">Measurement Summary</div><div id="hxSummary"></div></div>
-      <details class="how hx-bench"><summary>HRV beside published ranges for your age</summary><div id="heroTop"><div id="heroWrap"></div></div></details>
+      <details class="how hx-bench"><summary>HRV score and time values in one view</summary><div id="heroTop"><div id="heroWrap"></div></div></details>
     </section>
 
     <section class="dx-page" id="tab-timeDomain" data-view="hrvar">
@@ -1140,8 +1182,7 @@ main .ov-tv small { display: inline-block; }
           <div class="lg"></div>
           <div class="gr" data-for="ch_mxdmn_meanrr"></div>
           <canvas id="ch_mxdmn_meanrr"></canvas>
-          <div class="ft">
-          <p class="tl-foot">MxDMn ÷ mean RR.</p></div>
+          <div class="ft"></div>
           <details class="how"><summary>Method</summary><p>The longest beat interval less the shortest one, divided by the mean interval.</p></details>
         </div>
         <div class="chart-card gc">
@@ -1390,7 +1431,7 @@ main .ov-tv small { display: inline-block; }
           <div class="gr" data-for="ch_cvi_csi_scatter"></div>
           <canvas id="ch_cvi_csi_scatter"></canvas>
           <div class="ft">
-          <p class="tl-foot">One dot for each day. The newest day has a ring.</p></div>
+          <p class="tl-foot">One dot for each reading. The newest reading has a ring.</p></div>
           <details class="how"><summary>Method</summary><p>To the upper left, the vagal index is high and the sympathetic index is low. To the lower right it is the other way.</p></details>
         </div>
         <div class="chart-card gc">
@@ -1614,6 +1655,7 @@ main .ov-tv small { display: inline-block; }
       <span id="tab-clinical"></span>
       <div class="card warn"><b>These numbers are NOT blood pressure measurements.</b> They do not replace a cuff. Medicines, poor sleep, exercise and illness change them.</div>
       <div class="ov-tiles t5" data-t="fit"></div>
+      <p class="tl-foot hx-line dx-screen" id="hxNeed" hidden>Some of these numbers need your age, weight, height or blood pressure. <a href="#sec-profile">Open Profile</a></p>
       <div class="chart-grid g3">
         <div class="chart-card gc">
           <h4>VO₂max, in ml/kg/min</h4>
@@ -1640,7 +1682,7 @@ main .ov-tv small { display: inline-block; }
           <div class="gr" data-for="ch_vo2_hr_scatter"></div>
           <canvas id="ch_vo2_hr_scatter"></canvas>
           <div class="ft">
-          <p class="tl-foot">One dot for each day. The newest day has a ring.</p></div>
+          <p class="tl-foot">One dot for each reading. The newest reading has a ring.</p></div>
           <details class="how"><summary>Method</summary><p>The formula divides by the resting heart rate, so a low heart rate always gives a high estimate.</p></details>
         </div>
         <div class="chart-card gc">
@@ -1692,7 +1734,7 @@ main .ov-tv small { display: inline-block; }
           <canvas id="ch_hist"></canvas>
           <div class="ft">
           <p class="tl-foot"><span id="histStats" class="pattern-stat">—</span></p>
-          <p class="tl-foot">The number of days in each range of the metric. A value on the line between two bars counts in the right bar.</p></div>
+          <p class="tl-foot">The number of readings in each range of the metric. A value on the line between two bars counts in the right bar.</p></div>
         </div>
         <div class="chart-card gc" data-cat="freq">
           <h4>Two metrics</h4>
@@ -1703,8 +1745,8 @@ main .ov-tv small { display: inline-block; }
           <canvas id="ch_corr"></canvas>
           <div class="ft">
           <p class="tl-foot"><span id="corrStats" class="pattern-stat">—</span></p>
-          <p class="tl-foot">One dot for each day. The newest day has a ring.</p>
-          <details class="how"><summary>Pairs that are one number</summary><p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are CVI and CAI in two. LF/HF and HFnu are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p></details></div>
+          <p class="tl-foot">One dot for each reading. The newest reading has a ring.</p>
+          <details class="how"><summary>Pairs that are one number</summary><p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are the Cardiac vagal index and √(SD1 × SD2) in two. LF/HF and the HF share of power without VLF are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p></details></div>
         </div>
         <div class="chart-card gc" >
           <h4>Day of the week</h4>
@@ -1715,7 +1757,7 @@ main .ov-tv small { display: inline-block; }
           <canvas id="ch_weekday"></canvas>
           <div class="ft">
           <p class="tl-foot"><span id="wdStats" class="pattern-stat">—</span></p>
-          <p class="tl-foot">The mean of the days. The number below each name is the count of days.</p></div>
+          <p class="tl-foot">The mean of the readings. The number below each name is the count of readings.</p></div>
         </div>
       </div>
       <div class="card">
@@ -1723,7 +1765,7 @@ main .ov-tv small { display: inline-block; }
         <div class="scale" aria-hidden="true"><span>−1</span><i></i><span>0</span><i class="p"></i><span>+1</span></div>
         <div id="corrHeatmap" class="heatmap-wrap ox"></div>
         <p class="tl-foot"><span>Pearson <em>r</em>. Blue: both rise together. Amber: one rises and the other falls. Point at a cell for the exact value and for the pair count <em>n</em> behind it. <span id="hxPairs"></span></span></p>
-        <details class="how"><summary>Metrics that share an input</summary><p><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes CVI and CSI from rMSSD and SDNN, ANS Load from Stress and Energy (with the SNS and PSNS scores), and VO₂max (HRV-adj) from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span></p></details>
+        <details class="how"><summary>Metrics that share an input</summary><p><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes the Cardiac vagal index and the Cardiac sympathetic index from rMSSD and SDNN, the Autonomic load score from Stress and Energy (with the sympathetic and the parasympathetic score), and VO₂max, estimated, from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span></p></details>
       </div>
     </section>
 
@@ -1789,8 +1831,7 @@ main .ov-tv small { display: inline-block; }
             This tool computes biometric patterns from your wearable data to support
             <strong>personal self-quantification</strong>. It is not a medical device,
             does not diagnose, treat, or screen for any condition, and is not a
-            substitute for clinical evaluation. Derived metrics (VO₂max, HRV proxies,
-            AHI estimates, blood pressure projections) are experimental approximations
+            substitute for clinical evaluation. Derived metrics (VO₂max, HRV proxies) are experimental approximations
             — not validated diagnostic outputs. Consult a qualified clinician for any
             health concern.
           </div>

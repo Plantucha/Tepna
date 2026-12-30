@@ -26,12 +26,12 @@
   /* ── The number cards ─────────────────────────────────────────────────────────────────────────
      key: [icon, name, grade source, field, decimals, unit, note(row), options].
      Grade source: a registry label; `ch_…` reads the grade of that graph; `=tier` is a profile entry. */
-  const count = (n, words) => (fin(n) ? n + ' ' + words : 'no count of days');
+  const count = (n, words) => (fin(n) ? n + ' ' + (n === 1 ? words.replace(/^days/, 'day') : words) : 'no count of days');
   const app = (t) => 'app limit: ' + t;
   const file = 'Welltory app score';
-  const own = (r, unset, set) => (r.profile[unset] ? 'from your profile' + (set || '') : 'from default values, not yours');
+  const NO_TEST = 'your profile has no VO₂max test';
   const CARDS = {
-    hrv: ['heart', 'HRV Score', 'HRV Score', '_hrv', 1, '', () => file + ', app band: 55 and up', { delta: 1 }],
+    hrv: ['heart', 'HRV Score', 'HRV Score', '_hrv', 1, '', (r) => file + ', ' + global.hrvHeroTier(r._hrv).tier, { delta: 1 }],
     rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'reference range from 35 ms', { delta: 1, kind: 1 }],
     sd: ['wave', 'SDNN', 'SDNN', '_sdnn', 1, 'ms', () => 'reference range from 60 ms', { delta: 1, kind: 1 }],
     ari: ['arrow', 'rMSSD vs baseline', 'rMSSD vs baseline', 'd_ari', 2, '', (r) => 'mean of ' + count(r.d_ari_n, 'days before') + ' = 1'],
@@ -91,21 +91,21 @@
     v1: ['person', 'VO₂max, estimated', 'VO2max Est', 'd_vo2_hrv', 1, 'ml/kg/min', () => 'from heart rate, age and rMSSD, ' + app(45), { why: vo2Why }],
     v0: ['person', 'VO₂max, from heart rate only', 'VO2max Est', 'd_vo2_base', 1, 'ml/kg/min', () => 'from heart rate and age', { why: vo2Why }],
     v7: ['cal', 'VO₂max, mean of 7 days', 'VO2 7d Avg', 'd_vo2_roll7', 1, 'ml/kg/min', (r) => count(r.d_vo2_roll7_n, 'days with a value') + ', ' + app(43), { why: vo2Why }],
-    vd: [
-      'arrow',
-      'Difference from your test',
-      'ch_vo2_delta',
-      'd_vo2_delta',
-      1,
-      'ml/kg/min',
-      (r) => 'your test: ' + r.profile.vo2gt,
-      { plus: 1, why: (r) => (r.profile.vo2gt > 0 ? '' : 'your profile has no VO₂max test') }
-    ],
+    vd: ['arrow', 'Difference from your test', 'ch_vo2_delta', 'd_vo2_delta', 1, 'ml/kg/min', (r) => 'your test: ' + r.profile.vo2gt, { plus: 1, why: (r) => (r.profile.vo2gt > 0 ? '' : NO_TEST) }],
     vm: ['pulse', 'Part that rMSSD adds', 'ch_vo2_rmssd_mod', '$mod', 1, '%', () => 'to VO₂max from heart rate only', { plus: 1, why: vo2Why }],
     bap: ['list', 'Baevsky adaptation potential', 'BAP (full)', 'd_bap', 2, '', () => 'reference range to 2.10; not a blood pressure measurement', { why: (r) => bapWhy(r) }],
     ort: ['heart', 'Heart rate ÷ SDNN', 'Orthostatic Load', 'd_ortho', 2, 'bpm/ms', () => 'no test of standing up'],
-    bmi: ['person', 'BMI', '=validated', '$bmi', 1, 'kg/m²', (r) => own(r, 'bmiKnown')],
-    map: ['person', 'Mean arterial pressure', '=measured', '$map', 0, 'mmHg', (r) => own(r, 'mapKnown', ': ' + r.profile.sbp + '/' + r.profile.dbp)]
+    bmi: ['person', 'BMI', '=validated', '$bmi', 1, 'kg/m²', () => 'from your profile', { why: (r) => (r.profile.bmiKnown ? '' : 'your profile has no weight or height') }],
+    map: [
+      'person',
+      'Mean arterial pressure',
+      '=measured',
+      '$map',
+      0,
+      'mmHg',
+      (r) => 'from your profile: ' + r.profile.sbp + '/' + r.profile.dbp,
+      { why: (r) => (r.profile.mapKnown ? '' : 'your profile has no blood pressure') }
+    ]
   };
   const PAGE_CARDS = {
     overview: 'hrv rm sd ari mom hr stress energy coh lfhf si ratio',
@@ -250,17 +250,31 @@
 
   /* The words of one day on the axis. A long time shows months, and a time over two years shows the year. */
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const LONG = 150;
   function dayWord(n, span) {
     const d = new Date(n * DAY);
     const m = MON[d.getUTCMonth()];
-    return span > 150 ? m + ' ' + d.getUTCFullYear() : m + ' ' + d.getUTCDate();
+    return span > LONG ? m + ' ' + d.getUTCFullYear() : m + ' ' + d.getUTCDate();
   }
   const dayFull = (n) => new Date(n * DAY).toISOString().slice(0, 10);
   function dayStops(a, b, max) {
     const span = b - a;
     if (span <= 0) return [a];
-    const s = [1, 2, 5, 7, 10, 14, 30, 61, 91, 182, 365, 730].find((x) => span / x <= max) || Math.ceil(span / max);
     const out = [];
+    /* A mark that names a month stands on the first day of that month, so no month comes twice. */
+    if (span > LONG) {
+      const from = new Date(a * DAY);
+      const m0 = from.getUTCFullYear() * 12 + from.getUTCMonth() + (from.getUTCDate() > 1 ? 1 : 0);
+      const all = [];
+      for (let m = m0; ; m++) {
+        const d = Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY;
+        if (d > b) break;
+        all.push(d);
+      }
+      const k = [1, 2, 3, 4, 6, 12, 24].find((x) => all.length / x <= max) || Math.ceil(all.length / max);
+      return all.filter((_, i) => i % k === 0);
+    }
+    const s = [1, 2, 5, 7, 10, 14, 30].find((x) => span / x <= max) || 30;
     for (let d = a; d <= b; d += s) out.push(d);
     return out;
   }
@@ -270,7 +284,7 @@
     const { id, W, H, y0, days, data, lines, axis } = o;
     const ys = data.flatMap((d) => d.y).filter(fin);
     const lv = lines.flatMap((l) => (l.y ? l.y.filter(fin) : [l.v]));
-    if (!ys.length) return says(W, y0 + H / 2, whyNone(id));
+    if (!ys.length) return says(W, y0 + H / 2, whyNone(id)); // one empty half
     let lo = ys.concat(lv).reduce((a, b) => Math.min(a, b), Infinity);
     let hi = ys.concat(lv).reduce((a, b) => Math.max(a, b), -Infinity);
     let pad = (hi - lo || 1) * 0.08;
@@ -299,10 +313,9 @@
       if (!none[i]) continue;
       let j = i;
       while (j < n && none[j]) j++;
-      if (j < n) {
-        h += P.hatchRect(id + y0, X((days[i - 1] + days[i]) / 2), X((days[j - 1] + days[j]) / 2), y0 + 8, y0 + H - foot, 'no measurement');
-        gap = true;
-      }
+      /* The days at the end have a row too, so they get the same mark up to the last day. */
+      h += P.hatchRect(id + y0, X((days[i - 1] + days[i]) / 2), j < n ? X((days[j - 1] + days[j]) / 2) : W - 12 - named, y0 + 8, y0 + H - foot, j < n ? 'no measurement' : 'no value');
+      gap = true;
       i = j;
     }
     if (gap) h = P.hatchDef(id + y0) + h;
@@ -439,7 +452,8 @@
     const s = read(id);
     const W = wide(el);
     const H = 190;
-    if (!s) return blank(id, el);
+    if (!s || !s.data.some((d) => d.y.some(fin))) return blank(id, el);
+    el.closest('.gc').classList.remove('hx-void');
     heads(id, el, s);
     const g = G[id];
     const base = { id, W, days: s.days };
@@ -453,6 +467,7 @@
   function blank(id, el) {
     delete seen[id];
     const card = el.closest('.gc');
+    card.classList.add('hx-void');
     html(card.querySelector('.now'), '');
     html(card.querySelector('.lg'), '');
     html(el, `<p class="hx-none">${whyNone(id)}</p>`);
@@ -489,7 +504,7 @@
     const Y = (v) => 16 + ((top - v) / (top - neg)) * (base - 16);
     let h = '';
     const zero = Y(0);
-    for (const v of top < 5 && kind !== 'weekday' ? [0, top] : steps(neg, top, 3))
+    for (const v of top < 5 && kind !== 'weekday' ? Array.from({ length: Math.floor(top) + 1 }, (_, i) => i) : steps(neg, top, 3))
       h += `<path d="M${X0} ${Y(v).toFixed(1)}H${W - 10}" opacity=".5"/><text x="${X0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${minus(v)}</text>`;
     if (!y.some((v) => fin(v) && v !== 0)) h += `<text x="${W / 2}" y="${H / 2 - 4}" text-anchor="middle">No such day in this time.</text>`;
     if (kind === 'day') {
@@ -498,7 +513,7 @@
         if (fin(y[i])) continue;
         let j = i;
         while (j < n && !fin(y[j])) j++;
-        if (j < n) holes += P.hatchRect(id, at(i), at(j), 16, base, 'no measurement');
+        holes += P.hatchRect(id, at(i), j < n ? at(j) : W - 11, 16, base, j < n ? 'no measurement' : 'no value');
         i = j;
       }
       if (holes) h = P.hatchDef(id) + h + holes;
@@ -522,6 +537,7 @@
         h += `<text x="${(X0 + 1 + (d - x0 + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="${d === lab[0] ? 'start' : 'middle'}">${dayWord(d, lab[n - 1] - lab[0])}</text>`;
     html(el, svg(W, H, h, titleOf(el)));
     const card = el.closest('.gc');
+    card.classList.remove('hx-void');
     html(card.querySelector('.lg'), '');
     const last = kind === 'day' ? y[n - 1] : null;
     html(card.querySelector('.now'), kind === 'day' ? `<b>${nf(last, 0)}</b><small>${dayFull(lab[n - 1])}</small>` : '');
@@ -579,6 +595,7 @@
       )
     );
     const card = el.closest('.gc');
+    card.classList.remove('hx-void');
     html(card.querySelector('.lg'), '');
     html(card.querySelector('.now'), g.dots ? `<b>${nf(end.y, g.dp[1])}</b><small>at ${nf(end.x, g.dp[0])}</small>` : '');
   }
@@ -591,9 +608,22 @@
     else if ('dots' in g) dotGraph(id, el);
     else lineGraph(id, el);
   }
+  /* The line of grades below a title uses the names of the registry. The page shows its own names. */
+  const SERIES = { 'Stress 7d mean': '7-day mean', 'Stress 7d n': 'Days with a score' };
+  const seriesNames = () =>
+    doc.querySelectorAll('.chart-series-ev > span').forEach((el) => {
+      const t = el.lastChild;
+      if (t && Object.hasOwn(SERIES, t.nodeValue)) t.nodeValue = SERIES[t.nodeValue];
+    });
   const graphs = (sel) => doc.querySelectorAll(sel || '.gr[data-for]').forEach(graph);
 
-  /* The pointer reads one day of a graph. */
+  /* The pointer reads one day of a graph. A day with two or more readings shows each one with its time. */
+  function tipText(s, i, rows) {
+    const say = (d, k) => (d.name ? d.name + ' ' : '') + (fin(d.y[k]) ? (s.plus ? signed(d.y[k], d.dp) : nf(d.y[k], d.dp)) : 'no value');
+    const same = s.days.map((_, k) => k).filter((k) => s.days[k] === s.days[i]);
+    const time = (k) => (same.length > 1 && rows && rows.length === s.days.length ? new Date(rows[k]._date.getTime()).toISOString().slice(11, 16) + ' ' : '');
+    return `<b>${dayFull(s.days[i])}</b>` + same.map((k) => s.data.map((d) => `<span>${time(k)}${say(d, k)}</span>`).join('')).join('');
+  }
   let tip = null;
   function point(e) {
     const el = e.target.closest && e.target.closest('.gr[data-for]');
@@ -614,10 +644,7 @@
       tip.className = 'hx-tip dx-screen';
       doc.body.appendChild(tip);
     }
-    html(
-      tip,
-      `<b>${dayFull(s.days[i])}</b>` + s.data.map((d) => `<span>${d.name ? d.name + ' ' : ''}${fin(d.y[i]) ? (s.plus ? signed(d.y[i], d.dp) : nf(d.y[i], d.dp)) : 'no value'}</span>`).join('')
-    );
+    html(tip, tipText(s, i, el.dataset.for === 'ch_camq' ? D.camq : D.rows));
     tip.hidden = false;
     const w = tip.offsetWidth;
     tip.style.left = Math.max(6, Math.min(global.innerWidth - w - 6, e.clientX - w / 2)) + 'px';
@@ -638,7 +665,7 @@
   /* What an empty graph says: the cause in the row of the cards, when the row names one. */
   function whyNone(id) {
     const r = D.row;
-    const why = !r ? '' : /^ch_vo2_/.test(id) ? vo2Why(r) : id === 'ch_bap' ? bapWhy(r) : '';
+    const why = !r ? '' : id === 'ch_vo2_delta' && !(D.profile.vo2gt > 0) ? NO_TEST : /^ch_vo2_/.test(id) ? vo2Why(r) : id === 'ch_bap' ? bapWhy(r) : '';
     return why ? 'No value: ' + why + '.' : 'No value in this time.';
   }
   function bapWhy(r) {
@@ -655,16 +682,12 @@
     ];
     return 'your profile has no ' + (w.length > 1 ? w.slice(0, -1).join(', ') + ' or ' + w[w.length - 1] : w[0]);
   }
-  const REFUSED = {
-    'clock-seam': 'refused: the clock made a step',
-    'zero-span': 'refused: the beats span no time',
-    'too-few-beats': 'refused: fewer than 20 beats',
-    'zero-variance': 'refused: each beat interval has one value'
-  };
+  /* These fields need a Welltory score of their own row. A file of another Tepna app holds none. */
+  const SCORE = /^(_stress|_energy|_coherence|_hrv|d_efc|d_sfd|d_focus_eff|d_se_div|d_ans_load|d_coh_energy|d_abs|d_welfare)$/;
   function absent(r, field, opt) {
     const own = opt.why ? opt.why(r) : '';
     if (own) return own;
-    if (r._valueReason) return REFUSED[r._valueReason] || 'refused by the source file';
+    if (r._valueReason) return SCORE.test(field) && r._upReason !== 'no-upstream-export' ? 'no Welltory score in this file' : 'refused: ' + global.hrvReasonWords(r._valueReason);
     if (/^_(stress|energy|coherence|hrv)$/.test(field)) return 'no score in this row';
     return 'not enough data in this row';
   }
@@ -678,8 +701,9 @@
     };
     if (field === '$camq') return last('ch_camq');
     if (field === '$mod') return r.d_vo2_base > 0 && fin(r.d_vo2_hrv) ? (r.d_vo2_hrv / r.d_vo2_base - 1) * 100 : null;
-    if (field === '$bmi') return p.weight / (p.height / 100) ** 2;
-    if (field === '$map') return p.dbp + (p.sbp - p.dbp) / 3;
+    /* A default of the population is not a value of this person, so its card shows the absence. */
+    if (field === '$bmi') return p.bmiKnown ? p.weight / (p.height / 100) ** 2 : null;
+    if (field === '$map') return p.mapKnown ? p.dbp + (p.sbp - p.dbp) / 3 : null;
     const s = read('ch_hile');
     const v = s ? s.data[0].y.filter(fin) : [];
     return v.length ? v.reduce((a, b) => a + b, 0) : null;
@@ -701,12 +725,12 @@
     const shown = !has ? '—' : k === 'otr' && r.d_otr_sat ? '500+' : opt.plus ? signed(v, dp) : nf(v, dp);
     const sub = (has ? note(r) + change(k, r, prev) : absent(r, f, opt)).replace(/^, /, '');
     const line = spark ? P.sparkline((D.rows || []).map((q) => ({ x: Math.floor(q._date.getTime() / DAY), y: fin(q[f]) ? q[f] : null }))) : '';
-    return `<div class="ov-tile" data-find="${esc((name + ' ' + src + ' ' + (OLD[k] || '')).toLowerCase())}"><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${gradeOf(src)}</div><div class="ov-tv">${shown}${has && unit ? `<small>${unit}</small>` : ''}</div><div class="ov-ts">${sub}</div></div>${line}</div>`;
+    return `<div class="ov-tile" data-find="${esc((name + ' ' + src + ' ' + (OLD[k] || '')).toLowerCase())}"><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb"><div class="ov-tl">${name}${gradeOf(src)}</div><div class="ov-tv">${shown}${has && unit ? `<small>${unit === 'days' && v === 1 ? 'day' : unit}</small>` : ''}</div><div class="ov-ts">${sub}</div></div>${line}</div>`;
   }
   function patternCards() {
     const key = $('histMetric') ? $('histMetric').value : '_rmssd';
     const label = global._patLabel(key);
-    const unit = (label.match(/\((.*)\)/) || [])[1] || '';
+    const unit = global._patUnit(key);
     const v = global._patVals(D.rows || [], key);
     const mark = global.evBadge(label);
     const short = esc(global._patShort(key));
@@ -751,12 +775,12 @@
     const line = ([n, src, f, d, u, , w, far]) =>
       `<div class="row"><span>${n} ${global.evBadge(src)}<small>${far(r[f]) ? 'far outside, ' : ''}${w}</small></span><b>${nf(r[f], d)}${u ? ' ' + u : ''}</b></div>`;
     const part = (a) => a.map(line).join('') || '<p>No number.</p>';
-    const out = [`<p>The numbers are from the row of ${esc(global.hrvRowWhen(r))}. ${cover()}</p>`];
-    if (r.d_all_night) out.push('<p>LF/HF is from a whole night: the morning range does not apply.</p>');
+    const out = [`<p>The numbers are from the row of ${esc(global.hrvRowWhen(r))}. ${cover()}.</p>`];
+    if (r.d_all_night && fin(r.d_lfhf)) out.push('<p>LF/HF is from a whole night: the morning range does not apply.</p>');
     const gone = RANGE.filter((x) => !fin(r[x[2]]) && x[2] !== 'd_bap').map((x) => x[0]);
     if (gone.length) out.push(`<p>No value in this row: ${gone.join(', ')}.</p>`);
     if (!fin(r.d_bap)) out.push(`<p>Baevsky adaptation potential has no value: ${bapWhy(r) || 'not enough data in this row'}.</p>`);
-    const bare = (D.all || []).filter((q) => q._upValidity == null && !q._valueReason).length;
+    const bare = global.hrvUnexaminedRows(D.all);
     if (bare) out.push(`<p>For ${bare} of ${D.all.length} rows, no file says if the clock of the device made a step. HRVDex cannot tell.</p>`);
     out.push('<p>The other limits on these pages are app limits, and this summary does not use them. The ranges do not use your age or sex.</p>');
     html(
@@ -765,30 +789,25 @@
     );
   }
   const dayOf = (r) => Math.floor(r._date.getTime() / DAY);
+  /* A refused row keeps its date and loses its values, so it does not count as a day with a value. */
+  const holds = (r) => ['_hrv', '_rmssd', '_sdnn', '_hr', '_stress', '_energy', '_coherence'].some((k) => fin(r[k]));
   function cover() {
     const q = D.rows || [];
     if (!q.length) return '';
     const all = dayOf(q[q.length - 1]) - dayOf(q[0]) + 1;
-    const has = new Set(q.map(dayOf)).size;
-    return `${has} of ${all} ${all === 1 ? 'day has' : 'days have'} a measurement.`;
+    const has = new Set(q.filter(holds).map(dayOf)).size;
+    const no = q.filter((r) => r._valueReason).length;
+    return `${has} of ${all} ${all === 1 ? 'day has' : 'days have'} a value${no ? ` · ${no} refused` : ''}`;
   }
 
   /* ── The matrix ─────────────────────────────────────────────────────────────────────────────── */
-  const MX = {
-    _hr: ['Resting HR', 'HR'],
-    _energy: ['Energy', 'Energy'],
-    d_si: ['Baevsky stress index', 'SI'],
-    d_cvi: ['Cardiac vagal index (Toichi)', 'Vagal'],
-    d_csi: ['Cardiac sympathetic index (Toichi)', 'Symp.'],
-    d_ans_load: ['Autonomic load score', 'Load'],
-    d_vo2_hrv: ['VO₂max, estimated', 'VO₂max']
-  };
+  const MX = { _hr: 'HR', _energy: 'Energy', d_si: 'SI', d_cvi: 'Vagal', d_csi: 'Symp.', d_ans_load: 'Load', d_vo2_hrv: 'VO₂max' };
   function matrix() {
     const el = $('corrHeatmap');
     if (!el || !D.rows || !D.rows.length) return;
     const keys = global.HEATMAP_METRICS;
     const short = (k) => global._patShort(k);
-    const name = (k) => (MX[k] ? MX[k][0] : esc(short(k)));
+    const name = (k) => esc(short(k));
     const col = keys.map((k) => D.rows.map((r) => r[k]));
     let few = Infinity;
     let none = 0;
@@ -811,7 +830,7 @@
       .join('');
     html(
       el,
-      `<div class="ox"><table class="heat mx"><thead><tr><th></th>${keys.map((k) => `<th><span class="wide-n">${name(k)}<br>${global.evBadge(global._patLabel(k))}</span><span class="short-n">${MX[k] ? MX[k][1] : esc(short(k))}</span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
+      `<div class="ox"><table class="heat mx"><thead><tr><th></th>${keys.map((k) => `<th><span class="wide-n">${name(k)}<br>${global.evBadge(global._patLabel(k))}</span><span class="short-n">${MX[k] || name(k)}</span></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`
     );
     const n = $('hxPairs');
     if (n) n.textContent = (few < Infinity ? `The smallest count behind a value is ${few}.` : '') + (none ? ` ${none} ${none === 1 ? 'pair has' : 'pairs have'} no value.` : '');
@@ -856,6 +875,7 @@
     D.profile = Object.assign({}, p, { bmiKnown: p.weightKnown === true && p.heightKnown === true, mapKnown: p.sbpKnown === true && p.dbpKnown === true });
     tiles();
     graphs();
+    seriesNames();
     matrix();
     summary(Object.assign({}, D.row, { profile: D.profile }));
     const q = D.rows;
@@ -871,9 +891,11 @@
       no.hidden = !D.row._valueReason || D.row._hrv != null;
       html(no, no.hidden ? '' : global.hrvHeroNote(D.row._hrv, D.row._valueReason));
     }
+    const need = $('hxNeed');
+    if (need) need.hidden = !(D.row._vo2Reason && D.row._vo2Reason !== 'no-hr') && !/^profile-/.test(D.row._bapReason || '') && D.profile.bmiKnown && D.profile.mapKnown;
     put('hxSpan', a === b ? a : a + ' – ' + b);
     put('hxNew', 'cards: ' + global.hrvRowWhen(D.row));
-    put('hxCover', cover().replace(/ (?:has|have) a measurement\.$/, ' measured'));
+    put('hxCover', cover());
     find();
     state();
   }
@@ -938,5 +960,5 @@
   if ($('hxFind')) $('hxFind').addEventListener('input', find);
   method();
   state();
-  global.HrvLook = { draw, clear, state, CARDS, PAGE_CARDS, GRAPHS: G };
+  global.HrvLook = { draw, clear, state, tipText, dayStops, CARDS, PAGE_CARDS, GRAPHS: G };
 })(typeof window !== 'undefined' ? window : this);
