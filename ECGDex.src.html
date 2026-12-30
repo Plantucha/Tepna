@@ -338,6 +338,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 @media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
 </style>
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="dex-forms.css">
 <link rel="stylesheet" href="ecgdex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -499,6 +500,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
       <div class="ov-tiles" id="ovTiles" data-view="night" data-part></div>
+      <div id="ovDoctor" data-view="night"></div>
       <div class="ov-tiles" id="btTiles" data-view="beats"></div>
       <!-- The timeline of the night: `ecgdex-night-render.js` fills it from the same result as the cards. -->
       <div class="card" id="nightTl" data-view="night"></div>
@@ -580,6 +582,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="card" hidden><div class="card-h">Poincaré Numbers</div><div id="hvPoincare"></div></div>
       </div>
       <div class="card" id="hvSpecCard"><div class="card-h">Frequency Spectrum</div><div id="hvSpecBody"></div></div>
+      <div class="card" id="hvFreqCard" data-tier="research"><div class="card-h">Heart Rate Variability by Frequency</div><div id="hvFreqBody"></div></div>
       <div class="section-title">HRV Numbers <span class="st-note">of the whole recording, unless a row names another basis</span></div>
       <div class="ch-grid hv-g" id="hvNums">
         <div>
@@ -616,8 +619,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="card">
           <div class="card-h">Ectopy &amp; Rhythm</div>
           <div id="ectopyBody"></div>
+          <div id="wvEctopy" hidden></div>
         </div>
       </div>
+      <div class="card"><div class="card-h">Second PVC Caller · Klopytat</div><div id="klopytatBody"></div><div id="wvKlopytat" hidden></div></div>
       <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
     </div>
     </section>
@@ -713,6 +718,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <!-- Number cards first, then charts, then the detail (approved layout 2026-12-28).
            `ecgdex-checks-render.js` fills the tiles and the charts. The four results of `qualityCard` stand
            on the tiles, so the card shows its note only. The table for each channel closes the section. -->
+      <div id="wvQuality" hidden></div>
       <div class="ov-tiles" id="qlTiles"></div>
       <div id="qlCharts"></div>
       <div class="card"><div id="sqTableCard"></div><div id="qualityCard"></div></div>
@@ -971,9 +977,16 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script type="module" src="ecgdex-stager.js"></script>
 <script type="module" src="ecgdex-dsp.js"></script>
 <script src="dex-parts-render.js"></script>
+<script src="dex-doctor-render.js"></script>
+<script src="dex-forms-render.js"></script>
 <script type="module" src="ecgdex-render.js"></script>
 <script type="module" src="hypno-export.js"></script>
 <script src="ecgdex-morph.js"></script>
+<!-- Busit 0.3 (the AF screen) and Klopytat (a second PVC caller). The numbers of the Klopytat nets are
+     data and not code, like the stage network above; the page reads them when the caller starts. -->
+<script src="ecgdex-busit.js"></script>
+<script type="application/json" id="ecKlopytatNet" src="ecg-klopytat-plan15-net.json"></script>
+<script src="ecgdex-klopytat.js"></script>
 <script src="ecgdex-profile.js"></script>
 <script src="crossnight-envelope.js"></script>
 <script src="ecgdex-cross.js"></script>
@@ -983,6 +996,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="dex-timeline-render.js"></script>
 <script src="ecgdex-night-render.js"></script>
 <script src="ecgdex-hrv-render.js"></script>
+<script src="ecgdex-freq-render.js"></script>
 <script src="ecgdex-beats-render.js"></script>
 <script src="ecgdex-sleep-render.js"></script>
 <script src="ecgdex-numbers-render.js"></script>

@@ -4912,7 +4912,7 @@
   //  duration/time heuristic cannot override it. Low-activity records keep the existing
   //  overnight / nap / short-reading classes. Decision is recorded transparently in modeWhy.
   // ════════════════════════════════════════════════════════════════════════
-  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec) {
+  function classifyMode(durSec, t0Ms, accEx, longRec, fileSpanSec, edgesCut) {
     const durMin = durSec == null ? null : durSec / 60;
     const _p = (x) => String(x).padStart(2, '0');
     let clockStr = '—';
@@ -4933,7 +4933,8 @@
        stated before the data — 1 min AND 5 % of the file. */
     const _fileMin = typeof fileSpanSec === 'number' && fileSpanSec > 0 ? fileSpanSec / 60 : null;
     const _edgeMin = _fileMin != null && durMin != null ? _fileMin - durMin : null;
-    const _fileWhy = _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' : '';
+    const _fileWhy =
+      _edgeMin != null && _fileMin != null && _edgeMin >= 1 && _edgeMin / _fileMin >= 0.05 ? ' — inside a ' + Math.round(_fileMin) + '-min file' + (edgesCut ? ' (cut edges left out)' : '') : '';
 
     // ── activity evidence (all from ACC the node already computes) ──
     /* ∅ ABSENCE IS NULL. `accEx` is null whenever the record carried no usable ACC stream
@@ -5163,6 +5164,9 @@
     r.bp = bp;
     r.peaks = up(r.peaks);
     r.refIdx = up(r.refIdx);
+    /* What the page reads later against the whole trace: the joins for Klopytat, and the start of each episode. */
+    if (r.morph && r.morph.joins) r.morph.joins = up(r.morph.joins);
+    if (r.morph && r.morph.af && r.morph.af.episodes) r.morph.af.episodes = r.morph.af.episodes.map((e) => ({ ...e, startSample: e.startSample + p.a }));
     r.peaksIdx = r.peaks;
     r.refIdxFrac = r.refIdx;
     r.flatSpans = r.flatSpans.map((s) => ({ t0: +(s.t0 + p.a / rec.fs).toFixed(3), t1: +(s.t1 + p.a / rec.fs).toFixed(3) }));
@@ -6123,7 +6127,7 @@
       rec.deviceACC && rec.accFs && _accRateSrc(rec.deviceACC) !== 'assumed' && rec.deviceACC.length >= rec.accFs * 30 && accExtras
         ? accExtras(rec.deviceACC, rec.accFs, rec.t0Ms, _axisEndSec, epochs, stages)
         : null;
-    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec);
+    const modeInfo = classifyMode(durSec, rec.t0Ms, _accEx, longRec, fileSpanSec, rec.indexBaseSec > 0);
     const ambulatory = modeInfo.ambulatory;
 
     // suppress-with-reason (NOT delete): a walk is not a sleep study, but consumers must
@@ -6212,6 +6216,20 @@
           sqiType: _sqiTypeMorph,
           times
         });
+        /* Busit 0.3 answers the AF screen where its file is loaded. It reads the signal and finds its own
+           beats, so it takes the array, the samples where a dropout was joined, and the runs that the
+           device did not measure. The earlier rule on the RR intervals stays beside it as `rrRule`; in a
+           realm without the file that rule is the answer, as before, and `engine` says which one spoke. */
+        if (morph && global.ECGBusit) {
+          const _rrRule = morph.af;
+          const _g = Array.isArray(rec.gaps) ? rec.gaps.filter((g) => g && Number.isFinite(g.idx)) : [];
+          const _busit = global.ECGBusit.screen(int16, fs, {
+            cuts: _g.map((g) => g.idx),
+            holes: Array.isArray(rec.blankingSpans) ? rec.blankingSpans.filter((s) => s && Number.isFinite(s.first) && Number.isFinite(s.n)).map((s) => [s.first, s.first + s.n]) : [],
+            lostSec: _g.reduce((t, g) => t + (g.ms > 0 ? g.ms / 1000 : 0), 0)
+          });
+          morph.af = { ..._busit, rrRule: _rrRule };
+        }
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
@@ -6223,6 +6241,9 @@
            which is a claim about what the gate found. The reason is `beatConfidence`'s own sentence,
            never a borrowed one, and `ecgBuildMeasurementBlocks` carries it to a reader. */
         if (morph) {
+          /* What Klopytat needs beside the beats, for the page that runs it later. */
+          morph.beatMask = Uint8Array.from(_sqiMorph, (v, k) => (v === 0 && sqi[k] > 0 ? 1 : 0));
+          morph.joins = (Array.isArray(rec.gaps) ? rec.gaps : []).filter((g) => g && Number.isFinite(g.idx)).map((g) => g.idx);
           morph.beatsArtifactMasked = _conf.calibrated ? _maskedBeats : null;
           morph.beatsArtifactMaskedReason = _conf.calibrated ? null : _conf.reason;
         }
@@ -6251,7 +6272,7 @@
       /* ∅ 255 F2 — the file has a length and the beats cover none of it. The tier names that, with
          both numbers, and grades nothing from the file length. */
       tier = 'insufficient';
-      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file — no interval is usable, so no validity tier can be graded`;
+      tierMsg = `0 min of beat-covered time in a ${durMin.toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — no interval is usable, so no validity tier can be graded`;
     } else if (durMin == null) {
       /* `null < 2` is true in JavaScript, so an unguarded first arm graded an untimed record
          "insufficient" and, worse, `durMin.toFixed(1)` published `0.0` min for it. The tier names
@@ -6283,7 +6304,7 @@
        continuous stretch, so the tier still grades the usable signal — the file is what carries
        less than the grade describes, and the grade says so rather than hiding it. */
     if (edgeMaterial && durMin != null && fileSpanSec != null && uncoveredEdgeSec != null) {
-      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
+      tierMsg += ` · ⚠ graded over ${durMin.toFixed(0)} min of beats inside a ${(fileSpanSec / 60).toFixed(0)}-min file${rec.indexBaseSec > 0 ? ' (cut edges left out)' : ''} — ${(uncoveredEdgeSec / 60).toFixed(0)} min of it carry no beat, so this tier describes the usable signal and not the recording`;
     }
 
     prog(100, 'Done');
@@ -6389,6 +6410,9 @@
          export's `validation.dRMSSDPct` read 65 797.8 on 2026-09-03 (oracle-ecg-firmware-rr). Published
          so every consumer can exclude what the node itself calls a non-measurement. */
       nnSpansGap,
+      /* Aligned with `nn`: 1 where the interval holds a step of the clock. Empty when there is no step.
+         The RR file of the page reads it. No export carries it. */
+      nnSpansSeam: _seamIv,
       /* ∅ F1/F2 — the two populations the MEASURED interval set leaves out beside the dropouts, each
          under its own name. `nNoIntervalSlots` counts the kept slots holding no interval at all, and
          it is 1 whenever raw beat 0 survived the confidence filter. `nSeamIntervals` counts the
@@ -8755,6 +8779,36 @@
     });
   }
 
+  /* The AF rule on the RR intervals, as the export has carried it since schema 2. */
+  function ecgRrRuleBlock(_rr) {
+    return {
+      verdict: _rr.verdict,
+      flaggedWindowsPct: _rr.suspiciousPct,
+      // the share is over the scored windows, of all the 32-beat windows of the record
+      windowsScored: _rr.windowsScored == null ? null : _rr.windowsScored,
+      windowsTotal: _rr.windowsTotal == null ? null : _rr.windowsTotal,
+      deltaRREntropy: _rr.shannon,
+      /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
+             refused because a dropout ran through them. `null` means the mask never arrived. */
+      windowsSpanningGap: _rr.windowsSpanningGap == null ? null : _rr.windowsSpanningGap,
+      /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
+             were left after the ectopic ones came out. They are in the denominator, unflagged. */
+      windowsNoFeature: _rr.windowsNoFeature == null ? null : _rr.windowsNoFeature
+    };
+  }
+  /* The 5-min windows that the epoch engine refused, each with its reason. The export of the page and
+     the node-export both write this list. No refused window gives no key. */
+  /** @param {any} r @returns {any} */
+  function epochsRefusedKeys(r) {
+    if (!Array.isArray(r.epochsRefused) || !r.epochsRefused.length) return {};
+    return {
+      epochsRefused: r.epochsRefused.map(function (/** @type {any} */ e) {
+        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
+        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
+        return row;
+      })
+    };
+  }
   function ecgBuildSummaryExport(r, opts) {
     opts = opts || {};
     const p = r.profile || {};
@@ -8825,6 +8879,7 @@
         ...filePartsKeys(r),
         beats: r.nBeats,
         epochs5min: r.epochs.length,
+        ...epochsRefusedKeys(r),
         longRecording: r.longRec,
         timing: ecgTimingBlock(r) // the SAME block the node-export writes — see `ecgTimingBlock`
       },
@@ -8862,7 +8917,7 @@
            is the division that would show a file edge carrying no beat; `coveragePct` divides by the
            beat span. Each number names its own divisor now. */
         coverageNote:
-          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one.'
+          'analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. When edgeSettle.applied is true, fileSpanMin leaves out the cut edges at the start and at the end of the file. Stray beats after strap-off do not inflate either one.'
       },
       hrv: {
         /* ∅ The key exists only on a record whose statistics all refused, so no other export moves. */
@@ -8895,6 +8950,7 @@
           wholeRecordHR: r.hr,
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
+          wholeRecordPNN50: r.pnn50 ?? null,
           amo50: _geom.amo50,
           mode: _geom.mode,
           mxDMn: _geom.mxDMn,
@@ -8902,7 +8958,7 @@
           geometricNote:
             'Baevsky-SI inputs (Brennan/Welltory convention): amo50 = amplitude of the modal RR (%), mode = modal RR (ms), mxDMn = RR variation range (SECONDS). Same values as the ⬇ HRVDex CSV columns; null when the NN series is empty.',
           windowNote:
-            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
+            'sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD/wholeRecordPNN50 (whole-record) or sdnnIndex (mean of per-5-min SDNN).'
         },
         poincare: {
           sd1: r.sd1,
@@ -9204,21 +9260,38 @@
                   note: 'Single-lead MMA screen, not the spectral clinical test. `uv` and `nBeats` are the medians over the windows. `max` is the largest window: `tMin` is its first beat, in minutes from the start of the recording. `controlUv` and `controlMaxUv` read the same beats in the order A, A, B, B, which cannot hold an alternans, so they give the figure of the noise. The step cap of the method makes a large alternans read too low when it fills less than half of a window. No limit applies.'
                 }
               : null,
-            afScreen: {
-              verdict: r.morph.af.verdict,
-              flaggedWindowsPct: r.morph.af.suspiciousPct,
-              // the share is over the scored windows, of all the 32-beat windows of the record
-              windowsScored: r.morph.af.windowsScored == null ? null : r.morph.af.windowsScored,
-              windowsTotal: r.morph.af.windowsTotal == null ? null : r.morph.af.windowsTotal,
-              deltaRREntropy: r.morph.af.shannon,
-              /* The denominator fact a reloaded export cannot otherwise reach: windows the screen
-                 refused because a dropout ran through them. `null` means the mask never arrived. */
-              windowsSpanningGap: r.morph.af.windowsSpanningGap == null ? null : r.morph.af.windowsSpanningGap,
-              /* Windows with enough usable beats that still gave no feature: no two neighbour intervals
-                 were left after the ectopic ones came out. They are in the denominator, unflagged. */
-              windowsNoFeature: r.morph.af.windowsNoFeature == null ? null : r.morph.af.windowsNoFeature,
-              note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
-            }
+            afScreen: r.morph.af.engine
+              ? {
+                  engine: r.morph.af.engine,
+                  verdict: r.morph.af.verdict,
+                  reason: r.morph.af.reason,
+                  /* the share of the analysed time in marked windows of 64 beats; the cut is 30 % */
+                  flaggedTimePct: r.morph.af.flaggedTimePct,
+                  windows: r.morph.af.windows,
+                  flaggedWindows: r.morph.af.flaggedWindows,
+                  /* each run of 5 or more marked windows; `startSample` indexes the joined signal */
+                  episodes: r.morph.af.episodes,
+                  windowCoverPct: r.morph.af.windowCoverPct,
+                  rrRule: ecgRrRuleBlock(r.morph.af.rrRule),
+                  note: 'Busit 0.3, a port of tenhz-af v2.2 (T. Jayarathna, MIT licence). It reads the signal in windows of 64 beats. `short-episode` is five or more marked windows in a row under the 30 % cut. Limits: bursts of noise and many early beats can read as fibrillation, atrial flutter has no answer of its own, and `no-af` does not exclude fibrillation. `rrRule` is the earlier rule on the RR intervals, with its own verdict. A screen of one lead, not a diagnosis.'
+                }
+              : {
+                  ...ecgRrRuleBlock(r.morph.af),
+                  note: 'RR-irregularity screen only — P-wave weak at 130 Hz. The rule takes the ectopic intervals out and reads five neighbour windows. Two limits: in short recordings at rest it read `possible-af` for 6.07 % of 1121 people without known fibrillation (95 % interval 4.74 to 7.63 %, ages 18 to 92; not measured over a night), and it does not name most records that hold little fibrillation. `no-af` does not exclude fibrillation.'
+                },
+            /* A second PVC caller. The page runs it after the first paint, so an export without a run says so. */
+            klopytat: r.morph.klopytat
+              ? {
+                  state: r.morph.klopytat.state,
+                  reason: r.morph.klopytat.reason == null ? null : r.morph.klopytat.reason,
+                  version: r.morph.klopytat.version,
+                  pvc: r.morph.klopytat.nPVC == null ? null : r.morph.klopytat.nPVC,
+                  pvcBurdenPct: r.morph.klopytat.pvcBurden == null ? null : r.morph.klopytat.pvcBurden,
+                  beatsAnswered: r.morph.klopytat.beatsAnswered == null ? null : r.morph.klopytat.beatsAnswered,
+                  beatsRefused: r.morph.klopytat.beatsRefused == null ? null : r.morph.klopytat.beatsRefused,
+                  note: r.morph.klopytat.limits == null ? null : r.morph.klopytat.limits
+                }
+              : { state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }
           }
         : null,
       sleep: r.ambulatory
@@ -13463,12 +13536,7 @@
        floor; the `low-sqi` row carries its `sqi`). Attached only when one exists, same no-null-key discipline, so clean
        fixtures keep today's bytes. A consumer counting `timeseries.epochs` against the span now has
        the holes named rather than inferred. */
-    if (Array.isArray(r.epochsRefused) && r.epochsRefused.length)
-      out.recording.epochsRefused = r.epochsRefused.map(function (e) {
-        const row = { tMin: e.tMin, n: e.n, reason: e.reason };
-        if (e.sqi != null) Object.assign(row, { sqi: e.sqi });
-        return row;
-      });
+    Object.assign(out.recording, epochsRefusedKeys(r));
     if (r.deviceRR && r.deviceRR.length) {
       /* AN OUTPUT COMPUTED OVER ABSENT INPUT REPORTS THE ABSENCE (§∅). The self train handed to the
          cross-check excludes the intervals `analyze` marked as straddling a dropout — the same

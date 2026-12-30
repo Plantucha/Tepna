@@ -995,7 +995,124 @@ window.evBadge = evBadge;
     return out;
   }
 
+  // ════════════════════════════════════════════════════════════════════════
+  //  THE LOAD PANEL — page outline, ring, time left
+  // ════════════════════════════════════════════════════════════════════════
+  /* The ring counts the real steps of the worker. The steps do not take the same time, so it names no share.
+     THE TIME LEFT is an estimate from this load itself: the seconds gone, and the part of the work behind it
+     (`loadShare`). A finished load leaves its own pace, and the next load of the same kind reads that
+     instead. The pace lives as long as the page: nothing about a load is stored. */
+  const LOAD_STEPS = [0, 20, 42, 62, 68, 74, 80, 92]; // the `progress` figure at which each step starts
+  const LOAD_BEHIND = [0, 0, 0.38, 0.54, 0.56, 0.62, 0.86, 0.95]; // the part of one analysis behind each step, on made-up nights
+  const LOAD_READ = { file: 0.2, mixed: 0.5, headband: 0.6 }; // the part of a load that reads the files
+  /* Step 1 reads the files of the drop; each recording then has seven steps. */
+  function loadStep(pct, i, n) {
+    const k = Math.max(
+      0,
+      LOAD_STEPS.findLastIndex((from) => pct >= from)
+    );
+    const each = LOAD_STEPS.length - 1;
+    return { k, at: k === 0 ? 1 : 1 + i * each + k, of: 1 + n * each };
+  }
+  /* The part of the whole load that is behind: the read, then each recording by the size of its text. */
+  function loadShare(kind, read, k, i, sizes) {
+    const reading = LOAD_READ[kind];
+    if (!sizes.length) return reading * Math.min(1, read);
+    const all = sizes.reduce((a, b) => a + b, 0);
+    const before = sizes.slice(0, i).reduce((a, b) => a + b, 0);
+    return reading + (1 - reading) * ((before + sizes[i] * LOAD_BEHIND[k]) / all);
+  }
+  /* Whole seconds left, or null: too little is behind to say, or the load is past its estimate. */
+  function loadLeft(pace, mb, share, shareSec, goneSec) {
+    const whole = Number.isFinite(pace) && pace > 0 ? pace * mb : share >= 0.08 ? shareSec / share : null;
+    return whole !== null && whole > goneSec ? Math.ceil(whole - goneSec) : null;
+  }
+  const load = (() => {
+    let seq = null, // the drop that the panel shows
+      job = null,
+      tick = 0;
+    const el = (id) => document.getElementById(id);
+    const put = (id, text) => {
+      const n = el(id);
+      if (n && n.textContent !== text) n.textContent = text;
+    };
+    const pace = {}; // seconds for each MB, by kind of load
+    const now = () => performance.now() / 1000;
+    const paint = () => {
+      if (!job) return;
+      const left = loadLeft(job.pace, job.mb, job.share, job.shareSec, now() - job.t0);
+      put('ldLeft', left === null ? '' : 'About ' + left + ' s left');
+      const st = loadStep(job.pct, job.i, Math.max(1, job.sizes.length));
+      const ring = el('ldRing');
+      if (ring) ring.style.setProperty('--ld-p', String((100 * (st.k === 0 ? job.read : st.at)) / st.of));
+      put('ldAt', st.at + ' / ' + st.of);
+      put('ldStep', job.msg + (st.k === 0 && job.read > 0 ? ' ' + Math.floor(100 * Math.min(1, job.read)) + ' %' : ''));
+      put('ldWhich', job.sizes.length > 1 ? 'Recording ' + (job.i + 1) + ' of ' + job.sizes.length : '');
+    };
+    const mark = () => {
+      const share = loadShare(job.kind, job.read, loadStep(job.pct, 0, 1).k, job.i, job.sizes);
+      if (share > job.share) {
+        job.share = share;
+        job.shareSec = now() - job.t0;
+      }
+      paint();
+    };
+    const mine = (id) => job !== null && id === seq;
+    return {
+      begin(id, what) {
+        const box = el('ovLoad');
+        if (!box) return;
+        seq = id;
+        job = { ...what, pace: pace[what.kind], t0: now(), pct: 0, msg: '', read: 0, i: 0, sizes: [], share: 0, shareSec: 0 };
+        const wait = '<div class="ld-wait"></div>';
+        const loadHtml =
+          `<div class="ov-tiles ld-sk">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
+          `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">Reading the recording, then its pulses, intervals and HRV</div><div class="ld-s" id="ldWhich"></div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+          `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
+        box.innerHTML = loadHtml;
+        box.hidden = false;
+        document.body.classList.add('is-loading');
+        if (!document.body.classList.contains('has-data')) scrollTo(0, 0);
+        clearInterval(tick);
+        tick = setInterval(paint, 500);
+        paint();
+      },
+      read(id, share) {
+        if (!mine(id)) return;
+        job.read = share;
+        mark();
+      },
+      part(id, i, sizes) {
+        if (!mine(id)) return;
+        job.i = i;
+        job.sizes = sizes;
+      },
+      step(pct, msg) {
+        if (!job || !msg) return;
+        job.pct = pct;
+        job.msg = msg;
+        mark();
+      },
+      /* `id` null ends every load: the page was cleared. Only a good load says something about the pace. */
+      end(id, good) {
+        if (!job || (id !== null && id !== seq)) return;
+        const sec = now() - job.t0;
+        if (good && sec > 1 && job.mb > 0) pace[job.kind] = sec / job.mb;
+        clearInterval(tick);
+        job = null;
+        const box = el('ovLoad');
+        box.hidden = true;
+        box.textContent = '';
+        document.body.classList.remove('is-loading');
+      }
+    };
+  })();
+
   global.PPGUI = {
+    load,
+    loadStep,
+    loadShare,
+    loadLeft,
     PPGScope,
     limbShares,
     timeX,

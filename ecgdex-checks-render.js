@@ -17,6 +17,7 @@
   const NONE = 'the analysis stated no reason';
   const none = (why) => 'unmeasured · ' + esc(why || NONE);
   const WINDOW = 300;
+  const HOLE_SEC = 5; // as in the signal lane of ecgdex-night-render.js
 
   /** Seconds as text: `55 s`, `8 min 54 s`. */
   function secs(s) {
@@ -254,7 +255,53 @@
     return GRADES.filter((g) => n[g]).map((g) => ({ name: g === 'heuristic' ? 'rule of thumb' : g, v: n[g], text: String(n[g]) }));
   }
 
-  function qualityCharts(r, total) {
+  /* The stretches of the beats that the analysis left out of the variability numbers. The filter drops a beat for its
+     own score, and also for the confidence of the beats near it. */
+  function leftOut(t, tt) {
+    const kept = new Set(tt),
+      out = [];
+    for (let k = 0; k < t.length; k++) {
+      if (kept.has(t[k])) continue;
+      if (k && out.length && !kept.has(t[k - 1])) out[out.length - 1].b = t[k] + 0.5;
+      else out.push({ a: t[k] - 0.5, b: t[k] + 0.5 });
+    }
+    return out;
+  }
+
+  /** The recorded time in parts. A second takes the first cause that fits it: the cut, then no beat, then low quality.
+      The cut and the holes are those of the signal lane. The lane marks only the single beats of a low score, so the
+      part of low quality is longer here than in the lane. */
+  function timeParts(r, total, toSec) {
+    const F = window.DexForms,
+      o = { title: 'Recorded Time', label: 'Coverage' };
+    const t = r.times || [];
+    if (!window.ECGNight || !toSec || !t.length || !(total > 0)) return F.absent(o, 'the analysis found no beat in this recording');
+    if (!r.tt) return F.absent(o, 'the analysis did not name the beats that it used');
+    const { out } = window.ECGNight.signalSpans(r, total, toSec),
+      cut = (g) => g.reason === 'settling time' || g.reason === 'end-cut';
+    const none = out.filter((g) => !cut(g)),
+      last = t[t.length - 1];
+    /* The lane draws a hole between two beats. The time before the first beat and after the last one counts here too. */
+    if (t[0] > HOLE_SEC) none.push({ a: 0, b: t[0] });
+    if (total - last > HOLE_SEC) none.push({ a: last, b: total });
+    const s = F.split(total, [
+      { k: 'off', spans: out.filter(cut) },
+      { k: 'none', spans: none },
+      { k: 'low', spans: leftOut(t, r.tt) }
+    ]);
+    return F.timeBar(
+      Object.assign(o, {
+        say: 'used for the numbers',
+        parts: [
+          { k: 'on', name: 'Used', sec: s.rest, label: 'Coverage' },
+          { k: 'low', name: 'Low signal quality', sec: s.low, label: 'Mean SQI', why: 'left out of the variability numbers' },
+          { k: 'off', name: 'Start and end left out', sec: s.off, label: 'Coverage', why: 'the sensor settles at the start, and the end is a precaution' },
+          { k: 'none', name: 'No signal', sec: s.none, label: 'Coverage', why: `no beat found, or a flat trace, for more than ${HOLE_SEC} seconds` }
+        ]
+      })
+    );
+  }
+  function qualityCharts(r, total, toSec) {
     const base = { total, t0Ms: r.t0Ms },
       out = window.ECGNight ? window.ECGNight.hrGaps(r) : [],
       T = r.sqiTerms,
@@ -313,7 +360,7 @@
       barList({ name: 'Left out of the heart rate, by cause', label: 'Beat coverage', rows: causeRows(r), empty: 'No part was left out.', cap: 'Time that has no point on the heart-rate line.' }) +
       barList({ name: 'ECGDex measures at each evidence grade', rows: gradeRows(window.ECG_REGISTRY), cap: 'The grade belongs to the method. It is the same for every night.' });
     return (
-      `<div class="card">${score}</div><div class="card"><div class="nt-grid ck-grid">${six}</div></div>` +
+      `${timeParts(r, total, toSec)}<div class="card">${score}</div><div class="card"><div class="nt-grid ck-grid">${six}</div></div>` +
       '<div class="q-note ck-limit"><b>A clean signal does not make a method valid.</b> One chest lead cannot show what a 12-lead ECG shows. No number on these pages is a diagnosis. A doctor must confirm a rhythm finding.</div>'
     );
   }
@@ -484,8 +531,15 @@
     const r = scope.data;
     if (!r || !$('qlTiles')) return;
     cur = { r, total: window.ECGUI.recordedSec(scope) };
+    /* The direction of the main wave stands at each PVC count and on Signal Quality. */
+    for (const [id, full] of [
+      ['wvQuality', true],
+      ['wvEctopy', false],
+      ['wvKlopytat', false]
+    ])
+      put(id, window.ECGUI.waveNotice(r.mainWave, full));
     put('qlTiles', qualityTiles(r));
-    put('qlCharts', qualityCharts(r, cur.total));
+    put('qlCharts', qualityCharts(r, cur.total, window.ECGNight && ((i) => window.ECGNight.sampleToSec(i, scope.times, scope.peakSamp, scope.fs))));
     put('ckClock', clockCharts(r, cur.total));
     checks();
     say($('sqTableCard'));
@@ -523,5 +577,23 @@
     if ($('sqTableCard')) new MutationObserver(() => say($('sqTableCard'))).observe($('sqTableCard'), { childList: true });
   }
 
-  window.ECGChecks = { strapNight, render, say, qualityTiles, qualityCharts, checkTiles, hrDiff, clockCharts, windows, corrected, stageSure, scoreBands, gradeRows, rateBands, timeChart, secs };
+  window.ECGChecks = {
+    timeParts,
+    strapNight,
+    render,
+    say,
+    qualityTiles,
+    qualityCharts,
+    checkTiles,
+    hrDiff,
+    clockCharts,
+    windows,
+    corrected,
+    stageSure,
+    scoreBands,
+    gradeRows,
+    rateBands,
+    timeChart,
+    secs
+  };
 })();

@@ -992,6 +992,8 @@ function readSources() {
     'index.html', // the start page: its demo links are held against the apps
     'cpapdex-fusion.js',
     'ecgdex-morph.js',
+    'ecgdex-busit.js',
+    'ecgdex-klopytat.js',
     'ppgdex-morph.js',
     // TEST-COVERAGE-FOLLOWUPS-II §4 — worker SOURCE text for the reconstruction rig (a real Worker file,
     // not a blob): the rig evals it in a `new Function` realm with deps passed as params + drives init/job.
@@ -1012,15 +1014,20 @@ function readSources() {
     'cpapdex-night-render.js',
     'cpapdex-workstation.css',
     'pulsedex-overview.js',
+    'pulsedex-look-render.js',
+    'oxydex-look-render.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
        #30164). The union below reads the pages on disk, and main holds a page from before a new file
        until the walker builds it. So the guard skipped these files on a fresh tree. */
     'dex-ui-render.js',
     'dex-parts-render.js',
     'dex-timeline-render.js',
+    'dex-doctor-render.js',
+    'dex-forms-render.js',
     'ecgdex-night-render.js',
     'ppgdex-night-render.js',
     'ecgdex-hrv-render.js',
+    'ecgdex-freq-render.js',
     'ecgdex-beats-render.js',
     'ecgdex-sleep-render.js',
     'ecgdex-numbers-render.js',
@@ -3310,13 +3317,18 @@ function readDocs() {
   // text artifacts the cohesion-badge group diffs against the engine
   const wanted = [
     'dex-badges.css',
+    'eegdex-workstation.css',
     'dex-ui.css',
+    'dex-forms.css',
     'ecgdex-workstation.css',
     'glucodex-workstation.css',
+    'pulsedex-workstation.css',
+    'oxydex-workstation.css',
     'dex-ui-render.js',
     'ecgdex-night-render.js',
     'ppgdex-night-render.js',
     'ecgdex-hrv-render.js',
+    'ecgdex-freq-render.js',
     'ecgdex-beats-render.js',
     'ecgdex-sleep-render.js',
     'ecgdex-numbers-render.js',
@@ -3635,6 +3647,8 @@ async function main() {
   // browser suite (both DSP modules call global.ECGMorph/PPGMorph inside try/catch).
   [
     'ecgdex-morph.js',
+    'ecgdex-busit.js',
+    'ecgdex-klopytat.js',
     'ppgdex-morph.js',
     'cpapdex-edf.js',
     'cpapdex-dsp.js',
@@ -3780,6 +3794,8 @@ async function main() {
        `window.DexParts`, so this file runs before it. */
     'dex-parts-render.js',
     'dex-timeline-render.js',
+    'dex-doctor-render.js',
+    'dex-forms-render.js',
     'ecgdex-render.js',
     'ppgdex-render.js',
     'motiondex-render.js',
@@ -4120,6 +4136,7 @@ async function main() {
     ECGUI: ctx.ECGUI,
     DexParts: ctx.DexParts,
     DexTimeline: ctx.DexTimeline,
+    DexDoctor: ctx.DexDoctor,
     MOTIONUI: ctx.MOTIONUI, // §RN: MotionDex's render layer — executed above, so a throw in it reds
     EEGFEAT: ctx.EEGFEAT, // EEGDex's stage-formula feature block — EXECUTED here, so its parity group runs
     ECGFEAT: ctx.ECGFEAT, // ECGDex's stage-formula feature blocks — EXECUTED here, so its 357-column parity group runs
@@ -4287,6 +4304,9 @@ async function main() {
     CPAPCross: ctx.CPAPCross,
     CpapCoimport: ctx.CpapCoimport,
     ECGMorph: ctx.ECGMorph,
+    ECGBusit: ctx.ECGBusit,
+    ECGKlopytat: ctx.ECGKlopytat,
+    klopytatNet: JSON.parse(_readOpt('ecg-klopytat-plan15-net.json') || 'null'),
     PPGMorph: ctx.PPGMorph,
     /* ∅ — one group must prove that an ABSENT optional module is reported with a named reason,
        rather than a bare null. That group needs the realm's own binding removed and put back. The

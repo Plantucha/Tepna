@@ -3187,8 +3187,7 @@
   var EEG_NO_SNR = 'not-measured: this node computes a per-epoch band spectrum and no in-band-to-out-of-band ratio, so the ratio is uncomputed rather than absent from the signal';
   var EEG_NO_MAINS =
     'not-measured: this node runs no mains census, so the share of power at the mains line is uncomputed — the rate does see the line, which is why this reads as uncomputed and not as unreachable';
-  var EEG_NO_RAIL_RANGE =
-    'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip (the ACC-rail rule, board #9467 item 4)';
+  var EEG_NO_RAIL_RANGE = 'no-declared-range: no full-scale range reaches this node on this road, and a rail census without a declared bound would count a loud sample as a clip';
 
   var EEG_DECLARED_IS_SCALE =
     'declared-range-is-not-a-limit: samples of this channel go past the declared range, so that range is a scale and not a rail, and this road gives no stored full scale to count a clip against';

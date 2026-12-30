@@ -14,13 +14,15 @@
 // ══════════════════════════════════════════════════════════════════
 //  USER PROFILE — localStorage-backed, personalizes all formulas
 // ══════════════════════════════════════════════════════════════════
+/* One default age, the one of the shared profile (`DEFAULT_AGE` in dex-profile.js). */
+const UP_DEFAULT_AGE = 42;
 // `let`, NOT `var` (ESM-MIGRATION deep-3): in the CLASSIC co-load realms (the suite's OxyDex
 // worker rig, orchestrators, test runners) a top-level `var` creates a NON-configurable window
 // property, which the defineProperty proxy below cannot redefine ("Cannot redefine property:
 // UP"). `let` is a lexical binding — classic bare readers still resolve it via the scope chain,
 // and the proxy cleanly adds the window property that MODULE-mode consumers fall through to.
 let UP = {
-  age: 49,
+  age: UP_DEFAULT_AGE,
   sex: 'male',
   weight: 90,
   height: 175,
@@ -46,7 +48,7 @@ Object.defineProperty(window, 'UP', {
   }
 });
 
-/* §∅ / DEEP-AUDIT §19 — WHO GAVE THE NUMBER. `UP` holds OxyDex's own defaults (age 49, sex male)
+/* §∅ / DEEP-AUDIT §19 — WHO GAVE THE NUMBER. `UP` holds OxyDex's own defaults (age 42, sex male)
    until something overwrites them, and `UP` itself cannot say which of the two happened. The shared
    engine can (`DexProfile.resolve(f).origin`), so it is the first source; this flag is the fallback for
    the legacy `oxydex_profile` localStorage path, where a key's PRESENCE is what the reader gave.
@@ -74,8 +76,7 @@ function upLoad() {
     try {
       DexProfile.migrate();
       // Pristine = no real identity data in the shared record yet. Keep OxyDex's own
-      // historical defaults (age 49 …) so a no-profile export is byte-identical to the
-      // committed fixture; adopt the shared record only once it holds real data.
+      // defaults (the age is the shared one, 42); adopt the shared record only once it holds real data.
       if (DexProfile.isPristine()) return;
       var p = DexProfile.get(),
         man = DexProfile.getRecord().manual || {};
@@ -112,7 +113,7 @@ function upLoad() {
    Deleting it would delete that §∅ assertion with it, so it stays and the suppression names why. */
 // biome-ignore lint/correctness/noUnusedVariables: the node-lane seam env.OxyUpFromDOM (tests/run-tests.mjs) calls it — the §∅ empty-elevation pin
 function upFromDOM() {
-  var age = parseInt(gv('profAge'), 10) || 49;
+  var age = parseInt(gv('profAge'), 10) || UP_DEFAULT_AGE;
   var sex = gv('profSex') || 'male';
   var wt = parseFloat(gv('profWeight')) || 90;
   var ht = parseFloat(gv('profHeight')) || 175;
@@ -213,7 +214,7 @@ function upClassOk() {
 function upVO2category(vo2rel) {
   // ACSM norms by age group and sex (ACSM's Guidelines for Exercise Testing, 11th ed)
   if (!vo2rel) return null;
-  var age = UP.age || 45,
+  var age = UP.age || UP_DEFAULT_AGE,
     sex = UP.sex || 'male';
   /* The band depends on two facts that the profile can hold as defaults. The tier stays (reduced
      knowledge annotates), and the printed label names each fact that nobody entered. */
@@ -273,7 +274,7 @@ function upKarvonenZone(lo, hi, hrRest, hrMax) {
 function upRestingHR() {
   if (UP.hrRestOverride && UP.hrRestOverride > 30 && UP.hrRestOverride < 100) return { hrRest: UP.hrRestOverride, source: 'manual' };
   if (window._upHRrest && window._upHRrest > 30 && window._upHRrest < 80) return { hrRest: window._upHRrest, source: 'data' };
-  return { hrRest: Math.round(Math.max(45, Math.min(80, 71 - 0.25 * (UP.age || 49)))), source: 'estimate' }; // literature: ~71-0.25×age
+  return { hrRest: Math.round(Math.max(45, Math.min(80, 71 - 0.25 * (UP.age || UP_DEFAULT_AGE)))), source: 'estimate' }; // literature: ~71-0.25×age
 }
 // a zone chip's text, given the resting HR's SOURCE: an estimate is marked ≈ so the bpm range never reads as measured
 function upZoneChipText(zn, z, hrm, source) {
@@ -565,7 +566,7 @@ function recomputeFromProfile() {
   // Does NOT re-parse raw CSV — uses stored night stats + current UP values.
   var B = window.OxyDex._bare,
     _given = upGivenBy('age') === 'entered',
-    _age = UP.age || 49;
+    _age = UP.age || UP_DEFAULT_AGE;
   Object.values(allNights).forEach(function (n) {
     try {
       // A refusal of the last profile leaves, and the lines below make a new record from the resting rate.

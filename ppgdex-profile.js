@@ -201,6 +201,12 @@
      only artifact gives took the best grade. The value stays on the page and takes no colour, also
      with an entered age. */
   const RMSSD_GRADE_MAX_MS = 250;
+  /* ONE PLACE FOR THE WORDS (board #31670 point 4). The tiles, the table row, the 5 min chart and the
+     short-record note read this text. A record with no rMSSD gets none: there is no value to doubt. */
+  const RMSSD_PULSE_NOTE = 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.';
+  function rmssdPulseNote(rm) {
+    return Number.isFinite(rm) ? RMSSD_PULSE_NOTE : '';
+  }
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -224,6 +230,11 @@
     const sp = r ? r.perfusionIndexSpanSec : null;
     if (!Number.isFinite(c) || !Number.isFinite(sp) || sp - c < 1) return '';
     return ' · ' + Math.round(c) + ' of ' + Math.round(sp) + ' s';
+  }
+  /* Why the index is absent, in the words of the page. One text for the card, the tile and the row. */
+  function perfAbsentText(value, reason) {
+    if (Number.isFinite(value)) return '';
+    return reason === 'too-few-pulses' ? 'Fewer than 4 clean pulses in the part that was read' : 'No light signal to read';
   }
   /* ONE band table for the hero chip, the KPI tile and the morphology row: the one that
      `PpgDex Reference.html` publishes for this metric (2 strong, 0.5-2 weak, under 0.5 very weak).
@@ -573,6 +584,7 @@
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
+      (rmssdPulseNote(rm) ? `<div class="readiness-note">${rmssdPulseNote(rm)}</div>` : '') +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
       `</div>`;
     const srbScore = $('srbScore'),
@@ -829,6 +841,7 @@
     renderHrvBench,
     perfusionBand,
     perfCoverText,
+    perfAbsentText,
     rateLabel,
     pnn50Sev,
     rateSub,
@@ -839,6 +852,7 @@
     restingHold,
     gradeHold,
     rmssdGrade,
+    rmssdPulseNote,
     sdnnGrade,
     sdnnShown,
     sdnnBand,

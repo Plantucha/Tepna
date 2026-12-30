@@ -37,6 +37,7 @@ a small staleness fix, and a deferred dead-code cleanup. Companion docs: `PROFIL
   node `*-app.js`). Node `getProfile`/`pxProfile`/OxyDex `upLoad` read from `DexProfile`.
 - **Pristine guard** keeps each node's historical fresh default until the record holds real data —
   this is why **OxyDex stays export-invariant** (pristine → age 49 → hrMax 174 → fixture reproducible).
+  *(2026-12-29: the default age of OxyDex is 42 now, the same as in the shared profile, by board #31375.)*
 - **Leak already fixed**: OxyDex auto-detected BP/VO₂/restHR and HRVDex ANS-age no longer write to
   **manual** identity. They go to the **detected** tier (`prefillFrom`) or nowhere (projected BP).
 - **Gates GREEN**: `Dex-Test-Suite.html` 806/54 (incl. a 38-assertion `dex-profile` contract group,

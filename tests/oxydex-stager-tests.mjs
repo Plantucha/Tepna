@@ -237,6 +237,8 @@ const ok = (cond, what) => {
     'Klimbat oximeter feature network, release v0.4.0',
     'This page carries the five only',
     'scores each night alone',
+    'these five networks alone agreed with the sleep laboratory at a kappa of 0.30 (95 % interval 0.28 to 0.32)',
+    'the laboratory scored wake in only about one in four of the epochs that they called wake',
     'A ring is another device',
     'Deep amount not validated',
     'ring motion byte is not an input',
@@ -365,9 +367,14 @@ const ok = (cond, what) => {
     };
     const inner = (() => {
       const r = readFileSync(new URL('../oxydex-render.js', import.meta.url), 'utf8');
-      const src = r.slice(r.indexOf('function oxyStageNetInner('), r.indexOf('function oxyStageNetSection('));
+      const src = r.slice(r.indexOf('function oxyStripNames('), r.indexOf('function oxyStageNetSection('));
       const w = { OxyDexStager: { netPeek: (n) => n._stageNet, stageStripSvg } };
-      return new Function('window', 'escHTML', '_oxyBadgeById', src + '\nreturn oxyStageNetInner;')(w, String, (id) => `<b data-badge="${id}"></b>`);
+      return new Function('window', 'escHTML', '_oxyBadgeById', '_ntPhone', src + '\nreturn oxyStageNetInner;')(
+        w,
+        String,
+        (id) => `<b data-badge="${id}"></b>`,
+        () => false
+      );
     })();
     const page = (r) => inner({ _stageNet: r });
     const line = (sN, pN, n) => `scored epochs with no measured second of their own: SpO₂ ${sN} · pulse ${pN} (of ${n};`;

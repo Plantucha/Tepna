@@ -323,7 +323,9 @@
 
   /* The AC ÷ DC of one window over samples [s0, s1). The comment inside is the one the
      sample-count loop carried; the clock loop reads the same arithmetic. */
-  function _windowPI(bp, raw, amb, fs, s0, s1) {
+  /* `skip` is OPTIONAL and LAST: the mask of `ppgdex-dsp.js` (1 = leave this sample out). Both indices
+     then rest on the same samples. Without it each function reads the whole span, as before. */
+  function _windowPI(bp, raw, amb, fs, s0, s1, skip) {
     let pi = null;
     /* ∅ THE SIBLING OF THIS BLOCK ALREADY CARRIED THE RULE, AND THIS ONE DID NOT.
        `ppgdex-dsp.js`'s `perfWindow` computes the same AC ÷ DC over a span. It bounds the span by
@@ -342,6 +344,7 @@
       let acc = 0,
         c = 0;
       for (let i = s0; i < s1; i++) {
+        if (skip && skip[i]) continue;
         // DC is referenced to the detector's zero-light (ambient) phase — see `perfusionIndex`
         const d = amb ? raw[i] - amb[i] : raw[i];
         if (!Number.isFinite(d)) continue;
@@ -351,7 +354,7 @@
       let acSum = 0,
         acN = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i])) {
+        if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
           acSum += bp[i];
           acN++;
         }
@@ -361,7 +364,7 @@
         const m = acSum / acN;
         let v = 0;
         for (let i = s0; i < s1; i++) {
-          if (Number.isFinite(bp[i])) {
+          if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
             const dd = bp[i] - m;
             v += dd * dd;
           }
@@ -373,13 +376,25 @@
     return pi;
   }
 
+  /* The accepted pulses of a group whose start stays under the mask (Tern #30920, point 6): quality
+     0.5 or more, as `medianPulse` reads it. Under four, the window has no perfusion index. */
+  const PI_MIN_PULSES = 4;
+  function _pulsesKept(det, sqi, idx, skip) {
+    let n = 0;
+    for (const k of idx) {
+      const f = Math.round(det.feet[k]);
+      if (Number.isFinite(f) && !(sqi && sqi[k] < 0.5) && !skip[f]) n++;
+    }
+    return n;
+  }
+
   /* THE SPAN IS REFUSED BEFORE THE LOOP SIZES ITSELF ON IT (Tern #23026). The clock loop makes one
      row for each window of the CLOCK, so a device clock that jumps by days makes millions of rows and
      the page stops: `ppgdex-dsp.js` names one file whose clock moved 2,792 days. The limit is the
      DSP's own `PPG_MAX_SPAN_S` (48 h); the morph module loads apart from it and keeps the same number. */
   const MORPH_MAX_SPAN_S = 48 * 3600;
 
-  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
+  function _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop, skip) {
     const { peaks } = det;
     const n = relSec.length,
       base = relSec[0];
@@ -429,7 +444,8 @@
       const mp = medianPulse(bp, sub, fs, subSqi, mpPop);
       const d = mp ? delineate(mp) : null;
       const why = (d && d.reason) || mpPop.reason || 'no-median-template'; // read only when no pulse is valid
-      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1));
+      const few = !!skip && _pulsesKept(det, sqi, idx, skip) < PI_MIN_PULSES;
+      const pi = few ? null : _windowPI(bp, raw, amb, fs, Math.min(nSpan, s0), Math.min(nSpan, s1), skip);
       const valid = !!(d && d.valid);
       out.push({
         tMin: r1(t0 / 60),
@@ -438,6 +454,8 @@
         ai: valid ? d.augmentationIndexPct : null,
         ri: valid ? d.reflectionIndex : null,
         pi,
+        // The key is present only beside a refused index, so a window with a value keeps its shape.
+        ...(few ? { piReason: 'too-few-pulses' } : {}),
         notch: valid ? d.dicroticNotchPresent : null,
         notchReason: valid ? null : why,
         coveredSec,
@@ -449,7 +467,7 @@
   }
 
   // ── per-window AI/PI trend (stiffness/tone drift) ──────────────────────────
-  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop) {
+  function perWindowMorph(bp, raw, det, fs, sqi, winSec, amb, relSec, pop, skip) {
     winSec = winSec || 60;
     const { peaks } = det;
     if (peaks.length < 8) {
@@ -465,7 +483,7 @@
        that a hole takes part of keeps its value with `coveredSec` beside it (reduced coverage
        annotates, owner ruling 2026-09-17), and a window with no value keeps a row with null values
        and a `reason`. Without it, the result is the one of the sample-count loop. */
-    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop);
+    if (relSec != null && relSec.length >= 2) return _perWindowOnClock(bp, raw, det, fs, sqi, winSec, amb, relSec, pop, skip);
     const out = [];
     const tEndSamp = peaks[peaks.length - 1];
     const winSamp = winSec * fs;
@@ -490,7 +508,8 @@
       // for the peak-assignment comparisons above, so beat→window assignment (and ai/ri/beats) is
       // untouched and pi is the only value that moves. (EFFICIENCY-AUDIT-FINDINGS-2026-07-12 §C1.)
       const nSpan = Math.min(raw.length, bp.length);
-      const pi = _windowPI(bp, raw, amb, fs, Math.min(nSpan, Math.round(w0)), Math.min(nSpan, Math.round(w0 + winSamp)));
+      const few = !!skip && _pulsesKept(det, sqi, idx, skip) < PI_MIN_PULSES;
+      const pi = few ? null : _windowPI(bp, raw, amb, fs, Math.min(nSpan, Math.round(w0)), Math.min(nSpan, Math.round(w0 + winSamp)), skip);
       out.push({
         tMin: r1(w0 / fs / 60),
         beats: idx.length,
@@ -498,6 +517,8 @@
         ai: d && d.valid ? d.augmentationIndexPct : null,
         ri: d && d.valid ? d.reflectionIndex : null,
         pi,
+        // The key is present only beside a refused index, so a window with a value keeps its shape.
+        ...(few ? { piReason: 'too-few-pulses' } : {}),
         /* §∅ — A REFUSED TEMPLATE DID NOT MEASURE THE NOTCH. `false` here reads "this window has no
            dicrotic notch", which is a finding, and `delineate` had refused to look. The tri-state
            carries the refusal as null, and the reason travels beside it. */
@@ -524,12 +545,13 @@
      leg takes the same arithmetic rather than a second rule.
      `out` is a NEW TRAILING OPTIONAL param and never a changed return shape: a caller that wants the
      population passes an object, and every older caller reads the number it read before. */
-  function perfusionIndex(bp, raw, amb, out) {
+  function perfusionIndex(bp, raw, amb, out, skip) {
     const nSpan = Math.min(raw.length, bp.length);
     let acc = 0,
       c = 0;
     // DC and AC read one span: a raw tail that `bp` does not cover has no pulse to divide.
     for (let i = 0; i < nSpan; i++) {
+      if (skip && skip[i]) continue;
       const d = amb ? raw[i] - amb[i] : raw[i];
       if (!Number.isFinite(d)) continue;
       acc += d < 0 ? -d : d;
@@ -538,7 +560,7 @@
     let acSum = 0,
       acN = 0;
     for (let i = 0; i < nSpan; i++) {
-      if (!Number.isFinite(bp[i])) continue;
+      if (!Number.isFinite(bp[i]) || (skip && skip[i])) continue;
       acSum += bp[i];
       acN++;
     }
@@ -562,7 +584,7 @@
     const m = acSum / acN;
     let v = 0;
     for (let i = 0; i < nSpan; i++) {
-      if (!Number.isFinite(bp[i])) continue;
+      if (!Number.isFinite(bp[i]) || (skip && skip[i])) continue;
       const d = bp[i] - m;
       v += d * d;
     }
@@ -577,14 +599,19 @@
   // ════════════════════════════════════════════════════════════════════════
   //  ORCHESTRATOR
   // ════════════════════════════════════════════════════════════════════════
-  function analyze(bp, raw, det, fs, sqi, amb, relSec) {
+  function analyze(bp, raw, det, fs, sqi, amb, relSec, skip) {
     const mpPop = {};
     const mp = medianPulse(bp, det, fs, sqi, mpPop);
     const del = mp ? delineate(mp) : { valid: false, reason: mpPop.reason || 'no-median-template' };
     const pwPop = {};
-    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec, pwPop);
+    const perWindow = perWindowMorph(bp, raw, det, fs, sqi, 60, amb, relSec, pwPop, skip);
     const piPop = {};
-    const pi = perfusionIndex(bp, raw, amb, piPop);
+    let pi = perfusionIndex(bp, raw, amb, piPop, skip);
+    const allBeats = det.peaks.map((_, k) => k);
+    if (skip && _pulsesKept(det, sqi, allBeats, skip) < PI_MIN_PULSES) {
+      pi = null;
+      piPop.reason = 'too-few-pulses';
+    }
     return {
       medianBeat: mp
         ? {

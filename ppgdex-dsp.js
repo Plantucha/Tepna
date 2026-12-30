@@ -231,6 +231,35 @@
   const PI_EDGE_PERIODS = 3;
   const PI_EDGE_CORNER_HZ = 0.5;
   const PI_ABSENT_MIN_SEC = 2;
+  /* The fewest accepted pulses a perfusion index can rest on (Tern #30920, point 6). */
+  const PI_MIN_PULSES = 4;
+  // The shortest left-out stretch that stops the perfusion line of the page: one window of that line.
+  const PI_LEFT_OUT_SEC = 60;
+  /* THE STRETCHES WITH LIGHT AND NO ACCEPTED PULSE (Tern #30920, points 2 and 3). `feet` holds the
+     start sample of each accepted pulse, in order. A stretch starts one median interval after the
+     last accepted pulse, and it ends at the start of the next one. The part before the first pulse
+     and the part after the last pulse follow the same rule. Only a stretch longer than `maxSamp` is
+     returned, as an inclusive pair, so one lost pulse gives nothing. The count is in SAMPLES: a hole
+     in the stream holds no sample, so it is no light without a pulse. */
+  function noPulseStretches(feet, n, maxSamp) {
+    /** @type {Array<[number, number]>} */
+    const out = [];
+    if (!(n > 0) || !(maxSamp > 0)) return out;
+    const add = (a, b) => {
+      if (b - a > maxSamp) out.push([a, b - 1]);
+    };
+    if (!feet.length) {
+      add(0, n);
+      return out;
+    }
+    const gaps = [];
+    for (let k = 1; k < feet.length; k++) gaps.push(feet[k] - feet[k - 1]);
+    const step = gaps.length ? Math.round(median(gaps)) : 0;
+    add(0, feet[0]);
+    for (let k = 1; k < feet.length; k++) add(feet[k - 1] + step, feet[k]);
+    add(feet[feet.length - 1] + step, n);
+    return out;
+  }
   function bandpass(x, fs, lo, hi) {
     if (!x.length) return new Float32Array(0);
     /* PAD = 3 * fs / lo — three periods of the high-pass corner, the slowest component the
@@ -8630,7 +8659,8 @@
         if (covT.length) mi = r2(mean(covT.map((i) => motion.motionAtSec(tt[i]))));
       }
       // the epoch's own span, not its midpoint — the midpoint was passed and discarded
-      const pi = perfWindow ? perfWindow(e0, e0 + epLen) : null;
+      const piOut = /** @type {{ reason?: string }} */ ({});
+      const pi = perfWindow ? perfWindow(e0, e0 + epLen, piOut) : null;
       const post = motion && motion.postureDetailAtSec ? motion.postureDetailAtSec(e0, e0 + epLen) : null;
       const position = post ? post.position : 'unknown';
       const positionReason = post ? post.reason : 'no-posture-datum';
@@ -8705,6 +8735,8 @@
         // modulation showed up as hf power on every epoch and never as a rate.
         respRate: ls ? ls.respRate : null,
         pi,
+        // Present only beside a refused index, so an epoch with a value keeps its shape.
+        ...(piOut.reason ? { piReason: piOut.reason } : {}),
         motionIndex: mi,
         ledAgreementPct,
         position,
@@ -9154,7 +9186,13 @@
     const det = { peaks: cons.peaks, feet: cons.feet, T: 0 };
 
     P(62, 'Motion gate (ACC + GYRO)…');
-    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, rec.durSec, rec.magn);
+    /* The movement grid starts at `t0Ms` and ends at the time of the last analysed sample. `rec.durSec`
+       counts the kept samples, so after a cut start or lost signal it ends too early, and the last pulses
+       then read a movement of 0 (Kestrel #31006, Tern #31011). A clock jump of years would make a grid
+       that takes all memory, so the end has the limit of one record. */
+    const _lastSec = rec.relSec && rec.n > 0 ? rec.relSec[rec.n - 1] : NaN;
+    const _gridEndSec = Number.isFinite(_lastSec) && _lastSec > 0 ? Math.min(_lastSec, PPG_MAX_SPAN_S) : rec.durSec;
+    const motion = analyzeMotion(rec.acc, rec.gyro, rec.t0Ms, _gridEndSec, rec.magn);
     const motionAt = motion.hasData ? (samp) => /** @type {any} */ (motion).motionAtSec(rec.relSec[Math.max(0, Math.min(rec.n - 1, Math.round(samp)))]) : null;
 
     P(68, 'Per-beat SQI (× 3-LED agreement)…');
@@ -9668,7 +9706,16 @@
        on each side of the run: `bandpass` pads 3 periods of its 0.5 Hz high-pass corner for the same
        transient, and that is the margin here. No sidecar is needed; the census is of the samples. */
     const _envPI = raw.length === rec.n ? envelopeAbsent(rec.spans, rec.n) : null;
+    /* THREE NAMES FOR TWO MASKS. `_piLost` is the mask of the runs with no light signal, and the
+       contact verdict of the ring reads that one, so a record with no accepted pulse keeps its
+       `no-pulse-contact`. `_piSkip` adds each stretch with no accepted pulse, and each published
+       index reads it, here and in `ppgdex-morph.js`. */
+    let _piLost = null;
     let _piSkip = null;
+    const _piFeet = det.feet
+      .filter((f, k) => _pavOk[k] && Number.isFinite(f))
+      .map((f) => Math.round(f))
+      .sort((a, b) => a - b);
     {
       const edge = Math.round((PI_EDGE_PERIODS * rec.fs) / PI_EDGE_CORNER_HZ);
       /* Only a run longer than the longest interval this node accepts as a pulse (`correctRR` keeps
@@ -9684,11 +9731,42 @@
          interval can last, no pulse amplitude was measured. */
       if (Array.isArray(rec.ch) && rec.ch.length && rec.ch[0].length === raw.length && minRun >= 1) for (const sp of heldTogether(rec.ch, minRun)) lost.push(sp);
       if (lost.length) {
-        _piSkip = new Uint8Array(raw.length);
-        for (const sp of lost) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+        _piLost = new Uint8Array(raw.length);
+        for (const sp of lost) _piLost.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+      }
+      _piSkip = _piLost ? _piLost.slice() : new Uint8Array(raw.length);
+      for (const sp of noPulseStretches(_piFeet, raw.length, PPG_BEAT_GAP_SEC * rec.fs)) _piSkip.fill(1, Math.max(0, sp[0] - edge), Math.min(raw.length, sp[1] + 1 + edge));
+    }
+    /* The stretches of 60 s or longer that the index leaves out, in seconds of the file. The page stops its
+       perfusion line at each one (Tern #31062). The list is not in the export. */
+    /** @type {Array<{a: number, b: number}>} */
+    const perfusionLeftOut = [];
+    if (_piSkip && rec.relSec) {
+      let from = -1;
+      for (const [i, v] of _piSkip.entries()) {
+        if (v && from < 0) from = i;
+        const end = v ? (i === _piSkip.length - 1 ? i : -1) : i - 1;
+        if (from < 0 || end < 0) continue;
+        const a = rec.relSec[from],
+          b = rec.relSec[Math.min(end, rec.n - 1)];
+        if (b - a >= PI_LEFT_OUT_SEC) perfusionLeftOut.push({ a, b });
+        from = -1;
       }
     }
-    const perfWindow = (t0Sec, t1Sec) => {
+    /* The index of one span over the published mask. `out.reason` names a refusal for too few pulses:
+       a noise floor has a deviation too, and it is not a pulse. */
+    const perfWindow = (t0Sec, t1Sec, out) => {
+      const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
+      const s1 = t1Sec == null ? raw.length : _secToIdx(t1Sec);
+      let nPulse = 0;
+      for (const f of _piFeet) if (f >= s0 && f < s1 && !_piSkip[f]) nPulse++;
+      if (nPulse < PI_MIN_PULSES) {
+        if (out) out.reason = 'too-few-pulses';
+        return null;
+      }
+      return perfOver(_piSkip, t0Sec, t1Sec);
+    };
+    const perfOver = (skip, t0Sec, t1Sec) => {
       const nSpan = Math.min(raw.length, bp.length);
       const s0 = t0Sec == null ? 0 : Math.max(0, _secToIdx(t0Sec));
       const s1 = t1Sec == null ? nSpan : Math.min(nSpan, _secToIdx(t1Sec));
@@ -9696,7 +9774,7 @@
       let dcSum = 0,
         dcN = 0;
       for (let i = s0; i < s1; i++) {
-        if (_piSkip && _piSkip[i]) continue;
+        if (skip && skip[i]) continue;
         const d = _ambRef ? raw[i] - _ambRef[i] : raw[i];
         if (!Number.isFinite(d)) continue;
         dcSum += d < 0 ? -d : d;
@@ -9705,7 +9783,7 @@
       let acSum = 0,
         acN = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
+        if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
           acSum += bp[i];
           acN++;
         }
@@ -9715,7 +9793,7 @@
       const m = acSum / acN;
       let v = 0;
       for (let i = s0; i < s1; i++) {
-        if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) {
+        if (Number.isFinite(bp[i]) && !(skip && skip[i])) {
           const dd = bp[i] - m;
           v += dd * dd;
         }
@@ -9733,10 +9811,12 @@
       const nSpan = Math.min(raw.length, bp.length);
       if (!(rec.fs > 0) || nSpan < 2) return { spanSec: null, coveredSec: null };
       let n = 0;
-      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !(_piSkip && _piSkip[i])) n++;
+      for (let i = 0; i < nSpan; i++) if (Number.isFinite(bp[i]) && !_piSkip[i]) n++;
       return { spanSec: Math.round((10 * nSpan) / rec.fs) / 10, coveredSec: Math.round((10 * n) / rec.fs) / 10 };
     };
     const _piCover = perfCover();
+    const _piRecOut = /** @type {{ reason?: string }} */ ({});
+    const _piRec = perfWindow(null, null, _piRecOut);
 
     P(80, 'Epochs…');
     const epochs = buildEpochs(nn, corr.tt, motion, perfWindow, cleanMask, agreeI, adj, spansOmit, rec.epochGrid);
@@ -10108,7 +10188,7 @@
        scales, so the wrist keeps its annotation. An unmeasured index (`null`) is no evidence of
        absent contact and refuses nothing. */
     const PPG_NO_CONTACT_PI = 0.4;
-    const _recPI = perfWindow();
+    const _recPI = perfOver(_piLost);
     const hrvRefusal = rec.site === 'finger' && _recPI != null && _recPI < PPG_NO_CONTACT_PI ? 'no-pulse-contact' : null;
     /* §∅ — BOTH ABSENCES HAVE THEIR OWN ARM. `null < 60` and `null > 20` coerce to `0 < 60` and
        `0 > 20`: the first answered `true` by accident over a record that scored nothing, the second
@@ -10251,7 +10331,7 @@
       morphReason = /** @type {string | null} */ ('ppgdex-morph.js is not co-loaded in this realm — no morphology builder ran');
     if (global.PPGMorph) {
       try {
-        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec);
+        morph = global.PPGMorph.analyze(bp, raw, det, rec.fs, sqi, _ambRef, rec.relSec, _piSkip);
         morphReason = null;
       } catch (_e) {
         morph = null;
@@ -10739,9 +10819,11 @@
       markers,
       morph,
       morphReason,
-      perfusionIndex: perfWindow(),
+      perfusionIndex: _piRec,
+      perfusionIndexReason: _piRec == null ? _piRecOut.reason || 'no-finite-sample' : null,
       perfusionIndexSpanSec: _piCover.spanSec,
       perfusionIndexCoveredSec: _piCover.coveredSec,
+      perfusionLeftOut,
       // MET-10a · the per-epoch perfusion-index percentiles, their population and the null's cause
       piP5Pct: piPercentileReason ? null : _piQ(0.05),
       piP50Pct: piPercentileReason ? null : _piQ(0.5),
@@ -11275,6 +11357,7 @@
   global.PPGDSP = {
     settleRecord,
     heldTogether,
+    noPulseStretches,
     flatStretches,
     flatEndsInJump,
     parsePPG,
@@ -13252,6 +13335,8 @@
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
       pi: _round(e.pi, 1),
+      // The key is present only beside a refused index, so an epoch with a value keeps its shape.
+      ...(e.piReason ? { piReason: e.piReason } : {}),
       motionIndex: _round(e.motionIndex, 3),
       ledAgreementPct: _round(e.ledAgreementPct, 0),
       position: e.position || 'unknown',
@@ -13511,7 +13596,10 @@
                 }
               : null,
             perWindow: m.perWindow || [],
-            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null
+            perWindowReason: m.perWindowReason != null ? m.perWindowReason : null,
+            /* `tMin` of a window counts from the first analysed sample, and `tMin` of an epoch counts from
+               `startEpochMs`. This is the second of the file at minute 0 of the windows (Tern #31011). */
+            perWindowStartSec: m.perWindow && m.perWindow.length && r.relSec && Number.isFinite(r.relSec[0]) ? +r.relSec[0].toFixed(3) : null
           }
         : null,
       morphologyReason: r.morphReason != null ? r.morphReason : null,

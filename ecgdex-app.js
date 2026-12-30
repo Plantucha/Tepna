@@ -110,6 +110,8 @@ const _ecgRun = async (e) => {
     // lines auto-drop (non-numeric last column → handle() returns early), and the
     // \`timestamp [ms]\` column stays monotonic across part boundaries so gap
     // detection and t0Ms (from part 1) remain correct.
+    const total = files.reduce((a, f) => a + f.size, 0);
+    let read = 0, said = 0;
     for(const file of files){
       const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
       let buf = '';
@@ -117,7 +119,8 @@ const _ecgRun = async (e) => {
         const { done, value } = await reader.read();
         if(value){ buf += value; let i;
           while((i = buf.indexOf('\\n')) >= 0){ handle(buf.slice(0,i)); buf = buf.slice(i+1); }
-          if(n % 250000 < 50) self.postMessage({ type:'progress', n });
+          read += value.length;
+          if(read - said > 2e6){ said = read; self.postMessage({ type:'progress', n, at: read / total }); }
         }
         if(done){ if(buf){ handle(buf); buf = ''; } break; }
       }
@@ -184,9 +187,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'tools/seqnet-infer.mjs',
     'ecgdex-stager.js',
     'ecgdex-dsp.js',
-    'ecgdex-morph.js'
+    'ecgdex-morph.js',
+    'ecgdex-busit.js'
   ];
-  const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph'];
+  const LANE_NEEDS = ['DexKernel', 'SignalFrame', 'ExportSchema', 'DexExport', 'MetricRegistry', 'EcgRegistry', 'DexClock', 'SQTable', 'ECGFEAT', 'ECGDexStager', 'ECGDSP', 'ECGMorph', 'ECGBusit'];
   /* The facts that the motion parser writes on the row array itself. The rows travel as four columns. */
   const ACC_FACTS = [
     '_relBase',
@@ -204,7 +208,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   ];
 
   /* The body of the worker. Its text travels, so it reads nothing of this file. */
-  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs) {
+  function _laneBody(/** @type {any} */ w, /** @type {string[]} */ needs, /** @type {any} */ columns) {
     w.onmessage = (/** @type {any} */ e) => {
       const d = e.data;
       w.document = { getElementById: (id) => (id === 'ecBuiltinNet' && d.net != null ? { textContent: d.net } : null) };
@@ -222,13 +226,30 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       try {
         const DSP = w.ECGDSP,
           rec = d.rec;
+        if (d.motion != null) {
+          const m = DSP.parseDeviceACC(d.motion, d.runsText ? { runsText: d.runsText } : undefined),
+            cols = m.acc ? columns(m.acc) : null;
+          if (cols) m.acc = null;
+          w.postMessage({ type: 'motion', m, cols }, cols ? [cols.t.buffer, cols.x.buffer, cols.y.buffer, cols.z.buffer] : []);
+          return;
+        }
         if (d.scan) rec.tMsAt = DSP.ecgTimingResolve(d.scan).tMsAt;
         if (d.acc) {
           const { t, x, y, z } = d.acc;
           rec.deviceACC = Array.from(t, (tsMs, i) => ({ tsMs, x: x[i], y: y[i], z: z[i] }));
           Object.assign(rec.deviceACC, d.acc.facts);
         }
-        const r = DSP.analyzeSettled(rec, (pct, msg, early) => w.postMessage({ type: 'progress', pct, msg, early }));
+        const r = DSP.analyzeSettled(rec, d.first ? null : (pct, msg, early) => w.postMessage({ type: 'progress', pct, msg, early }));
+        // the helper: it holds no stage network, and it takes the motion comparison off the page
+        if (d.first) {
+          const motion = [r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource];
+          const has = { int16: r.int16 === rec.int16, deviceACC: r.deviceACC != null && r.deviceACC === rec.deviceACC };
+          if (has.int16) r.int16 = null;
+          if (has.deviceACC) r.deviceACC = null;
+          w.postMessage({ type: 'first', r, same: has });
+          w.postMessage({ type: 'accReady', a: DSP.accAnalyze(...motion) });
+          return;
+        }
         /* The table of the Signal Quality page needs the whole export. A throw leaves it to the page, which names it. */
         let sq = null;
         try {
@@ -255,7 +276,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         return el ? el.textContent : '';
       });
       _laneURL = src.every((t) => t.trim())
-        ? URL.createObjectURL(new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + _laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ');'], { type: 'application/javascript' }))
+        ? URL.createObjectURL(
+            new Blob(
+              [
+                'self.window = self;\n' +
+                  src.join('\n;\n') +
+                  '\n;const ACC_FACTS = ' +
+                  JSON.stringify(ACC_FACTS) +
+                  ';(' +
+                  _laneBody +
+                  ')(self, ' +
+                  JSON.stringify(LANE_NEEDS) +
+                  ', ' +
+                  _accColumns +
+                  ');'
+              ],
+              { type: 'application/javascript' }
+            )
+          )
         : '';
     }
     return _laneURL ? new Worker(_laneURL) : null;
@@ -279,12 +317,53 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return c;
   }
 
+  /* The motion file of a night is long, and its parse stopped the page for some seconds. The same parser
+     runs in the worker, and the rows come back as columns. null: the page parses the text itself. */
+  function _motionAway(/** @type {string} */ text, /** @type {any} */ runsText) {
+    return new Promise((res) => {
+      let w = null;
+      const end = (/** @type {any} */ out) => {
+        if (w) w.terminate();
+        res(out);
+      };
+      try {
+        w = _laneWorker();
+        if (!w) {
+          end(null);
+          return;
+        }
+        w.onerror = () => end(null);
+        w.onmessage = (/** @type {any} */ ev) => {
+          const d = ev.data;
+          if (d.type !== 'motion') {
+            end(null);
+            return;
+          }
+          if (d.cols) {
+            const { t, x, y, z } = d.cols;
+            d.m.acc = Array.from(t, (tsMs, i) => ({ tsMs, x: x[i], y: y[i], z: z[i] }));
+            Object.assign(d.m.acc, d.cols.facts);
+          }
+          // a row array that did not travel as columns has lost its facts on the way
+          end(d.m.acc && !d.cols ? null : d.m);
+        };
+        w.postMessage({ motion: text, runsText: runsText || null });
+      } catch (_e) {
+        end(null);
+      }
+    });
+  }
+
   /* One analysis at a time, in the order of the calls. `task.live()` is false after Clear. */
   let _lane = [],
     _laneNow = null;
   const _sqReady = new WeakMap(); // result → the quality object that the worker built; read once
-  function analyzeAway(rec, scan, live, onDone, onFail) {
-    _lane.push({ rec, scan, live, onDone, onFail });
+  const _accReady = new WeakMap(); // result → the motion comparison that the helper worked out
+  /* `onFirst(r)` takes the result without the sleep stages. The stage network is the longest step, and it
+     changes the stages, their times and the events, and no other figure. So a second worker without the
+     network gives the rest of the page early. `onMotion(a)` takes the motion comparison. */
+  function analyzeAway(rec, scan, live, onDone, onFail, onFirst, onMotion) {
+    _lane.push({ rec, scan, live, onDone, onFail, onFirst, onMotion });
     _laneNext();
   }
   function _laneNext() {
@@ -292,6 +371,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const task = (_laneNow = _lane.shift());
     const end = (/** @type {() => void} */ f) => {
       if (task.w) task.w.terminate();
+      if (task.helper) task.helper.terminate();
       if (_laneNow !== task) return; // Clear took it
       _laneNow = null;
       try {
@@ -325,6 +405,31 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       here();
       return;
     }
+    let last = null, // the end of this task, when the result is here
+      motion; // undefined: the helper gave none, and the page works it out
+    const own = (/** @type {any} */ d) => {
+      if (d.same.int16) d.r.int16 = task.rec.int16;
+      if (d.same.deviceACC) d.r.deviceACC = task.rec.deviceACC;
+    };
+    const helperEnds = () => {
+      if (task.helper) task.helper.terminate();
+      task.helper = null;
+      if (last) last();
+    };
+    const onHelper = (/** @type {any} */ ev) => {
+      const d = ev.data;
+      const shown = _laneNow === task && task.live() && !last;
+      if (d.type === 'first') {
+        own(d);
+        if (shown) task.onFirst(d.r);
+        return;
+      }
+      if (d.type === 'accReady') {
+        motion = d.a;
+        if (shown) task.onMotion(d.a);
+      }
+      helperEnds();
+    };
     task.w.onerror = here;
     task.w.onmessage = (/** @type {any} */ ev) => {
       const d = ev.data;
@@ -332,13 +437,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         if (d.pct < 100) say(d.pct, d.msg, d.early); // the page still has to draw
       } else if (d.type === 'cannot') here();
       else if (d.type === 'error') end(() => task.onFail(new Error(d.message)));
-      else
-        end(() => {
-          if (d.same.int16) d.r.int16 = task.rec.int16;
-          if (d.same.deviceACC) d.r.deviceACC = task.rec.deviceACC;
-          if (d.sq) _sqReady.set(d.r, d.sq);
-          task.onDone(d.r, 'worker');
-        });
+      else {
+        last = () =>
+          end(() => {
+            own(d);
+            if (d.sq) _sqReady.set(d.r, d.sq);
+            if (motion !== undefined) _accReady.set(d.r, motion);
+            task.onDone(d.r, 'worker');
+          });
+        if (!task.helper) last(); // else the motion comparison ends it: the page would stop for it
+      }
     };
     const net = document.getElementById('ecBuiltinNet'),
       acc = _accColumns(task.rec.deviceACC),
@@ -349,10 +457,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       task.w.postMessage({ rec, scan: task.scan || null, acc, net: net ? net.textContent : null });
     } catch (_e) {
       here();
+      return;
+    }
+    // under an hour there are no sleep stages to wait for, and the whole run is short
+    if (!task.onFirst || !net || !(rec.durSec >= 3600)) return;
+    try {
+      task.helper = _laneWorker();
+      task.helper.onerror = helperEnds;
+      task.helper.onmessage = onHelper;
+      task.helper.postMessage({ rec, scan: task.scan || null, acc, net: null, first: true });
+    } catch (_e) {
+      helperEnds();
     }
   }
   function _laneStop() {
     if (_laneNow && _laneNow.w) _laneNow.w.terminate();
+    if (_laneNow && _laneNow.helper) _laneNow.helper.terminate();
     _laneNow = null;
     _lane = [];
     _draw = null;
@@ -421,6 +541,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           w.terminate();
           failRead(baseName, d.message);
         } else if (d.type === 'progress') {
+          if (UI.loadPart) UI.loadPart(d.at);
           progress(Math.min(40, 4 + (d.n / 5e6) * 36), 'Parsed ' + (d.n / 1e6).toFixed(1) + 'M samples…');
         } else if (d.type === 'done') {
           w.terminate();
@@ -630,6 +751,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /** @type {any} */
   let _running = null; // an analysis with no queue entry: a made-up recording
   const _waitSay = new WeakMap(); // rows that wait → the text of their load card, for the time when they are taken
+  /* The analysis of a recording reads the motion file of its drop, so it waits while that file is read.
+     Each reader holds the job once, and the call that comes back lets it go. The last one starts the run. */
+  function _hold(job) {
+    if (!job) return () => {};
+    job.reads++;
+    let held = true;
+    return () => {
+      if (!held) return;
+      held = false;
+      job.reads--;
+      const go = job.go;
+      if (job.reads || !go) return;
+      job.go = null;
+      go();
+    };
+  }
   function _companion(c, job) {
     c.own = !!job;
     const at = job || _loadQueue[0] || _running;
@@ -646,6 +783,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return;
     }
     _sqReady.delete(r); // the table of the worker is older than this file
+    _accReady.delete(r);
     c.attach(r, r === RESULT);
   }
   /* true when both sides carry time stamps and no moment is in both. With no stamp there is no answer. */
@@ -720,9 +858,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
   function loadDeviceACC(file, runsFile, job) {
     const fr = new FileReader();
+    const taken = _hold(job);
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
+      taken();
       if (gen === _clearGen) showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     const readRuns = runsFile
@@ -734,69 +874,75 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         })
       : Promise.resolve(null);
     fr.onload = async (e) => {
-      const _rt = await readRuns;
-      if (gen !== _clearGen) return;
-      const parsed = _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
-      if (!parsed.acc) {
-        showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
-        return;
-      }
-      const out = parsed.acc,
-        fs = parsed.accFs,
-        fsSrc = parsed.accFsSource;
-      out._mount = DSP.accMount(file.name);
-      /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
+      try {
+        const _rt = await readRuns;
+        if (gen !== _clearGen) return;
+        const far = e.target.result.length > 2e6 ? await _motionAway(e.target.result, _rt) : null;
+        if (gen !== _clearGen) return;
+        const parsed = far ? far : _rt ? DSP.parseDeviceACC(e.target.result, { runsText: _rt }) : DSP.parseDeviceACC(e.target.result); // { acc:[{tsMs,x,y,z}], accFs } | { acc:null }
+        if (!parsed.acc) {
+          showErr('Too few ACC samples parsed (need ≥3 numeric columns per row).');
+          return;
+        }
+        const out = parsed.acc,
+          fs = parsed.accFs,
+          fsSrc = parsed.accFsSource;
+        out._mount = DSP.accMount(file.name);
+        /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
-      const say = [
-        'acc',
-        '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
-      ];
-      setLoad(say[0], say[1]);
-      const attach = (r, draw) => {
-        /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
+        const say = [
+          'acc',
+          '✓ ' + out.length.toLocaleString() + ' ACC @ ' + DSP.fsReadable(fs) + ' Hz' + (fsSrc === 'assumed' ? ' (ASSUMED — no stamps parsed; posture and motion refuse)' : '') + ' loaded'
+        ];
+        setLoad(say[0], say[1]);
+        const attach = (r, draw) => {
+          /* A STAMPLESS twin result is relative-from-0 (+_relBase); re-base onto the recording's t0Ms, as
            the old loader did (Clock Contract §2.6 — never fabricate a now() anchor). Inert when the twin
            returned absolute stamps (_relBase unset). */
-        if (out._relBase && r.t0Ms != null) {
-          out.forEach((o) => {
-            o.tsMs += r.t0Ms;
-          });
-          out._relBase = false;
-        }
-        r.deviceACC = out;
-        r.accFs = fs;
-        // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
-        // so the export carries posture even though the ECG was analyzed ACC-less.
-        if (DSP.stampEpochPositions && r.epochs) {
-          const ep = DSP.stampEpochPositions(r.epochs, out, fs, r.t0Ms, DSP.axisEndSec(r), out._accFsSource);
-          const posEntryAt = (sec) => {
-            const m = sec / 60;
-            for (const p of ep) {
-              if (m >= p.tMin && m < p.tMin + 5) return p;
-            }
-            return ep.length ? ep[ep.length - 1] : null;
-          };
-          (r.events || []).forEach((ev) => {
-            if (ev.impulse === 'autonomic_surge' && ev.meta && ev._sec != null) {
-              const p = posEntryAt(ev._sec);
-              ev.meta.position = p ? p.position : null;
-              // the first pass ran ACC-less and wrote 'no-acc-stream' on every event; the companion
-              // has now answered, so a stale token has to GO rather than survive its own state.
-              if (p && p.reason) ev.meta.positionReason = p.reason;
-              else delete ev.meta.positionReason;
-            }
-          });
-        }
-        if (!draw) return;
-        renderACCComparison(r);
-        /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
+          if (out._relBase && r.t0Ms != null) {
+            out.forEach((o) => {
+              o.tsMs += r.t0Ms;
+            });
+            out._relBase = false;
+          }
+          r.deviceACC = out;
+          r.accFs = fs;
+          // late ACC load (after analyze): stamp epoch.position + refresh event meta.position now,
+          // so the export carries posture even though the ECG was analyzed ACC-less.
+          if (DSP.stampEpochPositions && r.epochs) {
+            const ep = DSP.stampEpochPositions(r.epochs, out, fs, r.t0Ms, DSP.axisEndSec(r), out._accFsSource);
+            const posEntryAt = (sec) => {
+              const m = sec / 60;
+              for (const p of ep) {
+                if (m >= p.tMin && m < p.tMin + 5) return p;
+              }
+              return ep.length ? ep[ep.length - 1] : null;
+            };
+            (r.events || []).forEach((ev) => {
+              if (ev.impulse === 'autonomic_surge' && ev.meta && ev._sec != null) {
+                const p = posEntryAt(ev._sec);
+                ev.meta.position = p ? p.position : null;
+                // the first pass ran ACC-less and wrote 'no-acc-stream' on every event; the companion
+                // has now answered, so a stale token has to GO rather than survive its own state.
+                if (p && p.reason) ev.meta.positionReason = p.reason;
+                else delete ev.meta.positionReason;
+              }
+            });
+          }
+          if (!draw) return;
+          renderACCComparison(r);
+          /* §∅ — THE QUALITY TABLE DESCRIBES THE RESULT AS IT IS NOW. `renderQuality` is the only path
            that rebuilds the table, and the first render ran while the motion stream was absent. So a
            late load must re-render it, or its motion cells keep stating an absence the comparison
            panel above them now contradicts. A review-mode RESULT carries its ingested object, and
            `_sqObject` returns that object unchanged. */
-        renderQuality(r);
-      };
-      _companion({ data: { deviceACC: out, accFs: fs }, attach, say }, job);
+          renderQuality(r);
+        };
+        _companion({ data: { deviceACC: out, accFs: fs }, attach, say }, job);
+      } finally {
+        taken();
+      }
     };
     fr.readAsText(file);
   }
@@ -809,6 +955,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      does not say which one it means. */
   function runPipeline(rec, primaryName, job, scan, fileParts) {
     const gen = _clearGen;
+    if (job && job.reads) {
+      progress(41, 'Reading the movement sensor file…');
+      job.go = () => {
+        if (gen === _clearGen && _jobLive(job)) runPipeline(rec, primaryName, job, scan, fileParts);
+      };
+      return;
+    }
     const at = job || (_running = {});
     const ended = () => {
       if (_running === at) _running = null;
@@ -866,7 +1019,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const onFail = (/** @type {any} */ err) => {
         progress(0, '');
         $('prog').classList.remove('show');
+        if (at.first && !RESULT) document.body.classList.remove('has-data'); // the page that opened early has no result
         failRun(err);
+      };
+      /* The page opens before the sleep stages are ready. `RESULT` stays empty until the whole result is here,
+         so no export and no late file reads a part of a night. A page that shows a recording keeps it. */
+      const onFirst = (/** @type {any} */ r) => {
+        if (RESULT) return;
+        at.first = r;
+        drawInTurns(r, () => {}, true);
+      };
+      const onMotion = (/** @type {any} */ a) => {
+        if (!at.first || RESULT) return;
+        drawRest();
+        _accReady.set(at.first, a);
+        renderACCComparison(at.first);
       };
       const onDone = (/** @type {any} */ r, /** @type {string} */ lane) => {
         ended();
@@ -875,7 +1042,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         at.result = r;
         // what came during the analysis: the page draws after this, and the table of the worker is too old
         const late = (at.files || []).splice(0);
-        if (late.length) _sqReady.delete(r);
+        if (late.length) {
+          _sqReady.delete(r);
+          _accReady.delete(r);
+        }
         for (const c of late) c.attach(r, false);
         // store into the multi-recording map (key by floating t0Ms; dedupe identical)
         const key = r.t0Ms != null ? String(r.t0Ms) : 'rec_' + ++_recSeq;
@@ -898,7 +1068,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         });
       };
       setTimeout(() => {
-        if (live()) analyzeAway(rec, scan, live, onDone, onFail);
+        if (live()) analyzeAway(rec, scan, live, onDone, onFail, onFirst, onMotion);
       }, 20);
     } catch (err) {
       failRun(err);
@@ -911,9 +1081,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* A new recording draws card by card, and the page answers between two cards. The page opens when the
      last card stands. `drawRest` ends the work at once, for a print or for a second recording. */
   let _draw = null;
-  function drawInTurns(r, done) {
+  function drawInTurns(r, done, first) {
     drawRest();
-    const d = (_draw = { steps: drawSteps(r), done });
+    const d = (_draw = { steps: first ? firstSteps(r) : drawSteps(r), done, first });
     const turn = () => {
       if (_draw !== d) return;
       drawStep(d);
@@ -931,7 +1101,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       // after the last card, and also after a card that threw: the load panel closes
       if (!ok || f === d.done) {
         if (_draw === d) _draw = null;
-        progress(100, 'Done');
+        if (!d.first) progress(100, 'Done');
         setTimeout(() => {
           if (_draw || _laneNow || _loadQueue.length) return; // the next recording uses the bar now
           $('prog').classList.remove('show');
@@ -975,13 +1145,48 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       }
     ];
   }
+  function showWait(el) {
+    el.innerHTML = '<div class="ld-c" role="status" aria-label="This part is not ready yet"><div class="ld-wait"></div></div>';
+  }
+  /* The cards that do not read the sleep stages. The others hold a turning mark until the whole result comes. */
+  function firstSteps(r) {
+    const all = drawSteps(r);
+    // the page says why the lane is empty, and the reason is the wait
+    if (r.longRec && !r.stageNet) r.stagesReason = 'the sleep stages are not ready yet';
+    const [scope, numbers, , charts, breath, , rr, hr] = all;
+    return [
+      scope,
+      numbers,
+      () => {
+        showWait($('hypnoBody'));
+        $('sleepStats').innerHTML = '';
+        $('hypnoCard').style.display = 'block';
+        if (r.deviceACC) {
+          showWait($('accBody'));
+          $('accCard').style.display = 'block';
+        }
+        document.body.classList.add('has-data');
+      },
+      charts,
+      breath,
+      rr,
+      hr
+    ];
+  }
   function drawScope(r) {
     $('scopeSection').style.display = 'block';
     if (!SCOPE) {
       SCOPE = new UI.ECGScope($('ecgCanvas'), $('ecgMini'));
       SCOPE.onView = updateScopeReadout;
     }
+    // the same samples again: the reader keeps the place on the trace
+    const was = SCOPE.data && SCOPE.data.int16 === r.int16 ? SCOPE.view : null;
     SCOPE.setData(r);
+    if (was) {
+      SCOPE.view = was;
+      SCOPE.draw();
+      SCOPE.drawMini();
+    }
     updateScopeReadout(SCOPE.view, r.fs, r.int16.length);
   }
   function drawSidebar(r) {
@@ -1013,7 +1218,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        after a dropout it is less than the time since the start. */
     const at = SCOPE.fsSource === 'assumed' ? [] : [view.start, view.start + view.span].map((n) => UI.scopeClock(SCOPE, n, span < 8));
     $('scopeReadout').innerHTML =
-      `<span>window <b>${at[0] && at[1] ? at.join(' – ') + '</b> · ' + win + ' of signal' : win + '</b>'}</span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 3600).toFixed(2)} h total</span>`;
+      `<span>window <b>${at[0] && at[1] ? at.join(' – ') + '</b> · ' + win + ' of signal' : win + '</b>'}</span><span>span ${span < 60 ? span.toFixed(span < 8 ? 2 : 0) + ' s' : (span / 60).toFixed(1) + ' min'}</span><span>${(N / fs / 3600).toFixed(2)} h of signal</span>`;
   }
 
   /* ∅ A GRADE OVER AN ABSENCE IS A FABRICATED JUDGEMENT. `null >= ok` and `null >= warn` are both
@@ -1036,10 +1241,6 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      when the beat series spans no time, so every surface that printed them by concatenation read
      `null%` and graded the absence against a threshold. */
   const pv = (v, u) => (v == null || !isFinite(v) ? '—' : v + (u || ''));
-  // the share of the AF screen is over the scored windows, so both counts stand beside it
-  const afCover = (af) => (af && af.windowsTotal != null ? ' · ' + pv(af.windowsScored) + ' of ' + af.windowsTotal + ' windows scored' : '');
-  // a scored window can still give no figure, when no two sinus intervals stand side by side in it
-  const afNoShare = (af) => (af && af.windowsScored > 0 ? 'no window gave a readable interval change' : 'no window gave enough readable beats to screen');
   /* The same for a count of beats, with a thousands separator. */
   const pvN = (v) => (Number.isFinite(v) ? v.toLocaleString('en-US') : '—');
   /* §∅ — `analyze` returns `durSec: null` when the beat series spans no time. `null >= 3600` is
@@ -1168,24 +1369,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         sub: qtc == null ? (qtWhy(r.morph.delin) ? 'withheld: ' + qtWhy(r.morph.delin) : 'withheld') : 'Bazett' + (UI.qtcShortNote(qtc) ? ' · short' : ''),
         s: noGreen(UI.qtcSev(qtc, qtcLim.warn, qtcLim.bad))
       });
-      const af = r.morph.af.verdict;
-      personalized.push({
-        l: 'AF Screen',
-        v: { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag', insufficient: '—' }[af],
-        /* §∅ — an insufficient screen has no percentage; printing "null% irregular" states one. */
-        /* S2 — a screen that refused windows states how many, so "not screened" and "nothing to
-           screen through the dropouts" are not the same sentence. */
-        sub:
-          (r.morph.af.suspiciousPct != null ? r.morph.af.suspiciousPct + '% irregular' : 'not screened') +
-          afCover(r.morph.af) +
-          (r.morph.af.windowsSpanningGap ? ' · ' + r.morph.af.windowsSpanningGap + ' over a dropout' : '') +
-          ({
-            'no-af': ' · does not exclude AF',
-            'occasional-irregular': ' · about 4 of 100 people without known AF also read Watch',
-            'possible-af': ' · about 6 of 100 people without known AF also read Flag'
-          }[af] || ''),
-        s: { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af]
-      });
+      /* §∅ — an insufficient screen has no share, so the tile names the reason in place of one. */
+      const af = UI.afView(r.morph.af);
+      personalized.push({ l: 'AF Screen', v: af.tile, sub: af.share + af.sub, s: af.sev });
     }
     if (r.hrvStab) {
       const hs = r.hrvStab;
@@ -1264,7 +1450,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
               sub:
                 r.coveragePct != null && r.coveragePct < 80
                   ? r.gapMin + ' min off-body · ' + r.nGaps + ' gap' + (r.nGaps === 1 ? '' : 's')
-                  : r.uncoveredEdgeMin + ' min of a ' + r.fileSpanMin + ' min file carry no beat',
+                  : r.uncoveredEdgeMin + ' min of a ' + _fileWord(r) + ' carry no beat',
               s: 'bad'
             }
           ]
@@ -1317,7 +1503,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       bits.push(`beats span ${r.spanMin} min but only ${r.activeMin} min is continuously covered — ${r.gapMin} min of off-body / dropout across ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}.`);
     if (r.fileCoveragePct != null && r.fileCoveragePct < 80 && r.fileSpanMin != null)
       bits.push(
-        `the file runs ${r.fileSpanMin} min and ${r.activeMin} min of it carries beats (${r.fileCoveragePct}%) — ${r.uncoveredEdgeMin} min at the edges produced no interval at all, so no gap counter saw them.`
+        `the file runs ${r.fileSpanMin} min${_cutWord(r)} and ${r.activeMin} min of it carries beats (${r.fileCoveragePct}%) — ${r.uncoveredEdgeMin} min at the edges produced no interval at all, so no gap counter saw them.`
       );
     return bits.length ? bits.join(' ') : 'coverage fell below its cut.';
   }
@@ -1326,7 +1512,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('qualityCard').innerHTML = `
     <div class="q-grid">
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
-      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${r.fileSpanMin} min file, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
+      <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${_fileWord(r)}, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} replaced, as a share of all found intervals${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}${UI.correctionCause(r) ? '<br>' + UI.correctionCause(r) : ''}</div></div>
       <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
     </div>
@@ -1627,6 +1813,83 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!w) return '';
     return w.turnedOver ? ' · the main wave points down' : MAIN_WAVE_WHY[w.reason] ? ' · ' + MAIN_WAVE_WHY[w.reason] : '';
   };
+  /* KLOPYTAT, THE SECOND PVC CALLER. It costs seconds on a clean night and minutes on a noisy one, so it
+     runs in a worker after the first paint, one recording at a time, and this block shows how far it is. */
+  let _klopQueue = Promise.resolve();
+  let _klopJobs = 0;
+  const KLOP_WHY = {
+    'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
+    'net-not-loaded': 'its networks are not in this page',
+    'too-few-beats': 'the recording holds too few beats',
+    'every-beat-refused': 'no beat had a neighbourhood it can read'
+  };
+  function renderKlopytat(r) {
+    const el = $('klopytatBody'),
+      K = window.ECGKlopytat;
+    if (!el || !r.morph || !K) return;
+    const k = r.morph.klopytat;
+    if (!k) {
+      // on the first cards this caller waits: it starts one time, with the whole result
+      if (RESULT === r) startKlopytat(r);
+      else showWait(el);
+      return;
+    }
+    if (k.state === 'running') {
+      const pct = Math.floor(100 * k.share);
+      if (!el.querySelector('.klop-run')) {
+        const klopRun =
+          '<div class="klop-run"><div class="ld-ring" aria-hidden="true"><div class="ld-spin"></div><b></b></div><div><div class="ld-t">Klopytat reads the beats</div><div class="ld-s"></div><div class="ld-s">The rest of the page is ready.</div></div></div>';
+        el.innerHTML = klopRun;
+      }
+      el.querySelector('.ld-ring').style.setProperty('--ld-p', String(pct));
+      el.querySelector('.ld-ring b').textContent = pct + ' %';
+      // the time left is there only when this recording gave a pace
+      el.querySelector('.ld-s').textContent = k.waits
+        ? 'This recording waits for the other recording.'
+        : pct + ' % of the beats read.' + (k.left == null ? '' : ' About ' + (k.left > 90 ? Math.ceil(k.left / 60) + ' min' : k.left + ' s') + ' left.');
+      return;
+    }
+    const note = document.createElement('div');
+    note.className = 'q-note';
+    if (k.nPVC == null) {
+      el.textContent = '';
+      note.textContent = 'No answer: ' + (KLOP_WHY[k.reason] || 'the caller stopped') + '. The PVC card does not need it.';
+    } else {
+      const klopTiles = `<div class="klop-out"><div class="q-grid">
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
+      </div></div>`;
+      el.innerHTML = klopTiles;
+      note.textContent = k.limits;
+    }
+    (el.querySelector('.klop-out') || el).appendChild(note);
+  }
+  function startKlopytat(r) {
+    const K = window.ECGKlopytat,
+      m = r.morph,
+      show = () => RESULT === r && renderKlopytat(r);
+    const k = { state: 'running', reason: 'not-finished', version: K.VERSION, limits: K.LIMITS, share: 0, left: null, waits: _klopJobs > 0 };
+    _klopJobs++;
+    m.klopytat = k;
+    show();
+    _klopQueue = _klopQueue
+      .then(() => new Promise((go) => setTimeout(go, 60)))
+      .then(() => {
+        k.waits = false;
+        show();
+        const t0 = performance.now();
+        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
+          k.share = share;
+          if (share >= 0.1 && share < 1) k.left = Math.ceil(((performance.now() - t0) / 1000) * (1 / share - 1));
+          show();
+        });
+      })
+      .then((out) => {
+        _klopJobs--;
+        m.klopytat = { ...out, version: K.VERSION };
+        show();
+      });
+  }
   function renderMorph(r) {
     const m = r.morph;
     if (!m) {
@@ -1668,10 +1931,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const qtcSev = !delinOK ? 'neutral' : UI.qtcSev(d.qtcBazett, qtcLim.warn, qtcLim.bad);
     const qrsSev = !delinOK || d.qrsDur == null ? 'neutral' : d.qrsDur > 120 ? 'bad' : d.qrsDur > 110 ? 'warn' : 'ok';
     const prSev = !delinOK ? 'neutral' : UI.prSev(d.pr);
-    const afColor = { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[af.verdict];
-    const afLabel = { 'no-af': 'Clear', 'occasional-irregular': 'Watch: occasional irregularity', 'possible-af': 'Flag: possible AF, confirm with a 12-lead ECG', insufficient: 'Insufficient' }[
-      af.verdict
-    ];
+    const afv = UI.afView(af),
+      afColor = afv.sev,
+      rr = afv.rr;
     const intervalsRows = delinOK
       ? `
       ${cell('QRS duration', d.qrsDur, 'ms', '&lt;110', qrsSev, 'Ventricular depolarisation width' + qrsSatNote(d))}
@@ -1717,16 +1979,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-note" style="margin-top:8px">Read the QTc trend against overnight glucose in GlucoDex. T-wave alternans is experimental: noise alone raises it, so it has no limit and no verdict.</div>`;
     })()}
     <div class="gang-summary" style="margin-top:12px">
-      <div class="gang-pill" style="border-color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afLabel}</div>
-      <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${af.irregIndex != null ? af.irregIndex : '—'}</div>
-      <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${af.shannon != null ? af.shannon : '—'}</div>
-      <div class="gang-pill">${evBadge('AF screen')}${af.suspiciousPct != null ? af.suspiciousPct + '% windows flagged' : 'not screened'}${afCover(af)}${af.windowsSpanningGap ? ' · ' + af.windowsSpanningGap + ' refused over a dropout' : ''}${af.windowsNoFeature ? ' · ' + af.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill" style="border-color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'});color:var(--${afColor === 'warn' ? 'amber' : afColor === 'bad' ? 'red' : 'blue'})">${evBadge('AF screen')}<b>AF screen:</b> ${afv.text}</div>
+      <div class="gang-pill">${evBadge('AF screen')}${afv.share}</div>
     </div>
-    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. The AF screen gives many false alarms, and a clear screen does not exclude AF. <details class="how"><summary>Details</summary>The screen reads RR irregularity only, because the P wave is weak at this rate. In short recordings at rest it read Flag for 6.07 % of 1121 people of 18 to 92 years without known AF (95 % interval 4.74 to 7.63 %); its plan permitted at most 2 %. Nobody has measured that share over a whole night. Where AF is rare, most flags are false. The screen finds records with much fibrillation and misses most records with little.</details></div>`;
+    <div class="gang-summary" style="margin-top:8px">
+      <div class="gang-pill">${evBadge('afRrRule')}Earlier RR rule: ${UI.afView(rr).tile} · ${UI.afView(rr).share}${rr.windowsSpanningGap ? ' · ' + rr.windowsSpanningGap + ' refused over a dropout' : ''}${rr.windowsNoFeature ? ' · ' + rr.windowsNoFeature + ' with no readable interval change' : ''}</div>
+      <div class="gang-pill">${evBadge('afIrregularity')}irregularity ${rr.irregIndex != null ? rr.irregIndex : '—'}</div>
+      <div class="gang-pill">${evBadge('afEntropy')}ΔRR entropy ${rr.shannon != null ? rr.shannon : '—'}</div>
+    </div>
+    <div class="q-note" style="margin-top:10px"><b>Not a diagnosis.</b> One lead at 130 Hz shows trends within one person. A clear AF screen does not exclude AF. <details class="how"><summary>Details</summary>The AF screen is Busit 0.3, which reads the signal in windows of 64 beats. In short recordings at rest it gave a false flag for 2 of 560 people without known AF. On the same 560 people, the earlier rule gave 32. Nobody has measured that share over a whole night. Bursts of noise and many early beats can read as AF. Atrial flutter has no answer of its own. No study has tested the answer "short irregular episode". The earlier RR rule stands here for comparison only.</details></div>`;
     $('morphSection').style.display = 'block';
     _chartCardBadge('medianBeatBody', 'QRS duration');
     _chartCardBadge('ectopyBody', 'PVC burden');
     _chartCardBadge('morphIntervals', 'QTc');
+    _chartCardBadge('klopytatBody', 'PVCs (Klopytat)');
+    renderKlopytat(r);
   }
 
   /* The hypnogram card's note and export buttons (hypno-export.js), built through the DOM rather than an
@@ -2116,7 +2383,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
 
   function renderACCComparison(r) {
-    const a = DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
+    const a = _accReady.has(r) ? _accReady.get(r) : DSP.accAnalyze(r.deviceACC, r.accFs, r.t0Ms, DSP.axisEndSec(r), r.epochs, r.deviceACC && r.deviceACC._accFsSource);
     if (!a) {
       $('accCard').style.display = 'none';
       return;
@@ -2624,8 +2891,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      "20 min" beside a 60-min trace. It printed `fs` the same way, with no sign that 130 Hz was a
      fallback. Both helpers return the EMPTY STRING when the node published nothing to add, so a
      clean record keeps today's text byte for byte. */
+  /* `fileSpanMin` leaves out the settling edges that the analysis cuts, so the text names them. */
+  function _cutWord(r) {
+    return r.settle && r.settle.applied ? ' (cut edges left out)' : '';
+  }
+  function _fileWord(r) {
+    return r.fileSpanMin + ' min file' + _cutWord(r);
+  }
   function _fileSpanWhy(r) {
-    return r.fileSpanMin != null && r.durMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ' of a ' + r.fileSpanMin + ' min file' : '';
+    return r.fileSpanMin != null && r.durMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ' of a ' + _fileWord(r) : '';
   }
   function _rateSrcWhy(r) {
     return r.fsSource === 'assumed' ? ' (assumed)' : '';
@@ -2672,14 +2946,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', tierText(r)],
-      [
-        'Duration',
-        r.durMin == null ? '—' : r.durMin,
-        'min',
-        '—',
-        'neutral',
-        r.epochs.length + ' × 5-min epochs' + (r.fileSpanMin != null ? ' · beat-covered minutes inside a ' + r.fileSpanMin + ' min file' : '')
-      ],
+      ['Duration', r.durMin == null ? '—' : r.durMin, 'min', '—', 'neutral', r.epochs.length + ' × 5-min epochs' + (r.fileSpanMin != null ? ' · beat-covered minutes inside a ' + _fileWord(r) : '')],
       [
         'Sample rate',
         _fsReadable(r.fs),
@@ -2786,21 +3053,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                   ['T amplitude', D.Tamp, 'µV', '—', 'neutral', 'Median-beat T height']
                 ]
               : [['Intervals (QRS/QT/PR)', 'withheld', '—', '—', 'neutral', 'No valid median beat — insufficient clean aligned beats']]),
-            [
-              'AF screen',
-              { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag', insufficient: '—' }[r.morph.af.verdict],
-              '—',
-              'Clear',
-              { 'no-af': 'neutral', 'occasional-irregular': 'warn', 'possible-af': 'bad', insufficient: 'neutral' }[r.morph.af.verdict],
-              r.morph.af.suspiciousPct != null
-                ? r.morph.af.suspiciousPct +
-                  '% windows irregular' +
-                  afCover(r.morph.af) +
-                  ' · ΔRR entropy ' +
-                  r.morph.af.shannon +
-                  ' · screen only, a clear result does not exclude AF, and about 6 of 100 people without known AF read Flag in a short recording at rest'
-                : afNoShare(r.morph.af) + afCover(r.morph.af)
-            ]
+            ['AF screen', UI.afView(r.morph.af).tile, '—', 'Clear', UI.afView(r.morph.af).sev, UI.afView(r.morph.af).share + ' · screen only, a clear result does not exclude AF']
           ]
         : []),
       ['— Cardiac / HRV —', '', '', '', 'neutral', 'full suite below'],
@@ -2808,8 +3061,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
-      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Parasympathetic HRV · ' + _rmRow.tier],
-      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Beat-to-beat variability'],
+      ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Whole record · parasympathetic HRV · ' + _rmRow.tier],
+      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
@@ -3158,13 +3411,27 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        An undated recording now writes an EMPTY timestamp field, which is the shape PulseDex's
        handoff parser is built for — "A row with no parseable stamp yields NaN (never now())" — and
        the RR value stays the last ';'-separated field, which is what that parser reads. */
+    /* A row is an interval that a heart gave. The first beat has no beat before it, so its value is a copy.
+       The time across a gap, a removed beat or a clock step is no interval. The node leaves the same ones
+       out of its own HRV. The stamp of the next row still shows the gap. */
     const lines = ['Phone timestamp;RR-interval [ms]'];
+    let cut = 0;
     for (let i = 0; i < r.nn.length; i++) {
+      if (i === 0 || (r.nnSpansGap && r.nnSpansGap[i]) || (r.nnSpansSeam && r.nnSpansSeam[i])) {
+        cut++;
+        continue;
+      }
       const ts = r.t0Ms != null ? new Date(r.t0Ms + r.tt[i] * 1000).toISOString().replace('Z', '') : '';
       lines.push(ts + ';' + Math.round(r.nn[i]));
     }
     dl(lines.join('\n'), 'ecgdex_computed_RR_' + (r.t0Ms != null ? new Date(r.t0Ms).toISOString().slice(0, 10) : 'undated') + '.txt', 'text/plain');
-    showOK('Computed RR exported (' + r.nn.length + ' beats) — drop this into PulseDex for precise HRV (Plan-B handoff).');
+    showOK(
+      'Computed RR exported: ' +
+        (r.nn.length - cut) +
+        ' intervals. Left out: ' +
+        cut +
+        ' (the first beat, and the time across a gap, a removed beat or a clock step). Drop this into PulseDex for precise HRV (Plan-B handoff).'
+    );
   }
   // ════════════════════════════════════════════════════════════════════════
   //  MULTI-RECORDING (§1b) — append loader · switcher · cross-night · arrayed export
@@ -3280,9 +3547,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     const drop = { runs: [], seams: [], ready: false };
-    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, stampMs: ING.stampMs(parts[0].name) }));
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
+    const joinParts = (parts, loader, job) => {
+      const free = _hold(job);
+      mergeFileParts(parts).then(
+        (file) => {
+          if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
+          free();
+        },
+        (err) => {
+          free();
+          throw err;
+        }
+      );
+    };
     // Companions (RR/HR/ACC): each lane is deduped part-groups — a single file loads directly, a
     // multi-part stream is concatenated first (header from part 1 only) into one File the loader takes.
     [
@@ -3294,10 +3574,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const job = jobOf(parts[0].name);
         if (parts.length === 1)
           loader(parts[0], job); // unchanged single-file path
-        else
-          mergeFileParts(parts).then((file) => {
-            if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
-          });
+        else joinParts(parts, loader, job);
       });
     });
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
@@ -3811,6 +4088,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (!r) return;
     activeKey = key;
     RESULT = r;
+    $('aOK').classList.remove('show'); // the message names the recording before this one
     // `r` holds its own device files. The slots hold only a file that waits for its ECG, so a click leaves them.
     renderAll(r);
     renderRecSwitcher();

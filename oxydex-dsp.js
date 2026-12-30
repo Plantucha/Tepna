@@ -3501,11 +3501,11 @@
     return { spo2SampEn: spo2En, spo2EnLabel: label };
   }
 
-  // Hypoxic Load (Azarbarzin 2019) — ODI3 × mean dip depth × mean dip duration
+  // Hypoxic Load — an own formula: ODI3 × mean dip depth × mean dip duration. It is not the area of Azarbarzin 2019.
   function computeHypoxicLoad(desat, odi3, durationHr, rows, blArr) {
     if (!odi3 || durationHr < 0.5) return null;
     // Detect ODI-3 nadir events directly from raw SpO2 (threshold-consistent with odi3)
-    // Azarbarzin 2019: HL = ODI3_rate × meanDepth × meanDuration_min
+    // HL = ODI3_rate × meanDepth × meanDuration_min
     // ODI-3-depth subset from the ONE shared detector (ceiling baseline, simple re-rise close
     // matching the legacy ODI-3 logic). DEX-EVENT-UNIFY Task A.
     var nadirEvents = [];
@@ -8969,14 +8969,22 @@
     var n = rows.length;
     if (n < 2) return null;
     var gaps = [],
-      maxGap = 0;
-    for (var i = 1; i < n; i++) {
-      var dt = rows[i].t != null && rows[i - 1].t != null ? (rows[i].t - rows[i - 1].t) / 1000 : 0;
+      maxGap = 0,
+      last = null;
+    /* A ROW WITH AN EMPTY READING IS NO RECORDED SECOND. The parser keeps such a row, so its stamps have
+       no hole, and this count said "0 gaps, Clean" beside a coverage of 90 of 120 minutes. The step runs
+       from one reading to the next one, with the limit of `oxyCoverage`. As there, a row with no `spo2`
+       key makes no claim about the reading, and it counts as recorded. */
+    for (var i = 0; i < n; i++) {
+      if (Object.prototype.hasOwnProperty.call(rows[i], 'spo2') && !_has(rows[i].spo2)) continue;
+      var dt = last != null && rows[i].t != null && rows[last].t != null ? (rows[i].t - rows[last].t) / 1000 : 0;
+      last = i;
       if (dt > GAP_STEP_SEC) {
         gaps.push(dt);
         if (dt > maxGap) maxGap = dt;
       }
     }
+    if (last === null) return null; // no reading at all: there is no step to measure, and "Clean" is not true
     var totalGap = gaps.reduce(function (a, b) {
       return a + b;
     }, 0);
@@ -10435,6 +10443,10 @@
     });
     return ranked.length === s.ranked.length ? s : _oxySummaryOf(v, ranked);
   }
+  /* The default age is the one of the shared profile (`DEFAULT_AGE` in dex-profile.js). It is a
+     placeholder with no source of its own, so each number from it says "assumed". The value was 49,
+     and nobody could name a source for that. A leg holds the values equal. */
+  var OX_DEFAULT_AGE = 42;
   /* ONE HIGHEST RATE. A rate that the user entered (above 100) comes first, and the age formula is second. The
      load of a night and the zones used the age formula also when a measured rate stood in the profile. */
   function oxyHrMaxOf(age, ageAssumed) {
@@ -10456,7 +10468,7 @@
     // ∅ ABSENCE-SURVEY d465645b6edd: an unentered age is an ASSUMPTION, not a measurement. The estimate is kept
     // (reduced coverage annotates) but names the assumed age, carries `ageAssumed`, and loses confidence.
     var ageAssumed = !(age > 0) || ageGiven === false;
-    if (!(age > 0)) age = 49; // default to space profile age
+    if (!(age > 0)) age = OX_DEFAULT_AGE;
 
     // ── Step 1: HRrest proxy = nocturnal HR floor ──────────────────
     // Use 5th percentile of motion-free HR as proxy (more robust than absolute min)
@@ -10602,7 +10614,7 @@
        above: the estimate is KEPT (reduced coverage annotates), it names the age it used and it
        carries `ageAssumed`. */
     var ageAssumed = !(age > 0) || ageGiven === false;
-    if (!(age > 0)) age = 49; // default to space profile age
+    if (!(age > 0)) age = OX_DEFAULT_AGE;
 
     // ── HRrest: prefer manual entry, then vo2est, then recompute ──
     var hrRest;
@@ -11295,6 +11307,32 @@
     // `Date.UTC` moves 31 February to March, so the date must read back as it was written
     return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toISOString().slice(0, 10) === d;
   }
+  /* A label of the hypoxic load had no cited band, so the calculation gives none. A file from before
+     that change still holds one, and it does not come back through the loader. */
+  function _hypLoadNoLabel(h) {
+    return h && h.hlLabel != null ? Object.assign({}, h, { hlLabel: null, hlLabelReason: 'no-cited-band' }) : h;
+  }
+  /* WHAT THE FILE SAYS ABOUT THE NIGHT, beside its numbers. The writer gives each of these keys
+     (`oxyBuildNightElement`), and the loader kept none, so a saved review said that nobody had looked
+     for a clock step or counted a dropped row. The three `file…` keys are answers of the build that made
+     the file. No build of today can make them again without the rows, so they travel as they stand. */
+  function _oxyNightFacts(obj) {
+    var out = /** @type {Record<string, any>} */ ({
+      clockSeamScan: obj.clockSeamScan || null,
+      rowsDropped: obj.rowsDropped || null,
+      contentId: obj.contentId != null ? obj.contentId : null
+    });
+    ['coverage', 'sessionSplit', 'startSource', 'clockSeams', 'clockSeamRefusals'].forEach(function (k) {
+      if (obj[k]) out[k] = obj[k];
+    });
+    if (obj.measurement) out.fileMeasurement = obj.measurement;
+    if (obj.ecgFusion) out.fileEcgFusion = obj.ecgFusion;
+    if (obj.signalQuality !== undefined) {
+      out.fileSignalQuality = { signalQuality: obj.signalQuality };
+      if (obj.signalQualityReason) out.fileSignalQuality.signalQualityReason = obj.signalQualityReason;
+    }
+    return out;
+  }
   function parseJSONL(text) {
     var results = [];
     // Accept a top-level JSON array (the unified _summary.json export) by
@@ -11337,13 +11375,18 @@
           return;
         }
         var s = obj.stats;
+        var R = obj.research && typeof obj.research === 'object' ? obj.research : {};
         // Reconstruct night object compatible with renderAll/nightRowInner/nightDetail
         var night = {
           date: obj.date,
           t0Ms: obj.t0Ms != null ? obj.t0Ms : s.startTs != null ? s.startTs : null,
           offsetMin: obj.offsetMin != null ? obj.offsetMin : null,
           fname: obj.file || obj.date,
-          stats: {
+          /* Each count that the file holds stays, and the list below states only the fields that need a
+             `null` when the file does not hold them. A list of names alone lost each later field:
+             `recordedMin`, so a night with a hole read its span as its recorded time, and the reason
+             and count fields beside the minimum. */
+          stats: Object.assign({}, s, {
             /* §∅ — `|| 0` made a night whose duration was NEVER RECORDED identical to a zero-duration
                night, and a mean SpO2 of 0 is not merely wrong but impossible, so it cannot even be
                caught downstream by a plausibility guard. Same reasoning and same shape as `meanPi` and
@@ -11394,7 +11437,7 @@
             spo2MeasuredSec: s.spo2MeasuredSec != null ? s.spo2MeasuredSec : null,
             artifactHrCleaned: s.artifactHrCleaned != null ? s.artifactHrCleaned : null,
             artifactSpikesRemoved: s.artifactSpikesRemoved != null ? s.artifactSpikesRemoved : null
-          },
+          }),
           /* §∅ — `|| { rate: 0, count: 0 }` DEFEATED guards that were already correct. Every
              consumer tests the block for presence (`if (n.odi4)` at oxydex-render.js and
              oxydex-fusion.js, `n.odi4 ? n.odi4.rate : ''` in the CSV, `: null` in oxydex-cross.js),
@@ -11405,7 +11448,7 @@
           odi4: obj.odi4 || null,
           odi3: obj.odi3 || null,
           hrv: obj.hrv
-            ? {
+            ? Object.assign({}, obj.hrv, {
                 /* DEEP-AUDIT-IV §3-RESULT — `|| 0` turned an absent proxy into a measured 0.00 in the
                    export a consumer reads. The two proxies are still tried in order; what changes is
                    that "neither was measured" now leaves null instead of a number nobody computed. */
@@ -11426,7 +11469,7 @@
                 sdsdReason: obj.hrv.sdsdReason || null,
                 maxHr: obj.hrv.maxHr != null ? obj.hrv.maxHr : null,
                 n: obj.hrv.n != null ? obj.hrv.n : null
-              }
+              })
             : null,
           spikes: (function () {
             var evArr = obj.hr_spikes && Array.isArray(obj.hr_spikes.events) ? obj.hr_spikes.events : Array.isArray(obj.hr_spikes) ? obj.hr_spikes : [];
@@ -11460,7 +11503,7 @@
           // osc: import the full oscillations object (peakCrossings / first / last included)
           // ∅ ABSENCE-SURVEY e012278db97c: no `oscillations` block is no evidence the detector ran — null, as its
           // siblings below use, never a zero-filled "clean night, 0 episodes". Every reader tests `n.osc`.
-          osc: obj.oscillations ? Object.assign({ windows: [] }, obj.oscillations) : null,
+          osc: obj.oscillations || null,
           period: obj.hr_spikes && obj.hr_spikes.periodicity && obj.hr_spikes.periodicity.pattern ? obj.hr_spikes.periodicity : null,
           tIdx: (function () {
             /* ── READ WHAT WAS EXPORTED. The exporter already publishes the honest answer ───────────
@@ -11477,7 +11520,7 @@
               for (var k in ex) {
                 if (!Object.prototype.hasOwnProperty.call(ex, k)) continue;
                 var e = ex[k];
-                if (e && (e.secs != null || e.pct != null)) out[k] = { pct: e.pct != null ? e.pct : null, secs: e.secs != null ? e.secs : null };
+                if (e && (e.secs != null || e.pct != null)) out[k] = Object.assign({}, e, { pct: e.pct != null ? e.pct : null, secs: e.secs != null ? e.secs : null });
               }
               if (Object.keys(out).length) return out;
             }
@@ -11580,28 +11623,31 @@
           bpProj: (obj.newMetrics || {}).bpProj || null,
           karv: oxyLimitKarv((obj.newMetrics || {}).karv || null),
           ...(obj.profileLimit && Array.isArray(obj.profileLimit.refused) ? { profileLimit: obj.profileLimit } : {}),
-          // fields not yet exported (computed from raw rows only)
-          ct94: null,
-          extras: null,
-          rolling: null,
-          patScore: null,
-          dfa: null,
-          fft: null,
-          hrEnt: null,
-          ssi: null,
-          circHR: null,
-          spo2Ent: null,
-          hypLoad: null,
-          recIdx: null,
-          breathI: null,
-          oxyCrash: null,
-          hrnDip: null,
-          desatAsym: null,
+          /* The research blocks. This list was `null` for each name, with the words "not yet exported",
+             after the writer had begun to export them all in `research`. A block that the file does not
+             hold is still `null`. */
+          ct94: R.ct94 || null,
+          extras: R.extras || null,
+          rolling: R.rolling || null,
+          patScore: R.patScore || null,
+          dfa: R.dfa || null,
+          fft: R.fft || null,
+          hrEnt: R.hrEnt || null,
+          ssi: R.ssi || null,
+          circHR: R.circHR || null,
+          spo2Ent: R.spo2Ent || null,
+          hypLoad: _hypLoadNoLabel(R.hypLoad || null),
+          recIdx: R.recIdx || null,
+          breathI: R.breathI || null,
+          oxyCrash: R.oxyCrash || null,
+          hrnDip: R.hrnDip || null,
+          desatAsym: R.desatAsym || null,
+          slopes: R.slopes || null,
+          pbMet: R.pbMet || null,
+          sleepArch: R.sleepArch || null,
+          odi1: R.odi1 || null,
           summary: null,
-          slopes: null,
-          pbMet: null,
-          sleepArch: null,
-          odi1: null,
+          ..._oxyNightFacts(obj),
           // Recompute MOS + AHI estimates from available scalars — no raw rows needed
           mos: (function () {
             try {
@@ -11703,6 +11749,12 @@
       var el = carrier[i];
       if (el && el.date === n.date && el.summary != null) n.summary = el.summary;
     });
+    /* A file of ONE night describes that night in `recording` and `timeseries` too. The page reads
+       neither, so no series starts a new calculation. A save writes them back as they stand. */
+    if (nights.length === 1 && carrier.length === 1) {
+      if (json.recording) /** @type {any} */ (nights[0]).fileRecording = json.recording;
+      if (json.timeseries) /** @type {any} */ (nights[0]).fileTimeseries = json.timeseries;
+    }
     // 4 · preserve provenance / kernel / events / crossNight VERBATIM — the view's provenance IS the
     //     export's; the current build's stamp must NOT be written over it (no GangliorProvenance.stamp()).
     return {
@@ -12124,8 +12176,6 @@
     );
     var ONE_CLOCK = 'one-clock: one ring clock stamps all three columns, so its drift is stated once, on the SpO₂ column';
 
-    var x = opts.ecgFusion && opts.ecgFusion.hrCrossCheck ? opts.ecgFusion.hrCrossCheck : null;
-    var dBpm = x && typeof x.deltaBpm === 'number' && isFinite(x.deltaBpm) ? x.deltaBpm : null;
     var out = { epochSec: 300, channels: {} };
     out.channels.spo2 = column('oximetry:spo2', 'This column describes the SpO₂ value the ring states each second, over the whole recording and before the settle cut.', {
       nodeSqi: _sqCell(NaN, U.sqi, NO_SQI, NA),
@@ -12150,14 +12200,7 @@
           epochs: epochs('hr'),
           timing: _sqCell(NaN, U.timing, NO_TIMING, NA),
           drift: _sqCell(NaN, U.drift, ONE_CLOCK, NA),
-          reference: _sqCell(
-            dBpm != null ? Math.abs(dBpm) : NaN,
-            'bpm between the mean pulse rate and the mean ECG heart rate',
-            x
-              ? 'no-mean: the paired ECG night reached this node and one of the two mean rates is absent'
-              : 'no-reference: no paired ECG night reached this node, so no second instrument holds this rate',
-            { signedDeltaBpm: dBpm, ringMeanBpm: x ? x.oxyMeanHr : null, ecgMeanBpm: x ? x.ecgMeanHr : null }
-          ),
+          reference: _oxyPulseReference(opts.ecgFusion),
           flatline: flat(q.channels.hr, '% of samples in a run of equal pulse readings'),
           rail: rail('no-range: the ring declares no full-scale range for its pulse rate, so no rail is known'),
           snr: _sqCell(NaN, U.snr, NO_SPECTRUM, NA),
@@ -12187,6 +12230,25 @@
     return out;
   }
 
+  /* The one cell of the table that a second instrument fills. */
+  function _oxyPulseReference(ecgFusion) {
+    var x = ecgFusion && ecgFusion.hrCrossCheck ? ecgFusion.hrCrossCheck : null;
+    var dBpm = x && typeof x.deltaBpm === 'number' && isFinite(x.deltaBpm) ? x.deltaBpm : null;
+    return _sqCell(
+      dBpm != null ? Math.abs(dBpm) : NaN,
+      'bpm between the mean pulse rate and the mean ECG heart rate',
+      x ? 'no-mean: the paired ECG night reached this node and one of the two mean rates is absent' : 'no-reference: no paired ECG night reached this node, so no second instrument holds this rate',
+      { signedDeltaBpm: dBpm, ringMeanBpm: x ? x.oxyMeanHr : null, ecgMeanBpm: x ? x.ecgMeanHr : null }
+    );
+  }
+  /* A night from a file keeps the table of its file. An ECG night that is paired now fills one cell of it, and
+     the old cell would say that no ECG night was there. A pulse column with no reading has no such cell. */
+  function _oxyFileSqKeys(file, ecgFusion) {
+    var ch = file.signalQuality && file.signalQuality.channels;
+    if (!ecgFusion || !ch || !ch.pulse || ch.pulse.inputNote) return file;
+    var pulse = Object.assign({}, ch.pulse, { reference: _oxyPulseReference(ecgFusion) });
+    return Object.assign({}, file, { signalQuality: Object.assign({}, file.signalQuality, { channels: Object.assign({}, ch, { pulse: pulse }) }) });
+  }
   function _oxySqKeys(n, ecgFusion) {
     var sq = oxySignalQuality(n, { ecgFusion: ecgFusion });
     return sq ? { signalQuality: sq } : { signalQuality: null, signalQualityReason: OXY_SQ_NO_CENSUS };
@@ -12230,7 +12292,7 @@
       ...(n.coverage ? { coverage: n.coverage } : {}),
       /* RICH ONLY, and per night for the reason `coverage` is: a quality claim describes ONE recording.
          A caller that does not ask gets the same bytes as before the key existed. */
-      ...(opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
+      ...(n.fileSignalQuality ? _oxyFileSqKeys(n.fileSignalQuality, _ecgFusion) : opts.rich ? _oxySqKeys(n, _ecgFusion) : {}),
       ...(n.absentReasons ? { absentReasons: n.absentReasons } : {}),
       ...(_limit ? { profileLimit: _limit } : {}),
       ...(n.sessionSplit ? { sessionSplit: n.sessionSplit } : {}),
@@ -12252,7 +12314,7 @@
       hrv: n.hrv,
       hypoxicBurden: n.hb,
       // roadmap §3 — per-instance lineage for the four headline metrics (keyed by registry id)
-      measurement: oxyBuildMeasurementBlocks(n, { code: opts.code }),
+      measurement: n.fileMeasurement || oxyBuildMeasurementBlocks(n, { code: opts.code }),
       motionProfile: {
         motionPct: n.stats ? n.stats.motionPct : null,
         // §3 — present ONLY on a faulted night, so no healthy export moves. Without it a null
@@ -12352,7 +12414,7 @@
         desatAsym: n.desatAsym || null
       },
       // ── paired-ECG fusion + projected ANS age (null when no ECG loaded) ──
-      ecgFusion: _ecgFusion,
+      ecgFusion: _ecgFusion || n.fileEcgFusion || null,
       ansAge: _ansAge
     };
   }
@@ -12698,6 +12760,7 @@
   function oxyBuildTimeseriesBlock(nightsChrono) {
     var n = nightsChrono && nightsChrono.length === 1 ? nightsChrono[0] : null;
     if (!n) return null;
+    if (n.fileTimeseries) return n.fileTimeseries;
     /* ∅ — ONE ABSENT MEMBER NEVER WITHHOLDS THE OTHERS (residue
        2026-11-08-absent-oxydex-hr-takes-the-present-channels-out-of-the-export). The gate used to be
        `epochs` alone, so a night that cleared no 5-min HR floor published no block at all — and the
@@ -12777,6 +12840,10 @@
   /* ∅ The axis key of the app's export. It was undefined for two or more nights and for a night with no
      log, so the JSON had no key, as in an older export. A refused axis is `ok: false` with no rate, and
      `ppmReason` names the cause. */
+  /* The `recording` block of a night that came from a file, or null. */
+  function oxyFileRecording(nights) {
+    return (nights && nights.length === 1 && nights[0] && nights[0].fileRecording) || null;
+  }
   function oxyHostAxisBlock(nights) {
     var one = nights && nights.length === 1 ? nights[0] : null;
     var made = one ? oxyAttachHostAxis({ recording: {} }, one).recording.hostAxis : null;
@@ -12949,6 +13016,7 @@
   OxyDex.rtcDrift = _oxyRtcDrift;
   OxyDex.attachHostAxis = oxyAttachHostAxis;
   OxyDex.hostAxisBlock = oxyHostAxisBlock;
+  OxyDex.fileRecording = oxyFileRecording;
   OxyDex.buildMeasurementBlocks = oxyBuildMeasurementBlocks;
   OxyDex.bundleCodeIdentity = oxyBundleCodeIdentity;
   OxyDex.buildGangliorEvents = oxyBuildGangliorEvents;

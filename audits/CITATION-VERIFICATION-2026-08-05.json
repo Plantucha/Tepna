@@ -1075,6 +1075,20 @@
       "year": "2024",
       "container": "Biomedicines"
     },
+    "10.5281/zenodo.25418381": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Busit, the DOI of all versions)",
+      "verifiedOn": "2026-12-29",
+      "resolver": "zenodo.org/api/records (author-time, for ecgdex-registry.js and THIRD-PARTY.md; creator Planicka, Michal; newest version 0.3.0, published 2026-12-20)"
+    },
+    "10.5281/zenodo.25683939": {
+      "firstAuthor": "Planicka",
+      "year": "2026",
+      "container": "Zenodo (software, Klopytat, the DOI of all versions)",
+      "verifiedOn": "2026-12-29",
+      "resolver": "zenodo.org/api/records (author-time, for THIRD-PARTY.md; creator Planicka, Michal; newest version 0.1.3, published 2026-12-27)"
+    },
     "10.5281/zenodo.25418382": {
       "firstAuthor": "Planicka",
       "year": "2026",
@@ -1235,6 +1249,24 @@
       "year": "2009",
       "container": "JAMA",
       "verifiedOn": "2026-12-29"
+    },
+    "10.5664/jcsm.27497": {
+      "firstAuthor": "Adult Obstructive Sleep Apnea Task Force of the American Academy of Sleep Medicine",
+      "year": "2009",
+      "container": "Journal of Clinical Sleep Medicine",
+      "verifiedOn": "2026-12-29"
+    },
+    "10.1093/eurheartj/ehae176": {
+      "firstAuthor": "Van Gelder",
+      "year": "2024",
+      "container": "European Heart Journal",
+      "verifiedOn": "2026-12-29"
+    },
+    "10.2337/dc25-S006": {
+      "firstAuthor": "American Diabetes Association Professional Practice Committee",
+      "year": "2025",
+      "container": "Diabetes Care",
+      "verifiedOn": "2026-12-29"
     }
   },
   "_aliasPolicy": "authorAliases: additional spellings that are CORRECT for this DOI. Needed because a Crossref surname can be a corporate name, a differently-spaced surname, or absent entirely; without them a correct citation reds and the noise buries a real finding (CITATION-ATTRIBUTION-FOLLOWUPS §3, constraint 1). EVERY entry carrying authorAliases MUST also carry aliasSource, because the two kinds are not the same evidential class: \"crossref-variant\" = the alias is a spelling or short form of the author Crossref actually recorded, so the check still rests on Crossref; \"from-paper\" = Crossref carries NO author for this record and the name was read off the paper itself, which is mildly circular (the citation being checked supplied the answer) and is therefore marked rather than hidden. Gate-enforced by tests/dex-tests.js group citation-ledger.",
@@ -1248,5 +1280,6 @@
   "_backfillNote8": "2026-12-12 — one DOI added for the MotionDex 24 h cosinor (MET-7c, Kestrel). Resolved at author time against the resolver named in _resolver: Cornelissen 2014 reads first author Cornelissen, Theoretical Biology and Medical Modelling 11:16. The single-component model and its linear form were read in the article text (PMC3991883).",
   "_backfillNote9": "2026-12-22 — one DOI added for the ECGDex short QTc limit (Ibis). Resolved at author time against the resolver named in _resolver: Zeppenfeld 2022 reads first author Zeppenfeld, European Heart Journal 43(40):3997-4126. The guideline text was not open to read. The limits of 360 ms with a supporting finding and 320 ms without one come from an open paper that restates its recommendation (Bouzon 2026, J Clin Med 15:3461, PMC13163790).",
   "_backfillNote10": "2026-12-27 — three DOIs added for the CPAPDex text on adaptive servo-ventilation in heart failure (Grebe). Each was resolved at author time against the resolver named in _resolver: Cowie 2015, N Engl J Med 373(12):1095-1105; Bradley 2024, Lancet Respir Med 12(2):153-166; Badr 2025, J Clin Sleep Med 21(12):2181-2191. The numbers in the guide come from the abstracts; no full text was read.",
-  "_backfillNote11": "2026-12-29 — one DOI added for the ECGDex PR interval limit (Magpie). Resolved at author time against the resolver named in _resolver: Cheng 2009 reads first author Cheng, JAMA 301(24):2571. Tern read the limit of 200 ms in the article text (board #30518)."
+  "_backfillNote11": "2026-12-29 — one DOI added for the ECGDex PR interval limit (Magpie). Resolved at author time against the resolver named in _resolver: Cheng 2009 reads first author Cheng, JAMA 301(24):2571. Tern read the limit of 200 ms in the article text (board #30518).",
+  "_backfillNote12": "2026-12-29 — three DOIs added for the limits of the doctor sentence, dex-doctor-render.js (Magpie). Each was resolved at author time against the resolver named in _resolver: J Clin Sleep Med 5(3):263-276 (2009, corporate author); Van Gelder 2024, Eur Heart J 45(36):3314-3414; Diabetes Care 48(Suppl 1):S128-S145 (2025, corporate author). The severity band and the level 2 limit were read in the article texts (PMC2699173, PMC11635034). The ESC statement comes from the essential messages of the guideline."
 }

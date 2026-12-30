@@ -16,8 +16,7 @@
      validated    : established DERIVED HRV — rMSSD, SDNN, ln rMSSD, SD1, SD2,
                     pNN20, SDSD
      emerging     : published, device-dependent — DFA α1, CVHR index and events, decel. capacity,
-                    EDR resp rate, SD1/SD2, CR coupling, LF/HF; and the AF screen, which met
-                    its stated gates in one blind read on a public annotated set
+                    EDR resp rate, SD1/SD2, CR coupling, LF/HF
      experimental : ECGDex composites — HRV stability, RSA efficiency; the beat types and their
                     counts (PVC, PAC, couplets, runs, bigeminy), and the intervals (PR, QRS, QT,
                     QTc, ST level), which no test holds against expert marks yet; and the step
@@ -361,7 +360,23 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Atrial-fibrillation irregularity screen, not diagnostic. House rule that met its stated gates in one blind read on a public set with rhythm annotations. It then missed its false-alarm gate, so the grade is experimental: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022). Most records with little fibrillation are not named. A clear result does not exclude atrial fibrillation.'
+      cite: 'Atrial-fibrillation screen, not diagnostic: Busit 0.3 (Planicka 2026, doi:10.5281/zenodo.25418381), a port of tenhz-af v2.2 that reads the signal in windows of 64 beats. In one blind read the original program found 96.9 % of the fibrillation windows, as a mean over 42 patients. In one held-out read it gave a false alarm for 2 of 560 people at rest without known fibrillation (data Schumann & Bär 2022). The grade stays experimental: no read used a chest strap over a night, and noise or many early beats can read as fibrillation. A clear result does not exclude atrial fibrillation.'
+    },
+    afRrRule: {
+      label: 'AF rule on RR',
+      unit: '',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'The earlier AF screen of this page, a house rule on the RR intervals (Busit 0.1.1), kept for comparison. It missed its false-alarm gate: 6.07 % of 1121 people of 18 to 92 years without known fibrillation read as possible AF in short recordings at rest (upper limit 7.37 %, gate 2 %; data Schumann & Bär 2022).'
+    },
+    klopytatPvc: {
+      label: 'PVCs (Klopytat)',
+      unit: 'beats',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'A second PVC caller: ten small networks read the beat and its neighbours at 130 samples per second, and five more join their answers with the shape and the timing of the beat. On people of another set, it failed: it marked far too many false PVCs. It met its limits only on the records it was built with, and no blind test ran. It also failed its limit for PVCs inside noise. Later work did not pass its own limits. Not a finding.'
     },
     /* The two statistics that the AF screen votes on, and the alternans figure, each print on the
        morphology card. Both statistics carry the tier of the screen that they feed. */
@@ -371,7 +386,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Mean coefficient of variation of RR, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
+      cite: 'Mean coefficient of variation of RR, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the earlier RR rule, not of the AF screen, and not diagnostic'
     },
     afEntropy: {
       label: 'ΔRR entropy',
@@ -379,7 +394,7 @@
       goodDirection: 'down',
       depth: 'advanced',
       evidence: 'experimental',
-      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the AF screen, not diagnostic'
+      cite: 'Mean normalised Shannon entropy of ΔRR in 25 ms bins, with the ectopic intervals out, over five neighbour windows of 32 beats — an input of the earlier RR rule, not of the AF screen, and not diagnostic'
     },
     twaUv: {
       label: 'T-wave alternans',
@@ -985,6 +1000,8 @@
     'stage consensus': 'stageConsensus',
     'staging consensus': 'stageConsensus',
     'af screen': 'afScreen',
+    'af rule on rr': 'afRrRule',
+    'pvcs (klopytat)': 'klopytatPvc',
     'rr irregularity': 'afIrregularity',
     'δrr entropy': 'afEntropy',
     't-wave alternans': 'twaUv',

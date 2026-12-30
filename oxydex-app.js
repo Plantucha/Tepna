@@ -98,9 +98,9 @@ function clearAll() {
   setIfPresent('results', 'innerHTML', '');
   safeStyle('results', 'display', 'none');
   safeStyle('errorMsg', 'display', 'none');
-  safeStyle('userProfilePanel', 'display', 'none');
   safeStyle('progressWrap', 'display', 'none');
   safeStyle('progressBar', 'width', '0%');
+  if (window.OxyLook) window.OxyLook.clear();
   setStatus('');
   reset();
 }
@@ -198,7 +198,7 @@ function exportJSON() {
       provenance: _prov,
       doc: 'OxyDex SpO₂/oximetry node-export. nights[] = per-night summaries (unchanged). ganglior_events[] = desat_event (per scored desaturation) + periodic_breathing (per oscillation episode); OxyDex infers respiration from an SpO₂ proxy, not airflow. crossNight = ganglior.crossnight v1.0 aggregate (≥3 nights only, else null). tMs = floating wall-clock ms (UTC getters); null = unknown, never fabricated.'
     },
-    recording: {
+    recording: OxyDex.fileRecording(nights) || {
       startEpochMs: _aT0 != null ? _aT0 : null,
       // EDGE-SETTLE-FLOOR item 3 — the settled span is a fact of ONE night, so it follows the
       // single-night rule `coverage` follows.
@@ -435,10 +435,10 @@ function exportCSV() {
         '  SpO2 IQR (%),' + n.spo2Adv.spo2IQR,
         '  Cond Mean <94% SpO2,' + n.spo2Adv.condMeanBelow94,
         '  Cond % <94,' + n.spo2Adv.condPctBelow94,
-        '  Nadir Depth <4%,' + n.spo2Adv.nadirBins.above91,
+        '  Nadir >91%,' + n.spo2Adv.nadirBins.above91,
         '  Nadir 90-91%,' + n.spo2Adv.nadirBins.b90_91,
         '  Nadir 88-89%,' + n.spo2Adv.nadirBins.b88_89,
-        '  Nadir >9%,' + (n.spo2Adv.nadirBins.b85_87 + n.spo2Adv.nadirBins.below85)
+        '  Nadir <88%,' + (n.spo2Adv.nadirBins.b85_87 + n.spo2Adv.nadirBins.below85)
       );
     }
     if (n.hrAdv) {
@@ -635,7 +635,12 @@ function exportCSV() {
       lines.push('', 'CIRCADIAN HR', '  Amplitude (bpm),' + n.circHR.circAmplitude, '  HR Nadir Hour,' + n.circHR.circNadirHour);
     }
     if (n.hypLoad) {
-      lines.push('', 'HYPOXIC LOAD (Azarbarzin 2019)', '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad), '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || ''));
+      lines.push(
+        '',
+        'HYPOXIC LOAD (own formula: ODI-3 × mean depth × mean length)',
+        '  Hypoxic Load,' + csvNum(n.hypLoad.hypoxicLoad),
+        '  HL Label,' + (n.hypLoad.hlLabel || n.hypLoad.hlLabelReason || '')
+      );
     }
     var _hasCI = n.recIdx || n.breathI || n.oxyCrash || n.hrnDip || n.desatAsym;
     if (_hasCI) {
@@ -836,13 +841,6 @@ if (window.DexActions)
     },
     toggleProfile: function () {
       window.toggleProfile();
-    },
-    openProfileNav: function (el) {
-      window.openProfile();
-      window.mobileNavTo(el.dataset.target, el);
-    },
-    mobileNavTo: function (el) {
-      window.mobileNavTo(el.dataset.target, el);
     },
     setGCWindow: function (el) {
       window.setGCWindow(+el.dataset.win, el);

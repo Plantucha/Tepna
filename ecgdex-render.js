@@ -953,15 +953,46 @@ window.evBadge = evBadge;
     return { ms: Math.round((Number.isFinite(dClock) ? dClock : dSamp) * 1000), why: null };
   }
 
-  const AF_WORD = { 'no-af': 'Clear', 'occasional-irregular': 'Watch', 'possible-af': 'Flag' };
+  /* One reading of the AF screen for each place that prints it. Busit 0.3 is the screen. The earlier rule on
+     the RR intervals prints beside it under its own name and decides nothing. A realm without the Busit file
+     has the earlier rule as its answer, and `engine` says which one spoke. */
+  const AF_VIEW = {
+    'no-af': { tile: 'Clear', text: 'Clear', sev: 'neutral', sub: ' · does not exclude AF' },
+    'short-episode': { tile: 'Watch', text: 'Watch: short irregular episode', sev: 'warn', sub: ' · look at the ECG strip' },
+    'occasional-irregular': { tile: 'Watch', text: 'Watch: occasional irregularity', sev: 'warn', sub: ' · about 4 of 100 people without known AF also read Watch' },
+    'possible-af': { tile: 'Flag', text: 'Flag: possible AF, confirm with a 12-lead ECG', sev: 'bad', sub: ' · noise or many early beats can cause it' },
+    insufficient: { tile: '—', text: 'Insufficient', sev: 'neutral', sub: '' }
+  };
+  const AF_WHY = {
+    'rate-under-100-hz': 'the signal has under 100 samples per second',
+    'no-window-of-64-beats': 'no stretch held 64 beats',
+    'windows-in-under-half-of-the-record': 'the windows of 64 beats cover under half of the recording'
+  };
+  function afView(af) {
+    af = af || {};
+    const v = AF_VIEW[af.verdict] || AF_VIEW.insufficient,
+      busit = !!af.engine,
+      pct = v === AF_VIEW.insufficient ? null : busit ? af.flaggedTimePct : af.suspiciousPct,
+      why = busit
+        ? AF_WHY[af.reason] || 'no window gave enough readable beats to screen'
+        : af.windowsScored > 0
+          ? 'no window gave a readable interval change'
+          : 'no window gave enough readable beats to screen';
+    const eps = busit && af.episodes ? af.episodes.length : 0,
+      share = busit
+        ? `${pct}% of the analysed time marked · ${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows of 64 beats${eps ? ` · ${eps} episode${eps === 1 ? '' : 's'}` : ''}${af.windowCoverPct != null && af.windowCoverPct < 50 ? ` · the windows cover ${af.windowCoverPct} % of the recording` : ''}`
+        : `${pct}% of windows irregular${af.windowsTotal != null ? ` · ${ovNum(af.windowsScored)} of ${ovNum(af.windowsTotal)} windows scored` : ''}`;
+    return { ...v, pct, why: pct == null ? why : null, share: pct == null ? 'not screened: ' + why : share, rr: (busit ? af.rrRule : af) || {} };
+  }
   function rhythmTile(r) {
     /* A clear screen is no proof, so the tile says what it does not show and on how many windows it rests. */
-    const af = (r.morph && r.morph.af) || {};
+    const af = (r.morph && r.morph.af) || {},
+      v = afView(af);
     const afSub =
-      af.suspiciousPct == null
-        ? 'unmeasured · too few readable beats to screen'
-        : `${af.suspiciousPct}% of ${ovNum(af.windowsScored)} windows irregular${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
-    return ovTile('shield', 'Rhythm screen', 'AF screen', AF_WORD[af.verdict] || '—', '', afSub, '');
+      v.pct == null
+        ? 'unmeasured · ' + v.why
+        : `${af.engine ? `${ovNum(af.flaggedWindows)} of ${ovNum(af.windows)} windows marked` : `${v.pct}% of ${ovNum(af.windowsScored)} windows irregular`}${af.verdict === 'no-af' ? '<br>does not rule out AF' : '<br>not a diagnosis'}`;
+    return ovTile('shield', 'Rhythm screen', 'AF screen', v.tile, '', afSub, '');
   }
   function overviewTiles(r) {
     return nightTiles(r) + rhythmTile(r);
@@ -1053,6 +1084,24 @@ window.evBadge = evBadge;
       tile('Noise at the shortest time', S.allan, curve[0] ? curve[0].adevPpm.toFixed(0) : '—', 'ppm', curve[0] ? `averaged over ${curve[0].tauSec.toFixed(1)} s` : 'no curve for this recording') +
       '</div>'
     );
+  }
+
+  /* THE DIRECTION OF THE MAIN WAVE, in words that a reader sees. `mainWave` of the result is the only input, so this
+     decides nothing. It names no electrode as the cause, because an upright lead with a deep S wave reads the same.
+     `full` gives the whole text. A card on the same page as a whole text takes the short one. A usual signal gets no
+     notice, and a record with no beat to read has no PVC count, so it gets none too. */
+  const WAVE_CHECK = ' Check the electrodes or the strap.';
+  function waveNotice(w, full) {
+    if (!w) return '';
+    if (w.turnedOver) {
+      const more = full ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.' : '';
+      return `<div class="ov-warn">The main wave points down in this recording. The app turned the signal to find the beats.${more}</div>`;
+    }
+    if (w.reason === 'main-wave-direction-changes')
+      return `<div class="ov-warn">The main wave points up in some parts of this recording and down in others. The app did not turn the signal. Beat times can shift by about 30 ms, and some PVC calls can be false.${full ? WAVE_CHECK : ''}</div>`;
+    if (w.reason === 'main-wave-direction-not-clear')
+      return `<div class="ov-note">The direction of the main wave is not clear, so the app did not turn the signal.${full ? ' Many normal leads look like this.' : ''}</div>`;
+    return '';
   }
 
   function renderBeatPanel(scope) {
@@ -1159,6 +1208,7 @@ window.evBadge = evBadge;
       '</div></div></div>';
 
     const m = r.morph;
+    const wave = waveNotice(r.mainWave, true);
     /* Beats that exist and carry no class are a different finding from no beats at all. */
     let beats = `<div class="ov-none">${m && m.beatsUnassessed > 0 ? 'None of the ' + m.beatsUnassessed.toLocaleString('en-US') + ' beats could be assessed.' : 'No beat class was computed for this recording.'}</div>`;
     if (m && m.beatsAssessed > 0) {
@@ -1181,7 +1231,8 @@ window.evBadge = evBadge;
         li('V', m.nPVC) +
         li('S', m.nPAC) +
         `<div class="ov-note">of ${m.beatsAssessed.toLocaleString('en-US')} assessed beats · ${m.beatsUnassessed.toLocaleString('en-US')} not assessed</div></div></div>` +
-        '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>';
+        '<div class="ov-warn">The classifier misses most PVCs against expert labels. The normal share can be too high.</div>' +
+        wave;
     }
     const stats = `<div class="card ov-panel" data-view="night beats"><div class="card-h">${ovIcon('list')}Beat statistics${ovBadge('Ectopy')}${more('morphSection', 'Details')}</div>${beats}</div>`;
 
@@ -1212,6 +1263,28 @@ window.evBadge = evBadge;
   }
   /** The analysed time as the page prints it, or '' when the engine measured none. */
   const analysedText = (r) => (Number.isFinite(r.durSec) ? (r.durSec >= 3600 ? (r.durSec / 3600).toFixed(1) + ' h' : Math.round(r.durSec / 60) + ' min') : '');
+  /* The sentence for a doctor visit. The limits and the words stand in `dex-doctor-render.js`.
+     The heart-rate line holds one value for each second, and null where no beat supports it, so an unread
+     stretch ends a run. "At rest" needs a movement signal. The motion vote of this app only ranks the parts
+     of one night, so a high rate gets no sentence here. */
+  function doctorNote(r) {
+    const hr = (r.cvhr && r.cvhr.hrSeries) || [];
+    return global.DexDoctor.note(
+      [
+        { id: 'rhythm', value: r.morph && r.morph.af ? r.morph.af.verdict === 'possible-af' : null, label: 'AF screen' },
+        {
+          id: 'hrLow',
+          value: global.DexDoctor.lowRunMin(
+            hr.map((v, i) => ({ min: i / 60, v })),
+            1 / 60
+          ),
+          label: 'Mean HR'
+        }
+      ],
+      { sample: r.source === 'synthetic' }
+    );
+  }
+
   function renderOverview(scope) {
     const r = scope.data,
       tiles = ovEl('ovTiles'),
@@ -1220,14 +1293,18 @@ window.evBadge = evBadge;
     /* The menu marks made-up data on each page. */
     if (document.body) document.body.dataset.source = r.source || '';
     tiles.innerHTML = overviewTiles(r);
+    const doctor = ovEl('ovDoctor');
+    if (doctor) doctor.innerHTML = global.DexDoctor ? global.DexDoctor.html(doctorNote(r)) : '';
     panels.innerHTML = overviewPanels(r);
     renderBeatPanel(scope);
     /* Before the timeline: the timeline puts its line on the charts that are drawn. */
     if (global.ECGBeats) global.ECGBeats.render(scope);
     if (global.ECGHrv) global.ECGHrv.render(scope);
+    if (global.ECGFreq) global.ECGFreq.render(scope);
     if (global.ECGNight) global.ECGNight.render(scope);
     if (global.ECGNumbers) global.ECGNumbers.render(scope);
     if (global.ECGChecks) global.ECGChecks.render(scope);
+    if (global.ECGNights) global.ECGNights.open(scope);
     const night = ovEl('ovNight'),
       range = ovEl('ovRange');
     const cover = ovEl('ovCover');
@@ -1673,7 +1750,9 @@ window.evBadge = evBadge;
   /* the headline of the position card: one position by name, several by the largest share */
   function postureHeadline(label, shares) {
     if (!shares || !shares.length) return postureName(label);
-    return shares.length > 1 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label;
+    if (shares.length === 1) return shares[0].label;
+    /* "Mostly" is a claim of more than half. Below that, the largest share is only the most frequent one. */
+    return shares[0].pct > 50 ? 'Mostly ' + shares[0].label.toLowerCase() : shares[0].label + ' most often';
   }
   function postureShares(breakdown) {
     const out = [];
@@ -1691,7 +1770,8 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   /* The analysis runs in a worker, so the ring follows its real steps. A TIME STANDS HERE ONLY WHEN THIS
      PAGE MEASURED ONE: a finished run gives seconds for each unit of input, and the next run of the same
-     kind reads that pace. The first run shows its step and no time.
+     kind reads that pace. It lives as long as the page: nothing about a load is stored. The first run measures how fast it reads its own file
+     and estimates the rest from that (`loadMark`, `loadGuess`).
      The steps do not take the same time, so the ring counts them and names no share of the work. */
   const LOAD_STEPS = [
     'Band-passing 5–15 Hz…',
@@ -1725,6 +1805,25 @@ window.evBadge = evBadge;
     const left = p * size.n - goneSec;
     return left > 0 ? Math.ceil(left) : null;
   }
+  /* The part of a whole load that is behind at three marks: the end of the read, the start of the analysis,
+     the start of the sleep stages. Measured on made-up nights of 6 h, on one computer. They serve the first
+     run of a page only: its own pace replaces them. */
+  const LOAD_DONE = { file: [0.26, 0.29, 0.45], 'file+motion': [0.18, 0.5, 0.58] };
+  /* The mark for a step, as the share of the load behind it, or null for a step with no mark. */
+  function loadMark(kind, step, readShare) {
+    const m = LOAD_DONE[kind];
+    if (!m) return null;
+    if (step === 1) return readShare >= 0.1 ? m[0] * Math.min(1, readShare) : null;
+    return step === 2 ? m[1] : step === LOAD_STEPS.indexOf('Sleep stages (estimate from heart rate)…') + 2 ? m[2] : null;
+  }
+  /* Seconds left in a first run, or null: no mark yet, or the run is past the estimate. */
+  function loadGuess(mark, goneSec) {
+    if (!mark || !(mark.done > 0) || !(mark.sec > 0)) return null;
+    const left = mark.sec / mark.done - goneSec;
+    return left > 0 ? Math.ceil(left) : null;
+  }
+  let _partRead = (_at) => {};
+  const loadPart = (/** @type {number} */ at) => _partRead(at);
   function loadPanel() {
     const el = ovEl('ovLoad'),
       prog = ovEl('prog'),
@@ -1740,7 +1839,13 @@ window.evBadge = evBadge;
       was = '',
       timer = 0,
       tick = 0;
-    const pace = {};
+    const pace = {}; // seconds for each unit of input, by kind of run
+    let mark = null;
+    const reach = (step, readShare) => {
+      const done = mode === 'file' ? loadMark(size.kind, step, readShare) : null;
+      if (done && !(mark && mark.step === step && step > 1)) mark = { step, done, sec: (performance.now() - t0) / 1000 };
+    };
+    _partRead = (at) => reach(1, at);
     const errNow = () => (err.classList.contains('show') ? errMsg.textContent : '');
     const part = (id, text) => {
       const n = ovEl(id);
@@ -1748,7 +1853,9 @@ window.evBadge = evBadge;
     };
     const paint = () => {
       if (!mode) return;
-      const left = loadLeft(pace, size, (performance.now() - t0) / 1000);
+      if (mode === 'file' && proc.textContent) reach(loadStep(proc.textContent).at, 0);
+      const gone = (performance.now() - t0) / 1000;
+      const left = pace[size.kind] ? loadLeft(pace, size, gone) : loadGuess(mark, gone);
       part('ldLeft', left == null ? '' : 'About ' + left + ' s left');
       if (mode !== 'file' || !proc.textContent) return;
       const step = loadStep(proc.textContent);
@@ -1760,6 +1867,7 @@ window.evBadge = evBadge;
     const start = (kind, sz, title) => {
       mode = kind;
       size = sz;
+      mark = null;
       t0 = performance.now();
       was = kind === 'acc' ? acc.textContent : errNow();
       const wait = '<div class="ld-wait"></div>';
@@ -1833,6 +1941,7 @@ window.evBadge = evBadge;
     trendBody: 'moon',
     medianBeatBody: 'pulse',
     ectopyBody: 'heart',
+    klopytatBody: 'pulse',
     morphIntervals: 'bars',
     cvhrBody: 'wave',
     crcBody: 'link',
@@ -1865,11 +1974,15 @@ window.evBadge = evBadge;
     loadStep,
     LOAD_STEPS,
     loadLeft,
+    loadGuess,
+    loadMark,
+    loadPart,
     loadNumbers,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
     ovTile,
+    waveNotice,
     sparkline,
     ovIcon,
     rhythmTile,
@@ -1879,9 +1992,11 @@ window.evBadge = evBadge;
     axisStops,
     postureName,
     postureHeadline,
+    doctorNote,
     postureShares,
     qtcSev,
     prSev,
+    afView,
     qtcLimits,
     qtcShortNote,
     correctionCause,

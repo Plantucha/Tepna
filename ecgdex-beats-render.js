@@ -36,7 +36,7 @@
       U.ovTile(
         'heart',
         'Beats found',
-        'Ectopy',
+        'Beats',
         total == null ? '—' : count(total),
         '',
         total == null ? 'unmeasured · no beat class was computed' : `${count(m.beatsAssessed)} assessed<br>${count(m.beatsUnassessed)} not assessed`,

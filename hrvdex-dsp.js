@@ -1958,6 +1958,9 @@
 
   /* ===== FILTER ROWS ===== */
   function getFilteredRows() {
+    /* An empty log has no last row to anchor the window. The review of a loaded export leaves the log
+       empty, and a click on a tab then stopped with a TypeError. */
+    if (!allRows.length) return [];
     let rows = allRows;
     const scope = _hrvScope();
     if (scope === 'morning') {

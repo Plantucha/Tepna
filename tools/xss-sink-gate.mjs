@@ -15,13 +15,22 @@
  * `el.innerHTML = userInput + escapeHTML(safeVar)` FAILS because `userInput`
  * survives the stripping.
  *
- * LIMITS: This is still heuristic, not AST-based. It cannot track data flow
- * across lines or through function returns. It DOES credit a file-local
+ * THE WHOLE STATEMENT, from 2026-12-29. The gate parses each changed file with
+ * `acorn` and reads the whole value that a sink gets. Before, it read one line, so
+ * `el.innerHTML = \`` with its template on the next lines read as clean: three
+ * GlucoDex sinks passed that way, and one printed a meal name of the user's file as
+ * markup (#9533). `outerHTML` and `insertAdjacentHTML` are sinks too. An added line
+ * inside an OLDER sink is counted and printed, and it is not judged.
+ *
+ * NOT READ: markup that a string builds with a handler in it, `Object.assign`, `srcdoc`, `setHTMLUnsafe`
+ * `document.write`, and an inline handler with no quotes.
+ *
+ * LIMITS: This is still heuristic. It cannot track data flow
+ * through a variable or a function return, so `el.innerHTML = html` needs a reader. It DOES credit a file-local
  * escaper alias from 2026-11-12, by reading that one declaration's own body
  * (see A LOCAL ESCAPER EARNS ITS CREDIT below); an alias it cannot verify
- * there earns nothing. Template
- * literals with interpolation are conservatively flagged (the `${...}` parts
- * are not parsed). Where safety cannot be established, the gate fails
+ * there earns nothing. The words of a
+ * template are literal text, and each name inside its `${...}` is flagged. Where safety cannot be established, the gate fails
  * conservatively. Human review is required for complex cases. Do not describe
  * it as comprehensive XSS detection.
  *
@@ -31,10 +40,10 @@
  * past a false positive was to lower the ratchet baseline — which hides the
  * line instead of naming it. ALLOW now has teeth (see the staleness leg).
  *
- * Usage: node tools/xss-sink-gate.mjs --base <sha>
+ * Usage: node tools/xss-sink-gate.mjs --base <sha> | --full-tree | --selftest
  */
 
-import { execSync, spawnSync } from 'node:child_process';
+import { execFileSync, execSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -46,20 +55,21 @@ import { blankComments, classify, CLS_CODE } from './js-lex.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 
-const SINK_RE = /\.innerHTML\s*(\+=|=)/;
-// Matches escapeHTML(...) or esc(...) calls, including nested parens (one level).
-// ReDoS-safe: the inner alternation uses single-char [^()] (not [^()]*), so the
-// two branches are disjoint at every position — no ambiguous backtracking.
-const ESCAPE_CALL_RE = /\b(?:escapeHTML|esc)\s*\((?:[^()]|\([^()]*\))*\)/g;
-// String literals (single, double, backtick without interpolation).
-const STRING_RE = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\$]|\\.)*`/g;
-// Identifiers that could be unescaped variables.
-const IDENT_RE = /\b[a-zA-Z_$][a-zA-Z0-9_$]*\b/g;
+/* `acorn` is an exact dependency of this repo. A tree without it gets exit 2 and the reason: the gate
+   could not look, and that is no pass. */
+const PARSE = (() => {
+  try {
+    return createRequire(import.meta.url)('acorn').parse;
+  } catch {
+    return null;
+  }
+})();
+
 // Known-safe identifiers (not user data).
 const SAFE_IDENTS = new Set(['true', 'false', 'null', 'undefined', 'this']);
 
 /* ── A LOCAL ESCAPER EARNS ITS CREDIT ─────────────────────────────────────────────────────────────
-   `ESCAPE_CALL_RE` knows two NAMES, so a file that escapes through its own alias got no credit and a
+   The gate knew two NAMES, so a file that escapes through its own alias got no credit and a
    CORRECT fix read as a violation: job 131150408186 on #4959 named `escHtml` ITSELF as the unescaped
    identifier in `pat-feasibility.js`, where `escHtml` escapes `& < > "` (row
    2026-11-12-sink-gate-knows-two-escaper-names). A third name is not the remedy, because a name
@@ -174,25 +184,9 @@ export function localEscapers(src) {
   return { credited, unverified: unverified.filter((u) => !credited.includes(u.name)) };
 }
 
-/* The strip pattern for ONE file: the two canonical names plus the escapers that file earned, MINUS
-   every name that file shadows with a declaration which earned nothing. Same disjoint-alternation
-   shape as `ESCAPE_CALL_RE`, so it stays ReDoS-safe, and the longest name is tried first.
-   🔴 A SHADOWED CANONICAL NAME LOSES ITS CREDIT IN THAT FILE. Until 2026-11-12 `escapeHTML` and `esc`
-   rode in unconditionally, so a file declaring a quote-blind local `esc` had every `esc(...)` call
-   stripped out of its sinks by NAME while `localEscapers` reported the same name as unverified. The
-   census printed the count and nothing refused it. The decision is static inside the one file the
-   gate already reads, so it needs no cross-file resolution: the file declares the name, the body
-   earned nothing, the credit goes. A file that imports the canonical helper declares nothing and is
-   untouched. Returns `null` when no name survives, which means NOTHING may be stripped. */
-function escapeCallRe(extra, shadowed) {
-  const drop = new Set(shadowed || []);
-  const names = [...new Set(['escapeHTML', 'esc', ...(extra || [])])].filter((n) => !drop.has(n));
-  if (!names.length) return null;
-  if (!drop.size && (!extra || !extra.length)) return ESCAPE_CALL_RE;
-  const alt = names.sort((a, b) => b.length - a.length).join('|');
-  return new RegExp(`\\b(?:${alt})\\s*\\((?:[^()]|\\([^()]*\\))*\\)`, 'g');
-}
-
+/* 🔴 A SHADOWED CANONICAL NAME LOSES ITS CREDIT IN THAT FILE. Until 2026-11-12 `escapeHTML` and `esc`
+   rode in unconditionally, so a quote-blind local `esc` kept its credit by NAME. A file that declares the
+   name with a body that earned nothing gets no credit for it, and a file that declares nothing is untouched. */
 /* The second argument of `classifySinkLine` and the return of `escapersFor` accept TWO shapes: a
    file's earned NAMES, which is what every caller passed before 2026-11-12, or the whole
    `localEscapers` result, which also carries the shadowed set. The array shape keeps working and
@@ -213,13 +207,14 @@ function escaperSets(escapers) {
    through a single helper therefore fails AT the helper, where no identifier can be escaped,
    because escaping assembled markup would escape the markup itself.
 
-   `{ file, match, reason }`, all three required. `match` is literal text and never a pattern. The
-   statement may hold text before it, but after it only the argument list of the call it names and
-   a `;` (allowTailOk), so an entry cannot widen to cover a line nobody read. It is scoped to one
+   `{ file, match, reason }`, all three required. `match` is literal text and never a pattern. It is
+   the start of the statement, and after it only the argument list of the call it names and a `;` may
+   stand (allowTailOk), so an entry cannot widen to cover a line nobody read. An entry with `opens: true`
+   names the first lines of a long value, and its reason speaks for all of that value. It is scoped to one
    file, so the same statement elsewhere is still caught. The staleness leg in --full-tree is what
    stops this table from rotting into blanket approval: an entry that matches no sink in the tree
    FAILS the gate rather than sitting there. */
-export const ALLOW = [
+const ALLOW = [
   {
     file: 'capture-host/workbench.js',
     match: '$(id).innerHTML = html',
@@ -245,6 +240,12 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-render.js',
+    match: "doctor.innerHTML = global.DexDoctor ? global.DexDoctor.html(doctorNote(r)) : ''",
+    reason:
+      'the doctor sentence of Whole Night. doctorNote passes one true or false, one run length in minutes and two literal labels. DexDoctor.html prints the literal reasons and texts of dex-doctor-render.js and badge markup. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ecgdex-render.js',
     match: 'panels.innerHTML = overviewPanels(r)',
     reason:
       'the three panels of the first screen. overviewPanels prints counts, percentages, literal labels, the absence reasons of ecgdex-dsp.js, the poincare chart and the version badge of this page. It names the source as one of two literals, never by its file name.'
@@ -253,6 +254,12 @@ export const ALLOW = [
     file: 'ecgdex-render.js',
     match: 'el.innerHTML = loadHtml',
     reason: 'the load panel. loadHtml holds literal markup and one of three literal titles. The step, the share and the time left go in later as textContent.'
+  },
+  {
+    file: 'ppgdex-render.js',
+    match: 'box.innerHTML = loadHtml',
+    reason:
+      'the load panel, as in ECGDex. loadHtml holds literal markup only: empty tiles, empty cards and one fixed title. The step, the name of the file and the time left go in later as textContent.'
   },
   {
     file: 'ecgdex-render.js',
@@ -274,6 +281,7 @@ export const ALLOW = [
   {
     file: 'ppgdex-app.js',
     match: '$(\'qualityCard\').innerHTML = `<div class="card-h">How the signal score works</div>',
+    opens: true,
     reason:
       'the card of the signal score. It prints literal text, badge markup of literal labels, counts, and the sensor ribbon that is drawn from finite numbers. No file name and no text of a file reaches it.'
   },
@@ -300,6 +308,49 @@ export const ALLOW = [
       'the one sink helper (put) for the cards, the small tables and the summaries of the PpgDex pages. The builders print numbers through num, literal labels, clock times and badge markup. A reason or a grade text from the analysis passes esc. No file name reaches it.'
   },
   {
+    file: 'pulsedex-overview.js',
+    match: 'wrap.innerHTML = html',
+    reason:
+      'the notes above the summary of the PulseDex home page. The tier and the note of a refusal pass escapeHTML. The rest is literal text, counts, day spans and registry badges. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-overview.js',
+    match: 'el.innerHTML = PX_PAGES[id]',
+    opens: true,
+    reason:
+      'the number cards of the PulseDex pages. The names, units and ranges are literals, and the values are numbers of the analysis. The reason of an absent value passes pxWhy, which reads a table of literals and escapes a code that the table does not hold. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-overview.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the PulseDex summary card. It holds the same literals and numbers as the number cards, and each reason passes pxWhy, which escapes a code that its table does not hold. No file name and no cell of a file reaches it.'
+  },
+  {
+    file: 'pulsedex-render.js',
+    match: 'wrap.innerHTML = html',
+    reason:
+      'the frame of the four trend charts. The titles are literals and the badges come from the registry. The caption of pdTrendCaption holds counts, and each reason code in it passes escapeHTML.'
+  },
+  {
+    file: 'oxydex-look-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the OxyDex pages. The charts hold literal markup, numbers and clock times. Each text of a tile, each date, each name and each count of the quality page passes esc, which calls window.escHTML, and a number of a dip or of a chart passes Number.isFinite. A badge is the markup of the registry. A group in tests/dex-tests.js gives it a date and a saved file with markup in them. No file name reaches it.'
+  },
+  {
+    file: 'oxydex-look-render.js',
+    match: "el.insertAdjacentHTML('beforeend', html)",
+    reason:
+      'the one writer that adds to an element of the OxyDex pages. It gets a badge of the registry with a literal grade, a literal sentence, or a flagged number whose name and value are the text of a tile and pass esc. No file name reaches it.'
+  },
+  {
+    file: 'pulsedex-look-render.js',
+    match: 'el.innerHTML = html',
+    reason:
+      'the one writer of the PulseDex pages. The charts hold literal markup, numbers and clock times. The reason of a gap passes reasonText of dex-timeline-render.js, which escapes five characters, and a group in tests/dex-tests.js gives it a reason with markup in it. A day label is a date or a count. No file name reaches it.'
+  },
+  {
     file: 'eegdex-night-render.js',
     match: 'el.innerHTML = html',
     reason:
@@ -316,6 +367,17 @@ export const ALLOW = [
     match: 'sum.innerHTML = summary(r)',
     reason:
       'the Measurement Summary of the Whole Night page. summary prints literal row names, sentences and tags, evBadge markup of literal labels, and numbers that pass Number.isFinite or a comparison with 0. Each reason of the analysis passes esc. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-freq-render.js',
+    match: 'host.innerHTML = html(R, got)',
+    reason:
+      'the picture of the power by frequency. html prints literal names, evBadge markup of literal labels, coordinates and counts that it calculates from finite numbers, and clock times. No file name reaches it.'
+  },
+  {
+    file: 'ecgdex-freq-render.js',
+    match: 'host.innerHTML = `<p class="hv-p">There is no picture: ${got.reason}.</p>`',
+    reason: 'the picture of the power by frequency. The reason is one of the literal texts of columns. No file name reaches it.'
   },
   {
     file: 'ecgdex-hrv-render.js',
@@ -400,9 +462,9 @@ export const ALLOW = [
   },
   {
     file: 'ecgdex-nights-render.js',
-    match: 'box.innerHTML = kept.length ? groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
+    match: 'box.innerHTML = kept.length ? ownNights(kept, OPEN) + groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
     reason:
-      'the charts of the Across Nights page. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
+      'the charts of the Across Nights page. ownNights gives literal names, finite numbers and dates to dex-forms-render.js, which escapes each text. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
   },
   {
     file: 'ecgdex-nights-render.js',
@@ -451,6 +513,16 @@ export const ALLOW = [
     match: 'doc.getElementById(id).innerHTML = html',
     reason:
       'the one sink helper (put) of the clock agreement page. Each builder that feeds it (headline, streamTable, chart, stepTable, pairTable, hostTable, none) passes the text of a file through esc(), which this file declares. The other terms are literal markup, colour constants, badge() over a static grade, and numbers from toFixed.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: 'el.innerHTML = klopRun',
+    reason: 'the Klopytat progress ring. klopRun is one literal markup string. The percentage and the time go in by textContent.'
+  },
+  {
+    file: 'ecgdex-app.js',
+    match: 'el.innerHTML = klopTiles',
+    reason: 'the Klopytat tiles. klopTiles holds literal markup, registry badges, three counts and one percentage of the caller, and the PVC count of the page. The limits text goes in by textContent.'
   },
   {
     file: 'ecgdex-app.js',
@@ -508,7 +580,7 @@ export const ALLOW = [
   },
   {
     file: 'sensor-trio-night.js',
-    match: "host.innerHTML = svgEl('svg', { class: 'chart-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'pairwise correlation polygon over ' + N + ' corners' }, s);",
+    match: "host.innerHTML = svgEl('svg', { class: 'chart-svg', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': 'pairwise correlation polygon over ' + N + ' corners' }, s)",
     reason:
       'the pairwise correlation polygon, one vertex per solved corner (owner ruling 2026-11-29). svgEl() escapes every attribute value through esc(). W, H and N are numbers. The inner markup `s` is built only by svgEl() calls in this function: its text nodes are SHORT[k] and DEV[k].col, which are constants in this file, and numbers through f2(). No file name and no worker string reaches the markup.'
   },
@@ -551,12 +623,14 @@ export const ALLOW = [
   {
     file: 'hrvdex-render.js',
     match: "sub.innerHTML = evBadge(_patLabel(key)) + _patLabel(key) + ' · highest <strong>' + hiD +",
+    opens: true,
     reason:
       "the stat line of the weekday card on the Patterns tab, read again on 2026-12-26 when the two days lost their status colour. hiD and loD are names from the in-source array PATTERN_WEEKDAYS, or an empty string. hi and lo are averages through toFixed(1), and hiN and loN are Array.length. The metric name comes from _patLabel(), which looks the key up in PATTERN_METRICS and returns the label of that in-source table, or the literal 'unlisted metric'. So no file name and no parsed cell reaches the markup. The only raw markup is the output of evBadge(), which is MetricRegistry.badge() over that label, and that helper escapes its own attributes."
   },
   {
     file: 'hrvdex-render.js',
     match: "sub.innerHTML = evBadge(_patLabel(kx)) + _patShort(kx) + ' vs ' + evBadge(_patLabel(ky)) +",
+    opens: true,
     reason:
       "the correlation stat line of the same tab, and the same population: the two metric names are PATTERN_METRICS labels looked up from select values the page itself wrote, the colour is one of three literal CSS strings, the strength word is one of four literals, and r and n are numbers through toFixed(2) and the Pearson helper's own count. The only raw markup is evBadge() output over a registry key."
   },
@@ -575,6 +649,7 @@ export const ALLOW = [
   {
     file: 'integrator-render.js',
     match: "box.innerHTML = nIn === 0 ? emptyState( '◈', 'No events to fuse in the overlap',",
+    opens: true,
     reason:
       'the findings empty state, read when Tern batch 73 A2 gave it the denominator it examined. The one interpolated value is `nIn`, which is fusion.window.nEventsInWindow: runFusion builds it with an integer counter over the dated recs, so it is a number or null and never a parsed string. Every other argument is a literal sentence written here. emptyState (this file) puts its title and its sub through esc(), the local escaper this gate credits, and its glyph argument is a literal from this call site. So no record, node name, file name or event string reaches the markup.'
   },
@@ -672,12 +747,14 @@ export const ALLOW = [
   {
     file: 'ecgdex-app.js',
     match: "$('tblBody').innerHTML = window.__summaryRows",
+    opens: true,
     reason:
       'the ECGDex summary table, read when a low-confidence record lost the grades of its HRV rows. __summaryRows is the array that renderTable builds on the line above, for the CSV export too. Its metric names, units, targets, grades and notes are literals of this file or reason strings of ecgdex-dsp.js, and its values are computed numbers. The one typed value, vo2gt, goes through parseFloat in ecgdex-profile.js. No file name and no text of a record enters a row.'
   },
   {
     file: 'ecgdex-app.js',
     match: "$('crossNightTable').innerHTML = !nRows",
+    opens: true,
     reason:
       'the ECGDex cross-night table, read when the page began to print the exported block. nRows is a counter, and with no row the sink gets an empty string. Each row holds a label and a unit from ECGCross.METRICS, numbers of crossNightBlock, the trend word of the envelope engine, and an SVG from lineChart over numbers. No recording name and no other text of a file enters a row.'
   },
@@ -697,15 +774,19 @@ export const ALLOW = [
 
 /**
  * PURE CORE #3 — is this statement one a human exempted, in this file, with a reason?
+ * `stmt` is the text of the statement, or its lines. An entry covers the WHOLE statement. Only an entry
+ * with `opens: true` may name the first lines, and its reader read the lines below them too.
  * @returns {{file: string, match: string, reason: string}|null}
  */
 export function allowedBy(file, stmt, table) {
-  const t = table || ALLOW;
-  const s = String(stmt).trim();
-  for (const a of t) {
+  const lines = Array.isArray(stmt) ? stmt : [stmt];
+  const covers = (a, n) => {
+    const s = lines.slice(0, n).join(' ').trim();
+    return s.startsWith(a.match) && allowTailOk(s.slice(a.match.length));
+  };
+  for (const a of table || ALLOW) {
     if (a.file !== file || !a.match || !a.reason) continue;
-    const at = s.indexOf(a.match);
-    if (at >= 0 && allowTailOk(s.slice(at + a.match.length))) return a;
+    if (covers(a, lines.length) || (a.opens === true && lines.some((_l, i) => covers(a, i + 1)))) return a;
   }
   return null;
 }
@@ -735,80 +816,173 @@ export function allowTailOk(tail) {
 }
 
 /**
- * PURE CORE #1 — the heuristic for ONE added line. Unchanged from the original; only extracted, so a
- * selftest can plant a sink and a control without a diff.
- *
- * `escapers` is the calling FILE's earned escaper names (`localEscapers`), new and optional, so a
- * caller that passes nothing gets the two canonical names and the behaviour it had.
- *
+ * PURE CORE #1 — the verdict on ONE statement, as `sinksIn` gives it. A leading `+` or `-` of a diff row is not code.
+ * `escapers` is optional: with nothing, only the two canonical names have credit.
  * @returns {{sink: boolean, unsafe: string[]}}
  */
 export function classifySinkLine(line, escapers) {
-  if (!SINK_RE.test(line)) return { sink: false, unsafe: [] };
-  const m = line.match(/\.innerHTML\s*(?:\+=|=)\s*(.+?);?\s*$/);
-  const rhs = m ? m[1] : '';
-  /* escapeHTML()/esc() calls first — their ARGUMENTS are safe, so the whole call collapses. Then
-     string literals, which are static. Whatever identifier survives both is untracked data. */
-  const sets = escaperSets(escapers);
-  const callRe = escapeCallRe(sets.credited, sets.shadowed);
-  let stripped = callRe ? rhs.replace(callRe, '""') : rhs;
-  stripped = stripped.replace(STRING_RE, '""');
-  const unsafe = [];
-  for (const im of stripped.matchAll(IDENT_RE)) if (!SAFE_IDENTS.has(im[0])) unsafe.push(im[0]);
-  return { sink: true, unsafe };
+  const { sinks, why } = sinksIn('line.js', line.replace(/^[+-]/, ''), escapers);
+  if (why) throw new Error(`${why}: ${line}`);
+  return sinks.length ? { sink: true, unsafe: sinks[0].unsafe } : { sink: false, unsafe: [] };
+}
+
+const isNode = (v) => !!v && typeof v === 'object' && typeof v.type === 'string';
+const kidsOf = (n) => Object.values(n).flatMap((v) => (Array.isArray(v) ? v.filter(isNode) : isNode(v) ? [v] : []));
+
+const newlines = (t) => t.split('\n').length - 1;
+const ENTITY = { '&quot;': '"', '&#39;': "'", '&apos;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' };
+
+/* The programs of one file: a `.js` file is one, and a page has one for each script and each inline handler.
+   `line` counts the lines above the program. Two scripts of a page can declare one name, so each parses alone. */
+export function programsOf(file, text) {
+  if (!/\.html$/.test(file)) return [{ code: text, line: 0 }];
+  const out = [];
+  let rest = '';
+  let at = 0;
+  for (const m of text.matchAll(/<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>([\s\S]*?)<\/script\s*>/gi)) {
+    const from = m.index + '<script'.length + m[1].length + 1;
+    const type = /(?:^|\s)type\s*=\s*["']?([^"'\s>]+)/i.exec(m[1]);
+    if (!type || /^(?:module|text\/javascript|application\/javascript)$/i.test(type[1])) out.push({ code: m[2], line: newlines(text.slice(0, from)) });
+    rest += text.slice(at, from) + m[2].replace(/[^\n]/g, ' ');
+    at = from + m[2].length;
+  }
+  rest += text.slice(at);
+  for (const m of rest.matchAll(/\son[a-z]+\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+    const code = m[1] ?? m[2];
+    out.push({ code: code.replace(/&(?:quot|#39|apos|lt|gt|amp);/g, (e) => ENTITY[e]), line: newlines(rest.slice(0, m.index + m[0].length - code.length - 1)) });
+  }
+  return out;
 }
 
 /**
- * PURE CORE #2 — walk a unified diff, tracking the current file, and collect violations.
- *
- * `escapersFor(file)` is optional and resolves that file's escaper credit. It is a callback and not a
- * map because the resolution reads the file, which a pure core may not do. It may return the earned
- * NAMES as an array, or the whole `localEscapers` result, whose unverified set then withdraws a
- * shadowed canonical name from the strip pattern for that file.
- *
- * @returns {{violations: Array<{file,line,unsafe}>, sinksAdded: number}}
+ * PURE CORE #7 — each HTML sink of one file, with the names that its WHOLE value holds outside an escaper.
+ * @returns {{sinks: Array<{line: number, end: number, stmt: string, unsafe: string[]}>, why: (string|null)}}
  */
-export function scanDiff(lines, escapersFor) {
-  const violations = [];
-  const allowed = [];
-  const rows = lines || [];
-  let file = '';
-  let sinksAdded = 0;
-  for (let i = 0; i < rows.length; i++) {
-    const l = rows[i];
-    if (l.startsWith('diff --git')) {
-      const m = l.match(/b\/(.+)$/);
-      file = m ? m[1] : '';
-      continue;
-    }
-    if (!l.startsWith('+') || l.startsWith('+++')) continue;
-    if (!SINK_RE.test(l)) continue;
-    sinksAdded += 1;
-    /* ⚠️ A MULTI-LINE ASSIGNMENT USED TO READ AS SAFE, SILENTLY. `el.innerHTML =` at the end of one
-       line with its right-hand side on the next matched the sink, produced an EMPTY rhs, found no
-       identifier in it and was recorded clean — a false negative that also counted toward
-       `sinksAdded`, so the gate reported examining it. Measured 2026-10-10: `pulsedex-app.js:988` is
-       exactly this shape, and it is one of the 7 open `js/xss-through-dom` CodeQL alerts — the control
-       that exposed it. The statement is now assembled across up to 4 following added lines, stopping
-       at the `;`, before classification. */
-    let stmt = l;
-    if (!/\.innerHTML\s*(?:\+=|=)\s*\S/.test(l)) {
-      for (let k = 1; k <= 4 && i + k < rows.length; k++) {
-        const nxt = rows[i + k];
-        if (!nxt.startsWith('+') || nxt.startsWith('+++')) break;
-        stmt += ` ${nxt.slice(1).trim()}`;
-        if (/;\s*$/.test(nxt)) break;
+export function sinksIn(file, text, escapers, parse = PARSE) {
+  if (!parse) return { sinks: [], why: '`acorn` is not installed' };
+  const parts = [];
+  for (const { code, line } of programsOf(file, text)) {
+    let ast = null;
+    let why = null;
+    for (const sourceType of ['script', 'module']) {
+      try {
+        ast = parse(code, { ecmaVersion: 'latest', allowHashBang: true, allowReturnOutsideFunction: true, sourceType });
+        break;
+      } catch (e) {
+        why = why || `it does not parse — ${e.message}${line ? ` in the script after line ${line}` : ''}`;
       }
     }
-    const r = classifySinkLine(stmt, escapersFor ? escapersFor(file) : null);
-    if (!r.unsafe.length) continue;
-    /* An exempt line is EXCLUDED, never silently clean: it leaves the violation list and enters a
-       population the verdict prints, so an exemption nobody sees is not approval in the dark. */
-    const a = allowedBy(file, stmt.trim());
-    if (a) allowed.push({ file, line: stmt.trim().slice(0, 100), match: a.match, reason: a.reason });
-    else violations.push({ file, line: stmt.trim().slice(0, 100), unsafe: r.unsafe });
+    if (!ast) return { sinks: [], why };
+    parts.push({ ast, code, line });
   }
-  return { violations, sinksAdded, allowed };
+  const sets = escaperSets(escapers);
+  const credited = new Set(['escapeHTML', 'esc', ...sets.credited].filter((n) => !sets.shadowed.includes(n)));
+  const isEscape = (n) => n.type === 'CallExpression' && credited.has(n.callee.type === 'MemberExpression' && !n.callee.computed ? n.callee.property.name : n.callee.name);
+  const namesIn = (root) => {
+    const out = [];
+    const todo = [root];
+    while (todo.length) {
+      const n = todo.pop();
+      if (isEscape(n)) continue;
+      if (n.type === 'Identifier' && !SAFE_IDENTS.has(n.name)) out.push(n.name);
+      if (n.type === 'PrivateIdentifier') out.push(`#${n.name}`);
+      todo.push(...kidsOf(n).reverse());
+    }
+    return out;
+  };
+  const sinks = [];
+  /* The key of a member: a name, a string, or a template with no value in it. */
+  const prop = (n) => {
+    if (n.type !== 'MemberExpression') return null;
+    if (!n.computed) return n.property.name;
+    return n.property.type === 'TemplateLiteral' && !n.property.expressions.length ? n.property.quasis[0].value.cooked : n.property.value;
+  };
+  for (const { ast, code, line } of parts) {
+    /* A LINE ENDS AT `\n` AND NOWHERE ELSE, as in the diff. The parser also counts U+2028, U+2029 and a lone CR. */
+    const lineAt = (offset) => line + 1 + newlines(code.slice(0, offset));
+    const todo = [ast];
+    while (todo.length) {
+      const n = todo.pop();
+      todo.push(...kidsOf(n));
+      let at = null;
+      let value = null;
+      if (n.type === 'AssignmentExpression' && ['innerHTML', 'outerHTML'].includes(prop(n.left))) [at, value] = [n.left.property, n.right];
+      else if (n.type === 'CallExpression' && n.arguments.length && prop(n.callee) === 'insertAdjacentHTML') [at, value] = [n.callee.property, n.arguments[1] || n.arguments[0]];
+      if (at) sinks.push({ line: lineAt(at.start), end: lineAt(n.end), stmt: code.slice(n.start, n.end), unsafe: namesIn(value) });
+    }
+  }
+  return { sinks: sinks.sort((a, b) => a.line - b.line), why: null };
+}
+
+/** The line numbers that a unified diff adds, for each file. */
+export function addedLines(rows) {
+  const out = new Map();
+  let set = null;
+  let at = 0;
+  for (const l of rows) {
+    if (l.startsWith('diff --git')) {
+      const m = l.match(/ b\/(.+)$/);
+      set = new Set();
+      out.set(m ? m[1] : '', set);
+      at = 0;
+      continue;
+    }
+    const h = /^@@ -\S+ \+(\d+)/.exec(l);
+    if (h) at = Number(h[1]);
+    else if (at && l.startsWith('+')) set.add(at++);
+    else if (at && l.startsWith(' ')) at += 1;
+  }
+  return out;
+}
+
+/**
+ * PURE CORE #8 — judge the sinks that a diff adds, each one by its whole statement.
+ * `sinksOf(file)` gives the sinks of the file at HEAD, as `sinksIn` does.
+ * @returns {{violations: Array, allowed: Array, sinksAdded: number, edited: Array<{file, line}>, unread: Array<{file, why}>}}
+ */
+export function judgeDiff(rows, sinksOf) {
+  const r = { violations: [], allowed: [], sinksAdded: 0, edited: [], unread: [] };
+  for (const [file, lines] of addedLines(rows)) {
+    if (!lines.size) continue;
+    const { sinks, why } = sinksOf(file);
+    if (why) {
+      r.unread.push({ file, why });
+      continue;
+    }
+    for (const s of sinks) {
+      if (!lines.has(s.line)) {
+        if (s.unsafe.length && [...lines].some((n) => n > s.line && n <= s.end)) r.edited.push({ file, line: s.line });
+        continue;
+      }
+      r.sinksAdded += 1;
+      if (!s.unsafe.length) continue;
+      const parts = s.stmt.split('\n').map((t) => t.trim());
+      const a = allowedBy(file, parts);
+      const line = parts.join(' ').slice(0, 100);
+      if (a) r.allowed.push({ file, line, match: a.match, reason: a.reason });
+      else r.violations.push({ file, line, unsafe: [...new Set(s.unsafe)] });
+    }
+  }
+  return r;
+}
+
+/**
+ * PURE CORE #2 — `judgeDiff` over diff rows alone, for the legs that plant one. Each file holds its added rows and no other.
+ * @returns {{violations: Array<{file,line,unsafe}>, sinksAdded: number}}
+ */
+export function scanDiff(rows, escapersFor) {
+  const text = new Map([['', []]]);
+  let file = '';
+  for (const l of rows) {
+    if (l.startsWith('diff --git')) {
+      file = l.match(/ b\/(.+)$/)[1];
+      text.set(file, []);
+    } else if (l.startsWith('+') && !l.startsWith('+++')) text.get(file).push(l.slice(1));
+  }
+  const diff = [...text].flatMap(([f, t]) => [`diff --git a/${f} b/${f}`, '@@ -0,0 +1 @@', ...t.map((l) => `+${l}`)]);
+  const r = judgeDiff(diff, (f) => sinksIn(f, text.get(f).join('\n'), escapersFor ? escapersFor(f) : null));
+  if (r.unread.length) throw new Error(r.unread[0].why);
+  return r;
 }
 
 /* An ALLOW entry that matched nothing in the population just scanned. Over the WHOLE TREE that means
@@ -885,7 +1059,73 @@ export function selftest() {
 
   const splitSafe = scanDiff(['diff --git a/x.js b/x.js', '+  el.innerHTML =', '+    escapeHTML(x);']);
   ok(splitSafe.violations.length === 0, 'CONTROL: a multi-line sink that IS escaped stays clean');
-  ok(scanDiff(['+  el.innerHTML =', '-  removed line']).violations.length === 0, 'CONTROL: assembly stops at a non-added line rather than reading across the hunk');
+
+  /* THE TEMPLATE THAT OPENS ON THE SINK LINE. The line reader saw one backtick and no name, so three sinks
+     of glucodex-app.js passed as escaped, and one of them printed a meal name as markup (#9533, #31064). */
+  const PAGE = ['const a = 1;', "$('patternsBody').innerHTML = `", '  <div class="meals">', "    ${meals.map((m) => `<b>${m.label}</b>`).join('')}", '  </div>`;', 'const z = 2;'];
+  const whole = (text, esc, file = 'x.js') => sinksIn(file, text, esc).sinks;
+  const meal = whole(PAGE.join('\n'));
+  ok(meal.length === 1 && meal[0].line === 2 && meal[0].end === 5, 'a template that opens on the sink line is read to its end');
+  ok(meal[0].unsafe.includes('label'), '…and a name in a template inside that template is found');
+  ok(!meal[0].unsafe.includes('div') && !meal[0].unsafe.includes('class'), 'CONTROL: the words of the template are literal text');
+  ok(whole('el.innerHTML = `\n<b>${escapeHTML(m.label.replace(/a/g, (x) => f(g(x))))}</b>`;')[0].unsafe.length === 0, 'CONTROL: an escaped value is clean at each depth of brackets');
+  ok(whole('el.innerHTML = `\n<b>${window.escapeHTML(m.label)}</b>`;')[0].unsafe.length === 0, 'CONTROL: the escaper of the window is the same escaper');
+  const six = whole('el.innerHTML =\n  "a" +\n  "b" +\n  "c" +\n  "d" +\n  "e" +\n  name;');
+  ok(six[0].unsafe.join() === 'name', 'a name on the sixth line below the sink is found');
+  for (const [code, why] of [
+    ["h.insertAdjacentHTML('beforeend', name);", 'insertAdjacentHTML is a sink'],
+    ['h.outerHTML = name;', 'outerHTML is a sink'],
+    ["h['innerHTML'] = name;", 'a sink in square brackets is a sink'],
+    ['h.innerHTML += name;', 'an append is a sink'],
+    ['h[`innerHTML`] = name;', 'a sink with a template as its key is a sink']
+  ])
+    ok(whole(code).length === 1 && whole(code)[0].unsafe.join() === 'name', why);
+  ok(whole("h.insertAdjacentHTML(where, '<i></i>');")[0].unsafe.length === 0, 'CONTROL: the position of insertAdjacentHTML is not markup');
+  ok(whole('// el.innerHTML = name;\nconst t = "el.innerHTML = name;"; if (el.innerHTML === name) f();').length === 0, 'CONTROL: a comment, a string and a comparison are not sinks');
+  const html = whole('<p>it\'s</p>\n<script type="application/json">{"a":</script>\n<script>\nel.innerHTML = name;\n</script>', null, 'x.src.html');
+  ok(html.length === 1 && html[0].line === 4, 'the script of a page is read, and the line is the line of the page');
+  const page = (t) =>
+    whole(t, null, 'x.src.html')
+      .map((x) => `${x.line} ${x.unsafe}`)
+      .join();
+  ok(page('<script data-type="x">\nel.innerHTML = name;\n</script>') === '2 name', 'a data-type attribute is not the type of the script');
+  ok(page('<script type="module">\nel.innerHTML = name;\n</script>') === '2 name', 'a module script is read');
+  ok(page('<p>\n<b title="a > b" onclick="this.innerHTML = &quot;<i>&quot; + name">x</b>') === '2 name', 'an inline handler is read, with its entities as characters');
+  ok(
+    page('<b onclick="f(1)">x</b><script>const t = " onclick=\'el.innerHTML = name\'";</script>') === '',
+    'CONTROL: a handler with no sink is clean, and a handler in a string of a script is not read'
+  );
+  ok(page('<script>\nconst a = 1;\n</script>\n<script type="module">\nconst a = 2;\nel.innerHTML = name;\n</script>') === '6 name', 'two scripts of a page can hold one name');
+  /* The parser ends a line at U+2028, U+2029 and a lone CR, and the diff does not. */
+  for (const [name, ch] of [
+    ['U+2028', '\u2028'],
+    ['U+2029', '\u2029'],
+    ['a lone CR', '\r']
+  ])
+    ok(whole(`const t = 1; /*${ch}*/\nel.innerHTML = name;`)[0].line === 2 && whole(`el.innerHTML = /*${ch}*/ name;`)[0].end === 1, `${name} ends no line, as in the diff`);
+  ok(whole('class A { #label; f() { el.innerHTML = this.#label; } }')[0].unsafe.join() === '#label', 'a private field is a name');
+  ok(/does not parse/.test(sinksIn('x.js', 'el.innerHTML = ;').why || ''), 'a file that does not parse gives a reason, and no empty list as a pass');
+  ok(sinksIn('x.js', 'a();', null, null).why === '`acorn` is not installed', 'a tree with no parser gives a reason');
+
+  /* WHICH SINK A DIFF ADDS — the line of the sink decides, and a change inside an older sink is counted. */
+  const diffOf = (from, n) => [
+    'diff --git a/x.js b/x.js',
+    '--- a/x.js',
+    '+++ b/x.js',
+    `@@ -1,${PAGE.length - n} +1,${PAGE.length} @@`,
+    ...PAGE.map((l, i) => `${i >= from && i < from + n ? '+' : ' '}${l}`)
+  ];
+  const judge = (rows, text = PAGE.join('\n')) => judgeDiff(rows, () => sinksIn('x.js', text));
+  const added = judge(diffOf(1, 4));
+  ok(added.violations.length === 1 && added.sinksAdded === 1 && added.edited.length === 0, 'an added sink with an added template is a violation');
+  const inside = judge(diffOf(3, 1));
+  ok(inside.violations.length === 0 && inside.sinksAdded === 0 && inside.edited.length === 1 && inside.edited[0].line === 2, 'a line added inside an older sink is counted as changed and not judged');
+  ok(judge(diffOf(5, 1)).edited.length === 0 && judge(diffOf(0, 1)).edited.length === 0, 'CONTROL: a line beside an older sink is no change of it');
+  ok(
+    [...addedLines(['diff --git a/x.js b/x.js', '+++ b/x.js', '@@ -4,2 +7,3 @@', ' a', '-b', '+c', '+++d;', ' e']).get('x.js')].join() === '8,9',
+    'an added line that starts with ++ is a line, and a removed line moves no number'
+  );
+  ok(judge(diffOf(1, 4), 'el.innerHTML = ;').unread.length === 1, 'a file that cannot be read is named');
 
   // The walk attributes a violation to the right FILE, which is what makes the failure routable.
   const walked = scanDiff(['diff --git a/oxydex-render.js b/oxydex-render.js', '+  el.innerHTML = n.date;']);
@@ -914,6 +1154,10 @@ export function selftest() {
   /* CONTAINMENT (Shrike item 1031, S2): a statement that CONTAINS the match is not the one a human read. */
   ok(allowedBy('a.js', '  el.innerHTML = html + name;', TBL) === null, 'a SUPERSET statement that appends a value to the exempt one is NOT exempt');
   ok(allowedBy('a.js', '  el.innerHTML = html', TBL) !== null, 'CONTROL: the exempt statement with no trailing semicolon is still exempt');
+  ok(allowedBy('a.js', 'panel.el.innerHTML = html', TBL) === null, 'an entry is the START of the statement, so a longer target is NOT exempt');
+  const LONG = ['el.innerHTML = html', '+ name'];
+  ok(allowedBy('a.js', LONG, TBL) === null, 'an entry that covers the first line does not exempt the lines below it');
+  ok(allowedBy('a.js', LONG, [{ ...TBL[0], opens: true }]) !== null, 'CONTROL: an entry that says it names the first lines exempts the statement');
   const CALL = [{ file: 'a.js', match: 'el.innerHTML = UI.chart', reason: 'the chart helper, read' }];
   ok(allowedBy('a.js', 'el.innerHTML = UI.chart(xs, { f: (v) => v.toFixed(0) + " ms" });', CALL) !== null, 'an entry that names a call covers that call with its own argument list');
   ok(allowedBy('a.js', 'el.innerHTML = UI.chart(xs) + name;', CALL) === null, 'a value appended AFTER the named call is NOT exempt');
@@ -926,7 +1170,7 @@ export function selftest() {
   ok(exempted.sinksAdded === 1, '…while the sink still counts as EXAMINED, so the verdict population stays honest');
   ok(scanDiff(['diff --git a/eegdex-render.js b/eegdex-render.js', '+    el.innerHTML = userInput;']).violations.length === 1, 'CONTROL: another unescaped sink in the exempt FILE is still caught');
   ok(staleAllow([], ALLOW).length === ALLOW.length, 'an ALLOW entry that matched no sink is reported stale');
-  const plantedAll = ALLOW.flatMap((a) => scanDiff([`diff --git a/${a.file} b/${a.file}`, `+    ${a.match};`]).allowed);
+  const plantedAll = ALLOW.filter((a) => allowedBy(a.file, `    ${a.match};`));
   ok(staleAllow(plantedAll, ALLOW).length === 0, '…and one that matched is not');
   ok(
     ALLOW.every((a) => a.file && a.match && a.reason && a.reason.length > 60),
@@ -1065,6 +1309,23 @@ export function selftest() {
     writeFileSync(join(repo, 'b.js'), 'const ok = 1;\nel2.innerHTML = otherInput;\n');
     g('commit -q -am branch-adds-a-sink');
     ok(added(rangeOf('main', 'HEAD', false)).violations.length === 1, 'CONTROL: a sink the branch adds is still caught under the merge-base range');
+    /* THE TOOL ITSELF, on a branch: each end of `main` has its exit code. */
+    const tool = () => spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'main'], { encoding: 'utf8', cwd: repo });
+    writeFileSync(join(repo, 'b.js'), 'el.innerHTML = `\n<b>${label}</b>`;\n');
+    g('commit -q -am branch-adds-a-template');
+    const found = tool();
+    ok(found.status === 1 && /b\.js.*label/.test(found.stderr), `the tool exits 1 on an added template with a bare name, and names it (got ${found.status})`);
+    writeFileSync(join(repo, 'b.js'), 'el.innerHTML = name;\n'.repeat(3000));
+    g('commit -q -am branch-adds-many-sinks');
+    const slow = spawnSync('sh', ['-c', '"$0" "$1" --base main --json | (sleep 0.5; cat)', process.execPath, fileURLToPath(import.meta.url)], { encoding: 'utf8', cwd: repo }).stdout;
+    ok(slow.length > 100000 && slow.trimEnd().endsWith('}'), `a slow reader of --json gets the whole text (got ${slow.length} characters)`);
+    writeFileSync(join(repo, 'b.js'), 'el.innerHTML = ;\n');
+    g('commit -q -am branch-adds-a-file-that-does-not-parse');
+    const blind = tool();
+    ok(
+      blind.status === 2 && /COULD NOT LOOK — b\.js: it does not parse/.test(blind.stderr) && blind.stdout === '',
+      `the tool exits 2 on a file that does not parse, and names it (got ${blind.status})`
+    );
   } catch (e) {
     ok(false, `the range legs could not build their repository: ${String(e.message || e).split('\n')[0]}`);
   } finally {
@@ -1077,6 +1338,12 @@ export function selftest() {
   /* The call site in main(), not only the shared check: the tool itself must stop with exit 2. */
   const bogus = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--bogus'], { encoding: 'utf8' });
   ok(bogus.status === 2, 'the tool itself exits 2 on an unknown flag');
+  const noBase = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', ''], { encoding: 'utf8' });
+  ok(noBase.status === 2 && /--base is empty/.test(noBase.stderr) && noBase.stdout === '', 'an empty --base gives exit 2 and the reason');
+  const bare = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { encoding: 'utf8' });
+  ok(bare.status === 2 && /no --base and no --full-tree/.test(bare.stderr) && bare.stdout === '', 'a run with no base gives exit 2 and the reason');
+  const noRef = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--base', 'no-such-ref'], { encoding: 'utf8' });
+  ok(noRef.status === 2 && /COULD NOT LOOK/.test(noRef.stderr) && noRef.stdout === '', 'a base that git does not know gives exit 2 and the reason, and no stack');
 
   const line = fail.length ? `xss-sink-gate selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
@@ -1091,7 +1358,7 @@ export const EXCLUDED_PATHS = [
   { path: 'tools/', why: 'build and audit code, outside every app bundle; on 2026-11-15 no tools/*.js line wrote innerHTML' }
 ];
 
-function verdictOf({ status, sinksAdded, violations, base, fullTree, files, baseline, allowed, stale, escapers, reason }) {
+function verdictOf({ status, sinksAdded, violations, edited, base, fullTree, files, baseline, allowed, stale, escapers, reason }) {
   const exempt = (allowed || []).length;
   const v = Verdict.make({
     gate: 'xss-sink-gate',
@@ -1107,6 +1374,7 @@ function verdictOf({ status, sinksAdded, violations, base, fullTree, files, base
             sinksAdded,
             violations: violations.map((v2) => ({ file: v2.file, unsafe: v2.unsafe })),
             allowed: (allowed || []).map((a) => ({ file: a.file, match: a.match, reason: a.reason })),
+            ...(edited && edited.length ? { changedInsideNotJudged: edited } : {}),
             notScanned: EXCLUDED_PATHS.map((e) => ({ path: e.path, why: e.why })),
             ...(stale && stale.length ? { staleAllow: stale.map((a) => ({ file: a.file, match: a.match })) } : {}),
             ...(fullTree ? { mode: 'full-tree', unescapedSinks: violations.length, sinksInTree: sinksAdded, files, fileCount: files.length, baseline: baseline ? baseline.count : null } : {}),
@@ -1193,6 +1461,12 @@ export function ratchet(count, baseline) {
   return { status: 'PASS', reason: null };
 }
 
+/** Exit 2: the gate read nothing, or not all. It is neither a pass nor a finding. */
+function couldNotLook(why) {
+  process.stderr.write(`xss-sink-gate: COULD NOT LOOK — ${why}\n`);
+  process.exit(2);
+}
+
 function main() {
   const argv = process.argv.slice(2);
   refuseUnknownArgvOrExit(argv, ARGV, { tool: 'xss-sink-gate' });
@@ -1209,10 +1483,23 @@ function main() {
      number that may only fall. The PR gate stays diff-scoped and unchanged. */
   const fullTree = argv.includes('--full-tree');
   const baseIdx = process.argv.indexOf('--base');
-  const base = fullTree ? EMPTY_TREE : baseIdx >= 0 ? process.argv[baseIdx + 1] : 'HEAD';
+  if (baseIdx >= 0 && !String(process.argv[baseIdx + 1]).trim()) couldNotLook('--base is empty, so HEAD would stand against itself');
+  if (baseIdx < 0 && !fullTree) couldNotLook('no --base and no --full-tree, so there is no range to read');
+  const base = fullTree ? EMPTY_TREE : process.argv[baseIdx + 1];
 
   const range = rangeOf(base, 'HEAD', fullTree);
-  const diff = sh(`git diff ${range} -U3 -- '*.js' '*.src.html' ${EXCLUDED_PATHS.map((e) => `':!${e.path}'`).join(' ')}`);
+  let diff = '';
+  try {
+    diff = sh(`git diff --no-ext-diff --no-renames ${range} -U3 -- '*.js' '*.src.html' ${EXCLUDED_PATHS.map((e) => `':!${e.path}'`).join(' ')}`);
+  } catch (e) {
+    couldNotLook(
+      `git cannot read the range ${range}: ${
+        String(e.stderr || e.message)
+          .trim()
+          .split('\n')[0]
+      }`
+    );
+  }
 
   /* The earned escaper set is a property of the FILE, so it is read from the file on disk and
      memoised: a file holds about five sinks, and --full-tree reads every sink in the tree. A file the
@@ -1225,7 +1512,11 @@ function main() {
     }
     return escCache.get(f);
   };
-  const { violations, sinksAdded, allowed } = scanDiff(diff.split('\n'), (f) => escapersOf(f));
+  /* The line numbers of the diff are the lines of HEAD, so the text comes from HEAD and not from the disk. */
+  const atHead = (f) => execFileSync('git', ['show', `HEAD:${f}`], { encoding: 'utf-8', maxBuffer: 256 * 1024 * 1024 });
+  const { violations, sinksAdded, allowed, edited, unread } = judgeDiff(diff.split('\n'), (f) => sinksIn(f, atHead(f), escapersOf(f)));
+  if (unread.length) couldNotLook(unread.map((u) => `${u.file}: ${u.why}`).join('; '));
+  const older = edited.length ? `  ${edited.length} older sink(s) changed inside and NOT judged: ${edited.map((e) => `${e.file}:${e.line}`).join(', ')}\n` : '';
 
   if (fullTree) {
     const files = [...new Set(violations.map((v) => v.file))].sort();
@@ -1243,7 +1534,7 @@ function main() {
        same teeth the co-load tables carry, for the same reason (an unread exemption rots silently). */
     /* THE NAME-ONLY CREDIT, COUNTED AND NOW WITHDRAWN IN THE DECLARING FILE. A canonical name that a
        file shadows with a declaration earning nothing no longer strips that file's calls (see
-       `escapeCallRe`), so a quote-blind local `esc` launders nothing. The count stays in the reading
+       `sinksIn`), so a quote-blind local `esc` launders nothing. The count stays in the reading
        because the credit a file EARNS is still by name at the call site, and a helper reached through
        an import is resolved nowhere. Both populations read 0 on 2026-11-12, so this leg protects the
        next such file rather than a line in the tree today. */
@@ -1271,7 +1562,8 @@ function main() {
       );
       for (const u of escapers.unverified) process.stdout.write(`    ${u.file}: ${u.name} — ${u.reason}\n`);
     }
-    process.exit(r.status === 'FAIL' ? 1 : 0);
+    process.exitCode = r.status === 'FAIL' ? 1 : 0;
+    return;
   }
 
   /* NOT_RUN WHEN NO SINK WAS ADDED. A diff that adds no innerHTML sink gives this gate nothing to
@@ -1280,7 +1572,7 @@ function main() {
   const status = sinksAdded === 0 ? 'NOT_RUN' : violations.length ? 'FAIL' : 'PASS';
 
   if (asJson) {
-    process.stdout.write(`${JSON.stringify(verdictOf({ status, sinksAdded, violations, base, allowed }), null, 1)}\n`);
+    process.stdout.write(`${JSON.stringify(verdictOf({ status, sinksAdded, violations, edited, base, allowed }), null, 1)}\n`);
   } else if (status === 'FAIL') {
     process.stderr.write('✕ xss-sink-gate: new innerHTML sink(s) without escape:\n');
     for (const v of violations.slice(0, 10)) process.stderr.write(`    ${v.file}: ${v.line} [unescaped: ${v.unsafe.join(', ')}]\n`);
@@ -1292,7 +1584,9 @@ function main() {
     process.stdout.write(`xss-sink-gate: ✓ PASS — ${sinksAdded} added sink(s) examined, ${sinksAdded - allowed.length} escaped, ${allowed.length} exempt by ALLOW\n`);
     for (const a of allowed) process.stdout.write(`    EXEMPT ${a.file}: ${a.line}\n      ${a.reason}\n`);
   }
-  process.exit(status === 'FAIL' ? 1 : 0);
+  if (!asJson) process.stdout.write(older);
+  /* No process.exit here: it cuts a `--json` text that a slow reader has not taken from the pipe yet. */
+  process.exitCode = status === 'FAIL' ? 1 : 0;
 }
 
 main();

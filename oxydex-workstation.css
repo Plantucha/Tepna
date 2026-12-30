@@ -1,0 +1,211 @@
+/*
+ * oxydex-workstation.css — the parts of the look that only OxyDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="night"] [data-view]:not([data-view~="night"]):not(#_),
+  body[data-dx="oxygen"] [data-view]:not([data-view~="oxygen"]):not(#_),
+  body[data-dx="pulse"] [data-view]:not([data-view~="pulse"]):not(#_),
+  body[data-dx="sleep"] [data-view]:not([data-view~="sleep"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+
+/* ── The cards and the charts of each page ── */
+.ox-g1, .ox-g2, .ox-g3, .ox-g21 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.ox-g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ox-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ox-g21 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.ox-g1 > .card, .ox-g2 > .card, .ox-g3 > .card, .ox-g21 > .card { margin: 0; min-width: 0; }
+#oxNightTime, .ox-dips { margin-top: 12px; }
+/* The blocks of a night: two small ones stand side by side, and the charts come first. */
+.ox-old { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; grid-auto-flow: dense; }
+.ox-old:empty, #oxNightSum:empty { display: none; }
+.ox-old > * { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.ox-old > .ox-half { grid-column: auto; }
+.ox-old > .ox-wide { grid-column: 1 / -1; }
+.ox-old > .ox-chart { order: -1; }
+body[data-mode="advanced"] .ox-sec[data-tier="secondary"], body[data-mode="research"] .ox-sec[data-tier] { display: block !important; }
+.ox-old.ox-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* The card is the frame of an older chart, so the chart has no second frame. */
+.ox-old .ox-chart .chart-wrap { margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; min-height: 0 !important; }
+.nr-dur .ev, .night-detail-header .ev { margin-right: 5px; }
+/* The list of nights at the top of the page does the work of the floating list. */
+#nightJumpRail { display: none !important; }
+#themeToggleBtn#themeToggleBtn { position: static; padding: 6px 12px; border-radius: 6px; font-size: 12px; }
+#oxNightSum { display: grid; gap: 12px; margin-top: 12px; }
+#oxNightSum > * { margin: 0; min-width: 0; }
+.ox-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.ox-sum h4 { margin: 4px 0 8px; font-size: 13px; color: var(--text); }
+.ox-sum .flags-wrap { margin: 0 0 8px; }
+#oxNightSum .night-detail-header { margin: 14px 0 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--border); }
+#oxNightSum .night-detail-header > * { font-size: 13px; }
+.ox-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); }
+.ox-fold[open] > summary { margin-bottom: 12px; }
+.ox-sec .smart-summary, .ox-fold .smart-summary { margin: 0; padding: 0; border: 0; background: none; }
+.ox-sec .chart-svg { background: none; border: 0; border-radius: 0; padding: 0; }
+.ox-sec .chart-svg text { fill: var(--text3); }
+.ox-sec .chart-title .ev, .ox-line .ev { margin: 0 4px; }
+.ox-old .ev:not(.ev-corner), .ox-fold .ev:not(.ev-corner) { margin-right: 5px; }
+.mode-hint { white-space: normal; overflow: visible; max-width: none; }
+.ox-sec > .sec-label:first-child { margin-top: 0; }
+.ox-sec > .chart-wrap { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+#oxNotes:empty, .ov-tiles:empty { display: none; }
+#oxNotes > * { margin-bottom: 12px; }
+#numNone[hidden], #oxPick[hidden], #oxDipsAll[hidden] { display: none !important; }
+#results .night-detail { display: none !important; }
+/* The top bar already states the name of the page. */
+.ox-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+#modeBar { width: fit-content; margin: 0; }
+.topbar .topbar-actions .theme-toggle { margin-left: 0; }
+
+.ox-svg { display: block; }
+.ox-svg text { fill: var(--text3); font-size: 11px; }
+.ox-svg text.val { fill: var(--text2); }
+.ox-svg path { stroke: var(--border2); fill: none; }
+.ox-svg > rect:not(.lc-hatch) { fill: var(--teal); }
+.ox-svg > rect.b:not(.lc-hatch) { fill: var(--blue); }
+.ox-svg > rect.mv:not(.lc-hatch) { fill: var(--purple); }
+.ox-svg > rect.lo:not(.lc-hatch) { fill: var(--amber); }
+.ox-svg > rect.vlo:not(.lc-hatch) { fill: var(--red); }
+.ox-svg > rect.dip:not(.lc-hatch) { fill: var(--amber); opacity: .22; }
+.ox-svg > rect.ground:not(.lc-hatch) { fill: var(--surface); }
+.ox-svg > rect.gone:not(.lc-hatch) { fill: none; stroke: var(--border2); stroke-dasharray: 3 3; }
+.ox-svg .ln { stroke: var(--teal); stroke-width: 1.8; }
+.ox-svg .ln.b { stroke: var(--blue); }
+.ox-svg .now { stroke: var(--blue); stroke-width: 1.6; }
+.ox-svg circle { fill: var(--teal); }
+.ox-svg circle.b { fill: var(--blue); }
+
+.ox-line { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+.ox-line b { color: var(--text); text-align: right; }
+.ox-warn .ov-tv { color: var(--amber); }
+.ox-bad .ov-tv { color: var(--red); }
+.ox-scroll { overflow-x: auto; }
+.ox-dips table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ox-dips th, .ox-dips td { padding: 8px 10px; text-align: left; border-top: 1px solid var(--border); color: var(--text2); white-space: nowrap; }
+.ox-dips th { color: var(--text3); font-weight: 500; border-top: 0; }
+.ox-find { display: block; margin: 0 0 12px; color: var(--text2); font-size: 13px; }
+.ox-find input, #oxNight { margin-left: 8px; padding: 8px 11px; border: 1px solid var(--border2); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.ox-find input { min-width: 240px; }
+
+@media (max-width: 900px) {
+  .ox-g2, .ox-g3, .ox-g21, .ox-sum, .ox-old, .ox-old.ox-three { grid-template-columns: minmax(0, 1fr); }
+  .ox-old > .ox-half { grid-column: 1 / -1; }
+}
+@media (max-width: 720px) {
+  .ox-find input { display: block; margin: 6px 0 0; min-width: 0; width: 100%; box-sizing: border-box; }
+  .ox-dips th, .ox-dips td { padding: 7px 5px; white-space: normal; font-size: 12px; }
+}
+/* A name that wraps moves no number: the name, the number and the line below are three rows that the cards of a row share. */
+.ov-tiles { grid-auto-rows: auto; }
+.ov-tiles > .ov-tile { display: grid; grid-row: span 3; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: subgrid; gap: 0 11px; }
+.ov-tiles > .ov-tile > .ov-ti { grid-row: 1 / -1; }
+.ov-tiles > .ov-tile > .ov-tb { display: contents; }
+.ov-tiles .ov-tl, .ov-tiles .ov-tv, .ov-tiles .ov-ts { grid-column: 2; min-width: 0; }
+.ov-tiles .ov-tl { align-content: start; }
+/* Across Nights speaks of all nights, so its top line gives their count and dates and not one night. */
+body:not([data-dx="nights"]) #ovNights, body[data-dx="nights"] #ovNight, body[data-dx="nights"] #ovRange, body[data-dx="nights"] #ovCover { display: none; }
+
+/* One card in a row on paper. The rule stands outside `@media print`, so a chart is measured at its printed width. */
+body.dx-paper main :is(.ox-g1, .ox-g2, .ox-g3, .ox-g21, .ox-old) { display: block; }
+body.dx-paper main .chart-grid.chart-grid { grid-template-columns: minmax(0, 1fr) !important; }
+@media print {
+  .ov-tiles > .ov-tile, .ox-g1 > .card, .ox-g2 > .card, .ox-g3 > .card, .ox-g21 > .card { break-inside: avoid; }
+  body:not(.has-data) .dx-page { display: none !important; }
+  .ox-find, .ox-row, main .btn, main .dx-btn, main button, .global-controls, #nightJumpRail { display: none !important; }
+  .dx-page[data-view="files"] { display: none !important; }
+  .sec-label { break-after: avoid; }
+  /* A saved review prints its clinical summary and nothing else, as before. */
+  body.oxy-review .dx-page:not([data-view="night"]), body.oxy-review #ox-night > :not(#oxNotes), body.oxy-review #oxNotes > :not(.oxy-clinical) { display: none !important; }
+  .ox-old > * { margin-top: 12px; }
+  #oxOld-numbers tr[hidden] { display: table-row !important; }
+}
+/* The table is the content of its page, so it has no button that closes it. */
+#oxOld-numbers .oxy-fulltable-acc > .research-accordion-header { display: none; }
+#oxOld-numbers .oxy-fulltable-acc > .research-accordion-body { max-height: none; }
+.oxy-clinical .ev { margin-right: 6px; }
+
+/* An older chart title starts at the edge of its box, so the box does not clip it. */
+.ox-sec .chart-wrap { overflow: visible !important; border-radius: 0 !important; }
+.ox-old > .ox-sec:not(.ox-half):not(.ox-chart) { order: 1; }
+.ox-sec .cite-note, .ox-fold .cite-note { font-size: 11px; color: var(--text3); }
+.ox-sec .readiness-lower { max-width: none; margin: 0 0 12px; text-align: left; }
+.ox-sec .chart-title { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+/* The card is the frame, so the older chart has no second frame. Its grid lines take the color of the page. */
+.ox-old .ox-sec .chart-wrap svg { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+.ox-sec .chart-wrap svg line:not([stroke-dasharray]) { stroke: var(--border); }
+.ox-sec .readiness-lower > * { max-width: none !important; text-align: left; margin: 0 0 8px; }
+.ox-sec .proj-grid { margin-bottom: 0; }
+#oxNightSum .smart-summary .ev, .ox-sum .ev { margin-right: 5px; }
+.ox-sec details > summary.cite-note { cursor: pointer; margin: 6px 0; }
+
+@media (max-width: 720px) {
+  /* The notice and the author stand one below the other. */
+  .dx-foot { display: block; }
+  .dx-foot > * + * { margin-top: 12px; }
+  .dx-foot > * + *::before { content: none; }
+  .ov-tiles .ov-tv { overflow-wrap: anywhere; }
+  /* A unit that does not fit beside its number goes below it in one piece. */
+  .ov-tiles .ov-tv small, .ov-tiles .ov-tv span { display: inline-block; white-space: nowrap; }
+  /* Five columns on a phone: the evidence word goes below the name of the column. */
+  .ox-dips table { table-layout: fixed; }
+  .ox-dips th, .ox-dips td { padding: 7px 3px; font-size: 11.5px; overflow-wrap: anywhere; }
+  .ox-dips th .ev { display: block; margin: 3px 0 0; font-size: 9.5px; white-space: normal; }
+  /* A row of the table of all numbers: name, value and unit; below them the range, the state and the note. */
+  #oxOld-numbers table, #oxOld-numbers tbody { display: block; width: 100%; }
+  #oxOld-numbers thead { display: none; }
+  #oxOld-numbers tbody tr:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 2px 8px; padding: 8px 0; border-top: 1px solid var(--border); }
+  #oxOld-numbers tbody td { display: block; padding: 0 !important; border: 0 !important; white-space: normal !important; min-width: 0; overflow-wrap: anywhere; }
+  #oxOld-numbers tbody td:nth-child(2) { text-align: right; }
+  #oxOld-numbers tbody td.fmt-note, #oxOld-numbers tbody tr.fmt-sec td { grid-column: 1 / -1; }
+  #oxOld-numbers tbody td.fmt-note:empty { display: none; }
+  /* The five numbers of a night, two in a row, with the evidence word in the flow. */
+  .nr-center { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .nr-center .nr-kpi { min-width: 0; align-items: flex-start; }
+  .nr-center .ev-corner { position: static !important; margin-top: 6px; }
+}
+
+#ox-nights #results { padding-bottom: 0; }
+/* The full name of a chart, on two lines when one line is too short. */
+#ox-nights .chart-title { white-space: normal; overflow: visible; }
+#profileDerived:empty, #profileWtHtHint:empty { display: none !important; }
+#ox-nights .chart-wrap svg line:not([stroke-dasharray]) { stroke: var(--border); }
+.legend-item span.ev[title] { display: inline-flex; overflow: visible; max-width: none; }
+.nr-center .nr-kpi .ev { position: static !important; display: flex; justify-content: center; margin: 3px 0 0; }
+@media (max-width: 720px) {
+  .ox-dips th, .ox-dips td { padding: 7px 2px !important; letter-spacing: 0 !important; }
+  .ox-dips th .ev { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 3px 0 0 !important; letter-spacing: 0; font-size: 9.5px !important; }
+  #oxOld-numbers tbody tr:not([hidden]) { grid-template-columns: minmax(8em, 1fr) fit-content(58%) auto; }
+  #oxOld-numbers tbody td:nth-child(5) { grid-column: 2 / -1; text-align: right; }
+  .nr-center .nr-kpi .ev { position: static !important; display: flex; margin: 0 0 4px; }
+}
+/* The rows of the event list are one line each: the shared rule for a lane name must not stack them. */
+.oxy-clinical .ocl-tlrow .tl-name { flex-direction: row; justify-content: flex-start; flex-wrap: wrap; }
+.oxy-clinical .ocl-kpi .k-lab { flex-wrap: wrap; row-gap: 2px; overflow-wrap: anywhere; }
+@media print {
+  .proj-range { background: var(--surface2) !important; }
+  body.oxy-review .dx-foot { display: none !important; }
+}
+/* The stage names of the strip are white in the drawing, and a light card hides white words. */
+body.light .ox-net svg.hypnogram text { fill: var(--text); opacity: 1; }
+/* Two controls had a fixed dark ground, so they were dark grey on the light page. */
+body.light main :is(.gc-btn-group, .proj-range) { background: var(--surface2); }
+body.light main .global-controls { background: var(--surface); }
+/* The text of a chart keeps its size on a phone, so the label of the top line reaches the title. */
+@media (max-width: 720px) { main .chart-wrap .chart-title { margin-bottom: 14px !important; }
+  /* The list of files that the page does not read: its three cells stand one below the other. */
+  #oxOld-quality .sq-sc-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}
+/* A reason or a name prints in full, on paper too. */
+main :is(.m-unit, .ss-label) { white-space: normal; overflow: visible; text-overflow: clip; }
+main .tl-name .ev, #profileAutoText .auto-pill { white-space: normal; }
+main .prof-derived-item .org, .ov-tiles .ov-tv small { display: inline-block; }

@@ -153,4 +153,6 @@ main .eg-pow { display: block; width: 100%; height: auto; }
   .eg-scr { display: none; }
   .eg-prt { display: inline; }
   .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
+  /* The summary leaves its page for the time of the print. An empty page would take a sheet of its own. */
+  .dx-page:not(:has(> *)) { display: none; }
 }

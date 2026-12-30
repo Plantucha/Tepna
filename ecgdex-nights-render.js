@@ -250,11 +250,46 @@
   }
 
   let LIST = [],
+    OPEN = null,
     wide = 0;
   /** The widths of the panels: two in a row, and one alone on a narrow page. The last one of an odd count takes the full row. */
   function widths(n, w) {
     const one = w < 700 ? w : (w - 24) / 2;
     return Array.from({ length: n }, (_, i) => Math.round(i === n - 1 && n % 2 ? w : one));
+  }
+  /* The rows of the card below. `wants` are names of CHARTS, so a row and its chart read one value. */
+  const OWN = ['Heart rate', 'rMSSD', 'SDNN', 'DFA α1', 'Breathing rate', 'Surges per hour'];
+  /** The open night beside the nights before it. Only long recordings at rest count, and one night gives one dot.
+      `open` is the recording on the other pages. Without it, the newest night of the period takes its place. */
+  function ownNights(kept, open) {
+    const list = kept.filter(rested),
+      now = (open && list.find((r) => r.t0Ms === open.t0Ms)) || (open ? null : list[list.length - 1]);
+    if (!now)
+      return window.DexForms.absent(
+        { title: 'This night beside your earlier nights', label: 'Mean HR' },
+        open && kept.some((r) => r.t0Ms === open.t0Ms) ? 'the open recording is not a night at rest' : 'the open recording is not in these dates'
+      );
+    const by = new Map();
+    for (const r of list) {
+      const k = nightOf(r.t0Ms),
+        had = by.get(k);
+      if (k < nightOf(now.t0Ms) && (!had || (fin(r.durSec) && !(had.durSec >= r.durSec)))) by.set(k, r);
+    }
+    const old = [...by.values()];
+    const row = (c) => ({
+      name: c.name,
+      label: c.label,
+      unit: c.unit,
+      digits: c.digits,
+      now: valueOf(c, now),
+      why: 'no value in this night',
+      old: old.map((r) => ({ v: valueOf(c, r), when: dateOf(nightOf(r.t0Ms)) }))
+    });
+    return window.DexForms.ownNights({
+      count: old.length,
+      rows: OWN.map((n) => CHARTS.find((c) => c.name === n)).map(row),
+      cap: `This night is ${dateOf(nightOf(now.t0Ms))}. Only long recordings at rest in the dates above count.`
+    });
   }
   function draw() {
     const box = $('ntCharts');
@@ -281,11 +316,16 @@
         w = widths(own.length, wide > 80 ? wide - 38 : 2 * ROOM.w + 24);
       return `<div class="card"><div class="card-h">${g}${NOTES[g] ? ` <span class="st-note">${NOTES[g]}</span>` : ''}</div><div class="nt-grid">${own.map((c, i) => chart(c, kept, gaps, w[i])).join('')}</div></div>`;
     };
-    box.innerHTML = kept.length ? groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
+    box.innerHTML = kept.length ? ownNights(kept, OPEN) + groups.map(card).join('') : '<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>';
     $('ntTable').innerHTML = kept.length || undated.length ? table(kept, undated, gaps) : '';
     $('ntTableCard').hidden = !(kept.length || undated.length);
   }
 
+  /** The recording that the other pages show. `renderOverview` calls this for each one. */
+  function open(sc) {
+    OPEN = sc.data;
+    draw();
+  }
   /** `list` is the list that the app gives to the cross-night engine. */
   function take(list) {
     LIST = (list || []).slice();
@@ -370,5 +410,5 @@
     });
   }
 
-  window.ECGNights = { PAPER_COLS, fold, CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, take, draw, listen };
+  window.ECGNights = { PAPER_COLS, fold, CHARTS, nightOf, dateOf, within, holes, joined, axis, LONG, widths, chart, apart, digitsOf, small, trends, tiles, table, ownNights, open, take, draw, listen };
 })();

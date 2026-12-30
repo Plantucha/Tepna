@@ -404,8 +404,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a407fde4a1da",
-        "computeHash": "be8862c244d8"
+        "manifestHash": "0614b26a4f9a",
+        "computeHash": "ca8a84e4717e"
       },
       "evidence": {
         "envelopeRef": null,
@@ -433,8 +433,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a407fde4a1da",
-        "computeHash": "be8862c244d8"
+        "manifestHash": "0614b26a4f9a",
+        "computeHash": "ca8a84e4717e"
       },
       "evidence": {
         "envelopeRef": null,
@@ -462,8 +462,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a407fde4a1da",
-        "computeHash": "be8862c244d8"
+        "manifestHash": "0614b26a4f9a",
+        "computeHash": "ca8a84e4717e"
       },
       "evidence": {
         "envelopeRef": null,
@@ -491,8 +491,8 @@
       },
       "sourceChannel": "O2Ring:spo2",
       "code": {
-        "manifestHash": "a407fde4a1da",
-        "computeHash": "be8862c244d8"
+        "manifestHash": "0614b26a4f9a",
+        "computeHash": "ca8a84e4717e"
       },
       "evidence": {
         "envelopeRef": null,
@@ -890,10 +890,10 @@
     "spikeUndershoot": null,
     "spikeRiseRate": null,
     "dataGaps": {
-      "gapCount": 0,
-      "maxGapSec": 0,
-      "gapPct": 0,
-      "gapLabel": "Clean"
+      "gapCount": 1,
+      "maxGapSec": 1801,
+      "gapPct": 25.4,
+      "gapLabel": "Significant gap (>2min)"
     },
     "hrFlatlines": {
       "flatlineCount": 38,

@@ -1,0 +1,126 @@
+/*
+ * pulsedex-workstation.css — the parts of the look that only PulseDex has.
+ * Copyright 2026 Michal Planicka
+ * The frame, the menu, the cards and the colors are in dex-ui.css. The page loads this sheet AFTER it, so a
+ * rule here wins.
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/* ── One page at a time: each selector names one page of the menu ── */
+@media screen {
+  body[data-dx="home"] [data-view]:not([data-view~="home"]):not(#_),
+  body[data-dx="hrv"] [data-view]:not([data-view~="hrv"]):not(#_),
+  body[data-dx="freq"] [data-view]:not([data-view~="freq"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="days"] [data-view]:not([data-view~="days"]):not(#_),
+  body[data-dx="quality"] [data-view]:not([data-view~="quality"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+
+/* The menu of the frame replaces the drawer of the earlier page. */
+#navToggle, #navBackdrop { display: none !important; }
+
+/* ── The cards and the charts of each page ── */
+.px-g2, .px-g3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.px-g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#pxNightCards { margin-bottom: 12px; }
+.px-g2:empty, .px-g3:empty { display: none; }
+.px-g2 > .card, .px-g3 > .card { margin: 0; min-width: 0; }
+#pxTime, #pxSummary, #cmpNone { margin-top: 12px; }
+/* The top bar already states the name of the page. */
+@media screen { #slKPI, #slANS, #slTbl { display: none !important; } }
+#numNone[hidden], #cmpNone[hidden] { display: none !important; }
+#cmpNone .tl-foot { margin: 0 0 10px; }
+#kpiGrid, #hrvTiles, #freqTiles, #qualTiles, #numTiles { grid-auto-rows: auto; }
+#pxTime > .tl-foot:only-child { margin: 0; }
+#modeBar { width: fit-content; margin-bottom: 12px; }
+.topbar .topbar-actions .theme-toggle { margin-left: 0; }
+.ctx-banner .ev { margin-right: 5px; }
+.prv-imp .ev, .prv-sub .ev { margin-right: 5px; }
+#crossNightSectionPx .cn-card-px { margin-top: 12px; }
+.px-key { margin: 12px 2px 0; }
+#graphWrap .px-g2 { margin-top: 0; }
+.ans-wrap.px-g2:not(.show) { display: none; }
+.ans-wrap.px-g2.show { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.px-svg { display: block; }
+.px-svg text { fill: var(--text3); font-size: 11px; }
+.px-svg path { stroke: var(--border2); fill: none; }
+.px-svg > rect:not(.lc-hatch) { fill: var(--teal); }
+.px-svg > rect.b:not(.lc-hatch) { fill: var(--blue); }
+.px-svg > rect.band:not(.lc-hatch) { fill: var(--blue); opacity: .35; }
+.px-svg .ln { stroke: var(--teal); stroke-width: 1.8; }
+.px-svg .ln.b { stroke: var(--blue); }
+.px-svg .mid { stroke: var(--text3); stroke-dasharray: 4 4; }
+.px-svg circle { fill: var(--teal); opacity: .32; }
+.px-svg circle.b { fill: var(--blue); opacity: .5; }
+.px-svg .el { stroke: var(--text2); stroke-width: 1.4; fill: none; }
+
+.px-row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; color: var(--text2); }
+.px-row b { color: var(--text); text-align: right; }
+.px-row small { display: block; color: var(--text3); font-size: 11.5px; margin-top: 2px; }
+.px-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.px-sum h4 { margin: 4px 0 8px; font-size: 13px; color: var(--text); }
+.px-sum p { margin: 0 0 10px; font-size: 13px; color: var(--text2); line-height: 1.5; }
+.px-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* The two scores are two parts of one result, so one bar holds both. */
+.px-two { display: flex; height: 34px; gap: 2px; border-radius: 6px; overflow: hidden; }
+.px-two > div { color: var(--bg); font-size: 12px; font-weight: 600; line-height: 34px; padding: 0 10px; min-width: 0; overflow: hidden; box-sizing: border-box; }
+.px-two > div + div { text-align: right; }
+.px-two-l { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 8px; font-size: 13px; color: var(--text2); }
+.px-two-l b { color: var(--text); }
+#ansWrap .bar-lbl { width: 104px; color: var(--text2); }
+#ansWrap .bar-v { width: 62px; color: var(--text); }
+
+.cmp-tile > .ov-tile { height: 100%; box-sizing: border-box; }
+.cmp-tile .ov-tv { color: var(--cmp, var(--text)); }
+.px-find { display: block; margin: 0 0 12px; color: var(--text2); font-size: 13px; }
+.px-find input { margin-left: 8px; padding: 8px 11px; min-width: 240px; border: 1px solid var(--border2); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+#tblBody .ov-spark { display: inline-block; position: static; width: 86px; height: 22px; margin-left: 8px; vertical-align: middle; }
+
+@media (max-width: 900px) {
+  .px-g2, .px-g3, .px-sum, .ans-wrap.px-g2.show { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .px-find input { display: block; margin: 6px 0 0; min-width: 0; width: 100%; box-sizing: border-box; }
+}
+/* A name that wraps moves no number: the name, the number and the line below are three rows that the cards of a row share. */
+.ov-tiles { grid-auto-rows: auto; }
+.ov-tiles > .ov-tile { display: grid; grid-row: span 3; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: subgrid; gap: 0 11px; }
+.ov-tiles > .ov-tile > .ov-ti { grid-row: 1 / -1; }
+.ov-tiles > .ov-tile > .ov-tb { display: contents; }
+.ov-tiles .ov-tl, .ov-tiles .ov-tv, .ov-tiles .ov-ts { grid-column: 2; min-width: 0; }
+.ov-tiles .ov-tl { align-content: start; }
+.px-basis { display: block; color: var(--text3); font-size: 10.5px; font-weight: 400; }
+/* Across Days speaks of all recordings, so its top line gives their count and dates and not one night. */
+body:not([data-dx="days"]) #ovDays, body[data-dx="days"] #ovNight, body[data-dx="days"] #ovRange, body[data-dx="days"] #ovCover { display: none; }
+
+/* The header names the loaded recording. An opened export is another recording, so on this page its card stands first and alone at the top. */
+body.prv-reviewing[data-dx="home"] .topbar .page-sub.ov-only { display: none !important; }
+body.prv-reviewing:not(.px-review) #kpiGrid::before { content: "Loaded recording"; grid-column: 1 / -1; display: block; font-weight: 600; }
+/* An export is open and no recording is: the header of a recording and its blocks have nothing to show. */
+body.px-review [data-view="home"] > :not(#pulseReviewCard) { display: none !important; }
+body.px-review .topbar .page-sub.ov-only, body.px-review :is([data-view="numbers"], [data-view="quality"]), body.px-review .px-of-rec, body:not(.px-review) .px-of-exp { display: none !important; }
+
+/* One card in a row on paper. The rule stands outside `@media print`, so a chart is measured at its printed width. */
+body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
+@media print {
+  .ov-tiles > .ov-tile { break-inside: avoid; }
+  /* Each page starts on a new sheet, so a page with nothing on it does not print. */
+  body:not(:has(#dexProfilePanel .org-you)):has(#profileDerived[style*="none"]) .dx-page[data-view="profile"],
+  .dx-page:has(> #crossNightSectionPx[style*="none"]),
+  .dx-page:has(> #slWT[style*="none"]),
+  body:is(.px-review, :not(.has-data)) .dx-page:is([data-view="hrv"], [data-view="freq"], [data-view="numbers"], [data-view="days"], [data-view="quality"]) { display: none !important; }
+  /* The print title of the page has the same words. */
+  #slKPI, #slANS, #slTbl, #sec-profile { display: none !important; }
+  .px-find, #cmpNone, main .btn, main .upload-btn, main button, #profileHeader button { display: none !important; }
+  .section-title, #graphWrap > .px-key { break-after: avoid; }
+  #slGraph { break-before: page; }
+  /* The report prints what the user typed in the profile, and no form. With nothing typed only the derived values stand there. */
+  #dexProfilePanel:not(:has(.org-you)), #profileHeader, #profileAutoDetect, #profileSaveNote, #dexProfilePanel .dxp-side { display: none !important; }
+  #dexProfilePanel .prof-input { border: 0; background: none; appearance: none; }
+  #tblBody tr[hidden] { display: table-row !important; }
+  .px-g2 > .card, .px-g3 > .card { break-inside: avoid; }
+}
