@@ -46,7 +46,11 @@ The order is from #29236. R1 and the HRVDex part of R2 come first.
   - Checked: C3.
   - Claim: CPAPDex draws 4 more charts with no text. Of 29 SVG templates, 22 have no name.
   - Proposal of the audit: one shared part with a role, a short text and a table of the values.
-- [ ] **R4 · Colors of the light theme.** This waits for the owner.
+- [ ] **R4 · Colors of the light theme.** Owner: Magpie. Eight apps are done; four apps remain.
+  - Owner, 2026-12-27: "light hues allowed". The dark theme stays.
+  - Done 2026-12-30: CPAPDex, ECGDex, EEGDex, HRVDex, MotionDex, OxyDex, PpgDex and PulseDex. With the example night, each text that the page shows has 4.5 or more on its ground.
+  - Remainder: GlucoDex and Integrator get the colors with their new look. OverDex and Data Unifier have no owner yet.
+  - Not done: some small text of the dark theme of OxyDex is at 4.0 to 4.5.
   - Checked: C4.
   - Claim: seven status colors on white have a contrast from 1.64 to 2.75. The limit for text is 4.5.
   - Claim: some small text is below 4.5 in both themes. One comment in the code says that it is not.

@@ -842,7 +842,7 @@
        3 · THE AXIS STATES ITS OWN ENDS. A chart scaled to its own extremes says nothing about the
            size of what it draws, so every figure prints its top and bottom.
   */
-  var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: '#6F8096' };
+  var C = { axis: 'rgba(255,255,255,.16)', grid: 'rgba(255,255,255,.07)', dim: 'var(--dim,#6F8096)' };
 
   /* The band colors are those of `.eg-seg-*` in EEGDex.src.html and of the lanes of the pages: an SVG stroke
      cannot carry a CSS class that also sets a segment width. */

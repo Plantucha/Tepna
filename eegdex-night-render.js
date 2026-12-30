@@ -461,7 +461,7 @@
     const t = s.stageTransitions;
     if (!t || !t.counts) return block('list', 'From one stage to the next', '', note(esc(N.review ? WORDS['not-in-export'] : ui().resultWhy(t && t.reason, 'no count of stage pairs'))));
     const cell = (a, b) => (t.counts[a] && t.counts[a][b] != null ? t.counts[a][b] : null);
-    const shade = (a, n) => (n ? Math.round(8 + 22 * Math.log10(1 + n)) : 0);
+    const shade = (a, n) => (n ? Math.round(8 + 20 * Math.log10(1 + n)) : 0);
     return block(
       'list',
       'From one stage to the next',

@@ -17,17 +17,17 @@ const { linReg, fmtDate, fmtTime, shortDate } = window.OxyDex._bare;
 // CHARTS  (pure SVG, no dependencies)
 // ═══════════════════════════════════════════
 var C = {
-  // chart colors — aligned to CSS :root token system
-  blue: '#58A6FF',
-  green: '#2DD4BF',
-  amber: '#F59E0B',
-  orange: '#fb923c',
-  red: '#F87171',
-  purple: '#a78bfa',
-  teal: '#3DE0D0',
-  grid: '#1f2e45',
+  // The page gives each color, so one drawing serves both themes. The value after the comma is the dark one.
+  blue: 'var(--cx-blue,#58A6FF)',
+  green: 'var(--cx-green,#2DD4BF)',
+  amber: 'var(--cx-amber,#F59E0B)',
+  orange: 'var(--cx-orange,#fb923c)',
+  red: 'var(--cx-red,#F87171)',
+  purple: 'var(--cx-purple,#a78bfa)',
+  teal: 'var(--cx-teal,#3DE0D0)',
+  grid: 'var(--cx-grid,#1f2e45)',
   text: '#3E5068',
-  bg: '#0C0F15'
+  bg: 'var(--cx-bg,#0C0F15)'
 };
 
 /** The left room of a chart, from its longest axis label. The shell keeps the text at one size on the screen, so a
@@ -680,7 +680,7 @@ function lineChart(series, xLabels, opts) {
     var yv = yMin + ((yMax - yMin) * i) / ySteps;
     var ypos = PT + cH - ((yv - yMin) / (yMax - yMin)) * cH;
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
-    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yText[i] + '</text>';
+    svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yText[i] + '</text>';
   }
   // ── x labels — first, last + a few evenly-spaced between (readable) ──
   var _maxTicks = 6;
@@ -697,7 +697,16 @@ function lineChart(series, xLabels, opts) {
   _tickIdx.forEach(function (i) {
     var anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     var tx = i === 0 ? PL : i === n - 1 ? W - PR : xp(i);
-    svg += '<text x="' + tx + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + shortDate(xLabels[i]) + '</text>';
+    svg +=
+      '<text x="' +
+      tx +
+      '" y="' +
+      (H - 8) +
+      '" text-anchor="' +
+      anchor +
+      '" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+      shortDate(xLabels[i]) +
+      '</text>';
   });
 
   // ── series ──
@@ -876,7 +885,14 @@ function barChart(series, xLabels, opts) {
     svg += '<line x1="' + PL + '" y1="' + ypos + '" x2="' + (W - PR) + '" y2="' + ypos + '" stroke="rgba(30,45,66,0.55)" stroke-width="1"/>';
     /* A count axis names whole numbers only, so 0.5 does not print as a second "1". */
     if (f > 0 && (opts.dec || yMax >= 10 || yv % 1 === 0))
-      svg += '<text x="' + (PL - 6) + '" y="' + (ypos + 4) + '" text-anchor="end" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + yv.toFixed(opts.dec || 0) + '</text>';
+      svg +=
+        '<text x="' +
+        (PL - 6) +
+        '" y="' +
+        (ypos + 4) +
+        '" text-anchor="end" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+        yv.toFixed(opts.dec || 0) + // absence-ok: the number of decimals of an axis, not a value
+        '</text>';
   });
   // x labels — first, last + a few evenly-spaced between (readable)
   var _bMaxTicks = 6;
@@ -893,7 +909,16 @@ function barChart(series, xLabels, opts) {
   _bTickIdx.forEach(function (i) {
     var anchor = i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle';
     var gx = i === 0 ? PL : i === n - 1 ? W - PR : PL + i * groupW + groupW / 2;
-    svg += '<text x="' + gx + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" fill="#7E97AE" font-size="13" font-family="\'IBM Plex Mono\',monospace">' + shortDate(xLabels[i]) + '</text>';
+    svg +=
+      '<text x="' +
+      gx +
+      '" y="' +
+      (H - 8) +
+      '" text-anchor="' +
+      anchor +
+      '" fill="var(--cx-axis,#7E97AE)" font-size="13" font-family="\'IBM Plex Mono\',monospace">' +
+      shortDate(xLabels[i]) +
+      '</text>';
   });
   // bars — enforce minimum 3px visible width
   var barWMin = Math.max(barW, 3);
