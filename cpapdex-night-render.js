@@ -1052,6 +1052,54 @@
       )
     };
   }
+  /** The recorded time of the sessions in parts. The mask counts as off where the pressure lane has a value of zero.
+      A cell with no number is no signal, and a session that does not tell the mask time is unknown. */
+  function timeParts(n) {
+    const o = { title: 'Recorded Time', label: 'recordedHours', icon: 'list' },
+      F = window.DexForms;
+    if (n.overlap) return F.absent(o, 'two sessions share a time, so the parts would count it twice');
+    const s = { on: 0, off: 0, none: 0, unk: 0 };
+    if (!n.sessions.length || !n.sessions.every((x) => fin(x.durMin))) return F.absent(o, 'a session does not tell how long it recorded');
+    for (const x of n.sessions) {
+      const len = x.durMin * 60,
+        sq = x._pool && x._pool.sq,
+        lane = sq && sq.lanes && sq.lanes.pressure,
+        cell = x.maskOnCellMs > 0 ? x.maskOnCellMs : 0;
+      if (!Array.isArray(x.maskOnSpans) || !fin(x.t0Ms) || !lane) {
+        s.unk += len;
+        continue;
+      }
+      const on = F.covered(
+          x.maskOnSpans.map((m) => ({ a: (m.a - x.t0Ms) / 1000, b: (m.b + cell - x.t0Ms) / 1000 })),
+          len
+        ),
+        rest = len - on;
+      s.on += on;
+      if (!fin(lane.heldSec) || !fin(lane.declaredSec)) {
+        s.unk += rest;
+        continue;
+      }
+      const none = Math.max(0, Math.min(rest, lane.declaredSec - lane.heldSec));
+      s.none += none;
+      s.off += rest - none;
+    }
+    /* With no mask time at all, "0 s with the mask on" would be a claim about the mask. */
+    if (!(s.on + s.off + s.none > 0)) return F.absent(o, WORDS['mask-unknown']);
+    const part = (k, name, label, why) => ({ k, name, sec: s[k], label, why });
+    return F.timeBar({
+      title: o.title,
+      label: o.label,
+      icon: o.icon,
+      say: 'with the mask on',
+      parts: [
+        part('on', 'Mask on', 'usageHours'),
+        part('off', 'Mask off', 'recordedHours', 'the machine recorded, and the pressure was zero'),
+        part('none', 'No signal', 'recordedHours', 'the pressure has no number'),
+        part('unk', 'Unknown', 'recordedHours', 'the file does not tell when the mask was on')
+      ].filter((p) => p.k !== 'unk' || p.sec > 0),
+      cap: 'The time between two sessions is not recorded, so it has no part here.'
+    });
+  }
   function qualityPage(n, nights) {
     let sq = null;
     try {
@@ -1089,9 +1137,11 @@
         tile('sqEpochs', 'list', 'Sessions Read', read && read.value, 0, '', `of ${n.night.nSessions}, mask airflow`, why(read))
       ),
       sqCards:
+        timeParts(n) +
         (on.length
           ? card('bars', 'Mask-on Time of Each Hour', 'minutes of 60', 'usageHours', barChart({ label: 'Mask-on minutes of each hour', items: on, least: 60 }))
-          : noCard('bars', 'Mask-on Time of Each Hour', 'usageHours', WORDS['mask-unknown'])) + trendCard(nights, 'largeLeakPct', true)
+          : noCard('bars', 'Mask-on Time of Each Hour', 'usageHours', WORDS['mask-unknown'])) +
+        trendCard(nights, 'largeLeakPct', true)
     };
   }
   /** One small line for each lane, on the same time axis. The line breaks where the mask was off. */
@@ -1230,6 +1280,7 @@
     bins,
     summary,
     reasonText,
+    timeParts,
     pages: { homePage, eventsPage, pressurePage, breathPage, oxygenPage, nightsPage, qualityPage, numbersPage }
   };
 })();

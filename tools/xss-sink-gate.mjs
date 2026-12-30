@@ -439,9 +439,9 @@ const ALLOW = [
   },
   {
     file: 'ecgdex-nights-render.js',
-    match: 'box.innerHTML = kept.length ? groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
+    match: 'box.innerHTML = kept.length ? ownNights(kept, OPEN) + groups.map(card).join(\'\') : \'<div class="card"><p class="nt-no">No recording with a date is in this period.</p></div>\'',
     reason:
-      'the charts of the Across Nights page. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
+      'the charts of the Across Nights page. ownNights gives literal names, finite numbers and dates to dex-forms-render.js, which escapes each text. chart prints literal names and units, coordinates and values that it calculates from finite numbers, and dates made from finite times. No file name reaches it.'
   },
   {
     file: 'ecgdex-nights-render.js',
