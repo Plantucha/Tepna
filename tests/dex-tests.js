@@ -6298,6 +6298,122 @@
       );
     });
 
+    group('Data Unifier look — a drawn card, and the results of a saved export with their grades', 'data-unifier-app · look · evidence · absence · escape', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '',
+        SO = env.SignalOrchestrate;
+      var from = src.indexOf('  function pillClass('),
+        to = src.indexOf('  /* TWO FILES OF ONE VENDOR');
+      if (from < 0 || to < from || !SO) {
+        T.skip('data-unifier-app.js and SignalOrchestrate readable', 'not loaded in this lane');
+        return;
+      }
+      var D = new Function('window', 'document', 'escapeHTML', '_hostFail', src.slice(from, to) + '\nreturn { card: renderResult, rows: savedRows };')(
+        {
+          SignalSpec: { unitOf: () => 'ms' },
+          SignalOrchestrate: { canEmit: () => true }
+        },
+        { createElement: () => ({ className: '', innerHTML: '' }) },
+        (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+        {}
+      );
+      var draw = function (frame, more) {
+        return D.card(
+          Object.assign(
+            {
+              file: { name: '<img src=x>.txt' },
+              route: { best: { vendor: 'v', signalType: 'rr', confidence: 0.9 } },
+              frame: Object.assign({ signalType: 'rr', kind: 'intervals', intervals: [800], usable: true, offsetMin: null, provenance: { adapter: 'ad' } }, frame),
+              valid: { ok: true }
+            },
+            more
+          ),
+          0
+        );
+      };
+      var tile = function (card, name) {
+        var at = card.innerHTML.indexOf('<div class="ov-tl">' + name + ' ');
+        return at < 0 ? '' : card.innerHTML.slice(at, card.innerHTML.indexOf('</div></div></div>', at));
+      };
+      var bare = draw({ t0Ms: null, counts: { nRaw: null, nUsable: null, nBlocked: null } }),
+        full = draw({ t0Ms: Date.UTC(2026, 4, 12, 22), counts: { nRaw: 9, nUsable: 0, nBlocked: 0 } });
+      T.ok('an absent usable count is a dash, and a counted 0 stays 0', /ov-tv">—</.test(tile(bare, 'Usable')) && /ov-tv">0</.test(tile(full, 'Usable')), tile(bare, 'Usable') + tile(full, 'Usable'));
+      T.ok(
+        'an absent start is a dash, and a start is its date',
+        /ov-tv">—</.test(tile(bare, 'Starts')) && /ov-tv">2026-05-12 22:00</.test(tile(full, 'Starts')),
+        tile(bare, 'Starts') + tile(full, 'Starts')
+      );
+      T.eq(
+        'the mark of each tile',
+        ['Intervals', 'Usable', 'Starts', 'Match'].map((k) => (/ev ev-(\w+)/.exec(tile(full, k)) || [])[1]),
+        ['measured', 'measured', 'measured', 'heuristic']
+      );
+      T.ok('the name of the file is text', full.innerHTML.indexOf('&lt;img src=x&gt;.txt') > 0 && full.innerHTML.indexOf('<img') < 0, full.innerHTML.slice(0, 200));
+      T.eq(
+        'only the card with no start says that the Integrator cannot place it',
+        [bare, full].map((c) => c.innerHTML.indexOf('cannot place it beside other recordings') > 0),
+        [true, false]
+      );
+      T.eq('a file that the reader set aside is not red', draw({}, { frame: null, valid: null, skipped: true, note: 'x' }).className, 'rescard aside');
+
+      /* The saved results: the numbers of the shared line, each with the grade of its registry entry. */
+      var ev = [{}, {}, {}],
+        docs = [
+          { schema: { node: 'PulseDex' }, ganglior_events: ev, hrv: { time: { rmssd: 22.08 } } },
+          { schema: { node: 'OxyDex' }, nights: [{ odi4: { rate: 6.4 }, stats: { minSpo2: 81 } }, {}] },
+          { schema: { node: 'HRVDex' }, ganglior_events: ev, recording: { measurements: 17 } },
+          { schema: { node: 'GlucoDex' }, ganglior_events: ev, glucose: { nMeasured: 288 } },
+          { schema: { node: 'PpgDex' }, ganglior_events: ev },
+          { schema: { node: 'ECGDex' }, ganglior_events: ev, sleep: { stagesReason: 'no-network' } },
+          { schema: { node: 'MotionDex' }, ganglior_events: ev },
+          { schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 2.5 }, recording: { sessionCount: 4 } },
+          { schema: { node: 'CPAPDex' }, nights: [{ schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 7.5 }, recording: { sessionCount: 2 } }, {}] }
+        ];
+      var nums = (t) => (t.replace(/SpO₂|night 1 of/g, '').match(/\d+(\.\d+)?/g) || []).sort().join();
+      docs.forEach(function (doc, i) {
+        var rows = D.rows(doc, 'a_RR.txt');
+        T.eq('the rows hold each number of the shared line · ' + doc.schema.node + ' ' + i, nums(rows.map((r) => String(r.value).replace('1 of ', '')).join(' ')), nums(SO.nodeExportSummary(doc)));
+        T.eq(
+          'each number has a grade · ' + doc.schema.node + ' ' + i,
+          rows.filter((r) => !r.grade && !/^(night shown|sleep stages)$/.test(r.label)).map((r) => r.label),
+          []
+        );
+      });
+      var REG = { PulseDex: env.PULSE_REGISTRY, OxyDex: env.OXY_REGISTRY, CPAPDex: env.CPAP_REGISTRY, MotionDex: env.MOTION_REGISTRY },
+        keyed = [].concat
+          .apply(
+            [],
+            docs.map((d) => D.rows(d, 'a_RR.txt'))
+          )
+          .filter((r) => r.key);
+      T.eq(
+        'five kinds of result name their registry entry',
+        Array.from(new Set(keyed.map((r) => r.key)))
+          .sort()
+          .join(),
+        'CPAPDex.residualAHI,MotionDex.events,OxyDex.minSpo2,OxyDex.odi4,PulseDex.rmssd'
+      );
+      keyed.forEach(function (r) {
+        var k = r.key.split('.'),
+          entry = (REG[k[0]] || {})[k[1]];
+        T.eq('the grade is that of the registry · ' + r.key, r.grade, entry ? entry.evidence : 'no entry');
+      });
+      var ppi = D.rows(docs[0], 'Verity_PPI.txt'),
+        rr = D.rows(docs[0], 'H10_RR.txt'),
+        words = /RMSSD_PULSE_NOTE = '([^']+)'/.exec((env.sources || {})['ppgdex-profile.js'] || '');
+      T.eq('the rMSSD of a pulse file carries the warning of PpgDex, and that of a strap does not', [ppi[1].note, rr[1].note], [words && words[1], '']);
+      T.eq(
+        'an absent result is null, not 0',
+        D.rows({ schema: { node: 'PulseDex' } }, 'a').map((r) => r.value),
+        [null, null]
+      );
+      var kept = draw({}, { saved: D.rows({ schema: { node: 'PulseDex' }, ganglior_events: [] }, 'a') }).innerHTML;
+      T.ok(
+        'a saved card draws the rows with marks, and an absent one has a dash',
+        /events <span class="ev ev-heuristic"><\/span><\/span><b>0</.test(kept) && /rMSSD, ms <span class="ev ev-validated"><\/span><\/span><b><i class="muted">— not in the export/.test(kept),
+        kept.slice(-900)
+      );
+    });
+
     group('Data Unifier emit — a click with no export says which of its causes it has', 'data-unifier-app · signal-orchestrate · §∅ · absence · known-answer', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '',
         SO = env.SignalOrchestrate,
@@ -6309,7 +6425,7 @@
       }
       var body = _appSlice(T, src, 'emitOutcome');
       var click = function (emit, why, down) {
-        return new Function('window', 'emitNodeExport', '_emitNote', '_hostFail', body + 'return emitOutcome;')(
+        return new Function('window', 'emitNodeExport', '_hostFail', body + 'return emitOutcome;')(
           {
             SignalOrchestrate: {
               exportRefusal: function () {
@@ -6318,9 +6434,6 @@
             }
           },
           emit,
-          function () {
-            return 'the summary';
-          },
           down || {}
         )({ signalType: 'spo2' });
       };
@@ -6334,7 +6447,7 @@
       };
       var doc = { schema: {} };
       var good = click(gives(doc), null);
-      T.ok('CONTROL · an export reaches the download with its summary', good.exp === doc && good.note === 'the summary · drop into Integrator', good.note);
+      T.ok('CONTROL · an export reaches the download, and the line has no result', good.exp === doc && good.note === 'Saved. Open the file in the Integrator.', good.note);
       var said = click(gives(null), { reason: 'cadence-too-coarse', detail: 'one reading each 5 s' });
       T.eq('a refusal by the node prints its own words', said.note, 'no export: the spo2 analysis refused this file: one reading each 5 s');
       T.eq('…and no download', said.exp, null);

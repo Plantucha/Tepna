@@ -129,7 +129,7 @@
     } catch (e) {
       return { exp: null, note: 'no export: ' + (_hostFail[st] ? 'the ' + st + ' parser host did not boot: ' + _hostFail[st] : 'the ' + st + ' analysis stopped: ' + ((e && e.message) || e)) };
     }
-    if (exp && exp.refused !== true) return { exp: exp, note: _emitNote(exp) + ' · drop into Integrator' };
+    if (exp && exp.refused !== true) return { exp: exp, note: 'Saved. Open the file in the Integrator.' };
     var why = exp || window.SignalOrchestrate.exportRefusal(frame);
     return {
       exp: null,
@@ -149,6 +149,7 @@
   var _hostFail = {};
 
   function pillClass(res) {
+    if (res.skipped) return 'aside'; // the choice of the reader is not a failure
     if (isWaiting(res)) return 'warn'; // it waits for the reader; it did not fail
     if (!res.frame) return 'unknown';
     if (res.frame.usable && res.valid.ok) return res.frame.t0Ms == null ? 'warn' : 'ok';
@@ -162,11 +163,75 @@
   function esc(s) {
     return escapeHTML(s);
   }
-  // Node-agnostic emit note — delegates to the ONE shared summarizer in
-  // signal-orchestrate.js (SIGNAL-ADAPTER-FOLLOWUPS-II §5 / -III §3), so the per-node
-  // one-liner is no longer copy-branched here AND in OverDex.
-  function _emitNote(exp) {
-    return window.SignalOrchestrate && window.SignalOrchestrate.nodeExportSummary ? window.SignalOrchestrate.nodeExportSummary(exp) : 'computed';
+  /* The results of a saved export, for the details of its card. They are the numbers of the shared
+     `nodeExportSummary`, which gives one line of text and has no place for an evidence mark. This page
+     does not carry the registries, so `key` names the entry that gives each grade and a test compares
+     the two. A count of events with no entry of its own is a rule of thumb: a rule of the node finds
+     each event. */
+  function savedRows(exp, fileName) {
+    var node = exp.schema && exp.schema.node,
+      rec = exp.recording || {},
+      nights = Array.isArray(exp.nights) ? exp.nights : [],
+      rows = [],
+      add = function (label, value, grade, key, note) {
+        rows.push({ label: label, value: value == null ? null : value, grade: grade, key: key || null, note: note || '' });
+      },
+      events = function (label, grade, key) {
+        add(label, Array.isArray(exp.ganglior_events) ? exp.ganglior_events.length : null, grade || 'heuristic', key);
+      };
+    if (nights.length > 1) add('night shown', '1 of ' + nights.length, null);
+    if (node === 'CPAPDex' && nights[0])
+      return rows.concat(savedRows({ schema: exp.schema, ganglior_events: nights[0].ganglior_events, recording: nights[0].recording, metrics: nights[0].metrics }, fileName));
+    if (node === 'PulseDex') {
+      var time = (exp.hrv && exp.hrv.time) || {};
+      events('events');
+      /* A PPI file holds the intervals of a pulse sensor. The words are those of PpgDex. */
+      add(
+        'rMSSD, ms',
+        time.rmssd,
+        'validated',
+        'PulseDex.rmssd',
+        /PPI/i.test(fileName || '') ? 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.' : ''
+      );
+    } else if (node === 'OxyDex') {
+      var n = nights[0] || {};
+      add('ODI 4 %, per hour', n.odi4 && n.odi4.rate, 'validated', 'OxyDex.odi4');
+      add('lowest SpO₂, %', n.stats && n.stats.minSpo2, 'measured', 'OxyDex.minSpo2');
+    } else if (node === 'HRVDex') {
+      events('events');
+      add('measurements', rec.measurements, 'measured');
+    } else if (node === 'GlucoDex') {
+      events('glucose events');
+      add('readings', exp.glucose && exp.glucose.nMeasured, 'measured');
+    } else if (node === 'MotionDex') {
+      events('posture changes', 'experimental', 'MotionDex.events');
+    } else if (node === 'CPAPDex') {
+      events('events');
+      add('residual AHI, per hour', exp.metrics && exp.metrics.residualAHI, 'measured', 'CPAPDex.residualAHI');
+      add('sessions', rec.sessionCount != null ? rec.sessionCount : Array.isArray(rec.sessions) ? rec.sessions.length : null, 'measured');
+    } else {
+      events('events');
+      if (exp.sleep && !exp.sleep.suppressed && exp.sleep.stagesReason) add('sleep stages', 'not scored: ' + exp.sleep.stagesReason, null);
+    }
+    return rows;
+  }
+  function savedHTML(rows) {
+    return (
+      '<div class="prov du-saved">Results in the saved file</div>' +
+      rows
+        .map(function (r) {
+          return (
+            '<div class="kv"><span>' +
+            r.label +
+            (r.grade ? ' <span class="ev ev-' + r.grade + '"></span>' : '') +
+            '</span><b>' +
+            (r.value == null ? '<i class="muted">— not in the export</i>' : esc(String(r.value))) +
+            '</b></div>' +
+            (r.note ? '<div class="prov">' + r.note + '</div>' : '')
+          );
+        })
+        .join('')
+    );
   }
   function fmtClock(ms) {
     if (ms == null) return '—';
@@ -338,11 +403,15 @@
       '<div class="resbody">' +
       nums +
       reasons +
-      (body ? '<details class="acc-details du-more"><summary>All details of the file</summary><div class="du-rows">' + body + '</div></details>' : '') +
+      (body ? '<details class="acc-details du-more"><summary>All details of the file</summary><div class="du-rows">' + body + (res.saved ? savedHTML(res.saved) : '') + '</div></details>' : '') +
       '</div>' +
       (r.ambiguous ? '<div class="resfoot">' + ambiguousControl(res, idx) + '</div>' : '') +
       (canEmit
-        ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">Save for the Integrator</button><span class="emitnote"></span></div>'
+        ? '<div class="resfoot"><button class="emit" data-idx="' +
+          idx +
+          '">Save for the Integrator</button><span class="emitnote">' +
+          (res.saved ? 'Saved. Open the file in the Integrator.' : '') +
+          '</span></div>'
         : noComputePath
           ? '<div class="resfoot"><span class="emitnote">' +
             (hostWhy ? 'the ' + esc(f.signalType) + ' parser host did not boot: ' + esc(String(hostWhy)) : 'no compute path for signalType ' + esc(f.signalType)) +
@@ -569,7 +638,14 @@
       if (!res || !res.frame) return;
       var out = emitOutcome(res.frame);
       var note = btn.parentElement.querySelector('.emitnote');
-      if (out.exp) download(exportName(res), out.exp);
+      if (out.exp) {
+        download(exportName(res), out.exp);
+        var first = !res.saved,
+          cardEl = btn.parentElement.parentElement,
+          rowsEl = cardEl && cardEl.querySelector('.du-rows');
+        res.saved = savedRows(out.exp, res.file.name);
+        if (first && rowsEl) rowsEl.insertAdjacentHTML('beforeend', savedHTML(res.saved));
+      }
       if (note) note.textContent = out.note;
     });
 
