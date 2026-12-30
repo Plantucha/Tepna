@@ -318,8 +318,11 @@ function hrvRmssdClass(v) {
    SDNN, Stress and rMSSD vs baseline. Until 2026-12-02 the null arm painted `bad` with `--status-concern` and
    the headline "Upload data to analyze", over four measured subscores, and an ECGDex envelope of
    eight all-night records drew the same string. The absence now reads in the neutral hue, and the
-   headline names the column it lacks (Tern decision, board #11586 A1). */
-function hrvHeroTier(score, reason) {
+   headline names the column it lacks (Tern decision, board #11586 A1).
+   Only a file of Welltory holds this score. In a file of another app the refusal of the row is thus
+   not the cause, and `vendorFile` false gives the words that the score card gives. */
+function hrvHeroTier(score, reason, vendorFile = true) {
+  if (score == null && reason && !vendorFile) return { color: 'neutral', tier: 'No Welltory score in this file' };
   if (score == null && typeof reason === 'string' && reason) return { color: 'neutral', tier: 'No value: ' + hrvReasonWords(reason).replace('clock of the device', 'clock') };
   if (score == null) return { color: 'neutral', tier: 'No Welltory score in this import' };
   const color = hrvTone('_hrv', score);
@@ -505,7 +508,7 @@ function renderHero(r, prev) {
 
   // Headline = HRV Score (the app's primary "today" readiness indicator)
   const score = hrvRounded('_hrv', num(r._hrv));
-  const band = hrvHeroTier(score, r._valueReason);
+  const band = hrvHeroTier(score, r._valueReason, r._upReason === 'no-upstream-export');
   const tier = band.tier;
   const cssColor = hrvHeroCss(band.color);
 

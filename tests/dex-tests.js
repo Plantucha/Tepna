@@ -88654,8 +88654,16 @@
       );
       T.ok('🔴 a score card names the file, and not the clock', /no Welltory score in this file/.test(one('overview', 'Stress')), one('overview', 'Stress'));
       T.ok(
+        '🔴 the sidebar gives the reason that the HRV Score card gives',
+        text(one('overview', 'HRV Score'))
+          .toLowerCase()
+          .indexOf(said.hrvHeroTier(null, 'clock-seam', false).tier.toLowerCase()) >= 0,
+        said.hrvHeroTier(null, 'clock-seam', false).tier + ' | ' + text(one('overview', 'HRV Score'))
+      );
+      T.ok(
         'a file of Welltory has the score, so there the clock is the cause',
-        (draw([row(3, { _valueReason: 'clock-seam', _hrv: null, _upReason: 'no-upstream-export' })]), /refused: the clock/.test(one('overview', 'Stress')))
+        (draw([row(3, { _valueReason: 'clock-seam', _hrv: null, _upReason: 'no-upstream-export' })]), /refused: the clock/.test(one('overview', 'Stress'))) &&
+          said.hrvHeroTier(null, 'clock-seam', true).tier === 'No value: the clock made a step'
       );
       draw([row(1, { _valueReason: 'clock-seam', _hrv: null, _rmssd: null, _sdnn: null }), row(3)]);
       T.eq('🔴 a refused row is not a day with a value', el('hxCover').textContent, '1 of 3 days have a value · 1 refused');
@@ -88810,6 +88818,12 @@
         at2 = (d, h) => ({ _date: new Date(Date.UTC(2026, 1, d, h, 5)) }),
         tip = w.HrvLook.tipText(two, 0, [at2(1, 7), at2(1, 21), at2(2, 7)]);
       T.ok('🔴 the pointer gives each reading of one day with its time', /07:05 40/.test(tip) && /21:05 50/.test(tip) && !/60/.test(tip), tip);
+      var gap = { days: [D1 - 2, D1 - 1, D1, D1], data: [{ y: [30, null, 40, 50], dp: 0, name: '' }] };
+      T.ok(
+        '🔴 and an empty day before it takes no time away',
+        /07:05 40/.test(w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])) && /21:05 50/.test(w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])),
+        w.HrvLook.tipText(gap, 2, [at2(-1, 7), at2(1, 7), at2(1, 21)])
+      );
       T.ok('CONTROL: a day with one reading needs no time', /<span>60<\/span>/.test(w.HrvLook.tipText(two, 2, [at2(1, 7), at2(1, 21), at2(2, 7)])));
 
       w._patPearson = (a, b) => ({ r: 0.5, n: a[0] === 41.4 ? 9 : 4 });
@@ -183967,7 +183981,10 @@
       if (!rsrc || !asrc) {
         T.skip('hrvdex-render.js and hrvdex-app.js readable as source', 'env.sources entry absent in this lane');
       } else {
-        T.ok('A1 · renderHero reads its band from the hoisted function', /const band = hrvHeroTier\(score, r\._valueReason\);/.test(rsrc));
+        T.ok(
+          'A1 · renderHero reads its band from the hoisted function, and tells it if the file is of Welltory',
+          /const band = hrvHeroTier\(score, r\._valueReason, r\._upReason === 'no-upstream-export'\);/.test(rsrc)
+        );
         T.ok('A1 · and its hue from hrvHeroCss', /const cssColor = hrvHeroCss\(band\.color\);/.test(rsrc));
         T.ok('A1 · and its note from hrvHeroNote', /const note = hrvHeroNote\(score, r\._valueReason\);/.test(rsrc));
         T.ok('A1 · no code line still ASSIGNS the old upload headline (ANTI-VACUITY)', !/'Upload data to analyze'/.test(rsrc));
@@ -233903,9 +233920,9 @@
              import short one column: its tier names the refusal, and its bench card takes no band class.
              Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
              keeps its band. */
-          var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _date: d0 });
+          var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _upReason: 'no-upstream-export', _date: d0 });
           T.ok(
-            'HR-3 F1 · a clock-seam row names the refusal in its tier',
+            'HR-3 F1 · a clock-seam row of a Welltory file names the refusal in its tier',
             heroRef.indexOf('No value: the clock made a step') >= 0 && heroRef.indexOf('No Welltory score in this import') < 0,
             heroRef.slice(0, 200)
           );

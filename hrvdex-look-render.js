@@ -621,7 +621,9 @@
   function tipText(s, i, rows) {
     const say = (d, k) => (d.name ? d.name + ' ' : '') + (fin(d.y[k]) ? (s.plus ? signed(d.y[k], d.dp) : nf(d.y[k], d.dp)) : 'no value');
     const same = s.days.map((_, k) => k).filter((k) => s.days[k] === s.days[i]);
-    const time = (k) => (same.length > 1 && rows && rows.length === s.days.length ? new Date(rows[k]._date.getTime()).toISOString().slice(11, 16) + ' ' : '');
+    /* The day axis also has a slot for each empty day, so a reading finds its row by the date. */
+    const own = same.length > 1 && rows ? rows.filter((r) => dayOf(r) === s.days[i]) : [];
+    const time = (k) => (own.length === same.length ? new Date(own[same.indexOf(k)]._date.getTime()).toISOString().slice(11, 16) + ' ' : '');
     return `<b>${dayFull(s.days[i])}</b>` + same.map((k) => s.data.map((d) => `<span>${time(k)}${say(d, k)}</span>`).join('')).join('');
   }
   let tip = null;
