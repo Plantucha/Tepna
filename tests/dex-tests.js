@@ -161174,6 +161174,14 @@
           JSON.stringify(stat(half)),
           '{"ok":true,"text":"✅ no daily total · servings → 1 meal markers · 1 row(s) refused: the date or the time could not be read"}'
         );
+        var sumOf = function (log) {
+          return [log.nDays, log.daily[0] && log.daily[0].carbs, (log.mealMarkers || []).map((m) => m.minOfDay + ':' + m.carbsTotal).join()].join('|');
+        };
+        var dinner = pn('Date,Time,Group,Carbs (g)\n2026-07-13,6:30 PM,Dinner,45');
+        var atDinner = (dinner.mealMarkers || []).map((m) => m.minOfDay + ':' + m.carbsTotal).join();
+        T.ok('food log · CONTROL · the dinner alone is one meal', dinner.mealMarkers.length === 1 && /:45$/.test(atDinner), atDinner);
+        T.eq('food log · a Total row with no time is the sum of the day and no meal', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
+        T.eq('food log · …and one with a time is no meal too', sumOf(pn('Date,Time,Group,Carbs (g)\n2026-07-13,11:59 PM,Total,120\n2026-07-13,6:30 PM,Dinner,45')), '1|120|' + atDinner);
         T.eq(
           'food log · CONTROL · a log with a Total row still gives its count of days',
           stat(pn('Date,Time,Group,Carbs (g)\n2026-07-13,,Total,120\n2026-07-13,6:30 PM,Dinner,45')).text.split(' servings')[0],
