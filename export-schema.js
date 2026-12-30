@@ -448,7 +448,10 @@
       /* The epochs a clock seam refused, per night: `{ series, tMin, reason, seams }`, two counts and two
          enums. Without it a refused epoch reads as one the ring never recorded (§∅). Measured on the refold
          of 2026-12-19: 1 of 127 nights carries it, and the scrub dropped it there. */
-      'clockSeamRefusals'
+      'clockSeamRefusals',
+      /* OxyDex: why a value of the night is absent (Tern #31237, 2026-12-29). `oxydex-cross.js` reads it.
+         The scrub kept the null and dropped its reason. STRUCTURES below declares each word. */
+      'absentReasons'
     ],
     elementSchema: ['name', 'version', 'node', 'nodeVersion', 'generated', 'doc', 'units', 'provenance', 'scrubbed', 'scrubDropped'],
     elementRecording: [
@@ -475,6 +478,8 @@
       'therapyHours',
       'sessionCount',
       'sessions',
+      // how the night ended, the twin of the `recording` key (CPAPDex)
+      'ending',
       'offMaskGaps',
       /* The same three as `recording` above, for the same measured reason — a per-element recording
          block is the same content per night. */
@@ -642,7 +647,26 @@
 
   /* The same list for the envelope and its elements. It is empty: `signalQuality` was the last entry,
      and _SIGNAL_QUALITY below declares each of its leaves (2026-12-26). */
-  var ENVELOPE_DROPS = { open: [] };
+  var ENVELOPE_DROPS = {
+    open: [],
+    /* The same for one element of a series, read from a run of each builder with two records (2026-12-29).
+       `intended` names a file or an instrument. Nobody has read the `elementOpen` keys yet. */
+    elementIntended: ['file', 'recording.device', 'recording.fname'],
+    elementOpen: [
+      // PulseDex: the count of events with no place on the clock
+      'nEventsWithheld',
+      'eventsWithheldByReason',
+      'schema.bus',
+      // PpgDex
+      'morphologyReason',
+      'motion',
+      'validation',
+      'recording.cpapInUse',
+      'recording.site',
+      'recording.siteReason',
+      'recording.siteSource'
+    ]
+  };
 
   /* ES-C — the element has its own object, because the five keys below take a guard on the element
      only. The envelope has no guard on them: nobody read each envelope writer of `windows`. */
@@ -774,7 +798,23 @@
      (HRV_METRIC_COLUMNS). A test holds this list to that one. */
   var HRV_COLUMN_NAMES = ['Measurement HR', 'Mean RR', 'SDNN', 'rMSSD', 'MxDMn', 'pNN50', 'AMo50', 'Mode', 'Total power', 'HF', 'LF', 'VLF'];
 
+  /* The metric ids of `oxydex-cross.js`, and each reason that OxyDex writes for one of them. A test holds
+     both lists to the source of the node. */
+  var OXY_ABSENT_METRICS = ['odi4', 'meanSpo2', 't90', 'nsi', 'sleepEff', 'meanHr', 'pbIndex'];
+  var OXY_ABSENT_REASONS = [
+    'motion-column-absent',
+    'motion-column-stuck',
+    'no-measured-spo2',
+    'under-60-measured-seconds',
+    'no-measured-component',
+    'no-measured-pulse',
+    'no-recorded-minutes',
+    'profile-limit'
+  ];
+  /* How a CPAP recording ended, in the words of `cpapdex-edf.js`. */
+  var ENDING_WORDS = { state: ['complete', 'interrupted', 'unknown'], reason: ['file-cut-short'], basis: ['device-header', 'file-size'] };
   var _REC_STRUCTURES = {
+    ending: _rec({ state: _oneOf(ENDING_WORDS.state), reason: _oneOf(ENDING_WORDS.reason), basis: _oneOf(ENDING_WORDS.basis) }),
     /* PulseDex: one record of the scan. GlucoDex: one entry for each change of the zone. */
     clockSeams: _listOrRec(_list(_rec(_with(_nums(['tMs', 'fromOffsetMin', 'toOffsetMin', 'stepMin']), { reason: _TOKEN }))), _rec(_nums(['n', 'maxDisagreeMs', 'boundMs']))),
     /* PulseDex, PpgDex and ECGDex: the parts of a split recording. Part numbers and one reason. */
@@ -1075,11 +1115,20 @@
 
   /* block → key → shape. The element has the shapes of the envelope, because one record and two
      records must give the same block. */
+  /* An element takes each structure of the envelope, and the reasons of an OxyDex night. */
+  var _ELEM_STRUCTURES = _with(_with({}, _ENV_STRUCTURES), {
+    absentReasons: _rec(
+      OXY_ABSENT_METRICS.reduce(function (parts, id) {
+        parts[id] = _oneOf(OXY_ABSENT_REASONS);
+        return parts;
+      }, {})
+    )
+  });
   var STRUCTURES = {
     recording: _REC_STRUCTURES,
     elementRecording: _REC_STRUCTURES,
     envelope: _ENV_STRUCTURES,
-    element: _ENV_STRUCTURES
+    element: _ELEM_STRUCTURES
   };
 
   /* ES-1 F2 — what `validateNodeExport` (crossnight-envelope.js) needs in `schema`. `required`
@@ -1291,6 +1340,9 @@
     IDENTITY_KEYS: IDENTITY_KEYS,
     RECORDING_DROPS: RECORDING_DROPS,
     ENVELOPE_DROPS: ENVELOPE_DROPS,
+    OXY_ABSENT_METRICS: OXY_ABSENT_METRICS,
+    OXY_ABSENT_REASONS: OXY_ABSENT_REASONS,
+    ENDING_WORDS: ENDING_WORDS,
     STRUCTURES: STRUCTURES,
     HRV_COLUMN_NAMES: HRV_COLUMN_NAMES,
     SQ_FILES: SQ_FILES,

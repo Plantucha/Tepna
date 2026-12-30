@@ -298,7 +298,7 @@
     const why = (code) => reasonText(opts.words, code);
     const absentText = esc(opts.absentText || 'left out of the analysis'),
       head = opts.absentText ? absentText.charAt(0).toUpperCase() + absentText.slice(1) : 'Left out';
-    const S = { open: false, t0Ms: null, total: 0, sec: 0, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
+    const S = { open: false, t0Ms: null, total: 0, sec: 0, first: 0, moved: false, span: null, view: null, lanes: [], second: null, extra: new Set(), key: null };
 
     function setView() {
       const T = S.total,
@@ -374,8 +374,10 @@
       point(id, S.lanes, S.view);
       if (S.second) point(S.second.id, S.second.lanes, S.second.view);
       const chip = opts.chip ? $(opts.chip) : null;
+      if (S.sec !== S.first) S.moved = true;
       if (chip) {
-        chip.hidden = false;
+        /* Before the reader moves the line there is no selected time to go back to. */
+        chip.hidden = !S.moved;
         (chip.querySelector('b') || chip).textContent = clock(S.t0Ms, S.sec, true);
       }
       marks();
@@ -517,7 +519,8 @@
       if (o.key !== S.key) {
         S.key = o.key;
         S.span = null;
-        S.sec = o.sec;
+        S.sec = S.first = o.sec;
+        S.moved = false;
       }
       build();
       setView();
