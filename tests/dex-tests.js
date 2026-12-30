@@ -223379,7 +223379,7 @@
 
       // 6 · ECGDex: the parts come from the stretches of the signal lane
       var ck = read('ecgdex-checks-render.js');
-      from = ck.indexOf('  function timeParts(r, total, toSec) {');
+      from = ck.indexOf('  function leftOut(t, tt) {');
       to = ck.indexOf('  function qualityCharts(', from);
       T.ok('6 · control · the parts of ECGDex were found', from > 0 && to > from);
       if (from > 0 && to > from) {
@@ -223391,13 +223391,16 @@
               { a: 200, b: 230, reason: 'no beat found' },
               { a: 220, b: 240, reason: 'flat trace' }
             ],
-            low: [{ a: 235, b: 250 }]
+            low: [{ a: 500, b: 700 }]
           })
         };
         var ecg = new Function('window', 'HOLE_SEC', ck.slice(from, to) + '\nreturn timeParts;')(w, 5);
         var secs = (r) => (ecg(r, 1000, (x) => x).match(/<td>([^<]*)<\/td><td>/g) || []).map((x) => x.replace(/<[^>]+>/g, '')).join(', ');
-        T.eq('6 · used, low, cut, no signal', secs({ times: [3, 998] }), '14 min, 10 s, 2 min, 40 s');
-        T.eq('6 · the time before the first beat and after the last one is no signal', secs({ times: [100, 900] }), '13 min, 10 s, 2 min, 2 min');
+        T.eq('6 · used, low, cut, no signal', secs({ times: [3, 235.5, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249.5, 998], tt: [3, 998] }), '14 min, 10 s, 2 min, 40 s');
+        T.eq('6 · a beat that the filter removed is not in the used part', secs({ times: [3, 300, 400, 401, 402, 998], tt: [3, 300, 998] }), '14 min, 3 s, 2 min, 40 s');
+        T.eq('6 · two removed beats with a kept beat between them are two stretches', secs({ times: [3, 400, 420, 440, 998], tt: [3, 420, 998] }), '14 min, 2 s, 2 min, 40 s');
+        T.ok('6 · no list of the used beats: no bar', !/fm-bar/.test(ecg({ times: [3, 998] }, 1000, (x) => x)));
+        T.eq('6 · the time before the first beat and after the last one is no signal', secs({ times: [100, 900], tt: [100, 900] }), '13 min, 0 s, 2 min, 2 min');
         T.ok('6 · no beat: no bar', !/fm-bar/.test(ecg({ times: [] }, 1000, (x) => x)));
       }
 

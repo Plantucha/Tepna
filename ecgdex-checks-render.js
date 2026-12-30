@@ -255,14 +255,29 @@
     return GRADES.filter((g) => n[g]).map((g) => ({ name: g === 'heuristic' ? 'rule of thumb' : g, v: n[g], text: String(n[g]) }));
   }
 
+  /* The stretches of the beats that the analysis left out of the variability numbers. The filter drops a beat for its
+     own score, and also for the confidence of the beats near it. */
+  function leftOut(t, tt) {
+    const kept = new Set(tt),
+      out = [];
+    for (let k = 0; k < t.length; k++) {
+      if (kept.has(t[k])) continue;
+      if (k && out.length && !kept.has(t[k - 1])) out[out.length - 1].b = t[k] + 0.5;
+      else out.push({ a: t[k] - 0.5, b: t[k] + 0.5 });
+    }
+    return out;
+  }
+
   /** The recorded time in parts. A second takes the first cause that fits it: the cut, then no beat, then low quality.
-      The stretches are those of the signal lane, so the bar and the lane agree. */
+      The cut and the holes are those of the signal lane. The lane marks only the single beats of a low score, so the
+      part of low quality is longer here than in the lane. */
   function timeParts(r, total, toSec) {
     const F = window.DexForms,
       o = { title: 'Recorded Time', label: 'Coverage' };
     const t = r.times || [];
     if (!window.ECGNight || !toSec || !t.length || !(total > 0)) return F.absent(o, 'the analysis found no beat in this recording');
-    const { out, low } = window.ECGNight.signalSpans(r, total, toSec),
+    if (!r.tt) return F.absent(o, 'the analysis did not name the beats that it used');
+    const { out } = window.ECGNight.signalSpans(r, total, toSec),
       cut = (g) => g.reason === 'settling time' || g.reason === 'end-cut';
     const none = out.filter((g) => !cut(g)),
       last = t[t.length - 1];
@@ -272,7 +287,7 @@
     const s = F.split(total, [
       { k: 'off', spans: out.filter(cut) },
       { k: 'none', spans: none },
-      { k: 'low', spans: low }
+      { k: 'low', spans: leftOut(t, r.tt) }
     ]);
     return F.timeBar(
       Object.assign(o, {
