@@ -1428,6 +1428,7 @@
           head: { appendChild: function () {} },
           documentElement: { appendChild: function () {} },
           body: {
+            dataset: {},
             classList: {
               add: function () {},
               remove: function () {},
@@ -1505,6 +1506,8 @@
         set: function () {}
       };
       box.GLUUI = {
+        dayText: (env.GLUUI || {}).dayText || ((ms) => String(ms)),
+        alignText: (env.GLUUI || {}).alignText || ((f) => f.alignNote),
         COLORS: { green: '#39d98a', amber: '#ffb84d', red: '#ff6b7a', teal: '#3DE0D0', dim: '#6F8096', blue: '#4aa8ff' },
         GlucoScope: function () {
           this.view = { start: 0, span: 2 };
@@ -2032,7 +2035,8 @@
       var rvNode = env.GlucoDex.compute({ tMs: rvT, vMgdl: rvV, unit: 'mg/dL', t0Ms: rvT[0] });
       var rvWant = {
         'Mean glucose': [String(rvR.mean), 'mg/dL'],
-        GMI: [String(rvR.gmi), '%'],
+        // four days: the card says that the record is short of the 14 days of a GMI
+        'GMI (under 14 d)': [String(rvR.gmi), '%'],
         'Time in Range': [String(rvR.tir.tir), '% (70\u2013180)'],
         'Time Below': [String(+(rvR.tir.tbr1 + rvR.tir.tbr2).toFixed(1)), '% (&lt;70)'],
         'Time Above': [String(+(rvR.tir.tar1 + rvR.tir.tar2).toFixed(1)), '% (&gt;180)'],
@@ -2053,7 +2057,9 @@
       T.eq('the export for the Integrator gives all nine cards the values of the result', rvCards(rvNode), rvWant);
       T.ok(
         'the line above the cards holds the same values for the file of the JSON button',
-        cap.glucoReviewView(env.GlucoDex.loadOwnExport(rvSum)).indexOf('Mean ' + rvR.mean + ' mg/dL \u00b7 GMI ' + rvR.gmi + '% \u00b7 TIR ' + rvR.tir.tir + '% \u00b7 CV ' + rvR.cv + '%') >= 0
+        cap
+          .glucoReviewView(env.GlucoDex.loadOwnExport(rvSum))
+          .indexOf('Mean ' + rvR.mean + ' mg/dL \u00b7 GMI (under 14 d) ' + rvR.gmi + '% \u00b7 TIR ' + rvR.tir.tir + '% \u00b7 CV ' + rvR.cv + '%') >= 0
       );
       var rvEdit = function (json, change) {
         var j = JSON.parse(JSON.stringify(json));
@@ -23686,7 +23692,14 @@
         T.eq('no local-clock date setter survives in the file', (gc.match(/\.set(?:FullYear|Month|Date|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
         T.eq('and no local-clock getter either', (gc.match(/\.get(?:FullYear|Month|Date|Day|Hours|Minutes|Seconds|Milliseconds)\s*\(/g) || []).length, 0);
         var locs = gc.match(/toLocale(?:Date|Time)String\([^;]*?\)/g) || [];
-        T.ok('the file still prints dates through toLocale*String', locs.length >= 4, 'census went vacuous — ' + locs.length + ' calls found');
+        /* Most dates of the page now take one form from GLUUI.dayText, which reads getUTC* only. */
+        var dayCalls = (gc.match(/\bUI\.(?:dayText|alignText)\(/g) || []).length;
+        T.ok('the file still prints dates, through toLocale*String or the one date form', locs.length + dayCalls >= 4, 'census went vacuous — ' + locs.length + ' + ' + dayCalls + ' calls found');
+        T.eq(
+          'the one date form reads the UTC parts of the stamp',
+          env.GLUUI && env.GLUUI.dayText ? env.GLUUI.dayText(Date.UTC(2026, 4, 18, 0, 5)) + ' / ' + env.GLUUI.dayText(Date.UTC(2026, 4, 18, 23, 55)) : 'Mon 18 May / Mon 18 May',
+          'Mon 18 May / Mon 18 May'
+        );
         var zoned = locs.filter(function (x) {
           return x.indexOf("timeZone: 'UTC'") >= 0;
         });
@@ -72668,7 +72681,7 @@
       }
       var mk = function () {
         var rig = _dropRig(),
-          st = { shown: null, chip: null, err: '', review: null, rig: rig };
+          st = { shown: null, chip: null, err: '', review: null, pages: null, cls: {}, load: 0, rig: rig };
         st.api = new Function(
           '$',
           'document',
@@ -72685,17 +72698,28 @@
             'function clearAlertsExceptInfo() {}\n' +
             'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
             'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
-            'function renderAll(r) { st.shown = r.id; }\n' +
+            'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
             ['loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
               .map(function (n) {
                 return _appSlice(T, src, n);
               })
               .join('\n') +
-            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll };'
+            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll, record: function () { return RESULT; } };'
         )(
           rig.el,
           {
-            body: rig.el('body'),
+            body: Object.assign(rig.el('body'), {
+              dataset: {},
+              classList: {
+                add: function (c) {
+                  st.cls[c] = 1;
+                  if (c === 'is-loading') st.load++;
+                },
+                remove: function (c) {
+                  delete st.cls[c];
+                }
+              }
+            }),
             getElementById: rig.el,
             querySelectorAll: function () {
               return [];
@@ -72704,9 +72728,17 @@
           {
             DexPatientGen: 1,
             SYNTH: 1,
+            GluPages: {
+              clear: function () {
+                st.pages = null;
+              },
+              review: function (rec) {
+                st.pages = 'review ' + rec.startEpochMs;
+              }
+            },
             GlucoDex: {
               loadOwnExport: function () {
-                return { ok: true };
+                return { ok: true, recording: { startEpochMs: 7 } };
               }
             }
           },
@@ -72799,6 +72831,59 @@
       s.api.clear();
       r.end('slow.csv');
       T.eq('after Clear all an older read shows nothing', s.shown + ' ' + s.chip, 'null null');
+
+      /* The faults of the second reader (board #31284, #31285). */
+      var OWN = '{"schema":{"name":"ganglior.node-export"}}';
+      s = mk();
+      r = s.rig;
+      s.api.load(r.file('a.csv', 'a'));
+      r.end('a.csv');
+      T.eq('a load ends with no loading state', s.load + ' ' + !!s.cls['is-loading'] + ' ' + !!s.cls['has-data'], '1 false true');
+      r.el('tblBody').innerHTML = '<tr><td>a</td></tr>';
+      T.eq('control · the app holds the record before the review', s.api.record() && s.api.record().id, 'a');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      T.eq('a review leaves no record in the app and no row in All Numbers', s.api.record() + ' | ' + r.el('tblBody').innerHTML, 'null | ');
+      T.eq('a review after a record leaves no page of the record', s.review + ' | ' + s.pages + ' | ' + s.chip, 'shown | review 7 | own.json');
+      s.api.load(r.file('bad.csv', 'bad'));
+      r.end('bad.csv');
+      T.eq('a file that is refused leaves the review on the page', s.review + ' | ' + s.pages, 'shown | review 7');
+      s.api.load(r.file('b.csv', 'b'));
+      r.end('b.csv');
+      T.eq('a record after a review takes the page', s.review + ' | ' + s.pages + ' | ' + s.chip, 'null | b | b.csv');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      s.api.demo();
+      r.tick();
+      T.eq('a synthetic record after a review takes the page', s.review + ' | ' + s.pages, 'null | demo');
+      s.api.clear();
+      T.eq('Clear all clears the pages', s.pages + ' ' + !!s.cls['has-data'], 'null false');
+      s.api.load(r.file('own.json', OWN));
+      r.end('own.json');
+      s.api.clear();
+      T.eq('Clear all after a review leaves no review card', s.review + ' ' + s.pages, 'null null');
+      s.api.load(r.file('h.csv', 'hollow'));
+      r.end('h.csv');
+      T.eq('a record that the analysis refuses ends the loading state too', !!s.cls['is-loading'], false);
+
+      /* The line of the ECGDex file names the year, as before the new date form (board #31289). */
+      if (!env.GLUUI) {
+        T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var rigE = _dropRig(),
+        errE = '';
+      new Function('$', 'UI', 'FileReader', 'showErr', 'showOK', 'var RESULT = null, ECGJSON = null, FUSION = null;\n' + _appSlice(T, src, 'loadECGJSON') + '\nreturn loadECGJSON;')(
+        rigE.el,
+        env.GLUUI,
+        rigE.Reader,
+        function (m) {
+          errE = m;
+        },
+        function () {}
+      )(rigE.file('ecg.json', JSON.stringify({ schema: { node: 'ECGDex', version: '2.1' }, recording: { startEpochMs: Date.UTC(2026, 4, 21, 23, 0) } })));
+      rigE.end('ecg.json');
+      T.eq('the line of the ECGDex file gives the day and the year', errE + rigE.el('ecgJsonStatus').textContent, '✅ schema 2.1 · Thu 21 May 2026');
     });
 
     /* X1 to X3 (Tern #24204): the export of a frame-file night. */
@@ -155846,6 +155931,7 @@
         // against this guard, so every value tile leads with evBadge() and no tile was ever bare.
         'eegdex-render.js',
         'eegdex-night-render.js',
+        'glucodex-pages-render.js',
         'oxydex-look-render.js',
         'hrvdex-look-render.js',
         'pulsedex-look-render.js',
@@ -155920,6 +156006,11 @@
           'a number card': /tile\(ic, name, label, f\.v, f\.u, /,
           'a row of a card': /<div class="eg-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}/,
           'the label of a lane': /name: 'Spindles', unit: 'in this epoch', ev: 'Spindles'/
+        },
+        'glucodex-pages-render.js': {
+          'the one place that draws a mark': /const ev = \(label\) => \(label && global\.evBadge \? `<span class="gl-mk">\$\{global\.evBadge\(label\)\}<\/span>`/,
+          'the title of a card': /<div class="card-h">\$\{h\} \$\{ev\(label\)\}<\/div>/,
+          'the head of a table column': /<th>\$\{h\} \$\{ev\(l\)\}<\/th>/
         },
         'pulsedex-overview.js': {
           'a number card': /window\.DexParts\.tile\(icon, name, k\.l, v, /,
@@ -223731,6 +223822,415 @@
       T.ok('print · the page file leaves the theme to the shared file', js.indexOf("addEventListener('beforeprint'") > 0 && !/classList\.(add|remove)\('light'\)/.test(js));
     });
 
+    /* GlucoDex redesign (2026-12-29): the pages of GlucoDex are a display of `GLUDSP.analyze`. These legs run
+       the file on a made-up record and read the HTML that it writes. */
+    group('GlucoDex pages — each card agrees with the result, and an absent value names its reason', 'glucodex · pages · marks · absence', function (T) {
+      var SRC = env.sources || {},
+        js = SRC['glucodex-pages-render.js'] || '',
+        parts = SRC['dex-parts-render.js'] || '',
+        D = env.GLUDSP;
+      if (!env.GLUUI) {
+        T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
+        return;
+      }
+      var ready = js.length > 5000 && parts.length > 1000 && !!D && !!env.GluDisp && !!env.DexTimeline && !!env.GlucoRegistry && !!env.escapeHTML;
+      T.ok('control · the script was read, and its shared parts are here', ready, String(js.length));
+      if (!ready) return;
+      var UNIT = env.GluDisp.isMmol() ? 'mmol' : 'mgdl';
+      var onPaper = false;
+      function page(src) {
+        var els = {},
+          lanes = {};
+        var doc = {
+          readyState: 'complete',
+          title: '',
+          body: { dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: (c) => onPaper && c === 'dx-paper' } },
+          documentElement: { dataset: {} },
+          addEventListener: function () {},
+          getElementById: function (id) {
+            return (els[id] = els[id] || {
+              id: id,
+              innerHTML: '',
+              textContent: '',
+              hidden: false,
+              dataset: {},
+              style: {},
+              classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: () => false },
+              addEventListener: function () {},
+              setAttribute: function () {},
+              getBoundingClientRect: () => ({ left: 0, width: 900, top: 0, height: 100 }),
+              querySelector: () => null,
+              querySelectorAll: () => []
+            });
+          },
+          querySelector: () => null,
+          querySelectorAll: () => []
+        };
+        var w = {
+          GluDisp: env.GluDisp,
+          GLUDSP: D,
+          GLUUI: env.GLUUI,
+          GLUFUSION: null,
+          GlucoRegistry: env.GlucoRegistry,
+          escapeHTML: env.escapeHTML,
+          evBadge: (l) => '[' + l + ']',
+          innerWidth: 1400,
+          location: { hash: '' },
+          addEventListener: function () {},
+          matchMedia: () => ({ matches: false, addEventListener: function () {} }),
+          DexTimeline: Object.assign({}, env.DexTimeline, {
+            create: function (o) {
+              lanes.at = (id) => o.lane({ id: id });
+              return {
+                open: function (x) {
+                  lanes.open = x;
+                },
+                setTime: function () {},
+                clear: function () {}
+              };
+            }
+          })
+        };
+        new Function('window', 'document', parts)(w, doc); // it takes the mark of this window
+        new Function('window', 'document', src)(w, doc);
+        return { P: w.GluPages, els: els, lanes: lanes };
+      }
+      /* Four days at 5 minutes from 2026-06-08 00:00. Day 2 has no reading from 10:00 to 13:00. Each day has
+         a rise after 08:00 and one after 19:00. */
+      var T0 = Date.UTC(2026, 5, 8, 0, 0, 0),
+        rec = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+      for (var i = 0; i < 4 * 288; i++) {
+        var day = Math.floor(i / 288),
+          m = (i % 288) * 5;
+        if (day === 1 && m >= 600 && m < 780) continue;
+        var v = 100 + 6 * Math.sin(i / 17);
+        [480, 1140].forEach(function (at) {
+          if (m >= at && m < at + 150) v += 85 * Math.sin((Math.PI * (m - at)) / 150);
+        });
+        rec.tMs.push(T0 + i * 300000);
+        rec.vMgdl.push(Math.round(v));
+      }
+      var MEALS = [
+        { minOfDay: 480, category: 'medium', label: 'Breakfast' },
+        { minOfDay: 1140, category: 'heavy', label: '<img src=x>' }
+      ];
+      var R = D.analyze(rec, null, { mealMarkers: MEALS });
+      var text = (h) =>
+        String(h)
+          .replace(/<[^>]*>/g, ' ')
+          .replace(/&nbsp;|\u00a0/g, ' ')
+          .replace(/\s+/g, ' ');
+      function draw(src, r, meals) {
+        var p = page(src);
+        p.P.render(r, { meals: meals });
+        return p;
+      }
+      env.GluDisp.set('mgdl');
+      try {
+        var A = draw(js, R, MEALS),
+          at = (id) => (A.els[id] || {}).innerHTML || '';
+
+        T.eq('1 · All Days has ten number cards', (at('glDays').match(/class="ov-tile|class="ov-tl"/g) || []).length >= 10, true);
+        T.ok('1 · the mean on the card is the mean of the result', R.mean != null && text(at('glDays')).indexOf(String(env.GluDisp.val(R.mean))) >= 0, String(R.mean));
+        T.ok(
+          '1 · the time in range on the card is that of the result',
+          R.tir != null && text(at('glDays')).indexOf(String(R.tir.inRange != null ? R.tir.inRange : R.tir.tir)) >= 0,
+          JSON.stringify(R.tir)
+        );
+        ['glDays', 'glDayCards', 'glSwings', 'glMeals', 'glFood', 'glQuality'].forEach(function (id) {
+          var h = at(id);
+          T.ok(
+            '1 · ' + id + ' is drawn, with no "null", "NaN" or "undefined" in its text',
+            h.length > 200 && !/\b(NaN|undefined)\b|\bnull\b/.test(text(h)),
+            (text(h).match(/.{30}\b(NaN|undefined|null)\b.{20}/) || [String(h.length)])[0]
+          );
+          var tiles = h.match(/<div class="ov-tl">.*?<\/div>/g) || [];
+          T.ok('2 · each number card of ' + id + ' has a mark', tiles.length > 0 && tiles.every((t) => /\[[^\]]+\]/.test(t)), tiles.length + ' cards');
+        });
+
+        /* The marks of the meals (Tern #30932): each card and each column with a rise asks with its registry row. */
+        var mealCards = at('glMeals').match(/<div class="ov-tl">Peak after .*?<\/div>/g) || [];
+        T.eq('3 · one card for the peak of each meal', mealCards.length, 2);
+        T.ok(
+          '3 · each of them asks for the mark of "Peak rise after meal"',
+          mealCards.every((t) => t.indexOf('[Peak rise after meal]') > 0),
+          mealCards.join(' | ')
+        );
+        var peakId = env.GlucoRegistry.idForLabel('Peak rise after meal');
+        T.eq('3 · that row of the registry is measured', peakId && env.GlucoRegistry.REGISTRY[peakId].evidence, 'measured');
+
+        T.ok('4 · a meal name from the reader is text, not HTML', at('glMeals').indexOf('<img') < 0 && at('glMeals').indexOf('&lt;img') > 0, '');
+
+        /* A hole keeps its place on the clock, with a reason, and gives no value. */
+        var M = A.P.model(R),
+          d2 = M.days[1],
+          hole = d2.holes.filter((h) => h.reason === 'none');
+        T.eq('5 · the hole of day 2 is one stretch from 10:00 to 13:00', JSON.stringify(hole.map((h) => [h.a, h.b])), '[[36000,46800]]');
+        T.ok('5 · no point of day 2 stands in the hole', d2.pts.length > 200 && d2.pts.every((p) => p.s < 36000 || p.s >= 46800), String(d2.pts.length));
+        T.eq('5 · CONTROL · the day before it has no hole', M.days[0].holes.length, 0);
+        A.P.select(1, 40000);
+        var lane = A.lanes.at && A.lanes.at('g');
+        T.eq('5 · the glucose lane gives no value at 11:06, in the hole', lane ? lane.value(40000) : 'no lane', null);
+        T.ok('5 · CONTROL · it gives one at 09:00', !!lane && lane.value(32400) != null, lane ? String(lane.value(32400)) : 'no lane');
+
+        /* The words of All Numbers. The file keeps the row; the page shows the plain name. */
+        var gmi = A.P.shown('GMI', 'neutral', 'lab-A1c PROXY, not A1c');
+        T.eq('6 · the note of GMI is plain', gmi.note, 'estimate from the mean, not a lab A1c');
+        var conga = A.P.shown('CONGA-1h', 'neutral', 'x');
+        T.ok('6 · a short name moves to the note, and the plain name leads', conga.name !== 'CONGA-1h' && conga.note === 'CONGA-1h · x', JSON.stringify(conga));
+        T.ok('6 · a state with no goal names the limit of the app', /app limit: \S+ and \S+ mg\/dL/.test(A.P.shown('MAGE', 'good', 'x').note), A.P.shown('MAGE', 'good', 'x').note);
+        T.eq('6 · CONTROL · with no state there is no limit', /app limit/.test(A.P.shown('MAGE', 'neutral', 'x').note), false);
+
+        /* A record under 14 days has the weaker name of GMI, so it takes the weaker grade. */
+        T.ok('7 · GMI of four days asks for the mark "GMI (under 14 d)"', R.gmiDays < 14 && at('glDays').indexOf('[GMI (under 14 d)]') > 0 && at('glDays').indexOf('[GMI]') < 0, String(R.gmiDays));
+
+        /* The unit switch changes the text, not the result. */
+        var before = JSON.stringify(R);
+        env.GluDisp.set('mmol');
+        var B = draw(js, R, MEALS);
+        T.ok('8 · in mmol/L no card says mg/dL', /mmol\/L/.test(B.els.glDays.innerHTML) && !/mg\/dL/.test(B.els.glDays.innerHTML + B.els.glSwings.innerHTML), '');
+        T.ok('8 · the mean is converted', text(B.els.glDays.innerHTML).indexOf(String(env.GluDisp.val(R.mean))) >= 0, String(env.GluDisp.val(R.mean)));
+        env.GluDisp.set('mgdl');
+        T.eq('8 · the pages change nothing in the result', JSON.stringify(R) === before, true);
+
+        /* The drift of a wear can fall. The sign stays on the bar and in its text. */
+        var S = (R.sessions || [])[0];
+        if (!S) T.skip('9 · the drift bars read their sign', 'the made-up record has no wear');
+        else {
+          var RD = Object.assign({}, R, { sessions: [Object.assign({}, S, { driftPerDay: 3.3 }), Object.assign({}, S, { driftPerDay: -3.3 })] });
+          var q = draw(js, RD, MEALS).els.glQuality.innerHTML;
+          T.ok('9 · a rise reads +3.3 and a fall reads −3.3', />\+3\.3</.test(q) && />\u22123\.3</.test(q), (text(q).match(/.{0,20}3\.3.{0,20}/g) || []).join(' | '));
+          T.ok('9 · no sign stands two times', !/[-\u2212]{2}|\+[-\u2212]/.test(text(q)), '');
+        }
+
+        /* A record with no meal and no other file names the reason on each such card. */
+        var C = draw(js, D.analyze(rec, null, { mealMarkers: [] }), []);
+        T.ok('10 · no meal: the cards say so', /you entered no meal/.test(text(C.els.glMeals.innerHTML)), '');
+        T.ok('10 · no food log: the page says so, with no 0 in its place', /food/i.test(text(C.els.glFood.innerHTML)) && !/<b>0<\/b> ?g/.test(C.els.glFood.innerHTML), '');
+        C.P.clear();
+        T.eq(
+          '10 · a cleared page holds nothing',
+          ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glQuality'].map((id) => C.els[id].innerHTML).join(''),
+          ''
+        );
+
+        /* The words of the second reader (2026-12-29). Each leg was red on the page before the repair. */
+        var foodC = text(draw(js, D.analyze(rec, null, { mealMarkers: [] }), []).els.glFood.innerHTML);
+        T.eq('12 · with no food log no text counts matched days', /\b0 matched days/.test(foodC), false);
+        var sharedOf = (nut) => (draw(js, Object.assign({}, R, { nutrition: nut }), []).els.glFood.innerHTML.match(/Shared days[\s\S]*?<b>([^<]*)<\/b>/) || [])[1];
+        T.eq('12 · with no food log the count of shared days is a dash, and a log with no shared day gives 0', [sharedOf(null), sharedOf({ matchedDays: 0, note: '', overlap: 0 })], ['—', '0']);
+        T.eq('12 · the two risk cards do not say that the risk is low or high', /Low risk|High risk/.test(text(at('glSwings'))), false);
+        T.ok('12 · they name the risk of lows and of highs', /Risk of lows/.test(text(at('glSwings'))) && /Risk of highs/.test(text(at('glSwings'))), '');
+        T.ok('12 · the rate of a fast rise keeps two decimals in mmol/L', /0\.06 or more in a minute/.test(text(B.els.glDayCards.innerHTML)), '');
+        T.eq('12 · the score beside the menu has its mark', at('glSideMark').indexOf('[Stability Score]') >= 0, true);
+        var FU = { autoRisk: 0.4, glyVar: 0.3, concordance: 'discordant', notNumbers: [], morph: { qtc: 455 } };
+        var heart = (profile) => text(draw(js, Object.assign({}, R, { fusion: FU, profile: profile }), MEALS).els.glFood.innerHTML);
+        T.ok('12 · QTc: no sex entered, the limit for men, and the card says so', /limit 450 \(sex not set, limit for men\)/.test(heart({ sex: 'M', _origins: {} })), '');
+        T.ok('12 · QTc: a man who entered it reads 450 alone', /limit 450(?! \()/.test(heart({ sex: 'M', _origins: { sex: 'you' } })), '');
+        T.ok('12 · QTc: a woman reads 460', /limit 460/.test(heart({ sex: 'F', _origins: { sex: 'you' } })), '');
+        T.eq('12 · the night risk takes the mark of its card', A.P.shown('\u2192 nocturnal_glucose_risk', 'neutral', 'x').mark, 'Glycemic variability');
+        /* The points of the coordinator (2026-12-29). */
+        T.eq(
+          '13 · All Numbers gives the two names of the export in plain words',
+          [A.P.shown('\u2192 nocturnal_glucose_risk', 'neutral', 'x').name, A.P.shown('\u2192 glucose_autonomic_correlation', 'neutral', 'x').name].join(),
+          'Night glucose risk,Glucose and heart correlation'
+        );
+        var H0 = T0 + 23 * 3600000,
+          TR = { n: 5, pairs: [0, 1, 2, 5, 6].map((k) => ({ ms: H0 + k * 1800000, qtc: 440 + k, glu: 100 })) },
+          FT = Object.assign({}, FU, {
+            ecgStartMs: H0,
+            alignNote: 'ECG night (' + new Date(H0).toLocaleDateString(undefined, { timeZone: 'UTC' }) + ') overlaps',
+            morph: { qtc: 455, qtcTrend: TR, trend: TR },
+            qtcTrend: TR,
+            qtcGlu: TR
+          }),
+          hh = draw(js, Object.assign({}, R, { fusion: FT, profile: {} }), MEALS).els.glFood.innerHTML,
+          qt = (/<svg[^>]*aria-label="QTc through the night"[\s\S]*?<\/svg>/.exec(hh) || [''])[0];
+        T.ok('13 · the ECG night has the date form of the page', /ECG night \(Mon 8 Jun\)/.test(text(hh)), '');
+        T.ok('13 · the QTc chart has clock times', /23:00/.test(text(qt)) && /02:00/.test(text(qt)), text(qt).slice(0, 80));
+        T.eq('13 · its line stops at a gap', ((/class="ln" d="([^"]*)"/.exec(qt) || [])[1] || '').split('M').length - 1, 2);
+        T.ok('13 · the plane has axis lines in a color of the page, and axis numbers', /<line [^>]*stroke="var\(--text3\)"/.test(hh) && />0\.5<\/text>/.test(hh), '');
+        T.ok(
+          '13 · a trend with no number gives the reason and no chart',
+          draw(
+            js,
+            Object.assign({}, R, { fusion: Object.assign({}, FT, { morph: { qtc: 455, qtcTrend: { n: 0, pairs: [{ ms: null, qtc: null }] } } }), profile: {} }),
+            MEALS
+          ).els.glFood.innerHTML.indexOf('holds no QTc for each part') > 0,
+          ''
+        );
+        T.eq('13 · a usual day counts dates with a reading', /of 4 dates with a reading/.test(text(at('glDays'))), true);
+        /* Paper: the shared file opens each block of this class for the print and closes it again. */
+        var page0 = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+        var parts0 = page0.match(/<details class="[^"]*\bgl-more\b[^"]*"/g) || [];
+        T.eq('12 · paper opens each closed part', parts0.length === 7 && parts0.every((x) => /\bacc-details\b/.test(x)), true);
+        /* The script writes one more closed part: the list of a record with more than 20 fast rises (Petrel #31299). */
+        var many17 = Object.assign({}, R, { excursions: Array.from({ length: 25 }, (_, i) => ({ startMs: T0 + 8 * 3600000 + i * 60000, rise: 61 + i, rateMgMin: 1.5, peak: 180 })) }),
+          list17 = (draw(js, many17, MEALS).els.glMeals.innerHTML.match(/<details[\s\S]*?<\/details>/g) || []).filter((h) => /Each fast rise \(25\)/.test(h));
+        T.eq('17 · more than 20 fast rises make one closed list with each row', list17.length === 1 && many17.excursions.every((e) => list17[0].indexOf('+' + e.rise + ' ') > 0), true);
+        /* The shared file opens the lists and then changes the width, so the pages draw again: the new list must be open too. */
+        T.ok(
+          '17 · on the screen that list is closed, and the print file knows it',
+          list17.length === 1 && /^<details class="[^"]*\bacc-details\b[^"]*">/.test(list17[0]),
+          (list17[0] || '').slice(0, 60)
+        );
+        onPaper = true;
+        var paper17 = (draw(js, many17, MEALS).els.glMeals.innerHTML.match(/<details[^>]*><summary>Each fast rise/) || [''])[0];
+        onPaper = false;
+        T.ok('17 · a page that draws for paper draws that list open', /^<details [^>]*\bopen\b/.test(paper17), paper17);
+
+        /* PLANTS: each fault makes its leg false. */
+        var plant = function (what, from, to, red) {
+          var bad = js.replace(from, to);
+          var out = bad === js ? null : draw(bad, R, MEALS);
+          T.ok('11 · PLANT · ' + what + ' is found', out !== null && red(out), bad === js ? 'no such text' : '');
+        };
+        plant('a meal card with another mark', "PK = 'Peak rise after meal'", "PK = 'PPGR'", (p) => p.els.glMeals.innerHTML.indexOf('[Peak rise after meal]') < 0);
+        plant(
+          'a meal name that is not escaped',
+          'name = (m) => esc(String(m.label).toLowerCase())',
+          'name = (m) => String(m.label).toLowerCase()',
+          (p) => p.els.glMeals.innerHTML.indexOf('<img') >= 0
+        );
+        plant('a GMI with the strong name', "(days == null || days >= 14 ? 'GMI'", "(true ? 'GMI'", (p) => p.els.glDays.innerHTML.indexOf('[GMI (under 14 d)]') < 0);
+        plant('a hole that is lost', 'if (reason) {', 'if (false) {', (p) => p.P.model(R).days[1].holes.filter((h) => h.reason === 'none' && h.a === 36000 && h.b === 46800).length === 0);
+
+        /* 14 · Each check runs on the page and then on a page with one planted fault. The plants are the ones of the second
+           reader (board #31284): the tests above let each of them pass. */
+        var tileOf = (h, name) => {
+          var x = String(h)
+            .split('<div class="ov-tile">')
+            .find(
+              (q) =>
+                text(q.split('class="ov-tl">')[1] || '')
+                  .trim()
+                  .indexOf(name) === 0
+            );
+          return x ? text(x).trim() : 'no such card';
+        };
+        var F14 = R.series.FLAG,
+          gF14 = R.series.gF.slice(),
+          gV14 = R.series.gV.slice();
+        for (var q14 = 3 * 288 + 40; q14 < 3 * 288 + 46; q14++) {
+          gF14[q14] = F14.BELOW;
+          gF14[q14 + 30] = F14.COMPRESSION;
+          gV14[q14 + 30] = 41;
+        }
+        var R14 = Object.assign({}, R, {
+            series: Object.assign({}, R.series, { gF: gF14, gV: gV14 }),
+            tir: Object.assign({}, R.tir, { tbr1: 2.1, tbr2: 1.3 }),
+            magRate: 77,
+            sd: 33,
+            nocturnalHypo: null,
+            nocturnalNightsCovered: null,
+            daily: R.daily.slice(1).map((d) => Object.assign({}, d, { tir: 12.3 })),
+            fusion: Object.assign({}, FU, { morph: { qtc: 455, qtcMethod: '<img src=y>' } }),
+            profile: {}
+          }),
+          d14 = (p) => p.P.model(R14).days[3];
+        T.ok('14 · control · the made-up result has four days, and one of them has no result', R.daily.length === 4 && R14.daily.length === 3, '');
+        var leg = function (what, good, from, to) {
+          T.ok('14 · ' + what, good(draw(js, R14, MEALS)), '');
+          var bad = js.replace(from, to);
+          T.ok('14 · PLANT · without it the leg is red · ' + what, bad !== js && !good(draw(bad, R14, MEALS)), bad === js ? 'no such text' : '');
+        };
+        leg('Time below range adds its two parts', (p) => /\b3\.4\b/.test(tileOf(p.els.glDays.innerHTML, 'Time below range')), "'Time Below', sum2(t.tbr1, t.tbr2)", "'Time Below', t.tbr1");
+        leg(
+          'a day with no result has a dashed place and no bar of 0',
+          (p) => (/<svg[^>]*aria-label="Time in range[^"]*"[\s\S]*?<\/svg>/.exec(p.els.glDays.innerHTML) || [''])[0].split('class="none"').length === 2,
+          'v: v == null ? null : v,',
+          'v: v == null ? 0 : v,'
+        );
+        leg('the QTc method of the file is escaped', (p) => p.els.glFood.innerHTML.indexOf('&lt;img src=y') > 0 && p.els.glFood.innerHTML.indexOf('<img src=y') < 0, 'esc(m.qtcMethod)', 'm.qtcMethod');
+        leg('a stretch of the word Low keeps its own reason', (p) => d14(p).holes.some((h) => h.reason === 'low' && h.a === 12000 && h.b === 13800), "[F.BELOW]: 'low'", "[F.BELOW]: 'none'");
+        leg(
+          '…and a row of All Days says so',
+          (p) => p.els.glDays.innerHTML.indexOf('the sensor said Low, with no number') > 0,
+          "low: 'the sensor said Low, with no number'",
+          "low: 'the sensor gave no reading'"
+        );
+        leg(
+          'a possible pressure low is left out, with its reason',
+          (p) => d14(p).holes.some((h) => h.reason === 'press' && h.a === 21000 && h.b === 22800) && !d14(p).pts.some((q) => q.v === 41),
+          "[F.COMPRESSION]: 'press', ",
+          ''
+        );
+        leg('Rate of change shows the rate', (p) => /\b77\b/.test(tileOf(p.els.glSwings.innerHTML, 'Rate of change')), "'MAG', g(R.magRate)", "'MAG', g(R.sd)");
+        leg(
+          'Time in range of one day is the value of that day',
+          (p) => /\b12\.3\b/.test(tileOf(p.els.glDayCards.innerHTML, 'Time in range')),
+          "'Time in Range', x && x.tir",
+          "'Time in Range', R.tir.tir"
+        );
+        leg(
+          'Lows at night has no 0 when no night has data',
+          (p) => /—/.test(tileOf(p.els.glDayCards.innerHTML, 'Lows at night')) && /no night with readings/.test(tileOf(p.els.glDayCards.innerHTML, 'Lows at night')),
+          "'Nocturnal hypo', R.nocturnalHypo ? lows.length : null",
+          "'Nocturnal hypo', lows.length"
+        );
+        leg(
+          'Lows at night on Night & Meals has no 0 when no night has data',
+          (p) => /—/.test(tileOf(p.els.glMeals.innerHTML, 'Lows at night')) && /no night with readings/.test(tileOf(p.els.glMeals.innerHTML, 'Lows at night')),
+          'lows ? lows.length : null',
+          'lows ? lows.length : 0'
+        );
+        leg('Clear all empties the tables of One Day', (p) => (p.P.clear(), p.els.glDayTables.innerHTML === ''), "'glDayTables', 'glSwings'", "'glSwings'");
+        leg(
+          'Fast rises names its three rules',
+          (p) => /45 mg\/dL or more/.test(tileOf(p.els.glDayCards.innerHTML, 'Fast rises')) && /starts below 160/.test(tileOf(p.els.glDayCards.innerHTML, 'Fast rises')),
+          ', starts below ${G().tick(160)}',
+          ''
+        );
+        env.GluDisp.set('mmol');
+        T.ok(
+          '14 · in mmol/L the rise rules use the factor of the app',
+          new RegExp((1 / D.MGDL_PER_MMOL).toFixed(2).replace('.', '\\.') + ' or more in a minute').test(tileOf(draw(js, R14, MEALS).els.glDayCards.innerHTML, 'Fast rises')),
+          ''
+        );
+        T.eq('14 · the pages type no unit factor', /18\.01[68]/.test(js), false);
+        env.GluDisp.set('mgdl');
+
+        /* 15 · An export that the reader opens in review holds a summary only (board #31284, GA-1). */
+        var REVIEW = ['glDayCards', 'glSwings', 'glMeals', 'glFood', 'glNumNote', 'glProfNote', 'glQuality'],
+          v15 = draw(js, R, MEALS),
+          full15 = v15.els.glSwings.innerHTML;
+        v15.P.review({ startEpochMs: T0, spanMin: 4 * 1440 });
+        T.eq('15 · a review empties the pages of the earlier record', ['glDays', 'glDayNear', 'glDayCharts', 'glDayTables'].map((id) => v15.els[id].innerHTML).join(''), '');
+        T.eq('15 · each page with no data gives the reason', REVIEW.filter((id) => /holds a summary/.test(v15.els[id].innerHTML) && /class="card/.test(v15.els[id].innerHTML)).length, REVIEW.length);
+        T.eq('15 · the header gives the dates of the export', v15.els.glWhen.textContent, 'Mon 8 Jun – Thu 11 Jun 2026');
+        v15.P.review({ startEpochMs: T0 });
+        T.eq('15 · an export with no length gives its start', v15.els.glWhen.textContent, 'From Mon 8 Jun 2026');
+        v15.P.review({ startEpochMs: T0, coverage: { spanSec: null } });
+        T.eq('15 · an absent span gives the start only', v15.els.glWhen.textContent, 'From Mon 8 Jun 2026');
+        /* An export of the app itself has no spanMin: its span is in the coverage block (board #31323). */
+        var own15 = env.equiv && env.equiv.glucodex_synth && env.equiv.glucodex_synth.fixture;
+        if (own15) {
+          T.eq('15 · control · the export of the app has no spanMin', own15.recording.spanMin, undefined);
+          v15.P.review(own15.recording);
+          T.eq('15 · the header gives the last date of an export of the app', v15.els.glWhen.textContent, 'Sun 3 May – Tue 5 May 2026');
+        } else T.skip('15 · the committed export of the app', 'env.equiv.glucodex_synth.fixture absent');
+        v15.P.review(null);
+        T.ok('15 · an export with no date says so', v15.els.glWhen.textContent === '' && /no date/.test(v15.els.glCover.textContent), v15.els.glCover.textContent);
+        v15.P.render(R, { meals: MEALS });
+        T.eq('15 · a record after a review draws its pages again', v15.els.glSwings.innerHTML === full15 && v15.els.glNumNote.innerHTML + v15.els.glProfNote.innerHTML === '', true);
+        /* 16 · The Profile page shows its panel for a recording only, so it needs the reason in the other states (Tern #31304). */
+        var prof16 = (page0.match(/<a class="dx-item" data-page="profile"[^>]*>/) || [''])[0];
+        T.eq('16 · with no recording the Profile page gives the offer of an empty page', prof16 !== '' && !/data-always/.test(prof16), true);
+        T.ok('16 · the profile panel counts as the result of its page', /<div id="profilePanel"[^>]*data-dx-result/.test(page0), '');
+        T.ok('16 · the reason of a review stands on the Profile page', /data-view="profile">(?:(?!<\/section>)[\s\S])*id="glProfNote"/.test(page0), '');
+        v15.P.review({ startEpochMs: T0 });
+        v15.P.clear();
+        T.eq('15 · Clear all after a review leaves nothing', REVIEW.map((id) => v15.els[id].innerHTML).join('') + v15.els.glWhen.textContent + v15.els.glCover.textContent, '');
+        T.ok(
+          '15 · in a review the page hides the closed parts and the empty explorer',
+          /body\.grv-reviewing[^{]*\.gl-more[^{]*#glDayTl[^{]*\{\s*display:\s*none/.test((env.docs || {})['glucodex-workstation.css'] || ''),
+          ''
+        );
+      } finally {
+        env.GluDisp.set(UNIT);
+      }
+    });
+
     /* The spectrum chart draws `r.spectrum` and nothing else. The band edges are the ones of the analysis. */
     group('ECGDex HR Variability — the frequency spectrum', 'ecgdex · hrv · spectrum · absence', function (T) {
       var js = (env.docs || {})['ecgdex-hrv-render.js'] || '',
@@ -241058,6 +241558,7 @@
       var strokes = [],
         rects = [];
       var ctx = {
+        measureText: (t) => ({ width: 6 * String(t).length }),
         globalAlpha: 1,
         lineWidth: 1,
         fillStyle: '',
@@ -241092,15 +241593,10 @@
         view: { start: 0, span: N }
       };
       GU.GlucoScope.prototype.draw.call(rec);
-      var dashed = strokes.filter(function (s) {
-        return s.dash > 0 && s.a < 1;
-      });
-      T.eq('A2 · the GAP_LONG run strokes once, dashed and faint', dashed.length, 1);
-      T.eq('A2 · …at 0.35 opacity and a thin line', [dashed[0] && dashed[0].a, dashed[0] && dashed[0].w], [0.35, 1]);
-      var reduced = strokes.filter(function (s) {
-        return s.a === 0.6 && s.dash === 0;
-      });
-      T.eq('A2 · the short GAP strokes once at reduced opacity, solid', reduced.length, 1);
+      /* Coordinator, 2026-12-29: no line crosses a gap. The pen goes up at each bridged cell, long or
+         short, so the trace holds three measured runs and no faint stroke. The two limit lines are dashed. */
+      T.eq('A2 · no stroke is faint: a bridged cell draws no line', strokes.filter((s) => s.a < 1).length, 0);
+      T.eq('A2 · the trace is three runs, one for each measured stretch', strokes.filter((s) => s.w === 1.8).length, 3);
       T.ok(
         'A2 · measured cells stroke at full opacity and full width',
         strokes.some(function (s) {
@@ -241147,7 +241643,7 @@
         }
         mut(gV, gF);
         var calls = [];
-        var ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '' };
+        var ctx = { globalAlpha: 1, lineWidth: 1, fillStyle: '', strokeStyle: '', measureText: (t) => ({ width: 6 * String(t).length }) };
         ['clearRect', 'beginPath', 'fillText', 'strokeRect', 'stroke', 'setLineDash'].forEach(function (m) {
           ctx[m] = function () {};
         });

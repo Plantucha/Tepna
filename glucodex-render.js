@@ -37,6 +37,10 @@ window.evBadge = evBadge;
   const C = { teal: '#3DE0D0', blue: '#58A6FF', green: '#39D98A', amber: '#FFB84D', red: '#FF6B7A', purple: '#a78bfa', grid: 'rgba(255,255,255,.07)', axis: 'rgba(255,255,255,.14)', dim: '#6F8096' };
   // TIR band fills (consensus AGP colours, mapped into the ANS palette)
   const BAND = { vlow: '#B0454E', low: '#FF6B7A', tir: '#39D98A', high: '#FFB84D', vhigh: '#E08A3C' };
+  /* The trace explorer on a white page: the same zones in darker ink, so the line and its axis can be read.
+     Screen colors only, and a fill keeps the consensus color. */
+  const INK = { ...C, teal: '#0B6B60', dim: '#4A5B70', grid: 'rgba(20,40,60,.10)' };
+  const INK_BAND = { ...BAND, vlow: '#8E1F2B', low: '#C22F3E', high: '#965A00', vhigh: '#7A3E00' };
   const CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 };
 
   // ── GluDisp — read-only DISPLAY-unit layer (DEEP-AUDIT-FIXES §3 · executes DEEP-AUDIT-FINDINGS
@@ -255,13 +259,26 @@ window.evBadge = evBadge;
   }
   /* 'YYYY-M-D' as `perDay` writes it (`dayKey`) → the same display the kept rows use. A key this
      cannot read prints verbatim, because a fabricated date is worse than an unformatted one. */
+  /** One date form for each page: "Mon 18 May". */
+  const _WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    _MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dayText(ms) {
+    const d = new Date(ms);
+    return Number.isFinite(+d) ? _WD[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + _MON[d.getUTCMonth()] : '—';
+  }
+  /** The alignment note of the fusion file, with its date in the form of the page. The file writes the date of the browser. */
+  function alignText(f) {
+    const n = String((f && f.alignNote) || ''),
+      ms = f && f.ecgStartMs;
+    return ms ? n.replace(new Date(ms).toLocaleDateString(undefined, { timeZone: 'UTC' }), dayText(ms)) : n;
+  }
   function refusedDayLabel(key) {
     const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(key || ''));
     if (!m) return _esc(String(key == null ? '(no day key)' : key));
     const dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
     // `Date.UTC` rolls month 13 or day 45 onto a different real date, so the parts are read back
     if (dt.getUTCMonth() !== +m[2] - 1 || dt.getUTCDate() !== +m[3]) return _esc(String(key));
-    return _esc(dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }));
+    return _esc(dayText(+dt));
   }
   function refusedDays(refused, nKept) {
     const kept = typeof nKept === 'number' ? nKept : null;
@@ -385,6 +402,8 @@ window.evBadge = evBadge;
     }
     draw() {
       if (!this.data && !this.gV) return;
+      const ink = this.light ? INK : C,
+        line = this.light ? INK_BAND : BAND;
       const ctx = this.ctx,
         W = this.canvas.width,
         H = this.canvas.height,
@@ -430,7 +449,7 @@ window.evBadge = evBadge;
       ctx.setLineDash([]);
 
       // y labels
-      ctx.fillStyle = C.dim;
+      ctx.fillStyle = ink.dim;
       ctx.font = 10 * dpr + 'px IBM Plex Mono, monospace';
       ctx.textAlign = 'right';
       for (const v of [54, 70, 180, 250]) {
@@ -448,12 +467,13 @@ window.evBadge = evBadge;
       const _sd = new Date(secStart),
         _step = tickMin * 60000;
       const _mid = Date.UTC(_sd.getUTCFullYear(), _sd.getUTCMonth(), _sd.getUTCDate());
+      let labelEnd = 0;
       for (let tm = _mid + Math.ceil((secStart - _mid) / _step) * _step; ; tm += _step) {
         const cell = (tm - this.gT[0]) / (this.cad * 60000);
         if (cell > start + span) break;
         if (cell < start) continue;
         const x = sxCell(cell);
-        ctx.strokeStyle = C.grid;
+        ctx.strokeStyle = ink.grid;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(x, padT);
@@ -462,9 +482,13 @@ window.evBadge = evBadge;
         const d = new Date(tm);
         const lbl =
           spanMin > 1440
-            ? d.getUTCMonth() + 1 + '/' + d.getUTCDate() + (tickMin >= 360 ? ' ' + String(d.getUTCHours()).padStart(2, '0') + 'h' : '')
+            ? dayText(+d) + (tickMin >= 360 ? ' ' + String(d.getUTCHours()).padStart(2, '0') + 'h' : '')
             : String(d.getUTCHours()).padStart(2, '0') + ':' + String(d.getUTCMinutes()).padStart(2, '0');
-        ctx.fillStyle = C.dim;
+        ctx.fillStyle = ink.dim;
+        // a label that would touch its neighbour stays away; its grid line stays
+        const half = ctx.measureText(lbl).width / 2;
+        if (x - half < labelEnd || x + half > W) continue;
+        labelEnd = x + half + 6 * dpr;
         ctx.fillText(lbl, x, H - 6 * dpr);
       }
 
@@ -510,7 +534,7 @@ window.evBadge = evBadge;
       ctx.lineJoin = 'round';
       let pen = false,
         prevCol = null;
-      const colOf = (v) => (v < CUT.vlow ? BAND.vlow : v < CUT.low ? BAND.low : v <= CUT.high ? C.teal : v <= CUT.vhigh ? BAND.high : BAND.vhigh);
+      const colOf = (v) => (v < CUT.vlow ? line.vlow : v < CUT.low ? line.low : v <= CUT.high ? ink.teal : v <= CUT.vhigh ? line.high : line.vhigh);
       /* R1 · a wide view draws the LOWEST and the HIGHEST cell of each bucket, never each k-th cell. A
          stride dropped the cells between two drawn cells, so a short low was absent from the trace at a
          part of the pan positions. A bucket sits on the absolute cell index, so a pan does not change the
@@ -521,10 +545,9 @@ window.evBadge = evBadge;
       const stepDraw = Math.max(1, Math.floor(((span / plotW) * dpr) / 1.2));
       const clsOf = (i) => {
         const f = this.gF[i];
-        if (f === this.FLAG.WARMUP || !isFinite(this.gV[i])) return 'none';
-        /* A2 · a bridged cell was never measured. GAP_LONG draws as a thin dashed line at low opacity and a
-           short GAP at reduced opacity, so the pen never reads a carried value as a reading. */
-        return f === this.FLAG.GAP_LONG ? 'long' : f === this.FLAG.GAP ? 'gap' : 'meas';
+        if (f === this.FLAG.WARMUP || f === this.FLAG.GAP || f === this.FLAG.GAP_LONG || !isFinite(this.gV[i])) return 'none';
+        /* A2 · a bridged cell was never measured. The pen lifts, and the grey span marks the gap (2026-12-29). */
+        return 'meas';
       };
       const point = (i, cls) => {
         const x = sxCell(i),
@@ -533,9 +556,9 @@ window.evBadge = evBadge;
         const key = col + '|' + cls;
         const style = () => {
           ctx.strokeStyle = col;
-          ctx.globalAlpha = cls === 'long' ? 0.35 : cls === 'gap' ? 0.6 : 1;
-          ctx.lineWidth = (cls === 'long' ? 1 : 1.8) * dpr;
-          ctx.setLineDash(cls === 'long' ? [4 * dpr, 4 * dpr] : []);
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 1.8 * dpr;
+          ctx.setLineDash([]);
         };
         if (!pen) {
           ctx.beginPath();
@@ -607,7 +630,7 @@ window.evBadge = evBadge;
           hi = -Infinity,
           hole = false;
         for (let i = a; i <= b; i++) {
-          if (this.gF[i] === this.FLAG.WARMUP || !isFinite(this.gV[i])) {
+          if (this.gF[i] === this.FLAG.WARMUP || this.gF[i] === this.FLAG.GAP || this.gF[i] === this.FLAG.GAP_LONG || !isFinite(this.gV[i])) {
             hole = true;
             continue;
           }
@@ -626,7 +649,7 @@ window.evBadge = evBadge;
         if (hole) pen = false;
       }
       ctx.stroke();
-      // A2 · the minimap marks each GAP_LONG run, which the line above bridges.
+      // A2 · the minimap marks each GAP_LONG run. The line stops there.
       ctx.fillStyle = 'rgba(150,160,175,.3)';
       let gapS = null;
       for (let px = 0; px <= W; px++) {
@@ -738,6 +761,21 @@ window.evBadge = evBadge;
           this.drawMini();
         }
       });
+      /* The data can come while the page of the chart is hidden. A hidden canvas has no size, so nothing
+         is drawn then. The chart must measure and draw again when its page opens. */
+      if (typeof ResizeObserver === 'function') {
+        let w0 = 0;
+        new ResizeObserver(() => {
+          const w = Math.round(this.canvas.getBoundingClientRect().width);
+          /* Forget the width of a hidden chart, so that the same width draws again. */
+          if (!w) w0 = 0;
+          if (!this.gV || !w || w === w0) return;
+          w0 = w;
+          this.resize();
+          this.draw();
+          this.drawMini();
+        }).observe(this.canvas);
+      }
     }
   }
 
@@ -1104,16 +1142,22 @@ window.evBadge = evBadge;
           `<g><circle cx="${sx(i.x).toFixed(1)}" cy="${sy(i.y).toFixed(1)}" r="6" fill="${i.col || C.teal}" opacity=".9"/>${i.label ? `<text x="${sx(i.x).toFixed(1)}" y="${(sy(i.y) - 10).toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="middle" font-family="IBM Plex Mono,monospace">${i.label}</text>` : ''}</g>`
       )
       .join('');
+    // The first and the last number of each axis, and the middle one.
+    const tick = (v) => +v.toFixed(2),
+      tx = (x, y, a, v) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${C.dim}" font-size="9" text-anchor="${a}" font-family="IBM Plex Mono,monospace">${tick(v)}</text>`,
+      marks = [0, 0.5, 1].map((q) => tx(sx(xmn + q * (xmx - xmn)), H - P + 12, 'middle', xmn + q * (xmx - xmn)) + tx(P - 4, sy(ymn + q * (ymx - ymn)) + 3, 'end', ymn + q * (ymx - ymn))).join('');
     return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;max-width:360px;margin:0 auto;display:block">
-    <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="${C.axis}"/>
-    <line x1="${P}" y1="${P}" x2="${P}" y2="${H - P}" stroke="${C.axis}"/>
-    ${dots}
+    <line x1="${P}" y1="${H - P}" x2="${W - P}" y2="${H - P}" stroke="${opts.axisCol || C.axis}"/>
+    <line x1="${P}" y1="${P}" x2="${P}" y2="${H - P}" stroke="${opts.axisCol || C.axis}"/>
+    ${marks}${dots}
     <text x="${W / 2}" y="${H - 8}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="IBM Plex Mono,monospace">${opts.xlab || 'autonomic risk →'}</text>
     <text x="12" y="${H / 2}" fill="${C.dim}" font-size="10" text-anchor="middle" font-family="IBM Plex Mono,monospace" transform="rotate(-90 12 ${H / 2})">${opts.ylab || 'glycemic variability →'}</text>
   </svg>`;
   }
 
   global.GLUUI = {
+    dayText,
+    alignText,
     GlucoScope,
     agpChart,
     agpColumnDrawn,

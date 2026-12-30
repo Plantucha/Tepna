@@ -32,9 +32,6 @@
 #replaceBtn{display:none}
 body.has-data #replaceBtn{display:inline-flex}
 body.has-data #aInfo{display:none}
-body.has-data #sec-input,
-body.has-data .input-row,
-body.has-data .synth-line,
 body.has-data #prog{display:none}
 
 #heroTop{grid-template-columns:1.6fr 1fr;align-items:stretch}
@@ -273,6 +270,8 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 
 @media(max-width:768px){#gluCanvas{height:250px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="glucodex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/GlucoDex">
@@ -307,7 +306,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
   </svg>
 </template>
 
-<button id="themeBtn" class="theme-toggle">☀️ Light</button>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><pattern id="ntHatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V8" class="nt-hl"/></pattern><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 
 <div class="app-shell">
 
@@ -322,114 +321,298 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     </div>
     <hr class="sidebar-logo-rule">
 
-    <div class="sec-label">Input</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#sec-input">🩸 CGM Input</a>
-    </nav>
-
-    <div class="sec-label">Results</div>
-    <nav class="sb-nav">
-      <a class="sb-item" href="#heroTop">📈 Glycemic Stability</a>
-      <a class="sb-item" href="#scopeSection">~ Glucose Trace</a>
-      <a class="sb-item" href="#sec-profile">👤 Profile</a>
-      <a class="sb-item" href="#sensorSection">📡 Sensor</a>
-      <a class="sb-item" href="#slKPI">📊 Key Metrics</a>
-      <a class="sb-item" href="#qualitySection">🛡 Data Quality</a>
-      <a class="sb-item" href="#agpSection">🕛 AGP &amp; Time-in-Range</a>
-      <a class="sb-item" href="#variSection">📐 Variability Suite</a>
-      <a class="sb-item" href="#patternsSection">🌅 Patterns &amp; Events</a>
-      <a class="sb-item" href="#ppgrSection">🍽 Postprandial</a>
-      <a class="sb-item" href="#nutSection">🥗 Nutrition ⟷ Glycemia</a>
-      <a class="sb-item" href="#dailySection">🗓 Daily Breakdown</a>
-      <a class="sb-item" href="#fusionCard">🔗 Autonomic ⟷ Glycemic</a>
-      <a class="sb-item" href="#gangSection">⚡ Ganglior Events</a>
-      <a class="sb-item" href="#slTbl">📋 Full Metrics</a>
+    <nav class="dx-nav" aria-label="Pages" data-home="days" data-files="files" data-print="Glucose report">
+      <div class="sec-label" id="dxg-rec">This Recording</div>
+      <ul aria-labelledby="dxg-rec">
+        <li><a class="dx-item" data-page="days" href="#gl-days"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>All Days</span></a></li>
+        <li><a class="dx-item" data-page="day" href="#gl-day"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><span>One Day</span></a></li>
+        <li><a class="dx-item" data-page="swings" href="#gl-swings"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Swings</span></a></li>
+        <li><a class="dx-item" data-page="meals" href="#gl-meals"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg><span>Night &amp; Meals</span></a></li>
+        <li><a class="dx-item" data-page="food" href="#gl-food"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Food &amp; Heart</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="numbers" href="#gl-numbers"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-quality">Can I Trust It?</div>
+      <ul aria-labelledby="dxg-quality">
+        <li><a class="dx-item" data-page="quality" href="#gl-quality"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Signal Quality</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#sec-input"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span></a></li>
+      </ul>
     </nav>
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
         <div class="srb-score" id="srbScore">—</div>
-        <div><div class="srb-label">Glycemic Stability</div><div class="srb-note" id="srbNote">—</div></div>
+        <div><div class="srb-label">Stability Score <span id="glSideMark"></span></div><div class="srb-note" id="srbNote">—</div></div>
       </div>
       <div class="loaded-card" id="sidebarDataCard" style="display:none">
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
-      <div class="privacy-card"><strong>🔒 100% local.</strong> Your CGM CSV is parsed &amp; analyzed in your browser — no readings leave your device.</div>
-      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
-        <strong style="color:var(--blue)">Research basis</strong><br>
-        TIR/GMI consensus: Battelino 2019, <i>Diabetes Care</i> 42(8)<br>
-        Autonomic⟷glucose fusion: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
       </div>
+      <div class="dx-example">Not a recording</div>
     </div>
   </aside>
 
-  <!-- PHONE NAV. The sidebar hides at 1080 px, so this rail carries the same
-       section links. Every item anchors to the id the sidebar uses, so the rail
-       needs no script. The shared rule scrolls it horizontally at that width. -->
-  <nav class="mobile-nav" aria-label="Sections">
+  <!-- PHONE NAV: the same pages as the menu. -->
+  <nav class="mobile-nav" aria-label="Pages">
     <div class="mobile-nav-items">
-      <a class="mobile-nav-item" href="#sec-input"><span class="mobile-nav-icon">🩸</span>Input</a>
-      <a class="mobile-nav-item" href="#heroTop"><span class="mobile-nav-icon">📈</span>Stability</a>
-      <a class="mobile-nav-item" href="#scopeSection"><span class="mobile-nav-icon">~</span>Trace</a>
-      <a class="mobile-nav-item" href="#sec-profile"><span class="mobile-nav-icon">👤</span>Profile</a>
-      <a class="mobile-nav-item" href="#sensorSection"><span class="mobile-nav-icon">📡</span>Sensor</a>
-      <a class="mobile-nav-item" href="#slKPI"><span class="mobile-nav-icon">📊</span>Metrics</a>
-      <a class="mobile-nav-item" href="#qualitySection"><span class="mobile-nav-icon">🛡</span>Quality</a>
-      <a class="mobile-nav-item" href="#agpSection"><span class="mobile-nav-icon">🕛</span>AGP</a>
-      <a class="mobile-nav-item" href="#variSection"><span class="mobile-nav-icon">📐</span>Variability</a>
-      <a class="mobile-nav-item" href="#patternsSection"><span class="mobile-nav-icon">🌅</span>Patterns</a>
-      <a class="mobile-nav-item" href="#ppgrSection"><span class="mobile-nav-icon">🍽</span>Meals</a>
-      <a class="mobile-nav-item" href="#nutSection"><span class="mobile-nav-icon">🥗</span>Nutrition</a>
-      <a class="mobile-nav-item" href="#dailySection"><span class="mobile-nav-icon">🗓</span>Daily</a>
-      <a class="mobile-nav-item" href="#fusionCard"><span class="mobile-nav-icon">🔗</span>Fusion</a>
-      <a class="mobile-nav-item" href="#gangSection"><span class="mobile-nav-icon">⚡</span>Events</a>
-      <a class="mobile-nav-item" href="#slTbl"><span class="mobile-nav-icon">📋</span>Table</a>
+      <a class="mobile-nav-item" data-page="days" href="#gl-days"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Days</a>
+      <a class="mobile-nav-item" data-page="day" href="#gl-day"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>Day</a>
+      <a class="mobile-nav-item" data-page="swings" href="#gl-swings"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Swings</a>
+      <a class="mobile-nav-item" data-page="meals" href="#gl-meals"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-moon"/></svg></span>Meals</a>
+      <a class="mobile-nav-item" data-page="food" href="#gl-food"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>Food</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#gl-numbers"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="quality" href="#gl-quality"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Quality</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-input"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
     </div>
   </nav>
-
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar">
-    <span class="eb-label">Export</span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
-      <button class="eb-btn eb-csv" type="button" id="btnSumCSV">⬇ CSV</button>
-      <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
-      <span class="eb-div"></span>
-      <button class="eb-btn eb-extra" type="button" id="btnCSV">⬇ Cleaned CSV</button>
-    </div>
-    <span class="eb-spacer"></span>
-    <div class="eb-grp">
-      <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
-    </div>
-  </div>
 
   <!-- MAIN -->
   <main class="main-content">
     <div class="topbar">
-      <div>
-        <div class="topbar-title">GlucoDex <span class="version-badge">v1.0</span></div>
-        <div class="page-sub">Continuous glucose (CGM) → TIR · GMI · variability suite · dawn &amp; hypo patterns &middot; one signal, computed end-to-end, all local</div>
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">GlucoDex</h2>
+        <p class="page-sub no-data-only">Continuous glucose (CGM) → TIR · GMI · variability suite · dawn &amp; hypo patterns &middot; one signal, computed end-to-end, all local</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="glWhen">—</span><span class="dx-cover" id="glCover"></span></p>
       </div>
       <div class="topbar-actions">
-        <span class="top-badge">CGM → everything</span>
-        <span class="top-badge">Ganglior node</span>
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="gluInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Glucose report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+            <span class="eb-label">Export</span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-json" type="button" id="btnJSON">⬇ JSON</button>
+              <button class="eb-btn eb-csv" type="button" id="btnSumCSV">⬇ CSV</button>
+              <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
+              <span class="eb-div"></span>
+              <button class="eb-btn eb-extra" type="button" id="btnCSV">⬇ Cleaned CSV</button>
+            </div>
+            <span class="eb-spacer"></span>
+            <div class="eb-grp">
+              <button class="eb-btn eb-danger" type="button" id="btnClear">✕ Clear all</button>
+            </div>
+          </div>
+        </div>
+        <button id="themeBtn" class="dx-btn" type="button">☀️ Light</button>
       </div>
     </div>
 
     <!-- ALERTS -->
-    <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Load a CGM export (<code>timestamp, glucose</code> — Abbott Lingo / Libre / Dexcom style) — or generate a synthetic multi-day recording to explore the full pipeline. Units (mg/dL or mmol/L) and cadence are auto-detected.</div></div>
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red"  id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No recording is open. Open a glucose file, or make an example.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="gluInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Example recording</button></template>
+    <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
 
+    <section class="dx-page" id="gl-days" data-view="days">
+    <h2 class="dx-print-title">All Days</h2>
+    <!-- A GlucoDex export that the reader opens again shows here. -->
+    <div id="glucoReviewCard" style="display:none"></div>
+    <div id="glDays"></div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>About this recording, and the earlier charts of all days</summary>
+      <div class="gl-block">
+    <!-- RECORDING CONTEXT -->
+    <div class="ctx-banner" id="ctxBanner"></div>
+      </div>
+      <div class="gl-block">
+    <!-- AGP + TIR -->
+    <div id="agpSection" style="display:none">
+      <div class="section-title">AGP &amp; Time-in-Range <span class="st-note">the CGM standard report</span></div>
+      <div class="card">
+        <div class="card-h">Time-in-Ranges <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">consensus 2019</span></div>
+        <div id="tirBody"></div>
+      </div>
+      <div class="card" id="agpCard"><div id="agpBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-day" data-view="day">
+    <h2 class="dx-print-title">One Day</h2>
+    <div id="glDayCards"></div>
+    <div class="card gl-tl ov-only" id="glDayTl"></div>
+    <div id="glDayNear"></div>
+    <div id="glDayCharts"></div>
+    <!-- SCOPE -->
+    <div id="scopeSection" style="display:none">
+      <div class="section-title section-title-lg" style="margin-top:26px">Glucose Trace Explorer</div>
+      <div class="scope-card">
+        <div class="scope-head">
+          <div class="scope-title"><span class="dot"></span>Glucose · zone-coloured · time-in-range bands</div>
+          <div class="scope-tools">
+            <select id="spanSel" title="window length">
+              <option value="360">6 h</option>
+              <option value="720">12 h</option>
+              <option value="1440" selected>24 h</option>
+              <option value="4320">3 d</option>
+              <option value="10080">7 d</option>
+            </select>
+            <button class="sb-btn" id="zoomOut" title="zoom out">−</button>
+            <button class="sb-btn" id="zoomIn" title="zoom in">+</button>
+            <button class="sb-btn" id="zoomFit" title="fit all" style="width:auto;padding:0 10px;font-size:11px">fit</button>
+          </div>
+        </div>
+        <canvas id="gluCanvas"></canvas>
+        <canvas id="gluMini"></canvas>
+        <div class="scope-readout" id="scopeReadout"></div>
+        <div class="scope-legend">
+          <span><span class="lg-sw" style="background:var(--teal)"></span><span id="glKeyIn">in range 70–180</span></span>
+          <span><span class="lg-sw" style="background:#FF6B7A"></span><span id="glKeyLow">low &lt;70</span></span>
+          <span><span class="lg-sw" style="background:#FFB84D"></span><span id="glKeyHigh">high &gt;180</span></span>
+          <span><span class="lg-sw" style="background:rgba(150,160,175,.4)"></span>gap, no reading</span>
+          <span><span class="lg-sw" style="background:rgba(255,184,77,.4)"></span>warm-up</span>
+          <span style="color:var(--text4)">scroll = zoom · drag = pan · click strip = jump</span>
+        </div>
+      </div>
+    </div>
+    <div id="glDayTables"></div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>The earlier charts and table of the days</summary>
+      <div class="gl-block">
+    <!-- DAILY -->
+    <div id="dailySection" style="display:none">
+      <div class="section-title">Daily Breakdown <span class="st-note">per-day overlay · distribution · rollup table</span></div>
+      <div class="card" id="dailyCard"><div id="dailyBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-swings" data-view="swings">
+    <h2 class="dx-print-title">Swings</h2>
+    <div id="glSwings"></div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>The same numbers in their short names</summary>
+      <div class="gl-block">
+    <!-- VARIABILITY -->
+    <div id="variSection" style="display:none">
+      <div class="section-title">Variability Suite <span class="st-note">MAGE · CONGA · MODD · GVP · risk indices</span></div>
+      <div class="card" id="variCard"><div id="variBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-meals" data-view="meals">
+    <h2 class="dx-print-title">Night &amp; Meals</h2>
+    <div id="glMeals"></div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>The earlier chart of the mornings, the list of the rises, and the table of the meals</summary>
+      <div class="gl-block">
+    <!-- PATTERNS -->
+    <div id="patternsSection" style="display:none">
+      <div class="section-title">Patterns &amp; Events <span class="st-note">dawn · nocturnal hypo · excursions → Ganglior</span></div>
+      <div class="card" id="patternsCard"><div id="patternsBody"></div></div>
+    </div>
+      </div>
+      <div class="gl-block">
+    <!-- POSTPRANDIAL -->
+    <div id="ppgrSection" style="display:none">
+      <div class="section-title">Postprandial Response <span class="st-note">per-meal peak · time-to-peak · 2-h return · needs meal markers</span></div>
+      <div class="card" id="ppgrCard"><div id="ppgrBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-food" data-view="food">
+    <h2 class="dx-print-title">Food &amp; Heart</h2>
+    <div id="glFood"></div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>The earlier charts of food and heart, and the events of the export</summary>
+      <div class="gl-block">
+    <!-- NUTRITION -->
+    <div id="nutSection" style="display:none">
+      <div class="section-title">Nutrition ⟷ Glycemia <span class="st-note">Cronometer date-matched · directional</span></div>
+      <div class="card" id="nutCard"><div id="nutBody"></div></div>
+    </div>
+      </div>
+      <div class="gl-block">
+    <!-- FUSION -->
+    <div class="card" id="fusionCard">
+      <div class="card-h">Autonomic ⟷ Glycemic Fusion <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECGDex × GlucoDex · the Ganglior payoff</span></div>
+      <div id="fusionEmpty" class="q-note" style="padding:6px 2px">Load an <b>ECGDex JSON</b> export above to cross-validate last night's autonomic-risk vector against GlucoDex's measured glucose variability, and to write a nocturnal glucose risk and a concordance word back to the bus. One ECG night gives no correlation. Neither node can make this call alone.</div>
+      <div id="fusionResult" style="display:none"><div id="fusionBody"></div></div>
+    </div>
+      </div>
+      <div class="gl-block">
+    <!-- GANGLIOR -->
+    <div id="gangSection" style="display:none">
+      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · <span id="gangCount">0</span> events</span></div>
+      <div class="card" id="gangCard"><div id="gangBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-quality" data-view="quality">
+    <h2 class="dx-print-title">Signal Quality</h2>
+    <div id="glQuality"></div>
+    <!-- SENSOR — the shared signal-quality table, before any result -->
+    <div id="sensorSection" style="display:none">
+      <div class="section-title">Sensor <span class="st-note">signal quality of the glucose stream, before any result</span></div>
+      <div class="card" id="sensorCard"></div>
+    </div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>The same facts in the earlier form, and the settings of the sessions</summary>
+      <div class="gl-block">
+    <!-- QUALITY -->
+    <div id="qualitySection" style="display:none">
+      <div class="section-title">Data Quality <span class="st-note">% sensor active → Ganglior conf</span></div>
+      <div class="card" id="qualityCard"></div>
+      <div class="card" id="sessionCard" style="display:none"><div id="sessionBody"></div></div>
+    </div>
+      </div>
+    </details>
+    </section>
+
+    <section class="dx-page" id="gl-numbers" data-view="numbers">
+    <h2 class="dx-print-title">All Numbers</h2>
+    <div id="glNumNote"></div>
+    <!-- FULL TABLE -->
+    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
+    <div class="tbl-wrap" id="tblWrap">
+      <table><thead><tr>
+        <th>Metric</th><th>Value</th><th>Unit</th><th>Target</th><th>Status</th><th>Notes</th>
+      </tr></thead><tbody id="tblBody"></tbody></table>
+    </div>
+    <details class="how gl-more acc-details ov-only">
+      <summary>Key numbers in the earlier cards</summary>
+      <div class="gl-block">
     <!-- HERO + METABOLIC AGE -->
     <div id="heroTop" style="display:none;gap:16px;margin:4px 0 18px">
       <div id="heroWrap"></div>
     </div>
+      </div>
+      <div class="gl-block">
+    <!-- KPI -->
+    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">computed on the full cleaned series</span></div>
+    <div class="kpi-grid" id="kpiGrid"></div>
+      </div>
+    </details>
+    </section>
 
-    <!-- RECORDING CONTEXT -->
-    <div class="ctx-banner" id="ctxBanner"></div>
-
+    <section class="dx-page" id="gl-files" data-view="files">
+    <h2 class="dx-print-title">Files</h2>
+    <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Load a CGM export (<code>timestamp, glucose</code> — Abbott Lingo / Libre / Dexcom style) — or generate a synthetic multi-day recording to explore the full pipeline. Units (mg/dL or mmol/L) and cadence are auto-detected.</div></div>
     <!-- INPUT -->
     <div class="section-title" id="sec-input">CGM Input <span class="st-note">one file in · parsed &amp; analyzed locally</span></div>
     <div class="input-row">
@@ -504,43 +687,21 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- PROGRESS -->
     <div class="progress" id="prog" style="margin-top:14px"><div class="progress-bar" id="progBar" style="width:0"></div></div>
     <div class="proc-status" id="proc"></div>
-
-    <!-- SCOPE -->
-    <div id="scopeSection" style="display:none">
-      <div class="section-title section-title-lg" style="margin-top:26px">Glucose Trace Explorer</div>
-      <div class="scope-card">
-        <div class="scope-head">
-          <div class="scope-title"><span class="dot"></span>Glucose · zone-coloured · time-in-range bands</div>
-          <div class="scope-tools">
-            <select id="spanSel" title="window length">
-              <option value="360">6 h</option>
-              <option value="720">12 h</option>
-              <option value="1440" selected>24 h</option>
-              <option value="4320">3 d</option>
-              <option value="10080">7 d</option>
-            </select>
-            <button class="sb-btn" id="zoomOut" title="zoom out">−</button>
-            <button class="sb-btn" id="zoomIn" title="zoom in">+</button>
-            <button class="sb-btn" id="zoomFit" title="fit all" style="width:auto;padding:0 10px;font-size:11px">fit</button>
-          </div>
-        </div>
-        <canvas id="gluCanvas"></canvas>
-        <canvas id="gluMini"></canvas>
-        <div class="scope-readout" id="scopeReadout"></div>
-        <div class="scope-legend">
-          <span><span class="lg-sw" style="background:#39D98A"></span>in range 70–180</span>
-          <span><span class="lg-sw" style="background:#FF6B7A"></span>low &lt;70</span>
-          <span><span class="lg-sw" style="background:#FFB84D"></span>high &gt;180</span>
-          <span><span class="lg-sw" style="background:rgba(150,160,175,.4)"></span>gap (interp)</span>
-          <span><span class="lg-sw" style="background:rgba(255,184,77,.4)"></span>warm-up</span>
-          <span style="color:var(--text4)">scroll = zoom · drag = pan · click strip = jump</span>
-        </div>
+      <p class="tl-foot ov-only">Does the file hold more than one sensor? The two switches that level the sensors are on the page <a href="#gl-quality">Signal Quality</a>, in its closed part.</p>
+      <div class="privacy-card"><strong>🔒 100% local.</strong> Your CGM CSV is parsed &amp; analyzed in your browser — no readings leave your device.</div>
+      <div class="privacy-card" style="background:rgba(88,166,255,.05);border-color:rgba(88,166,255,.13);margin-top:8px;font-size:10px">
+        <strong style="color:var(--blue)">Research basis</strong><br>
+        TIR/GMI consensus: Battelino 2019, <i>Diabetes Care</i> 42(8)<br>
+        Autonomic⟷glucose fusion: Li &amp; Kiyono 2026, <i>Sensors</i> 26(4):1118 [CC BY 4.0]
       </div>
-    </div>
+    </section>
 
+    <section class="dx-page" id="gl-profile" data-view="profile">
+    <h2 class="dx-print-title">Profile</h2>
     <!-- PROFILE -->
     <div class="section-title" id="sec-profile" style="display:none">Your Profile <span class="st-note">diabetes status &amp; therapy change which thresholds matter</span></div>
-    <div id="profilePanel" style="display:none">
+    <div id="glProfNote"></div>
+    <div id="profilePanel" data-dx-result style="display:none">
       <div id="profileHeader">
         <h3>👤 Profile &amp; personalisation</h3>
         <button type="button" id="profileToggleBtn" data-act="gluProfileToggle">▲ collapse</button>
@@ -557,84 +718,9 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div id="profileSaveNote">💾 Values auto-saved to this browser</div>
       </div>
     </div>
+    </section>
 
-    <!-- SENSOR — the shared signal-quality table, before any result -->
-    <div id="sensorSection" style="display:none">
-      <div class="section-title">Sensor <span class="st-note">signal quality of the glucose stream, before any result</span></div>
-      <div class="card" id="sensorCard"></div>
-    </div>
-
-    <!-- KPI -->
-    <div class="section-title" id="slKPI" style="display:none">Key Metrics <span class="st-note">computed on the full cleaned series</span></div>
-    <div class="kpi-grid" id="kpiGrid"></div>
-
-    <!-- QUALITY -->
-    <div id="qualitySection" style="display:none">
-      <div class="section-title">Data Quality <span class="st-note">% sensor active → Ganglior conf</span></div>
-      <div class="card" id="qualityCard"></div>
-      <div class="card" id="sessionCard" style="display:none"><div id="sessionBody"></div></div>
-    </div>
-
-    <!-- AGP + TIR -->
-    <div id="agpSection" style="display:none">
-      <div class="section-title">AGP &amp; Time-in-Range <span class="st-note">the CGM standard report</span></div>
-      <div class="card">
-        <div class="card-h">Time-in-Ranges <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">consensus 2019</span></div>
-        <div id="tirBody"></div>
-      </div>
-      <div class="card" id="agpCard"><div id="agpBody"></div></div>
-    </div>
-
-    <!-- VARIABILITY -->
-    <div id="variSection" style="display:none">
-      <div class="section-title">Variability Suite <span class="st-note">MAGE · CONGA · MODD · GVP · risk indices</span></div>
-      <div class="card" id="variCard"><div id="variBody"></div></div>
-    </div>
-
-    <!-- PATTERNS -->
-    <div id="patternsSection" style="display:none">
-      <div class="section-title">Patterns &amp; Events <span class="st-note">dawn · nocturnal hypo · excursions → Ganglior</span></div>
-      <div class="card" id="patternsCard"><div id="patternsBody"></div></div>
-    </div>
-
-    <!-- POSTPRANDIAL -->
-    <div id="ppgrSection" style="display:none">
-      <div class="section-title">Postprandial Response <span class="st-note">per-meal peak · time-to-peak · 2-h return · needs meal markers</span></div>
-      <div class="card" id="ppgrCard"><div id="ppgrBody"></div></div>
-    </div>
-
-    <!-- NUTRITION -->
-    <div id="nutSection" style="display:none">
-      <div class="section-title">Nutrition ⟷ Glycemia <span class="st-note">Cronometer date-matched · directional</span></div>
-      <div class="card" id="nutCard"><div id="nutBody"></div></div>
-    </div>
-
-    <!-- DAILY -->
-    <div id="dailySection" style="display:none">
-      <div class="section-title">Daily Breakdown <span class="st-note">per-day overlay · distribution · rollup table</span></div>
-      <div class="card" id="dailyCard"><div id="dailyBody"></div></div>
-    </div>
-
-    <!-- FUSION -->
-    <div class="card" id="fusionCard">
-      <div class="card-h">Autonomic ⟷ Glycemic Fusion <span style="font-size:11px;font-weight:500;color:var(--text3);margin-left:6px">ECGDex × GlucoDex · the Ganglior payoff</span></div>
-      <div id="fusionEmpty" class="q-note" style="padding:6px 2px">Load an <b>ECGDex JSON</b> export above to cross-validate last night's autonomic-risk vector against GlucoDex's measured glucose variability, and to write a nocturnal glucose risk and a concordance word back to the bus. One ECG night gives no correlation. Neither node can make this call alone.</div>
-      <div id="fusionResult" style="display:none"><div id="fusionBody"></div></div>
-    </div>
-
-    <!-- GANGLIOR -->
-    <div id="gangSection" style="display:none">
-      <div class="section-title">Ganglior Events <span class="st-note">emitted onto the shared bus · <span id="gangCount">0</span> events</span></div>
-      <div class="card" id="gangCard"><div id="gangBody"></div></div>
-    </div>
-
-    <!-- FULL TABLE -->
-    <div class="section-title" id="slTbl" style="display:none">Full Metrics Table</div>
-    <div class="tbl-wrap" id="tblWrap">
-      <table><thead><tr>
-        <th>Metric</th><th>Value</th><th>Unit</th><th>Target</th><th>Status</th><th>Notes</th>
-      </tr></thead><tbody id="tblBody"></tbody></table>
-    </div>
+    <footer class="dx-foot"><span id="dxReady"></span></footer>
 
   </main>
 </div><!-- .app-shell -->
@@ -669,6 +755,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="crossnight-envelope.js"></script>
 <script src="glucodex-cross.js"></script>
 <script src="sq-table.js"></script>
+<script src="dex-parts-render.js"></script>
+<script src="dex-timeline-render.js"></script>
+<script src="glucodex-pages-render.js"></script>
+<script src="dex-ui-render.js"></script>
 <script type="module" src="glucodex-dsp.js"></script>
 <!-- ESM-MIGRATION Phase 1/2: GlucoDex's UI modules + the DSP are ES modules (import/export). The owned build
      (tools/build-core.js esmBundle) resolves the graph and inlines each as its own classic script
