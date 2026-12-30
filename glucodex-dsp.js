@@ -3445,6 +3445,7 @@
     const lost = [];
     if (d.dayOrder) lost.push(d.dayOrder + ' row(s) refused: the file proves both day orders');
     if (d.stamp) lost.push(d.stamp + ' row(s) refused: the date or the time could not be read');
+    if (nut.servingsNoTime) lost.push(nut.servingsNoTime + (nut.servingsNoTime === 1 ? ' serving with no time is no meal marker' : ' servings with no time are no meal markers'));
     if (!nut.rowsRead) return { ok: false, text: ['No row of the nutrition log was read'].concat(lost).join(' · ') };
     // rows with a date and nothing to use: no day for the correlation and no meal for the markers
     if (!nut.nDays && !(nut.mealMarkers && nut.mealMarkers.length)) {
@@ -3532,6 +3533,7 @@
     const nutOpts = { preferDMY: nutOrder.dmy, dmyLocked: nutOrder.locked, dmyContradictory: nutContradictory };
     let nutDayOrderDropped = 0,
       nutStampDropped = 0,
+      nNoTime = 0,
       nutRowsRead = 0;
 
     const days = new Map();
@@ -3568,7 +3570,10 @@
       };
       const key = dayKeyStr(ms);
       const isTotal = grp.includes('total'); // the sum of the day: it feeds the daily totals and is no meal
-      if (hasTime && !isTotal && carbVal != null && carbVal > 0) {
+      // `hasTime` is a fact of the file and `_hasT` of the row: a serving with no time is counted, and never placed at 00:00
+      const isServing = hasTime && !isTotal && carbVal != null && carbVal > 0;
+      if (isServing && !_hasT) nNoTime++;
+      if (isServing && _hasT) {
         const d = new Date(ms);
         servings.push({ ms, minOfDay: d.getUTCHours() * 60 + d.getUTCMinutes(), carbs: carbVal, label: cells[ci.group] || 'Meal' });
       }
@@ -3689,6 +3694,7 @@
       mealMarkers,
       nDays: daily.length,
       nServings,
+      servingsNoTime: nNoTime,
       rowsRead: nutRowsRead,
       // GQ-1 F1 · `dayOrder` = refused because the file proved both day orders (the reason is null when it did
       // not); `stamp` = refused because the date or the time could not be read.

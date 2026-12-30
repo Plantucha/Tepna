@@ -954,6 +954,8 @@ import './glucodex-profile.js';
     <div class="q-grid" style="margin-bottom:10px"><div class="q-stat" style="border-color:rgba(61,224,208,.25)"><div class="q-val neutral">${evBadge('Total CV')}${d.total}<span style="font-size:12px;font-weight:600;color:var(--text3)">%</span></div><div class="q-lbl">Total CV</div><div class="q-sub">whole recording</div></div>${cells}</div>`;
   }
 
+  // the coefficients of GMI, eA1c and the J-index are for mg/dL in each display
+  const mgNote = () => (window.GluDisp.unit === 'mmol' ? ' · the formula reads mg/dL' : '');
   function renderVariability(r) {
     const eb = (label, val, unit, sub, sev, note) =>
       `<div class="q-stat">${evBadge(label)}<div class="q-val ${sev}">${val == null ? '—' : val}${val != null && unit ? `<span style="font-size:12px;font-weight:600;color:var(--text3)"> ${unit}</span>` : ''}</div><div class="q-lbl">${label}</div><div class="q-sub">${sub}</div></div>`;
@@ -965,7 +967,7 @@ import './glucodex-profile.js';
       ${eb('CONGA-4h', window.GluDisp.spread(r.conga4), window.GluDisp.label(), 'SD of 4-h Δ', 'neutral')}
       ${eb('MODD', window.GluDisp.spread(r.modd), window.GluDisp.label(), 'mean |day-to-day Δ|' + moddCount(r), moddBand(r))}
       ${eb('GVP', r.gvp, '%', 'trace path-length', bandOf('gvp', r.gvp))}
-      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²', r.jIndex == null ? 'neutral' : bandOf('jIndex', r.jIndex))}
+      ${eb('J-index', r.jIndex, '', '0.001·(mean+SD)²' + mgNote(), r.jIndex == null ? 'neutral' : bandOf('jIndex', r.jIndex))}
       ${eb('LBGI', r.lbgi, '', 'Kovatchev low-risk', bandOf('lbgi', r.lbgi))}
       ${eb('HBGI', r.hbgi, '', 'Kovatchev high-risk', bandOf('hbgi', r.hbgi))}
       ${eb('MAG', window.GluDisp.spread(r.magRate), window.GluDisp.label() + '/h', 'mean abs rate' + (r.pathCadenceMin == null ? '' : ' · ' + r.pathCadenceMin + '-min steps'), bandOf('mag', r.magRate))}
@@ -1377,7 +1379,6 @@ import './glucodex-profile.js';
     /* The limits of a row follow the display unit. Its last cell keeps the registry label, so the badge and the
        evidence column do not depend on the unit. */
     const GD = window.GluDisp;
-    const mgNote = GD.unit === 'mmol' ? ' · the formula reads mg/dL' : ''; // the coefficients are for mg/dL in each display
     const nAtMeal = r.excursions ? r.excursions.filter((e) => e.annotated).length : 0; // absence-ok: read only beside a list with a row
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic CGM (demo)' : 'CGM file', '—', '—', 'neutral', 'One signal in — glucose'],
@@ -1404,8 +1405,8 @@ import './glucodex-profile.js';
       ['Readings', r.nReadings, '—', '—', 'neutral', 'Raw CGM samples ingested'],
       ['— Core glycemic —', '', '', '', 'neutral', 'consensus 2019 ranges'],
       ['Mean glucose', window.GluDisp.val(r.mean), window.GluDisp.label(), window.GluDisp.range(70, 140), bandOf('mean', r.mean), 'Average sensor glucose'],
-      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c' + mgNote],
-      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI' + mgNote],
+      [gmiLabel(r), r.gmi == null ? '\u2014' : r.gmi, r.gmi == null ? '' : '%', '<6.0', bandOf('gmi', r.gmi, r.mean), '3.31 + 0.02392·mean — lab-A1c PROXY, not A1c' + mgNote()],
+      ['Est. HbA1c', r.ea1c, '%', '<6.0', bandOf('ea1c', r.ea1c, r.mean), '(mean+46.7)/28.7 ADAG — differs from GMI' + mgNote()],
       ['SD', window.GluDisp.spread(r.sd), window.GluDisp.label(), '—', bandOf('sd', r.sd), 'Standard deviation'],
       ['CV', r.cv, '%', '<36', bandOf('cv', r.cv), 'SD/mean — stability threshold'],
       ['TIR ' + GD.range(70, 180), r.tir.tir, '%', '>70', sevTIR(r.tir.tir), 'Time in target range · standard adult goal', 'TIR 70–180'],
@@ -1455,7 +1456,7 @@ import './glucodex-profile.js';
             ['CV · evening', r.daypart.evening.cv == null ? '—' : r.daypart.evening.cv, '%', '<36', bandOf('cv', r.daypart.evening.cv), '18–24h' + dpNote(r.daypart.evening)]
           ]
         : []),
-      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²' + mgNote],
+      ['J-index', r.jIndex, '—', '<30', bandOf('jIndex', r.jIndex), '0.001·(mean+SD)²' + mgNote()],
       [
         'MAG',
         r.magRate == null ? '—' : window.GluDisp.spread(r.magRate),
