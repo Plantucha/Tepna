@@ -1775,7 +1775,7 @@
     "OxyDex §∅ — computePoincareSD does not read an absent beat as a 0 bpm excursion": 0,
     "OxyDex §∅ — computeConditionalSpO2 filters the SpO2 it sums, not only the motion it groups by": 1,
     "OxyDex §∅ — the filter is absence, NEVER `!= 0`: a genuine 70 % second survives": 0,
-    "OxyDex §∅ — the shell’s readiness badge and Sleep pill refuse an unscored night (sliced from OxyDex.src.html)": 1,
+    "OxyDex §∅ — the headline index refuses an unscored night, and the shell paints no value of its own": 1,
     "Recovery Readiness shows at a lower depth — the OxyDex hero leads with ODI-4": 1,
     "CLAUDE.md §👥.4 — the EXIT= sentinel carries a liveness guard": 1,
     ".gitignore — the trio un-ignore is not justified by a claim the exports contradict": 3,

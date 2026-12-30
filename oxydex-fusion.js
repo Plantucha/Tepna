@@ -329,7 +329,7 @@ function oxyHeroBenchCard(n, ecg) {
   };
   var headId = hb && hb.rate != null ? 'hypoxicBurden' : od4 && od4.rate != null ? 'odi4' : 'odi3';
   var headTier = _tier(headId);
-  var tierChip = headTier ? '<span class="opc-badge' + (headTier === 'validated' ? ' real' : '') + '">' + headTier + '</span>' : '';
+  var tierChip = headTier ? '<span class="opc-badge' + (headTier === 'validated' ? ' real' : '') + '">' + (headTier === 'heuristic' ? 'rule of thumb' : headTier) + '</span>' : '';
   var row = function (lbl, sub, v, unit) {
     return (
       '<div class="opc-row"><span>' + _ev(lbl) + lbl + ' <span style="opacity:.55">' + sub + '</span></span><span class="v">' + (v != null ? '→ ' + escHTML(v) + ' ' + unit : '—') + '</span></div>'
@@ -378,7 +378,7 @@ function oxyHeroBenchCard(n, ecg) {
     rows +
     '</div>' +
     (kpis ? '<div class="opc-kpis">' + kpis + '</div>' : '') +
-    '<div class="opc-cite">Apnea-severity bench — the AASM oxygen-desaturation indices (validated), the hypoxic burden as a fixed-94% integral of this node’s own (experimental, and not the Azarbarzin 2019 event-baseline method), and the measured SpO₂ severity descriptors. Each number carries its own tier; the chip above carries the headline’s.</div>' +
+    '<div class="opc-cite">Apnea-severity bench — the AASM oxygen-desaturation indices (validated), the hypoxic burden as a fixed-94% integral of this node’s own (a rule of thumb, and not the Azarbarzin 2019 event-baseline method), and the measured SpO₂ severity descriptors. Each number carries its own tier; the chip above carries the headline’s.</div>' +
     '</div>'
   );
 }
@@ -782,6 +782,7 @@ function oxyEcgFusionSection(n, ecg) {
     rSd = rstat ? _oxyNum(rstat.sd) : null,
     rMed = rstat ? _oxyNum(rstat.median) : null;
   var desScored = F.desScored != null ? F.desScored : desN,
+    noOx = !!(n && n.stats && (n.stats.spo2MeasuredSec === 0 || n.stats.nSpo2 === 0)),
     whyNull = _oxyConfirmReasonText(F);
   /* FU-1 (Tern #26448) — the coverage reason is ONE text for the tile and the story. The story said "desats
      here look non-apneic" for a night whose desaturations the ECG did not see. */
@@ -868,7 +869,7 @@ function oxyEcgFusionSection(n, ecg) {
       html += tile('0/' + coveredDesats, 'ok', 'Confirmed apnea', 'no ECG-covered desat had a directionally-consistent surge (' + gateTxt + '; ' + covTxt + ')');
     }
   } else {
-    html += tile('—', 'blue', 'Confirmed apnea', 'no scored desaturations this night');
+    html += tile('—', 'blue', 'Confirmed apnea', noOx ? 'the file has no oxygen value' : 'no scored desaturations this night');
   }
   /* ECG cyclic-variation tile. Was "ECG-estimated AHI", keyed on `ap.estimatedAHI` and coloured by
      its severity band — RETIRED (ECGDEX-CARDIOPULMONARY-COUPLING §10): that value was `cvhrIndex`
@@ -980,8 +981,6 @@ function oxyEcgFusionSection(n, ecg) {
       ctx =
         '<div class="efz-stagectx">OxyDex stage proxy (oximetry-derived, whole-night): REM ≈ ' +
         stageProxyCtx.remProxyPct +
-        '% · deep ≈ ' +
-        (stageProxyCtx.nremDeepProxyPct != null ? stageProxyCtx.nremDeepProxyPct : '—') +
         '% — used as context only; per-desat staging above is from the ECG hypnogram.</div>';
     }
     html += '<div class="efz-stagewrap"><div class="efz-stagehd">SpO₂ nadir depth by sleep stage</div>' + bars + ctx + '</div>';
@@ -989,11 +988,13 @@ function oxyEcgFusionSection(n, ecg) {
     html +=
       '<div class="efz-stagewrap"><div class="efz-stagehd">Sleep-stage context</div>' +
       '<div class="efz-stagectx">' +
-      (desScored ? 'None of the ' + desScored + ' scored desaturations has a time, so none is staged.' : 'No scored desaturations to stage this night.') +
+      (desScored
+        ? 'None of the ' + desScored + ' scored desaturations has a time, so none is staged.'
+        : noOx
+          ? 'The file has no oxygen value, so there is no desaturation to stage.'
+          : 'No scored desaturations to stage this night.') +
       ' OxyDex stage proxy: REM ≈ ' +
       stageProxyCtx.remProxyPct +
-      '% · deep ≈ ' +
-      (stageProxyCtx.nremDeepProxyPct != null ? stageProxyCtx.nremDeepProxyPct : '—') +
       '%.</div></div>';
   }
 
@@ -1347,6 +1348,11 @@ function buildFullMetricsTable(n) {
            estimate from a dip rate that a reader sees, and it prints with one decimal here. */
         if (key === 'ahiEst' && f === 'ahiODI4') return;
         if (key === 'ahiEst' && f === 'ahiLapatA2a') v = +v.toFixed(1);
+        /* No page shows an amount of deep sleep (#29889). The row stays with its reason, and the export keeps the field. */
+        if (key === 'stageProxy' && /^nremDeep/.test(f)) {
+          groupRows.push({ m: _oxyPretty(f), v: '—', u: '', nm: '—', st: '', note: 'not shown: this app gives no count of deep sleep' });
+          return;
+        }
         if (typeof v === 'object') {
           try {
             v = Array.isArray(v) ? v.slice(0, 12).join(' / ') : _oxyFlatObj(v);

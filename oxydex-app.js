@@ -98,9 +98,9 @@ function clearAll() {
   setIfPresent('results', 'innerHTML', '');
   safeStyle('results', 'display', 'none');
   safeStyle('errorMsg', 'display', 'none');
-  safeStyle('userProfilePanel', 'display', 'none');
   safeStyle('progressWrap', 'display', 'none');
   safeStyle('progressBar', 'width', '0%');
+  if (window.OxyLook) window.OxyLook.clear();
   setStatus('');
   reset();
 }
@@ -841,13 +841,6 @@ if (window.DexActions)
     },
     toggleProfile: function () {
       window.toggleProfile();
-    },
-    openProfileNav: function (el) {
-      window.openProfile();
-      window.mobileNavTo(el.dataset.target, el);
-    },
-    mobileNavTo: function (el) {
-      window.mobileNavTo(el.dataset.target, el);
     },
     setGCWindow: function (el) {
       window.setGCWindow(+el.dataset.win, el);
