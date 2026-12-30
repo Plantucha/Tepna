@@ -865,6 +865,12 @@
     };
     const a = global.hrvRowDay(q[0]);
     const b = global.hrvRowDay(q[q.length - 1]);
+    /* The cards show the newest row. When the node refused that row, one sentence above them says so. */
+    const no = $('hxRefused');
+    if (no) {
+      no.hidden = !D.row._valueReason || D.row._hrv != null;
+      html(no, no.hidden ? '' : global.hrvHeroNote(D.row._hrv, D.row._valueReason));
+    }
     put('hxSpan', a === b ? a : a + ' – ' + b);
     put('hxNew', 'cards: ' + global.hrvRowWhen(D.row));
     put('hxCover', cover().replace(/ (?:has|have) a measurement\.$/, ' measured'));
@@ -875,6 +881,8 @@
   function clear(why) {
     D = {};
     for (const k of Object.keys(seen)) delete seen[k];
+    const no = $('hxRefused');
+    if (no) no.hidden = true;
     doc.querySelectorAll('.ov-tiles[data-t]').forEach((el) => {
       html(el, '');
     });

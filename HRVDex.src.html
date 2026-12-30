@@ -828,6 +828,7 @@ main .ov-tiles[data-t="numbers"] .ov-spark { position: static; flex: 0 0 74px; w
 body.dx-paper main #uploadZone { display: none !important; }
 body.dx-paper main #derivedTable :is(th, td):first-child { white-space: nowrap !important; min-width: max-content; }
 main .ov-tv small { display: inline-block; }
+.hx-refused { padding: 12px 16px; }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -1011,6 +1012,7 @@ main .ov-tv small { display: inline-block; }
       <!-- The 28 cards that `renderKPIs` writes. The tiles of each page read the same rows, so these cards stay hidden. -->
       <div id="kpiStrip" hidden></div>
       <div class="card" id="hxScope" hidden data-view="overview hrvar trend freq poin stress scores fit pat numbers" data-part></div>
+      <p class="card hx-refused" id="hxRefused" hidden data-view="overview hrvar trend freq poin stress scores fit numbers" data-part></p>
 
     <section class="dx-page" id="tab-overview" data-view="overview">
       <h2 class="dx-print-title">Overview</h2>

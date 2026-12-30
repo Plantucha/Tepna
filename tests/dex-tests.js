@@ -34799,7 +34799,7 @@
            demonstrated surface. `hrvdex-chartbadges.js` now declares that the `ch_ortho` card
            draws the `ortho` metric, and that file is one of the `hrvdex-*.js` bodies this gate
            reads, so the binding is a declaration a reader can check against the chart. */
-        hrvdex: 'camq',
+        hrvdex: '', // `camq` left when the card and the graph of the score named its key `d_camq`
         /* `respRate` LEFT this baseline on 2026-11-11: motiondex-cross.js gave MotionDex a
            *_DEFS table, and the id is a key in it with a get: accessor naming the real export
            key (`respRateBrpm`) — route 2. The set ratchets DOWN only. */
@@ -43627,7 +43627,11 @@
       T.eq('PLANT · a drop zone with no button is found, with a button after the zone', noButton('OverDex', odCut).bad.join(','), 'dir');
       T.eq('PLANT · an input that only a label opens is found', noButton('X', '<label for="aInput">x</label><input type="file" id="aInput">').bad.join(), 'aInput');
       var h = src['HRVDex.src.html'];
-      T.eq('HRVDex · the 22 tabs are buttons', (h.match(/<button type="button" class="(tab|sb-item)( active)?" data-act="switchTab"/g) || []).length, 22);
+      T.eq(
+        'HRVDex · each of the 12 pages has a link in the menu and in the bar of a phone',
+        (h.match(/<a class="(dx-item|mobile-nav-item)" data-page="\w+"( data-always)? href="#/g) || []).length,
+        24
+      );
       T.ok('HRVDex · no other element is a tab', !/<(?!button)\w+ [^>]*data-act="switchTab"/.test(h));
     });
 
@@ -88537,7 +88541,7 @@
         el = (k) => els[k] || (els[k] = node());
       var doc = {
         body: node(),
-        getElementById: (id) => (/^(hxSummary|corrHeatmap|hxPairs|hxSpan|hxNew|hxCover|hxScope)$/.test(id) ? el(id) : null),
+        getElementById: (id) => (/^(hxSummary|corrHeatmap|hxPairs|hxSpan|hxNew|hxCover|hxScope|hxRefused)$/.test(id) ? el(id) : null),
         querySelector: (q) => (/^\.ov-tiles\[data-t="/.test(q) ? el(q.slice(18, -2)) : null),
         querySelectorAll: (q) =>
           q === '.ov-tiles[data-t]'
@@ -88547,6 +88551,7 @@
             : [],
         addEventListener: function () {}
       };
+      var noteAt = render.indexOf('function hrvHeroNote(');
       var esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       var when = '2026-02-03 07:00';
       var w = {
@@ -88559,6 +88564,7 @@
         matchMedia: () => ({ matches: false, addEventListener: function () {} }),
         escHTML: esc,
         hrvCardRow: (r) => r,
+        hrvHeroNote: new Function('escapeHTML', render.slice(noteAt, render.indexOf('\n}', noteAt) + 2) + 'return hrvHeroNote;')(esc),
         hrvRowWhen: () => when,
         hrvRowDay: (r) => new Date(r._date.getTime()).toISOString().slice(0, 10),
         hrvKindDelta: (r, q, f) => ({ delta: r[f] - q[f] }),
@@ -88608,8 +88614,18 @@
       T.ok('and the summary says the same', /adaptation potential has no value: your profile has no age or blood pressure/.test(text(el('hxSummary').innerHTML)));
       T.ok('BMI from default values says so', /from default values, not yours/.test(one('fit', 'BMI')), one('fit', 'BMI'));
 
-      draw([row(3, { _valueReason: 'clock-seam', d_lfhf: null })]);
+      draw([row(3, { _valueReason: 'clock-seam', d_lfhf: null, _hrv: null })]);
       T.ok('🔴 a refused value shows the clock step', /refused: the clock made a step/.test(one('overview', 'LF/HF')), one('overview', 'LF/HF'));
+      T.ok(
+        '🔴 one sentence above the cards says that the node refused the row',
+        !el('hxRefused').hidden && /refused the row \(clock-seam\) and published no value\. The blanks below are a refusal, not a measurement/.test(el('hxRefused').innerHTML),
+        el('hxRefused').innerHTML
+      );
+      draw([row(1, { _valueReason: 'clock-seam', _hrv: null }), row(3)]);
+      T.ok('CONTROL: a newest row with values has no such sentence', el('hxRefused').hidden && el('hxRefused').innerHTML === '');
+      draw([row(3, { _valueReason: 'clock-seam', _hrv: null })]);
+      w.HrvLook.clear('No measurement in this scope.');
+      T.ok('and an empty scope takes the sentence away', el('hxRefused').hidden);
 
       draw([row(3, { d_all_night: true })]);
       T.ok(
