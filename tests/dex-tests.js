@@ -224262,6 +224262,8 @@
       );
       var floor = /const EC_SQI_FLOOR = ([\d.]+)/.exec((env.sources || {})['ecgdex-dsp.js'] || '');
       T.eq('the quality floor is the one of the analysis', F.SQI_FLOOR, floor ? +floor[1] : 'not read');
+    });
+
     /* 2026-12-29: the strip said "Selected time" on the other pages before the reader selected a time. */
     group('Shared time line — the "Selected time" strip waits for the first move of the reader', 'timeline · chip · selected time', function (T) {
       var src = (env.sources || {})['dex-timeline-render.js'] || '';
