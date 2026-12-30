@@ -4590,7 +4590,7 @@
         FR.prototype.readAsText = function () {
           this.onerror();
         };
-        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0;\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0, _hold = function () { return function () {}; };\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
           FR,
           function (m) {
             errs.push(m);
@@ -92062,7 +92062,7 @@
           'performance',
           'evBadge',
           'pv',
-          'let RESULT = null;\n' + appSrc.slice(from, to) + '\n return { set: (r) => (RESULT = r), start: startKlopytat };'
+          'let RESULT = null; function showWait(el) { el.innerHTML = "waits"; }\n' + appSrc.slice(from, to) + '\n return { set: (r) => (RESULT = r), start: startKlopytat, draw: renderKlopytat };'
         )(
           { ECGKlopytat: K2 },
           { createElement: () => ({}) },
@@ -92080,6 +92080,34 @@
         page.start(rec1);
         T.eq('a recording that is not open draws nothing', card.drawn, 0);
         T.eq('and its answer stays with it', rec1.morph.klopytat.reason, 'too-few-beats');
+        /* the first cards: which ones draw, and what the page says for the sleep lane */
+        var fFrom = appSrc.indexOf('  function showWait('),
+          fTo = appSrc.indexOf('  function drawScope(r) {', fFrom);
+        T.ok('the first-cards part of ecgdex-app.js is there', fFrom > 0 && fTo > fFrom);
+        var seen = [],
+          els = {},
+          open = [];
+        var stepsOf = new Function('drawSteps', '$', 'document', appSrc.slice(fFrom, fTo) + '\n return firstSteps;')(
+          () => ['scope', 'numbers', 'quality', 'charts', 'breath', 'sleep', 'rr', 'hr', 'acc', 'table'].map((n) => () => seen.push(n)),
+          (id) => (els[id] = els[id] || { innerHTML: null, style: {} }),
+          { body: { classList: { add: (c) => open.push(c) } } }
+        );
+        var early1 = { longRec: true, stageNet: null, deviceACC: [1] };
+        stepsOf(early1).forEach((f) => f());
+        T.eq('the first cards are the ones that read no sleep stage', seen, ['scope', 'numbers', 'charts', 'breath', 'rr', 'hr']);
+        T.eq('the page opens with them', open, ['has-data']);
+        T.ok('the sleep card and the motion card hold a wait mark', /ld-wait/.test(els.hypnoBody.innerHTML) && /ld-wait/.test(els.accBody.innerHTML));
+        T.eq('the sleep lane says that the stages are not ready', early1.stagesReason, 'the sleep stages are not ready yet');
+        var short1 = { longRec: false, stageNet: null, stagesReason: null };
+        els = {};
+        stepsOf(short1).forEach((f) => f());
+        T.eq('a short recording keeps its own reason, and with no motion file its card stays away', [short1.stagesReason, els.accBody === undefined], [null, true]);
+        /* the first cards stand before the sleep stages, with a result that another one replaces */
+        var ranBefore = calls.length,
+          firstCards = { int16: [], fs: 130, refIdx: [1], morph: { joins: [], beatMask: [] } };
+        page.set(null);
+        page.draw(firstCards);
+        T.eq('on the first cards the caller waits and does not run', [calls.length - ranBefore, card.innerHTML, firstCards.morph.klopytat === undefined], [0, 'waits', true]);
         /* a second recording opens while the first one runs */
         var rec2 = { int16: [], fs: 130, refIdx: [1], morph: { joins: [], beatMask: [] } },
           waits = /waits for the other recording/,
@@ -112705,14 +112733,14 @@
           app.slice(a, z) +
             '\n' +
             app.slice(d0, d1).replace('drawSteps(r)', 'r.steps.slice()') +
-            '\nreturn { away: analyzeAway, stop: _laneStop, cols: _accColumns, body: _laneBody, scripts: LANE_SCRIPTS, needs: LANE_NEEDS, facts: ACC_FACTS, sq: _sqReady, draw: drawInTurns, rest: drawRest };'
+            '\nreturn { away: analyzeAway, stop: _laneStop, cols: _accColumns, body: _laneBody, scripts: LANE_SCRIPTS, needs: LANE_NEEDS, facts: ACC_FACTS, sq: _sqReady, acc: _accReady, motion: _motionAway, draw: drawInTurns, rest: drawRest };'
         )(
           {
             querySelector: function () {
               return opt.unbuilt ? null : { textContent: 'x' };
             },
             getElementById: function () {
-              return null;
+              return opt.net ? { textContent: 'net' } : null;
             }
           },
           {
@@ -112923,24 +112951,24 @@
       err.workers[0].onmessage({ data: { type: 'error', message: 'Too few R-peaks' } });
       err.done(1, 2);
       T.eq('a refused recording names itself, and the next one runs', err.log, ['fail:1:Too few R-peaks', 'worker done:2']);
-      var cl = world({}),
+      var clr = world({}),
         alive = true;
       var isAlive = function () {
         return alive;
       };
-      cl.go({ id: 1 }, isAlive);
-      cl.go({ id: 2 }, isAlive);
+      clr.go({ id: 1 }, isAlive);
+      clr.go({ id: 2 }, isAlive);
       alive = false;
-      cl.api.stop();
-      cl.done(0, 1);
-      T.eq('CLEAR · it ends the worker, and a late answer shows nothing', [cl.log, cl.workers.length, cl.workers[0].dead], [[], 1, true]);
+      clr.api.stop();
+      clr.done(0, 1);
+      T.eq('CLEAR · it ends the worker, and a late answer shows nothing', [clr.log, clr.workers.length, clr.workers[0].dead], [[], 1, true]);
       alive = true;
-      cl.go({ id: 3 });
-      cl.done(0, 1);
-      cl.go({ id: 4 });
-      T.eq('CLEAR · a late answer does not open the lane that the next recording holds', cl.workers.length, 2);
-      cl.done(1, 3);
-      T.eq('CONTROL · the next recording runs', cl.log, ['worker done:3']);
+      clr.go({ id: 3 });
+      clr.done(0, 1);
+      clr.go({ id: 4 });
+      T.eq('CLEAR · a late answer does not open the lane that the next recording holds', clr.workers.length, 2);
+      clr.done(1, 3);
+      T.eq('CONTROL · the next recording runs', clr.log, ['worker done:3']);
 
       // 4 · the drawing: one card for each turn, the page opens last
       var dr = world({}),
@@ -113013,12 +113041,90 @@
       store.set(res, { q: 'worker' });
       T.eq('the first draw takes the table of the worker, and the next draw builds it again', [sqObject(res).sq.q, built, sqObject(res).sq.q, built], ['worker', 0, 'page', 1]);
 
+      // 4b · the page opens before the sleep stages: a helper without the network gives the rest
+      var helped = function (opt) {
+        var q = world(opt || {});
+        q.first = [];
+        q.motions = [];
+        q.end = null;
+        q.api.away(
+          { id: 1, durSec: opt && opt.durSec != null ? opt.durSec : 7200, int16: 'samples' },
+          null,
+          function () {
+            return !q.dead;
+          },
+          function (r) {
+            q.end = r;
+          },
+          function () {},
+          function (r) {
+            q.first.push(r);
+          },
+          function (a) {
+            q.motions.push(a);
+          }
+        );
+        return q;
+      };
+      var said2 = function (wk, d) {
+        wk.onmessage({ data: d });
+      };
+      var none = { int16: true, deviceACC: false };
+      var hp = helped({ net: true });
+      T.eq(
+        'HELPER · a long night starts two workers, and only the first holds the network',
+        hp.workers.map(function (x) {
+          return [x.sent.net, !!x.sent.first];
+        }),
+        [
+          ['net', false],
+          [null, true]
+        ]
+      );
+      if (hp.workers.length === 2) {
+        said2(hp.workers[1], { type: 'first', r: { k: 'early' }, same: none });
+        T.eq('HELPER · its result goes to the page at once, with the samples of the page', [hp.first, hp.end], [[{ k: 'early', int16: 'samples' }], null]);
+        said2(hp.workers[0], { type: 'done', r: { k: 'whole' }, sq: null, same: none });
+        T.eq('HELPER · the whole result waits for the motion comparison', hp.end, null);
+        said2(hp.workers[1], { type: 'accReady', a: { m: 1 } });
+        T.eq(
+          'HELPER · then it ends, holds the comparison, and both workers stop',
+          [hp.end && hp.end.k, hp.api.acc.get(hp.end || {}), hp.workers[0].dead, hp.workers[1].dead],
+          ['whole', { m: 1 }, true, true]
+        );
+        var f = helped({ net: true });
+        f.workers[1].onerror();
+        said2(f.workers[0], { type: 'done', r: { k: 'whole' }, sq: null, same: none });
+        T.eq('HELPER · one that fails changes nothing: the page works out the comparison', [f.end && f.end.k, f.api.acc.has(f.end || {}), f.first], ['whole', false, []]);
+        var cl = helped({ net: true });
+        cl.api.stop();
+        T.eq('HELPER · Clear stops both workers', [cl.workers[0].dead, cl.workers[1].dead], [true, true]);
+      }
+      T.eq('HELPER · a recording under an hour has none', helped({ net: true, durSec: 3000 }).workers.length, 1);
+      T.eq('HELPER · a page without the network has none', helped({}).workers.length, 1);
+      T.ok('the cards that draw early are the ones that read no sleep stage', /const \[scope, numbers, , charts, breath, , rr, hr\] = all;/.test(app));
+
       // 5 · no time without a measured pace
       if (UI && UI.loadLeft) {
         var size = UI.loadSize('Streaming 40.0 MB…', 10);
         T.eq('the size of a drop holds the motion file too', size, { kind: 'file+motion', n: 50 });
         T.eq('a night without motion reads no pace of a night with motion', UI.loadLeft({ 'file+motion': 0.1 }, UI.loadSize('Streaming 40.0 MB…', 0), 0), null);
         T.eq('no measured pace gives no time', UI.loadLeft({}, size, 0), null);
+        // the first run of a browser: a mark says which part of the load is behind
+        var half = UI.loadMark('file', 1, 0.5),
+          whole = UI.loadMark('file', 1, 1);
+        T.eq('FIRST RUN · half of the read is half of the mark of the read', half, whole / 2);
+        T.eq('FIRST RUN · the start of a read gives no mark', UI.loadMark('file', 1, 0.05), null);
+        T.eq('FIRST RUN · a step with no mark, and a kind with none, give none', [UI.loadMark('file', 5, 0), UI.loadMark('synthetic', 2, 0)], [null, null]);
+        T.ok(
+          'FIRST RUN · the marks rise, and the last is under the whole',
+          ['file', 'file+motion'].every(function (k) {
+            var m = [UI.loadMark(k, 1, 1), UI.loadMark(k, 2, 0), UI.loadMark(k, 12, 0)];
+            return m[0] > 0 && m[1] > m[0] && m[2] > m[1] && m[2] < 1;
+          })
+        );
+        T.eq('FIRST RUN · 2 s for a quarter leaves 6 s, and 5 s after 3 s', [UI.loadGuess({ done: 0.25, sec: 2 }, 2), UI.loadGuess({ done: 0.25, sec: 2 }, 3)], [6, 5]);
+        T.eq('FIRST RUN · no mark, or a run past its estimate, shows no time', [UI.loadGuess(null, 1), UI.loadGuess({ done: 0.25, sec: 2 }, 9)], [null, null]);
         T.eq('a pace of another kind gives no time', UI.loadLeft({ synthetic: 1 }, size, 0), null);
         T.eq('a measured pace gives the seconds that are left', UI.loadLeft({ 'file+motion': 0.1 }, size, 1.5), 4);
         T.eq('a run that is slower than its pace shows no time', UI.loadLeft({ 'file+motion': 0.1 }, size, 5), null);
@@ -113052,7 +113158,7 @@
       T.ok('the loaders, the pipeline and the clear lines are extractable', a > 0 && b > a && c > b && d > c && !!q && !!fin && !!pick, [a, b, c, d, !!q].join());
       if (!(a > 0 && b > a && c > b && d > c && q && fin && pick && ECG)) return;
       var world = function () {
-        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), errs: [], card: {}, at: null };
+        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), acc: new WeakMap(), errs: [], card: {}, at: null };
         var F = function () {
           w.readers.push(this);
         };
@@ -113116,6 +113222,7 @@
           },
           drawInTurns: note('page'),
           _sqReady: w.sq,
+          _accReady: w.acc,
           window: {},
           document: {}
         };
@@ -113123,7 +113230,7 @@
         w.api = new Function(
           keys.join(),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0, _clearGen = 0, _loadQueue = [], _queueFails = [];\n' +
-            app.slice(a, b).replace('async (e)', '(e)').replace('await readRuns', 'null') +
+            app.slice(a, b).replace('async (e)', '(e)').replace('await readRuns', 'null').replace('await _motionAway(e.target.result, _rt)', 'null') +
             '\n' +
             app.slice(c, d) +
             fin +
@@ -113138,19 +113245,20 @@
           })
         );
         // one read, its answer in the hand of the caller; `job` is the ECG of the same drop
-        w.read = function (n, job) {
+        w.read = function (n, job, fails) {
           if (n === 'acc') w.api.acc({ name: 'acc.txt' }, null, job);
           else w.api[n]({ name: n + '.txt' }, job);
           var fr = w.readers.pop();
           return function () {
-            fr.onload({ target: { result: '' } });
+            if (fails) fr.onerror();
+            else fr.onload({ target: { result: '' } });
           };
         };
         w.file = function (n, job) {
           w.read(n, job)();
         };
         w.job = function (t0) {
-          var j = { t0Ms: t0 };
+          var j = { t0Ms: t0, reads: 0 };
           w.api.queue.push(j);
           return j;
         };
@@ -113172,13 +113280,14 @@
         w.api.run({ t0Ms: 5000 });
         w.drew = [];
         w.sq.set(B, {});
+        w.acc.set(B, {});
         w.file(n);
         T.eq(n + ' · a file during an analysis does not touch the recording on the page', [f in A, w.drew], [false, []]);
         w.runs[1].done(B, 'worker');
         T.ok(n + ' · …it goes to the result of that analysis', !!B[f] && w.api.result() === B && !(f in A));
         T.eq(n + ' · …before the page draws, and it draws no card itself', w.drew, ['page']);
         T.eq(n + ' · …and no later recording inherits it', w.api.slots(), [null, null, null]);
-        T.eq(n + ' · …and the table that the worker built without it is gone', w.sq.has(B), false);
+        T.eq(n + ' · …and the table that the worker built without it is gone', [w.sq.has(B), w.acc.has(B)], [false, false]);
         if (n === 'acc') T.eq('acc · rows with no stamp start at the time of that recording', [B.deviceACC[0].tsMs, B.accFs], [5005, 26]);
         w.drew = [];
         w.file(n);
@@ -113206,6 +113315,20 @@
           RA = { t0Ms: 1000, deviceKey: null },
           RB = { t0Ms: 5000, deviceKey: null };
         var lateA = z.read(n, ja);
+        if (n === 'acc') {
+          // the analysis reads the motion file, so it does not start before that file is read
+          var v = world(),
+            jv = v.job(1000),
+            comes = v.read('acc', jv),
+            bad = v.read('acc', jv, true);
+          v.start(jv);
+          T.eq('acc · the analysis waits for the motion file of its drop', v.runs.length, 0);
+          bad();
+          T.eq('acc · …for each one', v.runs.length, 0);
+          comes();
+          T.eq('acc · …and starts once when the last is read, also after one that failed', [v.runs.length, v.errs.length], [1, 1]);
+          ja.reads = 0; // a file that comes with no hold still finds its recording
+        }
         z.start(ja);
         z.runs[0].done(RA, 'page');
         z.drew = [];
@@ -113217,9 +113340,10 @@
         RB[f] = recB[f];
         z.drew = [];
         z.sq.set(RA, {});
+        z.acc.set(RA, {});
         lateA();
         T.ok(n + ' · two drops · a late file of A still goes to A, after B took the page', !!RA[f] && RA[f] !== RB[f] && RB[f] === recB[f]);
-        T.eq(n + ' · two drops · …and draws nothing over B, and the table of A is built again', [z.drew, z.sq.has(RA)], [[], false]);
+        T.eq(n + ' · two drops · …and draws nothing over B, and the table of A is built again', [z.drew, z.sq.has(RA), z.acc.has(RA)], [[], false, false]);
 
         /* rule 2: a file that comes alone, with an ECG that still reads its bytes */
         var u = world(),
@@ -113241,10 +113365,12 @@
           jn = v.job(3),
           lateF = v.read(n, jf);
         v.drew = [];
+        /* the analysis waits for the motion file of its drop, so that one is read first */
+        if (n === 'acc') lateF();
         v.start(jf);
         v.file(n, jf);
         v.runs[1].fail(new Error('no beats'));
-        lateF();
+        if (n !== 'acc') lateF();
         T.eq(n + ' · the ECG of the drop fails: its files go with it', [f in V, v.drew, v.api.slots(), f in v.start(jn)], [false, [], [null, null, null], false]);
 
         /* …and a file that came alone during that analysis looks for a place again */
@@ -113317,10 +113443,16 @@
           jd = dr.job(1000000),
           RD = night(1000000),
           lateD = dr.read(n, jd);
-        dr.start(jd);
+        // the analysis waits for the motion file of its drop, so that file is there before the result
+        if (n === 'acc') {
+          dr.at = IN_B;
+          lateD();
+        }
+        var recD = dr.start(jd);
+        if (n === 'acc') RD[f] = recD[f]; // the worker sends the rows back with its result
         dr.runs[0].done(RD, 'page');
         dr.at = IN_B;
-        lateD();
+        if (n !== 'acc') lateD();
         T.eq(n + ' · a file of a drop, after the result and with no overlap: that result has it, and it does not wait', [first(RD), dr.api.slots()], [IN_B[0], [null, null, null]]);
         var em = world();
         em.at = IN_B;
@@ -113556,6 +113688,10 @@
             deps.loadDeviceRR(f, job);
           },
           _sqReady: new WeakMap(),
+          _accReady: new WeakMap(),
+          _hold: function () {
+            return function () {};
+          },
           ecgDeviceKey: function () {
             return 'k';
           },
@@ -113789,6 +113925,7 @@
           var api = new Function(
             'FileReader,DSP,showErr,setLoad,_dropNote',
             'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\n' +
+              lift('_hold') +
               lift('_companion') +
               lift('_park') +
               src
