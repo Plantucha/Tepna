@@ -996,19 +996,28 @@ import { PPGUI } from './ppgdex-render.js';
     document.title = (id.device || 'device unknown') + (id.site ? ' · ' + id.site.replace(/-/g, ' ') : '') + ' — PpgDex';
   }
 
+  /* The DSP label calls the rMSSD of a short record `valid`. The length is sufficient; the value can still
+     read too high (board #31670 point 4). The words change here, because the DSP text is compute code. */
+  const tierText = (r) =>
+    String(r.tierMsg == null ? '' : r.tierMsg)
+      .replace('rMSSD/pNN50/SD1/HF valid', 'long enough for rMSSD/pNN50/SD1/HF')
+      .replace('full short-term suite valid', 'long enough for the full short-term suite');
   function renderContext(r) {
     const tierColor = { 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
     let notes = '';
     if (r.tier === 'ultra-short')
       notes =
-        '<div class="ctx-note">⚠ Ultra-short / spot recording — rMSSD, pNN50, SD1 &amp; pulse morphology are valid; SDNN, LF, VLF need ≥5 min and are flagged. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length.</div>';
-    else if (r.tier === 'short') notes = '<div class="ctx-note">5-min standard window — full short-term HRV suite valid (Task Force 1996). The overnight CVHR apnea screen needs ≥90 min.</div>';
+        '<div class="ctx-note">⚠ Ultra-short / spot recording — long enough for rMSSD, pNN50, SD1 &amp; pulse morphology; SDNN, LF, VLF need ≥5 min and are flagged. Pulse-wave indices (rise time, dicrotic notch, AI, perfusion) are robust at this length. ' +
+        window.PPGProfile.rmssdPulseNote(r.rmssd) +
+        '</div>';
+    else if (r.tier === 'short')
+      notes = '<div class="ctx-note">5-min standard window — long enough for the full short-term HRV suite (Task Force 1996). The overnight CVHR apnea screen needs ≥90 min.</div>';
     else if (r.tier === 'overnight')
       notes = '<div class="ctx-note">Overnight — per-epoch medians representative; CVHR apnea screen from the PPI bradycardia-rebound signature is unlocked at this length.</div>';
     $('ctxBanner').innerHTML = `<div class="ctx-main">
       <div><div class="ctx-mode">${{ ['ultra-short']: 'Spot / ultra-short', short: '5-min standard', overnight: 'Overnight' }[r.tier]} recording</div>
       <div class="ctx-why">${window.PPGProfile.durText(r)} · ${r.nPulses.toLocaleString()} pulses · ${r.fs} Hz · ${r.channel == null ? 'no reference channel' : 'ch' + r.channel + (r.channelReason ? ' (best SNR, refused by the vote)' : ' (best SNR)')} · ${r.epochs.length} × 5-min epoch${r.epochs.length === 1 ? '' : 's'}</div></div>
-      <div class="ctx-conf ${tierColor}">${r.tierMsg}</div></div>${notes}${siteControlHtml(r)}`;
+      <div class="ctx-conf ${tierColor}">${tierText(r)}</div></div>${notes}${siteControlHtml(r)}`;
     $('ctxBanner').style.display = 'flex';
     const sel = $('siteDecl');
     if (sel)
@@ -1293,7 +1302,7 @@ import { PPGUI } from './ppgdex-render.js';
       $('trendBody').innerHTML =
         `<div><div class="mini-h">${evBadge('rMSSD')}rMSSD of each 5 min window <span class="mini-sub">dashed line: whole recording, ${numTxt(r.rmssd)} ms</span></div>` +
         UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 150, med: r.rmssd, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' ms', night: true, label: 'rMSSD of each 5 min window' }) +
-        `</div><div><div class="mini-h">${evBadge('Pulse HR')}Pulse rate of each 5 min window <span class="mini-sub">dashed line: ${r.dispHrEpochs != null ? 'median of the windows' : 'whole recording'}, ${numTxt(r.dispHr)} bpm</span></div>` +
+        `<div class="q-note">${window.PPGProfile.rmssdPulseNote((r.epochs.find((e) => Number.isFinite(e.rmssd)) || {}).rmssd)}</div></div><div><div class="mini-h">${evBadge('Pulse HR')}Pulse rate of each 5 min window <span class="mini-sub">dashed line: ${r.dispHrEpochs != null ? 'median of the windows' : 'whole recording'}, ${numTxt(r.dispHr)} bpm</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.teal, { W: 680, H: 150, med: r.dispHr, xfmt: UI.timeX(r.t0Ms, 60), yfmt: (y) => y.toFixed(0) + ' bpm', night: true, label: 'Pulse rate of each 5 min window' }) +
         '</div>';
       $('trendCard').style.display = 'block';
@@ -1786,7 +1795,7 @@ import { PPGUI } from './ppgdex-render.js';
       ],
       /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
          a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
-      ['rMSSD', r.rmssd, 'ms', rmG.text, ''],
+      ['rMSSD', r.rmssd, 'ms', [rmG.text, window.PPGProfile.rmssdPulseNote(r.rmssd)].filter(Boolean).join(' · '), ''],
       ['pNN50', r.pnn50, '%', ''],
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']

@@ -81521,7 +81521,12 @@
         T.eq('tile · no VO₂max limit is left in the app file', (aSrc.match(/vo2adj >= \d+/g) || []).length, 0);
         pin('tile · DFA α1 takes no grade under the hold or the flag', aSrc, /s: r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? 'neutral' :/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the row takes no pill at all. */
-        pin('table · the rMSSD row takes no pill, and its note is the text of the one rule', aSrc, /\['rMSSD', r\.rmssd, 'ms', rmG\.text, ''\],/g);
+        /* DELIBERATE UPDATE (board #31670 point 4): the note of the row also carries the pulse sensor sentence. */
+        pin(
+          'table · the rMSSD row takes no pill, and its note is the text of the one rule',
+          aSrc,
+          /\['rMSSD', r\.rmssd, 'ms', \[rmG\.text, window\.PPGProfile\.rmssdPulseNote\(r\.rmssd\)\]\.filter\(Boolean\)\.join\(' · '\), ''\],/g
+        );
         pin('table · the DFA α1 row takes no pill under the hold or the flag', aSrc, /r\.dfa1 == null \|\| hold \|\| r\.hrvLowConfidence \? '' :/g);
         // S4 · one pair draws no cloud. The draw lives in the browser lane, so the leg pins its source.
         const rSrc = (env.sources && env.sources['ppgdex-render.js']) || '';
@@ -143213,6 +143218,25 @@
           });
           return out;
         };
+        // board #31670 point 4 · the pulse sensor sentence stands below the 5 min rMSSD chart
+        var chartNote = function (over) {
+          caps(over);
+          return (String((els.trendBody || {}).innerHTML || '').match(/<div class="q-note">([^<]*)<\/div>/) || [])[1];
+        };
+        T.ok(
+          'trend · the sentence about the pulse sensor stands below the rMSSD chart',
+          /^A pulse sensor can read rMSSD too high.*use a chest strap\.$/.test(String(chartNote({}))),
+          String(chartNote({}))
+        );
+        T.eq(
+          'trend · windows with no rMSSD get no sentence',
+          chartNote({
+            epochs: [0, 5, 10].map(function (m) {
+              return { tMin: m, rmssd: null, hr: 60 };
+            })
+          }),
+          ''
+        );
         // XN-8 · the CVHR card of a long record. `reset` clears the elements, so a card that nothing wrote has no display.
         var hrs = [];
         for (var hi = 0; hi < 40; hi++) hrs.push(60 + (hi % 3));
@@ -222571,6 +222595,80 @@
         var bad = src.replace(p[1], p[2]);
         T.ok('10 · PLANT · ' + p[0] + ' is found', bad !== src && JSON.stringify(layout(bad)[p[3]]) !== JSON.stringify(LAYOUT[p[3]]), bad === src ? 'no such text' : JSON.stringify(layout(bad)));
       });
+    });
+
+    /* Owner request, board #31670 point 4: a pulse sensor can read the rMSSD too high, and the page says it
+       beside the value. The words live in `ppgdex-profile.js` only. */
+    group('PpgDex says beside the pulse rMSSD that a pulse sensor can read it too high (#31670)', 'ppgdex · night · profile · text', function (T) {
+      var S = env.sources || {},
+        app = S['ppgdex-app.js'] || '',
+        js = S['ppgdex-night-render.js'] || '',
+        prof = S['ppgdex-profile.js'] || '',
+        dsp = S['ppgdex-dsp.js'] || '',
+        P = env.PPGProfile;
+      var WORDS = 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.';
+      T.ok('control · the four files were read', app.length > 5000 && js.length > 5000 && prof.length > 5000 && dsp.length > 5000);
+      if (!P || !P.rmssdPulseNote || !env.DexTimeline || !env.DexParts) {
+        T.ok('control · the shared parts ran', false, 'PPGProfile, DexTimeline or DexParts is absent');
+        return;
+      }
+      T.eq('a measured rMSSD gets the sentence, also a value of 0', [31.2, 0].map(P.rmssdPulseNote).join('|'), WORDS + '|' + WORDS);
+      T.eq('an absent rMSSD gets none', [null, undefined, NaN].map(P.rmssdPulseNote).join('|'), '||');
+      T.eq('one place in the code holds the words', [prof, app, js, dsp].map((x) => x.split('A pulse sensor can read rMSSD').length - 1).join(' '), '1 0 0 0');
+      /* The two tiles, as the page draws them. */
+      function tiles(rmssd) {
+        var els = {};
+        var el = function (id) {
+          return (els[id] = els[id] || {
+            id: id,
+            style: {},
+            dataset: {},
+            classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+            addEventListener: () => {},
+            querySelectorAll: () => [],
+            querySelector: () => null,
+            setAttribute: () => {},
+            innerHTML: '',
+            textContent: ''
+          });
+        };
+        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: P, PPGUI: env.PPGUI || { timeX: () => () => '' }, evBadge: (k) => '[' + k + ']', addEventListener: () => {} };
+        new Function('window', 'document', 'MutationObserver', js)(
+          w,
+          { getElementById: el, addEventListener: () => {}, querySelectorAll: () => [], body: { dataset: { dx: 'night' }, classList: { contains: () => false } } },
+          function () {
+            this.observe = () => {};
+          }
+        );
+        var rec = { t0Ms: Date.UTC(2026, 0, 1, 22), durSec: 900, tt: [], nn: [], epochs: [], events: [], freq: {}, morph: {}, rmssd: rmssd, nPulses: 900 };
+        var threw = '';
+        try {
+          w.PPGNight.render(null, rec);
+        } catch (e) {
+          threw = String(e && e.message);
+        }
+        return ['ovTiles', 'hvTiles'].map((id) => {
+          var h = String((els[id] || {}).innerHTML || '');
+          return (h.indexOf('[rMSSD]') >= 0 || /rMSSD/.test(h) ? 'tile' : 'no tile ' + threw) + ' ' + (h.split(WORDS).length - 1);
+        });
+      }
+      T.eq('the rMSSD tile of the Whole Night page and of the Variability page carry the sentence once', tiles(31.2).join(' | '), 'tile 1 | tile 1');
+      T.eq('a tile with no rMSSD carries none', tiles(null).join(' | '), 'tile 0 | tile 0');
+      /* The length of a record says nothing about the error of its value, so no label calls it valid. */
+      var src = (app.match(/const tierText = \(r\) =>[\s\S]*?;\n/) || [''])[0];
+      var labels = ((dsp.match(/tierMsg = \{([\s\S]*?)\}\[tier\]/) || [])[1] || '').match(/'[^']*[a-z]{4}[^']*'(?=,|\n|$)/g) || [];
+      T.eq('control · the DSP names three tiers', labels.length, 3);
+      var tierText = src ? new Function(src + 'return tierText;')() : null;
+      var shown = labels.map((l) => (tierText ? tierText({ tierMsg: l.slice(1, -1) }) : 'no rule'));
+      T.eq(
+        'the label of each tier names a length, not a valid value',
+        shown.join(' | '),
+        'Ultra-short — long enough for rMSSD/pNN50/SD1/HF; SDNN/LF/VLF withheld | 5-min standard window — long enough for the full short-term suite | Overnight — CVHR & per-epoch medians unlocked'
+      );
+      T.eq('a record with no label prints an empty text', tierText ? tierText({ tierMsg: null }) : 'no rule', '');
+      var banner = app.slice(app.indexOf('function renderContext('), app.indexOf('function renderKPI('));
+      T.ok('the banner of a short record calls no HRV value valid', banner.length > 500 && !/\bvalid\b/.test(banner), (banner.match(/.{40}\bvalid\b.{20}/) || [''])[0]);
+      T.ok('…and the note of a spot recording carries the sentence', /robust at this length\. ' \+\n\s*window\.PPGProfile\.rmssdPulseNote\(r\.rmssd\)/.test(banner));
     });
 
     /* The PpgDex look (#30749, #30854): the pages draw the night on one time axis. The file is display only,

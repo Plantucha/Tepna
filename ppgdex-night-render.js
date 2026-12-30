@@ -320,6 +320,11 @@
     if (g.reason !== 'no-reference') return 'Not graded: ' + esc(g.text);
     return r.ageEntered && fin(r.expRmssd) ? `App estimate ${r.expRmssd} ms` : 'None with a source';
   }
+  /** The sentence of the profile file takes the full width of the tile: a value column is 53 px at 1280 px. */
+  const rmssdCard = (r) => {
+    const note = PROF().rmssdPulseNote(r.rmssd);
+    return tile('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', rows(whole(r, r.rmssd), rmssdText(r)) + (note ? `<span class="pp-r pp-wide"><i>Note</i><span>${note}</span></span>` : ''));
+  };
   function perfusionCard(r) {
     const pi = r.perfusionIndex,
       b = PROF().perfusionBand(pi, r.site),
@@ -395,7 +400,7 @@
     set('ovCover', `${mins(r.durSec)} analysed${gap ? ', ' + gap : ''}`);
   }
   function nightPage(r) {
-    put('ovTiles', rateCard(r) + card('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', whole(r, r.rmssd), rmssdText(r)) + sdnnCard(r) + perfusionCard(r) + usableCard(r));
+    put('ovTiles', rateCard(r) + rmssdCard(r) + sdnnCard(r) + perfusionCard(r) + usableCard(r));
     const cut = (r.events || []).filter((e) => e.impulse === 'motion_artifact_segment').length;
     put(
       'nightNotes',
@@ -462,7 +467,7 @@
     const hold = PROF().gradeHold(r) || (r.hrvLowConfidence ? 'low confidence' : null);
     put(
       'hvTiles',
-      card('pulse', 'rMSSD', 'rMSSD', num(r.rmssd), 'ms', whole(r, r.rmssd), rmssdText(r)) +
+      rmssdCard(r) +
         sdnnCard(r) +
         card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None set') +
         card('bars', 'LF/HF', 'LF/HF', num(f.lfhf), '', whole(r, f.lfhf), 'None set') +

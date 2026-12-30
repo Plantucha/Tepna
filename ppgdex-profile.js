@@ -201,6 +201,12 @@
      only artifact gives took the best grade. The value stays on the page and takes no colour, also
      with an entered age. */
   const RMSSD_GRADE_MAX_MS = 250;
+  /* ONE PLACE FOR THE WORDS (board #31670 point 4). The tiles, the table row, the 5 min chart and the
+     short-record note read this text. A record with no rMSSD gets none: there is no value to doubt. */
+  const RMSSD_PULSE_NOTE = 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.';
+  function rmssdPulseNote(rm) {
+    return Number.isFinite(rm) ? RMSSD_PULSE_NOTE : '';
+  }
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -845,6 +851,7 @@
     restingHold,
     gradeHold,
     rmssdGrade,
+    rmssdPulseNote,
     sdnnGrade,
     sdnnShown,
     sdnnBand,
