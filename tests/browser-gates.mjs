@@ -1121,12 +1121,14 @@ async function shellCensus(page) {
   });
   if (canvas && !(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
   for (const motion of [null, 'reduce']) for (const f of await printCensus(page, motion)) faults.push(`print${motion ? ' with reduced motion' : ''}: ${f}`);
-  /* A broken escape in the address names no section. The menu must still start. */
-  const broken = await page.context().newPage();
+  /* A broken escape in the address names no section. The menu must still start. The context is new, because
+     HRVDex keeps its rows in the browser and would open its first page on them. */
+  const fresh = await page.context().browser().newContext();
+  const broken = await fresh.newPage();
   await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
   await broken.waitForTimeout(MOBILE_BAR_SETTLE_MS);
   const start = await broken.evaluate(() => document.body.dataset.dx || null);
-  await broken.close();
+  await fresh.close();
   if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
   const box = await page.evaluate(() => {
     document.getElementById('dxExportBtn').click();
