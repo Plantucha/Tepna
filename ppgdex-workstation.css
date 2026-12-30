@@ -268,3 +268,47 @@ main svg [stop-color="#6F8096"] { stop-color: var(--text3); }
 main svg [stop-color="#FFB84D"] { stop-color: var(--amber); }
 body.light main svg [stroke="rgba(255,255,255,.07)"] { stroke: var(--border); }
 body.light main svg [stroke="rgba(255,255,255,.14)"] { stroke: var(--border2); }
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+/* ── The load panel: page outline, ring, first figures, time left when this page measured a pace. ── */
+#ovLoad[hidden] { display: none; }
+body.is-loading :is(#prog, #proc) { display: none !important; }
+body.is-loading:not(.has-data) :is(#emptyInput, #dxEmpty) { display: none !important; }
+#ovLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+.ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; overflow: hidden; }
+.ld-tile u:nth-child(1) { width: 52%; }
+.ld-tile u:nth-child(2) { width: 38%; height: 20px !important; }
+.ld-tile u:nth-child(3) { width: 70%; }
+.ld-c { min-height: 190px; display: grid; place-items: center; }
+.ld-tile, .ld-c { position: relative; overflow: hidden; }
+.ld-tile::after, .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%); will-change: transform;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text3); font-size: 12px; }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); will-change: transform; animation: ld-turn 1.4s linear infinite; }
+.ld-s:empty { display: none; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); will-change: transform; animation: ld-turn 1.1s linear infinite; }
+/* With a recording on the page, the outline would hide it: only the ring floats over a corner. */
+body.has-data #ovLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; }
+body.has-data #ovLoad .ld-sk { display: none; }
+body.has-data #ovLoad .ov-main { display: block; margin: 0; }
+body.has-data #ovLoad .ld-main { min-height: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+/* The cards draw one after the other behind the outline, and show together. Their size stays, for the canvases. */
+body.is-loading:not(.has-data) main [data-view]:not(#ovLoad) { visibility: hidden; }
+/* The outline is the one of Whole Night. Another page shows the ring alone. */
+body.is-loading:not([data-dx="night"]) #ovLoad .ld-sk { display: none; }
+body.is-loading:not([data-dx="night"]) #ovLoad .ov-main { display: block; }
+/* A page of the menu that waits for its result turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [data-page="profile"])::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
