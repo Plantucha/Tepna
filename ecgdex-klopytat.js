@@ -732,6 +732,14 @@
       const of = partners(one.P, two.P);
       return one.called.map((c, i) => (of[i] >= 0 && two.called[of[i]] === c ? c : null));
     }
+    /** How many beats lost their answer because of the direction: one list answers the beat, and the rule
+     * does not. It does not matter which list answers. A beat of `masked` is noise, so it does not count. */
+    function lostByDirection(one, two, masked) {
+      const of = partners(one.P, two.P),
+        ruled = directionRule(one, two),
+        has = (c) => c === true || c === false;
+      return ruled.filter((c, i) => c === null && !masked[i] && (has(one.called[i]) || (of[i] >= 0 && has(two.called[of[i]])))).length;
+    }
 
     /** Prepare one recording: `int16` in microvolts at 130 Hz, `beats` the sample of each R peak in order.
      * `opts.cuts`: the samples where the array joins the two sides of a dropout; a beat within 5 s of one is refused.
@@ -798,22 +806,24 @@
       if (st.refused) return { state: 'refused', reason: st.refused, limits: LIMITS };
       if (st.next < st.P.length || (st.other && st.other.next < st.other.P.length)) return { state: 'running', reason: 'not-finished', limits: LIMITS };
       const alone = answers(st),
-        called = st.other ? directionRule({ P: st.P, called: alone }, { P: st.other.P, called: answers(st.other) }) : alone,
+        one = { P: st.P, called: alone },
+        two = st.other ? { P: st.other.P, called: answers(st.other) } : null,
+        called = two ? directionRule(one, two) : alone,
+        // null: the direction is clear, so the caller ran one time and compared nothing
+        lost = two ? lostByDirection(one, two, st.masked) : null,
         count = (list, f) => list.filter(f).length,
         answered = count(called, (c) => c !== null),
-        before = count(alone, (c) => c !== null),
         pvc = count(called, (c) => c === true);
       return {
         state: 'done',
-        reason: answered ? null : before ? 'the-directions-do-not-agree' : 'every-beat-refused',
+        reason: answered ? null : lost ? 'the-directions-do-not-agree' : 'every-beat-refused',
         called,
         score: st.score,
         beats: st.P.length,
         beatsByNets: st.byNets + (st.other ? st.other.byNets : 0),
         beatsAnswered: answered,
         beatsRefused: st.P.length - answered,
-        // null: the direction is clear, so the caller ran one time and compared nothing
-        beatsRefusedByDirection: st.other ? before - answered : null,
+        beatsRefusedByDirection: lost,
         nPVC: answered ? pvc : null,
         pvcBurden: answered ? +((100 * pvc) / answered).toFixed(2) : null,
         limits: LIMITS
@@ -849,7 +859,7 @@
       step,
       finish,
       call,
-      _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf, partners, directionRule }
+      _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf, partners, directionRule, lostByDirection }
     };
   }
   klopytat(host);

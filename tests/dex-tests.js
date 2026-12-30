@@ -93774,6 +93774,16 @@
       T.eq('a clear direction compares nothing, and the count says so with null', [one.beatsRefusedByDirection, run(null).beatsRefusedByDirection], [null, null]);
       T.eq('a clear direction gives each call and each score of before', figures(run(null)), figures(one));
       var both = run(r.P);
+      // beat by beat: two answers that differ · only the second answers · none answers · the page masked it · both agree
+      var up = { P: [100, 200, 300, 400, 500], called: [true, null, null, null, false] },
+        down = { P: [104, 204, 304, 404, 504], called: [false, true, null, false, false] },
+        maskOf = [0, 0, 0, 1, 0];
+      T.eq('a beat that only one direction can read is lost by the direction, whichever list comes first', [K._.lostByDirection(up, down, maskOf), K._.lostByDirection(down, up, maskOf)], [2, 2]);
+      T.eq(
+        'PLANT · the old count, answers of the first list less shared answers, depends on the order',
+        [up, down].map((l, i) => l.called.filter((c) => c !== null).length - K._.directionRule(l, i ? up : down).filter((c) => c !== null).length),
+        [1, 3]
+      );
       T.eq('the same marks for both directions refuse no beat', [both.called, both.nPVC, both.beatsRefusedByDirection], [one.called, 2, 0]);
       var absent = run(Array.from(r.P).filter((_, i) => i !== 26));
       T.eq('a PVC that the other direction does not hold gets no answer', [absent.called[26], absent.beatsAnswered < one.beatsAnswered, absent.beatsRefusedByDirection > 0], [null, true, true]);
