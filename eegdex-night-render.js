@@ -901,9 +901,6 @@
     'egSpectroEv nightSummary nightTiles nightNote nightTl nightNotes stagesTiles stagesTl stagesNotes stagesCards stagesSim spectrumTiles spectrumTl spectrumCards wavesTiles wavesTl wavesCards egAll qualityTiles qualityTl qualityNotes qualityCards modelNow egSideInfo'.split(
       ' '
     );
-  /* The report goes on white paper. A dark page would print pale titles on it, so the print takes the
-     light colors and the page gets its own colors back after it. */
-  let wasDark = false;
   /* The first part of the report ends with its summary, and the spectrogram belongs to a later part. */
   let home = null;
   window.addEventListener('beforeprint', () => {
@@ -918,14 +915,10 @@
       home = sum.parentNode;
       end.after(sum);
     }
-    wasDark = !document.body.classList.contains('light');
-    if (wasDark) document.body.classList.add('light');
   });
   window.addEventListener('afterprint', () => {
     if (home) home.append($('nightSummary'));
     home = null;
-    if (wasDark) document.body.classList.remove('light');
-    wasDark = false;
   });
 
   function clear() {
