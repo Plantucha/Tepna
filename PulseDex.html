@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bee91dce40ba" data-compute-hash="c0dc0b8bdd35"><head>
+<html lang="en" data-manifest-hash="bcb066654007" data-compute-hash="36fe97c240ef"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9fHNywx6m1TyxGjmz2qB6PLmnYNSyJvr2ANtqLtYTCI=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-eMA4O0ya0zCC7Royuzu4PWT52ZFGtiVaU7aP/surw2E=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pr0+NgtGnYQSAQox62DkwpLhuSNRJYqmQ/W2ZRWldzo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ=' 'sha256-vulvejZ+UuXnipIThI/IlpAIAWwadkxnIGL4Q5WtkgE='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FHr+WqpJKiYaHS2DyXSv5fkOkemwBGj/z4e5WE9Cp4g=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-G7PGTxBWp5P2GNCFDSJikKZoPcS/sQLtLLhqBmFBGKU=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-POeFyK4uk9xNNKXawtfqpbBErxI0bNC4WrebgTToaGg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-pr0+NgtGnYQSAQox62DkwpLhuSNRJYqmQ/W2ZRWldzo=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-sN0172w4VRzWaLVWZ0pRafDIQHzUfJI22SxeY+u/8lQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v5.1.0</title>
@@ -13041,6 +13041,8 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       hr = 60000 / mean(a),
       durMin = durSec / 60;
     const hour = t0Ms != null && isFinite(t0Ms) ? new Date(t0Ms).getUTCHours() : null;
+    // The reason names the hour AND the minute of the first beat. The hour alone sets the class.
+    const clock = hour == null ? null : String(hour).padStart(2, '0') + ':' + String(new Date(t0Ms).getUTCMinutes()).padStart(2, '0');
     const k = Math.max(1, Math.floor(n * 0.2));
     const rising = 60000 / mean(a.slice(-k)) - 60000 / mean(a.slice(0, k)); // HR drift last-fifth vs first-fifth
     let mode, why;
@@ -13049,7 +13051,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       why = (durMin / 60).toFixed(1) + ' h continuous record';
     } else if (durMin >= 90) {
       mode = 'overnight';
-      why = (durMin / 60).toFixed(1) + ' h' + (hour != null ? ' from ' + String(hour).padStart(2, '0') + ':00' : '');
+      why = (durMin / 60).toFixed(1) + ' h' + (clock != null ? ' from ' + clock : '');
     } else if (hr >= 100 || rising > 15) {
       mode = 'exercise';
       why = 'mean HR ' + hr.toFixed(0) + ' bpm' + (rising > 15 ? ', HR rising ' + rising.toFixed(0) : '');
@@ -13058,7 +13060,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
          and the old `hour == null ||` arm read that absence as a licence: 400 bare intervals
          published `🌅 Morning spot` beside a null start. An absent hour now falls to `spot`. */
       mode = 'morning';
-      why = durMin.toFixed(1) + ' min' + (hour != null ? ' at ' + String(hour).padStart(2, '0') + ':00' : '') + ' spot';
+      why = durMin.toFixed(1) + ' min' + (clock != null ? ' at ' + clock : '') + ' spot';
     } else {
       mode = 'spot';
       why = durMin.toFixed(1) + ' min reading';
@@ -15121,7 +15123,7 @@ function renderContext(r) {
     .map((n) => `<div class="ctx-note">${n}</div>`)
     .join('');
   el.innerHTML = `<div class="ctx-main">
-      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(pdModeWhy(r))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
+      <div><div class="ctx-mode">${escapeHTML(r.modeLabel)}</div><div class="ctx-why">${escapeHTML(String(r.modeWhy))}${r.overridden ? ' · <span style="color:var(--blue);font-weight:700">manual override</span>' : ''}</div></div>
       <div class="ctx-conf">${r.overridden ? 'OVERRIDE' : 'auto'}</div>
     </div>${notes}`;
   el.style.display = 'block';
@@ -15386,12 +15388,11 @@ function pdSignalLine(r) {
   return parts.join(' · ');
 }
 
-/* The recording line from the first beat. The text of the analysis holds the hour alone ("from 22:00"), and the
-   export keeps that text. */
-function pdModeWhy(r) {
-  const at = Number.isFinite(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '';
-  return at ? String(r.modeWhy).replace(/\b(from|at) \d\d:00\b/, '$1 ' + at) : String(r.modeWhy);
+/* The green line names the recording in view, so a page with two files never shows the line of the other one. */
+function pdOkLine(r) {
+  return 'Analyzed ' + (r.fname ? r.fname + ' · ' : '') + r.N + ' beats · ' + r.modeLabel + ' · ' + pdSignalLine(r);
 }
+
 /* A long recording has two values for one name: the cards show the middle value of the windows, and these rows
    read the whole recording. So the basis stands beside the value. */
 const PD_WHOLE_ROWS = ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'];
@@ -15402,12 +15403,16 @@ function pdRowBasis(r, name) {
   if (name !== 'ln(rMSSD)' && r.specBasis !== 'window-median') return '';
   return PD_WINDOW_ROWS.includes(name) ? 'middle value of the windows' : '';
 }
+/* The note of one row in the result CSV. The page prints the basis beside the value, and the file has the note only. */
+function pdCsvNote(r, name, note) {
+  return r && r.longRec && PD_WHOLE_ROWS.includes(name) ? note + ' · whole record' : note;
+}
 /* What the page says for one row: the state in words, its colour and the note. The rows themselves feed the CSV
    file, so this changes none of them. */
 function pdRowText(r, row, cards) {
   const name = row[0],
     out = { cls: row[4], state: { ok: 'in range', warn: 'outside the range', bad: 'far outside the range', neutral: '—' }[row[4]] || row[4], note: row[5] };
-  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(pdModeWhy(r)));
+  if (name === 'Recording') out.note = out.note.replace(String(r.modeWhy), () => escapeHTML(String(r.modeWhy)));
   if (name === 'Duration') out.note = pdCaptionWords(out.note);
   if (name === 'ln(rMSSD)' && pdRowBasis(r, name)) out.note = out.note.replace(' · rep. window', ''); // the value names its basis
   if (name === 'LF/HF' || name === 'SD1/SD2') {
@@ -15731,8 +15736,19 @@ const EXTRA_COLS = [
   'Resp Rate',
   'SDANN',
   'SDNN index',
-  'VO2 adj'
+  'VO2 adj',
+  'HRV basis'
 ];
+
+/* What the HRV figures of the daily line read. A long recording gives the middle value of its 5-min windows. With
+   fewer than three windows there is no such middle value, and the line holds the figures of the whole record. Five
+   columns always read the whole record. A refused record leaves those five empty, so its text does not name them. */
+function pdHrvBasis(r) {
+  const windows = r.longRec && r.nWindows >= 3,
+    basis = windows ? '5-min windows' : 'whole record';
+  if (r.hrvReason) return basis + '; whole record refused: ' + r.hrvReason;
+  return windows ? basis + '; whole record for Tri Index, TINN, Decel Cap, Accel Cap, PIP %' : basis;
+}
 
 // One measurement → {col:value}. Long recordings export per-window MEDIANS (the
 // representative daily value), with Mode & MxDMn in SECONDS like real Welltory.
@@ -15788,7 +15804,8 @@ function wtRowObj(r) {
     'Resp Rate': r.respRate,
     SDANN: r.sdann == null ? '' : r.sdann,
     'SDNN index': r.sdnnIdx == null ? '' : r.sdnnIdx,
-    'VO2 adj': r.vo2adj
+    'VO2 adj': r.vo2adj,
+    'HRV basis': pdHrvBasis(r)
   };
 }
 
@@ -16156,6 +16173,8 @@ Object.assign(window, {
   pdKeptGrade,
   pdIntegrityGrade,
   pdSignalLine,
+  pdOkLine,
+  pdCsvNote,
   evBadge,
   _tpTxt,
   tierBadge, // the compare card in pulsedex-app.js calls it by its bare name
@@ -22937,7 +22956,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     shortWindows: win && win.shortWins && win.shortWins.length ? win.shortWins : null,
     ectopicRunWindows: win && win.runWins && win.runWins.length ? win.runWins : null,
     health,
-    nWindows: win ? win.wins.length : 0,
+    nWindows: win ? win.wins.length : null, // ∅ — null: no window calculation ran. 0: it ran and found no window.
     windows: win ? win.wins : null,
     windowSpectra: winSpectra.length && !_specRefuses ? winSpectra : null,
     sdann,
@@ -23126,7 +23145,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataCard').style.display = 'block';
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm (whole recording) · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
-  showOK('Analyzed ' + N + ' beats · ' + lastResult.modeLabel + ' · ' + pdSignalLine(lastResult));
+  showOK(pdOkLine(lastResult));
   progress(100, 'Done');
   setTimeout(() => {
     document.getElementById('prog').classList.remove('show');
@@ -23268,6 +23287,7 @@ function selectRecordingPx(key) {
   if (cmpData) renderComparison();
   document.getElementById('sidebarDataInfo').innerHTML =
     r.modeLabel + '<br>' + r.N + ' beats · ' + r.hr + ' bpm (whole recording) · ' + (r.durMin >= 60 ? (r.durMin / 60).toFixed(1) + ' h' : Math.round(r.durMin) + ' min');
+  showOK(pdOkLine(r));
 }
 function _pxSpark(vals, color) {
   const W = 180,
@@ -23626,7 +23646,9 @@ function _summaryCSV() {
       .trim();
     const isSection = (row[1] === '' || row[1] == null) && (row[2] === '' || row[2] == null);
     out.push(
-      isSection ? [metric, '', '', '', '(section)', '', ''] : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[0]), dash(row[5])]
+      isSection
+        ? [metric, '', '', '', '(section)', '', '']
+        : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[0]), pdCsvNote(lastResult, row[0], dash(row[5]))]
     );
   });
   return csvDoc(out);
