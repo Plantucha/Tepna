@@ -304,31 +304,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
 
   /* ── nav ─────────────────────────────────────────────────────────────── */
-  function bindNav() {
-    // AUDIT-FOLLOWUPS §4.3 — the runtime de-duplication that used to live here is GONE, because the
-    // duplicates it papered over are gone. `Integrator.src.html` shipped THREE `.mobile-nav` blocks and
-    // this function deleted all but the last on every boot. They were never true duplicates: the two
-    // dead ones carried five views with `div.mobile-nav-item`, while the live one carries SIX (it has
-    // Longitudinal) as `button.mnav-item.nav-item` — and only `.mnav-item` is styled, so the other two
-    // rendered unstyled and half-overlapping until this ran. Deleting them in the shell is the fix; the
-    // loop was the workaround. The `.mobile-nav-item` selectors went with them (nothing in the
-    // Integrator carries that class now — `.nav-item` covers the live rail).
-    document.querySelectorAll('.nav-item').forEach(function (a) {
-      a.addEventListener('click', function (e) {
-        e.preventDefault();
-        showView(a.dataset.view);
-      });
-    });
-  }
+  /* The page shell (`dex-ui-render.js`) owns the menu. The older names of the views stay valid here. */
+  function bindNav() {}
+  var VIEW_PAGE = { load: 'files', export: 'files', timeline: 'night', findings: 'events', pairs: 'agree', longitudinal: 'nights' };
   function showView(v) {
-    // one pass: the live mobile rail's buttons carry BOTH `.mnav-item` and `.nav-item`, so the
-    // former `.mobile-nav-item` sweep here only ever matched the two dead blocks (§4.3).
-    document.querySelectorAll('.nav-item').forEach(function (a) {
-      a.classList.toggle('active', a.dataset.view === v);
-    });
-    document.querySelectorAll('.view').forEach(function (s) {
-      s.style.display = s.dataset.view === v ? 'block' : 'none';
-    });
+    if (window.DexUI) window.DexUI.show(VIEW_PAGE[v] || v);
   }
 
   /* ── loaded-node chips ───────────────────────────────────────────────── */
@@ -1059,6 +1039,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
        the red key and told the reader to click a marker that is not on the axis. Both now ride
        this flag, which the band loop sets after its own guard. */
     var drewBand = false;
+    // One group has one opacity, so stretches of many pairs that lie on each other keep one shade.
+    svg += '<g opacity=".09">';
     (fusion.pairs || []).forEach(function (p) {
       if (!p.overlap || p.sameNode) return;
       // A named hole is not shared time, so each recorded stretch has its own shade.
@@ -1066,9 +1048,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         drewOverlap = true;
         var ox = X(g[0]),
           ow = X(g[1]) - ox;
-        svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgba(61,224,208,.045)"/>';
+        svg += '<rect x="' + ox.toFixed(1) + '" y="' + padT + '" width="' + Math.max(ow, 1).toFixed(1) + '" height="' + (H - axisH - padT) + '" fill="rgb(61,224,208)"/>';
       });
     });
+    svg += '</g>';
 
     // fused finding bands (vertical, spanning all lanes)
     var laneY = {};
@@ -1990,7 +1973,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '<td>' +
           evBadge(TYPE_EV[f.type] || '') +
           '<span class="tbl-type" style="--c:' +
-          (f.type === 'confirmed_apnea_event' ? '#FF6B7A' : '#FFB84D') +
+          (f.type === 'confirmed_apnea_event' ? 'var(--red)' : 'var(--amber)') +
           '">' +
           esc(f.type) +
           '</span></td>' +
@@ -2682,7 +2665,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var W = 900,
       L = 200,
       R = 12,
-      ROW = 9,
+      ROW = 15,
       GAP = 16,
       laneH = order.length * ROW,
       H = 8 + sources.length * (laneH + GAP) + 16,
@@ -2719,7 +2702,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           '" fill="currentColor" fill-opacity="0.05"/>' +
           order
             .map(function (c, j) {
-              return '<text class="tl-axis-lbl" x="' + (L - 6) + '" y="' + (y0 + j * ROW + 8) + '" text-anchor="end">' + esc(CLS_LABEL[c]) + '</text>';
+              return '<text class="tl-axis-lbl" x="' + (L - 6) + '" y="' + (y0 + j * ROW + 11) + '" text-anchor="end">' + esc(CLS_LABEL[c]) + '</text>';
             })
             .join('') +
           '<text class="tl-axis-lbl" x="2" y="' +
@@ -2919,6 +2902,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     renderWarnings(warns || []);
     var exb = $('exportBar');
     if (exb) exb.classList.toggle('show', recs.length > 0);
+    if (window.IntegratorLook) window.IntegratorLook.draw(recs, fusion);
   }
 
   window.IntegratorRender = {
@@ -2937,6 +2921,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     tchNote,
     apneaGapText: _apneaGapText,
     posRatePair: _posRatePair,
+    ahiText: _ahiText,
+    FINDING_EVIDENCE,
+    HR_STAT,
+    why: { bi: _biWhy, cls: _clsWhy },
     posRateDetail: _posRateDetail,
     ahiGrade: _ahiGrade,
     leftOutText: _leftOutText,

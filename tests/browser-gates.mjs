@@ -881,41 +881,23 @@ const MOBILE_ORCHESTRATORS = ['Data Unifier.html', 'OverDex.html'];
 const MOBILE_PAGES = [...ManifestGate.MANIFEST_BUNDLES, ...MOBILE_ORCHESTRATORS, 'index.html'];
 const MOBILE_OVERFLOW_BASELINE = [];
 /* THE POPULATED STATE. Every assertion above reads an EMPTY shell, which draws few controls and
-   no results, so the worst layout on a phone is the one this leg could not see. Row
-   `2026-11-08-the-export-bar-takes-a-fifth-of-a-phone-screen`: measured at 375 x 667 under mobile
-   emulation, with the app populated, the export bar stood 183 to 250 px tall, which is 27 to 38 %
-   of the screen, because its 5 to 8 children WRAPPED over three or four rows. OxyDex docked its bar
-   at a hand-typed 60px under a phone nav 124 px tall and covered 64 px of the nav buttons.
-   ans-design.css §30 takes the wrapping away and docks the bar on `--dex-export-dock`.
-   THE CRITERION IS PRE-STATED: one row of 44 px targets plus its padding fits inside 96 px, and a
-   bar that docks correctly overlaps its nav by 0 px. The share of the screen is LOGGED, not
-   asserted — the rig and the CI runner fall back to different system faces, so a row's height
-   need not match across the two, and 96 px is the bound either way.
-   A page that draws no bar is COUNTED AND NAMED, never passed over (CLAUDE.md §∅): CPAPDex and
-   MotionDex draw none, which `briefs/EXPORT-PATH-UNREACHABLE-2026-08-01-BRIEF.md` §3 already
-   records. The floor below is the anti-vacuity proof — a run that measured fewer bars than that
-   constrained nothing. */
-const MOBILE_BAR_MAX_PX = 96;
-/* 1, and not 7: ECGDex, PpgDex, PulseDex, CPAPDex, OxyDex, HRVDex and GlucoDex keep their exports in a menu, so they dock no bar. EEGDex and
-   MotionDex have such a menu too. `shellCensus` opens each menu. */
-const MOBILE_BAR_SEEN_FLOOR = 1;
-const MOBILE_SHELL_SEEN_FLOOR = 9;
+   no results, so the leg loads the example night of each app and `shellCensus` opens each page of its
+   menu and its export menu. All ten apps have that menu, and the floor says so: a page that loses its
+   menu reds here. The two orchestrators and `index.html` have no example night and no menu.
+   Until 2026-12-30 this leg also measured a bar of export buttons that stood at the bottom of a phone
+   (row `2026-11-08-the-export-bar-takes-a-fifth-of-a-phone-screen`). The Integrator was the last page
+   with that bar, so the check had no page to read and is gone. */
+const MOBILE_SHELL_SEEN_FLOOR = 10;
 const MOBILE_SHELL_INK_FLOOR = 500;
 const MOBILE_LATE_CANVASES = ['gluCanvas', 'gluMini'];
 let lateCanvases = 0;
-/* WAIT FOR THE BAR, NEVER FOR A FIXED SPAN. The first form of this leg clicked `#genBtn` and slept
-   1500 ms. The rig drew all 7 bars inside that span and the CI runner drew 6, so the leg reded on
-   its own anti-vacuity floor with OxyDex in the absent list (run 42996603653). A fixed span measures
-   the HOST, not the layout. The poll below asks the page itself, every 250 ms, until the bar is
-   visible, and then settles for one frame budget.
-   MEASURED ON THE RIG, time from the click to a visible bar: HRVDex 6 ms, Integrator 15 ms,
-   GlucoDex 253 ms, PpgDex 549 ms, ECGDex 694 ms, PulseDex 947 ms, OxyDex 950 ms. OxyDex is the
-   slowest of the seven, which is the one the 1500 ms span lost on the runner. The same wait written
-   as `page.waitForFunction` timed out at 15000 ms on 4 of the 7 pages here, so the poll is an
-   explicit `evaluate`. A page that still draws none is named with the reason it drew none. */
-const MOBILE_BAR_DRAW_MS = 15000;
-const MOBILE_BAR_POLL_MS = 250;
-const MOBILE_BAR_SETTLE_MS = 400;
+/* WAIT FOR THE PAGE, NEVER FOR A FIXED SPAN. A fixed span of 1500 ms measured the HOST and not the
+   layout: the slowest app drew inside it on the rig and not on the CI runner (run 42996603653). The poll
+   asks the page itself, and then the leg settles for one frame budget. `page.waitForFunction` timed out
+   on 4 of 7 pages here, so the poll is an explicit `evaluate`. */
+const MOBILE_DRAW_MS = 15000;
+const MOBILE_POLL_MS = 250;
+const MOBILE_SETTLE_MS = 400;
 /* THE TEXT FLOOR. Row `2026-11-08-sub-12-px-text-is-unchanged-since-july`: measured at 375 x 667
    under mobile emulation with each app populated, 2684 readable nodes drew text under 12 px, which
    is the iOS legibility floor and the row's own bound. `ans-design.css` §31 raises the class names
@@ -973,11 +955,11 @@ async function printCensus(page, reducedMotion = null) {
     );
   await page.emulateMedia({ reducedMotion }); // with "reduce", each size has a transition of 0.01 ms on the screen
   await page.setViewportSize({ width: 1680, height: 1200 }); // the report is printed from a desk screen
-  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.waitForTimeout(MOBILE_SETTLE_MS);
   const before = await order();
   /* OxyDex draws one card again when its network has the stages. A card that comes in the print is not in the lists. */
   for (const t0 = Date.now(); Date.now() - t0 < 60000 && (await page.evaluate(() => /scoring this night/.test(document.querySelector('main').textContent))); )
-    await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+    await page.waitForTimeout(MOBILE_POLL_MS);
   const lists = () => page.evaluate(() => [...document.querySelectorAll('main details > summary')].map((s) => `${s.parentElement.open} ${s.textContent}`).join('|'));
   const listsBefore = await lists();
   const focusFrom = await page.evaluate(() => {
@@ -1058,18 +1040,18 @@ async function printCensus(page, reducedMotion = null) {
   const focusTo = await page.evaluate(() => document.activeElement.id);
   if (focusTo !== focusFrom) faults.push(`the focus moves from ${focusFrom} to ${focusTo || 'nothing'} in the print`);
   await page.setViewportSize(size);
-  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.waitForTimeout(MOBILE_SETTLE_MS);
   return faults;
 }
 
 async function shellCensus(page) {
   const faults = [];
   let ready = false;
-  for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_BAR_DRAW_MS; ) {
+  for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_DRAW_MS; ) {
     ready = await page.evaluate(() => document.body.classList.contains('has-data') && !document.body.classList.contains('is-loading'));
-    if (!ready) await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+    if (!ready) await page.waitForTimeout(MOBILE_POLL_MS);
   }
-  if (!ready) return { pages: 0, faults: [`no example night within ${MOBILE_BAR_DRAW_MS} ms`] };
+  if (!ready) return { pages: 0, faults: [`no example night within ${MOBILE_DRAW_MS} ms`] };
   const keys = await page.evaluate(() => [...document.querySelectorAll('.mobile-nav a[data-page]')].map((a) => a.dataset.page));
   if (!keys.length) faults.push('the phone rail has no entry');
   for (const key of keys) {
@@ -1080,7 +1062,7 @@ async function shellCensus(page) {
       const box = a.getBoundingClientRect();
       return { dx: document.body.dataset.dx, shown, title: document.getElementById('dxTitle').textContent, current: a.getAttribute('aria-current'), drawn: box.width > 0 && box.height > 0 };
     }, key);
-    await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+    await page.waitForTimeout(MOBILE_POLL_MS);
     const iw = await page.evaluate(() => window.innerWidth);
     /* A page can have more than one section, and a section can stand on more than one page. */
     const own = r.shown.length > 0 && r.shown.every((v) => (v || '').split(/\s+/).includes(key));
@@ -1111,13 +1093,13 @@ async function shellCensus(page) {
   const size = page.viewportSize();
   await page.evaluate(() => document.querySelector('.mobile-nav a[data-page="files"]').click());
   await page.setViewportSize({ width: MOBILE_W + 40, height: size.height });
-  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.waitForTimeout(MOBILE_SETTLE_MS);
   await page.setViewportSize(size);
-  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.waitForTimeout(MOBILE_SETTLE_MS);
   const canvas = await page.evaluate(() => !!document.getElementById('ecgCanvas'));
   const chartPage = canvas ? 'night' : keys[0];
   await page.evaluate((k) => document.querySelector(`.mobile-nav a[data-page="${k}"]`).click(), chartPage);
-  await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await page.waitForTimeout(MOBILE_SETTLE_MS);
   /* An app that draws in SVG has no pixels to count, so its first page must show a chart with drawn
      shapes and a size of its own. The icons are not charts. */
   const vector = canvas
@@ -1146,7 +1128,7 @@ async function shellCensus(page) {
   const fresh = await page.context().browser().newContext();
   const broken = await fresh.newPage();
   await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
-  await broken.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+  await broken.waitForTimeout(MOBILE_SETTLE_MS);
   const start = await broken.evaluate(() => document.body.dataset.dx || null);
   await fresh.close();
   if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
@@ -1178,9 +1160,9 @@ async function axisCensus() {
         await page.goto(`${BASE}/${encodeURI(p)}`, { waitUntil: 'load', timeout: 60000 });
         await page.evaluate(() => document.getElementById('genBtn').click());
         let ready = false;
-        for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_BAR_DRAW_MS; ) {
+        for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_DRAW_MS; ) {
           ready = await page.evaluate(() => document.body.classList.contains('has-data') && !document.body.classList.contains('is-loading'));
-          if (!ready) await page.waitForTimeout(MOBILE_BAR_POLL_MS);
+          if (!ready) await page.waitForTimeout(MOBILE_POLL_MS);
         }
         const keys = await page.evaluate(() => [...new Set([...document.querySelectorAll('a[data-page]')].map((a) => a.dataset.page))]);
         const read = () =>
@@ -1204,7 +1186,7 @@ async function axisCensus() {
             window.DexUI.show(k);
             for (const d of document.querySelectorAll('main details')) d.open = true;
           }, key);
-          await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
+          await page.waitForTimeout(MOBILE_SETTLE_MS);
           const r = await read();
           seen += r.seen;
           cut.push(...r.cut.map((x) => `${key} "${x}"`));
@@ -1265,9 +1247,7 @@ async function axisCensus() {
     }
 }
 async function gateMobileViewport() {
-  const barSeen = [];
   const shellSeen = [];
-  const barAbsent = [];
   let textSeen = 0;
   let textRemainder = 0;
   say(`▸ mobile-viewport · ${MOBILE_PAGES.length} pages at ${MOBILE_W} px, mobile emulation …`);
@@ -1287,9 +1267,6 @@ async function gateMobileViewport() {
     for (const p of MOBILE_PAGES) {
       const page = await mctx.newPage();
       let m = null;
-      let bar = null;
-      let barWhy = 'the page did not render';
-      let barMs = null;
       let text = null;
       let shell = null;
       try {
@@ -1316,71 +1293,12 @@ async function gateMobileViewport() {
           return { iw: window.innerWidth, nOver: over.length, wide: leaves.slice(0, 3).map((o) => `${name(o.el)}(${Math.round(o.w)})`) };
         }, MOBILE_W);
         /* POPULATE, THEN MEASURE. `#genBtn` draws the synthetic night most apps ship, and EEGDex names
-           the same button `#egDemo`; a page without either is named in the absent list below rather than skipped. */
-        const populated = await page.evaluate(() => {
+           the same button `#egDemo`; a page without a menu ships none of them, and the floor below counts the menus. */
+        await page.evaluate(() => {
           const g = document.querySelector('#genBtn, #egDemo, #demoBtn, #mxDemo');
-          if (!g) return false;
-          g.click();
-          return true;
+          if (g) g.click();
         });
-        if (!populated) barWhy = 'it ships no #genBtn, #demoBtn or #mxDemo to draw a synthetic night';
-        const menu = await page.evaluate(() => !!document.querySelector('a[data-page]'));
-        if (menu) {
-          shell = await shellCensus(page);
-          barWhy = 'its exports are in a menu, which the page-switch check opens';
-        } else if (populated) {
-          const t0 = Date.now();
-          let drawn = false;
-          while (Date.now() - t0 < MOBILE_BAR_DRAW_MS) {
-            drawn = await page.evaluate(() => {
-              for (const el of document.querySelectorAll('#exportBar, .export-bar')) {
-                const r = el.getBoundingClientRect();
-                if (r.width > 0 && r.height > 0) return true;
-              }
-              return false;
-            });
-            if (drawn) break;
-            await page.waitForTimeout(MOBILE_BAR_POLL_MS);
-          }
-          if (drawn) {
-            barMs = Date.now() - t0;
-            await page.waitForTimeout(MOBILE_BAR_SETTLE_MS);
-          } else {
-            barWhy = `no visible export bar within ${MOBILE_BAR_DRAW_MS} ms of the click`;
-          }
-        }
-        bar = await page.evaluate(() => {
-          const vis = (el) => {
-            if (!el) return null;
-            const r = el.getBoundingClientRect();
-            return r.width > 0 && r.height > 0 ? r : null;
-          };
-          const pick = (sel) => {
-            for (const el of document.querySelectorAll(sel)) {
-              const r = vis(el);
-              if (r) return { el, r };
-            }
-            return null;
-          };
-          const b = pick('#exportBar, .export-bar');
-          if (!b) return { h: null };
-          const n = pick('.mobile-nav, #mobileNav, nav.mobile-nav');
-          /* ROWS, not children: the defect is WRAPPING, so count the distinct top edges of the
-             visible children. One row is the fix; three or four rows is the row's measurement. */
-          const tops = new Set();
-          for (const c of b.el.children) {
-            const r = vis(c);
-            if (r) tops.add(Math.round(r.top));
-          }
-          return {
-            h: Math.round(b.r.height),
-            share: Math.round((b.r.height / window.innerHeight) * 1000) / 10,
-            rows: tops.size,
-            kids: b.el.children.length,
-            nav: n ? Math.round(n.r.height) : null,
-            overlap: n ? Math.max(0, Math.round(b.r.bottom - n.r.top)) : null
-          };
-        });
+        if (await page.evaluate(() => !!document.querySelector('a[data-page]'))) shell = await shellCensus(page);
         text = await page.evaluate(
           ({ classes, floor }) => {
             /* ONE PASS, TWO POPULATIONS. A node counts as readable when it holds its own
@@ -1465,30 +1383,11 @@ async function gateMobileViewport() {
             `mobile-viewport: ${p} draws ${text.under.length} visible node(s) of a §31 class under ${MOBILE_TEXT_FLOOR_PX} px at ${MOBILE_W} x 667 — ${[...new Set(text.under)].join(' ')}. A per-app rule beat the floor on specificity; raise that declaration to var(--dex-text-floor, 12px) (ans-design.css §31)`
           );
       }
-      if (!bar || bar.h === null) {
-        barAbsent.push(`${p} (${barWhy})`);
-        continue;
-      }
-      barSeen.push(p);
-      say(
-        `     export bar ${bar.h} px (${bar.share} % of the screen) · ${bar.rows} row(s) of ${bar.kids} child(ren) · nav ${bar.nav === null ? 'none' : `${bar.nav} px`} · overlap ${bar.overlap === null ? 'n/a' : `${bar.overlap} px`} · drawn after ${barMs} ms`
-      );
-      if (bar.h > MOBILE_BAR_MAX_PX)
-        FAILS.push(
-          `mobile-viewport: ${p} populated draws a ${bar.h} px export bar at ${MOBILE_W} x 667, ${bar.share} % of the screen, over ${bar.rows} row(s) of ${bar.kids} child(ren) — the floor is ${MOBILE_BAR_MAX_PX} px (ans-design.css §30)`
-        );
-      if (bar.overlap !== null && bar.overlap > 0)
-        FAILS.push(`mobile-viewport: ${p} populated docks its export bar over its own ${bar.nav} px phone nav by ${bar.overlap} px — raise --dex-export-dock for this app (ans-design.css §30)`);
     }
-    say(`   · export bar · ${barSeen.length} page(s) measured${barAbsent.length ? `, ${barAbsent.length} drew none: ${barAbsent.join(', ')}` : ''}`);
     if (shellSeen.length < MOBILE_SHELL_SEEN_FLOOR)
       FAILS.push(`mobile-viewport: ${shellSeen.length} page(s) have a page menu against a floor of ${MOBILE_SHELL_SEEN_FLOOR}, so the page-switch check examined nothing`);
     if (lateCanvases !== MOBILE_LATE_CANVASES.length)
       FAILS.push(`mobile-viewport: ${lateCanvases} of ${MOBILE_LATE_CANVASES.length} canvas charts were looked at after a load, so the check examined less than it names`);
-    if (barSeen.length < MOBILE_BAR_SEEN_FLOOR)
-      FAILS.push(
-        `mobile-viewport: only ${barSeen.length} page(s) drew an export bar at ${MOBILE_W} px against a floor of ${MOBILE_BAR_SEEN_FLOOR}, so the bar assertions constrained almost nothing — ${barAbsent.join(', ') || 'no page named'}`
-      );
     if (!MOBILE_TEXT_CLASSES)
       FAILS.push(
         'mobile-viewport: ans-design.css TEXT-FLOOR-BLOCK did not yield a selector list of the form `html .class`, so the text floor examined NOTHING — fix the block or this read (ans-design.css §31)'
