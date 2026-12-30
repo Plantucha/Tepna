@@ -232646,6 +232646,32 @@
               .join(' '),
             hues[0]
           );
+
+          /* A step can be smaller than the space between two numbers, and the tick loop then had no end.
+             The runner stops the call after two seconds, so a loop with no end is a red leg and not a dead run. */
+          var tickRealm = realm(['hrvdex-chart.js'], {}, { 'hrvdex-chart.js': [/  function ticks\(lo, hi, count\) \{/, '  window.__ticks = ticks;\n  function ticks(lo, hi, count) {'] });
+          var ticksOf = function (lo, hi) {
+            try {
+              return Array.from(vm.runInContext('__ticks(' + lo + ',' + hi + ',5)', tickRealm.sb, { timeout: 2000 }));
+            } catch (e) {
+              return String((e && e.message) || e);
+            }
+          };
+          [
+            [1e17, 1e17 + 16],
+            [1e16, 1e16 + 2],
+            [-1e17, -1e17 + 16]
+          ].forEach(function (c) {
+            var got = ticksOf(c[0], c[1]);
+            T.ok(
+              '🔴 ticks · ' + c[0] + ' to ' + c[1] + ' ends, with a finite tick',
+              Array.isArray(got) && got.length >= 1 && got.length <= 20 && got.every(Number.isFinite),
+              String(got).slice(0, 120)
+            );
+          });
+          T.eq('ticks · CONTROL: 0 to 10 has the same six ticks', ticksOf(0, 10), [0, 2, 4, 6, 8, 10]);
+          T.eq('ticks · CONTROL: 48 to 73 has the same ticks', ticksOf(48, 73), [50, 55, 60, 65, 70, 75]);
+          T.eq('ticks · CONTROL: two equal limits have the same ticks', ticksOf(5, 5), [5, 5.2, 5.4, 5.6000000000000005, 5.800000000000001, 6]);
           var byDay = paint([1, 2, 3], hues.slice(0, 3), [0, 1, 11]);
           T.ok('area · on a day axis the cells follow the days', byDay.length === 3 && byDay[2].x1 - byDay[2].x0 > 5 * (byDay[0].x1 - byDay[0].x0), JSON.stringify(byDay));
           /* HR-3 F1 (Tern batch 192, board #12641). A row this node REFUSED (`_valueReason`) is not an

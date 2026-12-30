@@ -86,7 +86,14 @@
     else if (err <= 0.75) step *= 2;
     var out = [],
       start = Math.ceil(lo / step) * step;
-    for (var t = start; t <= hi + step * 0.5; t += step) out.push(Math.round(t / step) * step);
+    /* A STEP CAN BE SMALLER THAN THE SPACE BETWEEN TWO NUMBERS. Near 1e17 the nearest numbers are 16
+       apart, so `t + step` can equal `t` and the loop had no end. The page then stopped. */
+    for (var t = start; t <= hi + step * 0.5; ) {
+      out.push(Math.round(t / step) * step);
+      var next = t + step;
+      if (!(next > t)) break;
+      t = next;
+    }
     return out;
   }
   /* One finite value draws a point; a scatter point needs a finite x as well as a finite y. A dataset
