@@ -564,3 +564,4 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .klop-run { display: flex; align-items: center; gap: 18px; padding: 8px 0; }
 .klop-run .ld-ring { flex: none; }
 .klop-run .ld-t { margin-top: 0; }
+#wvQuality > * { margin: 0 0 12px; padding: 7px 10px; }

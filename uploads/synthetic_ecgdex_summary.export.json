@@ -101,7 +101,7 @@
     "meanSQI": 0.959,
     "sqiNote": "kSQI · bSQI(±50ms) · RR-plausibility · flatline/rail · amplitude. Per-surge SQI rides on each Ganglior event as `sqi` (separate from `conf`, which now scales to CVHR surge magnitude).",
     "meanSQICaveat": null,
-    "coverageNote": "analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. Stray beats after strap-off do not inflate either one."
+    "coverageNote": "analyzablePct = cleanBeatPct × coveragePct. coveragePct = active(beat-covered) time ÷ the BEAT span (spanMin), so a file edge with no beat leaves it at 100. fileCoveragePct divides the same active time by the file span (fileSpanMin), and uncoveredEdgeMin names the minutes the beats never reached. When edgeSettle.applied is true, fileSpanMin leaves out the cut edges at the start and at the end of the file. Stray beats after strap-off do not inflate either one."
   },
   "hrv": {
     "time": {
@@ -129,12 +129,13 @@
       "wholeRecordHR": 59.6,
       "wholeRecordSDNN": 28.4,
       "wholeRecordRMSSD": 36.2,
+      "wholeRecordPNN50": 10.3,
       "amo50": 47.5,
       "mode": 1000,
       "mxDMn": 0.086,
       "units": "ms",
       "geometricNote": "Baevsky-SI inputs (Brennan/Welltory convention): amo50 = amplitude of the modal RR (%), mode = modal RR (ms), mxDMn = RR variation range (SECONDS). Same values as the ⬇ HRVDex CSV columns; null when the NN series is empty.",
-      "windowNote": "sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD (whole-record) or sdnnIndex (mean of per-5-min SDNN)."
+      "windowNote": "sdnn/rmssd/pnn50 here are DISPLAY values = representative 5-min epoch median on overnight recordings (short recs: whole-record). For CROSS-NODE comparison use wholeRecordSDNN/wholeRecordRMSSD/wholeRecordPNN50 (whole-record) or sdnnIndex (mean of per-5-min SDNN)."
     },
     "poincare": {
       "sd1": 25.83,

@@ -484,6 +484,13 @@
     const r = scope.data;
     if (!r || !$('qlTiles')) return;
     cur = { r, total: window.ECGUI.recordedSec(scope) };
+    /* The direction of the main wave stands at each PVC count and on Signal Quality. */
+    for (const [id, full] of [
+      ['wvQuality', true],
+      ['wvEctopy', false],
+      ['wvKlopytat', false]
+    ])
+      put(id, window.ECGUI.waveNotice(r.mainWave, full));
     put('qlTiles', qualityTiles(r));
     put('qlCharts', qualityCharts(r, cur.total));
     put('ckClock', clockCharts(r, cur.total));

@@ -616,9 +616,10 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
         <div class="card">
           <div class="card-h">Ectopy &amp; Rhythm</div>
           <div id="ectopyBody"></div>
+          <div id="wvEctopy" hidden></div>
         </div>
       </div>
-      <div class="card"><div class="card-h">Second PVC Caller · Klopytat</div><div id="klopytatBody"></div></div>
+      <div class="card"><div class="card-h">Second PVC Caller · Klopytat</div><div id="klopytatBody"></div><div id="wvKlopytat" hidden></div></div>
       <div class="card" id="morphCard"><div class="card-h">Intervals &amp; AF Screen</div><div id="morphIntervals"></div></div>
     </div>
     </section>
@@ -714,6 +715,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
       <!-- Number cards first, then charts, then the detail (approved layout 2026-12-28).
            `ecgdex-checks-render.js` fills the tiles and the charts. The four results of `qualityCard` stand
            on the tiles, so the card shows its note only. The table for each channel closes the section. -->
+      <div id="wvQuality" hidden></div>
       <div class="ov-tiles" id="qlTiles"></div>
       <div id="qlCharts"></div>
       <div class="card"><div id="sqTableCard"></div><div id="qualityCard"></div></div>
