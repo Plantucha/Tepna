@@ -224262,6 +224262,67 @@
       );
       var floor = /const EC_SQI_FLOOR = ([\d.]+)/.exec((env.sources || {})['ecgdex-dsp.js'] || '');
       T.eq('the quality floor is the one of the analysis', F.SQI_FLOOR, floor ? +floor[1] : 'not read');
+    /* 2026-12-29: the strip said "Selected time" on the other pages before the reader selected a time. */
+    group('Shared time line — the "Selected time" strip waits for the first move of the reader', 'timeline · chip · selected time', function (T) {
+      var src = (env.sources || {})['dex-timeline-render.js'] || '';
+      T.ok('control · the shared time line was read', src.length > 5000, String(src.length));
+      if (src.length <= 5000) return;
+      /* A page with no layout: each id gives one made-up element, which keeps what the script writes to it. */
+      function page(text) {
+        var els = {};
+        function el() {
+          return {
+            hidden: true,
+            innerHTML: '',
+            textContent: '',
+            style: { setProperty: function () {} },
+            setAttribute: function () {},
+            querySelector: function () {
+              return null;
+            },
+            querySelectorAll: function () {
+              return [];
+            }
+          };
+        }
+        var d = {
+          body: null,
+          getElementById: function (id) {
+            return els[id] || (els[id] = el());
+          }
+        };
+        var w = {};
+        new Function('window', 'document', 'evBadge', text)(w, d, function () {
+          return '';
+        });
+        var lane = { kind: 'tick', events: [], absent: [], value: () => null };
+        var TL = w.DexTimeline.create({ el: 'box', id: 'tl', chip: 'chip', lanes: [{ id: 'x', name: 'X', h: 30 }], lane: () => lane, spans: [[null, 'Night']] });
+        return { TL: TL, chip: d.getElementById('chip') };
+      }
+      function walk(text) {
+        var p = page(text),
+          out = [];
+        var see = function () {
+          out.push(p.chip.hidden ? 'off' : 'on');
+        };
+        p.TL.open({ key: 'a', total: 1000, t0Ms: 0, sec: 500 });
+        see();
+        p.TL.setTime(500, true);
+        see();
+        p.TL.setTime(620, true);
+        see();
+        p.TL.setTime(500, true);
+        see();
+        p.TL.open({ key: 'a', total: 1000, t0Ms: 0, sec: 500 });
+        see();
+        p.TL.open({ key: 'b', total: 1000, t0Ms: 0, sec: 300 });
+        see();
+        return out.join(' ');
+      }
+      T.eq('off at the start and at a call with no move; on after a move, also back at the start; off for a new recording', walk(src), 'off off on on on off');
+      var bad = src.replace('chip.hidden = !S.moved;', 'chip.hidden = false;');
+      T.ok('control · the plant changed the script', bad !== src);
+      T.eq('plant · a strip that always shows is seen', walk(bad), 'on on on on on on');
     });
 
     /* ECGDex-redesign step 3 (2026-12-28): the Whole Night page draws the night on one time axis. The file is
