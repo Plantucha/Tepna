@@ -18,7 +18,6 @@
 <link rel="stylesheet" href="ans-design.css">
 <style>
 /* ── Integrator-specific surface styling (built on ans-design.css tokens) ── */
-.view { display:none; }
 .mono { font-family:'IBM Plex Mono', ui-monospace, monospace; }
 
 /* Load zone */
@@ -179,6 +178,128 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 .long-trend-sup{ margin:12px 0 0; font-size:12px; }
 .hdr-note{ font-size:11px; font-weight:500; color:var(--text4); letter-spacing:0; text-transform:none; margin-left:8px; }
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<style id="int-look">
+/* The look of the Integrator on top of the shared shell. `integrator-look-render.js` draws the cards and the charts. */
+@media screen {
+  body[data-dx="night"] [data-view]:not([data-view~="night"]):not(#_),
+  body[data-dx="events"] [data-view]:not([data-view~="events"]):not(#_),
+  body[data-dx="agree"] [data-view]:not([data-view~="agree"]):not(#_),
+  body[data-dx="nights"] [data-view]:not([data-view~="nights"]):not(#_),
+  body[data-dx="time"] [data-view]:not([data-view~="time"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_) { display: none !important; }
+}
+main [hidden], #kpiStrip { display: none !important; }
+@media screen and (min-width: 1081px) { .mobile-nav { display: none !important; } }
+.mobile-nav-item { text-decoration: none; }
+main .dx-page > .card, main .ix-body > .card { margin-top: 12px; }
+main .ix-two, main .ix-three, main .ix-wide { display: grid; gap: 12px; margin-top: 12px; }
+main .ix-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main .ix-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+main .ix-wide { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); }
+main .ix-two > .card, main .ix-three > .card, main .ix-wide > .card { margin: 0; }
+@media (max-width: 900px) { main .ix-two, main .ix-three, main .ix-wide { grid-template-columns: minmax(0, 1fr); } }
+/* The parts of a number card stand level with those of its neighbours. */
+main .ov-tiles { grid-auto-rows: auto; row-gap: 0; margin-bottom: 0; }
+main .ov-tile { position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; grid-template-columns: auto minmax(0, 1fr); gap: 0 11px; min-height: 0; margin-bottom: 12px; }
+main .ov-tb { display: contents; }
+main .ov-ti { grid-column: 1; grid-row: 1; }
+main .ov-tl, main .ov-tv, main .ov-ts { grid-column: 2; }
+.ix-g svg { display: block; width: 100%; overflow: visible; }
+main svg.bars[viewBox] { padding: 0; background: none; border: 0; }
+.bars text { fill: var(--text3); font-size: 11px; }
+.bars text.v { fill: var(--text); }
+.bars .bar { fill: var(--teal); }
+.bars .grid { fill: none; stroke: var(--border); }
+.bars .axis { fill: none; stroke: var(--border2); }
+.bars .mid { fill: none; stroke: var(--text3); stroke-dasharray: 4 4; }
+.bars .band { fill: var(--blue); opacity: .16; }
+.bars .now { fill: none; stroke: var(--blue); stroke-width: 2; }
+.bars .ln { fill: none; stroke-width: 1.8; }
+.keys { display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 0 0 8px; color: var(--text2); font-size: 12px; }
+.keys:empty { display: none; }
+.keys .sw { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 2.5px solid var(--teal); vertical-align: middle; }
+.keys .sw.box { height: 10px; border: 0; background: var(--teal); }
+.row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.row b { color: var(--text); text-align: right; }
+.hbar { align-items: center; }
+.hbar > span { flex: 0 0 200px; }
+.hbar > i { flex: 1 1 0; min-width: 0; height: 10px; background: var(--border2); }
+.hbar > i > u { display: block; height: 100%; background: var(--teal); }
+.hbar > b { min-width: 58px; }
+.ix-none { display: grid; place-items: center; min-height: 120px; margin: 0; padding: 0 12px; color: var(--text3); font-size: 12.5px; text-align: center; }
+.ix-note { margin: 0; color: var(--text2); font-size: 13px; line-height: 1.6; }
+.ix-warn { border-left: 3px solid var(--amber); }
+.ix-warn a { color: var(--blue); }
+.ix-tab { overflow-x: auto; }
+.ix-tab table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ix-tab td, .ix-tab th { padding: 7px 8px; border-top: 1px solid var(--border); text-align: right; }
+.ix-tab td:first-child, .ix-tab th:first-child { text-align: left; }
+.ix-tab th { color: var(--text3); font-weight: 600; }
+.ix-sum { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.ix-sum p { margin: 0; color: var(--text2); line-height: 1.6; }
+.ix-tag { padding: 2px 9px; color: var(--text2); border: 1px solid var(--border2); border-radius: 9px; font-size: 11px; white-space: nowrap; }
+.ix-list > summary { cursor: pointer; color: var(--text2); font-size: 13px; font-weight: 600; }
+.ix-list[open] > summary { margin-bottom: 14px; }
+.ix-moved { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.ix-moved:empty { display: none; }
+.ix-list:has(> .ix-moved:empty) { display: none; }
+#tl .tl-plot .a { display: none; }
+/* A word that does not fit goes to a second line, which the lane hides. So no lane has a part of a word. */
+#tl .tl-word { padding: 0 3px; text-overflow: clip; white-space: normal; }
+#tl .tl-word::before { content: ""; display: inline-block; width: 1px; }
+#ixNotesLink { color: var(--amber); font-size: 12.5px; white-space: nowrap; margin-left: 12px; }
+#ixNotesLink[hidden] { display: none; }
+main .ov-tl { align-self: start; }
+main #ixGlu { grid-column: 1 / -1; }
+main #findTable .data-table :is(th, td) { text-align: left; }
+main #s-files .ix-two { align-items: start; }
+#warnBox .warn-row { background: none; border: 0; border-left: 3px solid var(--amber); border-radius: 0; margin: 0; padding: 3px 10px; }
+@media screen and (max-width: 720px) {
+  main #findTable thead { display: none; }
+  main #findTable :is(table, tbody, tr) { display: block; min-width: 0; width: 100%; }
+  main #findTable tr:not([hidden]) { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  main #findTable td { display: block; border: 0; padding: 2px 0; white-space: normal; position: static; width: auto; max-width: none; }
+}
+.hint { display: none; }
+@media (max-width: 600px) {
+  .hbar { flex-wrap: wrap; }
+  .hbar > span { flex-basis: 100%; }
+  .ix-sum { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .ix-tag { justify-self: start; }
+  .ix-tab td, .ix-tab th { padding: 7px 5px; font-size: 12px; vertical-align: top; }
+  .ix-tab .wide { min-width: 620px; }
+  .ix-tab:has(.wide)::before { content: "Move the table to the side to see all columns ▸"; display: block; position: sticky; left: 0; padding: 0 0 8px; color: var(--text3); font-size: 11.5px; }
+}
+@media screen and (max-width: 720px) {
+  main .tl-scroll:has(.data-table, .tl-svg)::before { content: "Move to the side to see all of it ▸"; display: block; position: sticky; left: 0; padding: 0 0 8px; color: var(--text3); font-size: 11.5px; }
+  main .cor-r { flex-wrap: wrap; gap: 2px 10px; }
+  main .cor-r > * { flex: none; max-width: 100%; }
+}
+main :is(.cor-pair, .ltc-metric) .ev { margin-left: 6px; }
+main .fc-note .ev { margin-right: 5px; }
+main #timeline .tl-lane-node { font-size: 11.5px; }
+body.dx-paper main :is(.tl-toolbar, #s-files button, #s-files .btn) { display: none !important; }
+#warnBox { margin: 0 0 12px; }
+body.dx-paper main #pairs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.dx-paper main :is(.pair-card, .cor-card, .long-trend-cell) { break-inside: avoid; }
+body.dx-paper main .cor-r { flex-wrap: wrap; gap: 2px 10px; }
+body.dx-paper main .cor-r > * { flex: none; }
+body.dx-paper main .hbar { flex-wrap: wrap; }
+body.dx-paper main .hbar > span { flex-basis: 100%; }
+body.dx-paper main :is(#s-files .card:has(.drop-zone), #s-files .ix-g:empty, #longStoreBar button) { display: none !important; }
+main #dexForgetSlot { margin: 12px 0 0 !important; max-width: none !important; }
+main .dxl.dxl-ribbon { max-width: none !important; margin: 24px 0 0 !important; }
+.topbar .topbar-actions #themeToggle { position: static; }
+body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+body.dx-paper main :is(.ix-two, .ix-three) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.dx-paper main .ix-wide { grid-template-columns: minmax(0, 1fr); }
+body.dx-paper main :is(.ix-two, .ix-three, .ix-wide) > .card, body.dx-paper main .ov-tile, body.dx-paper main .ix-sum { break-inside: avoid; }
+body.dx-paper main .ix-tab .wide { min-width: 0; }
+body.dx-paper main .ix-screen { display: none !important; }
+.ix-paper { display: none; }
+body.dx-paper main .ix-paper { display: block; }
+</style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Cross-node fusion over the shared Ganglior event bus. Integrator reads the exports of the Tepna analyzers in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/Integrator">
@@ -204,6 +325,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
     <p>Part of <strong>Tepna — the Dex Suite</strong> · Apache-2.0 · Personal self-quantification, not a medical device.</p>
   </div>
 </noscript>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 <div class="app-shell">
   <!-- ───────── Sidebar ───────── -->
   <aside class="sidebar">
@@ -212,39 +334,154 @@ body.light .cov-grid td.cg-node{ background:#fff; }
       <div><div class="logo-title">Integrator</div><div class="logo-sub">v1.0 · Fusion Layer · Ganglior</div></div>
     </div>
     <hr class="sidebar-logo-rule">
-    <nav>
-      <div class="sec-label">Workspace</div>
-      <a href="#" class="nav-item" data-view="load">Load</a>
-      <a href="#" class="nav-item" data-view="timeline">Timeline</a>
-      <a href="#" class="nav-item" data-view="findings">Findings</a>
-      <a href="#" class="nav-item" data-view="longitudinal">Longitudinal</a>
-      <a href="#" class="nav-item" data-view="pairs">Per-pair</a>
-      <a href="#" class="nav-item" data-view="export">Export</a>
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
+      <div class="sec-label" id="dxg-night">This night</div>
+      <ul aria-labelledby="dxg-night">
+        <li><a class="dx-item" data-page="night" href="#s-night"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
+        <li><a class="dx-item" data-page="events" href="#s-events"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Breathing Events</span></a></li>
+        <li><a class="dx-item" data-page="agree" href="#s-agree"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Do the Sources Agree?</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="nights" href="#s-nights"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Across Nights</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-trust">Can I trust it?</div>
+      <ul aria-labelledby="dxg-trust">
+        <li><a class="dx-item" data-page="time" href="#s-time"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg><span>Time &amp; Clocks</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-setup">Setup</div>
+      <ul aria-labelledby="dxg-setup">
+        <li><a class="dx-item" data-page="files" data-always href="#s-files"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+      </ul>
     </nav>
     <div class="side-foot">
-      <div class="sidebar-data-card">
-        <div class="sidebar-data-info">100% local · no network. Drag node JSON exports in; nothing leaves this device.</div>
-      </div>
+      <div class="dx-legend" aria-label="How sure is a number?"><div class="sec-label">How sure is a number?</div><span><i class="ev ev-measured"></i>measured</span><span><i class="ev ev-validated"></i>validated</span><span><i class="ev ev-emerging"></i>emerging</span><span><i class="ev ev-experimental"></i>experimental</span><span><i class="ev ev-heuristic"></i>rule of thumb</span></div>
+      <div class="sidebar-data-info">100% local · no network. Nothing leaves this device.</div>
     </div>
   </aside>
+  <nav class="mobile-nav" id="mobileNav" aria-label="Pages"><div class="mobile-nav-items">
+    <a class="mobile-nav-item" data-page="night" href="#s-night"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Night</a>
+    <a class="mobile-nav-item" data-page="events" href="#s-events"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Events</a>
+    <a class="mobile-nav-item" data-page="agree" href="#s-agree"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>Agree?</a>
+    <a class="mobile-nav-item" data-page="nights" href="#s-nights"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Nights</a>
+    <a class="mobile-nav-item" data-page="time" href="#s-time"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></span>Time</a>
+    <a class="mobile-nav-item" data-page="files" href="#s-files"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+  </div></nav>
 
   <!-- ───────── Main ───────── -->
   <main class="main-content">
     <div class="topbar">
-      <div><div class="page-title">Fusion Layer</div><div class="page-sub">Co-register the -Dex nodes on one floating wall-clock · surface cross-signal findings</div></div>
-      <div class="topbar-actions"><button class="btn" id="themeToggle">◐ Theme</button></div>
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">Integrator</h2>
+        <p class="page-sub no-data-only">The recordings of the other apps, side by side on one clock. All work is done on this device.</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="ixWhen"></span><span class="dx-cover" id="ixCover"></span><a id="ixNotesLink" href="#s-files" hidden></a></p>
+      </div>
+      <div class="topbar-actions">
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="fileInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Add files</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Night report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar">
+  <span class="eb-label">Export</span>
+  <span class="mono" id="exportBarHint" style="display:none">cross-signal findings</span>
+  <div class="eb-grp">
+    <button class="eb-btn eb-json" type="button" id="exportBtn">⬇ JSON</button>
+    <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
+  </div>
+  <span class="eb-spacer"></span>
+  <div class="eb-grp">
+    <button class="eb-btn eb-ghost" type="button" id="copyBtn">Copy JSON</button>
+  </div>
+          </div>
+        </div>
+        <button class="dx-btn" type="button" id="themeToggle" aria-label="Light or dark">◐ Theme</button>
+      </div>
     </div>
-
-    <!-- HERO / honesty header (always visible) -->
-    <div id="hero"></div>
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No recording is open. Add two or more exports of the other apps, or make example nights.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
+    <template data-dx-empty="nights"><p>No day summary is stored. Add the exports of several nights, or make example nights.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
+    <template data-dx-empty="other"><p>No recording of a night is open. This page needs the exports of one night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
     <div id="kpiStrip" class="kpi-strip"></div>
+    <div data-view="files" data-part><div id="warnBox"></div></div>
 
-    <!-- LOAD VIEW -->
-    <section class="view" data-view="load">
+    <section id="s-night" class="dx-page" data-view="night">
+      <h2 class="dx-print-title">Whole Night</h2>
+      <div class="ix-body" hidden>
+      <div class="ov-tiles" id="ixCards-night"></div>
+      <div id="ixHero"></div>
+      <div class="card"><div id="tl"></div><p class="tl-foot" id="tlNote"></p></div>
+      <div class="ix-wide"><div class="card dx-follow"><div class="card-h"><span>Twenty minutes around the blue line, source by source</span></div><div class="ix-g" id="near"></div><p class="tl-foot" id="nearNote"></p></div><div class="card"><div class="card-h"><span>Selected event</span></div><div class="row"><span>Start <span data-ev="measured"></span></span><b id="eT">—</b></div><div class="row"><span>Length <span data-ev="validated"></span></span><b id="eL">—</b></div><div class="row"><span>Oxygen fall <span data-ev="validated"></span></span><b id="eD">—</b></div><div class="row"><span>Heart answer after <span data-ev="confirmed_apnea"></span></span><b id="eA">—</b></div><div class="row"><span>Position <span data-ev="positional_apnea"></span></span><b id="eP">—</b></div><div class="row"><span>Confidence <span data-ev="confirmed_apnea"></span></span><b id="eC">—</b></div><p class="tl-foot">Confidence is a score from 0 to 1. It is not a probability.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Confirmed events in each hour</span><span data-ev="confirmed_apnea"></span></div><div class="ix-g" id="perh"></div><p class="tl-foot">Fainter: an hour that the shared time does not fill.</p></div><div class="card"><div class="card-h"><span>Mean heart rate, source by source</span><span data-ev="measured"></span></div><div class="ix-g" id="hr0"></div><p class="tl-foot" id="hr0Note"></p></div></div>
+      <div class="ix-two"><div class="card" id="rmCard"><div class="card-h"><span>rMSSD, source by source</span></div><div class="ix-g" id="rm"></div><p class="tl-foot" id="rmNote"></p></div><div class="card" id="sdCard"><div class="card-h"><span>SDNN, source by source</span></div><div class="ix-g" id="sd"></div><p class="tl-foot" id="sdNote"></p></div></div>
+      <div class="card"><div class="card-h"><span>Measurement Summary</span></div><p class="tl-foot" style="margin-top:0">Made from these recordings by fixed rules</p><div id="ixSum"></div></div>
+      </div>
+    </section>
+
+    <section id="s-events" class="dx-page" data-view="events">
+      <h2 class="dx-print-title">Breathing Events</h2>
+      <div class="ix-body" hidden>
+      <div class="ov-tiles" id="ixCards-events"></div>
+      <div class="card"><div class="card-h"><span>Oxygen fall of each confirmed event</span><span data-ev="validated"></span></div><div class="keys" id="depthKey"></div><div class="ix-g" id="depth"></div><p class="tl-foot">One dot for each event, in percent of oxygen. The strip below shows the position in the same colors. Hatched: position not known.</p></div>
+      <div class="ix-three"><div class="card"><div class="card-h"><span>Rate by position</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="rate"></div><p class="tl-foot" id="rateNote">Events for each hour of the position.</p></div><div class="card"><div class="card-h"><span>Hours in each position</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="hours"></div><p class="tl-foot">Hours of the recording, not hours of sleep.</p></div><div class="card"><div class="card-h"><span>How deep the events are</span><span data-ev="validated"></span></div><div class="ix-g" id="dd"></div><p class="tl-foot">Number of events for each percent of fall.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Confidence of each event</span><span data-ev="confirmed_apnea"></span></div><div class="keys" id="confKey"></div><div class="ix-g" id="conf"></div><p class="tl-foot">A score from 0 to 1. It is not a probability.</p></div><div class="card"><div class="card-h"><span>Back against other positions</span><span data-ev="positional_apnea"></span></div><div class="ix-g" id="ratio"></div><p class="tl-foot" id="ratioNote"></p></div></div>
+      <details open class="card acc-details ix-list" id="ixFindList"><summary>All findings</summary><div class="ix-tab"><div id="findTable"></div></div><p class="tl-foot"><span id="findCount"></span> <button class="dx-btn ix-screen" type="button" id="findAll" aria-expanded="false">All rows</button></p></details>
+      <details class="card acc-details ix-list" id="ixNotes"><summary>The full note of each finding</summary><div id="findings"></div></details>
+      </div>
+    </section>
+
+    <section id="s-agree" class="dx-page" data-view="agree">
+      <h2 class="dx-print-title">Do the Sources Agree?</h2>
+      <div class="ix-body" hidden>
+      <div class="ov-tiles" id="ixCards-agree"></div>
+      <div class="card"><div class="card-h"><span>Heart rate, source by source</span></div><div class="keys" id="hr3Key"></div><div class="ix-g" id="hr3"></div><p class="tl-foot" id="hr3Note"></p></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Heart rate, difference between the sources</span></div><div class="keys" id="hrdKey"></div><div class="ix-g" id="hrd"></div><p class="tl-foot">0 means the same rate.</p></div><div class="card"><div class="card-h"><span>Breathing rate, source by source</span></div><div class="keys" id="rs3Key"></div><div class="ix-g" id="rs3"></div><p class="tl-foot" id="rs3Note"></p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Asleep or awake</span></div><div class="ix-g" id="slp"></div><p class="tl-foot" id="slpNote"></p></div><div class="card"><div class="card-h"><span>Body position</span></div><div class="ix-g" id="pos"></div><p class="tl-foot" id="posNote"></p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Beat interval, ECG against the strap</span><span data-ev="bi:ECGDex"></span></div><div class="ix-g" id="bi"></div><p class="tl-foot">Usual difference in each 5 minutes, in ms.</p></div><div class="card"><div class="card-h"><span>Share of the windows</span></div><div class="ix-g" id="same"></div><p class="tl-foot">Percent of the 5-minute windows of that source that have an answer.</p></div></div>
+      <details class="card acc-details ix-list"><summary>Heart rate, source by source: table and difference charts</summary><div id="hrCompare"></div></details>
+      <details class="card acc-details ix-list"><summary>Breathing rate, source by source: table and difference charts</summary><div id="respCompare"></div></details>
+      <details class="card acc-details ix-list"><summary>Asleep or awake, source against source: table</summary><div id="sleepSources"></div></details>
+      <details class="card acc-details ix-list"><summary>Body posture, ECGDex against MotionDex: table</summary><div id="postureCompare"></div></details>
+      <details class="card acc-details ix-list"><summary>Beat intervals, ECG against the strap firmware: table</summary><div id="beatIntervals"></div></details>
+      <details class="card acc-details ix-list"><summary>Heart rhythm, all sources: full note</summary><div class="ix-moved" id="movedAgree"></div></details>
+      </div>
+    </section>
+
+    <section id="s-nights" class="dx-page" data-view="nights">
+      <h2 class="dx-print-title">Across Nights</h2>
+      <div class="ix-body" hidden>
+      <div class="ov-tiles" id="ixCards-nights"></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Oxygen dips</span></div><div class="keys" id="t1Key"></div><div class="ix-g" id="t1"></div><p class="tl-foot" id="t1Note"></p></div><div class="card"><div class="card-h"><span>Glucose variation</span></div><div class="keys" id="t2Key"></div><div class="ix-g" id="t2"></div><p class="tl-foot" id="t2Note"></p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>rMSSD</span></div><div class="keys" id="t3Key"></div><div class="ix-g" id="t3"></div><p class="tl-foot" id="t3Note"></p></div><div class="card"><div class="card-h"><span>SDNN</span></div><div class="keys" id="t4Key"></div><div class="ix-g" id="t4"></div><p class="tl-foot" id="t4Note"></p></div></div>
+      <div class="ix-three"><div class="card"><div class="card-h"><span>Strength of each pair (r)</span></div><div class="keys" id="heatKey"></div><div class="ix-g" id="heat"></div><p class="tl-foot" id="heatNote"></p></div><div class="card"><div class="card-h"><span>Oxygen dips and glucose variation</span></div><div class="keys" id="sc1Key"></div><div class="ix-g" id="sc1"></div><p class="tl-foot" id="sc1Note">One dot for each day.</p></div><div class="card"><div class="card-h"><span>Oxygen dips and rMSSD</span></div><div class="keys" id="sc2Key"></div><div class="ix-g" id="sc2"></div><p class="tl-foot" id="sc2Note">One dot for each day.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Lowest oxygen</span></div><div class="keys" id="t5Key"></div><div class="ix-g" id="t5"></div><p class="tl-foot" id="t5Note"></p></div><div class="card"><div class="card-h"><span>Which source has which date</span><span data-ev="measured"></span></div><div class="ix-g" id="cov"></div><p class="tl-foot" id="covNote">One mark for each date with a summary.</p></div></div>
+      <div class="ix-two" id="ixGlu"><div class="card"><div class="card-h"><span>Heart rhythm and glucose, this night</span><span data-ev="auto_glycemic"></span></div><div class="ix-g" id="glu"></div><p class="tl-foot" id="gluNote"></p></div></div>
+      <details class="card acc-details ix-list"><summary>Heart rhythm and glucose: full note</summary><div class="ix-moved" id="movedNights"></div></details>
+      <details class="card acc-details ix-list" id="ixLong"><summary>All trends and all pairs across the nights</summary><div id="longBody"></div></details>
+      </div>
+      <div class="card" id="ixStore"><div class="card-h"><span>Stored day summaries</span></div><div id="longStoreBar" class="long-store-bar"></div><p class="tl-foot">The summaries stay on this device.</p></div>
+    </section>
+
+    <section id="s-time" class="dx-page" data-view="time">
+      <h2 class="dx-print-title">Time &amp; Clocks</h2>
+      <div class="ix-body" hidden>
+      <div class="ov-tiles" id="ixCards-time"></div>
+      <div class="card"><div class="card-h"><span>When each source recorded</span><span data-ev="measured"></span></div><div class="ix-g" id="win"></div><p class="tl-foot" id="winNote"></p></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Shared minutes of each pair</span><span data-ev="measured"></span></div><div class="ix-g" id="mat"></div><p class="tl-foot">Fainter: less shared time. This is the time from the first to the last sample. A gap inside a recording is not taken off.</p></div><div class="card"><div class="card-h"><span>Windows with a heart rate</span><span data-ev="measured"></span></div><div id="chr"></div><div class="card-h" style="margin-top:22px"><span>Windows with a breathing rate</span><span data-ev="measured"></span></div><div id="crs"></div><p class="tl-foot">Percent of the 5-minute windows of that source.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Clock test</span><span data-ev="measured"></span></div><div class="ix-g" id="clk"></div><p class="tl-foot">The app moves a clock only when the test proves a step.</p></div><div class="card"><div class="card-h"><span>What the app cannot say</span></div><div class="ix-g" id="cannot"></div><p class="tl-foot">An empty answer is not a clean answer.</p></div></div>
+      <details class="card acc-details ix-list"><summary>What these files share: full note</summary><div id="hero"></div></details>
+      <details class="card acc-details ix-list"><summary>The events of each source in one picture</summary><div id="timeline"></div></details>
+      <details class="card acc-details ix-list"><summary>Each pair of recordings</summary><div id="pairs"></div></details>
+      </div>
+    </section>
+
+    <section id="s-files" class="dx-page" data-view="files">
+      <h2 class="dx-print-title">Files</h2>
+      <div class="ix-two">
+      <div class="card"><div class="card-h"><span>Load</span></div>
       <div class="drop-zone" id="dropZone">
         <div class="dz-icon">⤓</div>
         <div class="dz-title">Drop 2 or more -Dex JSON exports</div>
-        <div class="dz-sub">ECGDex · PpgDex · PulseDex · HRVDex · OxyDex · CPAPDex · GlucoDex · MotionDex — full node-export or slim event-stream</div>
+        <div class="dz-sub">ECGDex · PpgDex · PulseDex · HRVDex · OxyDex · CPAPDex · GlucoDex · MotionDex · EEGDex — full node-export or slim event-stream</div>
         <div class="dz-actions">
           <button class="btn btn-blue" type="button" data-act="clickEl" data-target="fileInput">Choose files…</button>
           <button class="btn" id="loadSamples" type="button">Load bundled samples</button>
@@ -267,77 +504,18 @@ body.light .cov-grid td.cg-node{ background:#fff; }
         </div>
         <input type="file" id="fileInput" accept="application/json,.json" multiple style="display:none">
       </div>
-      <div id="warnBox"></div>
-      <div id="chips"></div>
+      </div>
+      <div class="card"><div class="card-h"><span>Time limit for a pair of events</span></div>
       <div class="tol-row">
-        <label>Match tolerance Δt</label>
+        <label for="tolInput">Match tolerance Δt</label>
         <input type="range" id="tolInput" min="30" max="300" step="10" value="120">
         <span id="tolVal">120s</span>
         <span style="color:var(--text4)">— window for pairing events across nodes</span>
       </div>
-    </section>
-
-    <!-- TIMELINE VIEW -->
-    <section class="view" data-view="timeline">
-      <div class="section-block">
-        <h3>Unified timeline · one swimlane per node</h3>
-        <div class="chart-card" style="padding:18px 16px;"><div id="timeline"></div></div>
+      <p class="tl-foot">Setting. A change makes the app join the files again.</p></div>
       </div>
-    </section>
-
-    <!-- FINDINGS VIEW -->
-    <section class="view" data-view="findings">
-      <div class="section-block">
-        <h3>Fused findings</h3>
-        <div id="findings"></div>
-      </div>
-      <div class="section-block">
-        <h3>Full findings table</h3>
-        <div id="findTable"></div>
-      </div>
-    </section>
-
-    <!-- LONGITUDINAL VIEW (cross-node, date-joined, IndexedDB-backed) -->
-    <section class="view" data-view="longitudinal">
-      <div class="section-block">
-        <h3>Cross-node longitudinal <span class="hdr-note">night-to-night, across signals · reads the <span class="mono">ganglior.crossnight</span> envelopes · persists locally</span></h3>
-        <div id="longStoreBar" class="long-store-bar"></div>
-        <div id="longBody"></div>
-      </div>
-    </section>
-
-    <!-- PER-PAIR VIEW -->
-    <section class="view" data-view="pairs">
-      <div class="section-block">
-        <h3>Pairwise overlap report</h3>
-        <div id="pairs"></div>
-      </div>
-      <div class="section-block">
-        <h3>Heart rate, source by source</h3>
-        <div id="hrCompare"></div>
-      </div>
-      <div class="section-block">
-        <h3>Beat intervals, ECG against strap firmware</h3>
-        <div id="beatIntervals"></div>
-      </div>
-      <div class="section-block">
-        <h3>Asleep or awake, source against source</h3>
-        <div id="sleepSources"></div>
-      </div>
-      <div class="section-block">
-        <h3>Body posture, ECGDex against MotionDex</h3>
-        <div id="postureCompare"></div>
-      </div>
-      <div class="section-block">
-        <h3>Breathing rate, source by source</h3>
-        <div id="respCompare"></div>
-      </div>
-    </section>
-
-    <!-- EXPORT VIEW -->
-    <section class="view" data-view="export">
-      <div class="section-block">
-        <h3>Export &amp; write-back</h3>
+      <div class="card"><div class="card-h"><span>Loaded files</span></div><div id="chips"></div></div>
+      <div class="card"><div class="card-h"><span>Export and write-back</span></div>
         <div class="card-note">
           The fusion export uses the <span class="mono">ganglior.fusion-export</span> schema family. It carries every finding with
           absolute floating <span class="mono">tMs</span>, the overlap window, and the <b>closed handshakes</b> — a
@@ -345,58 +523,15 @@ body.light .cov-grid td.cg-node{ background:#fff; }
           so the originating nodes can ingest the result. All string timestamps render via UTC getters (viewer-timezone-independent).
         </div>
         <div style="display:flex; gap:10px; margin-top:16px; flex-wrap:wrap;">
-          <button class="btn-export" id="exportBtnMain" data-act="clickEl" data-target="exportBtn">Download fusion JSON</button>
-          <button class="btn" id="copyBtnMain" data-act="clickEl" data-target="copyBtn">Copy to clipboard</button>
+          <button class="dx-btn" type="button" id="exportBtnMain" data-act="clickEl" data-target="exportBtn">Download fusion JSON</button>
+          <button class="dx-btn" type="button" id="copyBtnMain" data-act="clickEl" data-target="copyBtn">Copy to clipboard</button>
         </div>
       </div>
+      <!-- SECURITY-REMEDIATION FOLLOWUPS §3: erase-all control (dex-forget.js) mounted here — the Integrator
+           owns the longitudinal IndexedDB store but does not render the shared profile panel. -->
+      <div id="dexForgetSlot"></div>
     </section>
-  </main>
-</div>
 
-<!-- Mobile bottom nav (shown <1080px; sidebar is hidden there) -->
-<!-- Mobile bottom nav (shown ≤1080px when the sidebar is hidden) -->
-<!-- Mobile nav (shown ≤1080px when the sidebar collapses) -->
-<nav class="mobile-nav">
-  <div class="mobile-nav-items">
-    <button class="mnav-item nav-item" data-view="load"><span class="mnav-icon">⤓</span>Load</button>
-    <button class="mnav-item nav-item" data-view="timeline"><span class="mnav-icon">⏓</span>Timeline</button>
-    <button class="mnav-item nav-item" data-view="findings"><span class="mnav-icon">◈</span>Findings</button>
-    <button class="mnav-item nav-item" data-view="longitudinal"><span class="mnav-icon">☷</span>Long</button>
-    <button class="mnav-item nav-item" data-view="pairs"><span class="mnav-icon">⇄</span>Per-pair</button>
-    <button class="mnav-item nav-item" data-view="export"><span class="mnav-icon">↑</span>Export</button>
-  </div>
-</nav>
-
-<!-- Sticky export bar -->
-<div id="exportBar">
-  <span class="eb-label">Export</span>
-  <span class="mono" id="exportBarHint" style="display:none">cross-signal findings</span>
-  <div class="eb-grp">
-    <button class="eb-btn eb-json" type="button" id="exportBtn">⬇ JSON</button>
-    <button class="eb-btn eb-pdf" type="button" data-act="print">⬇ PDF</button>
-  </div>
-  <span class="eb-spacer"></span>
-  <div class="eb-grp">
-    <button class="eb-btn eb-ghost" type="button" id="copyBtn">Copy JSON</button>
-  </div>
-</div>
-
-<template id="__bundler_thumbnail">
-  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-    <rect width="100" height="100" fill="#0B0F14"/>
-    <g transform="translate(50,50)">
-      <circle r="30" fill="none" stroke="#3DE0D0" stroke-width="2.5" opacity="0.5"/>
-      <path d="M-30 0 A30 30 0 0 1 30 0" fill="none" stroke="#58A6FF" stroke-width="6" stroke-linecap="round"/>
-      <path d="M30 0 A30 30 0 0 1 -30 0" fill="none" stroke="#FF6B7A" stroke-width="6" stroke-linecap="round"/>
-      <text x="0" y="9" text-anchor="middle" font-size="34" font-weight="800" fill="#3DE0D0" font-family="monospace">∮</text>
-    </g>
-  </svg>
-</template>
-
-
-<!-- SECURITY-REMEDIATION FOLLOWUPS §3: erase-all control (dex-forget.js) mounted here — the Integrator
-     owns the longitudinal IndexedDB store but doesn't render the shared profile panel, so it gets its own slot. -->
-<div id="dexForgetSlot" style="max-width:1100px;margin:0 auto 20px"></div>
 <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
   <div class="dxl-seg">
     <span class="dxl-mark">T</span>
@@ -411,6 +546,20 @@ body.light .cov-grid td.cg-node{ background:#fff; }
   </div>
   <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
 </div>
+  </main>
+</div>
+
+<template id="__bundler_thumbnail">
+  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="#0B0F14"/>
+    <g transform="translate(50,50)">
+      <circle r="30" fill="none" stroke="#3DE0D0" stroke-width="2.5" opacity="0.5"/>
+      <path d="M-30 0 A30 30 0 0 1 30 0" fill="none" stroke="#58A6FF" stroke-width="6" stroke-linecap="round"/>
+      <path d="M30 0 A30 30 0 0 1 -30 0" fill="none" stroke="#FF6B7A" stroke-width="6" stroke-linecap="round"/>
+      <text x="0" y="9" text-anchor="middle" font-size="34" font-weight="800" fill="#3DE0D0" font-family="monospace">∮</text>
+    </g>
+  </svg>
+</template>
 <script src="dex-actions.js"></script>
 <script src="kernel-constants.js"></script>
 <script src="dex-escape.js"></script>
@@ -428,7 +577,11 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 <script src="integrator-longitudinal.js"></script>
 <script src="integrator-render.js"></script>
 <script src="integrator-report.js"></script>
+<script src="dex-parts-render.js"></script>
+<script src="dex-timeline-render.js"></script>
+<script src="integrator-look-render.js"></script>
 <script src="integrator-app.js"></script>
 <script src="dex-forget.js"></script>
 <script>try{ if(window.DexForget) DexForget.ensureControl(document.getElementById('dexForgetSlot')); }catch(e){}</script>
+<script src="dex-ui-render.js"></script>
 </body></html>

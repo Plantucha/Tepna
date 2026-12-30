@@ -345,6 +345,12 @@ const ALLOW = [
       'the one writer that adds to an element of the OxyDex pages. It gets a badge of the registry with a literal grade, a literal sentence, or a flagged number whose name and value are the text of a tile and pass esc. No file name reaches it.'
   },
   {
+    file: 'integrator-look-render.js',
+    match: 'el.innerHTML = h',
+    reason:
+      'the one writer of the Integrator pages. The charts hold literal markup, numbers and clock times that the app made from tMs. The name of a source, a reason, a stored label and a device name pass esc, and a group in tests/dex-tests.js gives it a source name with markup. A badge is the markup of the registry with a literal grade.'
+  },
+  {
     file: 'hrvdex-look-render.js',
     match: 'el.innerHTML = h',
     reason:

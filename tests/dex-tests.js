@@ -88598,6 +88598,332 @@
 
     /* The pages of the OxyDex look, run with made-up results. The page below knows only an element that the source page
        has or that the file itself wrote before, so a chart with no place on the page draws nothing and its leg reds. */
+    group('Integrator pages — the cards show the fusion, and an absent value keeps its reason', 'integrator-look-render · absence · escape', function (T) {
+      var src = env.sources || {},
+        look = src['integrator-look-render.js'] || '',
+        parts = src['dex-parts-render.js'] || '',
+        IR = env.IntegratorRender;
+      if (!look || !parts || !IR) {
+        T.skip('the Integrator page file and its parts', 'not loaded in this runner');
+        return;
+      }
+      var els = {},
+        notes = 0,
+        node = function () {
+          var cls = {},
+            attr = {};
+          return {
+            innerHTML: '',
+            textContent: '',
+            hidden: false,
+            style: {},
+            dataset: {},
+            childNodes: [],
+            replaceChildren: function () {},
+            append: function () {},
+            classList: { contains: (c) => !!cls[c], add: (c) => (cls[c] = 1), remove: (c) => delete cls[c], toggle: (c, on) => (on ? (cls[c] = 1) : delete cls[c]) },
+            setAttribute: (k, v) => (attr[k] = v),
+            getAttribute: (k) => attr[k],
+            addEventListener: function () {},
+            closest: () => holder,
+            querySelector: () => null,
+            querySelectorAll: () => []
+          };
+        },
+        holder = null,
+        el = (k) => els[k] || (els[k] = node());
+      holder = node();
+      var doc = {
+        body: node(),
+        getElementById: el,
+        querySelector: (q) => (q === '#s-nights .ix-body' ? el('nightsBody') : null),
+        querySelectorAll: (q) => (q === '#warnBox .warn-row' ? new Array(notes).fill(node()) : []),
+        addEventListener: function () {}
+      };
+      var w = {
+        document: doc,
+        innerWidth: 1600,
+        IntegratorRender: IR,
+        MetricRegistry: { badge: (g) => '<i data-g="' + g + '"></i>' },
+        DexTimeline: { create: () => ({ open: function () {} }) },
+        matchMedia: () => ({ matches: false, addEventListener: function () {} }),
+        addEventListener: function () {}
+      };
+      var Obs = function () {
+        this.observe = function () {};
+      };
+      new Function('window', 'document', parts)(w, doc);
+      new Function('window', 'MutationObserver', look)(w, Obs);
+      var L = w.IntegratorLook;
+      if (!L) {
+        T.ok('the page file gives its interface', false);
+        return;
+      }
+      var t0 = Date.UTC(2026, 1, 3, 22),
+        H = 3600000;
+      var rec = (n, a, b) => ({ node: n, t0Ms: a, endMs: b, events: [], series: {} });
+      var fuse = (more) =>
+        Object.assign(
+          {
+            nodes: [
+              { node: 'ECGDex', window: { startMs: t0, endMs: t0 + 8 * H } },
+              { node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } }
+            ],
+            pairs: [],
+            findings: [],
+            window: { startMs: t0, endMs: t0 + 8 * H, overlapMin: 480, intersectionMin: 470, intersectionSegments: 1, nEventsInWindow: 0 }
+          },
+          more || {}
+        );
+      var two = [rec('ECGDex', t0, t0 + 8 * H), rec('OxyDex', t0, t0 + 8 * H)];
+      var draw = (more, recs) => {
+        for (var k in els) els[k].innerHTML = els[k].textContent = '';
+        L.draw(recs || two, fuse(more));
+      };
+      /* The text of the one card with this name. No card, or two of them, is null and never an empty pass. */
+      var one = (page, name) => {
+        var all = el('ixCards-' + page).innerHTML.split(/(?=<div class="(?:card )?ov-tile)/),
+          hit = all.filter((c) => c.replace(/<[^>]*>/g, '|').indexOf('|' + name) >= 0);
+        return hit.length === 1 ? hit[0] : null;
+      };
+      var plain = (h) =>
+        h == null
+          ? 'NO CARD'
+          : h
+              .replace(/<[^>]*>/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+
+      draw();
+      [
+        ['Confirmed breathing events', 'needs an oximeter and a heart recording'],
+        ['Heart rate', 'no file has a heart rate over the night'],
+        ['Breathing rate', 'no source states a breathing rate'],
+        ['rMSSD', 'no source gives this value for the night'],
+        ['SDNN', 'no source gives this value for the night'],
+        ['Oxygen dips with a heart answer', 'no oximeter and heart pair'],
+        ['On the back / other', 'no confirmed events to place'],
+        ['Periodic breathing', 'no signal reports it'],
+        ['Heart rhythm and glucose', 'needs an ECG and a glucose recording']
+      ].forEach((c) => {
+        var h = one('night', c[0]),
+          t = plain(h);
+        T.ok(
+          '🔴 with no value, the card "' + c[0] + '" shows a dash, its reason and no evidence mark',
+          h && t.indexOf('—') >= 0 && t.indexOf(c[1]) >= 0 && h.indexOf('data-g') < 0 && !/\b0\b/.test(t),
+          t
+        );
+      });
+      draw({
+        respiration: {
+          consensusBrpm: 14.5,
+          n: 2,
+          sources: [
+            { node: 'ECGDex', brpm: 14 },
+            { node: 'PpgDex', brpm: 15 }
+          ]
+        }
+      });
+      T.ok(
+        'CONTROL: a breathing rate that is there shows its value and an evidence mark',
+        /14\.5/.test(plain(one('night', 'Breathing rate'))) && /data-g/.test(one('night', 'Breathing rate')),
+        plain(one('night', 'Breathing rate'))
+      );
+
+      draw({ apnea: { matched: { desat: null }, total: { desat: 12 }, findings: [], overlapHours: 7.8 } });
+      var dip = one('night', 'Oxygen dips');
+      T.ok('🔴 a share with no count of matches is a dash and not 0 %', dip && /the counts are absent/.test(dip) && !/\b0\b/.test(plain(dip)) && dip.indexOf('data-g') < 0, plain(dip));
+      draw({ apnea: { matched: { desat: 0 }, total: { desat: 12 }, findings: [], overlapHours: 7.8 } });
+      dip = one('night', 'Oxygen dips');
+      T.ok('CONTROL: a counted 0 of 12 dips is 0 % with its mark', dip && / 0 /.test(' ' + plain(dip) + ' ') && /0 of 12 dips/.test(dip) && dip.indexOf('data-g="measured"') >= 0, plain(dip));
+
+      draw();
+      T.ok(
+        'the two shared times have two names and keep their own values',
+        /480/.test(plain(one('night', 'Shared time, two sources or more'))) && /470/.test(plain(one('time', 'Shared time, all sources together'))),
+        plain(one('time', 'Shared time, all sources together'))
+      );
+      draw({ window: { startMs: t0, endMs: t0 + 8 * H, overlapMin: 480, intersectionMin: null } });
+      T.ok(
+        '🔴 with no time that all share, that card gives the reason and not 0',
+        /not all recordings overlap/.test(one('time', 'Shared time, all sources together')) && !/\b0\b/.test(plain(one('time', 'Shared time, all sources together')))
+      );
+
+      var bad = '<img src=x onerror=1>';
+      draw({ heartRate: { sources: [{ node: bad, bpm: 61, stat: 'mean' }], pairs: [] } }, [rec(bad, t0, t0 + 8 * H), rec('OxyDex', t0, t0 + 8 * H)]);
+      var allHtml = Object.keys(els)
+        .map((k) => els[k].innerHTML)
+        .join('\n');
+      T.ok('🔴 a source name with markup in it is text on each page', allHtml.indexOf('&lt;img') >= 0 && allHtml.indexOf('<img') < 0);
+
+      notes = 2;
+      L.draw([], null);
+      T.eq('🔴 with no recording open, the notes of the load stand on each page', holder.getAttribute('data-view'), 'night events agree nights time files');
+      T.ok('and the body has no data', !doc.body.classList.contains('has-data'));
+      draw();
+      T.eq('with recordings open, they stand on Files', holder.getAttribute('data-view'), 'files');
+      T.ok('and a link on the other pages gives their count', !el('ixNotesLink').hidden && el('ixNotesLink').textContent === '2 notes on Files', el('ixNotesLink').textContent);
+      notes = 0;
+      draw();
+      T.ok('CONTROL: with no note there is no link', el('ixNotesLink').hidden);
+
+      T.ok(
+        '🔴 a dot with no value gives a dash and draws no dot',
+        (
+          L.dots(
+            [
+              { k: 'A', v: 60 },
+              { k: 'B', v: null }
+            ],
+            600,
+            { unit: 'bpm', none: 'x' }
+          ).match(/<circle/g) || []
+        ).length === 1
+      );
+      T.ok(
+        'and no value at all gives the reason in place of a chart',
+        /not here/.test(L.dots([{ k: 'A', v: null }], 600, { unit: 'bpm', none: 'not here' })) && !/<svg/.test(L.dots([{ k: 'A', v: null }], 600, { unit: 'bpm', none: 'not here' }))
+      );
+
+      draw({ nodes: [{ node: 'OxyDex', window: { startMs: t0, endMs: t0 + 8 * H } }], window: { startMs: t0, endMs: t0 + 8 * H, overlapMin: 0, intersectionMin: 480 } }, [
+        rec('OxyDex', t0, t0 + 8 * H)
+      ]);
+      ['night|Shared time, two sources or more', 'time|Shared time, all sources together'].forEach((k) => {
+        var h = one(k.split('|')[0], k.split('|')[1]);
+        T.ok('🔴 one file alone has no shared time on "' + k.split('|')[1] + '"', h && /one file cannot share time/.test(h) && !/\d/.test(plain(h)), plain(h));
+      });
+      draw({ clockSkew: { pairs: [{ a: 'OxyDex', b: 'ECGDex', lagSec: 0, hits: 9, nA: 10, skewed: false }], applied: [] } });
+      T.ok(
+        '🔴 with no clock moved, the card says how many pairs the app could test',
+        /no step in the 1 pair that the app could test/.test(one('time', 'Clocks moved')),
+        plain(one('time', 'Clocks moved'))
+      );
+      draw({
+        clockSkew: {
+          pairs: [],
+          applied: [],
+          rateSearch: {
+            pairs: [
+              { nodes: ['ECGDex', 'OxyDex'], reason: null },
+              { nodes: ['ECGDex', 'PpgDex'], reason: 'too-few-windows' }
+            ],
+            findings: []
+          }
+        }
+      });
+      T.ok(
+        '🔴 the heart rate test counts only the pairs that it could test, and gives its result',
+        /Test with the heart rates, 1 pair</.test(el('clk').innerHTML) && /no shift found/.test(el('clk').innerHTML),
+        plain(el('clk').innerHTML)
+      );
+
+      var at = (n, pos) => ({ type: 'confirmed_apnea_event', tMs: t0 + n * H, durSec: 20, conf: 0.9, meta: { desatDepth: 5 + n, position: pos } });
+      var events = (list) => ({ apnea: { matched: { desat: list.length }, total: { desat: list.length }, overlapHours: 8, confirmedAHI: 1, confirmedAHIReportable: true, findings: list } });
+      draw(events([at(1, 'supine'), at(2, 'left'), at(3, null)]));
+      ['depth', 'conf'].forEach((id) => {
+        T.ok(
+          '🔴 an event with no known position has a colour and a word of its own in "' + id + '"',
+          /position not known/.test(el(id + 'Key').innerHTML) &&
+            (el(id).innerHTML.match(/<circle[^>]*--text3/g) || []).length === 1 &&
+            (el(id).innerHTML.match(/<circle[^>]*--blue/g) || []).length === 1,
+          el(id + 'Key').innerHTML
+        );
+      });
+      draw(events([at(1, 'supine'), at(2, 'left')]));
+      T.ok('CONTROL: with each position known, the key has no such word', /other position/.test(el('depthKey').innerHTML) && !/not known/.test(el('depthKey').innerHTML));
+
+      draw({
+        hrv: {
+          blocks: [
+            {
+              rmssd: {
+                median: 20,
+                divergencePct: 26,
+                values: [
+                  { node: 'ECGDex', v: 18 },
+                  { node: 'PpgDex', v: 23 }
+                ]
+              },
+              sdnn: {
+                median: 90,
+                divergencePct: 9,
+                values: [
+                  { node: 'ECGDex', v: 88 },
+                  { node: 'PpgDex', v: 96 }
+                ]
+              }
+            }
+          ]
+        }
+      });
+      var pulse = /const RMSSD_PULSE_NOTE = '([^']+)'/.exec(src['ppgdex-profile.js'] || '');
+      T.ok(
+        '🔴 with an optical source, the rMSSD chart has the sentence of PpgDex',
+        !!pulse && el('rmNote').textContent.indexOf(pulse[1]) > 0 && el('sdNote').textContent.indexOf('pulse sensor') < 0,
+        el('rmNote').textContent
+      );
+      T.ok('and the spread says what divides it', /highest minus lowest, divided by the middle one of 2 sources/.test(one('agree', 'rMSSD, spread')));
+      draw({ hrv: { blocks: [{ rmssd: { median: 18, values: [{ node: 'ECGDex', v: 18 }] } }] } });
+      T.ok('CONTROL: a chest ECG alone has no such sentence', el('rmNote').textContent.length > 0 && el('rmNote').textContent.indexOf('pulse sensor') < 0);
+
+      draw({ heartRate: { cellSec: 300, sources: [], pairs: [{ a: 'ECGDex', b: 'PpgDex', n: 79, biasBpm: 0.54, loaLowBpm: -1, loaHighBpm: 2 }] } });
+      T.ok(
+        '🔴 the difference of two heart rates names its method',
+        /mean over the 79 shared 5-minute windows/.test(one('agree', 'Chest ECG − Optical')) && /Mean over the 79 shared 5-minute windows/.test(el('ixSum').innerHTML),
+        plain(one('agree', 'Chest ECG − Optical'))
+      );
+      T.ok('no chart gives a judgement that the older page did not give', !/is better/.test(look));
+
+      /* Six days of one made-up source. The two lists say which dates are there and which of them are made up. */
+      var days = (has, made) => {
+        var D = 86400000,
+          pts = has.map((d) => ({ t0Ms: t0 + d * D, date: new Date(t0 + d * D).toISOString().slice(0, 10), v: 20 + d, synthetic: made.indexOf(d) >= 0 }));
+        w.IntegratorLong = {
+          state: () => ({ nRows: pts.length, metricKeys: ['OxyDex|odi4'], dates: pts.map((q) => q.date), nodes: ['OxyDex'] }),
+          seriesFor: (n, m) => (n === 'OxyDex' && m === 'odi4' ? pts : []),
+          crossCorrelations: () => [],
+          countSynthetic: () => made.length,
+          _defOf: () => ({ evidence: 'validated', unit: '/h' })
+        };
+        draw();
+        return el('t1').innerHTML;
+      };
+      var whole = days([0, 1, 2, 3, 4, 5], []),
+        wholeNote = el('t1Note').textContent;
+      T.ok(
+        'CONTROL: with each date present, the trend has no hatch and no word on made-up days',
+        /class="ln"/.test(whole) && !/no value: /i.test(whole) && !/Hatched|made up|made-up/.test(wholeNote),
+        wholeNote
+      );
+      var broken = days([0, 1, 4, 5], [4]);
+      T.ok(
+        '🔴 dates with no value are hatched, and the line does not cross them',
+        /no value: /i.test(broken) && (/class="ln"[^>]* d="([^"]+)"/.exec(broken) || ['', ''])[1].split('M').length === 3,
+        broken.slice(-300)
+      );
+      T.ok(
+        '🔴 the note says what the hatch is, and how many of the days are made up',
+        /Hatched: no value on these dates\. 1 of 4 day summaries here are made up\./.test(el('t1Note').textContent),
+        el('t1Note').textContent
+      );
+      days([0, 1], [0, 1]);
+      T.ok('and it says so when each day is made up', /All values here come from made-up days\./.test(el('t1Note').textContent), el('t1Note').textContent);
+      delete w.IntegratorLong;
+
+      /* A recording of a week and one of a night: the axis is one night, and it ends where the files of that night end. */
+      var far = t0 + 7 * 24 * H;
+      draw(
+        {
+          window: { startMs: t0, endMs: far + 8 * H, overlapMin: 0 },
+          apnea: { matched: { desat: 1 }, total: { desat: 1 }, overlapHours: 8, findings: [{ tMs: far + H, kind: 'confirmed_apnea', meta: {} }] }
+        },
+        [rec('ECGDex', t0, t0 + 8 * H), rec('OxyDex', far, far + 8 * H)]
+      );
+      var axis = L.readNight(fuse({ window: { startMs: t0, endMs: far + 14 * H }, apnea: { findings: [{ tMs: far + H, meta: {} }] } }));
+      T.ok('🔴 files that stand 7 days apart give the axis of one night, and it stops with the last file of that night', axis.cut && axis.a === far && axis.b === far + 8 * H, axis.a + ' … ' + axis.b);
+      T.ok('CONTROL: one night is not cut', L.readNight(fuse()).cut === false);
+    });
+
     group('HRVDex pages — the cards show the row, and an absent value keeps its reason', 'hrvdex-look-render · absence · escape', function (T) {
       var src = env.sources || {},
         look = src['hrvdex-look-render.js'] || '',
@@ -155934,6 +156260,7 @@
         'glucodex-pages-render.js',
         'oxydex-look-render.js',
         'hrvdex-look-render.js',
+        'integrator-look-render.js',
         'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
@@ -156029,6 +156356,11 @@
         'pulsedex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
           'a row of a card': /<div class="px-row"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
+        },
+        'integrator-look-render.js': {
+          'a number card': /const card = \(icon, name, ev, v, unit, sub\) => P\.tile\(icon, name, ev, /,
+          'the key of a chart': /\$\{esc\(q\.name\)\} \$\{pre \? mark\(q\.ev \|\| pre \+ q\.node\) : mark\(q\.ev\)\}<\/span>/,
+          'the key of the matrix': /<span>\$\{k\.n\} \$\{mark\(k\.ev\)\}<\/span>/
         },
         'motiondex-night-render.js': {
           'the label of a lane': /name: 'Respiratory rate',\s+unit: 'br\/min',\s+ev: 'Respiratory rate'/,
@@ -229259,7 +229591,7 @@
         return {
           hero: box.hero ? box.hero.innerHTML : '',
           pairs: box.pairs ? box.pairs.innerHTML : '',
-          shades: box.timeline ? box.timeline.innerHTML.split('fill="rgba(61,224,208,.045)"').length - 1 : -1
+          shades: box.timeline ? box.timeline.innerHTML.split('fill="rgb(61,224,208)"').length - 1 : -1
         };
       };
       var p1 = draw([
