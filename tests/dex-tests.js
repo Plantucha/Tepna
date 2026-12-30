@@ -222762,6 +222762,15 @@
       T.eq('7b · PLANT · a chart color that the light theme leaves out is found', lightInk(oxyPage.replace('--cx-orange: var(--orange);', '')), 'orange');
       /* The word also stands in the side column, where a number can stand. Its legend writes the words itself. */
       T.ok('7b · the legend of the side column does not print a word two times', /:is\(main, aside\) :is\([^)]*\.dx-legend\) \.ev::after \{ content: none; \}/.test(sheet));
+      /* A narrow card has no place beside its value, so the small line has its own row there. */
+      var lineRow = (t) =>
+        /@media screen and \(min-width: 721px\) and \(max-width: 1500px\) \{\s*\.ov-tile:has\(> \.ov-spark\) \{ flex-wrap: wrap;[^}]*\}[^}]*\}\s*\.ov-tile > \.ov-spark \{ position: static;/.test(t);
+      T.ok('7b · the small line of a card does not cross its unit', lineRow(sheet));
+      T.ok('7b · PLANT · a small line beside the value in a narrow card is found', !lineRow(sheet.replace('.ov-tile > .ov-spark { position: static;', '.ov-tile > .ov-spark { position: absolute;')));
+      var ecgPage = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      var excl = (t) => /box-shadow:inset 0 0 0 1px var\(--red\)"><\/span>Excluded \(SQI\)/.test(t);
+      T.ok('7b · the mark of an excluded part has an edge in the ECG legend', excl(ecgPage));
+      T.ok('7b · PLANT · a mark with no edge is found', !excl(ecgPage.replace(';box-shadow:inset 0 0 0 1px var(--red)', '')));
       var ppgInk = (env.sources || {})['ppgdex-profile.js'] || '';
       T.ok(
         '7b · the number in the side column of PpgDex has its mark',

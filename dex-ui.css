@@ -488,6 +488,12 @@ body.light #exportBar .eb-pdf { color: #7a4700; }
 body.light #exportBar .eb-extra { color: #5b34b3; }
 
 /* ── Motion and narrow screens ── */
+/* A narrow card has no free place beside the value: the small line takes its own row below the text. */
+@media screen and (min-width: 721px) and (max-width: 1500px) {
+  .ov-tile:has(> .ov-spark) { flex-wrap: wrap; align-content: space-between; }
+  .ov-tile:has(> .ov-spark) > .ov-tb { flex: 1 0 calc(100% - 40px); }
+  .ov-tile > .ov-spark { position: static; flex: 0 0 74px; width: 74px; height: 24px; margin: 0 0 0 33px; }
+}
 @media (max-width: 1240px) {
   .ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ov-panels { grid-template-columns: minmax(0, 1fr); }
