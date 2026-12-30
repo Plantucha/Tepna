@@ -1017,6 +1017,7 @@ function readSources() {
     'pulsedex-look-render.js',
     'oxydex-look-render.js',
     'hrvdex-look-render.js',
+    'integrator-look-render.js',
     /* The four display files of the badge guard that a built page alone brought in (2026-12-28, board
        #30164). The union below reads the pages on disk, and main holds a page from before a new file
        until the walker builds it. So the guard skipped these files on a fresh tree. */

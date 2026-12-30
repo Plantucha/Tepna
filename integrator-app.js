@@ -1247,7 +1247,7 @@
         ').'
     );
     recompute();
-    if (R && R.showView) R.showView('findings');
+    if (R && R.showView) R.showView('timeline');
   }
   function bindGen() {
     var b = $('genBtn');
