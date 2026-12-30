@@ -20,3 +20,5 @@ The older tables, cards and notes are still there, below the graphs. Night repor
 The setting "Match tolerance" is now called "Smallest clock step that counts", because it does not decide which events are a pair.
 
 No calculation, limit, evidence grade or export field changes.
+
+The browser test no longer measures the bar of export buttons at the bottom of a phone. The Integrator was the last page with that bar. The test still opens each page and each export menu, and it now asks for all ten apps.
