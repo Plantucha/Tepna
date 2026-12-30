@@ -37,10 +37,11 @@ function setStatus(msg) {
      the dot stays its own element and the message becomes a TEXT NODE: no sink, so no escaper to
      forget (report 381). */
   sb.textContent = '';
+  sb.classList.toggle('warn', /^(?:⚠|❌)/u.test(String(msg)));
   const dot = document.createElement('div');
   dot.className = 'status-dot';
   sb.appendChild(dot);
-  sb.appendChild(document.createTextNode(String(msg)));
+  sb.appendChild(document.createTextNode(String(msg).replace(/^(?:✅|↻)\s*/u, '')));
 }
 
 /* ===== WINDOW CONTROL ===== */
@@ -51,28 +52,25 @@ function setWindow(d, btn) {
   rerender();
 }
 
-/* ===== TAB SWITCH ===== */
-function switchTab(id, el) {
-  document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
-  document.querySelectorAll('.tab-content').forEach((t) => t.classList.remove('active'));
-  document.querySelectorAll('.sb-item').forEach((t) => t.classList.remove('active'));
-  if (el) el.classList.add('active');
-  document.getElementById('tab-' + id).classList.add('active');
-  // Scroll the freshly-shown tab into view. The tab content sits BELOW the
-  // hero / profile / KPI blocks, so scrolling to page-top would leave the
-  // swapped-in graphs off-screen. Instead bring the tab bar (desktop) — or the
-  // active content when the bar is hidden on mobile — up to the top of view.
-  try {
-    var anchor = document.querySelector('.tab-bar');
-    if (!anchor || anchor.offsetParent === null) {
-      anchor = document.getElementById('tab-' + id);
-    }
-    if (anchor) {
-      var y = anchor.getBoundingClientRect().top + window.pageYOffset - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  } catch {}
-  setTimeout(() => rerender(), 50);
+/* ===== PAGES ===== */
+/* The page of each tab that HRVDex had before the shared shell. `clinical` has no page of its own now:
+   its graphs stand on Fitness & Load, Combined Scores, Baseline & Trend and Stress & Energy. */
+const HRV_TAB_PAGE = {
+  overview: 'overview',
+  timeDomain: 'hrvar',
+  freqDomain: 'freq',
+  composite: 'scores',
+  rolling: 'trend',
+  clinical: 'fit',
+  poincare: 'poin',
+  cognitive: 'stress',
+  patterns: 'pat',
+  fitness: 'fit',
+  raw: 'numbers'
+};
+function switchTab(id) {
+  const page = Object.hasOwn(HRV_TAB_PAGE, id) ? HRV_TAB_PAGE[id] : null;
+  if (page && window.DexUI) window.DexUI.show(page);
 }
 
 // Detail-level mode (Core / Advanced / Research). Previously absent, which left
@@ -92,65 +90,22 @@ function setMode(mode, btn) {
       localStorage.setItem('hrvdex_dashMode', mode);
     } catch {}
   }
-  var hint = document.getElementById('modeHint');
-  if (hint) {
-    hint.textContent =
-      mode === 'research'
-        ? 'All graphs per tab — includes exploratory / caveated metrics'
-        : mode === 'advanced'
-          ? 'Top 6 graphs per tab — adds established secondary metrics'
-          : 'Top 3 graphs per tab — the essentials only';
-  }
-  // Newly-revealed chart cards were display:none when first drawn, so Chart.js
-  // measured them at 0×0. Re-render now that they're visible so they size right.
+  hrvModeHint(mode);
+  // `HrvLook` opens the method texts on Research and closes them on the other two levels.
   if (typeof rerender === 'function' && typeof allRows !== 'undefined' && allRows.length) {
     requestAnimationFrame(function () {
       rerender();
     });
   }
-  // Bring the active tab's charts into view — newly revealed graphs are often
-  // below the current scroll position, so scroll the tab content up to the top.
-  try {
-    var anchor = document.querySelector('.tab-bar');
-    if (!anchor || anchor.offsetParent === null) {
-      anchor = document.querySelector('.tab-content.active');
-    }
-    if (anchor) {
-      var y = anchor.getBoundingClientRect().top + window.pageYOffset - 12;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    }
-  } catch {}
 }
 
-// Positionally tier every tab's charts so Core/Advanced/Research filters work
-// EVERYWHERE, not just Overview. Charts are authored most-important-first, so:
-//   index 0–2  → Core   (always shown)
-//   index 3–5  → Advanced (shown in Advanced + Research)
-//   index 6+   → Research (shown in Research only)
-// Idempotent: safe to call more than once; won't duplicate pills.
-function applyChartTiers() {
-  document.querySelectorAll('.tab-content .chart-grid').forEach(function (grid) {
-    var cards = Array.prototype.filter.call(grid.children, function (c) {
-      return c.classList && c.classList.contains('chart-card');
-    });
-    cards.forEach(function (card, i) {
-      var tier = i < 3 ? 'core' : i < 6 ? 'secondary' : 'research';
-      if (tier === 'core') {
-        card.removeAttribute('data-tier');
-      } else {
-        card.setAttribute('data-tier', tier);
-      }
-      if (tier !== 'core' && !card.querySelector('.tier-pill')) {
-        var pill = document.createElement('span');
-        pill.className = 'tier-pill' + (tier === 'research' ? ' research' : '');
-        pill.textContent = tier === 'research' ? 'Research' : 'Advanced';
-        card.insertBefore(pill, card.firstChild);
-      }
-    });
-  });
+/* What each detail level shows. The page source marks the graphs after the sixth of a page with
+   `data-tier="secondary"`, and Core leaves those out. */
+function hrvModeHint(mode) {
+  var hint = document.getElementById('modeHint');
+  if (!hint) return;
+  hint.textContent = mode === 'research' ? 'All graphs, with the method of each one' : mode === 'advanced' ? 'All graphs' : 'The first 6 graphs of each page';
 }
-if (document.readyState !== 'loading') applyChartTiers();
-else document.addEventListener('DOMContentLoaded', applyChartTiers);
 (function () {
   var saved = 'core';
   if (window.MetricRegistry) {
@@ -166,22 +121,14 @@ else document.addEventListener('DOMContentLoaded', applyChartTiers);
     document.querySelectorAll('.mode-btn, .nav-mode-btn, .mnav-mode-btn').forEach(function (b) {
       b.classList.toggle('active', b.dataset.mode === saved);
     });
+    hrvModeHint(saved);
   }
   if (document.readyState !== 'loading') syncBtns();
   else document.addEventListener('DOMContentLoaded', syncBtns);
 })();
 
-function hrvNavTo(id, btn) {
-  switchTab(id, null);
-  document.querySelectorAll('.tab, .sb-item').forEach(function (t) {
-    var on = t.getAttribute('onclick') || '';
-    t.classList.toggle('active', on.indexOf("switchTab('" + id + "'") >= 0);
-  });
-  document.querySelectorAll('.mobile-nav-item').forEach(function (b) {
-    b.classList.remove('active');
-  });
-  if (btn) btn.classList.add('active');
-  // switchTab() already scrolls the active content into view; don't override it.
+function hrvNavTo(id) {
+  switchTab(id);
 }
 
 /* ONE KIND OF RECORDING IN ONE CHART LINE (Tern #24321). A median of window SDNNs and the SDNN of a
@@ -243,6 +190,7 @@ function rerender() {
   const sm = parseInt(document.getElementById('smoothRange') ? document.getElementById('smoothRange').value : 0, 10);
   if (!rows.length) {
     hrvPaintEmptyScope();
+    if (window.HrvLook) window.HrvLook.clear(HRV_EMPTY_SCOPE_MSG);
     return;
   }
   // KPI strip uses the morning-only rows OF THIS SCOPE (hour < 10), with the fewer-than-3 fallback.
@@ -252,14 +200,16 @@ function rerender() {
   const plot = hrvChartRows(rows);
   hrvPaintChartRowsNote(plot);
   renderAllCharts(plot.rows, sm);
+  let camq = [];
   if (typeof renderCardiovascularResearch === 'function') {
     try {
-      renderCardiovascularResearch(plot.rows);
+      camq = renderCardiovascularResearch(plot.rows) || [];
     } catch (e) {
       console.warn('Cardiovascular research render failed:', e);
     }
   }
   renderTable(rows);
+  if (window.HrvLook) window.HrvLook.draw({ rows: plot.rows, all: allRows, kpiRows, sm, charts: window.HRVDex.charts, camq, profile: getProfile() });
 }
 
 /* ── ONE BAND TABLE · board #19107, #19111 ───────────────────────────────────────────────────────
@@ -442,7 +392,7 @@ function hrvRowWhen(r) {
    the strip kept its KPIs, the table kept its rows, and 65 charts kept their lines, for a window with
    no measurement in it. A scope is a VIEW, so this is reduced coverage and never a refusal: the page
    states the empty view and paints no number (Tern decision, board #11586 A2). */
-const HRV_EMPTY_SCOPE_MSG = 'No measurement in this scope. Widen the window, or turn the morning-only filter off.';
+const HRV_EMPTY_SCOPE_MSG = 'No measurement in this scope. Widen the window, or choose “All measurements”.';
 
 /* Every chart the page drew. `mkChart` holds them in `charts`, so an empty scope destroys them
    instead of redrawing 65 empty canvases. */
@@ -2427,6 +2377,7 @@ function renderCardiovascularResearch(rows) {
   if (camqNote) camqNote.textContent = camqCountsText(camqPts);
 
   // ch_map_est (HRV→MAP regression) REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴).
+  return camqPts;
 }
 /* How many scores stand on 3, 2 or 1 indicators, and how many have no sympathetic correction. The
    chart shows the case of each point by its shape, and this line gives the counts. */
@@ -2571,6 +2522,13 @@ Object.assign(window, {
   _patLabel,
   _patShort,
   _patPearson,
+  _patVals,
+  _patMean,
+  _patMedian,
+  _patStd,
+  hrvCardRow, // the look reads the rows as the cards do
+  hrvRowWhen,
+  hrvKindDelta,
   PAT_MIN_PAIRS,
   HEATMAP_METRICS,
   hrvTableCountText, // Shrike A4

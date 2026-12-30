@@ -656,6 +656,179 @@ body.light .readiness-subscore { background: rgba(0,0,0,.02); border-color: rgba
 :root{ --fs-body: clamp(13px, 0.4vw + 11.5px, 14px); }
 body.light .topbar::after{ opacity:.25; }
 </style>
+<link rel="stylesheet" href="dex-ui.css">
+<style id="hrv-look">
+/* The look of HRVDex on top of the shared shell. The canvases keep their charts and stay hidden: `hrvdex-look-render.js` draws each one as SVG. */
+/* A block shows on the pages that its `data-view` names. */
+@media screen {
+  body[data-dx="overview"] [data-view]:not([data-view~="overview"]):not(#_),
+  body[data-dx="hrvar"] [data-view]:not([data-view~="hrvar"]):not(#_),
+  body[data-dx="trend"] [data-view]:not([data-view~="trend"]):not(#_),
+  body[data-dx="freq"] [data-view]:not([data-view~="freq"]):not(#_),
+  body[data-dx="poin"] [data-view]:not([data-view~="poin"]):not(#_),
+  body[data-dx="stress"] [data-view]:not([data-view~="stress"]):not(#_),
+  body[data-dx="scores"] [data-view]:not([data-view~="scores"]):not(#_),
+  body[data-dx="fit"] [data-view]:not([data-view~="fit"]):not(#_),
+  body[data-dx="pat"] [data-view]:not([data-view~="pat"]):not(#_),
+  body[data-dx="numbers"] [data-view]:not([data-view~="numbers"]):not(#_),
+  body[data-dx="files"] [data-view]:not([data-view~="files"]):not(#_),
+  body[data-dx="profile"] [data-view]:not([data-view~="profile"]):not(#_) { display: none !important; }
+}
+@media screen and (min-width: 1200px) {
+  .ov-tiles.t6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ov-tiles.t5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ov-tiles.t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+main .ov-tiles { grid-auto-rows: auto; }
+main .ov-tile { position: relative; }
+main .chart-grid.g3, main .chart-grid.g2 { display: grid; gap: 0 12px; margin: 12px 0 0; }
+main .chart-grid + .chart-grid { margin-top: 0; }
+main .chart-grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+main .chart-grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* The six lines of a card (title, controls, key, plot, notes, method) stand level with those of its neighbours. */
+main .chart-card.gc:not(#_) { position: relative; display: grid !important; grid-row: span 6; grid-template-rows: subgrid; grid-template-columns: minmax(0, 1fr); row-gap: 0; margin: 0 0 12px; padding: 16px; }
+.gc > h4 { grid-row: 1; }
+.gc > .ctls { grid-row: 2; }
+.gc > .lg { grid-row: 3; }
+.gc > .gr { grid-row: 4; }
+.gc > .ft { grid-row: 5; }
+.gc > .how { grid-row: 6; }
+body main .chart-card.gc canvas { display: none !important; }
+main .gc h4 { display: flex; flex-wrap: wrap; align-items: baseline; align-content: flex-start; gap: 2px 8px; margin: 0 0 8px; padding-right: 132px; }
+main .gc h4 > * { order: 1; }
+main .gc .now { position: absolute; top: 14px; right: 16px; white-space: nowrap; text-align: right; }
+.now b { color: var(--text); font-size: 15px; }
+.now small { margin-left: 7px; color: var(--text3); font-size: 11.5px; font-weight: 400; }
+.gr svg { display: block; width: 100%; }
+.gc .tl-foot { margin: 6px 0 0; }
+.hx-line { margin: 10px 2px 0; }
+.lg { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0 0 7px; color: var(--text2); font-size: 12px; }
+.lg:empty { display: none; }
+.lg b { color: var(--text); }
+.sw { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 2px solid var(--teal); vertical-align: middle; }
+.sw.b { border-color: var(--blue); }
+.sw.c { border-color: var(--text2); }
+.sw.dash { border-top-style: dashed; }
+.sw.lim { border-top: 1px dashed var(--text3); }
+main svg.bars[viewBox] { padding: 0; background: none; border: 0; }
+.bars text { fill: var(--text3); font-size: 11px; }
+.bars path { fill: none; stroke: var(--border2); }
+.bars .ln { stroke: var(--teal); stroke-width: 1.8; }
+.bars .ln.b { stroke: var(--blue); }
+.bars .ln.c { stroke: var(--text2); }
+.bars .ln.dash { stroke-width: 1.4; stroke-dasharray: 5 4; }
+.bars .mid { stroke: var(--text3); stroke-dasharray: 4 4; }
+.bars circle { fill: var(--teal); }
+.bars circle.b { fill: var(--blue); }
+.bars circle.c { fill: var(--text2); }
+.bars circle.dot { opacity: .75; }
+.bars circle.last { fill: none; stroke: var(--text); stroke-width: 1.5; opacity: 1; }
+.bars .bar { fill: var(--teal); }
+.bars .mk { fill: none; stroke: var(--text2); stroke-width: 1.5; }
+.bars .mk.f { fill: var(--text2); }
+.row { display: flex; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
+.row b { color: var(--text); white-space: nowrap; }
+.row small { display: block; margin-top: 2px; color: var(--text3); font-size: 11.5px; }
+.sumbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.sumbox h4 { margin: 4px 0 8px; color: var(--text); font-size: 13px; }
+.sumbox p { margin: 0 0 10px; color: var(--text2); font-size: 13px; line-height: 1.5; }
+main .ctls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 0 0 12px; padding: 0; background: none; border: 0; }
+.ctl { display: flex; align-items: center; gap: 8px; color: var(--text3); font-size: 12px; }
+main .ctl select, main .ctl input[type="search"] { max-width: 100%; padding: 6px 9px; color: var(--text); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; font: inherit; }
+main .ctl.wide input { width: min(360px, 62vw); }
+main .warn { margin: 0 0 12px; color: var(--text2); font-size: 13px; line-height: 1.5; }
+main .warn b { color: var(--text); }
+main .dx-page > .card { margin-top: 12px; }
+main .dx-page > .card.warn { margin-top: 0; }
+.ox { overflow-x: auto; }
+.heat { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: 12.5px; }
+main .heat th { padding: 5px 3px; color: var(--text2); font-size: 11.5px; font-weight: 500; text-align: center; vertical-align: bottom; overflow-wrap: break-word; }
+main .heat tr > th:first-child { width: 190px; text-align: left; }
+main .heat td { padding: 8px 6px; color: var(--text); font-weight: 400; text-align: center; border-radius: 4px; }
+main .mx { min-width: 1180px; table-layout: fixed; }
+.short-n { display: none; }
+.scale { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; color: var(--text2); font-size: 11.5px; }
+.scale i { width: 70px; height: 10px; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--amber, #FFB84D) 42%, transparent), transparent); }
+.scale i.p { background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--blue) 42%, transparent)); }
+.hx-tip { position: fixed; z-index: 60; padding: 6px 9px; color: var(--text); background: var(--surface2); border: 1px solid var(--border2); border-radius: 6px; font-size: 12px; pointer-events: none; }
+#uploadZone, #profilePanel { display: block !important; }
+body.hx-review #mainUI, body:not(.has-data) #hxNotes { display: none !important; }
+#hxNotes:has(#alertPanel:empty) { display: none; }
+@media screen {
+  body[data-mode="core"] main .gc[data-tier="secondary"]:not(#_) { display: none !important; }
+}
+@media (max-width: 900px) {
+  main .chart-grid.g3, main .chart-grid.g2, .sumbox { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .wide-n { display: none; }
+  .short-n { display: inline; }
+  main .mx { min-width: 640px; }
+  main .heat tr > th:first-child { width: 118px; }
+}
+body.dx-paper main .chart-grid.g3, body.dx-paper main .chart-grid.g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+body.dx-paper main .chart-card.gc { break-inside: avoid; }
+main [hidden], #kpiStrip { display: none !important; }
+@media screen and (min-width: 1081px) { .mobile-nav { display: none !important; } }
+.mobile-nav-item { text-decoration: none; }
+.topbar .topbar-actions #themeToggleBtn { position: static; box-shadow: none; }
+#themeToggleBtn .theme-icon { display: none; }
+main #statusBar.show { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 0; color: var(--text3); background: none; border: 0; box-shadow: none; font-size: 12px; }
+main #statusBar::before, main #statusBar::after { display: none; }
+main .ctls { justify-content: flex-start; }
+.ctl, .ctl > span { font-weight: 400; }
+.pattern-stat .ev { margin-right: 6px; }
+main .heat th, main .heat td { white-space: normal; }
+main .heat td:first-of-type { font-weight: 400; }
+main .dxl.dxl-ribbon { margin-top: 24px !important; }
+main .dx-page > .how { margin-top: 14px; }
+main #derivedTable td:first-child { white-space: nowrap; }
+#alertPanel .alert { color: var(--text2); background: none; border: 0; border-top: 1px solid var(--border); border-radius: 0; margin: 0; padding: 10px 0; box-shadow: none; }
+#alertPanel .alert::before, #alertPanel .alert-icon { display: none; }
+@media screen and (max-width: 1800px) { #modeHint { display: none; } }
+.hx-none { display: grid; place-items: center; min-height: 190px; margin: 0; color: var(--text3); font-size: 11.5px; text-align: center; }
+@media screen and (min-width: 1200px) { .ov-tiles.t6 > .ov-tile:last-child:nth-child(6n + 5) { grid-column: span 2; } }
+#alertPanel { margin: 0; }
+main #hxAbout { padding: 0; background: none; border: 0; box-shadow: none; }
+main #hxAbout .disclosure-card { max-width: none; margin: 0; }
+main #pasteToggle > .upload-btn { color: var(--text); background: var(--surface2); border: 1px solid var(--border2); }
+body.light .topbar .topbar-actions #themeToggleBtn { background: #fff; border: 1px solid var(--border2); }
+main .btn-group { border: 1px solid var(--border2); border-radius: 8px; }
+@media (min-width: 1081px) { main input[type="range"] { height: 4px; margin: 0; background: var(--border2); border-radius: 2px; } }
+/* No measurement in the chosen scope: the reason stays, and the empty pages go. */
+body.hx-noscope #mainUI .dx-page { display: none !important; }
+main #statusBar.warn .status-dot { background: var(--yellow); box-shadow: none; }
+main #emptyState { display: block; min-height: 0; padding: 16px 18px; text-align: left; }
+main #emptyState p { max-width: 90ch; margin: 6px 0 0; text-align: left; }
+.paper-only { display: none; }
+body.dx-paper .paper-only { display: block; }
+/* Paper: four cards of graphs on a page, and no part of a table is cut off without a word. */
+body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+body.dx-paper main .ov-tile { padding: 10px; }
+body.dx-paper main .chart-grid { gap: 10px; }
+body.dx-paper main .chart-card.gc:not(#_) { padding: 10px 12px; row-gap: 2px; }
+body.dx-paper main .chart-card.gc .gr svg { display: block; width: 80%; margin: 0 auto; }
+body.dx-paper main .hx-none { min-height: 110px; }
+body.dx-paper main .chart-card.gc .how:not([open]) { display: none; }
+body.dx-paper main .mx { min-width: 0; }
+body.dx-paper main .mx thead th:not(:first-child) { height: 200px; vertical-align: bottom; }
+body.dx-paper main .mx thead th .wide-n { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; text-align: left; }
+body.dx-paper main .mx thead th .short-n { display: none; }
+body.dx-paper main #derivedTable :is(th, td):nth-child(n + 9) { display: none; }
+body.dx-paper main .ov-tiles[data-t="numbers"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+body.hx-noscope #dxEmpty { display: none !important; }
+body.hx-review :is(.dx-nav, .mobile-nav, #dxEmpty, #dxTitle, .topbar .page-sub, .topbar .dx-depth, #dxReport, #dxExport, .side-foot > .loaded-card, #sidebarReadinessBadge) { display: none !important; }
+body.hx-review .topbar-actions { margin-left: auto; }
+#hrvReviewCard .ev { margin-right: 6px; }
+
+/* The small line of a card stands below its text, so no long name or unit runs across it. */
+main .ov-tiles[data-t="numbers"] .ov-tile { flex-wrap: wrap; align-content: space-between; }
+main .ov-tiles[data-t="numbers"] .ov-tb { flex: 1 0 calc(100% - 48px); }
+main .ov-tiles[data-t="numbers"] .ov-spark { position: static; flex: 0 0 74px; width: 74px; height: 24px; margin: 6px 0 0 34px; }
+body.dx-paper main #uploadZone { display: none !important; }
+body.dx-paper main #derivedTable :is(th, td):first-child { white-space: nowrap !important; min-width: max-content; }
+main .ov-tv small { display: inline-block; }
+</style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Additive multi-day HRV ledger. HRVDex is the local HRV summaries analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
 <link rel="canonical" href="https://tepna.net/HRVDex">
@@ -673,6 +846,7 @@ body.light .topbar::after{ opacity:.25; }
 <!-- /meta:auto -->
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 10v10h4v-6h4v6h4V10"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 13h4l2-5 3 11 3-15 3 12 1-3h4"/></symbol><symbol id="i-cal" viewBox="0 0 24 24"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol><symbol id="i-bars" viewBox="0 0 24 24"><path d="M5 20v-6M10 20V10M15 20v-8M20 20V5"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.500 12l2.500 2.500 4.500-5"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 7v5l3 3"/></symbol><symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol><symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20C2 13 4 5 9 5c2 0 3 2 3 3 0-1 1-3 3-3 5 0 7 8-3 15z"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 14c2-10 5-10 7-2s4 8 6 0 4-6 7-3"/></symbol><symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 5v14M3 15h18v4M21 15v-3a3 3 0 00-3-3h-8v6M6.500 9a1.500 1.500 0 100 3 1.500 1.500 0 000-3"/></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0112 0v6l2 1H4zM10 21h4"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6v.1M4 12v.1M4 18v.1"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></symbol><symbol id="i-person" viewBox="0 0 24 24"><path d="M12 4a4 4 0 100 8 4 4 0 000-8M4 21c0-9 16-9 16 0"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14l4-4M9 8l3-3a4 4 0 016 6l-3 3M15 16l-3 3a4 4 0 01-6-6l3-3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><path d="M12 3a9 9 0 100 18 9 9 0 000-18M12 11v6M12 7.500v.1"/></symbol><symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14A8 8 0 1110 4a7 7 0 0010 10z"/></symbol></svg>
 <noscript>
   <div style="max-width:640px;margin:40px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;line-height:1.55;color:#0b0f14;background:#fff">
     <h1>HRVDex — Multi-day HRV Ledger</h1>
@@ -703,35 +877,32 @@ body.light .topbar::after{ opacity:.25; }
     </div>
     <hr class="sidebar-logo-rule">
 
-    <div class="sec-label">Core</div>
-    <div class="sb-nav">
-      <button type="button" class="sb-item active" data-act="switchTab" data-tab="overview">📈 Overview</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="composite">🧮 Composite &amp; ANS</button>
-    </div>
-
-    <div class="sec-label">Analysis</div>
-    <div class="sb-nav">
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="poincare">🔵 Poincaré &amp; Toichi</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="cognitive">🧠 Cognitive &amp; Resilience</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="patterns">📊 Distributions &amp; Patterns</button>
-    </div>
-
-    <div class="sec-label">Fitness</div>
-    <div class="sb-nav">
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
-      <button type="button" class="sb-item" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
-    </div>
-
-    <div class="sec-label">Detail Tier</div>
-    <div class="mode-bar" role="group" aria-label="Detail level">
-      <button class="mode-btn" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-      <button class="mode-btn" data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-      <button class="mode-btn" data-mode="research" data-act="setMode" data-mode="research">Research</button>
-    </div>
+    <nav class="dx-nav" aria-label="Pages" data-home="overview" data-files="files" data-print="Report">
+      <div class="sec-label" id="dxg-days">These Days</div>
+      <ul aria-labelledby="dxg-days">
+        <li><a class="dx-item" data-page="overview" href="#tab-overview"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Overview</span></a></li>
+        <li><a class="dx-item" data-page="hrvar" href="#tab-timeDomain"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg><span>HR Variability</span></a></li>
+        <li><a class="dx-item" data-page="trend" href="#tab-rolling"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg><span>Baseline &amp; Trend</span></a></li>
+        <li><a class="dx-item" data-page="freq" href="#tab-freqDomain"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Frequency &amp; Balance</span></a></li>
+        <li><a class="dx-item" data-page="poin" href="#tab-poincare"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg><span>Poincaré &amp; Nonlinear</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-scores">Stress and Scores</div>
+      <ul aria-labelledby="dxg-scores">
+        <li><a class="dx-item" data-page="stress" href="#tab-cognitive"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>Stress &amp; Energy</span></a></li>
+        <li><a class="dx-item" data-page="scores" href="#tab-composite"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Combined Scores</span></a></li>
+        <li><a class="dx-item" data-page="fit" href="#tab-fitness"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg><span>Fitness &amp; Load</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-numbers">Numbers</div>
+      <ul aria-labelledby="dxg-numbers">
+        <li><a class="dx-item" data-page="pat" href="#tab-patterns"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>Patterns</span></a></li>
+        <li><a class="dx-item" data-page="numbers" href="#tab-raw"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>All Numbers</span></a></li>
+      </ul>
+      <div class="sec-label" id="dxg-files">Setup</div>
+      <ul aria-labelledby="dxg-files">
+        <li><a class="dx-item" data-page="files" data-always href="#sec-files"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg><span>Files</span></a></li>
+        <li><a class="dx-item" data-page="profile" data-always href="#sec-profile"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg><span>Profile</span></a></li>
+      </ul>
+    </nav>
 
     <div class="side-foot">
       <div class="sidebar-readiness-badge" id="sidebarReadinessBadge" style="display:none">
@@ -742,686 +913,937 @@ body.light .topbar::after{ opacity:.25; }
         <div class="status-pill"><span class="sdot"></span>&nbsp;Data Loaded</div>
         <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6" id="sidebarDataInfo">—</div>
       </div>
+      <div class="dx-legend" aria-label="How sure is a number?">
+        <div class="sec-label">How sure is a number?</div>
+        <span><i class="ev ev-measured"></i>measured</span>
+        <span><i class="ev ev-validated"></i>validated</span>
+        <span><i class="ev ev-emerging"></i>emerging</span>
+        <span><i class="ev ev-experimental"></i>experimental</span>
+        <span><i class="ev ev-heuristic"></i>rule of thumb</span>
+      </div>
     </div>
   </aside>
 
-  <!-- STICKY EXPORT BAR -->
-  <div id="exportBar"></div>
+  <!-- PHONE MENU. The sidebar hides at 1080 px, so this rail carries the same pages. -->
+  <nav class="mobile-nav" id="mobileNav" aria-label="Pages">
+    <div class="mobile-nav-items">
+      <a class="mobile-nav-item" data-page="overview" href="#tab-overview"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg></span>Overview</a>
+      <a class="mobile-nav-item" data-page="hrvar" href="#tab-timeDomain"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-pulse"/></svg></span>HRV</a>
+      <a class="mobile-nav-item" data-page="trend" href="#tab-rolling"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-arrow"/></svg></span>Trend</a>
+      <a class="mobile-nav-item" data-page="freq" href="#tab-freqDomain"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg></span>Balance</a>
+      <a class="mobile-nav-item" data-page="poin" href="#tab-poincare"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg></span>Poincaré</a>
+      <a class="mobile-nav-item" data-page="stress" href="#tab-cognitive"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg></span>Stress</a>
+      <a class="mobile-nav-item" data-page="scores" href="#tab-composite"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Scores</a>
+      <a class="mobile-nav-item" data-page="fit" href="#tab-fitness"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-heart"/></svg></span>Fitness</a>
+      <a class="mobile-nav-item" data-page="pat" href="#tab-patterns"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg></span>Patterns</a>
+      <a class="mobile-nav-item" data-page="numbers" href="#tab-raw"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg></span>Numbers</a>
+      <a class="mobile-nav-item" data-page="files" href="#sec-files"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg></span>Files</a>
+      <a class="mobile-nav-item" data-page="profile" href="#sec-profile"><span class="mobile-nav-icon"><svg class="ic" aria-hidden="true"><use href="#i-person"/></svg></span>Profile</a>
+    </div>
+  </nav>
 
   <!-- MAIN CONTENT -->
   <main class="main-content">
     <div class="topbar">
-      <div>
-        <div class="topbar-title">HRVDex <span class="version-badge">v1.0</span></div>
-        <div class="page-sub">ANS Analysis Engine &middot; 85+ Derived Metrics &middot; All processing local &middot; No data leaves your device</div>
+      <div class="dx-head">
+        <h2 class="topbar-title" id="dxTitle" tabindex="-1">HRVDex</h2>
+        <p class="page-sub no-data-only">HRV summaries of many days, side by side. All work is done on this device.</p>
+        <p class="page-sub ov-only"><span class="dx-when" id="hxSpan">—</span><span class="dx-when" id="hxNew">—</span><span class="dx-cover" id="hxCover"></span></p>
       </div>
       <div class="topbar-actions">
-        <div class="mode-bar" id="modeBar">
-          <button class="mode-btn active" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-          <button class="mode-btn"        data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-          <button class="mode-btn"        data-mode="research" data-act="setMode" data-mode="research">Research</button>
-        </div>
-        <div class="mode-hint" id="modeHint">Top 3 graphs per tab — the essentials only</div>
-        <span class="top-badge hidden">⚙️ 85+ Metrics</span>
-        <span class="top-badge hidden">🔗 O2Ring Ready</span>
-      </div>
-    </div>
-
-
-<!-- UPLOAD -->
-<div class="upload-zone" id="uploadZone" data-act="clickEl" data-target="fileInput">
-  <div class="icon">📂</div>
-  <h3>Drop your HRV exports here</h3>
-  <p>Welltory CSV <b>or</b> an ECGDex export (CSV / JSON) · imports are <b>additive</b> — drop many files or nights at once and they stack into one multi-day table (exact duplicates are skipped). Your history is <b>saved in this browser</b> between visits; use <b>Clear saved history</b> to wipe it. All processing is local — no data leaves your device<br><small style="color:var(--yellow)">📱 Android: if a file is grayed out, tap the ⋮ menu → "Show all files"</small></p>
-  <button class="upload-btn" data-act="clickEl" data-target="fileInput">Browse Files</button>
-  <input type="file" id="fileInput" accept=".csv,.json,text/csv,application/json,text/plain,application/octet-stream,*/*" data-act-change="loadFile">
-  <div class="synth-line" data-act="stop">
-    <span>No device?</span>
-    <button class="synth-link" type="button" id="genBtn">Generate synthetic</button>
-    <select id="genScenario" title="synthetic patient profile">
-      <option value="baseline" selected>Untreated OSA</option>
-      <option value="severe">Severe OSA</option>
-      <option value="cpap">On CPAP</option>
-      <option value="healthy">Healthy</option>
-    </select>
-    <select id="genDays" title="days to generate">
-      <option value="1">1 day</option>
-      <option value="3" selected>3 days</option>
-      <option value="7">7 days</option>
-      <option value="14">14 days</option>
-    </select>
-    <span class="synth-chip" id="synthChip"></span>
-  </div>
-  <div id="pasteToggle" style="margin-top:14px">
-    <button class="upload-btn" style="background:#2d333b;border:1px solid var(--border)" data-act="hrvTogglePaste">📋 Or paste CSV text</button>
-    <div id="pasteFallback" style="display:none;margin-top:10px" data-act="stop">
-      <textarea id="pasteArea" rows="6" style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px;font-size:11px;font-family:monospace" placeholder="Paste a Welltory CSV or an ECGDex JSON export here..."></textarea>
-      <button class="upload-btn" style="margin-top:6px" data-act="loadPasted">Load Pasted CSV</button>
-    </div>
-  </div>
-
-  <div class="disclosure-card" data-act="stop">
-    <div class="disclosure-header">
-      <span class="disclosure-icon">🔬</span>
-      <span class="disclosure-title">Power-user companion analytics</span>
-    </div>
-    <div class="disclosure-body">
-      This tool computes biometric patterns from your wearable data to support
-      <strong>personal self-quantification</strong>. It is not a medical device,
-      does not diagnose, treat, or screen for any condition, and is not a
-      substitute for clinical evaluation. Derived metrics (VO₂max, HRV proxies,
-      AHI estimates, blood pressure projections) are experimental approximations
-      — not validated diagnostic outputs. Consult a qualified clinician for any
-      health concern.
-    </div>
-    <div class="disclosure-footer">
-      <span class="disclosure-pill">🔒 Local-first</span>
-      <span class="disclosure-pill">📵 No telemetry</span>
-      <span class="disclosure-pill">🚫 Not FDA-cleared</span>
-      <span class="disclosure-pill">⚕ Not medical advice</span>
-    </div>
-  </div>
-</div>
-
-<!-- STATUS -->
-<div id="progressWrap" class="progress"><div id="progressBar" class="progress-bar" style="width:0"></div></div>
-<div id="statusBar"></div>
-
-<!-- HERO + PROJECTED ANS AGE (side by side) -->
-<div id="heroTop">
-<div id="heroWrap"></div>
-</div>
-
-<!-- USER PROFILE (under hero) -->
-  <!-- USER PROFILE PANEL — O2Ring structure -->
-  <div id="profilePanel" style="display:none">
-    <div id="profileHeader" data-act="toggleProfilePanel">
-      <h3>👤 User Profile &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text2)">— personalizes all formulas &amp; norms</span></h3>
-      <button id="profileToggleBtn" data-act="toggleProfilePanel">▲ collapse</button>
-    </div>
-    <div id="profileAutoDetect"><span id="profileAutoText">Upload data to auto-detect stats</span> &nbsp;·&nbsp; Auto-estimated fields shown with ~ prefix · Override with real values</div>
-    <!-- The auto-detect summary `inferFromData()` writes (measurement count, day span, morning share,
-         resting HR, HR range, observed max HR, and which fields HRVDex auto-estimated). The element the
-         unified-panel rewrite removed, restored here: the write and its #inferBanner CSS rule both
-         survived that rewrite, so for every reader in between the summary was built and dropped under an
-         `if (banner)` guard with no surface saying so
-         (residue 2026-11-29-hrvdex-renders-an-inference-banner-into-an-id-the-panel-removed). -->
-    <div id="inferBanner"></div>
-    <div id="profileBody">
-      <div id="dexProfilePanel"></div>
-
-      <div id="profileWtHtHint" style="display:none"></div>
-
-      <div id="profileDerived" style="display:none"><!-- filled by updateProfile() --></div>
-
-      <div id="profileSaveNote">💾 Values auto-saved to browser</div>
-    </div>
-  </div>
-
-<!-- KPI STRIP -->
-<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:11px;color:var(--text2)">📊 Key Metrics</span><span style="font-size:10px;background:rgba(88,166,255,0.15);border:1px solid rgba(88,166,255,0.3);border-radius:4px;padding:2px 7px;color:var(--blue)">🌅 Morning measurements only</span></div>
-<div id="kpiStrip"></div>
-
-<!-- ALERTS -->
-<div id="alertPanel"></div>
-
-<!-- EMPTY STATE -->
-<div id="emptyState"><p style="font-size:13px;color:var(--text3);max-width:340px;margin:8px auto 0;line-height:1.6">Import a Welltory CSV or an ECGDex export to analyze 85+ HRV metrics from your ANS data.</p>
-  <div class="big-icon">🫀</div>
-  <h3>Import your HRV data to begin</h3>
-  <p>Reads the Welltory CSV format (SDNN, rMSSD, HF/LF/VLF, Stress, Energy, and all ANS fields) and ECGDex exports (CSV / JSON). Imports are additive — add more nights anytime and they accumulate.</p>
-</div>
-
-<!-- CONTROLS + TABS -->
-<div id="mainUI" style="display:none">
-  <div class="controls">
-    <div>
-      <label>View Window:</label>
-      <div class="btn-group">
-        <button class="btn active" data-act="setWindow" data-win="7">7d</button>
-        <button class="btn" data-act="setWindow" data-win="14">14d</button>
-        <button class="btn" data-act="setWindow" data-win="30">30d</button>
-        <button class="btn" data-act="setWindow" data-win="999">All</button>
-      </div>
-    </div>
-    <div>
-      <!-- Measurement scope. Morning spot readings and all-night recordings are different
-           measurement units (see hrvdex-dsp.js _hrvIsAllNight): a spot reading is a point sample of
-           the circadian curve and needs a time-of-day correction; an overnight recording integrates
-           across that curve and must not be graded by the hour it happened to start. -->
-      <label>Measurements:</label>
-      <select id="measScope" data-act-change="rerender">
-        <option value="all">All measurements</option>
-        <option value="morning">Morning spot readings (before 10am)</option>
-        <option value="allnight">All-night recordings (≥3 h)</option>
-      </select>
-    </div>
-    <div>
-      <label>Trailing mean (points): </label>
-      <input type="range" id="smoothRange" min="0" max="5" value="0" data-act-input="hrvSmoothInput">
-      <span class="range-val" id="smoothVal">off</span>
-    </div>
-  </div>
-
-  <div class="tab-bar">
-    <button type="button" class="tab active" data-act="switchTab" data-tab="overview">📈 Overview</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="timeDomain">⏱ Time-Domain HRV</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="freqDomain">🌊 Frequency-Domain</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="composite">🧮 Composite & ANS</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="rolling">🔄 Rolling / Trend</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="clinical">🏥 Clinical Risk</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="poincare">🔵 Poincaré & Toichi</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="cognitive">🧠 Cognitive & Resilience</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="patterns">📊 Distributions & Patterns</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="fitness">🏃 VO₂max &amp; BP</button>
-    <button type="button" class="tab" data-act="switchTab" data-tab="raw">📋 Raw + Derived Table</button>
-  </div>
-
-  <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->
-  <p id="chartRowsNote" style="display:none;margin:6px 0;font-size:12px;color:var(--text2)"></p>
-
-  <!-- OVERVIEW TAB -->
-  <div class="tab-content active" id="tab-overview">
-    <div class="chart-grid">
-      <div class="chart-card" data-cat="hrv">
-        <h4>rMSSD (Parasympathetic Tone)</h4>
-        <p>ln(rMSSD) — gold standard for daily readiness</p>
-        <canvas id="ch_rmssd"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv">
-        <h4>HRV Score & SDNN</h4>
-        <p>The score comes from the Welltory file. An import from a node carries no score</p>
-        <canvas id="ch_hrv_sdnn"></canvas>
-      </div>
-      <div class="chart-card" data-cat="stress">
-        <h4>SNS vs PSNS Balance</h4>
-        <p>Sympatho-vagal autonomic load</p>
-        <canvas id="ch_sns_psns"></canvas>
-      </div>
-
-      <!-- ADVANCED tier (+3, shown in Advanced & Research) -->
-      <div class="chart-card" data-cat="freq" data-tier="secondary">
-        <span class="tier-pill">Advanced</span>
-        <h4>LF/HF Ratio</h4>
-        <p>Sympathovagal balance. Optimal 0.4–2.5 (morning rest)</p>
-        <canvas id="ch_ov_lfhf"></canvas>
-      </div>
-      <div class="chart-card" data-cat="stress" data-tier="secondary">
-        <span class="tier-pill">Advanced</span>
-        <h4>Baevsky Stress Index</h4>
-        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150</p>
-        <canvas id="ch_ov_si"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv" data-tier="secondary">
-        <span class="tier-pill">Advanced</span>
-        <h4>Vagal Efficiency (rMSSD/HR)</h4>
-        <p>HR-corrected parasympathetic output. Optimal &gt;0.45</p>
-        <canvas id="ch_ov_vei"></canvas>
-      </div>
-
-      <!-- RESEARCH tier (+3, shown in Research only) -->
-      <div class="chart-card" data-cat="hrv" data-tier="research">
-        <span class="tier-pill research">Research</span>
-        <h4>DFA α1 Proxy</h4>
-        <p>⚠ No validated formula — derived from SD1/SD2. Directional trend only, not absolute DFA α1.</p>
-        <canvas id="ch_ov_dfa"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- TIME-DOMAIN TAB -->
-  <div class="tab-content" id="tab-timeDomain">
-    <div class="chart-grid">
-      <div class="chart-card" data-cat="stress">
-        <h4>Stress vs Energy (Welltory)</h4>
-        <p>Divergence gap = autonomic dysregulation signal</p>
-        <canvas id="ch_stressEnergy"></canvas>
-      </div>
-      <div class="chart-card" data-cat="stress">
-        <h4>Baevsky Stress Index (SI)</h4>
-        <p>AMo50 / (2 × Mode × MxDMn) — classic autonomic load. Normal &lt;150, stress ≥250</p>
-        <canvas id="ch_si"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv">
-        <h4>CV (Coefficient of Variation)</h4>
-        <p>SDNN / MeanRR × 100 — HR-normalized HRV</p>
-        <canvas id="ch_cv"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv">
-        <h4>RMSSD/SDNN Ratio</h4>
-        <p>Parasympathetic fraction of total HRV. Optimal 0.5–0.9</p>
-        <canvas id="ch_rmssd_sdnn"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>MxDMn / MeanRR Ratio</h4>
-        <p>Normalized heart period variability range</p>
-        <canvas id="ch_mxdmn_meanrr"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Stress–Energy Divergence</h4>
-        <p>|Stress − Energy| gap. Large gap = dysregulation flag</p>
-        <canvas id="ch_se_div"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>ln(rMSSD) — HRV4Training Readiness</h4>
-        <p>Log-transformed parasympathetic readiness score</p>
-        <canvas id="ch_lnrmssd"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- FREQUENCY DOMAIN TAB -->
-  <div class="tab-content" id="tab-freqDomain">
-    <div class="chart-grid">
-      <div class="chart-card" data-cat="freq">
-        <h4>LF/HF Ratio</h4>
-        <p>SNS/PSNS balance. Optimal 0.4–2.5 (morning rest)</p>
-        <canvas id="ch_lfhf"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>HF & LF Normalized Units (nu)</h4>
-        <p>HFnu = HF/(Total−VLF)×100 | LFnu = LF/(Total−VLF)×100</p>
-        <canvas id="ch_lfhf_nu"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>VLF % of Total Power</h4>
-        <p>&gt;50% = slow regulatory load or poor signal quality</p>
-        <canvas id="ch_vlf_pct"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Sympathovagal Index = ln(LF) − ln(HF)</h4>
-        <p>Log-scale ANS balance. Negative = vagal dominant</p>
-        <canvas id="ch_svi"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Spectral Entropy (LF/HF/VLF distribution)</h4>
-        <p>High (→1) = power evenly spread across all bands (balanced ANS). Low (→0) = one band dominates (e.g. VLF-dominant = slow regulatory load). Neither extreme is unconditionally good.</p>
-        <canvas id="ch_spectral_ent"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>LF+HF / Total Power</h4>
-        <p>Fraction of power in autonomically meaningful bands</p>
-        <canvas id="ch_lfhf_total"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- COMPOSITE TAB -->
-  <div class="tab-content" id="tab-composite">
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h4>ANS Load Score</h4>
-        <p>(SNS × Stress) / (PSNS × Energy + 1) — composite burden. No source gives limits for this score, so the chart gives no verdict.</p>
-        <canvas id="ch_ans_load"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Coherence × Energy Product</h4>
-        <p>Weighted readiness score — both must be high simultaneously</p>
-        <canvas id="ch_coh_energy"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Parasympathetic Tone Index</h4>
-        <p>PSNS × rMSSD / 100 — combined PSNS estimate</p>
-        <canvas id="ch_pti"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Stress × (1/Coherence) — Incoherent Stress</h4>
-        <p>High = stressed AND dysregulated simultaneously</p>
-        <canvas id="ch_incoherent_stress"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv">
-        <h4>Vagal Efficiency Index = rMSSD / HR</h4>
-        <p>HR-corrected parasympathetic output. Optimal &gt;0.45</p>
-        <canvas id="ch_vei"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Sympathetic Dominance Index</h4>
-        <p>(LF + SNS×10) / (HF + PSNS×10)</p>
-        <canvas id="ch_sdi"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- ROLLING TAB -->
-  <div class="tab-content" id="tab-rolling">
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h4>rMSSD vs baseline (ratio)</h4>
-        <p>Each day ÷ mean of the 7 days before. &gt;1 = above baseline. The ratio does not measure recovery.</p>
-        <canvas id="ch_ari"></canvas>
-      </div>
-      <div class="chart-card" data-cat="hrv">
-        <h4>7-day SDNN Z-Score</h4>
-        <p>Deviation from personal rolling baseline, in SD</p>
-        <canvas id="ch_sdnn_z"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>7-day rMSSD Rolling Mean (ln)</h4>
-        <p>HRV4Training gold-standard readiness baseline</p>
-        <canvas id="ch_rmssd_rolling"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Stress, 7-day mean</h4>
-        <p>Mean of the stress scores of the measured days in the last 7 days. A day with no score is left out, so read the mean with its day count (Stress 7d n, right axis).</p>
-        <canvas id="ch_stress_mean7"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>7-day rMSSD CV (Instability)</h4>
-        <p>Day-to-day HRV variability — high = unstable recovery</p>
-        <canvas id="ch_rmssd_cv"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Stress Autocorrelation (lag-1)</h4>
-        <p>High persistence = chronic stress; low = acute event</p>
-        <canvas id="ch_stress_ac"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>HRV Momentum (14d ln(rMSSD) Slope)</h4>
-        <p>Positive = improving HRV trend; negative = declining. Key long-term training signal.</p>
-        <canvas id="ch_hrv_momentum"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Restoration Index (Energy × Coherence / Stress+1)</h4>
-        <p>High = physiologically resourced day. Both numerators must be elevated simultaneously.</p>
-        <canvas id="ch_welfare"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Low rMSSD days (in a 14d window)</h4>
-        <p>Counts the days whose rMSSD is below your usual day-to-day spread. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p>
-        <canvas id="ch_recovery_debt"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>rMSSD Day-to-Day Reactivity (%)</h4>
-        <p>Daily % change in rMSSD vs previous consecutive measurement. Gap &gt;1 calendar day = shown as blank (not meaningful across missed days).</p>
-        <canvas id="ch_rmssd_reactivity"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- CLINICAL TAB -->
-  <div class="tab-content" id="tab-clinical">
-    <div class="chart-grid">
-      <div class="chart-card" data-cat="fitness">
-        <h4>Baevsky Adaptation Potential</h4>
-        <p>0.011×HR + 0.014×SBP + 0.008×DBP + 0.014×age + 0.009×weight − 0.009×height − 0.27. Good at 2.1 and below, and red above 3.2 (Konstantinova 2019, doi:10.25789/YMJ.2019.65.07). No value is shown until you enter each profile term.</p>
-        <canvas id="ch_bap"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Orthostatic Load Proxy</h4>
-        <p>HR × (1/SDNN) — combined cardiac load index</p>
-        <canvas id="ch_ortho"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>pNN50 Decline Rate (Rolling Slope)</h4>
-        <p>A negative slope means that pNN50 falls over the rolling window</p>
-        <canvas id="ch_pnn50_slope"></canvas>
-      </div>
-      <div class="chart-card" data-cat="risk">
-        <h4>High-Stress / Low-Energy Days</h4>
-        <p>Binary flag: Stress &gt;60 AND Energy &lt;40 — monthly load count</p>
-        <canvas id="ch_hile"></canvas>
-        <div class="chart-note" id="hileCounts"></div>
-      </div>
-    </div>
-  
-    <!-- ═══ Cardiovascular Research Pattern (research-grade, with caveats) ═══ -->
-    <section data-tier="research" style="margin-top:24px;">
-      <h3 class="section-title section-title-lg">Cardiovascular Research Pattern</h3>
-      <div class="alert alert-info">
-        <span class="alert-icon">ℹ️</span>
-        <div class="alert-body">
-          <div class="alert-title">Research-grade indicators</div>
-          <div class="alert-msg">These scores are derived from HRV pattern analysis. They are NOT blood pressure measurements and do NOT replace cuff-based monitoring. Individual variation, medications (especially beta-blockers), and confounders (sleep quality, recent exercise, illness) significantly affect them. References at bottom.</div>
-        </div>
-      </div>
-
-      <div class="chart-grid">
-        <!-- HRV–Hypertension Pattern Score card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴 — cuffless BP-risk from HRV). -->
-        <div class="chart-card" data-cat="hrv">
-          <h4>Cardiac Autonomic Modulation Quality (CAMQ)</h4>
-          <p>Composite autonomic balance: parasympathetic dominance minus sympathetic dominance. Higher = healthier autonomic state.</p>
-          <canvas id="ch_camq"></canvas>
-          <div class="chart-legend">
-            <span class="legend-item"><span class="legend-dot" style="background:var(--green)"></span>&gt;60 healthy</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--amber)"></span>30–60 borderline</span>
-            <span class="legend-item"><span class="legend-dot" style="background:var(--red)"></span>&lt;30 sympathetic-dominant</span>
+        <div class="dx-depth"><span>Detail</span>
+          <div class="mode-bar" id="modeBar" role="group" aria-label="Detail level">
+            <button class="mode-btn active" type="button" data-mode="core"     data-act="setMode">Core</button>
+            <button class="mode-btn"        type="button" data-mode="advanced" data-act="setMode">Advanced</button>
+            <button class="mode-btn"        type="button" data-mode="research" data-act="setMode">Research</button>
           </div>
-          <div class="chart-note">Weighted score: parasympathetic indicators (RMSSD, HF power, pNN50) minus the sympathetic indicator (LF/HF). Lower scores correlate with elevated BP risk in population studies. A night drawn as a grey cross measured no LF and HF, so no sympathetic correction applies to it — read that point as a parasympathetic score alone. A grey triangle averages fewer than the three parasympathetic indicators, and a grey star is both: the three use different scales, so such a point does not compare with its neighbours.</div>
-          <div class="chart-note" id="camqCounts"></div>
+          <span class="mode-hint" id="modeHint"></span>
+        </div>
+        <button class="dx-btn" type="button" data-act="clickEl" data-target="fileInput"><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>Open file</button>
+        <button class="dx-btn" type="button" id="dxReport" data-act="print" disabled>Report</button>
+        <div class="dx-export" id="dxExport">
+          <button class="dx-btn" type="button" id="dxExportBtn" aria-expanded="false" aria-controls="exportBar" disabled>Export</button>
+          <div id="exportBar"></div>
+        </div>
+        <button id="themeToggleBtn" class="theme-toggle" type="button" data-act="toggleTheme" title="Toggle light / dark mode" aria-label="Toggle light/dark theme"><span class="theme-icon" id="themeIcon">☀️</span><span id="themeLabel">Light</span></button>
+      </div>
+    </div>
+
+    <!-- STATUS -->
+    <div id="progressWrap" class="progress"><div id="progressBar" class="progress-bar" style="width:0"></div></div>
+    <div id="statusBar"></div>
+
+    <!-- The box states why a page is empty. `dex-ui-render.js` puts the template of the cause into it. -->
+    <div class="dx-empty" id="dxEmpty" hidden></div>
+    <template data-dx-empty="start"><p>No days are open. Open a Welltory CSV or an ECGDex export, or make example days.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Open file</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example days</button></template>
+    <template data-dx-empty="other"><p>These days give no result for this page.</p></template>
+
+    <!-- DATA PAGES -->
+    <div id="mainUI" style="display:none">
+      <div class="controls ctls dx-screen" id="hxCtl" data-view="overview hrvar trend freq poin stress scores fit pat numbers" data-part>
+        <div class="ctl">
+          <span>View Window</span>
+          <div class="btn-group">
+            <button class="btn active" type="button" data-act="setWindow" data-win="7">7 days</button>
+            <button class="btn" type="button" data-act="setWindow" data-win="14">14 days</button>
+            <button class="btn" type="button" data-act="setWindow" data-win="30">30 days</button>
+            <button class="btn" type="button" data-act="setWindow" data-win="999">All</button>
+          </div>
+        </div>
+        <!-- Measurement scope. Morning spot readings and all-night recordings are different
+             measurement units (see hrvdex-dsp.js _hrvIsAllNight): a spot reading is a point sample of
+             the circadian curve and needs a time-of-day correction; an overnight recording integrates
+             across that curve and must not be graded by the hour it happened to start. -->
+        <label class="ctl" for="measScope"><span>Measurements</span>
+          <select id="measScope" data-act-change="rerender">
+            <option value="all">All measurements</option>
+            <option value="morning">Morning readings, before 10:00</option>
+            <option value="allnight">Whole nights, 3 hours or more</option>
+          </select>
+        </label>
+        <label class="ctl" for="smoothRange"><span>Trailing mean (points)</span>
+          <input type="range" id="smoothRange" min="0" max="5" value="0" data-act-input="hrvSmoothInput">
+          <span class="range-val" id="smoothVal">off</span>
+        </label>
+      </div>
+      <!-- Which rows the all-night charts draw. hrvPaintChartRowsNote fills it; hidden when no row is left out. -->
+      <p id="chartRowsNote" class="tl-foot hx-line" style="display:none" data-view="overview hrvar trend freq poin stress scores fit" data-part></p>
+      <!-- The 28 cards that `renderKPIs` writes. The tiles of each page read the same rows, so these cards stay hidden. -->
+      <div id="kpiStrip" hidden></div>
+      <div class="card" id="hxScope" hidden data-view="overview hrvar trend freq poin stress scores fit pat numbers" data-part></div>
+
+    <section class="dx-page" id="tab-overview" data-view="overview">
+      <h2 class="dx-print-title">Overview</h2>
+      <div class="ov-tiles t6" data-t="overview"></div>
+      <p class="tl-foot hx-line">The sympathetic score and the parasympathetic score come from the Welltory file. HRVDex does not calculate them, and Welltory does not publish the method. The balance score comes from these two scores. No number here measures the activity of a nerve.</p>
+      <div class="chart-grid g3">
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>rMSSD</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd"></div>
+          <canvas id="ch_rmssd"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>rMSSD is the size of the change from one beat to the next. The lower line is its natural logarithm, which makes a very high day less strong in the picture.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>HRV Score and SDNN</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_hrv_sdnn"></div>
+          <canvas id="ch_hrv_sdnn"></canvas>
+          <div class="ft">
+          <p class="tl-foot">The score comes from the Welltory file.</p></div>
+          <details class="how"><summary>Method</summary><p>The score comes from the Welltory file. An import from a node carries no score. SDNN is the spread of all beat intervals.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="stress">
+          <h4>Stress and Energy</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_stressEnergy"></div>
+          <canvas id="ch_stressEnergy"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Dashed: Energy less Stress.</p></div>
+          <details class="how"><summary>Method</summary><p>Both scores come from the Welltory file. The dashed line is Energy less Stress.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="stress">
+          <h4>Two scores and coherence</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sns_psns"></div>
+          <canvas id="ch_sns_psns"></canvas>
+          <div class="ft">
+          <p class="tl-foot">All three come from the Welltory file.</p></div>
+          <details class="how"><summary>Method</summary><p>Welltory gives these three scores and does not publish the method. HRVDex does not calculate them.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="freq">
+          <h4>LF/HF</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ov_lfhf"></div>
+          <canvas id="ch_ov_lfhf"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>LF power divided by HF power. The reference range 0.4–2.5 is for a short reading at rest in the morning. It does not apply to a whole night. LF/HF does not measure the balance of two nerves.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="stress">
+          <h4>Baevsky stress index</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ov_si"></div>
+          <canvas id="ch_ov_si"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>AMo50 ÷ (2 × Mode × MxDMn), from the beat intervals. The reference range is below 150. A value of 250 and more is far outside it.</p></details>
         </div>
       </div>
+      <div class="chart-grid g2">
+        <div class="chart-card gc" data-cat="hrv" data-tier="secondary">
+          <h4>rMSSD ÷ heart rate</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ov_vei"></div>
+          <canvas id="ch_ov_vei"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>rMSSD divided by the mean heart rate. The limit 0.45 is an app limit, not a published one.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv" data-tier="secondary">
+          <h4>1 − 0.5 × SD1/SD2</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ov_dfa"></div>
+          <canvas id="ch_ov_dfa"></canvas>
+          <div class="ft">
+          <p class="tl-foot">This is not a DFA exponent.</p></div>
+          <details class="how"><summary>Method</summary><p>1 − 0.5 × SD1/SD2. No published formula gives a DFA exponent from SD1 and SD2, so read only the direction of this line.</p></details>
+        </div>
+      </div>
+      <div class="card" id="hxNotes"><div class="card-h">Notes on these days</div><div id="alertPanel"></div></div>
+      <div class="card" id="hxSumCard"><div class="card-h">Measurement Summary</div><div id="hxSummary"></div></div>
+      <details class="how hx-bench"><summary>HRV beside published ranges for your age</summary><div id="heroTop"><div id="heroWrap"></div></div></details>
+    </section>
 
-      <!-- Estimated MAP (HRV→MAP regression) chart-card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴). -->
+    <section class="dx-page" id="tab-timeDomain" data-view="hrvar">
+      <h2 class="dx-print-title">HR Variability</h2>
+      <div class="ov-tiles t6" data-t="hrvar"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>ln(rMSSD)</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_lnrmssd"></div>
+          <canvas id="ch_lnrmssd"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The natural logarithm of rMSSD in ms.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>CV, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_cv"></div>
+          <canvas id="ch_cv"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>SDNN ÷ mean beat interval × 100. It makes days with a different heart rate easier to compare.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>rMSSD ÷ SDNN</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd_sdnn"></div>
+          <canvas id="ch_rmssd_sdnn"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The part of the beat-to-beat change in the whole spread. The range 0.5–0.9 is an app limit.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Range of the beat intervals ÷ their mean</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_mxdmn_meanrr"></div>
+          <canvas id="ch_mxdmn_meanrr"></canvas>
+          <div class="ft">
+          <p class="tl-foot">MxDMn ÷ mean RR.</p></div>
+          <details class="how"><summary>Method</summary><p>The longest beat interval less the shortest one, divided by the mean interval.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>SD1 and SD2, in ms</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sd1_sd2"></div>
+          <canvas id="ch_sd1_sd2"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>SD1 is the spread across the line of the Poincaré plot, from beat to beat. SD2 is the spread along it, over longer times.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>SD1/SD2</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sd1sd2_ratio"></div>
+          <canvas id="ch_sd1sd2_ratio"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>SD1 ÷ SD2. The range 0.2–0.5 is an app limit.</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>rMSSD, adjusted for the time of day</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd_circ"></div>
+          <canvas id="ch_rmssd_circ"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Divided by 1.08 before 10:00 and by 0.95 from 17:00. No source gives these factors.</p></div>
+          <details class="how"><summary>Method</summary><p>rMSSD is usually higher in the morning and lower in the evening. The adjusted line removes a fixed part of 8 % and 5 %.</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>rMSSD ÷ (SDNN × pNN50), × 100</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_pns_eff"></div>
+          <canvas id="ch_pns_eff"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>rMSSD ÷ (SDNN × pNN50) × 100. The graph has a gap when pNN50 is below 1 %, because a division by almost 0 gives a very large number.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv" data-tier="secondary">
+          <h4>rMSSD ÷ heart rate</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vei"></div>
+          <canvas id="ch_vei"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>rMSSD divided by the mean heart rate. The limit 0.45 is an app limit, not a published one.</p></details>
+        </div>
+      </div>
+    </section>
 
-      <div class="alert alert-advisory" style="margin-top:16px;">
-        <span class="alert-icon">📚</span>
-        <div class="alert-body">
-          <div class="alert-title">References</div>
-          <div class="alert-msg" style="font-size:11px; line-height:1.6;">
-            • Yu et al. 2018, Int J Hypertens — HRV &amp; heart-rate turbulence in hypertensive patients<br>
-            • ARIC Study (Schroeder et al. 2003), Hypertension — decreased HRV in hypertension (SDNN, RMSSD)<br>
-            • Toon Health Study (Saito et al. 2018), Am J Hypertens 31(10):1120–6 — home BP × HRV quartiles<br>
-            • HELIUS Study (2024) — xBRS predicts incident hypertension over 6.6yr
+    <section class="dx-page" id="tab-rolling" data-view="trend">
+      <h2 class="dx-print-title">Baseline &amp; Trend</h2>
+      <div class="ov-tiles t4" data-t="trend"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>rMSSD vs baseline</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ari"></div>
+          <canvas id="ch_ari"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Each day ÷ the mean of the 7 days before.</p></div>
+          <details class="how"><summary>Method</summary><p>Each day ÷ the mean of the 7 days before. Above 1, the day is above your baseline. The ratio does not measure recovery.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>SDNN Z-score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sdnn_z"></div>
+          <canvas id="ch_sdnn_z"></canvas>
+          <div class="ft">
+          <p class="tl-foot">In SD, against the 7 days before.</p></div>
+          <details class="how"><summary>Method</summary><p>The distance of the day from your 7-day baseline, in standard deviations.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>7-day mean of ln(rMSSD)</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd_rolling"></div>
+          <canvas id="ch_rmssd_rolling"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The mean of ln(rMSSD) over 7 days.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>7-day CV of rMSSD, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd_cv"></div>
+          <canvas id="ch_rmssd_cv"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The spread of rMSSD over 7 days ÷ its mean × 100. A high value means that the days differ much.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>HRV Momentum</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_hrv_momentum"></div>
+          <canvas id="ch_hrv_momentum"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Slope of ln(rMSSD) over 14 days.</p></div>
+          <details class="how"><summary>Method</summary><p>The slope of ln(rMSSD) over 14 days. Above 0 it rises, below 0 it falls.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Low rMSSD days</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_recovery_debt"></div>
+          <canvas id="ch_recovery_debt"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Days below your usual spread in the last 14.</p></div>
+          <details class="how"><summary>Method</summary><p>It counts the days with rMSSD below your usual spread from day to day. A slow fall also lowers the baseline, so a low count does not show that you recovered.</p></details>
+        </div>
+      </div>
+      <div class="chart-grid g2">
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>Change from the day before, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rmssd_reactivity"></div>
+          <canvas id="ch_rmssd_reactivity"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The change of rMSSD from the measurement of the day before. After a missed day the graph has a gap.</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>pNN50 slope over 7 days</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_pnn50_slope"></div>
+          <canvas id="ch_pnn50_slope"></canvas>
+          <div class="ft">
+          <p class="tl-foot">In percentage points per day.</p></div>
+          <details class="how"><summary>Method</summary><p>A slope below 0 means that pNN50 falls over the 7 days.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="dx-page" id="tab-freqDomain" data-view="freq">
+      <h2 class="dx-print-title">Frequency &amp; Balance</h2>
+      <div class="ov-tiles t5" data-t="freq"></div>
+      <p class="tl-foot hx-line">The sympathetic score and the parasympathetic score come from the Welltory file. HRVDex does not calculate them, and Welltory does not publish the method. The balance score comes from these two scores. No number here measures the activity of a nerve.</p>
+      <div class="chart-grid g3">
+        <div class="chart-card gc" data-cat="freq">
+          <h4>LF/HF</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_lfhf"></div>
+          <canvas id="ch_lfhf"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>LF power divided by HF power. The reference range 0.4–2.5 is for a short reading at rest in the morning. It does not apply to a whole night. LF/HF does not measure the balance of two nerves.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>LF and HF share of power without VLF, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_lfhf_nu"></div>
+          <canvas id="ch_lfhf_nu"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>HF ÷ (total − VLF) × 100 and LF ÷ (total − VLF) × 100.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>VLF share of total power, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vlf_pct"></div>
+          <canvas id="ch_vlf_pct"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>VLF ÷ total power × 100. A short recording measures VLF badly, and movement can raise it.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>ln(LF) − ln(HF)</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_svi"></div>
+          <canvas id="ch_svi"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The natural logarithm of LF less the one of HF. Below 0, HF is the larger one.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Spectral entropy</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_spectral_ent"></div>
+          <canvas id="ch_spectral_ent"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Near 1, the power is spread evenly over the bands. Near 0, one band holds most of it. No end is good or bad.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>LF + HF, part of total power</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_lfhf_total"></div>
+          <canvas id="ch_lfhf_total"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>(LF + HF) ÷ total power.</p></details>
+        </div>
+      </div>
+      <div class="chart-grid g2">
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>VLF/HF and spectral asymmetry</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vlf_hf_sai"></div>
+          <canvas id="ch_vlf_hf_sai"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>VLF ÷ HF, with the app limits 2 and 3. Spectral asymmetry is (LF − HF) ÷ (LF + HF): −1 is only HF, and +1 is only LF.</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>Autonomic balance score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_abs"></div>
+          <canvas id="ch_abs"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>(parasympathetic − sympathetic) ÷ (parasympathetic + sympathetic), from the two Welltory scores. At 0 both scores are equal.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="dx-page" id="tab-poincare" data-view="poin">
+      <h2 class="dx-print-title">Poincaré &amp; Nonlinear</h2>
+      <div class="ov-tiles t5" data-t="poin"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>Cardiac vagal index (Toichi)</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_cvi"></div>
+          <canvas id="ch_cvi"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>log₁₀(16 × SD1 × SD2), with SD1 and SD2 in ms. It is the area of the Poincaré ellipse. No published range exists, so compare it with your own days.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Cardiac sympathetic index (Toichi)</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_csi"></div>
+          <canvas id="ch_csi"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>SD2 ÷ SD1, the shape of the same ellipse. No published range exists, so compare it with your own days.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>One index against the other</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_cvi_csi_scatter"></div>
+          <canvas id="ch_cvi_csi_scatter"></canvas>
+          <div class="ft">
+          <p class="tl-foot">One dot for each day. The newest day has a ring.</p></div>
+          <details class="how"><summary>Method</summary><p>To the upper left, the vagal index is high and the sympathetic index is low. To the lower right it is the other way.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>√(SD1 × SD2), in ms</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_cai"></div>
+          <canvas id="ch_cai"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>√(SD1 × SD2). The app limits are 30 and 45. It holds the same information as the Cardiac vagal index.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>1 − 0.5 × SD1/SD2, and the power slope</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_dfa_plaw"></div>
+          <canvas id="ch_dfa_plaw"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>1 − 0.5 × SD1/SD2. No published formula gives a DFA exponent from SD1 and SD2, so read only the direction of this line. The power slope comes from the VLF, LF and HF power.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>RSA and NN50, both estimated</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_rsa_nn50"></div>
+          <canvas id="ch_rsa_nn50"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>RSA is HF power ÷ mean beat interval². NN50 is pNN50 × the number of beats that 5 minutes hold at this heart rate.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="dx-page" id="tab-cognitive" data-view="stress">
+      <h2 class="dx-print-title">Stress &amp; Energy</h2>
+      <div class="ov-tiles t6" data-t="stress"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>Energy − Stress</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_se_div"></div>
+          <canvas id="ch_se_div"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Energy less Stress. Below 0, the stress score is the higher one.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>7-day mean of stress</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_stress_mean7"></div>
+          <canvas id="ch_stress_mean7"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The mean of the stress scores of the last 7 days. A day with no score is left out, so read the mean with its number of days.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Stress, day to day correlation</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_stress_ac"></div>
+          <canvas id="ch_stress_ac"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Lag of 1 day.</p></div>
+          <details class="how"><summary>Method</summary><p>Near 1, a day is like the day before it. Near 0, one day says nothing about the next one.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="risk">
+          <h4>High-stress and low-energy days, each month</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_hile"></div>
+          <canvas id="ch_hile"></canvas>
+          <div class="ft">
+          <p class="tl-foot">Stress above 60 and energy below 40.</p>
+          <div class="chart-note tl-foot" id="hileCounts"></div></div>
+          <details class="how"><summary>Method</summary><p>A day counts when Stress is above 60 and Energy is below 40. Both limits are app limits.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Stress ÷ coherence, × 100</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_incoherent_stress"></div>
+          <canvas id="ch_incoherent_stress"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Stress ÷ Coherence × 100. It is high when stress is high and coherence is low.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Stress − Focus</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sfd"></div>
+          <canvas id="ch_sfd"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Stress less Focus. Above 0, the stress score is the higher one.</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>Focus ÷ sympathetic score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_focus_eff"></div>
+          <canvas id="ch_focus_eff"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Focus ÷ (sympathetic score + 1).</p></details>
+        </div>
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>Energy, focus and coherence score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_efc"></div>
+          <canvas id="ch_efc"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>0.4 × Energy + 0.3 × Focus + 0.3 × Coherence, ÷ 100. The limit 0.55 is an app limit.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="stress" data-tier="secondary">
+          <h4>Baevsky stress index</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_si"></div>
+          <canvas id="ch_si"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>AMo50 ÷ (2 × Mode × MxDMn), from the beat intervals. The reference range is below 150. A value of 250 and more is far outside it.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="dx-page" id="tab-composite" data-view="scores">
+      <h2 class="dx-print-title">Combined Scores</h2>
+      <div class="card warn"><b>These numbers are NOT blood pressure measurements.</b> They do not replace a cuff. Medicines, poor sleep, exercise and illness change them.</div>
+      <div class="ov-tiles t4" data-t="scores"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>Autonomic load score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ans_load"></div>
+          <canvas id="ch_ans_load"></canvas>
+          <div class="ft">
+          <p class="tl-foot">No source gives limits for this score.</p></div>
+          <details class="how"><summary>Method</summary><p>(sympathetic score × Stress) ÷ (parasympathetic score × Energy + 1). No source gives limits for this score.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Coherence × Energy, ÷ 100</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_coh_energy"></div>
+          <canvas id="ch_coh_energy"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Coherence × Energy ÷ 100. It is high only when both scores are high.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Parasympathetic score × rMSSD, ÷ 100</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_pti"></div>
+          <canvas id="ch_pti"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Parasympathetic score × rMSSD ÷ 100.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>LF/HF with the two Welltory scores</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_sdi"></div>
+          <canvas id="ch_sdi"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>(LF + 10 × sympathetic score) ÷ (HF + 10 × parasympathetic score).</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Energy × coherence ÷ stress</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_welfare"></div>
+          <canvas id="ch_welfare"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Energy × Coherence ÷ Stress. The limit 40 is an app limit.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Coherence × rMSSD × pNN50 ÷ stress, ÷ 1000</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_crs"></div>
+          <canvas id="ch_crs"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Coherence × rMSSD × pNN50 ÷ (Stress × 1000).</p></details>
+        </div>
+      </div>
+      <div class="chart-grid g2">
+        <div class="chart-card gc" data-tier="secondary">
+          <h4>Sympathetic ÷ parasympathetic score, over pNN50, × 100</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_otr"></div>
+          <canvas id="ch_otr"></canvas>
+          <div class="ft">
+          <p class="tl-foot">The graph cuts values above 500 to 500.</p></div>
+          <details class="how"><summary>Method</summary><p>(sympathetic ÷ parasympathetic) × (100 ÷ pNN50). No source gives limits for this score.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="hrv" data-tier="secondary">
+          <h4>Autonomic modulation score</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_camq"></div>
+          <canvas id="ch_camq"></canvas>
+          <div class="ft">
+          <p class="tl-foot">From rMSSD, pNN50 and HF, less a part for LF/HF.</p>
+          <div class="chart-note tl-foot" id="camqCounts"></div></div>
+          <details class="how"><summary>Method</summary><p>The mean of three parts (rMSSD, pNN50 and HF power), less a part for LF/HF. The app limits are 30 and 60. A day drawn as a grey cross measured no LF and HF, so no sympathetic correction applies to it: read that point as a parasympathetic score alone. A grey triangle averages fewer than the three parasympathetic indicators, and a grey star is both. The three use different scales, so such a point does not compare with its neighbours.</p></details>
+        </div>
+      </div>
+      <details class="how"><summary>Four studies about HRV and blood pressure</summary>
+        <p>None of these studies tested the Autonomic modulation score. The score is internal.</p>
+        <p>
+            Yu et al. 2018, Int J Hypertens — HRV &amp; heart-rate turbulence in hypertensive patients<br>
+            ARIC Study (Schroeder et al. 2003), Hypertension — decreased HRV in hypertension (SDNN, RMSSD)<br>
+            Toon Health Study (Saito et al. 2018), Am J Hypertens 31(10):1120–6 — home BP × HRV quartiles<br>
+            HELIUS Study (2024) — xBRS predicts incident hypertension over 6.6yr
+        </p>
+      </details>
+    </section>
+
+    <section class="dx-page" id="tab-fitness" data-view="fit">
+      <h2 class="dx-print-title">Fitness &amp; Load</h2>
+      <span id="tab-clinical"></span>
+      <div class="card warn"><b>These numbers are NOT blood pressure measurements.</b> They do not replace a cuff. Medicines, poor sleep, exercise and illness change them.</div>
+      <div class="ov-tiles t5" data-t="fit"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc">
+          <h4>VO₂max, in ml/kg/min</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vo2_trend"></div>
+          <canvas id="ch_vo2_trend"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>Heart rate only: 15.3 × highest heart rate ÷ resting heart rate (Uth-Sørensen 2004). “With rMSSD” moves this value by 8 % at most. Enter a real test result in the profile to see it as a line.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Difference from your test, in ml/kg/min</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vo2_delta"></div>
+          <canvas id="ch_vo2_delta"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The estimate less the test result that you enter in the profile. With no entry, this graph has no points.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Resting HR against VO₂max</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vo2_hr_scatter"></div>
+          <canvas id="ch_vo2_hr_scatter"></canvas>
+          <div class="ft">
+          <p class="tl-foot">One dot for each day. The newest day has a ring.</p></div>
+          <details class="how"><summary>Method</summary><p>The formula divides by the resting heart rate, so a low heart rate always gives a high estimate.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Part that rMSSD adds, in %</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_vo2_rmssd_mod"></div>
+          <canvas id="ch_vo2_rmssd_mod"></canvas>
+          <div class="ft"></div>
+          <details class="how"><summary>Method</summary><p>The percentage that rMSSD adds to the estimate from heart rate only, or takes from it.</p></details>
+        </div>
+        <div class="chart-card gc" data-cat="fitness">
+          <h4>Baevsky adaptation potential</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_bap"></div>
+          <canvas id="ch_bap"></canvas>
+          <div class="ft">
+          <p class="tl-foot"><b>This number is NOT a blood pressure measurement.</b> It reads the blood pressure of your profile, and it does not replace a cuff. Medicines, poor sleep, exercise and illness change it.</p></div>
+          <details class="how"><summary>Method</summary><p>0.011 × heart rate + 0.014 × systolic + 0.008 × diastolic + 0.014 × age + 0.009 × weight − 0.009 × height − 0.27. The reference range ends at 2.10, and a value above 3.2 is far outside it (Konstantinova 2019, doi:10.25789/YMJ.2019.65.07). No value is shown until you enter each profile term.</p></details>
+        </div>
+        <div class="chart-card gc">
+          <h4>Heart rate ÷ SDNN</h4>
+          <span class="now"></span>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_ortho"></div>
+          <canvas id="ch_ortho"></canvas>
+          <div class="ft">
+          <p class="tl-foot">No test of standing up.</p></div>
+          <details class="how"><summary>Method</summary><p>Heart rate ÷ SDNN. The name “orthostatic load” of older versions is not correct: nobody stands up in this measurement.</p></details>
+        </div>
+      </div>
+      <details class="how"><summary>How HRVDex estimates VO₂max</summary>
+        <p>15.3 × highest heart rate ÷ resting heart rate (Uth-Sørensen 2004). The highest heart rate is 208 − 0.7 × age (Tanaka). Above 1500 m, a factor for the altitude applies. “With rMSSD” moves the value by 8 % at most.</p>
+        <p>The standard error is ±4–5 ml/kg/min. Read the direction, not the exact value. The categories follow the ACSM norms for age and sex, so a category needs your age and your sex in the profile.</p>
+      </details>
+    </section>
+
+    <section class="dx-page" id="tab-patterns" data-view="pat">
+      <h2 class="dx-print-title">Patterns</h2>
+      <div class="ov-tiles t5" data-t="pat"></div>
+      <div class="chart-grid g3">
+        <div class="chart-card gc" data-cat="hrv">
+          <h4>Distribution</h4>
+          <span class="now"></span>
+          <div class="pattern-controls ctls"><label class="ctl" for="histMetric"><span>Metric</span><select id="histMetric" data-act-change="renderHistogram"></select></label></div>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_hist"></div>
+          <canvas id="ch_hist"></canvas>
+          <div class="ft">
+          <p class="tl-foot"><span id="histStats" class="pattern-stat">—</span></p>
+          <p class="tl-foot">The number of days in each range of the metric. A value on the line between two bars counts in the right bar.</p></div>
+        </div>
+        <div class="chart-card gc" data-cat="freq">
+          <h4>Two metrics</h4>
+          <span class="now"></span>
+          <div class="pattern-controls ctls"><label class="ctl" for="corrX"><span>Across</span><select id="corrX" data-act-change="renderScatterExplorer"></select></label><label class="ctl" for="corrY"><span>Up</span><select id="corrY" data-act-change="renderScatterExplorer"></select></label></div>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_corr"></div>
+          <canvas id="ch_corr"></canvas>
+          <div class="ft">
+          <p class="tl-foot"><span id="corrStats" class="pattern-stat">—</span></p>
+          <p class="tl-foot">One dot for each day. The newest day has a ring.</p>
+          <details class="how"><summary>Pairs that are one number</summary><p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are CVI and CAI in two. LF/HF and HFnu are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p></details></div>
+        </div>
+        <div class="chart-card gc" >
+          <h4>Day of the week</h4>
+          <span class="now"></span>
+          <div class="pattern-controls ctls"><label class="ctl" for="wdMetric"><span>Metric</span><select id="wdMetric" data-act-change="renderWeekday"></select></label></div>
+          <div class="lg"></div>
+          <div class="gr" data-for="ch_weekday"></div>
+          <canvas id="ch_weekday"></canvas>
+          <div class="ft">
+          <p class="tl-foot"><span id="wdStats" class="pattern-stat">—</span></p>
+          <p class="tl-foot">The mean of the days. The number below each name is the count of days.</p></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-h">Each metric against each other metric</div>
+        <div class="scale" aria-hidden="true"><span>−1</span><i></i><span>0</span><i class="p"></i><span>+1</span></div>
+        <div id="corrHeatmap" class="heatmap-wrap ox"></div>
+        <p class="tl-foot"><span>Pearson <em>r</em>. Blue: both rise together. Amber: one rises and the other falls. Point at a cell for the exact value and for the pair count <em>n</em> behind it. <span id="hxPairs"></span></span></p>
+        <details class="how"><summary>Metrics that share an input</summary><p><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes CVI and CSI from rMSSD and SDNN, ANS Load from Stress and Energy (with the SNS and PSNS scores), and VO₂max (HRV-adj) from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span></p></details>
+      </div>
+    </section>
+
+    <section class="dx-page" id="tab-raw" data-view="numbers">
+      <h2 class="dx-print-title">All Numbers</h2>
+      <div class="ctls"><label class="ctl wide" for="hxFind"><span>Search</span><input type="search" id="hxFind" placeholder="A name, new or old: DFA α1, CAI, VEI"></label></div>
+      <div class="ov-tiles t5" data-t="numbers"></div>
+      <p id="hxFindNone" class="tl-foot" hidden>No number has this name.</p>
+      <div class="card">
+        <div class="card-h">All days, measured and calculated</div>
+        <p class="tl-foot"><span>One row for each reading. <span id="tableCount" class="pattern-stat">—</span></span></p>
+        <p class="tl-foot paper-only">The paper shows the first 8 columns. The CSV export has all of them.</p>
+        <div class="table-wrap ox">
+          <table id="derivedTable">
+            <thead><tr id="tableHead"></tr></thead>
+            <tbody id="tableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <section class="dx-page" id="sec-files" data-view="files">
+      <div class="upload-zone" id="uploadZone" data-act="clickEl" data-target="fileInput">
+          <h3>Drop your HRV exports here</h3>
+        <p>Welltory CSV <b>or</b> an ECGDex export (CSV / JSON) · imports are <b>additive</b> — drop many files or nights at once and they stack into one multi-day table (exact duplicates are skipped). Your history is <b>saved in this browser</b> between visits; use <b>Clear saved history</b> to wipe it. All processing is local — no data leaves your device<br><small style="color:var(--yellow)">Android: if a file is grayed out, tap the ⋮ menu → "Show all files"</small></p>
+        <button class="upload-btn" data-act="clickEl" data-target="fileInput">Browse Files</button>
+        <input type="file" id="fileInput" accept=".csv,.json,text/csv,application/json,text/plain,application/octet-stream,*/*" data-act-change="loadFile">
+        <div class="synth-line" data-act="stop">
+          <span>No device?</span>
+          <button class="synth-link" type="button" id="genBtn">Generate synthetic</button>
+          <select id="genScenario" title="synthetic patient profile">
+            <option value="baseline" selected>Untreated OSA</option>
+            <option value="severe">Severe OSA</option>
+            <option value="cpap">On CPAP</option>
+            <option value="healthy">Healthy</option>
+          </select>
+          <select id="genDays" title="days to generate">
+            <option value="1">1 day</option>
+            <option value="3" selected>3 days</option>
+            <option value="7">7 days</option>
+            <option value="14">14 days</option>
+          </select>
+          <span class="synth-chip" id="synthChip"></span>
+        </div>
+        <div id="pasteToggle" style="margin-top:14px">
+          <button class="upload-btn" data-act="hrvTogglePaste">Or paste CSV text</button>
+          <div id="pasteFallback" style="display:none;margin-top:10px" data-act="stop">
+            <textarea id="pasteArea" rows="6" style="width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:6px;padding:8px;font-size:11px;font-family:monospace" placeholder="Paste a Welltory CSV or an ECGDex JSON export here..."></textarea>
+            <button class="upload-btn" style="margin-top:6px" data-act="loadPasted">Load Pasted CSV</button>
+          </div>
+        </div>
+      
+      </div>
+      <div id="emptyState" class="card"><div class="card-h">What HRVDex reads</div><p>The Welltory CSV format (SDNN, rMSSD, HF/LF/VLF, Stress, Energy and the other fields), and ECGDex exports (CSV / JSON). Each new file adds its days to the days that you have.</p></div>
+      <div class="card" id="hxAbout">
+        <div class="disclosure-card" data-act="stop">
+          <div class="disclosure-header">
+            <span class="disclosure-icon">🔬</span>
+            <span class="disclosure-title">Power-user companion analytics</span>
+          </div>
+          <div class="disclosure-body">
+            This tool computes biometric patterns from your wearable data to support
+            <strong>personal self-quantification</strong>. It is not a medical device,
+            does not diagnose, treat, or screen for any condition, and is not a
+            substitute for clinical evaluation. Derived metrics (VO₂max, HRV proxies,
+            AHI estimates, blood pressure projections) are experimental approximations
+            — not validated diagnostic outputs. Consult a qualified clinician for any
+            health concern.
+          </div>
+          <div class="disclosure-footer">
+            <span class="disclosure-pill">🔒 Local-first</span>
+            <span class="disclosure-pill">📵 No telemetry</span>
+            <span class="disclosure-pill">🚫 Not FDA-cleared</span>
+            <span class="disclosure-pill">⚕ Not medical advice</span>
           </div>
         </div>
       </div>
     </section>
 
-  </div>
-
-  <!-- POINCARÉ & TOICHI TAB -->
-  <div class="tab-content" id="tab-poincare">
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h4>SD1 vs SD2 (Poincaré Geometry)</h4>
-        <p>SD1 = instantaneous beat variability (pure vagal) · SD2 = long-term regulation</p>
-        <canvas id="ch_sd1_sd2"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>SD1/SD2 Ratio</h4>
-        <p>0.2–0.5 = typical resting; &lt;0.2 = LF/sympathetic dominance; &gt;0.5 = vagal dominant</p>
-        <canvas id="ch_sd1sd2_ratio"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Toichi CVI (Cardiac Vagal Index)</h4>
-        <p>log₁₀(16 × SD1 × SD2), SD1 and SD2 in ms — the area of the Poincaré ellipse; higher = more vagal tone. No published band, so read it against your own baseline</p>
-        <canvas id="ch_cvi"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Toichi CSI (Cardiac Sympathetic Index)</h4>
-        <p>SD2 ÷ SD1 — the shape of the same Poincaré ellipse; higher = more sympathetic drive. No published band, so read it against your own baseline</p>
-        <canvas id="ch_csi"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>CVI vs CSI (Autonomic Quadrant)</h4>
-        <p>Scatter: upper-left = vagal dominant; lower-right = sympathetic dominant</p>
-        <canvas id="ch_cvi_csi_scatter"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>DFA α1 Proxy & HRV Power Law Slope</h4>
-        <p>⚠ DFA proxy is derived from SD1/SD2 — no published formula exists; use as a directional trend only, not absolute DFA α1. Power law slope: less negative = HF-dominant</p>
-        <canvas id="ch_dfa_plaw"></canvas>
-      </div>
-      <!-- Autonomic Age Estimate chart-card REMOVED 2026-06-23 (DEX-METRIC-REMOVAL-AUDIT 🔴). -->
-      <div class="chart-card">
-        <h4>VLF/HF Ratio & Spectral Asymmetry</h4>
-        <p>VLF/HF ≥3 = slow regulatory dominance · SAI: −1=vagal, +1=sympathetic</p>
-        <canvas id="ch_vlf_hf_sai"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Cardiac Autonomic Index (CAI) — √(SD1×SD2)</h4>
-        <p>Geometric mean of Poincaré axes √(SD1×SD2). Higher = better autonomic control. Thresholds: &gt;45 good · 30–45 moderate · &lt;30 suppressed</p>
-        <canvas id="ch_cai"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- COGNITIVE & RESILIENCE TAB -->
-  <div class="tab-content" id="tab-cognitive">
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h4>EFC Readiness Index</h4>
-        <p>Energy×0.4 + Focus×0.3 + Coherence×0.3 — combined cognitive + physiological readiness</p>
-        <canvas id="ch_efc"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Cardiac Resilience Score</h4>
-        <p>(Coherence × rMSSD × pNN50) / (Stress×1000) — HRV quality buffered against stress load</p>
-        <canvas id="ch_crs"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Autonomic Balance Score (ABS)</h4>
-        <p>(PSNS−SNS)/(PSNS+SNS) · −1=full SNS · 0=balanced · +1=full PSNS</p>
-        <canvas id="ch_abs"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Stress-Focus Dissociation</h4>
-        <p>Stress − Focus. Positive = stress outpacing cognitive focus ("masked stress")</p>
-        <canvas id="ch_sfd"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Focus Efficiency</h4>
-        <p>Focus / (SNS+1) — cognitive output per unit sympathetic cost</p>
-        <canvas id="ch_focus_eff"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>PNS Efficiency Index</h4>
-        <p>rMSSD / (SDNN × pNN50) — parasympathetic contribution vs total HRV. Shown as blank (—) when pNN50 &lt;1% to avoid paradoxical inflation on high-stress days.</p>
-        <canvas id="ch_pns_eff"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>SNS/PSNS over pNN50</h4>
-        <p>(SNS/PSNS) × (100/pNN50) — a composite of two vendor scores; no published limit</p>
-        <canvas id="ch_otr"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>rMSSD Circadian-Adjusted vs Raw</h4>
-        <p>Removes morning (+8%) and evening (−5%) bias for fair cross-measurement comparison</p>
-        <canvas id="ch_rmssd_circ"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>RSA Power Proxy & NN50 Estimate</h4>
-        <p>RSA = HF/(MeanRR²) · NN50 = estimated count from pNN50 × beat count</p>
-        <canvas id="ch_rsa_nn50"></canvas>
-      </div>
-    </div>
-  </div>
-
-  <!-- VO2MAX & BP TAB -->
-  <div class="tab-content" id="tab-fitness">
-
-    <!-- VO2MAX SECTION -->
-    <div class="section-title">🏃 VO₂max Daily Estimates</div>
-    <div style="background:var(--surface2);border:1px solid rgba(88,166,255,0.3);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;line-height:1.8;color:var(--text2)">
-      <strong style="color:var(--blue)">Method:</strong> Uth-Sørensen (2004) — 15.3 × (HRmax/HRrest), HRmax = Tanaka formula (208 − 0.7×age), altitude-corrected above 1500 m.
-      <strong style="color:var(--cyan)">HRV-adjusted</strong> = base × rMSSD ln-modifier (±8% band). Enter your VO₂max ground truth in the User Profile to anchor the delta chart.
-      <strong style="color:var(--yellow)">Accuracy: ±4–5 ml/kg/min SEE</strong> — use for trend direction, not exact value.
-      Categories follow ACSM age- and sex-adjusted norms, so a category needs your age and your sex in the profile.
-    </div>
-    <div class="chart-grid">
-      <div class="chart-card">
-        <h4>VO₂max Daily Estimate vs 7-Day Rolling Mean</h4>
-        <p>Base (Uth-Sørensen HR ratio) vs HRV-adjusted vs rolling 7d mean. Enter a real VO₂max test result in the profile to anchor the ground truth reference line.</p>
-        <canvas id="ch_vo2_trend"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>VO₂max Delta from Ground Truth</h4>
-        <p>Daily deviation from the VO₂max test result that you enter in the profile. With no entry, this chart has no points.</p>
-        <canvas id="ch_vo2_delta"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>Resting HR vs VO₂max Estimate</h4>
-        <p>Scatter: lower resting HR → higher VO₂max. Color = stress level.</p>
-        <canvas id="ch_vo2_hr_scatter"></canvas>
-      </div>
-      <div class="chart-card">
-        <h4>rMSSD HRV Modifier (% adjustment to base VO₂max)</h4>
-        <p>How much rMSSD adds or subtracts from the HR-only estimate each day.</p>
-        <canvas id="ch_vo2_rmssd_mod"></canvas>
-      </div>
-    </div>
-
-</div>
-
-  <!-- DISTRIBUTIONS & PATTERNS TAB -->
-  <div class="tab-content" id="tab-patterns" data-screen-label="Patterns">
-    <div class="section-title">📊 Distributions & Patterns</div>
-    <div style="background:var(--surface2);border:1px solid rgba(0,201,177,0.3);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;line-height:1.8;color:var(--text2)">
-      <strong style="color:var(--teal)">New analytical views</strong> over your full history — value distributions, day-of-week rhythms and cross-metric correlations.
-      These read raw daily values across the selected date range and are independent of the time-series smoothing slider.
-    </div>
-    <div class="chart-grid">
-      <div class="chart-card" data-cat="hrv">
-        <h4>Metric Distribution</h4>
-        <p>Histogram of any metric across the selected range. <span id="histStats" class="pattern-stat">—</span></p>
-        <div class="pattern-controls">
-          <label for="histMetric">Metric</label>
-          <select id="histMetric" data-act-change="renderHistogram"></select>
+    <section class="dx-page" id="sec-profile" data-view="profile">
+      <!-- USER PROFILE PANEL — O2Ring structure -->
+      <div id="profilePanel" style="display:none">
+        <div id="profileHeader" data-act="toggleProfilePanel">
+          <h3>User Profile &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text2)">— personalizes all formulas &amp; norms</span></h3>
+          <button id="profileToggleBtn" data-act="toggleProfilePanel">▲ collapse</button>
         </div>
-        <canvas id="ch_hist"></canvas>
-      </div>
-      <div class="chart-card" data-cat="freq">
-        <h4>Correlation Explorer</h4>
-        <p>Pick any two metrics to see how they move together. <span id="corrStats" class="pattern-stat">—</span></p>
-        <p id="corrSameNumber">rMSSD, ln(rMSSD) and SD1 are one number in three forms, and so are CVI and CAI in two. LF/HF and HFnu are almost one number, and the relation is inverse. A pair of them gives a strong <em>r</em> on any data.</p>
-        <div class="pattern-controls">
-          <label for="corrX">X</label>
-          <select id="corrX" data-act-change="renderScatterExplorer"></select>
-          <label for="corrY">Y</label>
-          <select id="corrY" data-act-change="renderScatterExplorer"></select>
+        <div id="profileAutoDetect"><span id="profileAutoText">Upload data to auto-detect stats</span> &nbsp;·&nbsp; Auto-estimated fields shown with ~ prefix · Override with real values</div>
+        <!-- The auto-detect summary `inferFromData()` writes (measurement count, day span, morning share,
+             resting HR, HR range, observed max HR, and which fields HRVDex auto-estimated). The element the
+             unified-panel rewrite removed, restored here: the write and its #inferBanner CSS rule both
+             survived that rewrite, so for every reader in between the summary was built and dropped under an
+             `if (banner)` guard with no surface saying so
+             (residue 2026-11-29-hrvdex-renders-an-inference-banner-into-an-id-the-panel-removed). -->
+        <div id="inferBanner"></div>
+        <div id="profileBody">
+          <div id="dexProfilePanel"></div>
+    
+          <div id="profileWtHtHint" style="display:none"></div>
+    
+          <div id="profileDerived" style="display:none"><!-- filled by updateProfile() --></div>
+    
+          <div id="profileSaveNote">Values auto-saved to browser</div>
         </div>
-        <canvas id="ch_corr"></canvas>
       </div>
-      <div class="chart-card">
-        <h4>Day-of-Week Pattern</h4>
-        <p>Average by weekday — surfaces weekly rhythms (weekend recovery, mid-week strain). <span id="wdStats" class="pattern-stat">—</span></p>
-        <div class="pattern-controls">
-          <label for="wdMetric">Metric</label>
-          <select id="wdMetric" data-act-change="renderWeekday"></select>
-        </div>
-        <canvas id="ch_weekday"></canvas>
+    </section>
+
+    <div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
+      <div class="dxl-seg">
+        <span class="dxl-mark">T</span>
+        <span style="display:flex;flex-direction:column">
+          <b style="font-size:13px">Tepna</b>
+          <span class="dxl-colophon">physiological-signal suite</span>
+        </span>
       </div>
+      <div class="dxl-seg dxl-grow">
+        <span style="font-size:11.5px;color:var(--text2,#9FB0C3)">© 2026 <b>Michal Planicka</b> — Concept · Architecture · Algorithms</span>
+        <span class="dxl-disclaimer">Not a medical device · does not diagnose or treat · not FDA/CE cleared · research &amp; personal use only · ◈ Made in Asheville, NC</span>
+      </div>
+      <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
     </div>
-
-    <div class="section-title">🔗 Correlation Matrix</div>
-    <div style="background:var(--surface2);border:1px solid rgba(34,211,238,0.3);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:12px;line-height:1.8;color:var(--text2)">
-      Pearson <em>r</em> across core metrics over the selected range.
-      <strong style="color:var(--teal)">Teal</strong> = move together · <strong style="color:var(--red)">red</strong> = inverse relationship · deeper colour = stronger. Hover any cell for the exact value and for the pair count <em>n</em> behind it — a cell computed over few surviving pairs is a weaker claim.
-      <br><span id="corrSharedInputs"><strong>Shared inputs:</strong> HRVDex computes CVI and CSI from rMSSD and SDNN, ANS Load from Stress and Energy (with the SNS and PSNS scores), and VO₂max (HRV-adj) from Resting HR and rMSSD. A correlation inside one of these sets is partly arithmetic. It is not separate evidence about the body.</span>
-    </div>
-    <div class="chart-card">
-      <div id="corrHeatmap" class="heatmap-wrap"></div>
-    </div>
-  </div>
-
-  <!-- RAW TABLE TAB -->
-  <div class="tab-content" id="tab-raw">
-    <div class="section-title">📋 Full Derived Metrics Table</div>
-    <p>The table prints one row per reading. <span id="tableCount" class="pattern-stat">—</span></p>
-    <div class="table-wrap">
-      <table id="derivedTable">
-        <thead><tr id="tableHead"></tr></thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-
-<div class="dxl dxl-ribbon" style="max-width:1100px;margin:0 auto 30px">
-  <div class="dxl-seg">
-    <span class="dxl-mark">T</span>
-    <span style="display:flex;flex-direction:column">
-      <b style="font-size:13px">Tepna</b>
-      <span class="dxl-colophon">physiological-signal suite</span>
-    </span>
-  </div>
-  <div class="dxl-seg dxl-grow">
-    <span style="font-size:11.5px;color:var(--text2,#9FB0C3)">© 2026 <b>Michal Planicka</b> — Concept · Architecture · Algorithms</span>
-    <span class="dxl-disclaimer">Not a medical device · does not diagnose or treat · not FDA/CE cleared · research &amp; personal use only · ◈ Made in Asheville, NC</span>
-  </div>
-  <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
-</div>
+    <footer class="dx-foot"><span class="dx-ready" id="dxReady">Ready</span><span>HRVDex</span><span class="version-badge">v1.0</span></footer>
 <script src="dex-actions.js"></script>
 <script src="hrvdex-chart.js"></script>
 <script src="kernel-constants.js"></script>
@@ -1435,6 +1857,8 @@ body.light .topbar::after{ opacity:.25; }
 <script src="dex-escape.js"></script>
 <script src="dex-profile.js"></script>
 <script src="hrvdex-registry.js"></script>
+<script src="dex-parts-render.js"></script>
+<script src="hrvdex-look-render.js"></script>
 <script src="quantity.js"></script>
 <script src="clock.js"></script>
 <!-- ESM-MIGRATION Phase 4: namespaced load — the DSP attaches ONLY its namespace (no bare-global
@@ -1458,32 +1882,6 @@ body.light .topbar::after{ opacity:.25; }
   </main>
 </div>
 <button id="backToTop" data-act="scrollTop" aria-label="Back to top" title="Back to top">↑</button>
-<button id="themeToggleBtn" data-act="toggleTheme" title="Toggle light / dark mode" aria-label="Toggle light/dark theme">
-  <span class="theme-icon" id="themeIcon">☀️</span>
-  <span id="themeLabel">Light</span>
-</button>
-
-<!-- ── Mobile bottom navigation (mirrors OxyDex) ─────────────── -->
-<nav class="mobile-nav" id="mobileNav" role="navigation" aria-label="Main navigation">
-  <div class="mobile-nav-modes" role="group" aria-label="Detail level">
-    <button class="mnav-mode-btn" data-mode="core"     data-act="setMode" data-mode="core">Core</button>
-    <button class="mnav-mode-btn" data-mode="advanced" data-act="setMode" data-mode="advanced">Advanced</button>
-    <button class="mnav-mode-btn" data-mode="research" data-act="setMode" data-mode="research">Research</button>
-  </div>
-  <div class="mobile-nav-items">
-    <button class="mobile-nav-item active" data-act="hrvNavTo" data-nav="overview"><span class="mobile-nav-icon">📈</span>Overview</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="timeDomain"><span class="mobile-nav-icon">⏱</span>Time</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="freqDomain"><span class="mobile-nav-icon">🌊</span>Freq</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="composite"><span class="mobile-nav-icon">🧮</span>Composite</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="rolling"><span class="mobile-nav-icon">🔄</span>Rolling</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="clinical"><span class="mobile-nav-icon">🏥</span>Clinical</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="poincare"><span class="mobile-nav-icon">🔵</span>Poincaré</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="cognitive"><span class="mobile-nav-icon">🧠</span>Cognitive</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="patterns"><span class="mobile-nav-icon">📊</span>Patterns</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="fitness"><span class="mobile-nav-icon">🏃</span>Fitness</button>
-    <button class="mobile-nav-item" data-act="hrvNavTo" data-nav="raw"><span class="mobile-nav-icon">📋</span>Raw</button>
-    <button class="mobile-nav-item" data-act="scrollToEl" data-target="profilePanel"><span class="mobile-nav-icon">⚙</span>Profile</button>
-  </div>
-</nav>
+<script src="dex-ui-render.js"></script>
 </body>
 </html>

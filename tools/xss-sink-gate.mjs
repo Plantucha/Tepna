@@ -345,6 +345,12 @@ const ALLOW = [
       'the one writer that adds to an element of the OxyDex pages. It gets a badge of the registry with a literal grade, a literal sentence, or a flagged number whose name and value are the text of a tile and pass esc. No file name reaches it.'
   },
   {
+    file: 'hrvdex-look-render.js',
+    match: 'el.innerHTML = h',
+    reason:
+      'the one writer of the HRVDex pages. The charts hold literal markup, literal series names, numbers and dates that the app made from tMs. A metric name of the two lists and the date of a point or a row pass esc. A badge is the markup of the registry. A group in tests/dex-tests.js gives it a date with markup in it. No file name and no free text of a file reaches it.'
+  },
+  {
     file: 'pulsedex-look-render.js',
     match: 'el.innerHTML = html',
     reason:

@@ -997,7 +997,7 @@
           function (m) {
             said.push(m);
           },
-          'No measurement in this scope. Widen the window, or turn the morning-only filter off.'
+          'No measurement in this scope. Widen the window, or choose “All measurements”.'
         );
         return { rows: fn('the CSV export'), said: said };
       }
@@ -1007,7 +1007,7 @@
       T.ok('A4 · the refusal names the export it refused', /the CSV export/.test(r0.said.join(' ')), r0.said.join(' | '));
       var r1 = viewRealm([{ _tMs: 1 }], []);
       T.eq('A4 · a loaded store with an empty view writes no file either', r1.rows, null);
-      T.ok('A4 · …and the status names the two filters a reader can widen', /Widen the window/.test(r1.said.join(' ')) && /morning-only/.test(r1.said.join(' ')), r1.said.join(' | '));
+      T.ok('A4 · …and the status names the two filters a reader can widen', /Widen the window/.test(r1.said.join(' ')) && /All measurements/.test(r1.said.join(' ')), r1.said.join(' | '));
       var r2 = viewRealm([{ _tMs: 1 }], [{ _tMs: 1 }]);
       T.ok('A4 · CONTROL · one row in scope exports, and says nothing', r2.rows && r2.rows.length === 1 && r2.said.length === 0, 'said: ' + r2.said.join(' | '));
       T.ok(
@@ -1193,11 +1193,15 @@
       T.ok('…and the slice writes no innerHTML', /innerHTML/.test(slice) === false, slice.replace(/\s+/g, ' ').slice(0, 150));
 
       var bar = {
+        marks: {},
         wroteHtml: null,
         textContent: '',
         kids: [],
         classList: {
-          add: function () {}
+          add: function () {},
+          toggle: function (c, on) {
+            bar.marks[c] = !!on;
+          }
         },
         appendChild: function (n) {
           this.kids.push(n);
@@ -1227,6 +1231,7 @@
       var hostile = '⚠ Could not read <img src=x onerror=alert(1)>.csv — the browser refused the read.';
       fn(hostile);
 
+      T.eq('a line that starts with a warning sign marks the bar', bar.marks.warn, true);
       T.ok('the bar takes no HTML at all', bar.wroteHtml === null, 'innerHTML write=' + JSON.stringify(bar.wroteHtml));
       var dots = bar.kids.filter(function (k) {
         return k.className === 'status-dot';
@@ -88500,6 +88505,190 @@
 
     /* The pages of the OxyDex look, run with made-up results. The page below knows only an element that the source page
        has or that the file itself wrote before, so a chart with no place on the page draws nothing and its leg reds. */
+    group('HRVDex pages — the cards show the row, and an absent value keeps its reason', 'hrvdex-look-render · absence · escape', function (T) {
+      var src = env.sources || {},
+        look = src['hrvdex-look-render.js'] || '',
+        parts = src['dex-parts-render.js'] || '',
+        render = src['hrvdex-render.js'] || '';
+      if (!look || !parts || !render) {
+        T.skip('the HRVDex page file and its parts', 'not loaded in this runner');
+        return;
+      }
+      var at = render.indexOf('const HRV_BANDS = {'),
+        bands = new Function(render.slice(at, render.indexOf('\n};', at) + 3) + 'return HRV_BANDS;')();
+      var els = {},
+        node = function () {
+          var cls = {};
+          return {
+            innerHTML: '',
+            textContent: '',
+            hidden: false,
+            value: '',
+            style: {},
+            dataset: {},
+            children: [],
+            childNodes: [],
+            classList: { contains: (c) => !!cls[c], add: (c) => (cls[c] = 1), remove: (c) => delete cls[c], toggle: (c, on) => (on ? (cls[c] = 1) : delete cls[c]) },
+            addEventListener: function () {},
+            querySelector: () => null,
+            querySelectorAll: () => []
+          };
+        },
+        el = (k) => els[k] || (els[k] = node());
+      var doc = {
+        body: node(),
+        getElementById: (id) => (/^(hxSummary|corrHeatmap|hxPairs|hxSpan|hxNew|hxCover|hxScope)$/.test(id) ? el(id) : null),
+        querySelector: (q) => (/^\.ov-tiles\[data-t="/.test(q) ? el(q.slice(18, -2)) : null),
+        querySelectorAll: (q) =>
+          q === '.ov-tiles[data-t]'
+            ? Object.keys(els)
+                .filter((k) => !/^hx|^corr/.test(k))
+                .map(el)
+            : [],
+        addEventListener: function () {}
+      };
+      var esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      var when = '2026-02-03 07:00';
+      var w = {
+        document: doc,
+        HRV_BANDS: bands,
+        HrvChartBadges: { MAP: {} },
+        HEATMAP_METRICS: ['_rmssd', '_sdnn'],
+        MetricRegistry: { badge: (g) => '<i data-g="' + g + '"></i>' },
+        evBadge: (l) => '<i data-l="' + l + '"></i>',
+        matchMedia: () => ({ matches: false, addEventListener: function () {} }),
+        escHTML: esc,
+        hrvCardRow: (r) => r,
+        hrvRowWhen: () => when,
+        hrvRowDay: (r) => new Date(r._date.getTime()).toISOString().slice(0, 10),
+        hrvKindDelta: (r, q, f) => ({ delta: r[f] - q[f] }),
+        _patVals: () => [],
+        _patLabel: (k) => k,
+        _patShort: (k) => k,
+        _patUnit: () => '',
+        _patMedian: () => null,
+        _patMean: () => null,
+        _patStd: () => null,
+        _patPearson: (a, b) => (a.length > 2 ? { r: -0.5, n: b.length } : { r: null, n: b.length })
+      };
+      var Obs = function () {
+        this.observe = function () {};
+      };
+      new Function('window', 'document', parts)(w, doc);
+      new Function('window', 'document', 'MutationObserver', look)(w, doc, Obs);
+      if (!w.HrvLook) {
+        T.ok('the page file gives its interface', false);
+        return;
+      }
+      var row = (day, o) =>
+        Object.assign({ _date: new Date(Date.UTC(2026, 1, day, 7)), _hrv: 60, _rmssd: 41.4, _sdnn: 60.6, d_si: 90, d_lfhf: 1.5, d_bap: null, _bapReason: 'profile-population-default:age+sbp+dbp' }, o);
+      var draw = function (rows, profile) {
+        w.HrvLook.draw({ rows: rows, all: rows, kpiRows: rows, sm: 0, charts: {}, camq: [], profile: profile || { weight: 80, height: 180, sbp: 120, dbp: 80 } });
+      };
+      var cards = (page) => el(page).innerHTML.split('<div class="ov-tile"').slice(1);
+      var text = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      var one = (page, name) => cards(page).find((c) => text(c).indexOf(name) >= 0) || '';
+
+      draw([row(1), row(3, { _rmssd: 44.2 })]);
+      T.eq('the overview holds twelve cards', cards('overview').length, 12);
+      T.eq('and All Numbers holds the 28 old cards', cards('numbers').length, 28);
+      T.eq(
+        'each card has an evidence mark',
+        ['overview', 'hrvar', 'trend', 'freq', 'poin', 'stress', 'scores', 'fit', 'numbers'].filter((p) => cards(p).some((c) => !/<i data-[lg]=/.test(c))),
+        []
+      );
+      T.ok('a card shows the newest row', /44\.2/.test(one('overview', 'rMSSD')), one('overview', 'rMSSD'));
+      T.ok('🔴 a score that no row holds is a dash with its reason, not 0', /—/.test(one('overview', 'Stress')) && /no score in this row/.test(one('overview', 'Stress')), one('overview', 'Stress'));
+      T.ok('a day with no reading counts as absent', /2 of 3 days/.test(el('hxCover').textContent), el('hxCover').textContent);
+      T.ok(
+        '🔴 the adaptation potential names the absent profile terms',
+        /your profile has no age or blood pressure/.test(one('fit', 'Baevsky adaptation potential')),
+        one('fit', 'Baevsky adaptation potential')
+      );
+      T.ok('and the summary says the same', /adaptation potential has no value: your profile has no age or blood pressure/.test(text(el('hxSummary').innerHTML)));
+      T.ok('BMI from default values says so', /from default values, not yours/.test(one('fit', 'BMI')), one('fit', 'BMI'));
+
+      draw([row(3, { _valueReason: 'clock-seam', d_lfhf: null })]);
+      T.ok('🔴 a refused value shows the clock step', /refused: the clock made a step/.test(one('overview', 'LF/HF')), one('overview', 'LF/HF'));
+
+      draw([row(3, { d_all_night: true })]);
+      T.ok(
+        '🔴 a whole night gets no morning range on its card',
+        /the morning range does not apply/.test(one('overview', 'LF/HF')) && !/0\.4–2\.5/.test(one('overview', 'LF/HF')),
+        one('overview', 'LF/HF')
+      );
+      T.ok('and no place in the summary ranges', !/range 0\.4–2\.5/.test(el('hxSummary').innerHTML) && /LF\/HF is from a whole night/.test(el('hxSummary').innerHTML));
+      draw([row(3)]);
+      T.ok('CONTROL: a morning row keeps the range', /range 0\.4–2\.5/.test(el('hxSummary').innerHTML) && /0\.4–2\.5/.test(one('overview', 'LF/HF')));
+
+      /* A limit on a card is text, so each one is read against the table. */
+      var note = (k) => w.HrvLook.CARDS[k][6]({ profile: {} });
+      var has = {
+        rm: 'good',
+        sd: 'good',
+        stress: 'good',
+        energy: 'good',
+        coh: 'good',
+        si: 'good',
+        cv: 'good',
+        vei: 'good',
+        cai: 'good',
+        z: 'good',
+        efc: 'good',
+        pti: 'good',
+        wel: 'good',
+        ent: 'good',
+        vlfs: 'good',
+        pnsE: 'good',
+        v1: 'good',
+        v7: 'good',
+        sf: 'warn',
+        bap: 'good'
+      };
+      T.eq(
+        'the limit on each card is the limit of the table',
+        Object.keys(has).filter(function (k) {
+          var b = bands[w.HrvLook.CARDS[k][3]];
+          var n = (
+            note(k)
+              .replace(/−/g, '-')
+              .match(/-?\d+(?:\.\d+)?/g) || []
+          ).map(Number);
+          return !b || n.indexOf(b[has[k]]) < 0;
+        }),
+        []
+      );
+      T.ok(
+        'and so are the two ends of each range',
+        note('lfhf').indexOf(bands.d_lfhf.lo + '–' + bands.d_lfhf.hi) >= 0 &&
+          note('ratio').indexOf(bands.d_sd1_sd2.lo + '–' + bands.d_sd1_sd2.hi) >= 0 &&
+          /'Threshold 0\.9', data: rows\.map\(\(\) => 0\.9\)/.test(render) &&
+          note('rs') === 'app limit: 0.5–0.9' &&
+          note('vh') === 'app limits: ' + bands.d_vlf_hf.good + ' and ' + bands.d_vlf_hf.warn
+      );
+      T.eq(
+        'only the five numbers with a source say "reference range"',
+        Object.keys(w.HrvLook.CARDS).filter((k) => {
+          try {
+            return /reference range/.test(note(k));
+          } catch (_) {
+            return false;
+          }
+        }),
+        ['rm', 'sd', 'lfhf', 'si', 'bap']
+      );
+
+      when = '<img src=x>';
+      draw([row(3)]);
+      T.ok('🔴 a date with markup in it stays text', el('hxSummary').innerHTML.indexOf('<img') < 0 && el('hxSummary').innerHTML.indexOf('&lt;img') >= 0);
+
+      w.HrvLook.clear('No measurement in this scope.');
+      T.eq('🔴 an empty scope leaves no number on a page', ['overview', 'fit', 'numbers'].map((p) => el(p).innerHTML).join('') + el('hxSummary').textContent, '');
+      T.ok('and it shows the cause', el('hxScope').textContent === 'No measurement in this scope.' && !el('hxScope').hidden && doc.body.classList.contains('hx-noscope'));
+      draw([row(3)]);
+      T.ok('a new draw takes the cause away', el('hxScope').hidden && !doc.body.classList.contains('hx-noscope'));
+    });
+
     group('OxyDex pages — the pages show the finished result, and an absent value keeps its reason', 'oxydex-look-render · absence · escape', function (T) {
       var src = env.sources || {},
         look = src['oxydex-look-render.js'] || '',
@@ -90794,7 +90983,7 @@
         T.skip('ans-design.css + HRVDex.src.html readable', 'ans-design.css is in env.sources and the page is in env.srcHtml');
         return;
       }
-      T.ok('the page holds chart cards with a tier, so the rule has a subject', /class="chart-card"[^>]*data-tier=/.test(page));
+      T.ok('the page holds chart cards with a tier, so the rule has a subject', /class="chart-card gc"[^>]*data-tier=/.test(page));
       var rules = css.replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{}]+\{[^{}]*\}/g) || [];
       var blocked = [];
       rules.forEach(function (r) {
@@ -155506,6 +155695,7 @@
         'eegdex-render.js',
         'eegdex-night-render.js',
         'oxydex-look-render.js',
+        'hrvdex-look-render.js',
         'pulsedex-look-render.js',
         'dex-ui-render.js',
         'dex-parts-render.js',
@@ -155587,6 +155777,11 @@
         'oxydex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
           'a row of a card': /<div class="ox-line"><span>\$\{name\} \$\{label \? badge\(label\) : ''\}<\/span>/
+        },
+        'hrvdex-look-render.js': {
+          'a number card': /\$\{gradeOf\(src\)\}/,
+          'a row of the summary': /<div class="row"><span>\$\{n\} \$\{global\.evBadge\(src\)\}/,
+          'a row of the matrix': /<tr><th>\$\{name\(a\)\} \$\{global\.evBadge\(global\._patLabel\(a\)\)\}<\/th>/
         },
         'pulsedex-look-render.js': {
           'the title of a card': /<div class="card-h">\$\{title\} \$\{label \? badge\(label\) : ''\}<\/div>/,
@@ -183614,7 +183809,7 @@
         T.eq('A2 · the KPI strip holds no stale number', els.kpiStrip.innerHTML, '');
         T.eq('A2 · the sidebar readiness badge is hidden', els.sidebarReadinessBadge.style.display, 'none');
         T.ok('A2 · the hero states the empty scope', els.heroWrap.innerHTML.indexOf(env.HrvEmptyScopeMsg) >= 0, els.heroWrap.innerHTML);
-        T.ok('A2 · the message names the two filters a reader can widen', /Widen the window/.test(env.HrvEmptyScopeMsg) && /morning-only/.test(env.HrvEmptyScopeMsg), env.HrvEmptyScopeMsg);
+        T.ok('A2 · the message names the two filters a reader can widen', /Widen the window/.test(env.HrvEmptyScopeMsg) && /All measurements/.test(env.HrvEmptyScopeMsg), env.HrvEmptyScopeMsg);
         T.ok('A2 · the paint asked for every id it cleared (ANTI-VACUITY)', asked.length >= 6, asked.join(','));
         // A doc-less call clears nothing and still answers, so no shell throws on it.
         T.eq(
@@ -183653,7 +183848,10 @@
         T.ok('A6 · no Resting HR cell hardcodes the good class any more', !/st\('Resting HR'[^\n]*'good'\)/.test(rsrc));
         T.ok('A9 · rerender takes its KPI rows from the SCOPE', /const kpiRows = hrvKpiRows\(rows\);/.test(rsrc));
         T.ok('A9 · the allRows morning filter is gone (ANTI-VACUITY)', !/morningRows = allRows\.filter/.test(rsrc));
-        T.ok('A2 · the empty scope paints before it returns', /if \(!rows\.length\) \{\s*\n\s*hrvPaintEmptyScope\(\);\s*\n\s*return;/.test(rsrc));
+        T.ok(
+          'A2 · the empty scope paints before it returns',
+          /if \(!rows\.length\) \{\s*\n\s*hrvPaintEmptyScope\(\);\s*\n\s*if \(window\.HrvLook\) window\.HrvLook\.clear\(HRV_EMPTY_SCOPE_MSG\);\s*\n\s*return;/.test(rsrc)
+        );
         T.ok('A12 · clearAll empties the review card', /hrvClearReviewCard\(document\.getElementById\('hrvReviewCard'\)\)/.test(asrc));
         T.ok('A12 · clearAll clears the render surfaces too', /if \(typeof hrvClearSurfaces === 'function'\) hrvClearSurfaces\(\);/.test(asrc));
       }
@@ -233351,41 +233549,42 @@
             T.ok('guide · ' + n + ' is a vendor score with no method of ours', /its method is not published/.test(c) && !/Formula|Method|blend/.test(c), c.slice(0, 300) || 'NO CARD');
           });
           T.ok('guide · no source line number', !/\.js:\d+/.test(guide));
-          var chartP = function (id) {
+          /* The card of a graph, from its title to the end of its method text. */
+          var chartCard = function (id) {
             var at = page.indexOf('<canvas id="' + id + '"');
-            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('<p>', at), at));
+            return at < 0 ? '' : plain(page.slice(page.lastIndexOf('class="chart-card', at), page.indexOf('</details>', at)));
           };
           var capWant = {
-            ch_ov_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
-            ch_lfhf: B.d_lfhf.lo + '–' + B.d_lfhf.hi,
-            ch_ov_vei: '>' + B.d_vei.good,
-            ch_vei: '>' + B.d_vei.good,
-            ch_sd1sd2_ratio: B.d_sd1_sd2.lo + '–' + B.d_sd1_sd2.hi,
-            ch_cai: '>' + B.d_cai.good + ' good · ' + B.d_cai.warn + '–' + B.d_cai.good,
-            ch_vlf_hf_sai: 'VLF/HF ≥' + B.d_vlf_hf.warn,
-            ch_bap: 'at ' + B.d_bap.good + ' and below, and red above ' + B.d_bap.warn
+            ch_ov_lfhf: ['reference range ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi],
+            ch_lfhf: ['reference range ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi],
+            ch_ov_si: ['AMo50 ÷ (2 × Mode × MxDMn)', 'below ' + B.d_si.good, 'A value of ' + B.d_si.warn + ' and more'],
+            ch_si: ['AMo50 ÷ (2 × Mode × MxDMn)', 'below ' + B.d_si.good, 'A value of ' + B.d_si.warn + ' and more'],
+            ch_bap: [B.d_bap.good.toFixed(2), 'above ' + B.d_bap.warn]
           };
-          T.eq(
-            'page captions · each stated limit is the table limit',
-            Object.keys(capWant)
-              .filter(function (id) {
-                return chartP(id).indexOf(capWant[id]) < 0;
-              })
-              .map(function (id) {
-                return id + ': ' + chartP(id);
-              })
-              .join(' | '),
-            ''
-          );
-          var siCaps = (page.match(/<p>AMo50[^\n]*<\/p>/g) || []).map(plain);
-          T.ok(
-            'page captions · Baevsky has no square and the table limits',
-            siCaps.length === 2 &&
-              siCaps.every(function (c) {
-                return c.indexOf('AMo50 / (2 × Mode × MxDMn)') >= 0 && c.indexOf('<' + B.d_si.good) >= 0 && (c.indexOf('stress') < 0 || c.indexOf('stress ≥' + B.d_si.warn) >= 0);
+          Object.keys(capWant).forEach(function (id) {
+            var c = chartCard(id);
+            T.eq(
+              'page captions · ' + id + ' states the limits of the table',
+              capWant[id].filter(function (t) {
+                return c.indexOf(t) < 0;
               }),
-            siCaps.join(' | ')
-          );
+              []
+            );
+          });
+          /* The other graphs get their limit from the drawn line, so the page states no second copy of it. */
+          capWant = {
+            ch_ov_vei: ['The limit ' + B.d_vei.good],
+            ch_vei: ['The limit ' + B.d_vei.good],
+            ch_vlf_hf_sai: ['limits ' + B.d_vlf_hf.good + ' and ' + B.d_vlf_hf.warn]
+          };
+          Object.keys(capWant).forEach(function (id) {
+            T.ok('page captions · ' + id + ' states the limits of the table', chartCard(id).indexOf(capWant[id][0]) >= 0, chartCard(id));
+          });
+          ['ch_sd1sd2_ratio', 'ch_cai'].forEach(function (id) {
+            var c = chartCard(id);
+            T.ok('page captions · ' + id + ' has a card', c.length > 40, c);
+            T.ok('page captions · ' + id + ' types no limit by hand', !/limits? [\d.]|[<>≥≤] ?\d/.test(c), c);
+          });
           H.run('HRV_BANDS.d_lfhf.hi = 2.3;');
           var line = JSON.parse(H.run('JSON.stringify(hrvLimitLine("d_lfhf", "hi", "Upper opt", [1, 2], "green"))'));
           H.run('HRV_BANDS.d_lfhf.hi = 2.5;');
@@ -233885,7 +234084,7 @@
           var ckSrc = String((env.sources || {})['hrvdex-render.js'] || '');
           T.eq('#24321 · the four pattern charts take the chart rows', ckSrc.split('const rows = hrvChartRows(hrvPageRows()).rows;').length - 1, 4);
           T.eq('#24321 · and only the page draw reads the full scope', ckSrc.split('const rows = hrvPageRows();').length - 1, 1);
-          T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('renderCardiovascularResearch(plot.rows);') > 0);
+          T.ok('#24321 · the CAMQ chart takes them too', ckSrc.indexOf('camq = renderCardiovascularResearch(plot.rows) || [];') > 0);
           ck = kindLoad(['spot', 'overnight', 'overnight', 'overnight'], 'allnight');
           T.eq('#24321 · window medians win when they have more rows', ck.sdnn, [42, 43, 44]);
           T.ok('#24321 · the note names the median and one recording left out', /draw 3 recordings \(median SDNN of short windows\)\. They leave out 1 recording with/.test(ck.note), ck.note);
@@ -234317,19 +234516,30 @@
           T.ok('S7-F6 · ANTI-VACUITY: the own export loads with its two measurements', S7.sb.__rv.ok === true && S7.sb.__rv.measurements.length === 2, String(S7.sb.__rv.ok));
           T.eq('S7-F6 · ANTI-VACUITY: and the log stays empty', S7.sb.HRVDex.allRows.length, 0);
           T.eq('🔴 S7-F6 · an empty log gives an empty view', S7.run('try { HRVDex._bare.getFilteredRows().length } catch (e) { String(e) }'), 0);
-          S7.sb.setTimeout = function (f) {
-            f();
-          };
-          var s7tabs = (fs.readFileSync(require('path').resolve('HRVDex.src.html'), 'utf8').match(/class="tab(?: active)?" data-act="switchTab" data-tab="\w+"/g) || []).map(function (m) {
-            return /data-tab="(\w+)"/.exec(m)[1];
+          /* The pages draw one time, and a tab id only names a page. */
+          var s7page = fs.readFileSync(require('path').resolve('HRVDex.src.html'), 'utf8');
+          var s7tabs = (s7page.match(/id="tab-\w+"/g) || []).map(function (m) {
+            return m.slice(8, -1);
           });
-          T.eq('S7-F6 · ANTI-VACUITY: the page has eleven tabs', s7tabs.length, 11);
+          T.eq('S7-F6 · ANTI-VACUITY: the page holds the eleven old tab ids', s7tabs.length, 11);
+          S7.run('__had = window.DexUI; __went = []; window.DexUI = { show: function (p) { __went.push(p); } };');
           s7tabs.forEach(function (id) {
-            S7.doc.getElementById('heroWrap').innerHTML = 'old';
             S7.sb.__tab = id;
-            T.eq('🔴 S7-F6 · a click on the tab ' + id + ' does not stop', S7.run('try { switchTab(__tab, null); "" } catch (e) { String(e) }'), '');
-            T.ok('S7-F6 · and the tab ' + id + ' shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
+            T.eq('🔴 S7-F6 · the old tab id ' + id + ' does not stop', S7.run('try { switchTab(__tab); "" } catch (e) { String(e) }'), '');
           });
+          var went = JSON.parse(S7.run('JSON.stringify(__went)'));
+          T.eq('S7-F6 · each old tab id opens a page', went.length, 11);
+          T.eq(
+            'S7-F6 · and each of these pages is in the menu',
+            went.filter(function (p) {
+              return s7page.indexOf('data-page="' + p + '"') < 0 || !new RegExp('data-view="(?:[^"]* )?' + p + '(?: [^"]*)?"').test(s7page);
+            }),
+            []
+          );
+          S7.run('window.DexUI = __had;');
+          S7.doc.getElementById('heroWrap').innerHTML = 'old';
+          T.eq('🔴 S7-F6 · a draw of the empty log does not stop', S7.run('try { rerender(); "" } catch (e) { String(e) }'), '');
+          T.ok('S7-F6 · and it shows the empty text', s7html('heroWrap').indexOf('No measurement in this scope') >= 0, s7html('heroWrap').slice(0, 120));
           S7.run('HRVDex.windowDays = 999');
 
           /* Tern #31419, FIX 3. Seven rows, five of them refused with no block. The line counts two. */
