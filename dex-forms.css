@@ -19,10 +19,11 @@ body.light .fm-card { --fm-on: #0d8077; --fm-off: #93a5b8; --fm-low: #c9a24a; }
 .fm-bar + .fm-ax span:first-child { transform: none; }
 .fm-parts { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
 .fm-card .fm-parts :is(th, td) { padding: 6px 0; border: 0; border-top: 1px solid var(--border); vertical-align: top; background: none; color: var(--text); font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; }
-.fm-parts th { text-align: left; white-space: normal; }
+.fm-card .fm-parts th { padding-left: 22px; text-align: left; white-space: normal; }
 .fm-card .fm-parts td { text-align: right; white-space: nowrap; padding-left: 14px; font-variant-numeric: tabular-nums; }
-.fm-parts small { display: block; margin-left: 22px; color: var(--text3); font-size: 11.5px; }
+.fm-parts small { display: block; color: var(--text3); font-size: 11.5px; }
 .fm-key { display: inline-block; width: 13px; height: 13px; margin-right: 9px; border-radius: 3px; vertical-align: -2px; }
+.fm-parts .fm-key { margin-left: -22px; }
 .fm-cap { margin: 10px 0 0; color: var(--text3); font-size: 12px; }
 .fm-row { display: grid; grid-template-columns: 150px 120px minmax(0, 1fr) 112px; gap: 4px 16px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border); }
 .fm-row:first-child { border-top: 0; }

@@ -259,7 +259,7 @@
       The stretches are those of the signal lane, so the bar and the lane agree. */
   function timeParts(r, total, toSec) {
     const F = window.DexForms,
-      o = { title: 'Recorded time', label: 'Coverage' };
+      o = { title: 'Recorded Time', label: 'Coverage' };
     const t = r.times || [];
     if (!window.ECGNight || !toSec || !t.length || !(total > 0)) return F.absent(o, 'the analysis found no beat in this recording');
     const { out, low } = window.ECGNight.signalSpans(r, total, toSec),
