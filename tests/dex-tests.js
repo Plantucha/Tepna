@@ -222635,6 +222635,29 @@
       }
       T.eq('the rMSSD tile of the Whole Night page and of the Variability page carry the sentence once', tiles(31.2).join(' | '), 'tile 1 | tile 1');
       T.eq('a tile with no rMSSD carries none', tiles(null).join(' | '), 'tile 0 | tile 0');
+      /* The headline card of All Numbers (#31701): the real renderHero of the profile file, on a stub page. */
+      function hero(rm) {
+        var els = {};
+        var el = function (id) {
+          return (els[id] = els[id] || {
+            innerHTML: '',
+            textContent: '',
+            dataset: {},
+            style: { setProperty: () => {} },
+            classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+            setAttribute: () => {}
+          });
+        };
+        var w = {};
+        new Function('window', 'document', prof)(w, { getElementById: el, querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {} });
+        w.PPGProfile.renderHero({ dispRm: rm, dispHr: 60, rhrEff: 60, expRmssd: 39, expRHR: 61, ageEntered: true, profile: { age: 42 }, perfusionIndex: 2, site: 'wrist', durSec: 1800, dispSd: 50 });
+        var h = els.heroWrap.innerHTML;
+        return (
+          (/readiness-score"[^>]*>([^<]*)</.exec(h) || [])[1] + ' ' + (h.split('<div class="readiness-note">' + WORDS + '</div>').length - 1) + ' ' + (h.split('A pulse sensor can read').length - 1)
+        );
+      }
+      T.eq('the headline card carries the sentence once beside its value', hero(31.2), '31 1 1');
+      T.eq('a headline card with no rMSSD carries none', hero(null), '— 0 0');
       /* The 5-minute chart: the block of the app that writes the card, run on made-up windows. */
       var from = app.indexOf('const rmPts = holesCut('),
         end = "$('trendCard').style.display = 'block';";

@@ -584,6 +584,7 @@
       `<div class="readiness-tier">${tier}</div>` +
       (subsHtml ? `<div class="readiness-scores-grid">${subsHtml}</div>` : '') +
       `<div class="readiness-note">${ageNote}</div>` +
+      (rmssdPulseNote(rm) ? `<div class="readiness-note">${rmssdPulseNote(rm)}</div>` : '') +
       (chips ? `<div class="readiness-zones">${chips}</div>` : '') +
       `</div>`;
     const srbScore = $('srbScore'),
