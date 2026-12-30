@@ -25,8 +25,8 @@
       "clock-seam.js": "5ae2a61834be",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
-      "oxydex-profile.js": "4708fa38b765",
-      "oxydex-dsp.js": "56720c52f62f"
+      "oxydex-profile.js": "40a7c6d6ab3d",
+      "oxydex-dsp.js": "45c1a307f386"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1263,11 +1263,25 @@
       "old": "2f0de1c7c5c7",
       "new": "5ae2a61834be",
       "reason": "The clock check gives no verdict for a window over a step that the scan could not settle, and a gap directly after a late row counts as lost time. The paper-scale rerun of 2026-12-29 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-30",
+      "file": "oxydex-profile.js",
+      "old": "4708fa38b765",
+      "new": "40a7c6d6ab3d",
+      "reason": "The default age is 42, the default of the shared profile. It was 49, which had no source. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-30",
+      "file": "oxydex-dsp.js",
+      "old": "56720c52f62f",
+      "new": "45c1a307f386",
+      "reason": "A saved review keeps every field of the night, the default age is 42, and a data gap is counted from one reading to the next reading. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-29T22:51:20.946Z",
+  "measuredAt": "2026-12-30T00:37:46.229Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "8c63eadae9"
+    "commit": "e9a97b7170"
   }
 }
