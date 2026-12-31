@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3f5167f5c463" data-compute-hash="f206deebfcb9">
+<html lang="en" data-manifest-hash="1c4ade0e9e99" data-compute-hash="f206deebfcb9">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-DSJtWkRV8RZO1lDkrOFuTGmH4PpBcmhQm9kKjSa2aLQ=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aWbgpkgt77ZYaS5Z1PFWSicRE2iUxselS1aXfkaEi2k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fw6quN5p9Ci+P3jMADiqpZ3KGbKfxxHJNfTq+1CLojI=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uQgglH/dhAyI1KcmuqHlskyGUsg4A63j0jyt4VsywK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-Cvtxe6f/wIyNvExm3e8mnYxMW/+SA8TKZ4deNT8O5gA=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-DSJtWkRV8RZO1lDkrOFuTGmH4PpBcmhQm9kKjSa2aLQ=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-FpgYNXGg869Zb/UIWwSQT4I91jTFne3P4ozzX25jvW4=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-VW1452o9xc7MLYPmoMq9juiZ96mFkomnTK/yI00dsBQ=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aWbgpkgt77ZYaS5Z1PFWSicRE2iUxselS1aXfkaEi2k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v5.1.0</title>
@@ -3757,6 +3757,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="ppgdex-workstation.css">/*
  * PpgDex Workstation skin
  * The rules for the pages of PpgDex.src.html. They change the look only. The shared look is in `dex-ui.css`,
@@ -4029,49 +4107,13 @@ main svg [stop-color="#FFB84D"] { stop-color: var(--amber); }
 body.light main svg [stroke="rgba(255,255,255,.07)"] { stroke: var(--border); }
 body.light main svg [stroke="rgba(255,255,255,.14)"] { stroke: var(--border2); }
 
-@keyframes ld-turn { to { transform: rotate(360deg); } }
-@keyframes ld-sweep { to { transform: translateX(100%); } }
-/* ── The load panel: page outline, ring, first figures, time left when this page measured a pace. ── */
-#ovLoad[hidden] { display: none; }
+/* ── A load. `dex-load.css` holds the ring and the outline; these lines are for this page alone. ── */
 body.is-loading :is(#prog, #proc) { display: none !important; }
 body.is-loading:not(.has-data) :is(#emptyInput, #dxEmpty) { display: none !important; }
-#ovLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
-.ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; overflow: hidden; }
-.ld-tile u:nth-child(1) { width: 52%; }
-.ld-tile u:nth-child(2) { width: 38%; height: 20px !important; }
-.ld-tile u:nth-child(3) { width: 70%; }
-.ld-c { min-height: 190px; display: grid; place-items: center; }
-.ld-tile, .ld-c { position: relative; overflow: hidden; }
-.ld-tile::after, .ld-c::after {
-  content: ''; position: absolute; inset: 0; transform: translateX(-100%); will-change: transform;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
-}
-.ld-main { min-height: 400px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
-.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
-.ld-s { color: var(--text3); font-size: 12px; }
-.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
-.ld-ring::before {
-  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
-}
-.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); will-change: transform; animation: ld-turn 1.4s linear infinite; }
-.ld-s:empty { display: none; }
-.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); will-change: transform; animation: ld-turn 1.1s linear infinite; }
-/* With a recording on the page, the outline would hide it: only the ring floats over a corner. */
-body.has-data #ovLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; }
-body.has-data #ovLoad .ld-sk { display: none; }
-body.has-data #ovLoad .ov-main { display: block; margin: 0; }
-body.has-data #ovLoad .ld-main { min-height: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
 /* The cards draw one after the other behind the outline, and show together. Their size stays, for the canvases. */
-body.is-loading:not(.has-data) main [data-view]:not(#ovLoad) { visibility: hidden; }
+body.is-loading:not(.has-data) main [data-view] { visibility: hidden; }
 /* The outline is the one of Whole Night. Another page shows the ring alone. */
-body.is-loading:not([data-dx="night"]) #ovLoad .ld-sk { display: none; }
-body.is-loading:not([data-dx="night"]) #ovLoad .ov-main { display: block; }
-/* A page of the menu that waits for its result turns a small ring. */
-body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [data-page="profile"])::after {
-  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
-}
+body.is-loading:not([data-dx="night"]) #dxLoad .ld-sk { display: none; }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -4252,8 +4294,8 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-page="files"], [dat
 
     <!-- ALERTS -->
     <div class="alert" id="alert"></div>
-    <!-- The page outline and the ring that stand here while a recording is read (`load`, ppgdex-render.js). -->
-    <div id="ovLoad" role="status" hidden></div>
+    <!-- The page outline and the ring that stand here while a recording is read (`dex-load-render.js`). -->
+    <div id="dxLoad" hidden></div>
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv pulse quality" hidden>Selected time <b></b> <span>back to the timeline</span></a>
 
     <!-- The box states why a page is empty. `dex-ui-render.js` puts the template of the cause into it. -->
@@ -30399,6 +30441,316 @@ __exports.PpgDex = window.PpgDex;
   };
 })(window);
 </script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear. A question goes with it
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
+ *   large({ mb, limit, sec, go, stop })  calls `go`, and asks first when `mb` is above `limit`. `sec` is what the app
+ *                                        measured for this amount. `more` takes the place of the last sentence
+ *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open,
+ *                                        and `o.steps` can grow during the load
+ *   soon(then)                           calls `then` when the panel stands on the screen
+ *   over(good)                           `done` or `stop`. A question that waits stays through these three calls
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    const q = { sec, gone: 0, last: now(), then };
+    if (under) under.quiet = q;
+    else quiet = q;
+  }
+
+  let asks = null; // the large files that wait for an answer
+  let under = null; // the load that runs behind the question: { at, what, o, sec, quiet }
+  let shown = null; // the last step of `quick`, in the same form
+  function large(o) {
+    if (!(o.mb > o.limit)) return o.go();
+    const was = asks;
+    if (part && shown) under = Object.assign(shown, { quiet, since: part.t0 });
+    const end = (then) => () => {
+      const u = under;
+      asks = under = null;
+      then();
+      if (!u || part || waits()) return;
+      // the load behind the question gets its ring and its limit of silence back
+      quick(u.at, u.what, Object.assign({}, u.o, { since: u.since }), u.sec);
+      if (u.quiet) watch(u.quiet.sec, u.quiet.then);
+    };
+    asks = o;
+    ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. ${o.more || 'The page gives no answer while it works.'}`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: end(o.go),
+      stop: end(o.stop)
+    });
+    if (was) was.stop(); // the second question takes the place of the first, and the first files are named
+  }
+  const waits = () => !!doc.getElementById('ldYes');
+  function quick(at, what, o, sec) {
+    if (waits()) {
+      // a load that began behind the question waits for its ring too
+      if (!under) under = { quiet: null, since: o.since > 0 ? o.since : now() };
+      Object.assign(under, { at, what, o, sec });
+      return;
+    }
+    if (!part) start(o);
+    steps = o.steps;
+    if (o.size > 0) part.size = o.size; // a file that joins makes the load larger
+    shown = { at, what, o, sec };
+    step(at, what, sec);
+  }
+  /** The app drops all of its work. The load behind a question goes too, so no answer brings its ring back. */
+  function clear() {
+    under = asks = shown = null;
+    stop();
+  }
+  function over(good) {
+    under = null;
+    if (waits()) return;
+    if (good) done();
+    else stop();
+  }
+  /* Work in one piece stops the page, so a panel that is not painted before it never shows. A hidden page paints
+     nothing, and the second timer then does the call. */
+  function soon(then) {
+    let went = false;
+    const go = () => {
+      if (!went) then();
+      went = true;
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 200);
+  }
+
+  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop: clear, watch, left, need };
+})();
+</script>
 <script data-inline-src="ppgdex-render.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("ppgdex-render.js",function(__require,__exports){
 /* ════════════════════════════════════════════════════════════════════════
  * Copyright 2026 Michal Planicka
@@ -31398,7 +31750,7 @@ window.evBadge = evBadge;
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  THE LOAD PANEL — page outline, ring, time left
+  //  THE LOAD — its steps, and the time left. `dex-load-render.js` draws the ring.
   // ════════════════════════════════════════════════════════════════════════
   /* The ring counts the real steps of the worker. The steps do not take the same time, so it names no share.
      THE TIME LEFT is an estimate from this load itself: the seconds gone, and the part of the work behind it
@@ -31424,88 +31776,75 @@ window.evBadge = evBadge;
     const before = sizes.slice(0, i).reduce((a, b) => a + b, 0);
     return reading + (1 - reading) * ((before + sizes[i] * LOAD_BEHIND[k]) / all);
   }
-  /* Whole seconds left, or null: too little is behind to say, or the load is past its estimate. */
-  function loadLeft(pace, mb, share, shareSec, goneSec) {
-    const whole = Number.isFinite(pace) && pace > 0 ? pace * mb : share >= 0.08 ? shareSec / share : null;
-    return whole !== null && whole > goneSec ? Math.ceil(whole - goneSec) : null;
+  /* The seconds that the whole load needs, or null: too little is behind to say. */
+  function loadWhole(share, shareSec) {
+    return share >= 0.08 ? shareSec / share : null;
   }
   const load = (() => {
-    let seq = null, // the drop that the panel shows
-      job = null,
-      tick = 0;
-    const el = (id) => document.getElementById(id);
-    const put = (id, text) => {
-      const n = el(id);
-      if (n && n.textContent !== text) n.textContent = text;
+    const jobs = new Map(); // the drops that still run, the newest last: the panel shows that one
+    const now = () => performance.now();
+    const top = () => [...jobs.keys()].pop();
+    const draw = (id) => {
+      const job = jobs.get(id);
+      if (!job || !job.msg || id !== top()) return;
+      const n = job.sizes.length,
+        st = loadStep(job.pct, job.i, Math.max(1, n)),
+        read = st.k === 0 && job.read > 0 ? ' ' + Math.floor(100 * Math.min(1, job.read)) + ' %' : '';
+      const o = {
+        title: 'Reading the recording, then its pulses, intervals and HRV',
+        steps: st.of,
+        key: job.mb >= 5 ? job.kind : '', // a very small file says nothing about the pace
+        size: job.mb,
+        since: job.t0,
+        stop: () => {
+          jobs.delete(id);
+          draw(top()); // an older drop that still runs gets the ring back
+          job.stop();
+        }
+      };
+      window.DexLoad.quick(st.at, job.msg + read, o, loadWhole(job.share, job.shareSec));
+      window.DexLoad.facts(n > 1 ? ['Recording ' + (job.i + 1) + ' of ' + n] : []);
     };
-    const pace = {}; // seconds for each MB, by kind of load
-    const now = () => performance.now() / 1000;
-    const paint = () => {
-      if (!job) return;
-      const left = loadLeft(job.pace, job.mb, job.share, job.shareSec, now() - job.t0);
-      put('ldLeft', left === null ? '' : 'About ' + left + ' s left');
-      const st = loadStep(job.pct, job.i, Math.max(1, job.sizes.length));
-      const ring = el('ldRing');
-      if (ring) ring.style.setProperty('--ld-p', String((100 * (st.k === 0 ? job.read : st.at)) / st.of));
-      put('ldAt', st.at + ' / ' + st.of);
-      put('ldStep', job.msg + (st.k === 0 && job.read > 0 ? ' ' + Math.floor(100 * Math.min(1, job.read)) + ' %' : ''));
-      put('ldWhich', job.sizes.length > 1 ? 'Recording ' + (job.i + 1) + ' of ' + job.sizes.length : '');
-    };
-    const mark = () => {
+    const mark = (id, job) => {
       const share = loadShare(job.kind, job.read, loadStep(job.pct, 0, 1).k, job.i, job.sizes);
       if (share > job.share) {
         job.share = share;
-        job.shareSec = now() - job.t0;
+        job.shareSec = (now() - job.t0) / 1000;
       }
-      paint();
+      draw(id);
     };
-    const mine = (id) => job !== null && id === seq;
+    /* A drop that ended, or that a person stopped, has no job. */
+    const change = (id, what) => {
+      const job = jobs.get(id);
+      if (!job) return;
+      Object.assign(job, what);
+      mark(id, job);
+    };
     return {
+      /* `what`: the kind of load, its size in MB, and what Stop does in the app */
       begin(id, what) {
-        const box = el('ovLoad');
-        if (!box) return;
-        seq = id;
-        job = { ...what, pace: pace[what.kind], t0: now(), pct: 0, msg: '', read: 0, i: 0, sizes: [], share: 0, shareSec: 0 };
-        const wait = '<div class="ld-wait"></div>';
-        const loadHtml =
-          `<div class="ov-tiles ld-sk">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
-          `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">Reading the recording, then its pulses, intervals and HRV</div><div class="ld-s" id="ldWhich"></div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
-          `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
-        box.innerHTML = loadHtml;
-        box.hidden = false;
-        document.body.classList.add('is-loading');
-        if (!document.body.classList.contains('has-data')) scrollTo(0, 0);
-        clearInterval(tick);
-        tick = setInterval(paint, 500);
-        paint();
+        window.DexLoad.over(false);
+        jobs.set(id, { ...what, t0: now(), pct: 0, msg: '', read: 0, i: 0, sizes: [], share: 0, shareSec: 0 });
       },
-      read(id, share) {
-        if (!mine(id)) return;
-        job.read = share;
-        mark();
-      },
+      read: (id, share) => change(id, { read: share }),
+      /* The next recording. Its first step draws it: until then the step is the one of the recording before it. */
       part(id, i, sizes) {
-        if (!mine(id)) return;
-        job.i = i;
-        job.sizes = sizes;
+        if (jobs.has(id)) Object.assign(jobs.get(id), { i, sizes });
       },
-      step(pct, msg) {
-        if (!job || !msg) return;
-        job.pct = pct;
-        job.msg = msg;
-        mark();
+      step(id, pct, msg) {
+        if (msg) change(id, { pct, msg });
       },
       /* `id` null ends every load: the page was cleared. Only a good load says something about the pace. */
       end(id, good) {
-        if (!job || (id !== null && id !== seq)) return;
-        const sec = now() - job.t0;
-        if (good && sec > 1 && job.mb > 0) pace[job.kind] = sec / job.mb;
-        clearInterval(tick);
-        job = null;
-        const box = el('ovLoad');
-        box.hidden = true;
-        box.textContent = '';
-        document.body.classList.remove('is-loading');
+        const mine = id === top();
+        if (id === null) {
+          jobs.clear();
+          return window.DexLoad.stop(); // a question goes too
+        }
+        if (!jobs.delete(id)) return;
+        if (!mine) return;
+        window.DexLoad.over(!!good);
+        draw(top());
       }
     };
   })();
@@ -31514,7 +31853,7 @@ window.evBadge = evBadge;
     load,
     loadStep,
     loadShare,
-    loadLeft,
+    loadWhole,
     PPGScope,
     limbShares,
     timeX,
@@ -34712,36 +35051,58 @@ const { PPGUI } = __require('ppgdex-render.js');
     return _laneURL ? new Worker(_laneURL) : null;
   }
   /* One lane for each drop. `run(step, data, say)` answers what the step answers, or throws its refusal.
-     When the worker cannot do a step, the page does it, and first repeats the parse that the worker held. */
-  function openLane() {
+     When the worker cannot do a step, the page does it, and first repeats the parse that the worker held.
+     A worker can die with no word. After `quietSec` seconds with no message, the step throws that reason, and the
+     next step gets a new worker. */
+  function openLane(/** @type {number} */ quietSec) {
     let worker = null,
       here = null,
       parsedFrom = null,
       broken = null, // why the worker stopped: it can stop while no step waits for it
       failed = (/** @type {string} */ _why) => {},
+      drop = (/** @type {Error} */ _why) => {}, // ends the step that waits
+      watch = 0,
       n = 0;
-    try {
-      worker = _laneWorker();
-      if (worker)
-        worker.onerror = (e) => {
-          if (e.preventDefault) e.preventDefault();
-          broken = e.message || 'the worker stopped';
-          failed(broken);
-        };
-    } catch (_e) {
-      worker = null; // the page does the work
-    }
+    const hire = () => {
+      try {
+        worker = _laneWorker();
+        if (worker)
+          worker.onerror = (e) => {
+            if (e.preventDefault) e.preventDefault();
+            broken = e.message || 'the worker stopped';
+            failed(broken);
+          };
+      } catch (_e) {
+        worker = null; // the page does the work
+      }
+    };
+    hire();
     const away = (step, data, say) =>
       new Promise((resolve, reject) => {
         const id = ++n;
         failed = (why) => resolve({ cannot: why });
+        drop = reject;
         if (broken) {
           failed(broken);
           return;
         }
+        let still = 0,
+          last = performance.now();
+        watch = setInterval(() => {
+          // a tab in the background or a computer that sleeps does not count as silence
+          const t = performance.now();
+          still += Math.min(t - last, 2000) / 1000;
+          last = t;
+          if (still < quietSec) return;
+          clearInterval(watch);
+          worker.terminate();
+          hire();
+          reject(new Error('no answer from the calculation in ' + quietSec + ' s'));
+        }, 1000);
         worker.onmessage = (e) => {
           const m = e.data;
           if (m.id !== id) return;
+          still = 0;
           if ('out' in m || m.cannot) resolve(m);
           else if (m.refused) reject(Object.assign(new Error(m.refused.message), m.refused));
           else say(m.pct, m.msg, m.read);
@@ -34751,7 +35112,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     return {
       async run(/** @type {string} */ step, /** @type {any} */ data, /** @type {any} */ say) {
         if (worker) {
-          const got = await away(step, data, say);
+          const got = await away(step, data, say).finally(() => clearInterval(watch));
           if (!got.cannot) {
             if (step === 'parse') parsedFrom = data;
             if (step === 'finish') got.out._fmt = { fmtClock: DSP.fmtClock, fmtClockSec: DSP.fmtClockSec, fmtDate: DSP.fmtDate, fmtDateTime: DSP.fmtDateTime };
@@ -34772,6 +35133,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       end() {
         if (worker) worker.terminate();
         worker = null;
+        drop(new Error('stopped')); // a step that waits ends here
       }
     };
   }
@@ -34807,18 +35169,51 @@ const { PPGUI } = __require('ppgdex-render.js');
     };
   }
 
+  /* The question before very large files. A made-up night of 105 MB took 4 seconds on the computer that measured
+     it, so 1,000 MB take most of a minute, and they hold much memory. */
+  const ASK_MB = 1000,
+    MB_PER_SEC = 20;
   function loadFiles(fileList) {
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
     if (!files.length) return;
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1e6;
+    window.DexLoad.large({
+      mb,
+      limit: ASK_MB,
+      sec: mb / MB_PER_SEC,
+      more: 'You can stop it at any time.',
+      go: () => readFiles(picked, mb),
+      stop: () => showErr('Not read, because you answered no: ' + files.map((f) => f.name).join(', ') + '.')
+    });
+  }
+  function readFiles(picked, mb) {
+    const files = picked.kept;
     const seq = ++SEQ;
-    const lane = openLane();
+    const lane = openLane(Math.round(60 + 3 * mb));
     const rawBytes = files.filter((f) => MUSE_RAW_RE.test(f.name)).reduce((a, f) => a + f.size, 0);
     const allBytes = files.reduce((a, f) => a + f.size, 0);
-    UI.load.begin(seq, { kind: !rawBytes ? 'file' : rawBytes === allBytes ? 'headband' : 'mixed', mb: allBytes / 1e6 });
+    let stopped = false; // a person pressed Stop: the sessions that are ready stay, and the rest is not read
+    const barOff = () => {
+      $('prog').classList.remove('show');
+      $('proc').textContent = '';
+    };
+    UI.load.begin(seq, {
+      kind: !rawBytes ? 'file' : rawBytes === allBytes ? 'headband' : 'mixed',
+      mb,
+      stop: () => {
+        stopped = true;
+        lane.end();
+        barOff();
+        showErr('The load was stopped. No session was added.');
+      }
+    });
+    $('alert').classList.remove('show'); // the message of an earlier load
     let shown = null; // the session of this drop that the page opened with, while the others are still read
-    const say = (pct, msg) => {
-      if (seq >= CLEAR_SEQ) progress(pct, msg);
+    const progress = (pct, msg) => {
+      if (stopped || seq < CLEAR_SEQ) return;
+      UI.load.step(seq, pct, msg);
+      progressBar(pct, msg);
     };
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
@@ -34835,7 +35230,7 @@ const { PPGUI } = __require('ppgdex-render.js');
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await lane.run('optics', { file: f }, (_p, _m, read) => UI.load.read(seq, (rawDone + read) / rawBytes));
-          if (seq < CLEAR_SEQ) return;
+          if (stopped || seq < CLEAR_SEQ) return;
           rawDone += f.size;
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
@@ -34844,7 +35239,7 @@ const { PPGUI } = __require('ppgdex-render.js');
           if (got.text) optical.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
-        if (seq < CLEAR_SEQ) return;
+        if (stopped || seq < CLEAR_SEQ) return;
         for (const p of joinMuseNight(optical, (raw) => (DSP.parseTimestamp(raw) || { tMs: null }).tMs)) {
           parsed.push(p);
           const joined = museJoinNote(p);
@@ -34917,7 +35312,7 @@ const { PPGUI } = __require('ppgdex-render.js');
           lastKey = null;
         const addedKeys = [],
           rawRefused = []; // each raw ring file that refused and whose pleth twin answered
-        for (let pi = 0; pi < ppgFiles.length; pi++) {
+        for (let pi = 0; pi < ppgFiles.length && !stopped; pi++) {
           let pf = ppgFiles[pi];
           let eligible = plan.eligibleByPrimary[pf.name] || {};
           let ringRawRefusal = null; // the refused raw file of a session that its pleth twin answers
@@ -34943,7 +35338,7 @@ const { PPGUI } = __require('ppgdex-render.js');
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
             const opts = runs || seams ? { runsText: runs && typeof runs.text === 'string' ? runs.text : null, seamsText: seams && typeof seams.text === 'string' ? seams.text : null } : null;
-            const got = await lane.run('parse', { text: pf.text, opts }, say);
+            const got = await lane.run('parse', { text: pf.text, opts }, progress);
             return { rec: got, runsF: runs, seamsF: seams };
           };
           let rec, runsF, seamsF;
@@ -34952,23 +35347,27 @@ const { PPGUI } = __require('ppgdex-render.js');
               ({ rec, runsF, seamsF } = await parseOne());
             } catch (e) {
               const twin = ringTwinOf(pf.name, picked.dropped);
-              if (!twin) throw e;
+              if (!twin || stopped) throw e;
               ringRawRefusal = ringRawRefusalOf(pf.name, e);
               progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + twin.name + '…');
               pf = await readPlain(twin);
               if (seq < CLEAR_SEQ) return;
+              if (stopped) break;
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
               skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
               ({ rec, runsF, seamsF } = await parseOne());
             }
           } catch (e) {
+            if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
             continue;
           }
           if (seq < CLEAR_SEQ) return;
+          if (stopped) break;
           rec.source = 'file';
           rec.fname = pf.name;
           const muse = isMuse(pf.name);
@@ -35020,12 +35419,15 @@ const { PPGUI } = __require('ppgdex-render.js');
             if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             const facts = {};
             for (const k of ['source', 'fname', 'site', 'companions', 'markers', 'footHiHz']) if (rec[k] !== undefined) facts[k] = rec[k];
-            r = await lane.run('finish', { texts, facts, sign: muse ? MUSE_SIGN : null }, say);
+            r = await lane.run('finish', { texts, facts, sign: muse ? MUSE_SIGN : null }, progress);
             if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
             r.fileParts = pf.fileParts || null; // which parts of a split recording the export must name
           } catch (e) {
+            if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
@@ -35080,7 +35482,7 @@ const { PPGUI } = __require('ppgdex-render.js');
               localStorage.setItem('ppgdex_active', activeKey);
             } catch {}
           } else if (activeKey && allSessions[activeKey]) renderSession(allSessions[activeKey]); // the list grew, the view stays
-          let msg = 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
+          let msg = (stopped ? 'The load was stopped. ' : '') + 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
           if (skipped.length) {
             const dups = skipped.filter((s) => s.kind === 'duplicate').length,
               fors = skipped.length - dups,
@@ -35097,13 +35499,10 @@ const { PPGUI } = __require('ppgdex-render.js');
           showOK(msg);
           UI.load.end(seq, true);
         }
-        setTimeout(() => {
-          $('prog').classList.remove('show');
-          $('proc').textContent = '';
-        }, 700);
+        setTimeout(barOff, 700);
       })
       .catch((e) => {
-        if (seq < CLEAR_SEQ) return;
+        if (stopped || seq < CLEAR_SEQ) return;
         showErr(e.message || String(e));
         showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
@@ -36952,8 +37351,7 @@ const { PPGUI } = __require('ppgdex-render.js');
   }
 
   // ── UI helpers ────────────────────────────────────────────────────────────
-  function progress(pct, msg) {
-    UI.load.step(pct, msg);
+  function progressBar(pct, msg) {
     const p = $('prog');
     p.classList.add('show');
     $('progBar').style.width = Math.min(100, pct) + '%';

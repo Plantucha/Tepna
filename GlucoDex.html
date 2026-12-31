@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d999bf76793a" data-compute-hash="af73700a414f">
+<html lang="en" data-manifest-hash="f0444721a3bc" data-compute-hash="af73700a414f">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-IzGvDXro72J7jx6bEVGjEv3jMaHF7AjQ1H2jn5auIm8=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QudR4D1l7gVjwjhE9P79esaamPtonK8pTHi4zgF9sLQ=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fFwcXlv3VB0S/qomB5ssDxNGRktgXK37I93fNLzYKk4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8+BJFF8nA/21C9gGXQ9tyNsGu1czRzxq5fLQOSkpHlI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-IzGvDXro72J7jx6bEVGjEv3jMaHF7AjQ1H2jn5auIm8=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QudR4D1l7gVjwjhE9P79esaamPtonK8pTHi4zgF9sLQ=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v5.1.0</title>
@@ -3793,6 +3793,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="glucodex-workstation.css">/*
  * glucodex-workstation.css: the parts of the look that only GlucoDex has.
  * Copyright 2026 Michal Planicka
@@ -4101,6 +4179,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red"  id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <div id="dxLoad" hidden></div>
     <template data-dx-empty="start"><p>No recording is open. Open a glucose file, or make an example.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="gluInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Example recording</button></template>
     <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
 
@@ -12908,6 +12987,316 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     makeTable: makeTable
   };
 })(typeof self !== 'undefined' ? self : globalThis);
+</script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear. A question goes with it
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
+ *   large({ mb, limit, sec, go, stop })  calls `go`, and asks first when `mb` is above `limit`. `sec` is what the app
+ *                                        measured for this amount. `more` takes the place of the last sentence
+ *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open,
+ *                                        and `o.steps` can grow during the load
+ *   soon(then)                           calls `then` when the panel stands on the screen
+ *   over(good)                           `done` or `stop`. A question that waits stays through these three calls
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    const q = { sec, gone: 0, last: now(), then };
+    if (under) under.quiet = q;
+    else quiet = q;
+  }
+
+  let asks = null; // the large files that wait for an answer
+  let under = null; // the load that runs behind the question: { at, what, o, sec, quiet }
+  let shown = null; // the last step of `quick`, in the same form
+  function large(o) {
+    if (!(o.mb > o.limit)) return o.go();
+    const was = asks;
+    if (part && shown) under = Object.assign(shown, { quiet, since: part.t0 });
+    const end = (then) => () => {
+      const u = under;
+      asks = under = null;
+      then();
+      if (!u || part || waits()) return;
+      // the load behind the question gets its ring and its limit of silence back
+      quick(u.at, u.what, Object.assign({}, u.o, { since: u.since }), u.sec);
+      if (u.quiet) watch(u.quiet.sec, u.quiet.then);
+    };
+    asks = o;
+    ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. ${o.more || 'The page gives no answer while it works.'}`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: end(o.go),
+      stop: end(o.stop)
+    });
+    if (was) was.stop(); // the second question takes the place of the first, and the first files are named
+  }
+  const waits = () => !!doc.getElementById('ldYes');
+  function quick(at, what, o, sec) {
+    if (waits()) {
+      // a load that began behind the question waits for its ring too
+      if (!under) under = { quiet: null, since: o.since > 0 ? o.since : now() };
+      Object.assign(under, { at, what, o, sec });
+      return;
+    }
+    if (!part) start(o);
+    steps = o.steps;
+    if (o.size > 0) part.size = o.size; // a file that joins makes the load larger
+    shown = { at, what, o, sec };
+    step(at, what, sec);
+  }
+  /** The app drops all of its work. The load behind a question goes too, so no answer brings its ring back. */
+  function clear() {
+    under = asks = shown = null;
+    stop();
+  }
+  function over(good) {
+    under = null;
+    if (waits()) return;
+    if (good) done();
+    else stop();
+  }
+  /* Work in one piece stops the page, so a panel that is not painted before it never shows. A hidden page paints
+     nothing, and the second timer then does the call. */
+  function soon(then) {
+    let went = false;
+    const go = () => {
+      if (!went) then();
+      went = true;
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 200);
+  }
+
+  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop: clear, watch, left, need };
+})();
 </script>
 <script data-inline-src="dex-parts-render.js">/*
  * dex-parts-render.js: the display parts that each Dex app draws with (icon, number card, small trend, line chart)
@@ -24395,13 +24784,65 @@ __require('glucodex-profile.js');
      names a file above the figures of another. A refused file is named in its own message. */
   let SEQ = 0,
     VIEW_SEQ = 0;
+  /* The ring of a load (`dex-load-render.js`). A year of glucose is ready in less than a second, so the work is
+     done in one piece. */
+  const ASK_MB = 40,
+    MB_PER_SEC = 9; // measured with one made-up year of one reading each five minutes
+  function ui(name, ...args) {
+    const L = window.DexLoad;
+    if (L && typeof L[name] === 'function') L[name](...args);
+  }
+  /* The acts that did not end: the count of each one and its file name. The ring and its limit of silence stay until
+     the last one ends. `LOST` holds the reasons until then, so the figures of another file do not hide them. */
+  const OPEN = new Map(),
+    LOST = [];
+  let READ_MB = 0;
+  function ring(at, what) {
+    ui('quick', at, what, { title: 'Reading the glucose values', steps: 3, key: 'glucose', size: READ_MB });
+  }
+  function opens(seq, name, mb) {
+    if (!OPEN.size) READ_MB = 0;
+    READ_MB += mb;
+    OPEN.set(seq, name);
+  }
+  /* An act that ends with figures also ends each older one: an older read can write nothing after it. */
+  function ends(seq, good) {
+    [...OPEN.keys()].forEach((k) => {
+      if (k === seq || (good && k < seq)) OPEN.delete(k);
+    });
+    if (OPEN.size) return ring(1, 'the file');
+    const lost = LOST.splice(0);
+    if (good && lost.length) showErr(lost.join(' '));
+    ui('over', good && !lost.length);
+  }
+  function failed(seq, why) {
+    LOST.push(why);
+    showErr(LOST.join(' '));
+    progress(0, '');
+    $('prog').classList.remove('show');
+    ends(seq, false);
+  }
+  function openFile(file) {
+    const mb = file.size / 1e6,
+      go = () => loadCSV(file);
+    if (!window.DexLoad) return go();
+    ui('large', { mb, limit: ASK_MB, sec: mb / MB_PER_SEC, go, stop: () => showErr('The file was not read: ' + file.name + '.') });
+  }
   function loadCSV(file) {
     const seq = ++SEQ;
+    opens(seq, file.name, file.size / 1e6);
+    const sec = Math.round(60 + 3 * READ_MB);
+    ring(1, 'the file');
+    ui('watch', sec, () => {
+      [...OPEN].forEach(([k, name]) => failed(k, 'Could not read ' + name + ': no answer in ' + sec + ' s.'));
+    });
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
+      if (!OPEN.has(seq)) return; // Clear, a newer record, or no answer in time
+      ring(2, 'the values');
       setTimeout(() => {
-        if (seq < VIEW_SEQ) return;
+        if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
@@ -24413,7 +24854,7 @@ __require('glucodex-profile.js');
           var _res = window.GlucoDex && typeof window.GlucoDex.loadOwnExport === 'function' ? window.GlucoDex.loadOwnExport(_j) : null;
           if (_res && _res.ok) {
             // The page holds one record. The earlier one leaves each page, as with Clear all.
-            resetAll();
+            emptyPage();
             $('aInfo').classList.remove('show');
             if (window.GluPages) window.GluPages.review(_res.recording);
             VIEW_SEQ = seq;
@@ -24422,12 +24863,11 @@ __require('glucodex-profile.js');
             showOK('Loaded GlucoDex export \u2014 review mode (not recomputed).');
             progress(0, '');
             $('prog').classList.remove('show');
+            ends(seq, true);
             return;
           }
           if (_res && _res.reason === 'foreign-node') {
-            showErr(_res.message);
-            progress(0, '');
-            $('prog').classList.remove('show');
+            failed(seq, _res.message);
             return;
           }
           // not a GlucoDex envelope kind \u2014 fall through to the CSV path (which reports if unreadable).
@@ -24437,21 +24877,17 @@ __require('glucodex-profile.js');
           parsed = DSP.parseCSV(_txt);
           parsed.source = 'file';
         } catch (err) {
-          showErr(file.name + ': ' + (err.message || String(err)));
-          progress(0, '');
-          $('prog').classList.remove('show');
+          failed(seq, file.name + ': ' + (err.message || String(err)));
           return;
         }
         VIEW_SEQ = seq;
-        runPipeline(parsed, file.name);
+        runPipeline(parsed, file.name, seq);
       }, 20);
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
     fr.onerror = () => {
-      if (seq < VIEW_SEQ) return;
-      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
-      progress(0, '');
-      $('prog').classList.remove('show');
+      if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
+      failed(seq, 'Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     fr.readAsText(file);
   }
@@ -24474,36 +24910,36 @@ __require('glucodex-profile.js');
       showErr('Synthetic generator unavailable');
       return;
     }
-    VIEW_SEQ = ++SEQ;
+    const seq = ++SEQ;
+    VIEW_SEQ = seq;
+    dropReads();
+    opens(seq, 'the synthetic record', 0);
     progress(4, 'Synthesizing ' + days + ' days of CGM…');
     showChip(sel === 'predm' ? 'synthetic · ' + days + '-day · pre-diabetes' : DexPatientGen.chip(r));
     setTimeout(() => {
+      if (!OPEN.has(seq)) return;
       try {
         const csv = SYNTH.renderGlucoAll(r.tls);
         const parsed = DSP.parseCSV(csv);
         parsed.source = 'synthetic';
-        runPipeline(parsed);
+        runPipeline(parsed, null, seq);
       } catch (err) {
-        showErr(err.message || String(err));
-        progress(0, '');
-        $('prog').classList.remove('show');
+        failed(seq, err.message || String(err));
       }
     }, 30);
   }
 
-  function runPipeline(parsed, fileName) {
+  function runPipeline(parsed, fileName, seq) {
     clearAlerts();
     LASTPARSED = parsed;
-    document.body.classList.add('is-loading');
+    ring(3, 'the numbers and the charts');
     setTimeout(() => {
+      if (seq && !OPEN.has(seq)) return; // Clear, or a newer record
       let r;
       try {
         r = analyzeWithProfile(parsed, progress);
       } catch (err) {
-        showErr(err.message || String(err));
-        progress(0, '');
-        $('prog').classList.remove('show');
-        document.body.classList.remove('is-loading');
+        failed(seq, err.message || String(err));
         return;
       }
       RESULT = r;
@@ -24522,7 +24958,6 @@ __require('glucodex-profile.js');
       document.body.classList.add('has-data'); // before the pages draw: a chart measures its place
       document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
-      document.body.classList.remove('is-loading');
       $('mealCard').style.display = 'block';
       $('exportBar').classList.add('show');
       showOK(
@@ -24538,6 +24973,7 @@ __require('glucodex-profile.js');
           '% sensor active · GMI ' +
           UI.pctText(r.gmi)
       );
+      ends(seq, true); // after the line of the result, which hides an older one
       setTimeout(() => {
         $('prog').classList.remove('show');
         $('proc').textContent = '';
@@ -26075,6 +26511,15 @@ __require('glucodex-profile.js');
 
   function resetAll() {
     VIEW_SEQ = ++SEQ;
+    dropReads();
+    ui('stop');
+    emptyPage();
+  }
+  function dropReads() {
+    OPEN.clear();
+    LOST.length = 0;
+  }
+  function emptyPage() {
     document.body.classList.remove('has-data');
     delete document.body.dataset.source;
     if (window.GluPages) window.GluPages.clear();
@@ -26326,7 +26771,7 @@ __require('glucodex-profile.js');
     });
     input.addEventListener('change', (e) => {
       const f = e.target.files[0];
-      if (f) loadCSV(f);
+      if (f) openFile(f);
     });
     zone.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -26337,7 +26782,7 @@ __require('glucodex-profile.js');
       e.preventDefault();
       zone.classList.remove('drag');
       const f = e.dataTransfer.files[0];
-      if (f) loadCSV(f);
+      if (f) openFile(f);
     });
     $('genBtn').addEventListener('click', genSynthetic);
     $('replaceBtn').addEventListener('click', () => input.click());
