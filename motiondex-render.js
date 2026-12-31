@@ -674,6 +674,10 @@
     return k;
   }
 
+  // the row of the night RMS, for the live card and for the card of a loaded export
+  function effortAmpRow(eff) {
+    return row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+  }
   /* One HTML string per card, and `null` for a card the export stores no answer for. Pure, so the
      node lane can read the markup without a document. */
   function reviewCardsHtml(v) {
@@ -696,7 +700,7 @@
           eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
           eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptNote(eff, eff.respRateMethod || '')
         ) +
-        (eff.amplitudeG == null ? mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) : row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band')) +
+        (eff.amplitudeG == null ? mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) : effortAmpRow(eff)) +
         effortPresentRow(eff.series);
     }
     if (act.hasData) {
@@ -848,7 +852,7 @@
     if (eff.hasData) {
       var e = effortSpark(eff.series);
       e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptNote(eff, ''));
-      e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+      e += effortAmpRow(eff);
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
       // registry id rather than a relabel onto effortAmp.
