@@ -12,7 +12,7 @@
   },
   "recording": {
     "source": "ecg",
-    "contentId": "d32168cc142b",
+    "contentId": "0160564c0bfd",
     "startEpochMs": 1781658377723,
     "computeStartMs": 1781658377723,
     "computeEndMs": 1781658739379,
@@ -25,7 +25,7 @@
     },
     "epochGridStartMs": 1781658377723,
     "epochGridSource": "own-start",
-    "durSec": 360.98798368137125,
+    "durSec": 360.98798370496803,
     "endEpochMs": 1781658739371,
     "offsetMin": null,
     "events": 0,
@@ -33,15 +33,15 @@
       "timingSource": "device",
       "independent": false,
       "anchors": 95,
-      "spanMs": 361648.4221191406,
-      "ppm": -0.024551424316301973,
-      "spanPpm": -1.167208578296902,
+      "spanMs": 361648.422144,
+      "ppm": -0.024357816990237806,
+      "spanPpm": -1.1672773173138375,
       "ppmEstimator": "end-to-end-median",
       "ppmUncertainty": null,
       "resyncs": 0,
       "seams": 0,
-      "rate": 129.95770788823395,
-      "rateRaw": 129.95770788823395,
+      "rate": 129.95770787930076,
+      "rateRaw": 129.95770787930076,
       "rateApplied": false,
       "fsSource": "ns-counter",
       "reason": "host ≡ device — residual spread 1.00 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: host column is not a second clock (residual spread 1.00 ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock; nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
@@ -50,13 +50,13 @@
       "ok": true,
       "applied": false,
       "anchors": 95,
-      "ppm": -0.024551424316301973,
-      "spanPpm": -1.167208578296902,
+      "ppm": -0.024357816990237806,
+      "spanPpm": -1.1672773173138375,
       "ppmUncertainty": null,
-      "maxStepMs": 0.1190185546875,
-      "spanMs": 361648.4221191406,
+      "maxStepMs": 0.11897599999792874,
+      "spanMs": 361648.422144,
       "independent": false,
-      "spreadMs": 0.998779296875,
+      "spreadMs": 0.9987839999957941,
       "timingSource": "device",
       "tMsCorrected": false,
       "stability": null,
@@ -86,16 +86,16 @@
         "endTMs": 1781658739371,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.998779296875
+        "spreadMs": 0.9987839999957941
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2741a6ff6a8f",
-        "computeHash": "bcf0c84e3f78"
+        "manifestHash": "135b8899769b",
+        "computeHash": "e2aada140256"
       },
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "d32168cc142b",
+        "inputHash": "0160564c0bfd",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -116,16 +116,16 @@
         "endTMs": 1781658739371,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.998779296875
+        "spreadMs": 0.9987839999957941
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2741a6ff6a8f",
-        "computeHash": "bcf0c84e3f78"
+        "manifestHash": "135b8899769b",
+        "computeHash": "e2aada140256"
       },
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "d32168cc142b",
+        "inputHash": "0160564c0bfd",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -146,16 +146,16 @@
         "endTMs": 1781658739371,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.998779296875
+        "spreadMs": 0.9987839999957941
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2741a6ff6a8f",
-        "computeHash": "bcf0c84e3f78"
+        "manifestHash": "135b8899769b",
+        "computeHash": "e2aada140256"
       },
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "d32168cc142b",
+        "inputHash": "0160564c0bfd",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -176,16 +176,16 @@
         "endTMs": 1781658739371,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.998779296875
+        "spreadMs": 0.9987839999957941
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2741a6ff6a8f",
-        "computeHash": "bcf0c84e3f78"
+        "manifestHash": "135b8899769b",
+        "computeHash": "e2aada140256"
       },
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "d32168cc142b",
+        "inputHash": "0160564c0bfd",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -209,16 +209,16 @@
         "endTMs": 1781658739371,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.998779296875
+        "spreadMs": 0.9987839999957941
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "2741a6ff6a8f",
-        "computeHash": "bcf0c84e3f78"
+        "manifestHash": "135b8899769b",
+        "computeHash": "e2aada140256"
       },
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "d32168cc142b",
+        "inputHash": "0160564c0bfd",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
