@@ -141,6 +141,7 @@ main { --p-upright: var(--amber); --p-supine: var(--blue); --p-side: var(--teal)
   [data-lane="pos"] .tl-y::before { content: none; }
   .mx-pk { display: inline; }
 }
+body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says the same */
 @media print {
   main * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .mx-card, .mx-tl, .mx-block :is(.kpi, .q-stat, .sq-grid > *), .ov-tile, .ov-tiles, .tl-counts, .mx-t.mx-t tr { break-inside: avoid; }
