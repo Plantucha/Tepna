@@ -271,6 +271,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 @media(max-width:768px){#gluCanvas{height:250px}.gang-ev{grid-template-columns:64px 1fr auto;gap:7px}.gang-ev .ge-meta{display:none}}
 </style>
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="dex-load.css">
 <link rel="stylesheet" href="glucodex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -417,6 +418,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
     <div class="alert alert-red"  id="aErr"><span class="alert-icon">⚠️</span><div class="alert-body" id="aErrmsg"></div></div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <div id="dxLoad" hidden></div>
     <template data-dx-empty="start"><p>No recording is open. Open a glucose file, or make an example.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="gluInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Example recording</button></template>
     <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
 
@@ -755,6 +757,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 <script src="crossnight-envelope.js"></script>
 <script src="glucodex-cross.js"></script>
 <script src="sq-table.js"></script>
+<script src="dex-load-render.js"></script>
 <script src="dex-parts-render.js"></script>
 <script src="dex-timeline-render.js"></script>
 <script src="glucodex-pages-render.js"></script>
