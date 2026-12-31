@@ -231394,6 +231394,26 @@
         );
         stored.activity.totalCounts = 41.5;
         T.ok('6 · a loaded count total prints', /Activity counts[^A-Z]*41\.5/.test(totalOf(stored).replace(/\s+/g, ' ')), totalOf(stored));
+        /* Tern #32643 · a null total of a loaded export keeps its reason. */
+        var nullTotal = env.MOTIONDSP.reviewSummary({
+          recording: { startEpochMs: T0, durSec: 3600 },
+          motion: { streams: { acc: 1000 }, immobileFrac: 0.9, activityTotalCounts: null, accelStatsReason: 'no-covered-epoch', activitySeries: [] }
+        });
+        T.eq('6 · PRECONDITION · the block has data and its total has a reason', JSON.stringify([nullTotal.activity.hasData, nullTotal.activity.totalCountsReason]), '[true,"no-covered-epoch"]');
+        T.ok(
+          '6 · a loaded null total prints its reason, and not that the export does not hold it',
+          /Activity counts[^A-Z]*— +no epoch holds a recorded sample/.test(totalOf(nullTotal).replace(/\s+/g, ' ')),
+          totalOf(nullTotal)
+        );
+        /* Tern #32643 · each tile of a refused night prints words, and no bare code. */
+        [
+          ['counter-lost-time', 'the counter of the sensor lost time'],
+          ['duration-unknown', 'the length of the recording is unknown']
+        ].forEach(function (p) {
+          var gone = { hasData: false, reason: p[0] },
+            text = totalOf(made({ position: gone, activity: gone, effort: gone })).replace(/\s+/g, ' ');
+          T.eq('6 · ' + p[0] + ' · each of the five tiles prints the words', [text.split(p[1]).length - 1, text.indexOf(p[0])].join(), '5,-1');
+        });
       } else T.ok('6 · MOTIONDSP.reviewSummary is available', false, 'not loaded');
       var css = (env.sources || {})['motiondex-workstation.css'] || (env.docs || {})['motiondex-workstation.css'] || '';
       T.ok(

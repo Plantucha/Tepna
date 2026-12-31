@@ -114,7 +114,9 @@
     'mount-unknown': 'the file does not say how the sensor sat on the body',
     'no-covered-epoch': 'no epoch holds a recorded sample',
     'unit-unknown': 'ACC unit unknown',
-    'no-acc-rows': 'too few ACC rows'
+    'no-acc-rows': 'too few ACC rows',
+    'counter-lost-time': 'the counter of the sensor lost time',
+    'duration-unknown': 'the length of the recording is unknown'
   };
   // The words of one posture or actigraphy reason. A token without words prints itself.
   function absentWhyWords(token) {
