@@ -4,7 +4,7 @@ type: changed
 nodes: [PulseDex]
 ---
 
-PulseDex shows a ring while it reads recordings, with the step, the time left and a Stop button. The first recording of a drop shows its figures at once, and the page stays usable while the others are calculated. A recording that you open during the load keeps the view.
+PulseDex shows a ring while it reads recordings, with the step, the time left and a Stop button. The first recording of a drop shows its figures at once, and the page stays usable while the page calculates the others. A recording that you open during the load keeps the view.
 
 Stop keeps the recordings that are complete. Before more than 20 MB of files, the page asks first. An export waits until the load is ready, and the page says so.
 
