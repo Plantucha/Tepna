@@ -5169,7 +5169,7 @@
         return _appSlice(T, src, n);
       };
       var body =
-        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, location = { hash: "" };\n' +
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, JOBS = [], location = { hash: "" };\n' +
         (/var STREAM_SLOTS = [^\n]*/.exec(src) || [''])[0] +
         '\n' +
         [
@@ -5182,7 +5182,12 @@
           'setAsideReason',
           'readOwnExport',
           'ingestFiles',
+          'dropStops',
           'takeDrop',
+          'asideNote',
+          'showDrop',
+          'jobEnd',
+          'jobsDrop',
           'hasRows',
           'runDemo',
           'setExportReady',
@@ -72985,6 +72990,7 @@
             style: {
               setProperty: function (k, v) {
                 if (k === '--ld-say') st.say = v;
+                if (k === '--ld-p') st.full = +v;
               }
             },
             setAttribute: function () {},
@@ -73067,6 +73073,9 @@
         st.txt = function (id) {
           var n = find(body, id);
           return n && n.textContent;
+        };
+        st.kids = function (id) {
+          return find(body, id).kids;
         };
         st.box = box;
         st.press = function (id) {
@@ -73173,8 +73182,36 @@
         return;
       }
       T.ok('a print says which part was not ready', /@media print \{[\s\S]*Not ready when this page was printed/.test(css), 'the print rule');
+      T.ok('…and a print during a load says so first', /@media print \{[\s\S]*body\.is-loading main::before \{ content: 'The load of a file was not complete/.test(css), 'the print rule');
       T.ok('on a phone the outline of the tiles leaves its place to the Stop button', /max-width: 900px\) \{ #dxLoad:has\(#ldStop\) \.ov-tiles \{ display: none/.test(css), 'the phone rule');
       T.ok('a reader who asks for less motion gets a ring that stands still', /prefers-reduced-motion/.test(css), 'reduced motion');
+
+      /* The ring is a bar: it follows the time, and it is never full before the end. */
+      s = mk();
+      s.L.start({ title: 'T', steps: 3 });
+      s.L.step(3, 'the last one');
+      T.eq('with no pace the last step does not fill the ring', s.full, 83);
+      s.L.step(3, 'the last one', 10);
+      s.go(5);
+      T.eq('with a pace the ring follows the time', s.full, 50);
+      s.go(60);
+      T.eq('…and a part that is slower than its estimate stops short of full', [s.full, s.txt('ldLeft')], [97, '']);
+      s = mk();
+      s.go(8);
+      s.L.start({ title: 'T', steps: 3, since: (s.t - 5) * 1000 });
+      s.L.step(2, 'x', 10);
+      T.eq('a panel that is drawn again keeps the time that is gone', [s.full, s.txt('ldLeft')], [50, 'About 5 s left']);
+      s.L.facts(['Wrist: a', 'Chest: b']);
+      T.eq(
+        'the facts that are known stand under the ring, one for each line',
+        s.kids('ldFacts').map(function (n) {
+          return n.textContent;
+        }),
+        ['Wrist: a', 'Chest: b']
+      );
+      s.L.stop();
+      s.L.facts(['late']);
+      T.eq('…and a load that ended takes none', s.txt('ldFacts'), null);
     });
 
     /* THE NEWEST ACT OF THE READER WINS (Tern #23360, E1 to E4). The whole app runs here over a stub
@@ -74937,6 +74974,431 @@
       T.eq('after Clear all an older read shows nothing', s.shown, null);
       T.eq('…and holds nothing', s.held(), '');
       T.eq('…and leaves the status line', s.line(), 'Cleared.');
+    });
+
+    group('MotionDex app — the load: a ring, a stop button and the calculation in a worker', 'motiondex-app · worker · loading · stop', function (T) {
+      var src = (env.sources || {})['motiondex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('motiondex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var FACT = { slot: 'acc', from: Date.UTC(2026, 4, 12, 22), to: Date.UTC(2026, 4, 13, 6) };
+      var mk = function (o) {
+        var opt = o || {},
+          rig = _dropRig(),
+          st = { rig: rig, shown: null, wrote: null, workers: [], load: [], timers: [], watch: null, ask: null, stop: null, onPage: 0, t: 0 };
+        var say = function (k) {
+          return function (a, b, c) {
+            st.load.push(k);
+            if (k === 'ask') st.ask = a;
+            if (k === 'start') {
+              st.stop = a.stop;
+              st.ask = null;
+            }
+            if (k === 'step') st.step = [a, b, c];
+            if (k === 'facts') st.facts = a;
+            /* As in the real panel: each of these ends the limit of silence. */
+            if (/start|ask|done|fail|stop/.test(k)) st.watch = null;
+            if (k === 'watch') st.watch = { sec: a, then: b };
+            if (/done|stop/.test(k)) st.open = false;
+            if (/ask|start/.test(k)) st.open = true;
+          };
+        };
+        var L = {};
+        ['ask', 'start', 'step', 'facts', 'done', 'fail', 'stop', 'watch'].forEach(function (k) {
+          L[k] = say(k);
+        });
+        function W() {
+          if (opt.refuse) throw new Error('no worker here');
+          var w = this;
+          w.sent = [];
+          w.postMessage = function (m) {
+            w.sent.push(m);
+          };
+          w.terminate = function () {
+            w.gone = true;
+          };
+          w.say = function (d) {
+            w.onmessage({ data: d });
+          };
+          st.workers.push(w);
+        }
+        var text = o && o.change ? o.change(src) : src;
+        new Function('MOTIONDSP', 'MOTIONUI', 'document', 'window', 'location', 'FileReader', 'Promise', 'Blob', 'URL', 'setTimeout', 'Worker', 'performance', text.replace(/^import .*$/gm, ''))(
+          {
+            streamKindFromName: function (n) {
+              return /_ACC/.test(n) ? 'acc' : null;
+            },
+            genSynthetic: function () {
+              return 'demo';
+            },
+            compute: function (i) {
+              if (i.acc !== 'demo') st.onPage++;
+              return { t0Ms: +i.acc || null, id: 'page', streams: { acc: 5 } };
+            },
+            buildNodeExport: function (s) {
+              return { id: s.id };
+            },
+            buildSeriesExport: function (e) {
+              return e;
+            }
+          },
+          {
+            renderSummary: function (r) {
+              st.shown = r ? r.id : null;
+              st.openAtDraw = st.open;
+            },
+            clearReviewChrome: function () {
+              st.shown = null;
+            }
+          },
+          {
+            readyState: 'complete',
+            getElementById: rig.el,
+            body: rig.el('body'),
+            querySelector: function () {
+              return { textContent: opt.noText ? ' ' : 'inline' };
+            },
+            addEventListener: function () {},
+            createElement: function () {
+              return { click: function () {} };
+            }
+          },
+          {
+            DexLoad: L,
+            MotionDex: {
+              scrubExport: function (env) {
+                return env;
+              }
+            }
+          },
+          { hash: '' },
+          rig.Reader,
+          rig.SP,
+          function (p, o) {
+            if (/json/.test(o.type)) st.wrote = JSON.parse(p[0]);
+            else st.text = p[0];
+          },
+          {
+            createObjectURL: function () {
+              return 'u';
+            },
+            revokeObjectURL: function () {}
+          },
+          function (f) {
+            st.timers.push(f);
+          },
+          opt.noWorker ? undefined : W,
+          {
+            now: function () {
+              return st.t;
+            }
+          }
+        );
+        st.drop = function () {
+          var f = Array.prototype.slice.call(arguments);
+          f.forEach(function (x) {
+            if (x.size === undefined || opt.size) x.size = opt.size || 1e6;
+          });
+          rig.el('mxInput').on.change({ target: { files: f } });
+        };
+        st.line = function () {
+          return rig.el('mxStatus').textContent;
+        };
+        st.off = function () {
+          return rig.el('mxExport').disabled;
+        };
+        st.held = function () {
+          st.wrote = null;
+          rig.el('mxExport').on.click();
+          return st.wrote == null
+            ? ''
+            : []
+                .concat(st.wrote)
+                .map(function (e) {
+                  return e.id;
+                })
+                .join(',');
+        };
+        /* one whole load: read, taken by the worker, answered */
+        st.whole = function (name, t0) {
+          st.drop(rig.file(name, String(t0)));
+          rig.end(name);
+          var w = st.workers[st.workers.length - 1];
+          w.say({ type: 'ready' });
+          w.say({ type: 'done', r: st.r(name[0], t0) });
+        };
+        st.r = function (id, t0) {
+          return { t0Ms: t0, id: id, streams: { acc: 5 } };
+        };
+        return st;
+      };
+
+      /* The road of one night. */
+      var s = mk(),
+        r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1'));
+      T.eq('the ring starts before the file is read, and Export is off', [s.load[0], s.step[0], s.off(), s.workers.length], ['start', 1, true, 0]);
+      r.end('a_ACC.txt');
+      var w = s.workers[0];
+      T.eq('the night goes to a worker, after the worker says that it can take it', [s.workers.length, w.sent.length, s.onPage], [1, 0, 0]);
+      w.say({ type: 'ready' });
+      T.eq('…with the text of the file', w.sent, [{ input: { acc: '1' } }]);
+      w.say({ type: 'facts', facts: [FACT], sec: 7 });
+      T.eq('the first answer gives the times of the recording and the seconds of this load', [s.facts, s.step[0], s.step[2]], [['Wrist: 12 May, 22:00 to 13 May, 06:00'], 3, 7]);
+      T.eq('CASE 1 · before the result Export stays off, and a call of it writes nothing', [s.off(), s.held()], [true, '']);
+      T.ok('CASE 1 · …and the line says why', /No export yet/.test(s.line()), s.line());
+      w.say({ type: 'done', r: s.r('a', 1) });
+      T.eq('the result is drawn after the panel is gone', [s.shown, s.openAtDraw, s.off(), s.held(), w.gone], ['a', false, false, 'a', true]);
+      T.ok('…and the line is the same as with no worker', /^1 of 1 file\(s\): a_ACC\.txt$/.test(s.line()), s.line());
+
+      /* A second drop. One worker at a time, and the newest drop owns the page. */
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1'));
+      r.end('a_ACC.txt');
+      s.workers[0].say({ type: 'ready' });
+      s.drop(r.file('b_ACC.txt', '2'));
+      r.end('b_ACC.txt');
+      T.eq('a second night waits for the first one', [s.workers.length, / \(1 more to do\)$/.test(s.step[1])], [1, true]);
+      s.workers[0].say({ type: 'done', r: s.r('a', 1) });
+      T.eq('CASE 2 · the older night is held and not shown, and the next one starts', [s.shown, s.workers.length, s.off(), s.open], [null, 2, true, true]);
+      s.workers[0].say({ type: 'done', r: s.r('ghost', 9) });
+      s.workers[1].say({ type: 'ready' });
+      s.workers[1].say({ type: 'done', r: s.r('b', 2) });
+      T.eq('…and an answer that comes after its end reaches nothing', [s.shown, s.held(), s.open], ['b', 'a,b', false]);
+
+      /* Stop, and Clear all. */
+      s = mk();
+      r = s.rig;
+      s.whole('a_ACC.txt', 1);
+      s.drop(r.file('b_ACC.txt', '2'));
+      r.end('b_ACC.txt');
+      w = s.workers[1];
+      w.say({ type: 'ready' });
+      s.stop();
+      T.eq('Stop ends the worker and keeps the page and the held night', [w.gone, s.shown, s.held(), s.off(), s.watch], [true, 'a', 'a', false, null]);
+      T.ok('…and the line says so', /^Stopped\. Nothing of this load is on the page\. · Export writes the 1 held session$/.test(s.line()), s.line());
+      w.say({ type: 'done', r: s.r('b', 2) });
+      T.eq('…and a late answer adds nothing', s.held(), 'a');
+      s.drop(r.file('c_ACC.txt', '3'));
+      s.stop();
+      r.end('c_ACC.txt');
+      T.eq('Stop during the read: the file starts no worker', [s.workers.length, s.held()], [2, 'a']);
+      s.drop(r.file('d_ACC.txt', '4'));
+      r.end('d_ACC.txt');
+      r.el('mxClear').on.click();
+      s.workers[2].say({ type: 'done', r: s.r('d', 4) });
+      T.eq('Clear all during a load ends it too', [s.workers[2].gone, s.shown, s.held(), s.line(), s.open], [true, null, '', 'Cleared.', false]);
+
+      /* CASE 4 · a worker that fails, dies or says nothing. */
+      var ends = {
+        'a calculation that throws': [
+          function (st) {
+            st.workers[0].say({ type: 'error', message: 'planted' });
+          },
+          /stopped: planted$/
+        ],
+        'a worker that dies': [
+          function (st) {
+            st.workers[0].onerror({ message: 'gone' });
+          },
+          /stopped: gone$/
+        ],
+        'an answer that cannot be read': [
+          function (st) {
+            st.workers[0].onmessageerror();
+          },
+          /stopped: an answer of the worker could not be read$/
+        ],
+        silence: [
+          function (st) {
+            st.watch.then();
+          },
+          /stopped: no answer from the calculation in 60 s$/
+        ]
+      };
+      Object.keys(ends).forEach(function (k) {
+        var e = mk();
+        e.drop(e.rig.file('a_ACC.txt', '1'));
+        e.rig.end('a_ACC.txt');
+        e.workers[0].say({ type: 'ready' });
+        e.workers[0].say({ type: 'facts', facts: [FACT], sec: 7 });
+        ends[k][0](e);
+        T.eq('CASE 4 · ' + k + ' ends the ring, and Export stays off', [e.open, e.workers[0].gone, e.off(), e.watch], [false, true, true, null]);
+        T.ok('…and the line gives the reason', ends[k][1].test(e.line()), e.line());
+        e.whole('b_ACC.txt', 2);
+        T.eq('…and the next load works', [e.shown, e.held()], ['b', 'b']);
+      });
+
+      /* Each rule above, with its line taken out of the source. */
+      var plant = function (from, to) {
+        return function (x) {
+          T.ok('the plant changed the source', x.indexOf(from) > 0, from);
+          return x.replace(from, to);
+        };
+      };
+      var during = function (change) {
+        var q = mk({ change: change });
+        q.whole('a_ACC.txt', 1);
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        q.rig.end('b_ACC.txt');
+        q.workers[1].say({ type: 'ready' });
+        q.workers[1].say({ type: 'facts', facts: [FACT], sec: 7 });
+        return q;
+      };
+      T.eq('CASE 1 · with a held night, Export during a load writes nothing', during().held(), '');
+      T.eq(
+        'PLANT · without its test, Export writes the held night alone',
+        during(plant("if (JOBS.length) {\n      setStatus('No export yet", "if (false) {\n      setStatus('No export yet")).held(),
+        'a'
+      );
+      var after = function (change) {
+        var q = during(change);
+        q.stop();
+        q.workers[1].say({ type: 'done', r: q.r('b', 2) });
+        return q.held();
+      };
+      T.eq('CASE 2 · an answer after Stop reaches nothing', after(), 'a');
+      T.eq('PLANT · without the test of the worker, the stopped night comes in', after(plant('if (LANE === lane) laneTakes(lane, e.data);', 'laneTakes(lane, e.data);')), 'a,b');
+      T.eq('CASE 4 · the limit of silence is on while the worker runs', !!during().watch, true);
+      T.eq('PLANT · a new panel with no new limit leaves the silence without an end', during(plant('if (LANE && LANE.w) laneWatch(LANE);', '')).watch, null);
+      s = during(plant('if (!JOBS.length) window.DexLoad.done();', ''));
+      s.workers[1].onerror({ message: 'gone' });
+      T.eq('PLANT · without the end of the panel, the ring turns on after a dead worker', s.open, true);
+
+      /* No worker: the page makes the same call, after the ring is drawn. */
+      [
+        ['a browser with no worker', { noWorker: true }],
+        ['a page whose scripts hold no text', { noText: true }],
+        ['a browser that refuses the worker', { refuse: true }]
+      ].forEach(function (c) {
+        var n = mk(c[1]);
+        n.drop(n.rig.file('a_ACC.txt', '1'));
+        n.rig.end('a_ACC.txt');
+        T.eq(c[0] + ': the ring stands before the page works', [n.open, n.onPage, n.timers.length], [true, 0, 1]);
+        n.timers[0]();
+        T.eq('…then the page gives the result', [n.shown, n.open, n.off()], ['page', false, false]);
+      });
+      s = mk();
+      s.drop(s.rig.file('a_ACC.txt', '1'));
+      s.rig.end('a_ACC.txt');
+      s.workers[0].say({ type: 'cannot' });
+      s.timers[0]();
+      T.eq('a worker that lacks a part gives the night back to the page', [s.shown, s.onPage, s.workers[0].gone], ['page', 1, true]);
+      s = mk({ noWorker: true });
+      s.drop(s.rig.file('a_ACC.txt', '1'));
+      s.rig.end('a_ACC.txt');
+      s.stop();
+      s.timers[0]();
+      T.eq('Stop before the page works: it makes no result', [s.onPage, s.shown], [0, null]);
+
+      /* The question before a very large load. */
+      s = mk({ size: 4e8 });
+      r = s.rig;
+      s.drop(r.file('a_ACC.txt', '1'));
+      T.ok('a very large load asks first, with its size', s.ask && /400 MB/.test(s.ask.text), s.ask && s.ask.text);
+      T.eq('…and no ring turns', s.load, ['ask']);
+      s.ask.stop();
+      T.eq('No: nothing is read, and the page is free', [s.line(), s.off(), s.workers.length], ['The files were not read.', true, 0]);
+      s.drop(r.file('b_ACC.txt', '2'));
+      s.ask.go();
+      r.end('b_ACC.txt');
+      T.eq('Yes: the load runs', [s.workers.length, s.open], [1, true]);
+      s = mk({ size: 3e8 });
+      s.drop(s.rig.file('a_ACC.txt', '1'));
+      T.eq('CONTROL · a load at the limit does not ask', s.load[0], 'start');
+      /* The question comes while a first recording runs (the fault of Tern #32204 in OxyDex). */
+      [
+        ['yes', 'go'],
+        ['no', 'stop']
+      ].forEach(function (k) {
+        var o = {},
+          q = mk(o);
+        q.drop(q.rig.file('a_ACC.txt', '1'));
+        q.rig.end('a_ACC.txt');
+        q.workers[0].say({ type: 'ready' });
+        o.size = 4e8;
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        q.workers[0].say({ type: 'facts', facts: [FACT], sec: 9 });
+        T.ok('a question during a run stays when the run goes on · ' + k[0], !!q.ask, q.load.join(' '));
+        q.ask[k[1]]();
+        T.eq('…and after the ' + k[0] + ' the run has its ring and its limit of silence', [q.open, !!q.watch], [true, true]);
+        q = mk((o = {}));
+        q.drop(q.rig.file('a_ACC.txt', '1'));
+        q.rig.end('a_ACC.txt');
+        o.size = 4e8;
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        q.workers[0].say({ type: 'done', r: q.r('a', 1) });
+        T.eq('…a run that ends does not remove the question · ' + k[0], [!!q.ask, q.load[q.load.length - 1]], [true, 'ask']);
+      });
+
+      /* The pace of this page replaces the estimate. */
+      s = mk();
+      s.drop(s.rig.file('a_ACC.txt', '1'));
+      s.rig.end('a_ACC.txt');
+      s.t = 4000;
+      s.workers[0].say({ type: 'done', r: s.r('a', 1) });
+      s.drop(s.rig.file('b_ACC.txt', '2'));
+      s.rig.end('b_ACC.txt');
+      T.eq('the second load reads the pace of the first one', s.step[2], 4);
+
+      /* The body of the worker, in a realm of its own. */
+      var bodyOf = /\n;\((function laneBody[\s\S]*)\)\(self, (\[.*\]), ([\d.]+)\);$/.exec(s.text) || [];
+      T.ok('ANTI-VACUITY · the body of the worker was read from the script that the page builds', !!bodyOf[1], String(s.text).slice(0, 80));
+      var realm = function (dsp) {
+        var out = [],
+          me = {
+            DexClock: {},
+            DexKernel: {},
+            ArrayBuffer: ArrayBuffer,
+            performance: {
+              now: function () {
+                return 0;
+              }
+            },
+            postMessage: function (m) {
+              out.push(m);
+            },
+            MOTIONDSP: dsp
+          };
+        new Function('return (' + bodyOf[1] + ')')()(me, JSON.parse(bodyOf[2]), +bodyOf[3]);
+        return { me: me, out: out };
+      };
+      T.eq('a worker with no calculation says that it cannot', realm(null).out, [{ type: 'cannot' }]);
+      var D = env.MOTIONDSP || (typeof window !== 'undefined' && window.MOTIONDSP);
+      if (!D) {
+        T.skip('MOTIONDSP available', 'motiondex-dsp not wired in this lane');
+        return;
+      }
+      var input = { acc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }), chestAcc: D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 21 }) };
+      var live = realm(D);
+      T.eq('a worker with each part is ready', live.out, [{ type: 'ready' }]);
+      live.me.onmessage({ data: { input: input } });
+      var page = D.compute(input),
+        facts = live.out[1],
+        done = live.out[2];
+      T.eq('the times of each recording come first', [facts.type, facts.facts.length, facts.facts[0].from], ['facts', 2, page.t0Ms]);
+      var fns = 0;
+      (function walk(v) {
+        if (typeof v === 'function') fns++;
+        else if (v && typeof v === 'object') Object.keys(v).forEach((k) => walk(v[k]));
+      })(done.r);
+      T.eq('TWO RESULTS · the answer holds no function, so it can travel', [done.type, fns], ['done', 0]);
+      var bytes = function (x) {
+        return JSON.stringify(D.buildNodeExport(x, { rich: true, generated: 'T' })).replace(/"generated":"[^"]*"/g, '');
+      };
+      T.ok('TWO RESULTS · the worker and the page write the same export, byte for byte', bytes(done.r) === bytes(page) && bytes(page).length > 5000, bytes(page).length + ' bytes');
+      T.ok('CONTROL · another recording writes other bytes', bytes(D.compute({ acc: input.chestAcc })) !== bytes(page));
+      live = realm(
+        Object.assign({}, D, {
+          compute: function () {
+            throw new Error('planted');
+          }
+        })
+      );
+      live.me.onmessage({ data: { input: input } });
+      T.eq('a calculation that throws in the worker sends its reason', live.out[2], { type: 'error', message: 'planted' });
     });
 
     /* EG-R2 (Tern batch 65, A4/A5) — two status lines that a later write erased. The ignore notice of a
