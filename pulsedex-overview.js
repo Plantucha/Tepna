@@ -496,14 +496,6 @@ function pxKpiList(r) {
     { l: 'Baevsky SI', v: r.si, s: '', ref: pxRef('si'), c: _triCls(pdBand('si', r.si)), why: rep },
     { l: 'LF/HF', v: r.lfhf, s: '', ref: pxRef('lfhf'), c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)), why: spec },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, ref: 'above 1', c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    {
-      l: 'Coherence',
-      v: r.coherence,
-      s: '0 to 100, called “Coherence” in the export' + (share ? ' · ' + share : ''),
-      ref: pxRef('coherence'),
-      c: _triCls(pdBand('coherence', r.coherence)),
-      why: r.scoreReason || pair
-    },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, ref: 'above −0.5', c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad', why: r.hrvReason },
     {
       l: 'SD1/SD2',
@@ -518,8 +510,9 @@ function pxKpiList(r) {
       l: 'VO₂max Est',
       v: r.vo2adj,
       s: 'from the heart rates of the profile',
-      ref: 'from 45',
-      c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad',
+      // No colour and no limit: VO₂max depends on age and sex, and the old limits 45 and 40 had no source.
+      ref: '',
+      c: 'neutral',
       why: r.vo2base == null ? 'no-profile' : pair,
       u: 'ml/kg/min'
     },
@@ -617,7 +610,6 @@ const PX_WHY = {
   'premature-beats': 'an early beat stands beside each pair',
   'no-pairs': 'no two kept beats stand side by side',
   'zero-variance': 'each beat interval is the same number',
-  'constant-train': 'each beat interval is the same number',
   'no-span': 'the first or the last beat has no usable clock time',
   'no-breath-peak': 'the frequency result has no clear breathing peak',
   'no-profile': 'the profile holds no heart rates'
@@ -661,7 +653,6 @@ const PX_CARD = {
   'ANS PSNS': ['arrow', 'Parasympathetic score'],
   ABS: ['arrow', 'Autonomic balance score'],
   'Vagal Eff': ['pulse', 'rMSSD ÷ heart rate'],
-  Coherence: ['list', 'rMSSD to SDNN score'],
   'N (beats)': ['pulse', 'Beats'],
   'Clean signal': ['check', 'Clean signal'],
   'VO₂max Est': ['pulse', 'VO₂max, estimated']
@@ -694,7 +685,7 @@ const pxName = (label) => (Object.hasOwn(PX_CARD, label) ? PX_CARD[label][1] : O
 const PX_PAGES = {
   kpiGrid: ['rMSSD', 'SDNN', 'pNN50', 'Mean HR', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'Coverage', 'Artifacts', 'rMSSD vs baseline'],
   hrvTiles: ['rMSSD', 'SDNN', 'SDANN', 'pNN50', 'Tri Index', 'SDNN Z', 'SD1/SD2', 'DFA α1', 'SampEn', 'Decel Cap'],
-  freqTiles: ['HF Power', 'LF Power', 'Total Power', 'LF/HF', 'HF n.u.', 'ANS SNS', 'ANS PSNS', 'ABS', 'Vagal Eff', 'Coherence'],
+  freqTiles: ['HF Power', 'LF Power', 'Total Power', 'LF/HF', 'HF n.u.', 'ANS SNS', 'ANS PSNS', 'ABS', 'Vagal Eff'],
   qualTiles: ['Coverage', 'Artifacts', 'N (beats)', 'Clean signal'],
   numTiles: ['VO₂max Est']
 };
@@ -728,7 +719,7 @@ function renderKpiGridPx(r) {
 // ── MEASUREMENT SUMMARY ────────────────────────────────────────────────────────
 /* Nine values against the ranges of `PD_BANDS`. The words come from the grade of the card, so the summary and
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
-const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2', 'Coherence'];
+const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
 /** Why a window has no values, in words that follow "with". */
 const pxLeft = (c) => PX_LEFT[c] || pxWhy(c);
