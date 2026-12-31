@@ -9,7 +9,7 @@ When the oximeter file or the heart file does not say when it ends, the page can
 It said that they share none.
 
 - The row "Breathing", the cards and the charts now say "not known" and name the file.
-- A file with no date is named in the same way.
+- The page names a file with no date in the same way.
 - An oximeter file with no oxygen dip gets that reason. A shared time of unknown length gets its own reason too.
 - With each end known, "no oximeter and heart pair" stays.
 - A value of the selected event and its unit stay on one line.
