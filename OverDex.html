@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="018ba4eb1306" data-compute-hash="b20ebb66db3f"><head>
+<html lang="en" data-manifest-hash="7541c34ae7c2" data-compute-hash="c78c8b38c874"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7G2v2cLKfStCtvWwZaej2VnPBDX9hpzW07lv0OB2vBY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7G2v2cLKfStCtvWwZaej2VnPBDX9hpzW07lv0OB2vBY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -526,12 +526,16 @@
        gated separately by Dex-Test-Suite.html. See GENERATOR-FOLLOWUPS-BRIEF §1.
      • inputs[] — { name, bytes, lastModifiedMs(floating), sha256[0:16] } for
        every file FileReader touched this session, captured via a passive hook
-       that does NOT change read behaviour. Dedupes by name|size|mtime.
+       that does NOT change read behaviour. Dedupes by name|size|mtime. An app takes
+       a file back at Stop or Clear, so an export names no file that it did not use.
        ⚠️ `name` is PHI-SCRUBBED (EXPORT-IDENTITY-FOLLOWUPS-2026-06-29 §2): only
        the diagnostic vendor family + lane tag + ext survive (e.g.
        "Jane_Smith_2026-06-12_RR.txt" → "RR.txt", "Polar_H10_AAAAAAAA_…_RR.txt"
        → "polar_RR.txt"). The raw name never reaches an export; the dedupe KEY
        still uses it (internal only). bytes/mtime/sha256 were already identity-free.
+     • inputsNotCompared — how many Files have the name, size and mtime of an input
+       above, and no comparison of content says whether they are a further input. The
+       key is absent when there is none.
      • generated — export wall-clock ISO (a real instant; fine for provenance).
 
    Clock Contract note: lastModifiedMs is converted to FLOATING wall-clock ms
@@ -541,9 +545,11 @@
 (function () {
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
-  var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
-  var _noted = new WeakSet(); // the File objects already recorded
-  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
+  var _log = []; // one entry per File: { key, kind, hash, rec }
+  var _noted = new WeakMap(); // File → its entry
+  var _back = new WeakMap(); // File → the turn in which an app took it back
+  var _turn = 0, // counts the calls that take files back
+    _allBack = 0; // the turn of the last Clear
   var _buildHash = null,
     _buildPromise = null;
 
@@ -682,78 +688,101 @@
     return ext ? stem + '.' + ext : stem;
   }
 
-  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
-  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
-  // written as null beside `origin` (Tern batch 85 L1, I3).
-  function _hashOf(key, content) {
-    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
-    (_hashes[key] = _hashes[key] || []).push(h);
-    return h.p;
-  }
-  /* A second File object under a known key. It is a second input only when its content hash differs from
-     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
-     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
-  function _noteTwin(key, content) {
-    if (content == null) return;
-    var prior = (_hashes[key] || []).slice();
-    var first = _inputs[key];
-    var own = _hashOf(key, content);
-    var kind = typeof content === 'string' ? 'text' : 'bytes';
-    if (!prior.length || prior[0].kind !== kind) return;
-    var same = prior.filter(function (x) {
-      return x.kind === kind;
-    });
-    own.then(function (h) {
-      var i = 0;
-      var next = function () {
-        if (i < same.length) {
-          same[i++].p.then(function (q) {
-            if (h && q && q !== h) next();
-          });
-          return;
-        }
-        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
-        delete twin.sha256Reason;
-        _inputs[key + '|' + twin.sha256] = twin;
-      };
-      next();
-    });
-  }
+  /* One entry of `_log` is one File. `stamp` makes the list from the entries, so an app can take a File back
+     and the others stay as they are. An entry holds no File: `_noted` leads from the File to its entry.
+     content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+     time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+     written as null beside `origin` (Tern batch 85 L1, I3). */
   function noteInput(file, content, opts) {
+    _note(file, content, opts, _turn);
+  }
+  /* `turn` is the turn in which the read began. A read that began before its File was taken back adds nothing. */
+  function _note(file, content, opts, turn) {
     try {
-      if (!file) return;
-      var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
+      if (!file || turn < _allBack) return;
       /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
          objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
-      if (typeof file === 'object') {
-        if (_noted.has(file)) return;
-        _noted.add(file);
-      }
-      if (_inputs[key]) {
-        _noteTwin(key, content);
-        return;
-      }
+      var isObject = typeof file === 'object';
+      if (isObject && (_noted.has(file) || turn < _back.get(file))) return;
       var generated = !!opts && opts.origin === 'generated';
-      var rec = {
-        name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
-        bytes: file.size != null ? file.size : null,
-        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
-        sha256: null
+      var e = {
+        key: (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0), // RAW name — internal dedupe only, never exported. absence-ok: a key part, not a value
+        kind: typeof content === 'string' ? 'text' : 'bytes',
+        hash: null,
+        rec: {
+          name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
+          bytes: file.size != null ? file.size : null,
+          lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
+          sha256: null
+        }
       };
-      if (generated) rec.origin = 'generated';
-      _inputs[key] = rec;
-      if (content == null) {
-        rec.sha256Reason = 'not-hashed';
-        return;
-      }
-      rec.sha256Reason = 'pending';
-      _hashOf(key, content).then(function (h) {
+      if (generated) e.rec.origin = 'generated';
+      e.rec.sha256Reason = content == null ? 'not-hashed' : 'pending';
+      _log.push(e);
+      if (isObject) _noted.set(file, e);
+      if (content == null) return;
+      sha256(content).then(function (h) {
+        e.hash = h;
         if (h) {
-          rec.sha256 = h.slice(0, 16);
-          delete rec.sha256Reason;
-        } else rec.sha256Reason = 'unavailable';
+          e.rec.sha256 = h.slice(0, 16);
+          delete e.rec.sha256Reason;
+        } else e.rec.sha256Reason = 'unavailable';
       });
     } catch {}
+  }
+  /* The files that gave nothing to the page, after Stop. The same File can come in again with a new read. */
+  function takeBack(files) {
+    _turn++;
+    Array.prototype.forEach.call(files || [], function (f) {
+      var e = _noted.get(f);
+      _noted.delete(f);
+      _back.set(f, _turn);
+      if (e) _log.splice(_log.indexOf(e), 1);
+    });
+  }
+  /* Clear: the page holds nothing, so no file is behind an export. */
+  function takeBackAll() {
+    _allBack = ++_turn;
+    _log = [];
+    _noted = new WeakMap();
+  }
+  /* Is this File one that the record holds already? An equal hash of any kind says yes. A different hash
+     says no only against a read of the SAME kind: a text read and a byte read of one file can hash apart
+     (a byte-order mark). So the files of one key are at least as many as the different hashes of one
+     kind. A File gets an entry only when that number passes the entries of the key. Each File with no
+     answer is counted in `open`, and `stamp` gives the total as `inputsNotCompared`. The files are judged
+     in the order they came, whatever digest landed first. */
+  function _inputs() {
+    var known = {},
+      first = [],
+      twins = [],
+      open = 0;
+    _log.forEach(function (e) {
+      var k = known[e.key],
+        h = e.hash;
+      if (!k) {
+        k = known[e.key] = { rec: e.rec, text: {}, bytes: {}, entries: 1 };
+        first.push(Object.assign({}, e.rec));
+        if (h) k[e.kind][h] = true;
+        return;
+      }
+      if (!h) {
+        open++;
+        return;
+      }
+      var held = k.text[h] || k.bytes[h];
+      k[e.kind][h] = true;
+      if (held) return;
+      if (Object.keys(k[e.kind]).length <= k.entries) {
+        open++;
+        return;
+      }
+      k.entries++;
+      var twin = Object.assign({}, k.rec, { sha256: h.slice(0, 16) });
+      delete twin.sha256Reason;
+      twins.push(twin);
+    });
+    return { list: first.concat(twins), open: open };
   }
 
   // Passive FileReader hook — records the File + its decoded result as a side
@@ -764,12 +793,13 @@
       if (!orig || orig._gpWrapped) return;
       var wrapped = function (file) {
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           self.addEventListener(
             'load',
             function () {
               try {
-                noteInput(file, self.result);
+                _note(file, self.result, null, turn);
               } catch {}
             },
             { once: true }
@@ -792,12 +822,13 @@
       var wrapped = function () {
         var p = orig.apply(this, arguments);
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           if (self instanceof File && self.name)
             p.then(
               function (res) {
                 try {
-                  noteInput(self, res);
+                  _note(self, res, null, turn);
                 } catch {}
               },
               function () {}
@@ -817,13 +848,15 @@
     stamp: function () {
       // COPIES: a record still being digested must not change under an export that already holds it, and a
       // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
-      var ins = Object.keys(_inputs).map(function (k) {
-        return Object.assign({}, _inputs[k]);
-      });
-      return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+      var ins = _inputs();
+      var out = { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins.list };
+      if (ins.open) out.inputsNotCompared = ins.open;
+      return out;
     },
     buildHash: buildHash, // async → resolves to the hash (for tests/CI)
-    noteInput: noteInput // manual hook if an app ingests outside FileReader
+    noteInput: noteInput, // manual hook if an app ingests outside FileReader
+    takeBack: takeBack, // Stop: the files that gave nothing to the page
+    takeBackAll: takeBackAll // Clear: each file
   };
 })();
 </script>
