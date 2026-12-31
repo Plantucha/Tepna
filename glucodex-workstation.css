@@ -65,6 +65,8 @@ body.light .unit-btn.on { color: #fff; }
 .gl-about p { margin: 0; color: var(--text3); font-size: 12px; line-height: 1.6; }
 .gl-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 .gl-sw.round { border-radius: 50%; }
+body.dx-paper .gl-sw.k-open { box-sizing: border-box; border: 2px solid var(--blue); background: #fff !important; }
+body.dx-paper main circle.k-open { fill: #fff !important; stroke: var(--blue); stroke-width: 2; }
 .gl-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; color: var(--text2); font-size: 12px; }
 .gl-key b { margin-left: 4px; color: var(--text); }
 .gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -160,3 +162,8 @@ body.dx-paper main .gl-more > .gl-block { margin-top: 4px; zoom: .92; }
 body.dx-paper main .gl-more .card { padding-top: 11px; padding-bottom: 9px; margin-bottom: 8px; }
 body.dx-paper main .gl-more .section-title { margin-top: 8px; margin-bottom: 8px; }
 body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'Good'; --say-warn: 'Watch'; --say-bad: 'Concern'; }
+body.dx-paper main td.mono.ok::after { content: ' ' var(--say-ok); }
+body.dx-paper main td.mono.warn::after { content: ' ' var(--say-warn); }
+body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }

@@ -1282,8 +1282,8 @@ function oxyMnsOverview(nights) {
   h += '<div class="mns-row-label">Stability overview</div>';
   h +=
     '<div class="grid">' +
-    (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
-    (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
+    (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good said') : '') +
+    (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad said') : '') +
     (lr ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') + metric('Trend', oxySignedNum(lr.slope), 'pts/day' + mnsFitN, '') : '') +
     '</div>';
   if (lr) {
@@ -2846,10 +2846,21 @@ function setGCSmooth(k) {
 }
 
 /* `note` is plain text in a small span after the value. The function writes the span and escapes both,
-   so a caller never hands it markup. */
-function nrKpi(label, val, cls, note) {
+   so a caller never hands it markup. `noWord` marks a value that no limit grades: the print adds no word to it. */
+function nrKpi(label, val, cls, note, noWord) {
   var small = note ? ' <span style="opacity:.65;font-size:.7em">' + escHTML(note) + '</span>' : '';
-  return '<div class="nr-kpi"><div class="nr-kpi-label">' + evBadge(label) + escHTML(label) + '</div><div class="nr-kpi-val ' + stsCls(cls) + '">' + escHTML(val) + small + '</div></div>';
+  return (
+    '<div class="nr-kpi"><div class="nr-kpi-label">' +
+    evBadge(label) +
+    escHTML(label) +
+    '</div><div class="nr-kpi-val ' +
+    stsCls(cls) +
+    (noWord ? ' said' : '') +
+    '">' +
+    escHTML(val) +
+    small +
+    '</div></div>'
+  );
 }
 /* §∅ · hunt-record R-11 — `nrKpi` and `nrChip` print the VALUE they are handed, and the CLASS
    comes from a comparison against that same value. So a field-level null inside a PRESENT
@@ -2903,7 +2914,7 @@ function nightRowInner(n) {
   if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
   if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
   if (n.odi4) centerHtml += nrKpi('ODI-4', nzv(n.odi4.rate, '/h'), { good: 'g', warn: 'w', bad: 'r' }[_oxyOdiShownBand(n.odi4)] || '', oxyStruckNote(n.odi4));
-  if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g');
+  if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g', '', true);
   else if (n.hrv) centerHtml += nrKpi('HR⌊', nzv(n.hrv.hrFloor, ' bpm'), '');
   centerHtml += '</div>';
 
@@ -3934,7 +3945,7 @@ function nightDetail(n, idx) {
             rankBadge(f.m) +
             escHTML(f.m.label) +
             '</div>' +
-            '<div class="m-val ' +
+            '<div class="m-val said ' + // the heading "Flagged metrics" is its word: a card of the night can hold another limit for the value
             escHTML(f.sev) +
             '">' +
             escHTML(f.m.displayVal) +
@@ -4068,7 +4079,7 @@ function nightDetail(n, idx) {
       '</div>';
     html +=
       '<div class="proj-main">' +
-      '<div class="proj-value proj-val-' +
+      '<div class="proj-value said proj-val-' + // the color is that of the readiness score, and no limit grades a zone
       _recColor +
       '">' +
       (_recZ ? escHTML(_recZ.low) + '–' + escHTML(_recZ.high) : '—') +

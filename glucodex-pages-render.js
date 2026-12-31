@@ -1170,9 +1170,9 @@
 
   // ── Food & Heart ───────────────────────────────────────────────────────────
   const KINDS = [
-    ['glucose_excursion', 'Fast rises', 'Excursions', 'var(--teal)'],
-    ['dawn_surge', 'Morning rises', 'Dawn rise', 'var(--blue)'],
-    ['nocturnal_hypo', 'Lows at night', 'Nocturnal hypo', 'var(--red)']
+    ['glucose_excursion', 'Fast rises', 'Excursions', 'var(--teal)', 'k-dot'],
+    ['dawn_surge', 'Morning rises', 'Dawn rise', 'var(--blue)', 'k-open'],
+    ['nocturnal_hypo', 'Lows at night', 'Nocturnal hypo', 'var(--red)', 'k-sq']
   ];
   /** The heart cards. A field of the file that was not a number has its own reason. */
   function heartCards(f) {
@@ -1352,10 +1352,17 @@
       const kind = KINDS.find((k) => k[0] === e.impulse),
         i = Math.floor((e.tMs - d1) / DAY);
       if (!kind || i < 0 || i >= show.length) continue;
-      c += `<circle r="4.5" style="fill:${kind[3]}" cx="${X((e.tMs - show[i].t) / 1000).toFixed(1)}" cy="${12 + i * rh}"/>`;
+      const ex = X((e.tMs - show[i].t) / 1000);
+      // each kind has its own form: a dot, a dot that is open on paper, and a square
+      c +=
+        kind[4] === 'k-sq'
+          ? `<rect style="fill:${kind[3]}" x="${(ex - 4).toFixed(1)}" y="${8 + i * rh}" width="8" height="8"/>`
+          : `<circle class="${kind[4]}" r="4.5" style="fill:${kind[3]}" cx="${ex.toFixed(1)}" cy="${12 + i * rh}"/>`;
     }
     for (const q of [0, 6, 12, 18, 24]) c += `<text x="${X(q * 3600).toFixed(1)}" y="${show.length * rh + 20}" text-anchor="${q === 24 ? 'end' : q ? 'middle' : 'start'}">${p2(q)}:00</text>`;
-    const key = KINDS.map(([k, w, l, col]) => `<span class="gl-key"><i class="gl-sw round" style="background:${col}"></i>${w} ${ev(l)} <b>${count(k)}</b></span>`).join('');
+    const key = KINDS.map(
+      ([k, w, l, col, form]) => `<span class="gl-key"><i class="gl-sw ${form === 'k-sq' ? '' : 'round '}${form}" style="background:${col}"></i>${w} ${ev(l)} <b>${count(k)}</b></span>`
+    ).join('');
     const other = (R.events || []).length - KINDS.reduce((a, k) => a + count(k[0]), 0);
     put(
       $('glFood'),
