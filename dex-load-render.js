@@ -6,9 +6,11 @@
  * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
  *
  *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
- *   start({ title, steps, key, size, stop })  the outline, the ring and `body.is-loading`. With `stop`, a button
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
  *                                        ends the load: the panel goes first, then the app is called
  *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
  *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
  *   done()                               all of it is ready
  *   fail(text)                           the reason stands in the place of each ring, until the next load
@@ -78,11 +80,22 @@
     n.textContent = v;
   }
 
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
   function paint() {
     if (!part) return;
-    const t = leftText(left(part, (now() - part.t0) / 1000));
-    if (part.late) say(t || part.text);
-    else text('ldLeft', t);
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
   }
   function tick() {
     paint();
@@ -155,7 +168,15 @@
     ring.id = 'ldRing';
     ring.setAttribute('aria-hidden', 'true');
     ring.lastChild.id = 'ldAt';
-    const main = node('card ld-main', ring, line('', 'ld-t', o.title), line('ldStep', 'ld-s', ''), line('ldLeft', 'ld-s', ''), line('', 'ld-s', 'All of it runs on this device.'));
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
     if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
     b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
     b.hidden = false;
@@ -168,17 +189,20 @@
     outline(o);
     body.classList.add('is-loading');
     if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
-    run({ key: o.key, size: o.size });
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
     tell(o.title);
   }
   function step(at, what, sec) {
     if (!part || part.late) return;
     if (sec > 0) part.sec = sec;
-    const ring = doc.getElementById('ldRing');
-    if (ring) ring.style.setProperty('--ld-p', String((100 * at) / steps));
+    part.at = at;
     text('ldAt', `${at} / ${steps}`);
     text('ldStep', `Step ${at} of ${steps}: ${what}`);
     paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
   }
   function late(o) {
     end(!(part && part.late)); // a waiting part that starts again did not finish
@@ -207,5 +231,5 @@
     quiet = { sec, gone: 0, last: now(), then };
   }
 
-  window.DexLoad = { ask, start, step, late, done, fail, stop, watch, left, need };
+  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
 })();

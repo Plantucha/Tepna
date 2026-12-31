@@ -19,7 +19,8 @@
     bar = $('exportBar');
   function state() {
     const review = $('pulseReviewCard');
-    body.classList.toggle('is-loading', !!prog && prog.classList.contains('show'));
+    const load = $('dxLoad'); // the ring of a load sets the same class, and it stays until the load ends
+    body.classList.toggle('is-loading', (!!prog && prog.classList.contains('show')) || (!!load && !load.hidden));
     const open = !!(review && review.childNodes.length && review.style.display !== 'none');
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export with no recording behind it: the blocks of a recording are empty then, so they do not show.
