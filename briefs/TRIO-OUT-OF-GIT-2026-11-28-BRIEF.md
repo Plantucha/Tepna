@@ -217,5 +217,8 @@ CI.
       `analysis/trio-nas-manifest.json` now holds the text of each night stamp beside the digests.
       `tools/trio-fold-index.mjs` reads it, and `fold-generation`, `trio-eligible-nights` and the
       table gate use it when git lists no fold. Each published identity gives the same digest.
+
+      `verify:edge-settle` read the tracked folds, so CI now runs its self-test. The tripwire of the
+      settle floors needs a run over the fold folder, and no timer does that yet.
 - [ ] A study over a folder outside the checkout records the identity of that folder. A command writes
       the index from a snapshot folder, because no later fold has a commit.

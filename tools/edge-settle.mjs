@@ -44,9 +44,10 @@
 // reason.
 //
 // The verdict asks one pre-stated question: does the 90th percentile of each sensor's settle, at
-// each edge, stay inside the floor the nodes apply (`DexKernel.EDGE_SETTLE`) plus one bin? It runs
-// in `npm run check` as a tripwire. A device or a firmware that settles slower turns it red, and
-// the floors are then measured again (EDGE-SETTLE-FLOOR-2026-10-18 item 8).
+// each edge, stay inside the floor the nodes apply (`DexKernel.EDGE_SETTLE`) plus one bin? A device
+// or a firmware that settles slower turns it red, and the floors are then measured again
+// (EDGE-SETTLE-FLOOR-2026-10-18 item 8). Git tracks no fold since 2026-12-30, so `npm run check` runs
+// the self-test only. The tripwire needs a fold folder: `--root <dir>` or `TEPNA_TRIO_DIR`.
 //
 // A CUT EXPORT. ECGDex and PpgDex cut each edge at its floor, so their beats start at the floor and cannot
 // show the settle time. The fold measures the uncut record and writes `recording.edgeSettle.measured`, and
