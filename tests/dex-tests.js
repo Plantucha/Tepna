@@ -234448,35 +234448,32 @@
       T.ok('option 2 (own the PID) is untouched and still yields the exit code', /kill -0 "\$PID"/.test(opt2) && /wait "\$PID"; echo "EXIT=\$\?"/.test(opt2));
     });
 
-    /* ════ .gitignore — a disclosure rule's stated REASON must describe what is tracked ═══════════════
-       Residue 2026-09-24-gitignore-licenses-trio-on-a-stale-claim. The `uploads/trio/**` un-ignore is
-       correct policy (owner-confirmed 2026-09-24) but its comment justified it with "emits 5-min summary
-       epochs — NO raw signal samples", and the tracked exports carry a full-resolution PER-BEAT series
-       (`timeseries.ppi.ms`: ~21 000 values for one night, against ~100 for 5-min epochs). The next person
-       to argue "this file is as safe as trio" would have reasoned from that false premise. The same block
-       said device serials were scrubbed from ALL tracked files while five tracked filenames still read
-       `O2Ring S 2100_…csv`. Neither is a leak; both were a description that stopped matching.
-       This reads the claim in .gitignore against the committed export it is about, so the prose cannot
-       drift from the corpus again. Node lane only (the browser lane has neither file). */
-    group('.gitignore — the trio un-ignore is not justified by a claim the exports contradict', 'gitignore · disclosure-claims', function (T) {
+    /* ════ .gitignore — the trio folds stay out of git ════════════════════════════════════════════════
+       Residue 2026-09-24-gitignore-licenses-trio-on-a-stale-claim. The repository tracked the folds under
+       an un-ignore rule whose comment said that they carry no beat series. They carry one: about 21 000
+       intervals for one night. The owner then ruled that the folds stay on the local NAS. This group
+       requires that git tracks no fold and that no rule un-ignores the directory. A checkout names the
+       folds through the committed index. Node lane only (the browser lane has no .gitignore). */
+    group('.gitignore — git tracks no trio fold and no rule un-ignores them', 'gitignore · disclosure-claims', function (T) {
       var src = env.gitignoreSource;
       if (typeof src !== 'string') {
         T.skip('.gitignore readable', 'Node-lane only — the browser lane does not provide the repo files');
         return;
       }
-      var probe = env.trioPerBeatProbe ? env.trioPerBeatProbe() : null;
-      T.ok('the tracked trio PpgDex export is readable and carries timeseries.ppi.ms (COMMITTED — absence is a regression, not a skip)', !!probe && probe.n > 0, 'probe=' + JSON.stringify(probe));
-      if (!probe) return;
-      var EPOCHS_PER_NIGHT = 288; // 24 h of 5-min epochs — the most a "summary epochs" export could hold
-      T.ok('anti-vacuity: that export really holds a per-beat series, not epochs (' + probe.n + ' > ' + EPOCHS_PER_NIGHT + ')', probe.n > EPOCHS_PER_NIGHT);
-      T.ok(
-        '.gitignore does not call the trio exports epoch-only / "NO raw signal samples"',
-        !/NO raw signal samples|emits 5-min summary epochs/i.test(src),
-        'the exports carry ' + probe.n + ' per-beat values'
+      var tracked = env.trioTracked ? env.trioTracked() : null;
+      T.ok('git lists its files, so the count below is a measurement', Array.isArray(tracked), 'tracked=' + JSON.stringify(tracked));
+      if (!Array.isArray(tracked)) return;
+      T.eq('git tracks no trio fold (owner ruling 2026-11-29: local NAS only)', tracked.slice(0, 3).join(' '), '');
+      T.eq(
+        'no rule un-ignores the trio folds',
+        src
+          .split('\n')
+          .filter(function (l) {
+            return /^!uploads\/trio/.test(l);
+          })
+          .join(' '),
+        ''
       );
-      var trioAt = src.indexOf('Trio TCH corpus');
-      var trioBlock = trioAt < 0 ? '' : src.slice(trioAt, src.indexOf('!uploads/trio/**', trioAt));
-      T.ok('the trio block exists and names the per-beat series it does track', trioBlock.length > 0 && /per-beat/i.test(trioBlock));
       var o2 = src.split('\n').filter(function (l) {
         return /^!uploads\/O2Ring S 2100_/.test(l);
       });
