@@ -5,7 +5,7 @@
  * Licensed under the Apache License, Version 2.0. See LICENSE and NOTICE at the
  * project root, or http://www.apache.org/licenses/LICENSE-2.0
  *
- * CORPUS HOMOGENEITY — is a multi-night median a corpus figure, or a statement about which code
+ * ONE CODE VERSION — is a multi-night median a corpus figure, or a statement about which code
  * happened to produce which night?
  *
  * WHY THIS FILE EXISTS. `WEARABLE-HOST-AXIS-FOLLOWUPS` §F3 reported PpgDex's three-cornered-hat σ
@@ -35,6 +35,11 @@
  * median is a MEASUREMENT only when the nights were produced by ONE code version. Otherwise it is
  * still printed — suppressing it would cost the diagnostic — but it is marked, and the per-cohort
  * medians are shown beside it so a reader sees what the mix is worth.
+ *
+ * WHAT IT DOES NOT SAY. The check compares code versions only. The scrub of a trio fold drops the name of
+ * the device (`DELIBERATE_DROPS` in tools/trio-fold-export.mjs), and no fold names the person. Two sensors
+ * of one kind, or two persons, thus pass as one set. The state is `one-code-version` for that reason, and
+ * the printed line says it. Until 2026-12-30 the state was `homogeneous`, which claimed more.
  *
  * Pure: no fs, no console, no DOM, no Date. Input in, verdict out. Classic module so BOTH test lanes
  * reach it (the .mjs harness executes its night loop at import and is untestable from either).
@@ -79,7 +84,7 @@
    *        cohorts BOTH contribute solutions — an unsolved cohort cannot confound a median it never
    *        enters).
    * @returns { total, cohorts:{name→[night]}, uncohorted, solvedUncohorted, solvedByCohort,
-   *            hasSolvedInfo, solvedUnknown, dateless, cohorted, homogeneous, dateConfounded,
+   *            hasSolvedInfo, solvedUnknown, dateless, cohorted, oneCodeVersion, dateConfounded,
    *            spans:{name→{first,last}} }
    *          `dateless` counts entries with no night date: they are in `total` and in no cohort.
    *          `cohorted` counts the nights the split placed in a cohort.
@@ -165,14 +170,14 @@
       solvedUnknown: hasSolvedInfo ? solvedUnknown : 0,
       dateless: dateless,
       cohorted: cohorted,
-      homogeneous: names.length === 1,
+      oneCodeVersion: names.length === 1,
       dateConfounded: confounded
     };
   }
 
   /**
    * Whether a corpus-wide median may be quoted, in the same four-state shape `driftVerdict` uses.
-   * `homogeneous` is the only state that licenses the number.
+   * `one-code-version` is the only state that licenses the number.
    */
   function corpusVerdict(split) {
     if (!split) return { state: 'empty', quotable: false, why: 'no nights were read' };
@@ -216,7 +221,8 @@
     });
     if (split.hasCodeInfo && inMedian.length === 1 && inMedian[0].slice(-CODE_UNRECORDED.length) === CODE_UNRECORDED)
       return { state: 'unreadable', quotable: false, why: 'no night in the median carries a readable fold code digest, so nothing shows that one code version wrote them' + uncNote };
-    if (split.homogeneous) return { state: 'homogeneous', quotable: true, mixedDirectory: false, why: 'all ' + split.cohorted + ' cohorted night(s) from one producing code version' + uncNote };
+    if (split.oneCodeVersion)
+      return { state: 'one-code-version', quotable: true, mixedDirectory: false, why: 'all ' + split.cohorted + ' cohorted night(s) from one producing code version' + uncNote };
     /* ── THE BANNER NEEDS TWO COHORTS IN THE MEDIAN, NOT TWO COHORTS IN THE DIRECTORY ───────────
        A mixed corpus is refused because the median moves with the mix — but a cohort whose nights
        never produced a solution contributes nothing to any median, so it cannot confound one. When
@@ -235,7 +241,7 @@
         /* WXT-12 (Shrike 840 F1): the SOLVED set is one version, the directory is not. `mixedDirectory`
            carries that fact for a consumer that switches on `.state`. */
         return {
-          state: 'homogeneous',
+          state: 'one-code-version',
           quotable: true,
           mixedDirectory: true,
           why: 'all ' + nSolved + ' solved night(s) from one producing code version (' + contributing[0] + '); non-contributing: ' + silent.join(', ') + uncNote
@@ -269,7 +275,7 @@
     var v = corpusVerdict(split);
     /* WXT-12 (Shrike 840 F2): a reader that read no nights says so. Silence is not a verdict. */
     if (v.state === 'empty') return '    ⌘ corpus: ⚠ EMPTY — ' + v.why + '; a median over no nights is not a measurement.';
-    if (v.state === 'homogeneous') return '    ⌘ corpus: ' + v.why + ' — medians are corpus figures';
+    if (v.state === 'one-code-version') return '    ⌘ corpus: ' + v.why + '\n      The code version does not move a median over these nights. The check reads no sensor and no person.';
     if (v.state === 'unreadable') return '    ⌘ corpus: ⚠ UNREADABLE — ' + v.why + '\n      A median over this corpus is not a measurement until the marker is readable.';
     var names = Object.keys(split.cohorts).sort(),
       out = [],
