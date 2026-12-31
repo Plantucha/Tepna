@@ -103,7 +103,7 @@ cmd="$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null
 # One line and guarded: a bare `exit 0` on its own line is the dead-code shape this hook's own
 # self-test refuses, because one of those short-circuits the guard into a no-op while every
 # behavioural leg still reads green.
-printf '%s' "${cmd:-}" | grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_STALE_BRIEF=1[[:space:]]' && exit 0
+<<<"${cmd:-}" grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_STALE_BRIEF=1[[:space:]]' && exit 0
 
 # ── RESOLVE THE REPOSITORY FROM THE EDITED FILE, NOT FROM THE HOOK'S CWD ───────
 #    A PreToolUse hook runs with cwd = $CLAUDE_PROJECT_DIR (the shared root). CLAUDE.md §👥.1
@@ -539,7 +539,7 @@ while [[ "$_hd_rest" =~ $_hd_open ]]; do
   # Does the command OWNING this heredoc read it as a program? If so the body is CODE and every rule
   # keeps it raw — but it is still SKIPPED PAST to its closer, so text inside a program is never
   # mistaken for a further heredoc opener.
-  if printf '%s' "$_hd_pre" | grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)'; then
+  if <<<"$_hd_pre" grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)'; then
     cmd_nohere="$cmd_nohere$_hd_pre$_hd_tok$_hd_body$_hd_end"
   else
     cmd_nohere="$cmd_nohere$_hd_pre "
@@ -649,7 +649,7 @@ _tok_out="$(printf '%s' "$cmd_outside" | awk '
 _tok_st=$?
 _tok_end="$(printf '%s\n' "$_tok_out" | sed -n '$p')"
 if [ "$_tok_st" -ne 0 ] || [ "$_tok_end" != '@TOK-OK@' ]; then
-  if printf '%s' "$cmd_outside" | grep -qE "$INTERP_RE"; then
+  if <<<"$cmd_outside" grep -qE "$INTERP_RE"; then
     prog_blind="the program-text tokenizer (\`awk\`) exited $_tok_st and never printed its own end sentinel, so no interpreter payload in this command was ever read"
   fi
 fi
@@ -724,18 +724,18 @@ looks_like_write() {
   # are the whole vocabulary — so removing longer runs cannot hide a real write.
   local probe
   probe="$(printf '%s' "$1" | sed 's/>\{3,\}//g')"
-  if printf '%s' "$probe" | grep -qE "(>>?|\btee\b|\bcp\b|\bmv\b|\btruncate\b)[^|;&]*${GUARDED_RE}"; then
+  if <<<"$probe" grep -qE "(>>?|\btee\b|\bcp\b|\bmv\b|\btruncate\b)[^|;&]*${GUARDED_RE}"; then
     write_shape='a redirect, tee, cp, mv or truncate standing in the same clause as the guarded path'
     return 0
   fi
-  if printf '%s' "$1" | grep -qE '\bsed\b[^|;&]*(-[A-Za-z]*i\b|--in-place)'; then
+  if <<<"$1" grep -qE '\bsed\b[^|;&]*(-[A-Za-z]*i\b|--in-place)'; then
     write_shape='an in-place sed'
     return 0
   fi
   # An in-place perl edits a file with no write verb in its program text — `perl -pi -e 's/a/b/'`
   # names the target as an ARGUMENT, so the read allowlist below never sees it and the sed arm's
   # vocabulary did not reach it. Same shape, same clause-adjacency test, one word apart.
-  if printf '%s' "$1" | grep -qE '\bperl\b[^|;&]*-[A-Za-z]*i'; then
+  if <<<"$1" grep -qE '\bperl\b[^|;&]*-[A-Za-z]*i'; then
     write_shape='an in-place perl, which names its target as an argument'
     return 0
   fi
@@ -754,7 +754,7 @@ looks_like_write() {
   #    The path still usually hides behind a variable here, so no adjacency test can run — which
   #    is why a verb list was reached for in the first place, and why the inversion rather than a
   #    longer list is what closes the class.
-  if [ -n "$2" ] && printf '%s' "$2" | grep -qE "$GUARDED_RE"; then
+  if [ -n "$2" ] && <<<"$2" grep -qE "$GUARDED_RE"; then
     local verb scan
     # ── THE TARGET SCAN RUNS FIRST, AND IT IS THE ONLY THING HERE THAT CAN ANSWER "DATA" ─────────
     #    Residue 2026-10-26-a-guarded-path-written-as-data-reads-as-a-write-of-that-path. Before it,
@@ -785,7 +785,7 @@ looks_like_write() {
     fi
     # A read beside no write is the allowlist's one ALLOW. Anything else is a form nobody here
     # recognises, and the arm reports WHAT it could not classify rather than a verb it never saw.
-    if ! printf '%s' "$2" | grep -qE "$READ_FORM_RE"; then
+    if ! <<<"$2" grep -qE "$READ_FORM_RE"; then
       write_shape='a guarded path in interpreter program text, reached by no form the read allowlist knows — the arm fails closed on an unknown form'
       write_from_prog=1
       return 0
@@ -841,14 +841,14 @@ looks_like_write() {
   #    It leaves `write_from_prog` unset deliberately. The guarded path stands in the command text
   #    here, so the diagnostic's own candidate-set wording is the truthful one, and a `data_only`
   #    note about program text would describe the wrong channel.
-  if [ -n "$3" ] && printf '%s' "$3" | grep -qE "$GUARDED_RE" &&
+  if [ -n "$3" ] && <<<"$3" grep -qE "$GUARDED_RE" &&
     [ -n "$(printf '%s' "$2" | tr -d '[:space:]')" ]; then
     local ascan
     wt_scan "$2"
     ascan="$wt_verdict"
     case "$ascan" in
       "DENY "*)
-        if printf '%s' "${ascan#DENY }" | grep -qE "$ARGV_TARGET_RE"; then
+        if <<<"${ascan#DENY }" grep -qE "$ARGV_TARGET_RE"; then
           write_shape="a write whose target the program reads from its own arguments, beside a guarded path in the interpreter's argument list"
           return 0
         fi
@@ -972,14 +972,14 @@ while IFS= read -r rel; do
   # signs, and a regex over it would report a neighbour.
   if [ -n "$f" ]; then
     where="named by the tool payload"
-  elif printf '%s' "$cmd_outside" | grep -qF "$rel"; then
+  elif <<<"$cmd_outside" grep -qF "$rel"; then
     data_only=""
-    if printf '%s' "$_hd_kept" | grep -qF "$rel"; then
+    if <<<"$_hd_kept" grep -qF "$rel"; then
       where="read in the command text, and again inside a heredoc the shell hands to an interpreter"
     else
       where="read in the command text"
     fi
-  elif printf '%s' "$_hd_kept" | grep -qF "$rel"; then
+  elif <<<"$_hd_kept" grep -qF "$rel"; then
     where="read ONLY inside a heredoc the shell hands to an interpreter, where a path can be data"
   else
     where="read in the command text"

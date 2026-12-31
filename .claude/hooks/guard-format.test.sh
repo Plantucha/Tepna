@@ -243,9 +243,9 @@ absent() { # absent ; echoes "<exit-code>|<notice-lines>"
   printf '%s|%s' "$ec" "$out"
 }
 first="$(absent)"; first_ec="${first%%|*}"; first="${first#*|}"
-if printf '%s' "$first" | grep -qF 'was NOT format-checked'; then echo "  ok    absent Biome SAYS so — not a silent pass"
+if <<<"$first" grep -qF 'was NOT format-checked'; then echo "  ok    absent Biome SAYS so — not a silent pass"
 else echo "  FAIL  absent Biome produced no notice"; fail=$((fail+1)); fi
-if printf '%s' "$first" | grep -qF 'Looked for it at:'; then echo "  ok    …and prints WHERE it looked, so 'absent' is checkable"
+if <<<"$first" grep -qF 'Looked for it at:'; then echo "  ok    …and prints WHERE it looked, so 'absent' is checkable"
 else echo "  FAIL  notice does not say where it looked"; fail=$((fail+1)); fi
 second="$(absent)"; second="${second#*|}"
 if [ -z "$second" ]; then echo "  ok    …and says it ONCE per session, not on every commit"

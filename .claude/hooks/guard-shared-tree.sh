@@ -98,7 +98,7 @@ while [[ "$_hd_rest" =~ $_hd_open ]]; do
   # Does the command OWNING this heredoc read it as a program? If so the body is CODE and every rule
   # keeps it raw — but it is still SKIPPED PAST to its closer, so text inside a program is never
   # mistaken for a further heredoc opener.
-  if printf '%s' "$_hd_pre" | grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)'; then
+  if <<<"$_hd_pre" grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)'; then
     cmd_nohere="$cmd_nohere$_hd_pre$_hd_tok$_hd_body$_hd_end"
   else
     cmd_nohere="$cmd_nohere$_hd_pre "
@@ -177,9 +177,9 @@ _other_clauses() {
 #    evidence and it is the only evidence available; asking for it in the denial costs nothing and is
 #    the difference between a check and a caveat.
 _prose_remedy() {
-  printf '%s' "$cmdn" | grep -qE "<<-?'?[A-Za-z_]" || return 0
+  <<<"$cmdn" grep -qE "<<-?'?[A-Za-z_]" || return 0
   _pre1="$(printf '%s' "$cmdn" | sed -E "s/<<-?'?[A-Za-z_].*//")"
-  printf '%s' "$_pre1" | grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)' || return 0
+  <<<"$_pre1" grep -qE '(^|[;&|[:space:]])(bash|sh|zsh|python3?|node|perl|ruby|php)([[:space:]]|$)' || return 0
   # shellcheck disable=SC2016  # the single quotes hold PROSE about shell forms; expansion would rewrite the examples it shows.
   printf '\n\nWRITING PROSE THAT MENTIONS A FORBIDDEN FORM? The body of an INTERPRETER heredoc\n(`python3 - <<PY`, `bash <<EOF`) is a PROGRAM, so every rule reads it raw — the guard cannot tell\na quoted command inside a program from one about to run. A heredoc fed to anything else (a commit\nmessage, a PR body) IS treated as prose and is stripped. So:\n\n    cat > /tmp/body.md <<\x27EOF\x27      # prose in a plain file, no interpreter\n    ...\n    EOF\n    gh pr create --body-file /tmp/body.md\n    git commit -F /tmp/msg.txt\n\nThis is fail-closed on purpose: "it is only documentation" is a claim nothing can verify.\n\nTHE ESCAPE HATCH IS NOT THE REMEDY HERE. CLAUDE_ALLOW_BLANKET_GIT=1 disables THIS WHOLE GUARD,\nevery rule, for the rest of the command — so reaching for it to write a PR body means turning\noff the protection against a blanket add in order to describe one. The plain file costs a line.\nIf you do use the hatch on a prose denial, SAY SO in the PR or the commit: nothing records hatch\nuse, so a self-report is the only evidence that this paragraph is not working.'
 }
@@ -474,8 +474,8 @@ fi
 
 # `git stash` (mutating forms) — hides another session's work out from under it
 if grep -qE "$GITX"'stash([[:space:]]|$)' <<<"$cmd_nohere" \
-   && grep -oE "$GITX"'stash([[:space:]]+[^[:space:];&|]+)?' <<<"$cmd_nohere" \
-      | grep -qvE 'stash[[:space:]]+(list|show)$'; then
+   && grep -qvE 'stash[[:space:]]+(list|show)$' \
+      < <(grep -oE "$GITX"'stash([[:space:]]+[^[:space:];&|]+)?' <<<"$cmd_nohere"); then
   deny "BLOCKED: 'git stash' in a SHARED checkout would sweep another session's uncommitted work into your stash — invisible to them, and easy to lose.
 
 If you need a clean tree, use your OWN worktree instead:
