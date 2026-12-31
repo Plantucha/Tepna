@@ -598,3 +598,12 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .doctor-note .doctor-why span { margin-right: 6px; }
 .doctor-note .doctor-why + p:not([class]) { margin-top: 6px; }
 .doctor-note .doctor-now { margin-top: 6px; color: var(--text3); font-size: 12px; }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad: 'far outside the range'; }
+/* A row that has a status cell holds its word there. */
+body.dx-paper main td.warn:not(:has(~ td.warn)):not(td.warn ~ td.warn)::after { content: ' ' var(--say-warn); }
+body.dx-paper main td.bad:not(:has(~ td.bad)):not(td.bad ~ td.bad)::after { content: ' ' var(--say-bad); }
+/* A gray print shows no hue: the line of the strap has dashes, in the key too. */
+body.dx-paper #hrBody path[stroke-width="1.4"] { stroke-dasharray: 5 4; }
+body.dx-paper #hrBody .mini-sub > span:nth-of-type(2) { font-size: 0; }
+body.dx-paper #hrBody .mini-sub > span:nth-of-type(2)::before { content: '- - '; font-size: 12px; font-weight: 700; }
