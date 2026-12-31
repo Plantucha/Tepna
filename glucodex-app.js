@@ -100,6 +100,19 @@ import './glucodex-profile.js';
     $('prog').classList.remove('show');
     ends(seq, false);
   }
+  /* The file behind each part of the page. A file that is behind no part leaves the record of inputs, so no
+     export names it. */
+  const HELD = { rec: null, log: null, meals: null, ecg: null };
+  function holdFile(file, ...parts) {
+    const old = parts.map((k) => HELD[k]);
+    for (const k of parts) HELD[k] = file;
+    leaveFiles(old);
+  }
+  function leaveFiles(files) {
+    const held = Object.values(HELD),
+      out = files.filter((f) => f && !held.includes(f));
+    if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+  }
   function openFile(file) {
     const mb = file.size / 1e6,
       go = () => loadCSV(file);
@@ -117,10 +130,10 @@ import './glucodex-profile.js';
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
-      if (!OPEN.has(seq)) return; // Clear, a newer record, or no answer in time
+      if (!OPEN.has(seq)) return leaveFiles([file]); // Clear, a newer record, or no answer in time
       ring(2, 'the values');
       setTimeout(() => {
-        if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
+        if (!OPEN.has(seq) || seq < VIEW_SEQ) return leaveFiles([file]);
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
@@ -133,6 +146,7 @@ import './glucodex-profile.js';
           if (_res && _res.ok) {
             // The page holds one record. The earlier one leaves each page, as with Clear all.
             emptyPage();
+            holdFile(file, 'rec');
             $('aInfo').classList.remove('show');
             if (window.GluPages) window.GluPages.review(_res.recording);
             VIEW_SEQ = seq;
@@ -159,7 +173,7 @@ import './glucodex-profile.js';
           return;
         }
         VIEW_SEQ = seq;
-        runPipeline(parsed, file.name, seq);
+        runPipeline(parsed, file.name, seq, file);
       }, 20);
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
@@ -207,7 +221,7 @@ import './glucodex-profile.js';
     }, 30);
   }
 
-  function runPipeline(parsed, fileName, seq) {
+  function runPipeline(parsed, fileName, seq, file) {
     clearAlerts();
     LASTPARSED = parsed;
     ring(3, 'the numbers and the charts');
@@ -221,6 +235,7 @@ import './glucodex-profile.js';
         return;
       }
       RESULT = r;
+      holdFile(file || null, 'rec');
       glucoClearReview();
       if (fileName) showChip(fileName);
       // if a fusion JSON was already loaded, recompute against this recording
@@ -1189,12 +1204,14 @@ import './glucodex-profile.js';
         return;
       }
       NUTRITION = nut;
+      holdFile(file, 'log');
       const st = $('nutStatus');
       st.textContent = status.text;
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {
         MEALS = nut.mealMarkers.map((m) => ({ minOfDay: m.minOfDay, category: m.category, label: m.label, events: m.events }));
+        holdFile(file, 'meals');
         saveMeals();
         renderMealList();
       }
@@ -1235,6 +1252,7 @@ import './glucodex-profile.js';
         return;
       }
       ECGJSON = json;
+      holdFile(file, 'ecg');
       $('ecgJsonStatus').textContent =
         '✅ ' +
         (json.schema ? 'schema ' + json.schema.version : json.version ? 'v' + json.version : 'loaded') +
@@ -1781,6 +1799,7 @@ import './glucodex-profile.js';
     RESULT = null;
     ECGJSON = null;
     FUSION = null;
+    holdFile(null, 'rec', 'log', 'ecg'); // the meals stay
     ['scopeSection', 'sensorSection', 'qualitySection', 'agpSection', 'variSection', 'patternsSection', 'ppgrSection', 'dailySection', 'gangSection'].forEach((id) => {
       const e = $(id);
       if (e) e.style.display = 'none';

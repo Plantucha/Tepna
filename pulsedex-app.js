@@ -274,6 +274,19 @@ function _loadFails(job, err) {
   _loadErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
   _loadEnds(job, 'stop');
 }
+/* The files behind each recording, and behind the Welltory table and the second signal. A file that is behind none
+   of them leaves the record of inputs, so no export names it. */
+const _filesOf = new Map(); // the key of a recording, 'welltory' or 'compare' → its files
+function _leaveFiles(files) {
+  const held = new Set([..._filesOf.values()].flat()),
+    out = files.filter((f) => !held.has(f));
+  if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+}
+function _holdFiles(key, files) {
+  const old = _filesOf.get(key) || [];
+  _filesOf.set(key, files);
+  return old;
+}
 /* Is this file behind a recording that the load stored: as the file itself, as one part of it, or as its sidecar? */
 function _loadHolds(job, name) {
   const pk = partKey(name),
@@ -393,6 +406,7 @@ function* _loadLane(job) {
   /* `seen` goes back with the text. If it stayed, the Mode control would read the restored text as typed. */
   const _view = { raw: _rawBox.value, seen: _rawSeen };
   const _unread = [];
+  const _loose = []; // the files of each recording that another one took the place of
   const size = (it) => it.text.length;
   const all = list.reduce((n, it) => n + size(it), 0);
   let did = 0,
@@ -433,16 +447,22 @@ function* _loadLane(job) {
     job.good = true;
     job.facts.push(_loadFact(allRecordings[key]));
     _loadUi('facts', job.facts.slice(-6));
+    const _files = job.arr.filter((f) => _loadHolds({ took: [it.name] }, f.name));
     if (_before[key] && _keptSeq[key] > seq) {
+      _loose.push(..._files);
       allRecordings[key] = _before[key];
       if (_inputs.has(key)) _recInputs.set(key, _inputs.get(key));
-    } else _keptSeq[key] = seq;
+    } else {
+      _keptSeq[key] = seq;
+      _loose.push(..._holdFiles(key, _files));
+    }
     if (quiet) held = true;
     else shown = key;
     last = key;
     yield;
     if (job.stopped) break;
   }
+  _leaveFiles(_loose);
   /* A refused file followed by a good one left no message. */
   if (_unread.length && (list.length > 1 || _loads.length > 1)) _loadErr('Not loaded: ' + _unread.join(' · '));
   if (!list.length && _seamDrops.length) _loadErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
@@ -581,6 +601,7 @@ wtInput.addEventListener('change', (e) => {
       return;
     }
     welltoryData = parsed;
+    _leaveFiles(_holdFiles('welltory', [f]));
     st.textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded';
     if (lastResult) {
       renderWTTable(lastResult);
@@ -614,6 +635,7 @@ function _pdKind(sourceFormat, fname) {
         }
         const kind = _pdKind(p.sourceFormat, f.name);
         cmpData = { vals: p.vals, tsMs: p.tsMs, t0Ms: p.t0Ms, kind, label: f.name };
+        _leaveFiles(_holdFiles('compare', [f]));
         st.textContent = '✅ ' + p.vals.length.toLocaleString() + ' ' + (kind === 'ppi' ? 'PPI' : 'RR') + ' intervals · ' + f.name + (lastResult ? '' : ' — load/calculate a recording to compare');
         if (lastResult) renderComparison();
       })
@@ -2167,6 +2189,7 @@ function resetAll() {
   lastResult = null;
   allRecordings = {};
   _recInputs.clear();
+  _filesOf.clear();
   _rawSeen = null;
   activeKey = null;
   _recSeq = 0;

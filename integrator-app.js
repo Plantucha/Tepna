@@ -542,8 +542,29 @@
       } catch {}
     }
   }
+  /* The files that gave records. When the page holds no record of a file, that file is behind no export, so it
+     leaves the record of inputs. */
+  var FROM = []; // { file, recs }
+  function leaveFiles() {
+    var gone = FROM.filter(function (x) {
+      return !x.recs.some(function (r) {
+        return RECS.indexOf(r) >= 0;
+      });
+    });
+    if (!gone.length) return;
+    FROM = FROM.filter(function (x) {
+      return gone.indexOf(x) < 0;
+    });
+    if (window.GangliorProvenance)
+      window.GangliorProvenance.takeBack(
+        gone.map(function (x) {
+          return x.file;
+        })
+      );
+  }
   function removeAt(i) {
     RECS.splice(i, 1);
+    leaveFiles();
     recompute();
   }
   function clearAll() {
@@ -551,12 +572,13 @@
     READ_MB = READ_GOOD = 0;
     ui('stop');
     RECS = [];
+    FROM = [];
     WARN = [];
     if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     recompute();
   }
 
-  function ingestJSON(json, filename) {
+  function ingestJSON(json, filename, file) {
     // A FUSION export (this page's own Export, or OverDex's "download fused" button) holds findings
     // already fused from node exports; it carries no ganglior_events of its own. normalizeFile reads
     // it as an Unknown node and says "unrecognized format", which tells the user nothing about what
@@ -613,6 +635,8 @@
       dd.kept.forEach(function (r) {
         RECS.push(r);
       });
+      if (file) FROM.push({ file: file, recs: res.recs });
+      leaveFiles();
     }
     // ── cross-node longitudinal: absorb any ganglior.crossnight envelope ──
     // Orthogonal to fusion — a multi-session node export carries BOTH an event
@@ -747,7 +771,7 @@
         if (!ends(file)) return;
         try {
           var json = JSON.parse(reader.result);
-          ingestJSON(json, file.name);
+          ingestJSON(json, file.name, file);
           READ_GOOD++;
         } catch (err) {
           WARN.push('"' + file.name + '" — not valid JSON, skipped (' + err.message + ')');
@@ -1266,6 +1290,7 @@
       crossNight: env('PulseDex', hrvDefs, pulseRows)
     };
     RECS = [];
+    leaveFiles();
     WARN = []; // fresh fusion view for the freshly generated night
     ingestJSON(oxyExport, 'OxyDex_synthetic_' + r.profile + '_' + r.days + 'd.json');
     ingestJSON(ecgExport, 'ECGDex_synthetic_' + r.profile + '_' + r.days + 'd.json');
