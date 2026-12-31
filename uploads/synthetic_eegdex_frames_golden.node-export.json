@@ -133,7 +133,7 @@
       "runBaselineEpochs": 0
     },
     "swaDecayPctPerPeriod": null,
-    "swaReason": "no-sleep-onset",
+    "swaReason": "no-staged-epoch",
     "swaPeriods": [],
     "swaPopulation": {
       "stretches": 0,

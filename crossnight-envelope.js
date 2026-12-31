@@ -27,6 +27,10 @@
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The default coverage, in percent, below which `build` flags an item `lowQuality`. The item keeps
+     its values and its coverage weight. `K.QFLOOR` (kernel-constants.js) is also 50 and is a second
+     rule: it refuses one HRV source. A change of one does not move the other. */
+  const QUALITY_FLOOR_PCT = 50;
   /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
      IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
      approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
@@ -62,7 +66,7 @@
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
                                         Omit the function entirely to declare uniform weighting),
-     qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
+     qualityFloorPct,                    // default QUALITY_FLOOR_PCT — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
                   reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
@@ -81,7 +85,7 @@
        aggregates were coverage-weighted while every item weighed 1. The default now reads whether
        the caller passed a weight function. An explicit `coverageWeighted` still wins. */
     const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
-    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
+    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : QUALITY_FLOOR_PCT;
     const metricsDef = opts.metrics || [];
 
     // sort items ascending by floating t0Ms (items with no t0 sort last, stable)
