@@ -228,6 +228,44 @@
     sharedMin = () => (F.window && !(F.window.overlapMin === 0 && noEnd().length) ? F.window.overlapMin : null),
     noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end');
 
+  /* Why the page has no confirmed events to show. "They share no time" is a measurement, so a file that does not
+     say when it ends cannot give it. `card` is the reason on a card, `row` is the sentence of the summary. */
+  const OXI = (r) => r.node === 'OxyDex' || (r.events || []).some((e) => DIP.includes(e.impulse)),
+    HEART = (r) => r.node === 'ECGDex' || r.node === 'PpgDex',
+    endOf = (r) => (fin(r.endMs) ? r.endMs : r.events && r.events.length ? r.events[r.events.length - 1].tMs : null);
+  const NO_PAIR = 'no oximeter and heart pair';
+  function noPair() {
+    const labels = (test) => RECS.filter(test).map((r) => r.label || r.node),
+      ox = labels(OXI),
+      ht = labels(HEART),
+      met = (F.pairs || []).filter((p) => p.overlap && ((ox.includes(p.a) && ht.includes(p.b)) || (ox.includes(p.b) && ht.includes(p.a))));
+    // A pair that does share time answers first. A third file with no end does not hide it.
+    if (met.length && !eventTimes(DIP).length) return { card: 'the oximeter file holds no oxygen dip', row: 'The oximeter file holds no oxygen dip, so no event can have a second witness.' };
+    if (met.some((p) => p.overlap.overlapMin == null))
+      return { card: 'the length of the shared time is not known', row: 'The oximeter and the heart recording share time, but the length of that time is not known.' };
+    const open = new Set(),
+      undated = new Set();
+    for (const o of RECS.filter(OXI))
+      for (const h of RECS.filter(HEART)) {
+        const eo = endOf(o),
+          eh = endOf(h),
+          bare = [o, h].filter((r) => !fin(r.t0Ms));
+        for (const r of bare) undated.add(r.node);
+        if (bare.length || (fin(eo) && fin(eh))) continue;
+        // One file that starts after the known end of the other shares no time with it, and that is known.
+        if ((fin(eo) && h.t0Ms >= eo) || (fin(eh) && o.t0Ms >= eh)) continue;
+        if (!fin(eo)) open.add(o.node);
+        if (!fin(eh)) open.add(h.node);
+      }
+    const say = (set, one, more) => (set.size ? [[...set].join(' and ') + (set.size === 1 ? one : more)] : []),
+      why = [...say(undated, ' has no date', ' have no date'), ...say(open, ' does not say when it ends', ' do not say when they end')].join(', and ');
+    if (why) return { card: 'not known, ' + why, row: 'It is not known if an oximeter and a heart recording share time: ' + why + '.' };
+    return { card: NO_PAIR, row: 'No oximeter and heart recording share time, so no event has a second witness.' };
+  }
+  /* The confirmed events, or null when no pair was measured. The fusion says `no-overlap` also for a pair of unknown
+     length, and its zeros are then no counts. */
+  const apnea = () => (F.apnea && !(F.apnea.confirmedAHIReason === 'no-overlap' && noPair().card !== NO_PAIR) ? F.apnea : null);
+
   const cellsOf = (list, key, a, b) =>
     (list || [])
       .filter((c) => fin(c.tMs) && c.tMs < b && c.tMs >= a - HOUR)
@@ -312,8 +350,11 @@
   /* ── Whole Night ────────────────────────────────────────────────────────────────────────────── */
   const hrv = () => ((F && F.hrv && F.hrv.blocks) || [])[0] || null;
   function apneaCard() {
-    const a = F.apnea;
-    if (!a) return card('bars', 'Confirmed breathing events', '', '—', '', 'needs an oximeter and a heart recording that share time');
+    const a = apnea();
+    if (!a) {
+      const why = noPair().card;
+      return card('bars', 'Confirmed breathing events', '', '—', '', why === NO_PAIR ? 'needs an oximeter and a heart recording that share time' : esc(why));
+    }
     const t = R.ahiText(a);
     const left = a.desatsLeftOut ? '<br>' + esc(R.leftOutText(a.desatsLeftOut)) : '';
     return card(
@@ -326,7 +367,7 @@
     );
   }
   function dipCard() {
-    const a = F.apnea,
+    const a = apnea(),
       m = a && a.matched ? a.matched.desat : null,
       t = a && a.total ? a.total.desat : null;
     return card(
@@ -335,14 +376,14 @@
       fin(m) && t ? 'measured' : '',
       fin(m) && t ? Math.round((100 * m) / t) : '—',
       '%',
-      !a ? 'no oximeter and heart pair' : !fin(m) || !fin(t) ? 'the counts are absent' : m + ' of ' + few(t, 'dip', 'dips')
+      !a ? esc(noPair().card) : !fin(m) || !fin(t) ? 'the counts are absent' : m + ' of ' + few(t, 'dip', 'dips')
     );
   }
   const rate = (g) => (g && fin(g.perHour) ? String(g.perHour) : '—');
   const posGroups = () => F.positional && (F.positional.byBodyPosition || null);
   const posWhy = () => {
     const p = F.positional;
-    if (!p) return 'no confirmed events to place';
+    if (!p) return apnea() || noPair().card === NO_PAIR ? 'no confirmed events to place' : noPair().card;
     if (p.bySensorDirection && !p.byBodyPosition) return 'the sensor is not on the chest, so it gives no body position';
     return p.available ? 'no time in a named position' : p.note || 'no body position in these files';
   };
@@ -466,7 +507,7 @@
   }
   function drawPerHour() {
     text('perhNote', '');
-    if (!F.apnea || !N.ev.length) return html('perh', none(F.apnea ? R.ahiText(F.apnea).why || 'no confirmed event' : 'no oximeter and heart pair'));
+    if (!apnea() || !N.ev.length) return html('perh', none(apnea() ? R.ahiText(F.apnea).why || 'no confirmed event' : noPair().card));
     const out = [];
     for (let t = Math.floor(N.a / HOUR) * HOUR; t < N.b; t += HOUR) out.push({ k: clock(t), v: N.ev.filter((e) => e.tMs >= t && e.tMs < t + HOUR).length, faint: t < N.a || t + HOUR > N.b });
     html('perh', bars(out, width(2), 210, { label: 'Confirmed events in each hour' }));
@@ -549,7 +590,7 @@
       name = {},
       ev = {},
       cut = (l) => l.filter((q) => q.pts.some((c) => fin(c.v) && c.t < N.b && c.t > N.a - HOUR));
-    if (F.apnea)
+    if (apnea())
       out.c = tickLane(
         N.ev.map((f) => f.tMs),
         60,
@@ -634,9 +675,9 @@
     const one = N && N.ev.length && fin(sec) ? N.ev.reduce((x, y) => (Math.abs(secOf(y.tMs) - sec) < Math.abs(secOf(x.tMs) - sec) ? y : x)) : null,
       m = (one && one.meta) || {};
     text('eT', one ? clock(one.tMs, 1) : '— no confirmed event');
-    text('eL', one && fin(one.durSec) ? one.durSec + ' s' : '—');
-    text('eD', fin(m.desatDepth) ? m.desatDepth + ' %' : '—');
-    text('eA', fin(m.latencySec) ? minus(m.latencySec) + ' s' : '—');
+    text('eL', one && fin(one.durSec) ? one.durSec + '\u00a0s' : '—');
+    text('eD', fin(m.desatDepth) ? m.desatDepth + '\u00a0%' : '—');
+    text('eA', fin(m.latencySec) ? minus(m.latencySec) + '\u00a0s' : '—');
     text('eP', one ? posOf(one) : '—');
     text('eC', one && fin(one.conf) ? one.conf.toFixed(2) : '—');
     if (!fin(sec)) {
@@ -654,7 +695,7 @@
       rows = [
         ['Oxygen dips', eventTimes(DIP), 'var(--purple)', has(['OxyDex']) ? 'no oxygen dip in this file' : 'no oximeter file'],
         ['Heart surges', eventTimes(SURGE), 'var(--blue)', has(['ECGDex', 'PpgDex']) ? 'no heart surge in these files' : 'no heart file'],
-        ['Confirmed', N.all.map((q) => q.tMs), 'var(--teal)', F.apnea ? 'no confirmed event' : 'no oximeter and heart pair']
+        ['Confirmed', N.all.map((q) => q.tMs), 'var(--teal)', apnea() ? 'no confirmed event' : noPair().card]
       ];
     let g = '';
     if (fin(mw.leadMaxSec) && fin(mw.trailMaxSec))
@@ -681,7 +722,7 @@
   /* ── The summary in words ───────────────────────────────────────────────────────────────────── */
   function drawSummary() {
     const w = F.window,
-      a = F.apnea,
+      a = apnea(),
       g = posGroups(),
       h = hrv(),
       pair = hrPairs()[0],
@@ -698,7 +739,7 @@
         (fin(w.intersectionMin) ? `All of them together share ${few(w.intersectionMin, 'minute', 'minutes')} ${mark('measured')}.` : ''),
       'Measured'
     ]);
-    if (!a) rows.push(['Breathing', 'No oximeter and heart recording share time, so no event has a second witness.', 'Not enough data']);
+    if (!a) rows.push(['Breathing', esc(noPair().row), 'Not enough data']);
     else {
       const t = R.ahiText(a),
         c = a.nullModel && a.nullModel.expectedConfirmed;
@@ -741,13 +782,13 @@
 
   /* ── Breathing Events ───────────────────────────────────────────────────────────────────────── */
   function drawEvents() {
-    const a = F.apnea,
+    const a = apnea(),
       p = F.positional,
       g = posGroups(),
       n = (a && a.nullModel) || {},
       pb = ((F.periodicBreathing && F.periodicBreathing.blocks) || [])[0],
       out = [],
-      aa = a && a.apneaAuthority;
+      aa = F.apnea && F.apnea.apneaAuthority;
     const posCard = (k, name) =>
       g && g[k] && fin(g[k].hours)
         ? card('bed', name, 'positional_apnea', rate(g[k]), '/h', few(g[k].events, 'event', 'events') + ' in ' + g[k].hours + ' h')
@@ -792,17 +833,17 @@
     const cnt = (k, name, what) =>
       a && a.matched && fin(a.matched[k]) && a.total && fin(a.total[k])
         ? card('check', name, 'measured', a.matched[k], null, 'of ' + a.total[k] + ' ' + what)
-        : card('check', name, '', '—', '', a ? 'the counts are absent' : 'no oximeter and heart pair');
+        : card('check', name, '', '—', '', a ? 'the counts are absent' : esc(noPair().card));
     out.push(cnt('desat', 'Dips with an answer', 'oxygen dips'), cnt('surge', 'Heart surges with a dip', 'surges'));
     out.push(
       fin(n.expectedConfirmed)
         ? card('bars', 'Expected by chance', 'emerging', nf(n.expectedConfirmed, 1), null, 'events in the night, ' + a.findings.length + ' found')
-        : card('bars', 'Expected by chance', '', '—', '', a ? esc(R.ahiText(a).why || 'the test did not run') : 'no oximeter and heart pair')
+        : card('bars', 'Expected by chance', '', '—', '', a ? esc(R.ahiText(a).why || 'the test did not run') : esc(noPair().card))
     );
     out.push(
       a && fin(a.overlapHours)
         ? card('clock', 'Shared time, oximeter and heart', 'measured', a.overlapHours, 'h', 'the time that has both')
-        : card('clock', 'Shared time, oximeter and heart', '', '—', '', a ? 'the end of one recording is not known' : 'no oximeter and heart pair')
+        : card('clock', 'Shared time, oximeter and heart', '', '—', '', a ? 'the end of one recording is not known' : esc(noPair().card))
     );
     out.push(
       p && fin(p.eventsNoPosition) ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events with no known position') : card('bell', 'No position', '', '—', '', esc(posWhy()))
@@ -823,7 +864,7 @@
     if (!pb) out.push(card('wave', 'Periodic breathing', '', '—', '', 'no signal reports it'));
     html('ixCards-events', out.join(''));
 
-    const why = !a ? 'no oximeter and heart pair' : R.ahiText(a).why || 'no confirmed event',
+    const why = !a ? noPair().card : R.ahiText(a).why || 'no confirmed event',
       ev = N.all,
       far = ev.length > 1 && ev[ev.length - 1].tMs - ev[0].tMs > 36 * HOUR,
       A = far ? F.window.startMs : N.a,
@@ -1412,7 +1453,7 @@
   }
   function drawTime() {
     const w = F.window || {},
-      cov = F.apnea && F.apnea.overlapCoverage,
+      cov = apnea() && F.apnea.overlapCoverage,
       cs = F.clockSkew || {},
       tested = cs.pairs || [],
       moved = (cs.applied || []).length,
@@ -1433,7 +1474,7 @@
       [
         cov && fin(cov.recordedFrac)
           ? card('clock', 'Shared part of the time', 'measured', Math.round(100 * cov.recordedFrac), '%', 'oximeter and a heart source')
-          : card('clock', 'Shared part of the time', '', '—', '', F.apnea ? 'the files do not name their gaps' : 'no oximeter and heart pair'),
+          : card('clock', 'Shared part of the time', '', '—', '', apnea() ? 'the files do not name their gaps' : esc(noPair().card)),
         fin(w.intersectionMin) && n > 1
           ? card(
               'clock',
