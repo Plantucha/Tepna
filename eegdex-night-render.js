@@ -394,7 +394,9 @@
     const el = $(id);
     if (el) el.innerHTML = html;
   }
-  const block = (ic, title, small, body) => `<div class="card"><div class="card-h">${icon(ic)}${title} ${small ? `<span class="scope-scale">${small}</span>` : ''}</div>${body}</div>`;
+  /* `late` marks a card that needs the stages: it turns a ring until they are ready (`dex-load-render.js`). */
+  const block = (ic, title, small, body, late) =>
+    `<div class="card"${late ? ' data-late' : ''}><div class="card-h">${icon(ic)}${title} ${small ? `<span class="scope-scale">${small}</span>` : ''}</div>${body}</div>`;
   const row = (name, label, f) =>
     `<div class="eg-line"><span>${name} ${label ? badge(label) : ''}<small>${esc(f.sub || '')}</small></span><b>${esc(f.v)}${f.v !== DASH && f.u ? ' ' + f.u : ''}</b></div>`;
 
@@ -720,7 +722,8 @@
           an('Awakenings (Awak)', 'Awak', f.awak) +
           an('Stage shifts (Shifts)', 'Shifts', f.shifts) +
           an('REM periods (REM Per)', 'REM Per', f.remPer) +
-          U.archCautionNote(s)
+          U.archCautionNote(s),
+        true
       ) +
       block(
         'file',
@@ -749,7 +752,8 @@
           an('Spindle detections', 'Spindles', w.found) +
           an('NREM time used', 'Hypnogram', w.time) +
           an('Slow-wave decay (SWA Decay)', 'SWA Decay', w.decay, w.decay.v === DASH ? '' : spark(L.swa)) +
-          an('NREM stretches', 'SWA Decay', w.stretches)
+          an('NREM stretches', 'SWA Decay', w.stretches),
+        true
       ) +
       block(
         'shield',
@@ -761,7 +765,8 @@
             .join('') +
           U.refusals(s)
             .map((r) => an(r.name, r.label, { v: DASH, sub: r.why }))
-            .join('')
+            .join(''),
+        true
       );
     put('egAll', `<div class="eg-two"><div>${left}</div><div>${right}</div></div>`);
   }
@@ -801,7 +806,9 @@
       [
         sim ? 'Not a recording' : '',
         esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`),
-        s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable')
+        '<span data-late="quiet">' +
+          (s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable')) +
+          '</span>'
       ]
         .filter(Boolean)
         .join('<br>')
@@ -851,7 +858,7 @@
     ]);
     const c = census(s);
     tiles('qualityTiles', [
-      card('check', 'Usable signal', '% Analyzable', f.usable),
+      card('check', 'Usable signal', '% Analyzable', f.usable).replace('<div class="ov-tile"', '<div class="ov-tile" data-late'),
       ...c.map((x, i) => card(i ? 'wave' : 'pulse', x.name.split(' (')[0], x.label, x)),
       card('list', 'Epochs', 'Epoch population', { v: N.hyp.length ? N.hyp.length.toLocaleString('en-US') : DASH, u: '', sub: `of ${N.H} s` }),
       card('file', 'Sample rate', 'Sample rate', { v: s.fs == null ? DASH : num(s.fs, 0), u: 'Hz', sub: 'Channel ' + (s.channel || 'not named') })
