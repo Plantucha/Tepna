@@ -24,7 +24,7 @@ import './glucodex-profile.js';
   const DSP = GLUDSP,
     UI = GLUUI;
   // the compute half of the fusion has its own file, so that `computeHash` covers it
-  const { computeFusion, SLOPE_WHY, NOT_A_NUMBER } = GLUFUSION;
+  const { computeFusion, joinEvents, SLOPE_WHY, NOT_A_NUMBER } = GLUFUSION;
   let RESULT = null,
     SCOPE = null,
     ECGJSON = null,
@@ -48,19 +48,8 @@ import './glucodex-profile.js';
   // run once uncalibrated to read the true sensor mean, then (if requested) re-run with
   // the offset that aligns sensor mean to the lab-A1c-implied average glucose.
   function analyzeWithProfile(parsed, prog) {
-    const baseOpts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
-    const switches = { levelSessions: !!CORR.levelSessions, deDrift: !!CORR.deDrift };
-    let r = DSP.analyze(parsed, prog, baseOpts);
-    const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
-    if (p && p.calib && p.a1c > 0) {
-      // ∅ with no mean there is no bias to correct
-      const bias = r.mean == null ? 0 : Math.round(28.7 * p.a1c - 46.7 - r.mean);
-      if (Math.abs(bias) >= 1) {
-        r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
-      }
-    }
-    r.switches = switches; // the CSV files name each one that is on
-    return r;
+    const opts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
+    return DSP.analyzeCalibrated(parsed, prog, opts, window.GLUProfile ? window.GLUProfile.getProfile() : null);
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -243,7 +232,7 @@ import './glucodex-profile.js';
           FUSION = null;
         }
       }
-      r.events = r.events.concat(FUSION && FUSION.events ? FUSION.events : []);
+      r.events = joinEvents(r.events, FUSION);
       document.body.classList.add('has-data'); // before the pages draw: a chart measures its place
       document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
@@ -1256,7 +1245,7 @@ import './glucodex-profile.js';
         try {
           FUSION = computeFusion(RESULT, json);
           RESULT.fusion = FUSION;
-          RESULT.events = RESULT.events.filter((ev) => ev.node === 'GlucoDex').concat(FUSION.events || []);
+          RESULT.events = joinEvents(RESULT.events, FUSION);
           renderKPI(RESULT);
           renderFusion(RESULT);
           renderGanglior(RESULT);
@@ -1706,36 +1695,11 @@ import './glucodex-profile.js';
     return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 
-  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
-     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
-     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
-  function traceChanges(r, disp) {
-    const c = r.sessionCorr || {},
-      on = r.switches || {},
-      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
-      out = [];
-    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
-    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
-    if (r.calib && r.calib.applied)
-      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
-    return out;
-  }
   function exportCleanCSV() {
     if (!RESULT) return;
     const r = RESULT,
-      s = r.series;
-    const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
-    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
-    const mark = traceChanges(r)
-      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
-      .join('; ');
-    const tail = mark ? [mark] : [];
-    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
-    // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
-    for (let i = 0; i < s.N; i++) {
-      const g = s.gV[i];
-      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
-    }
+      s = r.series,
+      rows = DSP.cleanedRows(r);
     dl(csvDoc(rows), 'glucodex_cleaned_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.csv', 'text/csv');
     showOK('Cleaned series exported (' + s.N.toLocaleString() + ' rows · warm-up/gap/compression flagged).');
   }
@@ -1785,7 +1749,7 @@ import './glucodex-profile.js';
           : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
-    const changes = RESULT ? traceChanges(RESULT, window.GluDisp) : [];
+    const changes = RESULT ? DSP.traceChanges(RESULT, window.GluDisp) : [];
     if (changes.length) {
       out.push(['Corrections of the trace', '', '', '', '(section)', '', '']);
       changes.forEach((x) => out.push([x[0], x[1], '', '', '', '', x[2]]));
@@ -1943,7 +1907,7 @@ import './glucodex-profile.js';
         r.fusion = FUSION;
       } catch {}
     }
-    r.events = r.events.concat(FUSION && FUSION.events ? FUSION.events : []);
+    r.events = joinEvents(r.events, FUSION);
     if (window.GLUProfile) window.GLUProfile.render(r);
     renderKPI(r);
     renderPatterns(r);

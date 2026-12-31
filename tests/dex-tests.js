@@ -1310,6 +1310,172 @@
       T.eq('CONTROL · a checked clean export keeps its exact old bytes', clampOf(ramp(40)), '{"detected":false}');
     });
 
+    group(
+      'GlucoDex export values in the compute closure — the lab offset, the event list, the cleaned rows, the food rows',
+      'glucodex-dsp · glucodex-fusion · glucodex-registry · export · closure',
+      function (T) {
+        var D = env.GLUDSP;
+        if (!D) {
+          T.skip('glucodex-dsp.js loaded', 'GLUDSP not in this lane');
+          return;
+        }
+        T.ok('the DSP carries the three functions', typeof D.analyzeCalibrated === 'function' && typeof D.cleanedRows === 'function' && typeof D.traceChanges === 'function');
+        if (typeof D.analyzeCalibrated !== 'function') return;
+        /* 1 · the lab offset. ADAG: 28.7 × 7 − 46.7 = 154.2; a mean of 132 gives 22. */
+        var asked = function (mean, profile, opts) {
+          var seen = [],
+            kept = D.analyze;
+          D.analyze = function (_p, g, o) {
+            seen.push([g == null ? null : 'progress', o.biasOffset === undefined ? 'none' : o.biasOffset, o.levelSessions === undefined ? 'none' : o.levelSessions]);
+            return { mean: mean };
+          };
+          try {
+            var r = D.analyzeCalibrated({}, function () {}, opts, profile);
+          } finally {
+            D.analyze = kept;
+          }
+          return { seen: seen, r: r };
+        };
+        var on = { calib: true, a1c: 7 };
+        T.eq('the second run gets the offset to the lab value, and the options of the first', asked(132, on, { levelSessions: true }).seen, [
+          ['progress', 'none', true],
+          [null, 22, true]
+        ]);
+        T.eq('a sensor mean above the lab value gives a negative offset', asked(160, on, {}).seen[1][1], -6);
+        T.eq('an offset that rounds to 0 asks for no second run', asked(154, on, {}).seen.length, 1);
+        T.eq('an offset of 1 mg/dL asks for it', asked(153, on, {}).seen[1][1], 1);
+        T.eq(
+          '∅ an absent mean, a switch that is off, no A1c, an A1c of 0 and no profile ask for no second run',
+          [asked(null, on, {}), asked(132, { calib: false, a1c: 7 }, {}), asked(132, { calib: true, a1c: null }, {}), asked(132, { calib: true, a1c: 0 }, {}), asked(132, null)].map(function (x) {
+            return x.seen.length;
+          }),
+          [1, 1, 1, 1, 1]
+        );
+        T.eq(
+          'the result names the switches as they were asked',
+          [asked(132, on, { deDrift: true }).r.switches, asked(132, null).r.switches],
+          [
+            { levelSessions: false, deDrift: true },
+            { levelSessions: false, deDrift: false }
+          ]
+        );
+
+        /* 3 · the cleaned rows: one row for each flag word, a blank for an absent reading. */
+        var T0 = Date.UTC(2020, 0, 2, 3, 4, 0),
+          flags = [0, 1, 2, 3, 4, 5, 6, 9],
+          res = {
+            series: {
+              N: 8,
+              gT: flags.map(function (_f, i) {
+                return T0 + i * 300000;
+              }),
+              gV: [100.4, 100.5, null, NaN, 0, 40, 400, 99],
+              gF: flags
+            }
+          };
+        T.eq('the cleaned rows hold the header, the rounded glucose and the word of each flag', D.cleanedRows(res), [
+          ['timestamp', 'glucose_mgdl', 'flag'],
+          ['2020-01-02T03:04:00.000Z', 100, 'ok'],
+          ['2020-01-02T03:09:00.000Z', 101, 'warmup'],
+          ['2020-01-02T03:14:00.000Z', '', 'gap-interp'],
+          ['2020-01-02T03:19:00.000Z', '', 'compression'],
+          ['2020-01-02T03:24:00.000Z', 0, 'gap-long-interp'],
+          ['2020-01-02T03:29:00.000Z', 40, 'below-range'],
+          ['2020-01-02T03:34:00.000Z', 400, 'above-range'],
+          ['2020-01-02T03:39:00.000Z', 99, 'unknown']
+        ]);
+        var marked = D.cleanedRows(Object.assign({ switches: { levelSessions: true }, sessionCorr: { leveled: false, offsetsReason: 'no-median' }, calib: { applied: true, appliedOffset: 12 } }, res));
+        T.eq(
+          'a correction adds the fourth column to the header and to each row',
+          [marked[0][3], marked[8].length, marked[8][3]],
+          ['corrections', 4, 'Level sessions: on, no wear moved (no-median); Shift to lab A1c: +12 mg/dL']
+        );
+
+        /* 2 · the event list. The fusion module is not in env, so its own text is built here. */
+        var fsrc = (env.sources || {})['glucodex-fusion.js'] || '';
+        if (fsrc.length < 1000) T.skip('glucodex-fusion.js source', 'sources not provided in this runner');
+        else {
+          var w = {};
+          new Function('window', 'GLUDSP', fsrc.replace(/^import .*$/gm, '').replace(/^export const /gm, 'var '))(w, D);
+          var F = w.GLUFUSION,
+            own = [
+              { impulse: 'nocturnal_hypo', node: 'GlucoDex' },
+              { impulse: 'dawn_surge', node: 'GlucoDex' }
+            ],
+            fus = function (tag) {
+              return {
+                events: F.FUSION_IMPULSES.map(function (k) {
+                  return { impulse: k, node: 'GlucoDex', tag: tag };
+                })
+              };
+            },
+            names = function (l) {
+              return l
+                .map(function (e) {
+                  return e.impulse + (e.tag || '');
+                })
+                .join();
+            };
+          T.eq(
+            'the events of the record stand first, then the events of the fusion',
+            names(F.joinEvents(own, fus('A'))),
+            'nocturnal_hypo,dawn_surge,glucose_autonomic_correlationA,nocturnal_glucose_riskA,hypo_qtc_arrhythmia_riskA'
+          );
+          T.eq('a second ECGDex file replaces the events of the first one', names(F.joinEvents(F.joinEvents(own, fus('A')), fus('B'))), names(F.joinEvents(own, fus('B'))));
+          T.eq(
+            'with no fusion, or one with no list, the events of the record stand alone',
+            [names(F.joinEvents(own, null)), names(F.joinEvents(own, {}))],
+            ['nocturnal_hypo,dawn_surge', 'nocturnal_hypo,dawn_surge']
+          );
+          T.eq('the list that went in is not changed', own.length, 2);
+          var emits = function (t) {
+            return (t.match(/impulse: '([a-z_]+)'/g) || [])
+              .map(function (x) {
+                return x.slice(10, -1);
+              })
+              .sort();
+          };
+          T.eq('the list of names holds each impulse that the fusion emits', emits(fsrc), F.FUSION_IMPULSES.slice().sort());
+          var dspEmits = emits((env.sources || {})['glucodex-dsp.js'] || '');
+          T.eq(
+            '…and none that the DSP emits',
+            [
+              dspEmits.length > 0,
+              dspEmits.filter(function (k) {
+                return F.FUSION_IMPULSES.indexOf(k) >= 0;
+              })
+            ],
+            [true, []]
+          );
+        }
+
+        /* 4 · the food amounts of the export have a registry row (Tern #32511 and #32514). */
+        var GR = env.GlucoRegistry;
+        if (!GR) T.skip('glucodex-registry.js loaded', 'GlucoRegistry not in this lane');
+        else {
+          [
+            ['netCarbs', 'Net carbs', 'g'],
+            ['carbs', 'Carbs', 'g'],
+            ['sugars', 'Sugars', 'g'],
+            ['fiber', 'Fiber', 'g'],
+            ['energy', 'Energy', 'kcal']
+          ].forEach(function (x) {
+            var e = GR.REGISTRY[x[0]] || {};
+            T.eq('the row of ' + x[0] + ' is found by its label, with its unit and its grade', [GR.idForLabel(x[1]), e.unit, e.evidence], [x[0], x[2], 'experimental']);
+            T.ok('…and it names the source', /from your food log, the app adds the servings of a day, not measured/.test(e.cite || ''));
+          });
+          T.eq('CONTROL · a tile of a relation takes no row of an amount', ['Net carbs → mean', 'Net carbs → TIR', 'Fiber → TIR'].map(GR.idForLabel), [null, null, null]);
+          var pgs = (env.sources || {})['glucodex-pages-render.js'];
+          if (typeof pgs !== 'string') T.skip('the food page names the rows', 'glucodex-pages-render.js not in env.sources');
+          else
+            T.ok(
+              'the food page asks for the mark by the name of the amount',
+              !/\bFOOD\b/.test(pgs) && /\[carb, carb\]/.test(pgs) && /\['Sugars', 'Sugars'\]/.test(pgs) && /\['Fiber', 'Fiber'\]/.test(pgs)
+            );
+        }
+      }
+    );
+
     group('GlucoDex app mutation-kill — the REAL survivors of the 2026-11-30 sweep', 'glucodex-app · mutation-kill · absence-clock', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       var fusionSrc = (env.sources || {})['glucodex-fusion.js'] || '';
@@ -1333,7 +1499,7 @@
          element is read before a fixture supplies it. */
       body = body.replace(
         INIT,
-        "globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, traceChanges: typeof traceChanges === 'function' ? traceChanges : function () { return []; }, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };"
+        'globalThis.__cap = { runPipeline: runPipeline, renderQuality: renderQuality, renderVariability: renderVariability, renderPPGR: renderPPGR, renderPatterns: renderPatterns, renderTable: renderTable, renderFusion: renderFusion, renderGanglior: renderGanglior, glucoReviewView: glucoReviewView, _summaryCSV: _summaryCSV, exportCleanCSV: exportCleanCSV, traceChanges: DSP.traceChanges, computeFusion: computeFusion, dawnChart: dawnChart, ecgNightSpan: GLUFUSION.ecgNightSpan, ecgNightHypos: GLUFUSION.ecgNightHypos, addMeal: addMeal, reanalyzeMeals: reanalyzeMeals, setLoaded: function (parsed, ecg) { LASTPARSED = parsed; ECGJSON = ecg; } };'
       );
 
       var els = {};
@@ -1603,7 +1769,21 @@
         },
         analyze: function () {
           return box.__fixture;
-        }
+        },
+        // the real three, over the `analyze` of this stub
+        analyzeCalibrated: function (p, g, o, prof) {
+          var kept = env.GLUDSP.analyze;
+          env.GLUDSP.analyze = function () {
+            return box.GLUDSP.analyze.apply(null, arguments);
+          };
+          try {
+            return env.GLUDSP.analyzeCalibrated(p, g, o, prof);
+          } finally {
+            env.GLUDSP.analyze = kept;
+          }
+        },
+        traceChanges: env.GLUDSP && env.GLUDSP.traceChanges,
+        cleanedRows: env.GLUDSP && env.GLUDSP.cleanedRows
       };
       var cap = null;
       try {
@@ -76070,6 +76250,7 @@
             'function clearAlertsExceptInfo() {}\n' +
             'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
             'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
+            'function joinEvents(e, f) { return e.concat((f && f.events) || []); }\n' +
             'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
             'var ASK_MB = 40, MB_PER_SEC = 9, OPEN = new Map(), LOST = [], READ_MB = 0;\n' +
             ['ui', 'ring', 'opens', 'ends', 'failed', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll', 'dropReads', 'emptyPage']
@@ -160200,6 +160381,10 @@
         );
         var pf = probe.appBuilds.glucofusion;
         T.ok('self-test · an edit in glucodex-fusion.js MOVES computeHash (the JSON export holds its results)', pf.before.c !== pf.after.c, pf.before.c + ' → ' + pf.after.c);
+        (probe.glucoParts || []).forEach(function (g) {
+          T.ok('self-test · the edit reaches the source text: ' + g.name, g.edited);
+          T.ok('self-test · a changed constant MOVES computeHash of GlucoDex: ' + g.name, g.before !== g.after, g.before + ' → ' + g.after);
+        });
       }
       if (!MG || typeof MG.isComputeAsset !== 'function') {
         T.skip('§1 · the compute closure is inspectable', 'ManifestGate not co-loaded');
@@ -160273,6 +160458,14 @@
         else {
           T.ok('app closure · glucodex-fusion.js defines computeFusion', /\bfunction computeFusion\(/.test(gFus));
           T.ok('app closure · glucodex-app.js imports it and holds no copy', !/\bfunction computeFusion\(/.test(gApp) && /import \{ GLUFUSION \} from '\.\/glucodex-fusion\.js'/.test(gApp));
+        }
+        /* The later part of board #31393: three values of the files were made in glucodex-app.js, where
+           computeHash is blind. Each leg names the arithmetic that must not come back into the app. */
+        if (typeof gApp === 'string') {
+          T.ok('app closure · glucodex-app.js holds no arithmetic of the lab offset', !/28\.7\s*\*|\*\s*28\.7|biasOffset/.test(gApp) && /DSP\.analyzeCalibrated\(/.test(gApp));
+          T.eq('app closure · each of the three places joins the events with the one function', (gApp.match(/\.events = joinEvents\((r|RESULT)\.events, FUSION\);/g) || []).length, 3);
+          T.ok('app closure · …and no other line of the app adds to the event list', !/\.events\s*(=(?! joinEvents)|\.push|\.concat)|\.concat\(FUSION/.test(gApp));
+          T.ok('app closure · the rows of the cleaned CSV come from the DSP', /DSP\.cleanedRows\(r\)/.test(gApp) && !/gap-long-interp|function traceChanges/.test(gApp));
         }
         T.ok('app closure · an app that is not on the list fails CLOSED', MG.isComputeAsset('newdex-app.js'));
         [
@@ -230187,7 +230380,7 @@
               'CORR',
               'LASTPARSED',
               'seen',
-              'var RESULT = null, ECGJSON = null, FUSION = null, SCOPE = null, MEALS = [], NUTRITION = null;\nfunction showOK() {}\n' +
+              'var RESULT = null, ECGJSON = null, FUSION = null, SCOPE = null, MEALS = [], NUTRITION = null;\nfunction showOK() {}\nfunction joinEvents(e, f) { return e.concat((f && f.events) || []); }\n' +
                 STUBS17.map((n) => 'function ' + n + '(r) { seen.' + n + ' = r; }').join('\n') +
                 '\n' +
                 ['analyzeWithProfile', 'drawPages', 'reanalyzeMeals'].map((n) => _appSlice(T, app17, n)).join('\n') +

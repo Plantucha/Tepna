@@ -481,6 +481,14 @@ import { GLUDSP } from './glucodex-dsp.js';
     };
   }
 
-  window.GLUFUSION = { computeFusion, ecgNightSpan, ecgNightHypos, SLOPE_WHY, NOT_A_NUMBER };
+  /* ONE JOIN FOR THE EVENT LIST OF THE EXPORT. `events` is the list of the result, `fusion` the answer of
+     `computeFusion` or null. Each fusion replaces the events of the fusion before it. The node name cannot
+     tell the two apart, because both carry `GlucoDex`, so the impulse does. */
+  const FUSION_IMPULSES = ['glucose_autonomic_correlation', 'nocturnal_glucose_risk', 'hypo_qtc_arrhythmia_risk'];
+  function joinEvents(events, fusion) {
+    return events.filter((e) => FUSION_IMPULSES.indexOf(e.impulse) < 0).concat((fusion && fusion.events) || []);
+  }
+
+  window.GLUFUSION = { computeFusion, joinEvents, FUSION_IMPULSES, ecgNightSpan, ecgNightHypos, SLOPE_WHY, NOT_A_NUMBER };
 })();
 export const GLUFUSION = window.GLUFUSION;

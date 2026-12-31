@@ -188,6 +188,46 @@
       evidence: 'measured',
       cite: 'Share of measured meal days that came back within 15 mg/dL of baseline inside 3 h — direct'
     },
+    netCarbs: {
+      label: 'Net carbs',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Net carbs of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    carbs: {
+      label: 'Carbs',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Carbs of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    sugars: {
+      label: 'Sugars',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Sugars of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    fiber: {
+      label: 'Fiber',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Fiber of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    energy: {
+      label: 'Energy',
+      unit: 'kcal',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Energy of a day — from your food log, the app adds the servings of a day, not measured'
+    },
     agpMedian: {
       label: 'AGP median band',
       unit: 'mg/dL',
