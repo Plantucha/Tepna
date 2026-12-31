@@ -49,7 +49,7 @@
  *   node tools/extreme-mutate.mjs --selftest
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import { execFile, execFileSync } from 'node:child_process';
-import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine, suiteHash } from './run-progress.mjs';
+import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine, suiteHash, codeHash } from './run-progress.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -60,8 +60,8 @@ import { stripNonCode } from './probe-equivalence.mjs';
 import { FIXTURE as XMT_FIXTURE, groundTruthVerdict } from './xmt-ground-truth.mjs';
 import { isCliEntry } from './argv-guard.mjs';
 
-/** The resume identity: the subject, the group, and the tests that give each verdict. */
-export const resumeKeyA = ({ root, file, group, src, bodies }) => fingerprint({ tool: 'extreme-mutate@2', file, group, src, bodies, suite: suiteHash(root) });
+/** The resume identity: the subject, the group, the tests that give each verdict, and the code they load. */
+export const resumeKeyA = ({ root, file, group, src, bodies }) => fingerprint({ tool: 'extreme-mutate@3', file, group, src, bodies, suite: suiteHash(root), code: codeHash(root) });
 import { judgeRootOrDie, writeRootOrDie } from './write-root.mjs';
 import { verdictFromExit } from './mutate.mjs';
 import { exitFor } from './verdict-exit.mjs';
@@ -545,13 +545,18 @@ if (IS_MAIN && has('--selftest')) {
     /* A new test must refuse the old verdicts: it can kill a mutant that the ledger calls a survivor. */
     const root = mkdtempSync(join(tmpdir(), 'xmt-key-'));
     mkdirSync(join(root, 'tests'));
+    mkdirSync(join(root, 'tools'));
     writeFileSync(join(root, 'tests', 'a.js'), 'one');
+    writeFileSync(join(root, 'clock.js'), 'one');
     const key = (over) => resumeKeyA({ root, file: 'f.js', group: 'g', src: 's', bodies: 2, ...over });
     const k0 = key();
     eq('CONTROL: the same inputs give the same resume identity', key(), k0);
     eq('a changed source moves the resume identity', key({ src: 't' }) !== k0, true);
     writeFileSync(join(root, 'tests', 'a.js'), 'two');
-    eq('a changed test moves the resume identity', key() !== k0, true);
+    const k1 = key();
+    eq('a changed test moves the resume identity', k1 !== k0, true);
+    writeFileSync(join(root, 'clock.js'), 'two');
+    eq('a changed second module moves the resume identity', key() !== k1, true);
     rmSync(root, { recursive: true, force: true });
   }
   eq('440 A1 · a spawn that produced no child names its errno', K(outcomeOf({ code: 'ENOENT' }, '')), 'false|true|no-exit:ENOENT');
@@ -969,7 +974,7 @@ if (IS_MAIN && !has('--selftest')) {
   const keyOf = (b) => b.fn + '|' + b.line;
   const fpA = resumeKeyA({ root: ROOT, file, group, src, bodies: bodies.length });
   const ledgerA = new ResumeLedger(resumePathA || null, fpA).load();
-  if (resumePathA && ledgerA.stale) process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs (source, group or tests changed) — starting from zero\n');
+  if (resumePathA && ledgerA.stale) process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs (source, group, tests, tools or a root module changed) — starting from zero\n');
   ledgerA.begin();
   const allBodies = bodies;
   bodies = bodies.filter((b) => !ledgerA.has(keyOf(b)));
