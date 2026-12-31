@@ -34,7 +34,7 @@
       "kernel-constants.js": "a76d3b2e9397",
       "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "5ae2a61834be",
-      "pulsedex-dsp.js": "9c240ddf97fa"
+      "pulsedex-dsp.js": "1f95e2713524"
     }
   },
   "yield": {
@@ -1312,11 +1312,18 @@
       "old": "9c1dea1403e8",
       "new": "9c240ddf97fa",
       "reason": "The ULF power has an absolute scale. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count (233 / 239)."
+    },
+    {
+      "date": "2026-12-31",
+      "file": "pulsedex-dsp.js",
+      "old": "9c240ddf97fa",
+      "new": "1f95e2713524",
+      "reason": "The Coherence estimate leaves. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count (233 / 239)."
     }
   ],
-  "measuredAt": "2026-12-31T18:29:35.284Z",
+  "measuredAt": "2026-12-31T22:45:13.815Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "1d3654504c"
+    "commit": "964ecd144d"
   }
 }
