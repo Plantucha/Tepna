@@ -28703,7 +28703,7 @@
         ECGDex: function () {
           return env0('ECGDex', {
             quality: { analyzablePct: 97.1 },
-            hrv: { time: { hr: 54.3, rmssd: 33.6, sdnn: 47.9 }, frequency: { respRate: 13.9 } },
+            hrv: { time: { hr: 54.3, rmssd: 33.6, sdnn: 47.9, wholeRecordSDNN: 71.2, wholeRecordRMSSD: 35.1 }, frequency: { respRate: 13.9 } },
             timeseries: {
               epochs: times(5 * M, function (m, t) {
                 return { tMin: m, tMs: t, hr: m >= 100 && m < 120 ? null : 55, rmssd: m >= 100 && m < 120 ? null : 34 };
@@ -28735,7 +28735,7 @@
         PpgDex: function () {
           var e = env0('PpgDex', {
             quality: { analyzablePct: 86.2 },
-            hrv: { time: { hr: 54.9, rmssd: 37.4 } },
+            hrv: { time: { hr: 54.9, rmssd: 37.4, window: 'wholeRecord' } },
             timeseries: {
               epochs: times(5 * M, function (m, t) {
                 return { tMin: m, tMs: t, hr: 56, rmssd: null };
@@ -28825,10 +28825,10 @@
           'Pressure, median 9.3 cmH₂O',
           'Leak, 95th pct. 12.6 L/min',
           'Large-leak time 1.8 %',
-          'SDNN, ECG 47.9 ms',
+          'SDNN, ECG middle of the 5-minute windows 47.9 ms',
           'Usable ECG 97.1 %',
           'Heart rate, wrist 54.9 bpm',
-          'rMSSD, wrist 37.4 ms',
+          'rMSSD, wrist whole record 37.4 ms',
           'Usable wrist 86.2 %',
           'Mask flow 14.7 /min',
           'ECG 13.9 /min',
@@ -29200,12 +29200,36 @@
         [
           under(doubtEcg, 'rMSSD'),
           under(doubtEcg, 'Heart rate'),
-          holds(doubtEcg, 'SDNN, ECG 47.9 ms low confidence'),
+          holds(doubtEcg, 'SDNN, ECG middle of the 5-minute windows 47.9 ms low confidence'),
           holds(doubtEcg, 'Usable ECG 97.1 % low confidence'),
-          holds(doubt, 'rMSSD, wrist 37.4 ms low confidence'),
+          holds(doubt, 'rMSSD, wrist whole record 37.4 ms low confidence'),
           under(all, 'rMSSD')
         ],
-        ['Chest ECG, low confidence', 'Chest ECG', true, false, true, 'Chest ECG']
+        ['Chest ECG, middle of the 5-minute windows, low confidence', 'Chest ECG', true, false, true, 'Chest ECG, middle of the 5-minute windows']
+      );
+
+      /* One night shows two SDNN values: this page repeats the display value of the export, and the page of the
+         app shows the whole record. So each HRV number names its window, and the file decides the words. */
+      var windowOf = function (edit) {
+        var h = only('ECGDex', edit),
+          w = words(h);
+        return [under(h, 'rMSSD'), (/SDNN, ECG (.*?) 47\.9 ms/.exec(w) || [])[1], (/rMSSD is 33\.6 ms \((.*?)\)\./.exec(w) || [])[1]];
+      };
+      var mid = 'middle of the 5-minute windows';
+      T.eq('🔴 window · two SDNN values in the file · the page names the 5-minute windows', windowOf(), ['Chest ECG, ' + mid, mid, mid]);
+      T.eq(
+        '🔴 window · equal SDNN values · the page names the whole record',
+        windowOf(function (j) {
+          j.hrv.time.wholeRecordSDNN = 47.9;
+        }),
+        ['Chest ECG, whole record', 'whole record', 'whole record']
+      );
+      T.eq(
+        '∅ window · a file with no whole-record value states no window, and the page guesses none',
+        windowOf(function (j) {
+          delete j.hrv.time.wholeRecordSDNN;
+        }),
+        ['Chest ECG, window not stated', 'window not stated', 'window not stated']
       );
 
       // The real reason texts of the two apps. Each one ends at a clause, with whole brackets.
@@ -29297,6 +29321,7 @@
 
       /* One A4 page. Chrome starts a second page at the chart when the report uses a named page, so the
          sheet must not use one. The height needs a layout, which only the browser lane has. */
+      T.ok('window · the words stand on their own line in the table, so a full page keeps its right edge', /\.nr th small\{display:block;[^}]*white-space:normal\}/.test(P.CSS));
       T.ok('one page · the sheet is A4 and names no page', /@page\{size:A4 portrait;margin:9mm 10mm\}/.test(P.PAGE_CSS) && !/[{;]page:/.test(P.CSS + P.PAGE_CSS));
       T.eq('one page · a page that fits keeps its size', [P.fit(516), P.fit(1050)], [1, 1]);
       T.ok(
@@ -93649,6 +93674,147 @@
           /share 0 minutes/.test(plain(el('ixSum').innerHTML)),
         plain(one('night', 'Shared time, two sources or more'))
       );
+      /* A file with no date is in no pair, so nothing was compared. */
+      var cardsOf = () => [one('night', 'Shared time, two sources or more'), one('time', 'Pairs with shared time'), one('time', 'Shared time, all sources together')],
+        win8 = { startMs: t0, endMs: t0 + 8 * H },
+        nullTime = { ...win8, overlapMin: null, intersectionMin: null };
+      draw({
+        window: nullTime,
+        nodes: [
+          { node: 'OxyDex', window: win8 },
+          { node: 'Hrv<b>', window: null, dateUnknown: true }
+        ]
+      });
+      cardsOf().forEach((h, k) =>
+        T.ok('🔴 a file with no date gives a dash and names the file, card ' + (k + 1), h && / — Hrv&lt;b&gt; has no date$/.test(plain(h)) && !/\d/.test(plain(h)) && h.indexOf('data-g') < 0, h)
+      );
+      T.ok('🔴 and the summary gives the same reason', /share is not known: Hrv&lt;b&gt; has no date\. /.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML).slice(0, 160));
+      draw({
+        window: nullTime,
+        nodes: [
+          { node: 'OxyDex', window: win8 },
+          { node: 'OxyDex', window: win8 }
+        ],
+        pairs: [{ a: 'OxyDex', b: 'OxyDex', sameNode: true, overlap: { overlapMin: 60 }, aWin: win8, bWin: win8 }]
+      });
+      T.ok(
+        '🔴 two files of one app have no second source',
+        / — the files come from one app$/.test(plain(one('night', 'Shared time, two sources or more'))),
+        plain(one('night', 'Shared time, two sources or more'))
+      );
+      draw({
+        nodes: [
+          { node: 'OxyDex', window: win8 },
+          { node: 'ECGDex', window: win8 },
+          { node: 'HRVDex', window: null, dateUnknown: true }
+        ],
+        pairs: [{ a: 'OxyDex', b: 'ECGDex', overlap: { overlapMin: 480 }, aWin: win8, bWin: win8 }]
+      });
+      T.ok(
+        '🔴 the pairs of a file with no date are not known, beside the pair that is',
+        / 1 of 3 pairs, 2 not known$/.test(plain(one('time', 'Pairs with shared time'))),
+        plain(one('time', 'Pairs with shared time'))
+      );
+
+      /* SDNN and rMSSD name the time that they cover: the report can show another window for the same night. */
+      var hv = (win, list) => ({ hrv: { blocks: [{ hrvWindow: win, sdnn: { median: 80.5, values: list }, rmssd: { median: 39.2, values: list } }] } }),
+        v1 = [{ node: 'ECGDex', v: 80.5 }],
+        v2 = [...v1, { node: 'PpgDex', v: 70 }],
+        hrvText = () => ['SDNN', 'rMSSD'].map((k) => plain(one('night', k))).join(' | ') + ' | ' + el('sdNote').textContent + ' | ' + el('rmNote').textContent;
+      [
+        ['one source', 'wholeRecord', v1, 'whole record'],
+        ['two sources', 'wholeRecord', v2, 'whole record'],
+        ['spot readings', 'measurementMedian', v1, 'middle of the spot readings'],
+        ['no window in the block', undefined, v1, 'window not stated']
+      ].forEach((c) => {
+        draw(hv(c[1], c[2]));
+        T.eq('🔴 SDNN and rMSSD name their window on the two cards and below the two charts · ' + c[0], hrvText().toLowerCase().split(c[3]).length - 1, 4);
+      });
+      /* An old ECGDex file does not state the window of its value. The page says so, and the consensus stays. */
+      var hrvFile = (time) =>
+        env.adaptEnvelopeNode(
+          { schema: { node: 'ECGDex' }, recording: { startEpochMs: t0, durationMin: 480 }, quality: { analyzablePct: 95 }, hrv: { time: time }, ganglior_events: [] },
+          'ECGDex',
+          'ECGDex.json'
+        )[0];
+      var fOld = hrvFile({ rmssd: 39.2, sdnn: 80.5 }),
+        fNew = hrvFile({ rmssd: 39.2, sdnn: 80.5, wholeRecordRMSSD: 39.2, wholeRecordSDNN: 80.5 }),
+        fHalf = hrvFile({ rmssd: 39.2, sdnn: 80.5, wholeRecordRMSSD: 39.2 }),
+        pulse = { ...hrvFile({ rmssd: 45, sdnn: 70, wholeRecordRMSSD: 45, wholeRecordSDNN: 70 }), node: 'PulseDex' },
+        cons = (f) => env.fuseHRVConsensus([f, pulse], 1000);
+      T.eq(
+        '🔴 an ECGDex file names the values with no stated window',
+        JSON.stringify([fOld, fNew, fHalf].map((f) => f.summary.hrvWindowNotStated || null)),
+        JSON.stringify([['rmssd', 'sdnn'], null, ['sdnn']])
+      );
+      T.ok(
+        '🔴 and the consensus with the old file is the same as with the new one',
+        cons(fNew) && cons(fNew).blocks.length === 1 && JSON.stringify(cons(fOld)) === JSON.stringify(cons(fNew)),
+        JSON.stringify(cons(fOld))
+      );
+      [
+        ['an old file', fOld, 4, 0],
+        ['CONTROL, a new file', fNew, 0, 4],
+        ['a file with only the window of rMSSD', fHalf, 2, 2]
+      ].forEach((c) => {
+        draw(hv('wholeRecord', v1), [c[1], two[1]]);
+        T.eq(
+          '🔴 the cards and the charts say "window not stated" where the file does not state it · ' + c[0],
+          ['window not stated', 'whole record'].map((w) => hrvText().toLowerCase().split(w).length - 1).join(),
+          c[2] + ',' + c[3]
+        );
+      });
+      /* Files with only the old axis rule: the reason is the rule, and never the time or the events. */
+      var posOf = (code, other) => ({
+          positional: {
+            available: true,
+            positional: null,
+            positionalReasonCode: code,
+            byBodyPosition: {
+              supine: { events: 40, hours: 2, perHour: 20 },
+              other: other,
+              upright: { events: null, hours: null, perHour: null },
+              notNamed: { events: 21, hours: 5, perHour: 4.2 }
+            }
+          }
+        }),
+        none = { events: null, hours: null, perHour: null },
+        posText = () => [one('events', 'Rate in other positions'), one('night', 'On the back / other')].map(plain);
+      draw(posOf('old-axis-rule', none));
+      posText().forEach((t, i) =>
+        T.ok(
+          '🔴 the old axis rule is the reason of the dash, card ' + (i + 1),
+          /—/.test(t) && /old axis rule, which can exchange side and upright/.test(t) && !/no time in a named position|the events do not decide it/.test(t),
+          t
+        )
+      );
+      T.ok(
+        '🔴 and the summary gives the same reason',
+        /old axis rule, which can exchange side and upright/.test(el('ixSum').innerHTML) && !/do not decide if position matters/.test(el('ixSum').innerHTML),
+        plain(el('ixSum').innerHTML)
+      );
+      T.ok('🔴 and the rate on the back keeps its number', /\b20\b/.test(plain(one('events', 'Rate on the back'))), plain(one('events', 'Rate on the back')));
+      /* A file of an old ECGDex names no mount, so its groups stand under the direction of the sensor. */
+      var noMount = posOf('old-axis-rule', none).positional;
+      draw({ positional: { ...noMount, byBodyPosition: null, bySensorDirection: noMount.byBodyPosition } });
+      T.ok(
+        '🔴 an old file with no mount gives the old axis rule as the reason, and not the place of the sensor',
+        posText().every((t) => /—/.test(t) && /old axis rule/.test(t) && !/not on the chest/.test(t)) && !/not on the chest/.test(el('ixSum').innerHTML),
+        posText().join(' | ')
+      );
+      T.ok(
+        '🔴 and the rate on the back names the unknown place of the sensor, because the old rule has the back right',
+        / — the file does not name the place of the sensor$/.test(plain(one('events', 'Rate on the back'))),
+        plain(one('events', 'Rate on the back'))
+      );
+      draw({ positional: { ...noMount, positionalReasonCode: 'mount-not-chest-strap', byBodyPosition: null, bySensorDirection: noMount.byBodyPosition } });
+      T.ok(
+        'CONTROL: a new file with another mount keeps its own reason',
+        posText().every((t) => /not on the chest/.test(t)),
+        posText().join(' | ')
+      );
+      draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
+      T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));
       draw({ window: { ...noTime([{ node: 'MotionDex', reason: 'end-unknown' }]), overlapMin: 60 }, pairs: [openEnd, { a: 'OxyDex', b: 'ECGDex', overlap: { overlapMin: 60 }, aWin: {}, bWin: {} }] });
       T.ok(
         '🔴 a known pair counts, and the pair with no end is named beside it',
@@ -222350,14 +222516,54 @@
         ],
         [
           [0, 120, 40],
-          [120, 240, 20]
+          [120, 240, 20],
+          [360, 60, 1]
         ],
         { oldAxis: true }
       );
+      var sumOf = function (o) {
+        var g = o.groups,
+          all = [g.supine, g.other, g.upright, g.notNamed];
+        return ['hours', 'events']
+          .map(function (k) {
+            return all.reduce(function (n, x) {
+              return n + (x[k] || 0);
+            }, 0);
+          })
+          .join(' ');
+      };
       T.eq(
-        'the old axis rule · no answer, side has no name, back and front stay',
-        [word(old), old.groups.supine.hours, old.groups.other.hours, old.groups.notNamed.hours].join(),
-        'null old-axis-rule,2,1,4'
+        '🔴 only the old axis rule · no answer, the back stays, upright and other are null, and the front joins the time with no name',
+        JSON.stringify([word(old), old.groups]),
+        JSON.stringify([
+          'null old-axis-rule',
+          {
+            supine: { events: 40, hours: 2, perHour: 20 },
+            other: { events: null, hours: null, perHour: null },
+            upright: { events: null, hours: null, perHour: null },
+            notNamed: { events: 21, hours: 5, perHour: 4.2 }
+          }
+        ])
+      );
+      T.eq('🔴 only the old axis rule · the groups still add up to the 7 shared hours and the 61 events', sumOf(old), '7 61');
+      var old0 = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral']
+        ],
+        [[120, 240, 20]],
+        { oldAxis: true }
+      );
+      T.eq('🔴 only the old axis rule · a measured 0 on the back stays 0', JSON.stringify(old0.groups.supine), JSON.stringify({ events: 0, hours: 2, perHour: 0 }));
+      var mixed = PR(
+        evs([[0, 120, 40]]),
+        [grid([[120, 'supine']]), { oldAxis: true, mount: null, spans: [{ startMs: t0 + 120 * MIN, endMs: t0 + 360 * MIN, pos: 'lateral' }] }],
+        [[t0, t0 + 360 * MIN]]
+      );
+      T.eq(
+        'CONTROL · one file with the new rule beside an old one · its named directions keep their numbers',
+        [word(mixed), mixed.groups.supine.events, mixed.groups.supine.hours, mixed.groups.upright.hours, mixed.groups.notNamed.hours].join(),
+        'null old-axis-rule,40,2,0,4'
       );
 
       // MotionDex measured the angle and cannot name the direction: its time and its events are in no compared group
@@ -225750,7 +225956,25 @@
 
       var oneNode = RF([lrec('PpgDex', 'ppg-part-1', U(2026, 10, 4, 22, 0, 0), 240), lrec('PpgDex', 'ppg-part-2', U(2026, 10, 5, 1, 50, 0), 60)], {});
       T.eq('§6.2 · two files of ONE node are not a shared timeline', oneNode.anyOverlap, false);
-      T.eq('§6.2 · …so the overlap union is zero minutes', oneNode.window.overlapUnionMin, 0);
+      T.eq(
+        '∅ §6.2 · …so no two nodes were compared, and the three totals are null and not 0',
+        [oneNode.window.overlapMin, oneNode.window.overlapUnionMin, oneNode.window.pairwiseSumMin],
+        [null, null, null]
+      );
+      /* ∅ The three totals over each way that a shared time can be absent, and the one way that it is 0. */
+      var totals = function (list) {
+        var f = RF(list, {}),
+          x = env.buildFusionExport ? env.buildFusionExport(list, f).window : f.window;
+        return [x.overlapMin, x.overlapUnionMin, x.pairwiseSumMin];
+      };
+      var noDateRec = Object.assign(lrec('OxyDex', 'oxy-no-date', U(2026, 10, 4, 22, 0, 0), 60), { t0Ms: null, endMs: null, dateUnknown: true });
+      var noEndRec = Object.assign(lrec('MotionDex', 'motion-no-end', U(2026, 10, 4, 22, 0, 0), 60), { endMs: null });
+      var farPpg = lrec('PpgDex', 'ppg-next-week', U(2026, 10, 11, 22, 0, 0), 60);
+      T.eq('🔴 ∅ one file alone · the export has no shared minutes, and not 0', totals([nPpg]), [null, null, null]);
+      T.eq('🔴 ∅ one file with a date and one with none · null', totals([nPpg, noDateRec]), [null, null, null]);
+      T.eq('🔴 ∅ a dated file with no end, and no pair with a known time · null', totals([nPpg, noEndRec]), [null, null, null]);
+      T.eq('🔴 two dated nodes with no shared time · a measured 0 stays 0', totals([nOxy, farPpg]), [0, 0, 0]);
+      T.eq('CONTROL · a known pair keeps its minutes beside a file with no end', totals([nOxy, nPpg, noEndRec]), [270, 270, 270]);
       T.eq('§6.2 · …and both records are reported as overlapping no other node', oneNode.window.nodesExcluded.length, 2);
       T.eq(
         '§6.2 · …while the pair itself is kept as evidence, flagged sameNode',
@@ -225767,6 +225991,42 @@
         var expFrg = BFE(frgRecs, RF(frgRecs, {}));
         T.eq('§6.2 · the export carries the stretch count beside the minutes', expFrg.window.intersectionSegments, 2);
         T.eq('§6.2 · …and the count of same-node pairs the figures leave out', expFrg.window.samePairsExcluded, 2);
+
+        /* ∅ A card with `nEvents: 0` says that the file has no event. Rows that the reader refused are not that. */
+        var lost = Object.assign({}, nPpg, {
+            nEventsDropped: { total: 8, reason: 'no-stamp' },
+            nEventsUndated: { total: 3, reason: 'no-date-anchor' },
+            nEventsNoNight: { total: 2, reason: 'no-night', perFile: true }
+          }),
+          whole = Object.assign({}, nOxy, {
+            nEventsDropped: { total: 0, reason: 'no-stamp' },
+            nEventsUndated: { total: null, reason: 'no-event-channel' },
+            nEventsNoNight: null
+          }),
+          lostCards = BFE([lost, whole], RF([lost, whole], {})).nodes;
+        T.eq(
+          '🔴 ∅ the card of a file names each count of refused rows, with its reason',
+          [lostCards[0].nEvents, lostCards[0].nEventsDropped, lostCards[0].nEventsUndated, lostCards[0].nEventsNoNight],
+          [0, lost.nEventsDropped, lost.nEventsUndated, lost.nEventsNoNight]
+        );
+        T.eq(
+          'CONTROL · a count of 0, an unknown count and no count add no key',
+          Object.keys(lostCards[1]).filter(function (k) {
+            return /^nEvents./.test(k);
+          }),
+          []
+        );
+
+        /* The index is a count over hours. With no hours beside it, nobody can check it. */
+        var hoursOf = function (ap) {
+          var f = RF([nOxy, nPpg], {});
+          f.apnea = ap;
+          return BFE([nOxy, nPpg], f).confirmedApneaIndexHours;
+        };
+        T.eq('🔴 the export gives the shared hours beside the index', hoursOf({ confirmedAHI: 2.5, overlapHours: 4.5 }), 4.5);
+        T.eq('🔴 ∅ no shared hours is null, and never 0', [hoursOf({ confirmedAHI: null, overlapHours: 0 }), hoursOf(null)], [null, null]);
+        var realFuse = RF([nOxy, nPpg], {});
+        T.eq('…and the value is the one of the fusion', BFE([nOxy, nPpg], realFuse).confirmedApneaIndexHours, (realFuse.apnea && realFuse.apnea.overlapHours) || null);
       } else {
         T.skip('§6.2 · buildFusionExport reachable', 'integrator export not wired in this lane');
       }

@@ -189,6 +189,12 @@
       var h = obj(e.hrv),
         tm = obj(h.time);
       n = { hr: fin(tm.hr), rmssd: fin(tm.rmssd), sdnn: fin(tm.sdnn), usable: fin(obj(e.quality).analyzablePct), resp: fin(obj(h.frequency).respRate) };
+      /* The window of SDNN and rMSSD. ECGDex writes the middle of the 5-minute windows for a night and the
+         whole record for a short one, and the value of the whole record stands beside it. PpgDex names it. */
+      if (rec.node === 'ECGDex') {
+        var whole = fin(tm.wholeRecordSDNN);
+        n.hrvWindow = n.sdnn == null || whole == null ? null : n.sdnn === whole ? 'whole record' : 'middle of the 5-minute windows';
+      } else n.hrvWindow = tm.window === 'wholeRecord' ? 'whole record' : null;
       // The export itself marks a doubtful HRV. The page repeats the mark with the number.
       if (tm.lowConfidence === true) why.low = typeof tm.lowConfidenceReason === 'string' ? tm.lowConfidenceReason : '';
       s.hr = rows(ts.epochs, 'hr');
@@ -388,10 +394,15 @@
       return (key === 'rmssd' || key === 'sdnn') && rep(node).why.low != null;
     }
 
+    // The time that an HRV value covers. A file that does not give it says so.
+    function hrvWin(node) {
+      return rep(node).n.hrvWindow || 'window not stated';
+    }
+
     /* ── cards ── */
     function card(name, node, key, grade, unit, dec, src) {
       var v = val(node, key, name),
-        under = !rep(node) ? 'No ' + node + ' export' : v == null ? 'No value in the export' : src + (doubt(node, key) ? ', low confidence' : '');
+        under = !rep(node) ? 'No ' + node + ' export' : v == null ? 'No value in the export' : src + (key === 'rmssd' ? ', ' + hrvWin(node) : '') + (doubt(node, key) ? ', low confidence' : '');
       if (rep(node) && rep(node).lost) under = 'Recording not clear';
       return '<div class="nr-card"><h3>' + name + '</h3><div class="nr-big">' + num(v, unit, dec) + '</div><p>' + under + '</p>' + ev(grade) + '</div>';
     }
@@ -698,7 +709,17 @@
     function row(name, node, key, grade, unit, label) {
       if (!rep(node)) return '';
       var v = val(node, key, label || name);
-      return '<tr><th>' + name + '</th><td>' + num(v, unit) + (v != null && doubt(node, key) ? '<em>low confidence</em>' : '') + '</td><td>' + ev(grade) + '</td></tr>';
+      return (
+        '<tr><th>' +
+        name +
+        (v != null && (key === 'rmssd' || key === 'sdnn') ? ' <small>' + hrvWin(node) + '</small>' : '') +
+        '</th><td>' +
+        num(v, unit) +
+        (v != null && doubt(node, key) ? '<em>low confidence</em>' : '') +
+        '</td><td>' +
+        ev(grade) +
+        '</td></tr>'
+      );
     }
     function tab(head, sub, list, none) {
       var body = list.join('');
@@ -798,7 +819,7 @@
     if (EC)
       say('Heart', [
         EC.n.hr != null && 'From the chest ECG, heart rate is ' + q('ecgHr', EC.n.hr.toFixed(1), 'bpm') + '.',
-        EC.n.rmssd != null && 'rMSSD is ' + q('ecgRmssd', EC.n.rmssd.toFixed(1), 'ms') + '.'
+        EC.n.rmssd != null && 'rMSSD is ' + q('ecgRmssd', EC.n.rmssd.toFixed(1), 'ms') + ' (' + hrvWin('ECGDex') + ').'
       ]);
     if (EC && any(EC.s.stages)) say('Sleep', ['The stages are ' + disc('stages') + ' experimental. They come from heart rate alone, and this page does not compare them with brain waves.']);
     var low = [
@@ -868,7 +889,7 @@
     '.nr-tier{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.nr-tier i{font-style:normal;font-size:8.5px;color:#46515f}.nr-tier .ev{width:8px!important;height:8px!important;margin:0!important;position:static!important;opacity:1!important}.nr-tier .ev-measured{border-width:1.5px!important}' +
     '.nr-lanes svg{overflow:visible;width:100%;display:block}.nr-lt{font-size:12px;font-weight:650;fill:#121820}.nr-ls{font-size:10.5px;fill:#5a6675}.nr-ab{font-size:11px;fill:#46515f}.nr-lanes svg .nr-tier{padding-left:1px}.nr-lanes svg .nr-tier i{font-size:10.5px}.nr-lanes svg .nr-tier .ev{width:9px!important;height:9px!important}.nr-ax{font-size:10px;fill:#5a6675}.nr-gr{stroke:#dde2e8}.nr-gv{stroke:#e8ebef}.nr foreignObject{overflow:visible}' +
     '.nr-key{display:flex;gap:14px;color:#46515f;font-size:8.5px;margin:2px 0 8px!important}.nr-key s{display:inline-block;width:16px;height:0;border-top:2px solid #0b7d72;vertical-align:middle;margin-right:4px}.nr-key .nr-k2{border-top:2px dashed #b35c00}.nr-key .nr-k3{height:8px;border:0;background:repeating-linear-gradient(135deg,#98a2b0 0 1px,#f1f3f6 1px 4px)}' +
-    '.nr-dense{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1fr;gap:14px;border-top:1px solid #c6cdd6;padding-top:6px;margin-bottom:7px}.nr table{width:100%;border-collapse:collapse}.nr th{font-weight:400;text-align:left}.nr td,.nr th{padding:2px 0;white-space:nowrap;vertical-align:middle;border:0;border-bottom:1px solid #eceff2;font-size:8.5px;color:#121820;background:none;text-transform:none;letter-spacing:0;font-family:inherit}.nr th{padding-right:6px}.nr tr:last-child>*{border-bottom:0}.nr td:nth-child(2){text-align:right;padding-right:7px;font-variant-numeric:tabular-nums}.nr td em{display:block;font-style:normal;font-size:8px;line-height:1.1;color:#8a4b00}.nr td:last-child{width:58px}.nr td .nr-tier{display:flex}.nr td u{text-decoration:none;color:#5a6675}.nr-tab .nr-tier i{font-size:8px}.nr-tab p{color:#46515f}' +
+    '.nr-dense{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1fr;gap:14px;border-top:1px solid #c6cdd6;padding-top:6px;margin-bottom:7px}.nr table{width:100%;border-collapse:collapse}.nr th{font-weight:400;text-align:left}.nr th small{display:block;font-size:7.5px;color:#5a6675;white-space:normal}.nr td,.nr th{padding:2px 0;white-space:nowrap;vertical-align:middle;border:0;border-bottom:1px solid #eceff2;font-size:8.5px;color:#121820;background:none;text-transform:none;letter-spacing:0;font-family:inherit}.nr th{padding-right:6px}.nr tr:last-child>*{border-bottom:0}.nr td:nth-child(2){text-align:right;padding-right:7px;font-variant-numeric:tabular-nums}.nr td em{display:block;font-style:normal;font-size:8px;line-height:1.1;color:#8a4b00}.nr td:last-child{width:58px}.nr td .nr-tier{display:flex}.nr td u{text-decoration:none;color:#5a6675}.nr-tab .nr-tier i{font-size:8px}.nr-tab p{color:#46515f}' +
     '.nr-abs,.nr-sum{border-top:1px solid #c6cdd6;padding-top:6px}.nr-abs{margin-bottom:7px}.nr-abs div,.nr-sum div{display:grid;grid-template-columns:96px 1fr}.nr-sum div{font-size:9.5px;padding:2px 0}.nr-sum .ev{width:7px!important;height:7px!important;margin:0 3px 0 1px!important;opacity:1!important}.nr-sum .ev-measured{border-width:1.2px!important}.nr-q{white-space:nowrap}' +
     '.nr footer{margin-top:6px;color:#5a6675;font-size:8.5px}';
 
