@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="4c4dddab7b4a" data-compute-hash="5fe5f7739091"><head>
+<html lang="en" data-manifest-hash="417bb1583034" data-compute-hash="368a5559ba59"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-YFVHT77+QOuZD8SfXhkJq8QX0IKQqrK/muouEU6Is4w=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bJ+U71zzV3nH8c0Y5OYdZxtzrVqlT5iI9QZllcquaAw=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -8454,8 +8454,9 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       .replace(/^["']|["']$/g, '');
     if (!s) return null;
     var m;
-    // 1. all-digits epoch (ms or s) — but not a 14-digit YYYYMMDDHHMMSS run (step 4b)
-    if (/^\d{10,13}$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
+    // 1. all-digits epoch: 10 digits of seconds or 13 of milliseconds. A run of 12 digits is a compact
+    // stamp with no seconds: as an epoch, `202603010730` gives 1976. A run of 11 fits neither unit.
+    if (/^(?:\d{10}|\d{13})$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
     // 2. ISO-8601 WITH explicit zone (Z or ±HH:MM): zone authoritative, re-express as local wall clock
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?\s*(Z|[+-]\d{2}:?\d{2})$/);
     if (m) {
@@ -8816,6 +8817,29 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
      ~100 % concentrated when nothing interrupts it; one counter reset, a repeated stamp or a doubled
      delta drops a genuinely fabricated stream to 79 %. Do not raise this back toward 99 %. */
   var CK_AXIS_DRAWN_SHARE = 0.67;
+  /* A COUNTER WHOSE PERIOD IS NO WHOLE NUMBER OF NANOSECONDS has no single delta. `round(i × 1e9/130)`
+     gives two values 1 ns apart, and the subtraction in float milliseconds splits each of them again:
+     a pure counter at 130 Hz then reads a share as low as 0.24. So a second share counts the deltas on the
+     nanosecond grid, with the larger of the two adjacent values added to the top one. It has its own
+     limit, because the grid also joins values that a real clock keeps apart.
+     THE SOURCE: two runs of 2026-12-22 on the archive of the capture box, nights to 2026-08-24. One gave
+     each ECG, PPG and ACC export of 0.5 to 30 MB (1911 files) to `parseECG`, `parsePPG` and
+     `parseSensorXYZ` and read the anchors that reached `hostAxis`. The other read the arrival sidecars
+     (streams with 50 deltas or more). The two scripts were scratch files and are not in the repository.
+     Measured over 1898 anchor axes of the parsers (20 deltas or more; the other 13 files gave no such axis):
+         chest strap and wrist optical (1771)  grid share  max  0.607
+         ring finger-optical            (127)  25 at 0.882 or more, 4 at 0.517 to 0.786, 98 below 0.50
+     and over 1284 streams of 1270 arrival sidecars with a real clock: max 0.714. The first share finds
+     6 of those 25.
+     0.85 lies between 0.786 and 0.882. The 4 ring axes in the middle hold 28 to 62 deltas and stay
+     unjudged: too few deltas to tell a counter with resets from a clock.
+     THE LIMIT OF THE GRID: it needs a float step far below 1 ns. An axis with a small origin has one. At
+     8.5e11 ms (device time counted from the year 2000) the step is 122 ns, so each delta moves by up to
+     that much and the count on the grid spreads. Pure counters there read 0.54 to 0.846, by their
+     period, and stay unjudged. That is a counter not found, and never a clock called drawn. */
+  var CK_AXIS_DRAWN_GRID_SHARE = 0.85;
+  /* The table above holds axes with 20 deltas or more, so the grid share judges no shorter one. */
+  var CK_AXIS_DRAWN_GRID_MIN = 20;
 
   function _ckMedian(v) {
     var s = v.slice().sort(function (a, b) {
@@ -9097,6 +9121,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
     /* Is the DEVICE column a clock at all? (See CK_AXIS_DRAWN_SHARE.) Concentration of the device's
        own inter-sample deltas — computed from the anchors already in hand, no extra input. */
     var _dTally = Object.create(null),
+      _nsTally = Object.create(null),
       _dTotal = 0,
       _dTop = 0;
     for (var dq = 1; dq < n; dq++) {
@@ -9104,9 +9129,18 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       var dc = (_dTally[dk] = (_dTally[dk] || 0) + 1);
       _dTotal++;
       if (dc > _dTop) _dTop = dc;
+      var nk = Math.round((pts[dq].d - pts[dq - 1].d) * 1e6);
+      _nsTally[nk] = (_nsTally[nk] || 0) + 1; // absence-ok: a count starts at zero
+    }
+    var _nsTop = 0;
+    for (var gk in _nsTally) {
+      var gc = _nsTally[gk] + Math.max(_nsTally[+gk - 1] || 0, _nsTally[+gk + 1] || 0); // absence-ok: an unseen delta has the count zero
+      if (gc > _nsTop) _nsTop = gc;
     }
     var drawnShare = _dTotal > 0 ? _dTop / _dTotal : 0;
-    var deviceDrawn = _dTotal > 0 && drawnShare >= CK_AXIS_DRAWN_SHARE;
+    var drawnGridShare = _dTotal > 0 ? _nsTop / _dTotal : 0;
+    var _drawnByShare = drawnShare >= CK_AXIS_DRAWN_SHARE;
+    var deviceDrawn = _dTotal > 0 && (_drawnByShare || (_dTotal >= CK_AXIS_DRAWN_GRID_MIN && drawnGridShare >= CK_AXIS_DRAWN_GRID_SHARE));
     /* `deviceDrawn` is published ADDITIVELY and does NOT gate `independent` — the same discipline the
        spread flag itself shipped under ("ok and ppm are untouched, so every existing consumer behaves
        exactly as before"). Folding it in was tried and reverted: a SYNTHETIC fixture legitimately uses
@@ -9403,6 +9437,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       /* Published so the `independent` call is checkable rather than trusted — the same reason
          `spreadMs` is published beside it. */
       drawnShare: drawnShare,
+      drawnGridShare: drawnGridShare,
       deviceDrawn: deviceDrawn,
       inertReason: independent
         ? null
@@ -9411,9 +9446,9 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
          answers "is the DEVICE column a clock". Both can be non-null; neither implies the other. */
       drawnReason: deviceDrawn
         ? 'device axis is DRAWN — ' +
-          (drawnShare * 100).toFixed(2) +
-          ' % of inter-sample deltas share one value (≥ ' +
-          (CK_AXIS_DRAWN_SHARE * 100).toFixed(0) +
+          ((_drawnByShare ? drawnShare : drawnGridShare) * 100).toFixed(2) +
+          (_drawnByShare ? ' % of inter-sample deltas share one value (≥ ' : ' % of inter-sample deltas share one value or its 1 ns neighbour (≥ ') +
+          ((_drawnByShare ? CK_AXIS_DRAWN_SHARE : CK_AXIS_DRAWN_GRID_SHARE) * 100).toFixed(0) +
           ' %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against'
         : null,
       /* Linear between anchors; FLAT outside them. Flat, not extrapolated: past the last anchor there
@@ -10292,9 +10327,12 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
      2017, Front Public Health, doi:10.3389/fpubh.2017.00258, after the Task Force 1996). A shorter
      record holds no ULF figure, so the value is null and names the span.
      METHOD. The node averages the intervals in 60 s bins and runs a Lomb–Scargle periodogram over
-     the bin means, on the grid k / span up to the bins' own Nyquist, 1/120 Hz. Parseval calibrates
-     the sum against the variance of the bin means, and ULF is the share at or below 0.003 Hz. A 60 s
-     mean keeps about 95 % of the amplitude at 0.003 Hz, and more below it. An empty bin is absent,
+     the bin means, on the grid k / span up to 0.003 Hz. The scale is absolute: by Parseval, the
+     powers over a full grid add to variance × span / (2 × bin), so each grid point adds
+     P × 2 × bin / span. A scale from the sum of the grid itself is not correct. A cycle at the
+     bins' own Nyquist, 1/120 Hz, can sit just past the last grid point. The sum then holds
+     leakage only, and that scale gave the whole variance to the leakage. A 60 s mean
+     keeps about 95 % of the amplitude at 0.003 Hz, and more below it. An empty bin is absent,
      never a zero, and the Lomb–Scargle periodogram needs no even spacing. So a dropout reduces the
      bin count, which travels beside the value, and refuses nothing. */
   const ULF_HI_HZ = 0.003;
@@ -10327,23 +10365,15 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
         tb.push(tSum[k] / cnt[k]);
       }
     const m = x.length;
+    if (m < 2) return { ulf: null, spanH, bins: m, reason: 'fewer than 2 bins of 60 s hold a finite interval' };
     let mu = 0;
     for (let i = 0; i < m; i++) mu += x[i];
     mu /= m;
-    let variance = 0;
-    for (let i = 0; i < m; i++) {
-      x[i] -= mu;
-      variance += x[i] * x[i];
-    }
-    variance /= m;
-    if (!(variance > 0)) return { ulf: 0, spanH, bins: m, reason: null }; // every bin mean is equal: a measured zero, like a flat band
-    const df = 1 / span,
-      K = Math.floor(1 / (2 * ULF_BIN_S) / df);
-    let tot = 0,
-      low = 0;
-    for (let k = 1; k <= K; k++) {
-      const f = k / span, // a division, so the 0.003 Hz edge lands on the grid exactly
-        w = 2 * Math.PI * f;
+    for (let i = 0; i < m; i++) x[i] -= mu; // every bin mean equal gives a measured zero, like a flat band
+    let low = 0;
+    // a division, so the 0.003 Hz edge lands on the grid exactly
+    for (let k = 1; k / span <= ULF_HI_HZ; k++) {
+      const w = (2 * Math.PI * k) / span;
       let s2 = 0,
         c2 = 0;
       for (let i = 0; i < m; i++) {
@@ -10363,11 +10393,9 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
         cc += c * c;
         ss += s * s;
       }
-      const P = 0.5 * ((xc * xc) / (cc || 1) + (xs * xs) / (ss || 1));
-      tot += P;
-      if (f <= ULF_HI_HZ) low += P;
+      low += 0.5 * ((xc * xc) / (cc || 1) + (xs * xs) / (ss || 1));
     }
-    return { ulf: tot > 0 ? Math.round((low / tot) * variance) : 0, spanH, bins: m, reason: null };
+    return { ulf: Math.round((low * 2 * ULF_BIN_S) / span), spanH, bins: m, reason: null };
   };
 
   const MSE_SCALES = 5;
@@ -17280,6 +17308,10 @@ Object.assign(window, {
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The default coverage, in percent, below which `build` flags an item `lowQuality`. The item keeps
+     its values and its coverage weight. `K.QFLOOR` (kernel-constants.js) is also 50 and is a second
+     rule: it refuses one HRV source. A change of one does not move the other. */
+  const QUALITY_FLOOR_PCT = 50;
   /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
      IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
      approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
@@ -17315,7 +17347,7 @@ Object.assign(window, {
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
                                         Omit the function entirely to declare uniform weighting),
-     qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
+     qualityFloorPct,                    // default QUALITY_FLOOR_PCT — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
                   reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
@@ -17334,7 +17366,7 @@ Object.assign(window, {
        aggregates were coverage-weighted while every item weighed 1. The default now reads whether
        the caller passed a weight function. An explicit `coverageWeighted` still wins. */
     const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
-    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
+    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : QUALITY_FLOOR_PCT;
     const metricsDef = opts.metrics || [];
 
     // sort items ascending by floating t0Ms (items with no t0 sort last, stable)
@@ -21227,7 +21259,7 @@ Object.assign(window, {
  *              hand, so a bad kind must red in CI and never on the reader's click.
  *   ext      : format extension — json | csv | jsonl | html (the format lives in the
  *              EXTENSION, never duplicated into the kind segment).
- *   spanDays : for a multi-night window export (HRVDex), the span in days; single-
+ *   spanDays : for a multi-night export, the count of days from `seriesDays` or `windowDays`; single-
  *              recording nodes pass null/omit. (brief §2.4 span-aware names.)
  *   contentId: OPTIONAL short content digest from EXPORT-IDENTITY's recording.contentId
  *              (identity-free, deterministic). When a non-empty string it is appended AFTER
@@ -21283,6 +21315,34 @@ Object.assign(window, {
     var d = new Date(ms);
     return _p2(d.getUTCHours()) + _p2(d.getUTCMinutes());
   } // HHMM, no colon (filename-safe)
+
+  /* THE NUMBER OF DAYS IN A FILE NAME — one rule for the callers. Each one took the time between the
+     first and the last start, so seven nights read `6d`.
+     `seriesDays` counts the days of a list of start stamps, first and last included. It rounds the time
+     between them and does not count calendar dates: a night that starts at 23:50 and one that starts at
+     00:10 are neighbours, and their dates can be 0 or 2 apart. All starts in one day give 0, and
+     `exportName` then keeps the HHMM stamp, which tells two exports of one day apart. */
+  function seriesDays(stamps) {
+    var v = (stamps || []).filter(function (t) {
+      return typeof t === 'number' && isFinite(t);
+    });
+    if (v.length < 2) return null;
+    var lo = v[0],
+      hi = v[0];
+    for (var i = 1; i < v.length; i++) {
+      if (v[i] < lo) lo = v[i];
+      if (v[i] > hi) hi = v[i];
+    }
+    var gap = Math.round((hi - lo) / 864e5);
+    return gap > 0 ? gap + 1 : 0;
+  }
+  /* `windowDays` counts the days that a window with a start and an END touches: two nights from 22:00 to
+     06:00 last 1.33 days and are 2. A window of one day or less keeps its rounded value, 0 or 1. */
+  function windowDays(startMs, endMs) {
+    if (typeof startMs !== 'number' || typeof endMs !== 'number' || !isFinite(startMs) || !isFinite(endMs)) return null;
+    var d = (endMs - startMs) / 864e5;
+    return d > 1 ? Math.ceil(d) : Math.max(0, Math.round(d));
+  }
 
   function exportName(opts) {
     opts = opts || {};
@@ -21910,6 +21970,8 @@ Object.assign(window, {
 
   var DexExport = {
     exportName: exportName,
+    seriesDays: seriesDays,
+    windowDays: windowDays,
     EXPORT_KINDS: EXPORT_KINDS,
     scrubExport: scrubExport,
     _scrubWith: _scrubWith,
@@ -24312,7 +24374,7 @@ function exportJSON() {
   // recordingsSortedPx() is ascending by t0Ms, so list[0]=earliest, last=latest. NO _multi<N> count (§2.3).
   // NO contentId suffix (EXPORT-HYGIENE-FOLLOWUPS-II §1): contentId digests ONE recording; a multi-recording
   // series spans N distinct contentIds, so no single id applies — the span stamp is the disambiguator here.
-  const _spanDays = list[0] && list[0].t0Ms != null && list[list.length - 1] && list[list.length - 1].t0Ms != null ? Math.round((list[list.length - 1].t0Ms - list[0].t0Ms) / 864e5) : null;
+  const _spanDays = DexExport.seriesDays(list.map((r) => r && r.t0Ms));
   dl(JSON.stringify(payload, null, 2), exportName({ node: 'PulseDex', t0Ms: list[0] && list[0].t0Ms, kind: 'series', ext: 'json', spanDays: _spanDays }), 'application/json;charset=utf-8');
   if (typeof showOK === 'function') showOK('Exported ' + list.length + ' recordings (array + crossNight envelope).');
 }
