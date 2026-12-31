@@ -213,9 +213,12 @@
      2017, Front Public Health, doi:10.3389/fpubh.2017.00258, after the Task Force 1996). A shorter
      record holds no ULF figure, so the value is null and names the span.
      METHOD. The node averages the intervals in 60 s bins and runs a Lomb–Scargle periodogram over
-     the bin means, on the grid k / span up to the bins' own Nyquist, 1/120 Hz. Parseval calibrates
-     the sum against the variance of the bin means, and ULF is the share at or below 0.003 Hz. A 60 s
-     mean keeps about 95 % of the amplitude at 0.003 Hz, and more below it. An empty bin is absent,
+     the bin means, on the grid k / span up to 0.003 Hz. The scale is absolute: by Parseval, the
+     powers over a full grid add to variance × span / (2 × bin), so each grid point adds
+     P × 2 × bin / span. A scale from the sum of the grid itself is not correct. A cycle at the
+     bins' own Nyquist, 1/120 Hz, can sit just past the last grid point. The sum then holds
+     leakage only, and that scale gave the whole variance to the leakage. A 60 s mean
+     keeps about 95 % of the amplitude at 0.003 Hz, and more below it. An empty bin is absent,
      never a zero, and the Lomb–Scargle periodogram needs no even spacing. So a dropout reduces the
      bin count, which travels beside the value, and refuses nothing. */
   const ULF_HI_HZ = 0.003;
@@ -248,23 +251,15 @@
         tb.push(tSum[k] / cnt[k]);
       }
     const m = x.length;
+    if (m < 2) return { ulf: null, spanH, bins: m, reason: 'fewer than 2 bins of 60 s hold a finite interval' };
     let mu = 0;
     for (let i = 0; i < m; i++) mu += x[i];
     mu /= m;
-    let variance = 0;
-    for (let i = 0; i < m; i++) {
-      x[i] -= mu;
-      variance += x[i] * x[i];
-    }
-    variance /= m;
-    if (!(variance > 0)) return { ulf: 0, spanH, bins: m, reason: null }; // every bin mean is equal: a measured zero, like a flat band
-    const df = 1 / span,
-      K = Math.floor(1 / (2 * ULF_BIN_S) / df);
-    let tot = 0,
-      low = 0;
-    for (let k = 1; k <= K; k++) {
-      const f = k / span, // a division, so the 0.003 Hz edge lands on the grid exactly
-        w = 2 * Math.PI * f;
+    for (let i = 0; i < m; i++) x[i] -= mu; // every bin mean equal gives a measured zero, like a flat band
+    let low = 0;
+    // a division, so the 0.003 Hz edge lands on the grid exactly
+    for (let k = 1; k / span <= ULF_HI_HZ; k++) {
+      const w = (2 * Math.PI * k) / span;
       let s2 = 0,
         c2 = 0;
       for (let i = 0; i < m; i++) {
@@ -284,11 +279,9 @@
         cc += c * c;
         ss += s * s;
       }
-      const P = 0.5 * ((xc * xc) / (cc || 1) + (xs * xs) / (ss || 1));
-      tot += P;
-      if (f <= ULF_HI_HZ) low += P;
+      low += 0.5 * ((xc * xc) / (cc || 1) + (xs * xs) / (ss || 1));
     }
-    return { ulf: tot > 0 ? Math.round((low / tot) * variance) : 0, spanH, bins: m, reason: null };
+    return { ulf: Math.round((low * 2 * ULF_BIN_S) / span), spanH, bins: m, reason: null };
   };
 
   const MSE_SCALES = 5;
