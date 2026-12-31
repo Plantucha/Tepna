@@ -1,5 +1,5 @@
 # Tepna — the Dex Suite — concatenated authoritative context
-# Generated 2026-12-28. Public docs only (the internal build/gate constitution CLAUDE.md is intentionally excluded).
+# Generated 2026-12-31. Public docs only (the internal build/gate constitution CLAUDE.md is intentionally excluded).
 
 
 
@@ -21,7 +21,7 @@
 **Your data never leaves the browser — and CI proves it on every commit.**
 
 [![Live at tepna.net](https://img.shields.io/badge/live-tepna.net-2a6fdb?style=for-the-badge)](https://tepna.net)
-[![Suite v5.1.0](https://img.shields.io/badge/suite-v5.1.0-2a6fdb?style=for-the-badge)](CHANGELOG.md)
+[![Suite v6.0.0](https://img.shields.io/badge/suite-v6.0.0-2a6fdb?style=for-the-badge)](CHANGELOG.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2a6fdb?style=for-the-badge)](LICENSE)
 [![DOI](https://zenodo.org/badge/1286425809.svg)](https://doi.org/10.5281/zenodo.22068939)
 
@@ -29,12 +29,12 @@
 [![Every metric graded](https://img.shields.io/badge/every_metric-evidence_graded-8a5cf6)](#every-number-is-graded)
 [![Reproducible](https://img.shields.io/badge/20_of_23_papers-regenerate_from_their_tool-8a5cf6)](papers/papers.html)
 ![Nodes](https://img.shields.io/badge/nodes-9_live-555)
-![Releases](https://img.shields.io/badge/releases-83_shipped-555)
+![Releases](https://img.shields.io/badge/releases-84_shipped-555)
 
 **[tepna.net](https://tepna.net)**  ·  [github.com/Plantucha/Tepna](https://github.com/Plantucha/Tepna)
 
-<!-- readme-synced: 32ba772b6 2026-12-28 -->
-<sub>Counts on this page last stamped at commit `32ba772b6` (2026-12-28) by the release cut, which rewrites this line each release. The rest of the page is authored. `git log --oneline 32ba772b6..origin/main` lists what landed since.</sub>
+<!-- readme-synced: d8541a993 2026-12-31 -->
+<sub>Counts on this page last stamped at commit `d8541a993` (2026-12-31) by the release cut, which rewrites this line each release. The rest of the page is authored. `git log --oneline d8541a993..origin/main` lists what landed since.</sub>
 
 </div>
 
@@ -158,7 +158,7 @@ content-addresses every bundle and every known-answer fixture, so a shipped app 
 it claims to be.
 
 **Every pull request must pass every protected check** (the list is `FALLBACK_REQUIRED` in
-[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**48,431 assertions** across **1920 groups**,
+[`tools/pr-walker.mjs`](tools/pr-walker.mjs))**:** `tests` (**53,832 assertions** across **2014 groups**,
 six partitioned shards) · `no-network` · `types` · `biome` · `browser-gates` (every bundle booted
 headless, computed values asserted in the DOM) · `stale-file` (an edit that never read the upstream
 version cannot overwrite a brief) · `capture-host` on py3.12, py3.13 and py3.14 —
@@ -201,13 +201,13 @@ Per-device capture instructions without the box live in [`how-to-collect/`](how-
   purpose and report what the suite fails to notice; the ledger records each surviving mutant with
   the probe that excused it, and never waves one through.
 
-**In `5.1.0` (2026-12-27 → 2026-12-28, 118 commits, 199 changesets).** 17 added · 11 changed · 170 fixed · 1 security. Full history in the **[changelog](CHANGELOG.md)**.
+**In `6.0.0` (2026-12-28 → 2026-12-31, 165 commits, 210 changesets).** 28 added · 33 changed · 148 fixed · 1 security. Full history in the **[changelog](CHANGELOG.md)**.
 
 ---
 
 ## Suite at a glance
 
-**Suite version:** 5.1.0 &nbsp;—&nbsp; **83** ledger-backed releases, each computed from a green tree, with **0 changesets** pending since (the tree is exactly the release).
+**Suite version:** 6.0.0 &nbsp;—&nbsp; **84** ledger-backed releases, each computed from a green tree, with **0 changesets** pending since (the tree is exactly the release).
 
 20 of the **23 working preprints** in [`papers/`](papers/papers.html) regenerate from the live
 tool behind them; the index tags the three that do not yet. The methods overview is

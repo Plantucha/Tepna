@@ -2583,6 +2583,32 @@
         "KLIMBAT-STAGERS-2026-12-05-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "6.0.0",
+      "date": "2026-12-31",
+      "bump": "major",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "bc46584eadfe",
+        "OxyDex": "97c220b47203",
+        "PulseDex": "ce39927ba22b",
+        "GlucoDex": "f0444721a3bc",
+        "PpgDex": "1c4ade0e9e99",
+        "HRVDex": "b9753443187a",
+        "CPAPDex": "f410abee5636",
+        "Integrator": "5f871e8d9a90",
+        "MotionDex": "a3fdf582f451",
+        "EEGDex": "9e832c68544c"
+      },
+      "briefs": [
+        "RADIO-DELAY-FLOOR-2026-11-03-BRIEF.md",
+        "INTEGRATOR-GAP-AWARE-OVERLAP-FOLLOWUPS-2026-07-28-BRIEF.md",
+        "FUSION-REPORTS-2026-10-11-BRIEF.md",
+        "TRIO-OUT-OF-GIT-2026-11-28-BRIEF.md",
+        "ACCESSIBILITY-AUDIT-2026-12-27-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }
