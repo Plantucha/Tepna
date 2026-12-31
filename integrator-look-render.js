@@ -235,28 +235,31 @@
     endOf = (r) => (fin(r.endMs) ? r.endMs : r.events && r.events.length ? r.events[r.events.length - 1].tMs : null);
   const NO_PAIR = 'no oximeter and heart pair';
   function noPair() {
-    const open = new Set(),
-      labels = (test) => RECS.filter(test).map((r) => r.label || r.node),
+    const labels = (test) => RECS.filter(test).map((r) => r.label || r.node),
       ox = labels(OXI),
-      ht = labels(HEART);
+      ht = labels(HEART),
+      met = (F.pairs || []).filter((p) => p.overlap && ((ox.includes(p.a) && ht.includes(p.b)) || (ox.includes(p.b) && ht.includes(p.a))));
+    // A pair that does share time answers first. A third file with no end does not hide it.
+    if (met.length && !eventTimes(DIP).length) return { card: 'the oximeter file holds no oxygen dip', row: 'The oximeter file holds no oxygen dip, so no event can have a second witness.' };
+    if (met.some((p) => p.overlap.overlapMin == null))
+      return { card: 'the length of the shared time is not known', row: 'The oximeter and the heart recording share time, but the length of that time is not known.' };
+    const open = new Set(),
+      undated = new Set();
     for (const o of RECS.filter(OXI))
       for (const h of RECS.filter(HEART)) {
         const eo = endOf(o),
-          eh = endOf(h);
-        if (!fin(o.t0Ms) || !fin(h.t0Ms) || (fin(eo) && fin(eh))) continue;
+          eh = endOf(h),
+          bare = [o, h].filter((r) => !fin(r.t0Ms));
+        for (const r of bare) undated.add(r.node);
+        if (bare.length || (fin(eo) && fin(eh))) continue;
         // One file that starts after the known end of the other shares no time with it, and that is known.
         if ((fin(eo) && h.t0Ms >= eo) || (fin(eh) && o.t0Ms >= eh)) continue;
         if (!fin(eo)) open.add(o.node);
         if (!fin(eh)) open.add(h.node);
       }
-    if (open.size) {
-      const why = open.size === 1 ? [...open][0] + ' does not say when it ends' : [...open].join(' and ') + ' do not say when they end';
-      return { card: 'not known, ' + why, row: 'It is not known if an oximeter and a heart recording share time: ' + why + '.' };
-    }
-    const met = (F.pairs || []).filter((p) => p.overlap && ((ox.includes(p.a) && ht.includes(p.b)) || (ox.includes(p.b) && ht.includes(p.a))));
-    if (met.length && !eventTimes(DIP).length) return { card: 'the oximeter file holds no oxygen dip', row: 'The oximeter file holds no oxygen dip, so no event can have a second witness.' };
-    if (met.some((p) => p.overlap.overlapMin == null))
-      return { card: 'the length of the shared time is not known', row: 'The oximeter and the heart recording share time, but the length of that time is not known.' };
+    const say = (set, one, more) => (set.size ? [[...set].join(' and ') + (set.size === 1 ? one : more)] : []),
+      why = [...say(undated, ' has no date', ' have no date'), ...say(open, ' does not say when it ends', ' do not say when they end')].join(', and ');
+    if (why) return { card: 'not known, ' + why, row: 'It is not known if an oximeter and a heart recording share time: ' + why + '.' };
     return { card: NO_PAIR, row: 'No oximeter and heart recording share time, so no event has a second witness.' };
   }
   /* The confirmed events, or null when no pair was measured. The fusion says `no-overlap` also for a pair of unknown

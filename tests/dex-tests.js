@@ -89419,12 +89419,15 @@
           overlapHours: 0,
           matched: { desat: 0, surge: 0 },
           total: { desat: 0, surge: 0 },
+          overlapCoverage: { recordedFrac: 0 },
           nullModel: {}
         };
       [
         ['the heart file', [oxDip, htNoEnd], null, 'ECGDex does not say when it ends'],
         ['the oximeter file', [oxNoEnd, two[0]], null, 'OxyDex does not say when it ends'],
         ['the pulse file', [oxDip, rec('PpgDex', t0, null)], null, 'PpgDex does not say when it ends'],
+        ['the oximeter file, which has no date', [rec('OxyDex', null, null), two[0]], null, 'OxyDex has no date'],
+        ['the pulse file, beside a heart file with no date', [oxDip, rec('ECGDex', null, null), rec('PpgDex', t0, null)], null, 'ECGDex has no date, and PpgDex does not say when it ends'],
         ['each file', [oxNoEnd, htNoEnd], null, 'OxyDex and ECGDex do not say when they end'],
         ['the heart file, and the fusion says no-overlap', [oxDip, htNoEnd], noOver, 'ECGDex does not say when it ends']
       ].forEach(function (c) {
@@ -89448,6 +89451,11 @@
       });
       draw({ apnea: null, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: 480 } }] });
       T.ok('🔴 a pair with shared time and no dip does not read as a pair with none', /^Breathing The oximeter file holds no oxygen dip, /.test(breath()), breath());
+      var third = rec('PpgDex', t0, null);
+      draw({ apnea: null, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: 480 } }] }, two.concat(third));
+      T.ok('🔴 a third file with no end does not hide that pair', /^Breathing The oximeter file holds no oxygen dip, /.test(breath()), breath());
+      draw({ apnea: noOver, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: null } }] }, [two[0], oxDip, third]);
+      T.ok('🔴 a third file with no end does not hide a pair of unknown length', /the length of that time is not known\./.test(breath()), breath());
       draw({ apnea: noOver, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: null } }] }, [two[0], oxDip]);
       T.ok(
         '🔴 a shared time of unknown length does not read as none',
