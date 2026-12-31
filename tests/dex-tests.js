@@ -229172,6 +229172,11 @@
         ['cpapdex-app.js', /EDF_FILES\[k\]\.madeUp/]
       ].forEach((q) => T.ok('2p · ' + q[0] + ' marks a page while one made-up file is in it', q[1].test(env.sources[q[0]] || '')));
 
+      /* A word needs a limit. A heart-rate zone has none, and a flagged value has its word in the heading. */
+      var ox = env.sources['oxydex-render.js'] || '';
+      T.ok('2p · OxyDex prints no word beside a heart-rate zone', /nrKpi\('Z2',[^;]*, 'g', '', true\)/.test(ox) && /proj-value said proj-val-'[^\n]*\n\s*_recColor/.test(ox));
+      T.ok('2p · OxyDex prints no second word in the list of flagged values', /m-val said '[^\n]*\n\s*escHTML\(f\.sev\)/.test(ox));
+
       /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
          left a page, because its key is still a known one, so the sets are pinned here. */
       var rnd = (env.sources || {})['ecgdex-render.js'] || '';

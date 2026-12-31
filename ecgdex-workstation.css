@@ -600,6 +600,8 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .doctor-note .doctor-now { margin-top: 6px; color: var(--text3); font-size: 12px; }
 /* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
 body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad: 'far outside the range'; }
+/* A count of 0 does not show that none occurred, so these cards print no "in range". */
+body.dx-paper main #ectopyBody .q-val.ok::after { content: none; }
 /* A row that has a status cell holds its word there. */
 body.dx-paper main td.warn:not(:has(~ td.warn)):not(td.warn ~ td.warn)::after { content: ' ' var(--say-warn); }
 body.dx-paper main td.bad:not(:has(~ td.bad)):not(td.bad ~ td.bad)::after { content: ' ' var(--say-bad); }

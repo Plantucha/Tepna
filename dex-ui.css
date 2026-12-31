@@ -832,11 +832,11 @@ body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .o
   margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
 }
 body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
-body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good::after { content: var(--say-ok); }
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
 body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
-body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn::after { content: var(--say-warn); }
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
 body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
-body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad::after { content: var(--say-bad); }
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
 /* These rules of the light screen write a color and not a token. */
 body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
 @media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
