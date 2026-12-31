@@ -6,13 +6,13 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-28T23:23:31.826Z",
+    "generated": "2026-12-31T21:48:55.420Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
   "recording": {
     "source": "ecg",
-    "contentId": "5709e4e27821",
+    "contentId": "37b38bbb4688",
     "startEpochMs": 1781391653000,
     "computeStartMs": 1781391793000,
     "computeEndMs": 1781398551000,
@@ -25,7 +25,7 @@
     },
     "epochGridStartMs": 1781391793000,
     "epochGridSource": "own-start",
-    "durSec": 7108.00000004695,
+    "durSec": 7107.999999999693,
     "endEpochMs": 1781398760992,
     "offsetMin": null,
     "events": 10,
@@ -33,34 +33,41 @@
       "timingSource": "device",
       "independent": false,
       "anchors": 1849,
-      "spanMs": 7107684.615478516,
-      "ppm": 0.021757472456301025,
-      "spanPpm": -0.0865933913675155,
-      "ppmEstimator": "end-to-end-median",
+      "spanMs": 7107684.615385,
+      "ppm": null,
+      "spanPpm": null,
+      "ppmEstimator": null,
       "ppmUncertainty": null,
       "resyncs": 0,
       "seams": 0,
-      "rate": 129.99999999914132,
-      "rateRaw": 129.99999999914132,
+      "rate": 130.00000000000563,
+      "rateRaw": 130.00000000000563,
       "rateApplied": false,
       "fsSource": "ns-counter",
-      "reason": "host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: host column is not a second clock (residual spread 0.92 ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock; nothing here sizes the published ppm: the spine measured no sigma-y curve on this axis, so the rate travels without its spread"
+      "reason": "device axis is DRAWN — 99.95 % of inter-sample deltas share one value or its 1 ns neighbour (≥ 85 %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against; host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock; the rate correction did not reach the published rate: host column is not a second clock (residual spread 0.92 ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock"
     },
     "hostAxis": {
       "ok": true,
       "applied": false,
       "anchors": 1849,
-      "ppm": 0.021757472456301025,
-      "spanPpm": -0.0865933913675155,
+      "ppm": null,
+      "spanPpm": null,
       "ppmUncertainty": null,
-      "maxStepMs": 0.076904296875,
-      "spanMs": 7107684.615478516,
+      "maxStepMs": 0.07692400005180389,
+      "spanMs": 7107684.615385,
       "independent": false,
-      "spreadMs": 0.9232177734375,
+      "spreadMs": 0.9230770003050566,
       "timingSource": "device",
       "tMsCorrected": false,
       "stability": null,
-      "note": "quote `ppm` WITH `ppmUncertainty`; `stability:null` means there was no second clock (host column ≡ device stamp), not that the clock was perfect"
+      "note": "quote `ppm` WITH `ppmUncertainty`; `stability:null` means there was no second clock (host column ≡ device stamp), not that the clock was perfect",
+      "deviceDrawn": true,
+      "drawnShare": 0.3198051948051948,
+      "ppmReason": "drawn-column — the device column is host-synthesised, so a rate against it describes a counter with no oscillator",
+      "drawnColumn": {
+        "ppm": 0.021762905284220826,
+        "spanPpm": -0.08658023434672393
+      }
     },
     "timingSource": "device",
     "deviceEpoch": {
@@ -86,13 +93,13 @@
         "endTMs": 1781398760992,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.9232177734375
+        "spreadMs": 0.9230770003050566
       },
       "sourceChannel": "H10:ecg",
       "code": null,
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "5709e4e27821",
+        "inputHash": "37b38bbb4688",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -114,13 +121,13 @@
         "endTMs": 1781398760992,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.9232177734375
+        "spreadMs": 0.9230770003050566
       },
       "sourceChannel": "H10:ecg",
       "code": null,
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "5709e4e27821",
+        "inputHash": "37b38bbb4688",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -142,13 +149,13 @@
         "endTMs": 1781398760992,
         "clockDomain": "device",
         "timingSource": "device",
-        "spreadMs": 0.9232177734375
+        "spreadMs": 0.9230770003050566
       },
       "sourceChannel": "H10:ecg",
       "code": null,
       "evidence": {
         "envelopeRef": null,
-        "inputHash": "5709e4e27821",
+        "inputHash": "37b38bbb4688",
         "envelopeReason": "no acquisition envelope joins the ECG path — the capture-host envelope keys on the O2Ring .dat session_id; the H10 stream carries none"
       },
       "basis": "derived",
@@ -383,17 +390,17 @@
           "reason": "host ≡ device — residual spread 0.92 ms ≤ 2 ms (one stamp quantum); this host column is not an independent clock",
           "independent": false,
           "timingSource": "device",
-          "spreadMs": 0.9232177734375,
+          "spreadMs": 0.9230770003050566,
           "anchors": 1849,
-          "spanMs": 7107684.615478516,
+          "spanMs": 7107684.615385,
           "applied": false,
           "ppmUncertainty": null,
-          "spanPpm": -0.0865933913675155,
-          "maxStepMs": 0.076904296875,
+          "spanPpm": -0.08658023434672393,
+          "maxStepMs": 0.07692400005180389,
           "resyncs": 0,
-          "fsRaw": 129.99999999914132,
+          "fsRaw": 130.00000000000563,
           "fsSource": "ns-counter",
-          "fs": 129.99999999914132,
+          "fs": 130.00000000000563,
           "state": "failed"
         },
         "reference": {
@@ -677,7 +684,7 @@
           "gridBasis": "windows of 300 s from the first sample; the HRV and staging epochs have the same length and open at `recording.epochGridStartMs`",
           "coverage": {
             "firstAnchorRelMs": 0,
-            "lastAnchorRelMs": 7107684.615478516,
+            "lastAnchorRelMs": 7107684.615385,
             "anchors": 1849
           },
           "steps": [],
