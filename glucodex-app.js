@@ -2034,6 +2034,15 @@ import './glucodex-profile.js';
       }
     });
 
+    // The shell sends `dx-ink` when the colors of the paper, or of the screen after it, stand.
+    window.addEventListener('dx-ink', () => {
+      if (!SCOPE || !RESULT) return;
+      SCOPE.light = document.body.classList.contains('light');
+      SCOPE.paper = document.body.classList.contains('dx-paper');
+      SCOPE.draw();
+      SCOPE.drawMini();
+    });
+
     const zone = $('gluZone'),
       input = $('gluInput');
     // skip clicks on interactive children (the Choose-File button is now data-act="clickEl";
