@@ -14,6 +14,8 @@ in the result", implemented as `identity(e) not in have` — and the single coll
 that membership test for all 130 of them. **A COUNT would have caught it instantly**, which is why the
 ratchet below is a count and not a property. An entry is data nobody re-derives: a lost `probe` is a
 measurement someone ran and nobody will run again, so the cheap guard is worth having.
+
+Since 2026-12-30 this ledger holds Python entries only. The JS entries of the story above are in git.
 """
 
 import json
@@ -284,6 +286,8 @@ LEDGER = os.path.join(str(HERE), "tools", "mutate-equivalence.json")
 # because `finite_number` refuses None and the answer is the same None.
 # writers.py goes 89 -> 85 on 2026-12-29 (#9487): four entries said that no input tells the `encoding=` or the
 # `newline=` of an append apart. A spy on `open` does, in each of the three sidecar appends that share the line.
+# 2026-12-30: the eight JavaScript names are gone, with their 405 entries. `tools/mutate.mjs` reads the ledger of
+# its own lane, so no tool read them here. `test_the_ledger_holds_PYTHON_entries_only` keeps them out.
 RATCHET = {
     "acq_evidence_cpap.py": 1,
     "acq_evidence_o2ring.py": 1,
@@ -296,7 +300,6 @@ RATCHET = {
     "battery_history.py": 1,
     "blind_spots.py": 1,
     "bonding.py": 4,
-    "clock.js": 0,
     "cpap_clock_companion.py": 0,
     "cpap_continuity.py": 1,
     "cpap_edf.py": 0,
@@ -313,11 +316,7 @@ RATCHET = {
     "cpap_spool.py": 1,
     "cpap_spool_decode.py": 1,
     "cpap_stream.py": 4,
-    "cpapdex-dsp.js": 25,
     "diskguard.py": 1,
-    "ecgdex-dsp.js": 1,
-    "glucodex-dsp.js": 48,
-    "hrvdex-dsp.js": 62,
     "jitterfloor.py": 9,
     # localstamp.py ENTERS at 1 on 2026-12-02 (Tern batch 33 row LS1, #6603). Counting a guessed
     # fold put `resolve_ms` in diff scope, and the flag that carries the decision is read by ONE
@@ -334,7 +333,6 @@ RATCHET = {
     "loss_audit.py": 17,
     # mmeta.py goes 9 -> 10 on 2026-12-29: `"UTF-8"` in the write of the meta names the same codec.
     "mmeta.py": 10,
-    "motiondex-dsp.js": 100,
     # muse_athena.py is NEW at 1 on 2026-11-29 (#6194): the gravity check compares `abs(norm - 1.0)`
     # against a tolerance of 0.02, and `<=` -> `<` can only differ where the two are EQUAL. 0.02 is
     # not a dyadic rational, and for a norm in [0.5, 2] the subtraction is exact, so no input can
@@ -371,14 +369,12 @@ RATCHET = {
     "polar_pmd.py": 1,
     "polar_psftp.py": 1,
     "ppg_grid_check.py": 3,
-    "ppgdex-dsp.js": 126,
     "probe_oxyii_0x03.py": 3,
     "probe_pmd_opcodes.py": 3,
     "probe_pmd_surface.py": 2,
     "probe_ring_adv.py": 4,
     "proc_util.py": 3,
     "pull_session.py": 7,
-    "pulsedex-dsp.js": 43,
     "qc_child.py": 2,
     # 8 -> 6 on 2026-11-02: the two `Collector._acl` entries excused `self._anchors.get(handle, [])`
     # with a None or an absent default, on the ground that `associate` reads `not anchors` either
@@ -501,7 +497,7 @@ def _py_key(e):
 def _identity(e):
     """An entry's identity UNDER ITS OWN SHAPE. Python-side entries are matched on the whitespace-
     normalised diff (`mutation_diff.diff_key`) plus the optional `function` qualifier, and carry `key`;
-    JS-side entries are matched by `tools/mutate.mjs` on `(line, op, before)` and carry no `key` at all.
+    JS-side entries, in the ledger of the JS lane, are matched by `tools/mutate.mjs` and carry no `key` at all.
     Reading one shape's field off the other is the whole defect this file was written for."""
     if "key" in e:
         return _py_key(e)
@@ -530,7 +526,7 @@ def _matcher_key(e):
 
 def _triple(e):
     """The COARSER `(line, op, before)` triple an earlier reading of the matcher assumed. Kept only to count
-    what the real key resolves — see COARSE_TRIPLE_COLLISIONS."""
+    what the real key resolves."""
     return (e.get("line"), e.get("op"), e.get("before"))
 
 
@@ -640,23 +636,10 @@ def test_the_RATCHET_names_every_module_the_ledger_carries():
     )
 
 
-# The `(line, op, before)` TRIPLE is coarser than the matcher's key, and the matcher resolves the difference.
-# Census (2026-10-12, 427 JS-side entries): 36 entries repeat an earlier entry's triple, across these five
-# modules, and ZERO repeat a whole `(line, op, before, after)` quadruple. These are NOT entries the
-# classifier cannot reach: `survivorKey` includes `after`, so every one of them is matched. The count is kept
-# so the ledger's shape stays measured; it no longer prices anything.
-COARSE_TRIPLE_COLLISIONS = {
-    "glucodex-dsp.js": 5,
-    "hrvdex-dsp.js": 13,
-    "motiondex-dsp.js": 6,
-    "ppgdex-dsp.js": 6,
-    "pulsedex-dsp.js": 4,
-}
-
-
-def _collisions(keyfn):
+def _collisions(ledger, keyfn):
+    """How many entries of each module repeat the key of an earlier entry of that module."""
     got = {}
-    for mod, entries in _load().items():
+    for mod, entries in ledger.items():
         if mod == "_README":
             continue
         seen = set()
@@ -671,23 +654,28 @@ def _collisions(keyfn):
     return got
 
 
-def test_the_COARSE_TRIPLE_collisions_are_counted_and_the_MATCHER_KEY_resolves_every_one():
+def test_the_MATCHER_KEY_tells_all_entries_apart_in_BOTH_ledgers():
     """Where one line carries several mutants of one operator, their entries share a `(line, op, before)`
-    triple. The real matcher keys on `after` as well (`survivorKey`), so none of them shadows another: the
-    triple collisions are counted (a census, pinned so it cannot drift unnoticed) and the matcher-key
-    collisions must be EMPTY — a non-empty result is two entries the classifier cannot tell apart."""
-    assert _collisions(_triple_of_js) == COARSE_TRIPLE_COLLISIONS, (
-        f"the count of coarse-triple collisions changed: {_collisions(_triple_of_js)} vs {COARSE_TRIPLE_COLLISIONS}"
-    )
-    assert _collisions(_matcher_key) == {}, (
-        f"entries the classifier cannot tell apart (same line, op, before AND after): {_collisions(_matcher_key)}"
-    )
+    triple. The real matcher keys on `after` as well (`survivorKey`), so none of them shadows another. A
+    collision of the matcher key is two entries that the classifier cannot tell apart."""
+    _require_js_ledger()
+    for path, led in _both_ledgers():
+        got = _collisions(led, _matcher_key)
+        assert got == {}, f"{path}: entries the classifier cannot tell apart: {got}"
+    with open(_js_ledger_path(), encoding="utf-8") as fh:
+        js = json.load(fh)
+    assert _collisions(js, _triple), "no JS entry shares a triple, so `after` separated nothing in this test"
 
 
-def _triple_of_js(e):
-    """The coarse triple for a JS entry; for a Python entry its own full identity, which is as coarse as
-    that lane gets. So `COARSE_TRIPLE_COLLISIONS` stays a census of the JS lane alone."""
-    return _py_key(e) if "key" in e else _triple(e)
+def test_the_ledger_holds_PYTHON_entries_only():
+    """An entry for a JavaScript file does nothing in this ledger: `tools/mutate.mjs` reads the ledger of the
+    JS lane, and `mutate_diff.py` matches on `key`, which no JS entry has. 405 such entries stayed here until
+    2026-12-30, and two of them were false. Nothing could refute them, because nothing read them."""
+    led = _load()
+    other = sorted(k for k in led if k != "_README" and not k.endswith(".py"))
+    assert not other, f"not a Python module, so its entries belong in the ledger of the JS lane: {other}"
+    keyless = [f"{k}[{i}]" for k, v in led.items() if k != "_README" for i, e in enumerate(v) if "key" not in e]
+    assert not keyless, f"entries with no `key`, which `mutate_diff.py` can never match: {keyless}"
 
 
 def test_the_MODEL_reads_the_same_key_as_the_JS_matcher():
@@ -710,14 +698,16 @@ def test_the_MODEL_reads_the_same_key_as_the_JS_matcher():
 def test_the_README_does_not_tell_authors_that_after_is_not_matched_on():
     """`tools/mutate-equivalence.json`'s `_README` instructed authors that `after` is "for a reader, not for
     matching". It is part of the key, so an author who believed it would rewrite `after` and orphan the
-    entry. The README must say the key has four fields — in BOTH ledgers that carry it (the JS lane's
-    `tools/` one, which `mutate.mjs` reads, and this lane's). With no JS lane the loop read one ledger
-    and passed, so it skips with a reason the way its siblings do (Shrike 952 S1)."""
-    _require_js_ledger()
-    for path, led in _both_ledgers():
-        text = " ".join(led["_README"])
-        assert "not for matching" not in text, f"{path}: the README still says `after` is not matched on"
-        assert "(line, op, before, after)" in text, f"{path}: the README must name the real four-field matcher key"
+    entry. The README of the JS lane must say that the key has four fields. With no JS lane this test has
+    nothing to read, so it skips with a reason the way its siblings do (Shrike 952 S1). The README of this
+    lane must name its own key, and must send a JS entry to the other ledger."""
+    with open(_require_js_ledger(), encoding="utf-8") as fh:
+        text = " ".join(json.load(fh)["_README"])
+    assert "not for matching" not in text, "the README still says `after` is not matched on"
+    assert "(line, op, before, after)" in text, "the README must name the real four-field matcher key"
+    here = " ".join(_load()["_README"])
+    assert "MATCHES ON `key` ALONE" in here, "the README of this lane must name the key that its gate matches on"
+    assert "PYTHON MODULES ONLY" in here, "the README of this lane must say where a JS entry belongs"
 
 
 def test_every_KEYED_entry_s_BEFORE_TEXT_is_still_in_its_MODULE():
@@ -736,15 +726,13 @@ def test_every_KEYED_entry_s_BEFORE_TEXT_is_still_in_its_MODULE():
     the two prose keys are gone. A failure here is not a style finding — name the entry and re-verify
     it, or delete it and say what it stopped excusing."""
     led = _load()
-    root = os.path.dirname(str(HERE))
     absent = []
     for mod, entries in led.items():
         if mod == "_README":
             continue
-        # A JS module sits at the repo root, a Python one beside this suite. An absent file RAISES
-        # rather than skipping: a ledger naming a module nobody can read is its own defect, and a
-        # `continue` here would hide it behind a green check.
-        with open(os.path.join(root if mod.endswith(".js") else str(HERE), mod), encoding="utf-8") as fh:
+        # An absent file RAISES rather than skipping: a ledger naming a module nobody can read is its own
+        # defect, and a `continue` here would hide it behind a green check.
+        with open(os.path.join(str(HERE), mod), encoding="utf-8") as fh:
             src = fh.read()
         for i, e in enumerate(entries):
             if isinstance(e.get("key"), str) and not mutation_diff.entry_before_in_source(e["key"], src):
