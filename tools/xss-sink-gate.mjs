@@ -763,6 +763,11 @@ const ALLOW = [
       'the posture comparator, read when INTEGRATOR-COMPARATORS A4 added it. postureHtml assembles markup, so the sink cannot escape its argument. The source names and the class labels are literals of this file and pass esc(). A reason token from a file goes through esc(), and an unknown one prints as escaped text. The counts and shares are numbers that the fusion computes, inside esc() cells. The adapter maps each class of a file onto a fixed set, and the lanes draw only a class of that set. The coordinates print through toFixed. The badge is MetricRegistry.badge() over literals in CLS_EV, and D.nodeColor gives one of the literal colours of the DSP. So no file name and no other input string reaches the markup.'
   },
   {
+    file: 'oxydex-dsp.js',
+    match: `_rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + escHTML(_count) + '…</div>'`,
+    reason: 'the text on an empty results block while files load. `_count` is the number of the files with the word for them, and it passes escHTML. No file name reaches the line.'
+  },
+  {
     file: 'oxydex-render.js',
     match: 'el.innerHTML = oxyStageNetInner(n)',
     reason:

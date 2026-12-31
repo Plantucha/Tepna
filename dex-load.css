@@ -21,6 +21,11 @@
 .ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
 .ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ld-s:empty { display: none; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
 .ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
 .ld-ring::before {
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
@@ -53,6 +58,7 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
 body.is-late .dx-item[data-late]::after {
   content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
 }
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
 /* The foot of the page says that work goes on. */
 body.is-late #dxReady { font-size: 0; }
 body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
