@@ -60,7 +60,8 @@ habits keep working unchanged:
 of the folds, such as one snapshot of `tools/trio-to-nas.mjs`. It must be an absolute path. The study
 tools ask `tools/trio-dir.mjs` for it. A tool that has a folder argument (`--dir`, `--trio` or `--root`)
 reads that argument first, and five of the 20 tools have none. Without the variable the tools read
-`uploads/trio` of the checkout.
+`uploads/trio` of the checkout. Git tracks no fold. `analysis/trio-nas-manifest.json` lists the path, the
+digests and the stamp of each one, and `tools/trio-fold-index.mjs` reads it.
 
 **Symlinks left at the old places** (all resolve into the corpus): the primary checkout's
 `uploads/<untracked paths>` (391 paths — the ~136 git-**tracked** files remain real files, so git

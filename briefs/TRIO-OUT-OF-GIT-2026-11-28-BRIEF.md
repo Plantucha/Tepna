@@ -3,7 +3,7 @@
   Copyright 2026 Michal Planicka
   SPDX-License-Identifier: Apache-2.0
 -->
-**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI item is done and the resolver is on main, #8567, 2026-12-23; the fold unit is built and not installed, 2026-12-29; the demo night, the install and the untrack items stay open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
+**Status:** IN-PROGRESS — 2026-11-29 (owner chose option C, local NAS only, board #10208; the copy tool and the hash manifest are on main; the owner's copy reads PASS, re-checked 2026-11-30, §9; the CI item is done and the resolver is on main, #8567, 2026-12-23; the demo night, the fold unit on the rig and the untrack item are done, 2026-12-30; the identity of a folder outside the checkout stays open) · **Created:** 2026-11-28 · **Asked by:** owner ruling 3, relayed in board #9622
 
 # Move the `uploads/trio` folds out of the main repository — a proposal
 
@@ -185,6 +185,9 @@ CI.
 - [x] `verify:trio-cache` reads `NOT_RUN` in CI with a named reason, or reads a small committed subset.
       **DONE, checked 2026-12-22 (Heron).** The tool already does the first one. Over a folder with no
       fold it prints `NOT_RUN` with exit 0, and its reason names the folder.
+      **CHANGED 2026-12-30 (Heron).** Since #9256 the tool exits 2 over such a folder, because it could not
+      look. CI now runs its self-test. The audit of the real folds runs in `tools/trio-to-nas.mjs --folder`,
+      after each nightly fold, and a bad stamp gives exit 1.
 - [x] The Integrator demo reads no trio fold, and the "Demo-inputs" gate holds that.
       **DONE 2026-12-30 (Heron).** This brief called the two files of 2026-06-12 synthetic. They are the
       folds of a recorded night, so they do not move. The demo now reads the committed ECG and SpO2 pair
@@ -198,13 +201,24 @@ CI.
       only name it in a text. Four tools keep the tracked folder on purpose: `trio-cache-audit`,
       `fold-generation` and `trio-eligible-nights` judge the copy in git, and `trio-batch` writes it.
       The two items below change those four.
-- [ ] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit.
-      **BUILT 2026-12-22 (Heron), not installed.** The unit folds into `FOLD_OUT`, a folder outside each
+- [x] `tools/systemd/tepna-trio-fold.service` writes the fold to the NAS, not to a commit.
+      **DONE 2026-12-30 (Heron).** Built 2026-12-22, installed on the rig 2026-12-30. The unit folds into `FOLD_OUT`, a folder outside each
       checkout. `tools/trio-to-nas.mjs --folder` then copies that folder to a write-once snapshot
       `fold-<digest>` and moves `LATEST.json`. Unchanged files become hard links. The pointer does not move
       when the folder holds fewer nights than the last snapshot.
 
       Before the install, `fold.env` on the rig needs `FOLD_OUT`, and the old folds go there first. The
-      header of the unit gives the commands. This box closes after one good tick on the rig.
-- [ ] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
+      header of the unit gives the commands. The first run of the timer went on
+      2026-12-30 and ended with exit 0. It folded 149 of 149 planned nights with one code digest. The copy
+      read back 1,332 of 1,332 files of 182 nights, lost no night, and moved `LATEST.json`.
+- [x] `.gitignore` ignores `uploads/trio/` again, and a PR removes the tracked folds from HEAD.
       History keeps the old blobs; a history rewrite is a separate owner decision.
+      **DONE 2026-12-30 (Heron).** The PR went out after the good run of the item above.
+      `analysis/trio-nas-manifest.json` now holds the text of each night stamp beside the digests.
+      `tools/trio-fold-index.mjs` reads it, and `fold-generation`, `trio-eligible-nights` and the
+      table gate use it when git lists no fold. Each published identity gives the same digest.
+
+      `verify:edge-settle` read the tracked folds, so CI now runs its self-test. The tripwire of the
+      settle floors needs a run over the fold folder, and no timer does that yet.
+- [ ] A study over a folder outside the checkout records the identity of that folder. A command writes
+      the index from a snapshot folder, because no later fold has a commit.

@@ -143,9 +143,9 @@ export const RECIPES = [
   },
   {
     tool: 'tools/deep-flow-join.mjs',
-    why: 'the risk reads the anchors file inside `if (ANCH)`, so the recipe hands it one',
-    plant: (d) => ({ eve: plantDir(d, 'eve'), anch: plantFile(d, 'anchors.txt', '20260701 -300 0.9\n') }),
-    argv: (_d, p) => ['--eve', p.eve, '--anchors', p.anch],
+    why: 'the risk reads the anchors file inside `if (ANCH)`, so the recipe hands it one; git tracks no fold, so it hands it a trio folder too',
+    plant: (d) => ({ eve: plantDir(d, 'eve'), trio: plantDir(d, 'trio'), anch: plantFile(d, 'anchors.txt', '20260701 -300 0.9\n') }),
+    argv: (_d, p) => ['--eve', p.eve, '--trio', p.trio, '--anchors', p.anch],
     code: 0,
     marker: 'deep-flow join · cohort boundary',
     enters: (argv) => argv.includes('--anchors'),
