@@ -392,7 +392,7 @@
       [
         ['Recording', `<b>Light pulse, ${esc(siteText(r))}</b>`],
         ['Recorded', `<b>${hours(recordedSec(r))}</b>`],
-        ['Analysed', `<b>${mins(r.durSec)}</b>${gap ? `, ${gap} included` : ''}`],
+        ['Analysed', `<b>${mins(r.durSec)}</b>${gap ? `, ${gap} not counted` : ''}`],
         ['Left out', out ? `<b>${mins(out)}</b> at ${cut.length === 2 ? 'the two ends' : 'one end'}` : '<b>None</b>'],
         ['Calculated', '<b>On this device</b>']
       ]

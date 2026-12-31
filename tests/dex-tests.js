@@ -230234,6 +230234,7 @@
         var fact = (k) => (new RegExp('<small>' + k + '</small><span><b>([^<]*)</b>').exec(String(el('ppId').innerHTML)) || [])[1];
         return {
           range: String(el('ovRange').textContent),
+          head: String(el('ppId').innerHTML),
           recorded: fact('Recorded'),
           left: fact('Left out'),
           ends: cut.map((c) => c.reason).join(),
@@ -230250,6 +230251,7 @@
         T.ok('control · ' + name + ' · the analysis left out the two ends', !!rec.settle && rec.settle.applied === true && rec.epochs.length > 2, JSON.stringify(rec.settle));
         T.eq(name + ' · the end time is the time of the last sample', p.range, '23:00 to 23:' + far);
         T.eq(name + ' · the recorded length counts the samples', p.recorded, '40.0 min');
+        T.eq(name + ' · the analysed length does not claim the hole', /, one gap of 10\.0 min not counted</.test(p.head), name !== 'no hole');
         T.eq(name + ' · the two ends are both on the page', p.ends, 'settling-edge,end-cut');
         T.eq(name + ' · the time left out is that of the two ends', p.left, ((rec.settle.startSec + rec.settle.endFloorSec) / 60).toFixed(1) + ' min');
         T.ok(name + ' · the axis ends at the last sample', Math.abs(p.axis - far * 60) < 2, String(p.axis));
