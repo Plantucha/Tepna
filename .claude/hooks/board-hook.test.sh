@@ -190,13 +190,64 @@ check "…a decision before the start date: no block" "" "$(ackas tern "$T/s-bef
 check "…one of each: only the new one is named" "#92" "$(ackas tern "$T/s-both.json" | jq -r .reason | grep -oE '#[0-9]+ by' | cut -d' ' -f1)"
 check "…an entry with no date is not asked for, and it is counted" "#92 1" "$(ackas tern "$T/s-nodate.json" | jq -r .reason | sed -nE 's/^- (#[0-9]+) by .*/\1/p; s/^- ([0-9]+) further open.*/\1/p' | tr '\n' ' ' | sed 's/ $//')"
 check "one of the first eight owes an old decision: block" "block" "$(ackas magpie "$T/s-first.json" | jq -r .decision)"
-: > "$T/dir/calls"
-rm -f "$T/dir/hook/subscribed-rook"
-got="$(printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_NAME=rook bash "$HOOK" inbox | grep -c 'board item')"
-check "an added bird gets its inbox, once" "1" "$got"
-check "…and its old reminders went by unseen before that" "2" "$(grep -c -- '--as rook hook --interval 0$' "$T/dir/calls")"
-printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_NAME=rook bash "$HOOK" inbox >/dev/null
-check "…on the first run only" "3" "$(grep -c -- '--as rook hook --interval 0$' "$T/dir/calls")"
+echo "### THE FIRST PUSH OF AN ADDED BIRD"
+# The board marks a new entry as read when it pushes it, so a push that nobody sees loses the entry.
+# This stand-in does the same: it gives its items one time. With SUB_FAILS each `subscribe` fails.
+cat > "$T/board-once" <<'FAKE'
+#!/usr/bin/env bash
+cat >/dev/null
+echo "$*" >> "$AGENT_BOARD_DIR/calls"
+case " $* " in
+  *" subscribe "*) [ -z "${SUB_FAILS:-}" ] ;;
+  *" hook "*)
+    [ -s "$PUSH" ] || exit 0
+    jq -n --rawfile t "$PUSH" '{hookSpecificOutput: {hookEventName: "UserPromptSubmit", additionalContext: $t}}'
+    : > "$PUSH" ;;
+esac
+FAKE
+chmod +x "$T/board-once"
+export PUSH="$T/push"
+once() { printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_BIN="$T/board-once" AGENT_BOARD_NAME="$1" bash "$HOOK" inbox | jq -r '.hookSpecificOutput.additionalContext // empty'; }
+items() { printf '%s\n' '[agent-board] 4 new item(s) for you.' '- @you REMINDER: decision #11 by heron (#7 Work) still needs your ack. OLD' '- Your decision #12 (#7 Work) still lacks an ack from @crane.' '- @you #13 question by heron in #7 Work: does a REMINDER count?' '- #14 note by heron in #7 Work' 'Full text: `agent-board read`.'; }
+: > "$T/dir/calls"; items > "$PUSH"
+got="$(once rook)"
+F="$T/dir/hook/first-entries-rook.txt"
+check "the first push gives the count of the new entries and the file" "1" "$(printf '%s' "$got" | grep -c "2 new item(s) for rook are in $F")"
+check "…it shows no old reminder" "0" "$(printf '%s' "$got" | grep -c 'REMINDER')"
+check "…the file holds the new entries, and no reminder" "#13 #14" "$(grep -oE '^- (@you )?#[0-9]+' "$F" | grep -oE '#[0-9]+' | tr '\n' ' ' | sed 's/ $//')"
+check "…and only its owner can read the file" "600" "$(stat -c %a "$F")"
+check "…the call asks for the whole text" "1" "$(grep -c -- '--as rook hook --interval 0 --max-chars 100000000$' "$T/dir/calls")"
+items > "$PUSH"
+check "the second push goes through as the board gives it" "1" "$(once rook | grep -c 'decision #11')"
+printf '%s\n' '[agent-board] 1 new item(s).' '- @you REMINDER: decision #11 by heron still needs your ack.' > "$PUSH"
+check "old reminders alone: the first push says nothing" "" "$(once lark)"
+items > "$PUSH"
+check "one of the first eight: the first push goes through as it is" "1" "$(once magpie | grep -c 'decision #11')"
+items > "$PUSH"; SUB_FAILS=1 once ibis >/dev/null
+printf '%s\n' '- @you #15 question by heron in #7 Work: later' > "$PUSH"
+check "a subscribe that fails does not repeat the first push" "1" "$(SUB_FAILS=1 once ibis | grep -c '#15 question')"
+check "…and the bird has no subscribe marker" "no" "$([ -f "$T/dir/hook/subscribed-ibis" ] && echo yes || echo no)"
+items > "$PUSH"
+stop false "$T/empty.jsonl" | AGENT_BOARD_BIN="$T/board-once" AGENT_BOARD_NAME=swift bash "$HOOK" finish >/dev/null
+check "the finish check does not take the first push" "1" "$(once swift | grep -c '2 new item(s) for swift')"
+# THE REAL BOARD, where this machine has it: a made-up board in a private HOME.
+REAL="$HOME/.local/bin/agent-board"
+if [ -x "$REAL" ]; then
+  mkdir -p "$T/real"
+  real() { env -u AGENT_BOARD_NAME -u AGENT_BOARD_DIR -u HERDR_PANE_ID HOME="$T/real" AGENT_BOARD_DB="$T/real/.agent-board/board.db" "$@"; }
+  real "$REAL" init >/dev/null; real "$REAL" --as heron new Work --body start >/dev/null
+  real "$REAL" --as heron post 1 "an old decision" --kind decision --to petrel >/dev/null
+  real python3 -c 'import os, sqlite3; c = sqlite3.connect(os.environ["AGENT_BOARD_DB"]); c.execute("update entries set remind_round=3, created_at=? where kind=?", ("2026-10-01T00:00:00Z", "decision")); c.commit()'
+  real "$REAL" --as heron post 1 "a new question" --kind question --to petrel >/dev/null
+  push() { printf '{"hook_event_name":"UserPromptSubmit"}' | real env AGENT_BOARD_BIN="$REAL" AGENT_BOARD_NAME=petrel bash "$HOOK" inbox | jq -r '.hookSpecificOutput.additionalContext // empty'; }
+  check "real board: the first push points at the one new entry" "1" "$(push | grep -c '1 new item(s) for petrel')"
+  check "…and the file holds the question, not the old decision" "a new question" "$(cat "$T/real/.agent-board/hook/first-entries-petrel.txt" | grep -oE 'a new question|an old decision')"
+  check "…the next push repeats nothing" "" "$(push)"
+  real "$REAL" --as heron post 1 "a later question" --kind question --to petrel >/dev/null
+  check "…and a later question comes through" "1" "$(push | grep -c 'a later question')"
+else
+  echo "  skip  the four real-board legs: no agent-board on this machine"
+fi
 
 check "the post hatch leaves the ack check armed" "block" "$(ackrun false "$T/a-me.json" "" CLAUDE_ALLOW_NO_BOARD_POST=1 | jq -r .decision)"
 
