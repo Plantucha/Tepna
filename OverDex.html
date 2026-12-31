@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="cf7f1b5b57b5" data-compute-hash="e4b77a1f43e9"><head>
+<html lang="en" data-manifest-hash="018ba4eb1306" data-compute-hash="b20ebb66db3f"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7G2v2cLKfStCtvWwZaej2VnPBDX9hpzW07lv0OB2vBY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7G2v2cLKfStCtvWwZaej2VnPBDX9hpzW07lv0OB2vBY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-DEBOYXta6E72Tzoe+o7HQxoeXWiON7mQleQEOuTH+vw=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jFA3RNbniFSgc3i0tq60K5VEY2bHRvSlURL90DT8TCM=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -23878,6 +23878,12 @@ function _oxyOdiShownBand(odi) {
     },
     ageGiven: function () {
       return null;
+    },
+    /* A batch of files starts, before anything of the batch before it is dropped. */
+    batchStart: function (_files) {},
+    /* How one file is read. The page reads them one after the other, so that its ring moves and Stop works. */
+    readFile: function (f) {
+      return readFile(f);
     }
   });
   function setHooks(h) {
@@ -24388,6 +24394,7 @@ function _oxyOdiShownBand(odi) {
   }
 
   function handleFiles(files) {
+    _ui.batchStart(files);
     safeStyle('errorMsg', 'display', 'none');
     // SELF-INGEST: a fresh load starts NON-review; readFile re-sets window._oxyReview only when an
     // envelope is among the dropped files (renderAll honors it only if every loaded night is from it).
@@ -24397,7 +24404,9 @@ function _oxyOdiShownBand(odi) {
     // N2 (PRIVACY-SECURITY-AUDIT-2026-07-13): removed a console.log dumping every dropped filename.
     var _rEl = safeEl('results');
     if (!_rEl) return;
-    _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…</div>';
+    // The nights that are open stay on the page until the new ones are ready.
+    var _count = files.length + ' file' + (files.length > 1 ? 's' : '');
+    if (!Object.keys(allNights).length) _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + escHTML(_count) + '…</div>';
     safeStyle('results', 'display', 'block');
     _ui.setProgress(3);
 
@@ -24413,7 +24422,7 @@ function _oxyOdiShownBand(odi) {
     }
 
     var promises = files.map(function (f) {
-      return readFile(f).then(function (r) {
+      return _ui.readFile(f).then(function (r) {
         onFileComplete();
         return r;
       });
@@ -24579,6 +24588,7 @@ function _oxyOdiShownBand(odi) {
         }, 30);
       })
       .catch(function (e) {
+        _ui.setProgress(0);
         var errEl = document.getElementById('results');
         if (errEl) {
           errEl.innerHTML =
@@ -34246,9 +34256,6 @@ function _oxyOdiShownBand(odi) {
       ? { v: e, source: 'your entry', entered: true }
       : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
   }
-  function oxyVo2Label(vo2, age, ageAssumed) {
-    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
-  }
 
   // `ageGiven` === false: the caller passes a default age that nobody entered.
   function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
@@ -34368,7 +34375,7 @@ function _oxyOdiShownBand(odi) {
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: oxyVo2Label(vo2est, age, ageAssumed),
+      label: vo2Category, // one class text: the table by age and sex (upVO2category) is its only source
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
     });
@@ -34687,7 +34694,8 @@ function _oxyOdiShownBand(odi) {
     // ── LTHR estimate (Lactate Threshold HR) ─────────────────────
     // Conservative: HRmax × 0.88 (Seiler 2010 estimate for recreational athletes)
     var lthr = Math.round(hrMax * 0.88);
-    var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
+    var lthrNote =
+      'The LTHR is an estimate of its own: 0.88 of the highest heart rate. It is not a limit of a zone. Confirm it with a field test (30 minutes at maximum effort, average of the last 20 minutes).';
 
     return oxyLimitKarv({
       hrRest: hrRest,
@@ -37649,7 +37657,6 @@ function _oxyOdiShownBand(odi) {
     oxyProfileLimitBlock,
     oxySummaryWithout,
     oxyHrMaxOf,
-    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,
