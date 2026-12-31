@@ -51433,7 +51433,7 @@
        export without the field ⇒ pre-host-axis; any value ⇒ post-host-axis. And the mixed/confounded
        banner fires only when two cohorts BOTH contribute solutions — a cohort that never enters a median
        cannot confound it. */
-    group('a multi-night median is quotable only over one producing-code version', 'tch-corpus · homogeneity', function (T) {
+    group('a multi-night median is quotable only over one producing-code version', 'tch-corpus · one code version', function (T) {
       var TC = env.TchCorpus;
       T.ok('TchCorpus is loaded in this lane', !!TC, 'tools/tch-corpus.js did not load — the group below would vacuously pass');
       if (!TC) return;
@@ -51443,16 +51443,16 @@
         return n;
       };
 
-      // ── one version ⇒ the median is a corpus figure ──
+      // ── one version ⇒ the code version does not move the median ──
       var homo = TC.cohortSplit([N('2026-06-10', 'device+host'), N('2026-06-11', 'device+host'), N('2026-06-12', 'host')]);
-      T.ok('all nights marked ⇒ homogeneous', homo && homo.homogeneous === true);
+      T.ok('all nights marked ⇒ one code version', homo && homo.oneCodeVersion === true);
       T.ok('…and quotable', TC.corpusVerdict(homo).quotable === true);
 
       // ── the tri-state marker: absence of the WEARABLE is not absence of the FIELD ──
       T.eq('a wearable export without the field is the old-code signature', TC.cohortOf(null), 'pre-host-axis');
       T.eq('a night with no wearable export carries NO cohort', TC.cohortOf(undefined), null);
       var noWear = TC.cohortSplit([N('2026-05-03'), N('2026-05-04'), N('2026-06-10', 'device+host'), N('2026-06-11', 'device+host')]);
-      T.eq('no-wearable nights do not found a cohort — the corpus is homogeneous', TC.corpusVerdict(noWear).state, 'homogeneous');
+      T.eq('no-wearable nights do not found a cohort — the corpus is one code version', TC.corpusVerdict(noWear).state, 'one-code-version');
       T.ok('…and quotable — this is the refold false-MIXED regression', TC.corpusVerdict(noWear).quotable === true);
       T.eq('…with the uncohorted nights counted, not hidden', noWear.uncohorted, 2);
       T.ok('…and named in the verdict', /2 night\(s\) without a wearable/.test(TC.corpusVerdict(noWear).why));
@@ -51482,7 +51482,7 @@
 
       // ── the banner needs two cohorts IN THE MEDIAN, not two cohorts in the directory ──
       var oneSide = TC.cohortSplit([N('2026-06-10', 'device+host', true), N('2026-06-11', 'device+host', true), N('2026-07-16', null, false), N('2026-07-17', null, false)]);
-      T.eq('two cohorts, one contributing solutions ⇒ homogeneous, not confounded', TC.corpusVerdict(oneSide).state, 'homogeneous');
+      T.eq('two cohorts, one contributing solutions ⇒ one code version, not confounded', TC.corpusVerdict(oneSide).state, 'one-code-version');
       T.ok('…quotable — the unsolved cohort enters no median', TC.corpusVerdict(oneSide).quotable === true);
       T.ok('…and the silent cohort is NAMED, not hidden', /pre-host-axis 2 night\(s\), none solved/.test(TC.corpusVerdict(oneSide).why));
       var bothSides = TC.cohortSplit([N('2026-06-10', 'device+host', true), N('2026-06-11', 'device+host', true), N('2026-07-16', null, true), N('2026-07-17', null, false)]);
@@ -51509,7 +51509,7 @@
       T.eq('an entry with no date is counted as dateless (S3)', [dateless.total, dateless.dateless, dateless.cohorted], [4, 1, 2]);
       T.ok('…and the cohorted count is the placed nights, not total minus uncohorted', /^all 2 cohorted night\(s\)/.test(TC.corpusVerdict(dateless).why));
       T.ok('…and the dateless entry is named', /1 entr\(ies\) carry no night date/.test(TC.corpusVerdict(dateless).why));
-      T.eq('a solved set of one version over a two-version directory says so (F1)', [TC.corpusVerdict(oneSide).state, TC.corpusVerdict(oneSide).mixedDirectory], ['homogeneous', true]);
+      T.eq('a solved set of one version over a two-version directory says so (F1)', [TC.corpusVerdict(oneSide).state, TC.corpusVerdict(oneSide).mixedDirectory], ['one-code-version', true]);
       T.eq('…and a one-version directory does not', TC.corpusVerdict(homo).mixedDirectory, false);
 
       // ── the fold's code digest: one host-axis generation can hold two code versions ──
@@ -51522,14 +51522,18 @@
       T.eq('two digests in disjoint date ranges ⇒ confounded', TC.corpusVerdict(twoFolds).state, 'confounded');
       T.ok('…with each digest and its solved count named', /code aaaa 2 \(2 solved\), post-host-axis · code bbbb 1 \(1 solved\)/.test(TC.corpusVerdict(twoFolds).why));
       T.eq('two interleaved digests ⇒ mixed', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa'), C('2026-06-11', 'bbbb'), C('2026-06-12', 'aaaa')])).state, 'mixed');
-      T.eq('one digest ⇒ homogeneous', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true)])).state, 'homogeneous');
-      T.eq('a second digest that solved no night enters no median', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-08-01', 'bbbb', false)])).state, 'homogeneous');
+      T.eq('one digest ⇒ one code version', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true)])).state, 'one-code-version');
+      T.eq('a second digest that solved no night enters no median', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-08-01', 'bbbb', false)])).state, 'one-code-version');
       T.eq('a night with no readable digest is not the version beside it', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', null, true)])).quotable, false);
       T.eq('…and a dropped field beside stamped nights reads the same', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', 'aaaa', true), N('2026-06-11', 'device+host', true)])).quotable, false);
       var unstamped = TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', null, true)]));
       T.eq('all nights unrecorded ⇒ refused, not one version', unstamped.state, 'unreadable');
       T.ok('…and the refusal names the digest', /no night in the median carries a readable fold code digest/.test(unstamped.why));
       T.eq('…also when a recorded cohort solved nothing', TC.corpusVerdict(TC.cohortSplit([C('2026-06-10', null, true), C('2026-06-11', 'aaaa', false)])).state, 'unreadable');
+      /* The key holds no device and no person, so the line must not claim one set of sensors. */
+      var oneLine = TC.corpusLine(TC.cohortSplit([C('2026-06-10', 'aaaa', true), C('2026-06-11', 'aaaa', true)])) || '';
+      T.ok('the line of one code version says that no sensor and no person was read', /from one producing code version[^]*reads no sensor and no person/.test(oneLine), oneLine);
+      T.ok('…and claims no homogeneous corpus and no corpus figure', !!oneLine && !/homogen|corpus figure/i.test(oneLine), oneLine);
       T.ok('an empty corpus prints a line that says so (F2)', /EMPTY — no nights were read/.test(TC.corpusLine(null) || ''));
     });
 
