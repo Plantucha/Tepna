@@ -74392,7 +74392,7 @@
         T.eq('…and a late word of the stopped drop opens no ring', a.L.log.length, n0);
         a.load.end(null);
         a.load.step(1, 62, 'after');
-        T.eq('Clear ends all of them', a.L.log.slice(-1)[0], 'gone');
+        T.eq('Clear ends all of them', a.L.log.slice(-1)[0], 'stop');
         var b = panel(function (v) {
           return v.replace('id !== top()', 'false');
         });
@@ -75294,10 +75294,17 @@
       /* ── Integrator ── */
       var ig = S['integrator-app.js'] || '';
       var iCut = ig.slice(ig.indexOf('  var ASK_MB = 100'), ig.indexOf('  /* \u2500\u2500 drag-drop + picker'));
-      var iMk = function (L) {
+      var iClear = ig.slice(ig.indexOf('  function clearAll() {'), ig.indexOf('  function ingestJSON('));
+      var iMk = function (L, clear) {
         var rig = _dropRig(),
           st = { L: L, rig: rig, seen: [], drawn: [] };
-        st.api = new Function('window', 'FileReader', 'ingestJSON', 'drew', 'var WARN = [];\nfunction recompute() { drew(WARN); }\n' + iCut + '\nreturn { read: readFiles };')(
+        st.api = new Function(
+          'window',
+          'FileReader',
+          'ingestJSON',
+          'drew',
+          'var WARN = [], RECS = [];\nfunction recompute() { drew(WARN); }\n' + iCut + (clear || iClear) + '\nreturn { read: readFiles, clear: clearAll };'
+        )(
           { DexLoad: L },
           rig.Reader,
           function (j) {
@@ -75350,6 +75357,17 @@
         T.ok('Integrator · large files wait for an answer', g.L.ask.mb > g.L.ask.limit && !g.drawn.length, g.drawn.join());
         g.L.ask.stop();
         T.ok('Integrator · "no" names them', /"big\.json" was not read/.test(g.warn.join()), g.warn.join());
+        var iClears = function (clear) {
+          g = iMk(_ringRec(), clear);
+          g.api.read([g.file('a.json', '{"n":"a"}'), g.file('b.json', '{"n":"b"}')]);
+          g.rig.end('a.json');
+          g.api.clear();
+          g.rig.end('b.json');
+          g.L.run();
+          return [g.L.log.slice(-1), g.seen];
+        };
+        T.eq('Integrator · Clear during a load ends the ring, and a late file adds nothing', iClears(), [['stop'], ['a']]);
+        T.eq('PLANT · with the files left open, a file comes after Clear', iClears(iClear.replace('READS = [];', ''))[1], ['a', 'b']);
       } else T.skip('integrator-app.js readable', 'env.sources entry missing in this lane');
 
       /* ── CPAPDex: the work runs in turns ── */
