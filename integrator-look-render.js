@@ -949,10 +949,16 @@
         'depth',
         over(w, 230, [], { a: A, b: B, cell: 1, marks: stops(0, highOf(depth)), more: spots((e) => (e.meta || {}).desatDepth, 4), unit: '%', label: 'Oxygen fall of each confirmed event' }) + strip
       );
+      /* The dots use the source of the rates. It can be an old file when the strip uses a new one. */
+      const dotsFrom = { 'chest-acc': 'ECGDex', 'motion-acc': 'MotionDex', 'limb-acc': 'PpgDex' }[(F.positional || {}).postureSource];
       text(
         'depthNote',
         'One dot for each event, in percent of oxygen.' +
-          (po ? ' The strip below shows the position in the forms of the key.' : '') +
+          (!po
+            ? ''
+            : dotsFrom && dotsFrom !== po.node
+              ? ` The dots take the position from ${dotsFrom}. The strip below takes it from ${po.node}, in the forms of the key.`
+              : ' The strip below shows the position in the forms of the key.') +
           (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {

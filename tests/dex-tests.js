@@ -93838,7 +93838,7 @@
       var knows = (id, node, said) => ({ id: id, node: node, cells: said.map((c, i) => ({ k: i, tMs: t0 + i * 300000, cls: c, reason: null })), windows: 5, scored: 5, counts: {} }),
         moved = knows('motion-posture', 'MotionDex', ['supine', 'lateral', 'upright', 'prone', 'prone']),
         placesOf = (sources) => {
-          draw({ posture: { ...posture, sources: sources }, ...dips });
+          draw({ posture: { ...posture, sources: sources }, positional: { ...noMount, postureSource: 'chest-acc' }, ...dips });
           var p = lanesOf.lane({ id: 'p' });
           return (
             p.blocks.map((x) => x.s).join() +
@@ -93851,7 +93851,13 @@
           );
         };
       T.eq('🔴 beside a new MotionDex file, the lane and the strip leave the old ECGDex file', placesOf([posture.sources[0], moved]), 'back,side,upright,front 0 0 5');
+      T.ok(
+        '🔴 and the note names the source of the dots and the source of the strip',
+        / The dots take the position from ECGDex\. The strip below takes it from MotionDex, in the forms of the key\.$/.test(el('depthNote').textContent),
+        el('depthNote').textContent
+      );
       T.eq('CONTROL: of two new files, the lane and the strip take ECGDex', placesOf([knows('ecg-posture', 'ECGDex', ['supine', 'supine', 'prone', 'prone']), moved]), 'back,front 0 0 4');
+      T.ok('CONTROL: and the note names no source, because both are one', / The strip below shows the position in the forms of the key\.$/.test(el('depthNote').textContent), el('depthNote').textContent);
       w.DexTimeline.create = plainTl;
       draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
       T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));
