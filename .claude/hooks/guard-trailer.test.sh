@@ -64,6 +64,8 @@ expect() { # expect <want> <label> <command>
 
 # ── -m, the simple shape ────────────────────────────────────────────────────────
 expect 2 'DENY  -m without a trailer' 'git commit -m "fix: a thing"'
+# Past one pipe buffer (64 KB): a hook that pipes the command into `grep -q` misses the commit.
+expect 2 'DENY  a very long message without a trailer' "git commit -m '$(printf 'a line of the message that says nothing\n%.0s' $(seq 2500))'"
 expect 0 'ALLOW -m with a trailer' 'git commit -m "fix: a thing
 
 Fleet-Session: Magpie"'
@@ -135,7 +137,7 @@ if [ "$got" = "0" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf ' 
 jq -nc --arg c 'git commit -m "no trailer"' '{tool_input:{command:$c}}' > "$TMP/deny.json"
 out="$(bash "$H" < "$TMP/deny.json" 2>&1 >/dev/null)"
 for want in 'Fleet-Session: <YourName>' 'CLAUDE_ALLOW_NO_TRAILER=1' 'SELF-DECLARED'; do
-  if printf '%s' "$out" | grep -qF "$want"; then pass=$((pass + 1)); else fail=$((fail + 1)); printf '  ✕ the refusal does not mention: %s\n' "$want" >&2; fi
+  if <<<"$out" grep -qF "$want"; then pass=$((pass + 1)); else fail=$((fail + 1)); printf '  ✕ the refusal does not mention: %s\n' "$want" >&2; fi
 done
 
 # ⚠ THE HOOK MUST DRAIN STDIN BEFORE THE HATCH EXITS, AND NO LEG ABOVE CAN SEE IT. Every

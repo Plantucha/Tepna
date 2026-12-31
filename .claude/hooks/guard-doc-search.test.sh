@@ -118,9 +118,9 @@ echo "guard-doc-search: the escape hatch, and the deny message"
 got="$(printf '{"session_id":"%s","tool_input":{"file_path":"%s"}}' "$SID" "$REPO/tools/a.mjs" | CLAUDE_ALLOW_NO_DOC_SEARCH=1 bash "$H" >/dev/null 2>&1; [ $? -eq 2 ] && echo DENY || echo ALLOW)"
 check ALLOW "$got" "CLAUDE_ALLOW_NO_DOC_SEARCH=1 ⇒ allow"
 msg="$(printf '{"session_id":"%s","tool_input":{"file_path":"%s"}}' "$SID" "$REPO/tools/a.mjs" | env -u CLAUDE_ALLOW_NO_DOC_SEARCH bash "$H" 2>&1 >/dev/null)"
-check 0 "$(printf '%s' "$msg" | grep -q 'node tools/doc-search.mjs'; echo $?)" "the denial names the command to run"
-check 0 "$(printf '%s' "$msg" | grep -q 'CLAUDE_ALLOW_NO_DOC_SEARCH=1'; echo $?)" "…and the hatch"
-check 0 "$(printf '%s' "$msg" | grep -q "tools/a.mjs"; echo $?)" "…and the file, repo-relative"
+check 0 "$(<<<"$msg" grep -q 'node tools/doc-search.mjs'; echo $?)" "the denial names the command to run"
+check 0 "$(<<<"$msg" grep -q 'CLAUDE_ALLOW_NO_DOC_SEARCH=1'; echo $?)" "…and the hatch"
+check 0 "$(<<<"$msg" grep -q "tools/a.mjs"; echo $?)" "…and the file, repo-relative"
 
 echo "guard-doc-search: payload shapes that are not ours"
 got="$(printf '{"session_id":"%s","tool_input":{"command":"ls"}}' "$SID" | bash "$H" >/dev/null 2>&1; [ $? -eq 2 ] && echo DENY || echo ALLOW)"
@@ -139,6 +139,8 @@ run_cmd() { # run_cmd <command> <cwd> [sid] ; echoes DENY or ALLOW
 echo "guard-doc-search: shape 2 — a commit without a search"
 rm -f "$STATE/doc-search-sessions/$SID"
 check DENY  "$(run_cmd 'git commit -m x' "$REPO")"                          "git commit in the repo cwd ⇒ deny"
+_long="$(printf 'a line of the message that says nothing\n%.0s' $(seq 2500))" # past one pipe buffer (64 KB)
+check DENY  "$(run_cmd "git commit -m '$_long'" "$REPO")"                   "…and a commit with a very long message ⇒ deny"
 check DENY  "$(run_cmd "git -C $WT commit -m x" "$OUT")"                    "…tree from the command's -C, not the cwd (cwd is outside)"
 check DENY  "$(run_cmd "cd $WT && git add -A && git commit -m x" "$OUT")"   "…tree from a leading cd"
 check DENY  "$(run_cmd 'git add tools/a.mjs && git commit -q -m x && git push' "$REPO")" "…a commit inside a chain"
@@ -179,7 +181,7 @@ touch -d '4 hours ago' "$STATE/doc-search-sessions/$SID"
 check DENY  "$(run_cmd 'git commit -m x' "$REPO")"                          "…stale stamp ⇒ deny again"
 rm -f "$STATE/doc-search-sessions/$SID"
 msg="$(jq -cn --arg s "$SID" --arg w "$REPO" '{session_id:$s, tool_name:"Bash", cwd:$w, tool_input:{command:"git commit -m x"}}' | env -u CLAUDE_ALLOW_NO_DOC_SEARCH bash "$H" 2>&1 >/dev/null)"
-check 0 "$(printf '%s' "$msg" | grep -q 'committing'; echo $?)" "the denial names the shape (committing)"
+check 0 "$(<<<"$msg" grep -q 'committing'; echo $?)" "the denial names the shape (committing)"
 
 # ── SHAPE 3: SendMessage — a ruling is gated like an edit, from the payload's cwd. ──────────────
 run_msg() { # run_msg <cwd> [sid]

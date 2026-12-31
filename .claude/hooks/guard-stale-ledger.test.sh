@@ -272,7 +272,7 @@ if [ "${#OFFERS[@]}" -lt 3 ]; then
 else
   printf '  ok    %-62s n=%s\n' "the denial offers three or more runnable commands" "${#OFFERS[@]}"
 fi
-if printf '%s\n' "${OFFERS[@]}" | grep -q 'merge --ff-only origin/main'; then
+if <<<"${OFFERS[@]}" grep -q 'merge --ff-only origin/main'; then
   printf '  ok    %-62s\n' "one offer advances this tree in place"
 else
   printf '  FAIL  no offer advances this tree: the ff-only merge left the denial text\n'; fail=$((fail+1))
