@@ -56,6 +56,7 @@ const {
   triIdxNormApplies,
   lombScargle,
   mergeMultipart,
+  partKey,
   partsAbsentText,
   partsRefusedText,
   parseRRInput,
@@ -273,9 +274,16 @@ function _loadFails(job, err) {
   _loadErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
   _loadEnds(job, 'stop');
 }
+/* Is this file behind a recording that the load stored: as the file itself, as one part of it, or as its sidecar? */
+function _loadHolds(job, name) {
+  const pk = partKey(name),
+    whole = pk ? pk.base : name;
+  return job.took.some((held) => held === whole || (_PD_SEAM_NAME.test(whole) && _pdSeamBase(whole) === _pdSeamBase(held)));
+}
 /* Stop ends each load. A recording that is complete stays, and the others leave nothing on the page. */
 function _loadStop() {
   const job = _loadRuns;
+  if (window.GangliorProvenance) _loads.forEach((j) => window.GangliorProvenance.takeBack(j.arr.filter((f) => !_loadHolds(j, f.name))));
   _loads = [];
   _loadQueue = [];
   _loadRuns = null;
@@ -421,6 +429,7 @@ function* _loadLane(job) {
     if (why) _unread.push(it.name + ' — ' + why);
     if (key == null) continue; // refused, nothing stored
     job.stored++;
+    job.took.push(it.name);
     job.good = true;
     job.facts.push(_loadFact(allRecordings[key]));
     _loadUi('facts', job.facts.slice(-6));
@@ -472,7 +481,7 @@ function* _loadLane(job) {
 function loadRawFiles(fileList) {
   const arr = [...fileList];
   const mb = arr.reduce((s, f) => s + f.size, 0) / 1e6;
-  const job = { seq: ++_dropSeq, arr, label: arr.length > 1 ? arr.length + ' files' : arr[0].name, mb, asks: null, at: 1, what: 'the files', facts: [], stored: 0, t0: performance.now() };
+  const job = { seq: ++_dropSeq, arr, label: arr.length > 1 ? arr.length + ' files' : arr[0].name, mb, asks: null, at: 1, what: 'the files', facts: [], stored: 0, took: [], t0: performance.now() };
   /* `Promise.all` had no rejection handler, so one unreadable file in a drop stopped the whole load with
      no message. */
   const read = () => {
@@ -2120,6 +2129,7 @@ function exportSummaryCSV() {
 
 // ─── RESET ────────────────────────────────────────────────────────────────────
 function resetAll() {
+  if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   _viewSeq = ++_dropSeq;
   _loads = [];
   _loadQueue = [];

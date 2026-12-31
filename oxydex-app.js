@@ -83,6 +83,7 @@ function addMoreFiles() {
 function clearAll() {
   allNights = {};
   READ = null;
+  if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   stagePump();
   window.DexLoad.stop();
   // SECURITY-REMEDIATION-2026-07-11 F5: "Clear" also drops the persisted raw-recording cache keys
@@ -132,6 +133,7 @@ function bagsKeep() {
 function bagsRenew(run) {
   if (!run.ends.delete(run.done)) return;
   run.keep = bagsKeep();
+  run.files = [];
 }
 function readPanel() {
   READ.asks = false;
@@ -150,7 +152,7 @@ function batchStart(files) {
     if (!READ.asks) readPanel();
     return;
   }
-  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), ends: new Set(), chain: Promise.resolve(), t0: 0, from: 0 };
+  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), files: [], ends: new Set(), chain: Promise.resolve(), t0: 0, from: 0 };
   if (!READ.asks) {
     readPanel();
     return;
@@ -191,6 +193,7 @@ function readOne(run, f) {
     .then(() => {
       if (READ !== run) return never();
       bagsRenew(run); // the nights of the load before this one are on the page
+      run.files.push(f);
       return window.OxyDex._bare.readFile(f);
     })
     .then(
@@ -212,6 +215,8 @@ function readStop() {
   READ_BAGS.forEach((k, i) => {
     window[k] = READ.keep[i];
   });
+  // the files of this load gave nothing to the page, so no export names them
+  if (window.GangliorProvenance) window.GangliorProvenance.takeBack(READ.files);
   READ = null;
   window.DexLoad.stop();
   setStatus('');
