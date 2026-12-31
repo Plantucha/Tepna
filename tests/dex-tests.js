@@ -72597,6 +72597,23 @@
         return t.replace('if (READ !== run) return never();\n        run.done++;', 'run.done++;');
       });
       T.eq('PLANT · with no test of the batch the stopped file still gives its night', s.got, ['A']);
+      var joined = function (change) {
+        var q = mk(change);
+        q.drop(['a']);
+        q.drop(['b']);
+        q.reads[0].go('A');
+        q.turn();
+        q.panel.stop();
+        return [q.names(), q.back.log];
+      };
+      T.eq('a second drop joins the first, and Stop takes only its file out of the record', joined(), [['a', 'b'], ['b']]);
+      T.eq(
+        'PLANT · with one list for both drops, the file of the first one leaves too',
+        joined(function (t) {
+          return t.replace('run.files = [];', '');
+        })[1],
+        ['a,b']
+      );
 
       /* Each bag that a read writes is in the list of Stop. */
       var dsp = (env.sources || {})['oxydex-dsp.js'] || '',
@@ -73830,6 +73847,19 @@
       };
       return spy;
     }
+    /* The parts of one recording become one entry, under the name that the real `mergeMultipart` gives it. */
+    function _mergeStub(partKey) {
+      return function (list) {
+        var seen = {};
+        return list.filter(function (p) {
+          var pk = partKey(p.name);
+          if (!pk) return true;
+          if (seen[pk.base]) return false;
+          p.name = pk.base;
+          return (seen[pk.base] = true);
+        });
+      };
+    }
     function _dropRig() {
       var held = [],
         timers = [];
@@ -74177,8 +74207,17 @@
             this.on();
           }
         };
-        var none = function () {};
-        none.prototype = {};
+        function Blobs() {}
+        ['text', 'arrayBuffer'].forEach(function (k) {
+          Blobs.prototype[k] = function () {
+            var me = this;
+            return new SP(function (ok) {
+              me.end = function () {
+                ok(k === 'text' ? me.text0 : Uint8Array.from([me.text0.charCodeAt(0)]).buffer);
+              };
+            });
+          };
+        });
         var win = {
           crypto: {
             subtle: {
@@ -74209,8 +74248,9 @@
             });
           };
         };
-        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', 'Promise', text)(win, win.crypto, doc, Reader, none, none, TE, SP);
+        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', 'Promise', text)(win, win.crypto, doc, Reader, Blobs, Blobs, TE, SP);
         var gp = win.GangliorProvenance;
+        gp.File = Blobs;
         gp.read = function (f) {
           var rd = new Reader();
           rd.readAsText(f);
@@ -74274,6 +74314,27 @@
         }),
         '3:c,4:d'
       );
+
+      /* The same for a page that reads with `text()` or `arrayBuffer()`. */
+      var lateBlob = function (road, how, change) {
+        var g = boot(change),
+          f = Object.assign(new g.File(), { name: 'Night_RR.txt', size: 3, lastModified: 1e12, text0: 'c' });
+        f[road]();
+        if (how === 'stop') g.takeBack([f]);
+        if (how === 'clear') g.takeBackAll();
+        f.end();
+        return g.has();
+      };
+      ['text', 'arrayBuffer'].forEach(function (road) {
+        T.eq(road + '() · a read that ends late adds nothing after Stop or Clear, and else it does', [lateBlob(road, 'stop'), lateBlob(road, 'clear'), lateBlob(road, '')], ['', '', '3:c']);
+        T.eq(
+          'PLANT · ' + road + '() with the turn of its end comes back',
+          lateBlob(road, 'stop', function (t) {
+            return t.replace('_note(self, res, null, turn)', '_note(self, res, null, _turn)');
+          }),
+          '3:c'
+        );
+      });
 
       /* Two files with one name, one size and one time. */
       var x = file(5, 'x'),
@@ -74810,7 +74871,7 @@
           'var allSessions = {}, edfSources = {}, activeKey = null, SCOPE = null, SEQ = 0, VIEW_SEQ = 0, CLEAR_SEQ = 0;\n' +
             'var keptSeq = {}, MUSE_RAW_RE = /_RAW\\.txt$/i, MUSE_REASON = {}, MUSE_SIGN = 1, MUSE_FOOT_HI_HZ = 1;\n' +
             'function classify() { return "ppg"; }\nfunction fnameStampMs() { return null; }\nfunction isMuse() { return false; }\n' +
-            'function ringTwinOf() { return null; }\nfunction progressBar() {}\n' +
+            'function ringTwinOf(n, d) { return d[0] || null; } function ringRawRefusalOf(n, e) { return { file: n, message: e.message }; }\nfunction progressBar() {}\n' +
             'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
             'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
@@ -74828,23 +74889,42 @@
         )(
           {
             pickRingWave: function (a) {
-              return { kept: a, dropped: [] };
+              var second = function (f) {
+                return /_WAVE/.test(f.name);
+              };
+              return {
+                kept: a.filter(function (f) {
+                  return !second(f);
+                }),
+                dropped: a.filter(second)
+              };
             },
             sniffFirstLine: function () {
               return 'ppg';
             },
+            // the sidecars of `x_PPG.txt` are `x_PPGRUNS.txt` and `x_MARKER.txt`
             planIngestPpg: function (p) {
-              return { skipped: [], hr: [], ppgPrimaries: p, eligibleByPrimary: {} };
+              var side = /_(PPGRUNS|MARKER)\.txt$/,
+                plan = { skipped: [], hr: [], ppgPrimaries: [], eligibleByPrimary: {} };
+              p.forEach(function (x) {
+                if (side.test(x.name)) return;
+                plan.ppgPrimaries.push(x);
+                var own = function (kind) {
+                  return p.filter(function (y) {
+                    return y.name === x.name.replace('_PPG.txt', '_' + kind + '.txt') && y !== x;
+                  });
+                };
+                plan.eligibleByPrimary[x.name] = { runs: own('PPGRUNS'), marker: own('MARKER') };
+              });
+              return plan;
             },
-            pickNearestByStamp: function () {
-              return null;
+            pickNearestByStamp: function (list) {
+              return list[0] || null;
             }
           },
           {
             partKey: env.PPGDSP.partKey,
-            mergeMultipart: function (p) {
-              return p;
-            },
+            mergeMultipart: _mergeStub(env.PPGDSP.partKey),
             partsAbsentText: _absentStub,
             partsRefusedText: function () {
               return '';
@@ -74998,6 +75078,60 @@
         return v.replace(/for \(const n of \[pf\.name[^\n]*took\.add\(n\);/, '');
       });
       T.eq('PLANT · with no note of what the first session took, its file leaves too', s.back.log, ['one.txt,two.txt']);
+
+      /* A session that stays holds more files than its own. `analyze` gives a result with no `companions`, as the
+         real one does (Tern #32412). */
+      var stopSecond = function (names, change) {
+        s = mk(change);
+        r = s.rig;
+        s.hook = function (step, d) {
+          if (step === 'parse' && d.text === '2') s.stop();
+        };
+        s.drop.apply(
+          null,
+          names.map(function (n) {
+            return r.file(n, /^b/.test(n) ? '2' : /raw/.test(n) ? 'bad' : '11');
+          })
+        );
+        names.forEach(function (n) {
+          if (!/_WAVE/.test(n)) r.end(n);
+        });
+        return s;
+      };
+      var sides = ['a_PPG.txt', 'a_PPGRUNS.txt', 'a_MARKER.txt', 'b_PPG.txt', 'b_MARKER.txt'];
+      T.eq('Stop leaves the sidecars of a session that stays in the record', stopSecond(sides).back.log, ['b_MARKER.txt,b_PPG.txt']);
+      T.eq('CONTROL · that session is on the page', s.api.keys(), '11');
+      T.eq(
+        'PLANT · with the names read from the result, the sidecars leave too',
+        stopSecond(sides, function (v) {
+          return v.replace('Object.values(rec.companions)', 'Object.values(r.companions || {})');
+        }).back.log,
+        ['a_MARKER.txt,a_PPGRUNS.txt,b_MARKER.txt,b_PPG.txt']
+      );
+      var split = ['a_PPG_part01of02.txt', 'a_PPG_part02of02.txt', 'b_PPG.txt'];
+      T.eq('…and each part of a split recording', stopSecond(split).back.log, ['b_PPG.txt']);
+      T.eq(
+        'PLANT · with no name of the whole recording, its parts leave',
+        stopSecond(split, function (v) {
+          return v.replace(' || took.has((DSP.partKey(f.name) || {}).base)', '');
+        }).back.log,
+        [split.join()]
+      );
+      /* The second file of a ring is read only when the first one refuses. */
+      var ringStop = function (change) {
+        stopSecond(['raw_PPG.txt', 'raw_WAVE.txt'], change);
+        s.stop();
+        r.end('raw_WAVE.txt');
+        return s.back.log;
+      };
+      T.eq('Stop during the read of the second ring file takes both files out', ringStop(), ['raw_PPG.txt,raw_WAVE.txt']);
+      T.eq(
+        'PLANT · without the files that were set aside, the second one stays',
+        ringStop(function (v) {
+          return v.replace('files.concat(picked.dropped).filter((f) => !holds(f))', 'files.filter((f) => !holds(f))');
+        }),
+        ['raw_PPG.txt']
+      );
       s = mk();
       r = s.rig;
       s.L.asks = true;
@@ -75063,7 +75197,7 @@
           'partsAbsentText',
           'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, _curFileParts = null, _curKey = null, _rawSeen = null, cmpData = null, welltoryData = null;\n' +
             'const _recInputs = new Map();\nfunction partsRefusedText() { return ""; }\n' +
-            'var partKey = window.partKey, _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nfunction mergeMultipart(l) { return l; }\n' +
+            'var partKey = window.partKey, _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nvar mergeMultipart = window.merge;\n' +
             'function showChip(n) { st.chip = n; }\nfunction showErr(m) { st.err = m; st.errOn = true; document.getElementById("aErrmsg").textContent = m; }\n' +
             'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
             'function pulseLoadOwnExport() { return { ok: true }; }\n' +
@@ -75094,7 +75228,7 @@
               return [];
             }
           },
-          { DexLoad: L, _pulseReview: null, GangliorProvenance: (st.back = _backSpy()), partKey: env.PulseDex._bare.partKey },
+          { DexLoad: L, _pulseReview: null, GangliorProvenance: (st.back = _backSpy()), partKey: env.PulseDex._bare.partKey, merge: _mergeStub(env.PulseDex._bare.partKey) },
           rig.SP,
           function (f, ms) {
             if (ms === 6000) return; // the note goes off by itself, after the test
@@ -75307,6 +75441,38 @@
       turn(s, 5);
       s.stop();
       T.eq('PLANT · with no note of the first recording, its file leaves too', s.back.log, ['a.txt,b.txt,c.txt']);
+      var parts = function (change) {
+        s = mk({ hold: true, change: change });
+        var names = ['a_part01of02.txt', 'a_part02of02.txt', 'b.txt'];
+        s.drop(s.rig.file(names[0], '1:a'), s.rig.file(names[1], '1:a'), s.rig.file(names[2], '2:b'));
+        names.forEach(s.rig.end);
+        turn(s, 5);
+        s.stop();
+        return [s.api.all(), s.back.log];
+      };
+      T.eq('Stop leaves both parts of a complete recording in the record', parts(), ['a', ['b.txt']]);
+      T.eq(
+        'PLANT · with a compare of names alone, the parts leave too',
+        parts(function (t) {
+          return t.replace('!_loadHolds(j, f.name)', 'j.took.indexOf(f.name) < 0');
+        }),
+        ['a', ['a_part01of02.txt,a_part02of02.txt,b.txt']]
+      );
+      var both = function (change) {
+        s = mk({ hold: true, change: change });
+        s.drop(s.rig.file('one.txt', '1:one'));
+        s.drop(s.rig.file('two.txt', '2:two'));
+        s.stop();
+        return s.back.log;
+      };
+      T.eq('Stop with two loads open takes the files of both out', both(), ['one.txt', 'two.txt']);
+      T.eq(
+        'PLANT · with the first load alone, the second one stays',
+        both(function (t) {
+          return t.replace('_loads.forEach((j) => window.GangliorProvenance', '_loads.slice(0, 1).forEach((j) => window.GangliorProvenance');
+        }),
+        ['one.txt']
+      );
       s = mk({ hold: true });
       s.drop(s.rig.file('old.txt', '9:old'));
       s.rig.end('old.txt');
@@ -118918,6 +119084,33 @@
       T.eq('Stop keeps the night that is on the page', [s.api.held(), s.api.files(), s.api.waits(), s.drawn.slice(-1)], [1, 3, 0, ['2026-04-09 1/0']]);
       T.eq('…and only its files stay in the record of inputs', s.back.log, [rest.slice().sort().join()]);
       T.eq('…and names it', s.el.textContent, 'Stopped. The page holds the night of 2026-04-09. The other nights of that load are not on the page.');
+      s = mk();
+      s.drop(all);
+      s.api.stop();
+      s.end(head);
+      T.eq('Stop before the first night takes each file that it opened out of the record', s.back.log, [head.slice().sort().join()]);
+      s = mk();
+      s.drop(all, newest);
+      s.end(head);
+      s.api.stop();
+      T.eq('Stop after a newest night that the page cannot decode takes each file of the load out', [s.api.held(), s.back.log.join().split(',').length], [0, all.length]);
+      s = mk(whole.replace('return first ? firstFiles.concat(jsons) : jsons;', 'return firstFiles.concat(jsons);'));
+      s.drop(all, newest);
+      s.end(head);
+      s.api.stop();
+      T.ok('PLANT · with no question whether that night decoded, its files stay', s.back.log.join().split(',').length < all.length);
+      var two = function (src) {
+        s = mk(src);
+        s.drop(['20260401_223000_PLD.edf']);
+        s.drop(['20260402_223000_PLD.edf']);
+        s.end(['20260401_223000_PLD.edf']);
+        s.api.stop();
+        return s.back.log;
+      };
+      T.eq('Stop in the second of two drops takes only its file out', two(), ['20260402_223000_PLD.edf']);
+      T.eq('PLANT · with no answer of what the first drop took, its file leaves too', two(whole.replace(/land\.took = function \(\) \{\s*return all;/, 'land.took = function () { return [];')), [
+        '20260401_223000_PLD.edf,20260402_223000_PLD.edf'
+      ]);
       s = mk();
       s.drop(all);
       s.api.stop();

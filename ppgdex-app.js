@@ -676,7 +676,7 @@ import { PPGUI } from './ppgdex-render.js';
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, relSecFilledRows: recWhole.relSecFilledRows, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
-          for (const n of [pf.name, ...Object.values(r.companions || {}), ...((seamsF && seamsF.names) || [])]) took.add(n);
+          for (const n of [pf.name, ...Object.values(rec.companions), ...((seamsF && seamsF.names) || [])]) took.add(n);
           if (ringRawRefusal) rawRefused.push(ringRawRefusal);
           added++;
           /* The first session that is ready opens the page, and the others follow behind it. A headband
