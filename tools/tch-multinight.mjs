@@ -51,7 +51,7 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
 const require = createRequire(import.meta.url);
 const TCH = require(join(ROOT, 'integrator-tch.js'));
-/* Corpus homogeneity — whether a multi-night median is a corpus figure at all. See tools/tch-corpus.js:
+/* One code version — whether the mix of code versions moves a multi-night median. See tools/tch-corpus.js:
    this harness reported a PpgDex σ of 2.71 and later 3.44 over corpora that mixed two producing-code
    versions, and nothing in the output said so. */
 const TchCorpus = require(join(ROOT, 'tools', 'tch-corpus.js'));
@@ -1227,7 +1227,11 @@ function main() {
       detail: JSON.stringify(read.map((x) => x.code))
     });
     const solved = (n) => TchCorpus.corpusVerdict(splitOf(read.slice(0, n), new Set(read.slice(0, n).map((x) => x.label)))).state;
-    checks.push({ name: 'two folds of one host-axis generation are not one code version', pass: solved(2) === 'confounded' && solved(1) === 'homogeneous', detail: solved(2) + ' / ' + solved(1) });
+    checks.push({
+      name: 'two folds of one host-axis generation are not one code version',
+      pass: solved(2) === 'confounded' && solved(1) === 'one-code-version',
+      detail: solved(2) + ' / ' + solved(1)
+    });
   } finally {
     rmSync(twoFolds, { recursive: true, force: true });
   }
