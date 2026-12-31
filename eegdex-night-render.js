@@ -431,7 +431,7 @@
       found: pop.detections != null ? { v: String(pop.detections), u: '', sub: `${pop.excludedByHole == null ? DASH : pop.excludedByHole} dropped beside an absent part` } : { v: DASH, sub: noSp },
       decay: sw && sw.decayPctPerPeriod != null ? { v: num(sw.decayPctPerPeriod, 2).replace('-', '−'), u: '%', sub: 'for each NREM stretch, against the first' } : { v: DASH, sub: noSw },
       stretches: swp.stretches != null ? { v: String(swp.stretches), u: '', sub: `${swp.measured} measured, ${swp.excluded} excluded` } : { v: DASH, sub: noSw },
-      time: known && pop.coveredMin != null ? { v: num(pop.coveredMin, 1), u: 'min', sub: 'the time that the spindle rate uses' } : { v: DASH, sub: noSp }
+      time: pop.coveredMin != null ? { v: num(pop.coveredMin, 1), u: 'min', sub: known ? 'the time that the spindle rate uses' : noSp } : { v: DASH, sub: noSp }
     };
   }
 
@@ -582,19 +582,27 @@
   const some = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
   const has = (x) => x.v !== DASH;
   const reason = (x) => String(x.sub || WORDS['no-reason-given']);
-  /** The parts of the night with no signal: the same total as in the header of the page. */
+  /** The parts of the night with no signal, from the epochs. */
   function silent() {
     const cells = N.cells((e) => ({ reason: e.absentReason === 'signal-absent' || e.absentReason === 'no-samples' ? 'no-link' : null })).filter((c) => c.reason);
     return merge(cells.concat(N.holes.map((g) => ({ a: g.a, b: g.b, reason: 'no-link' }))).sort((x, y) => x.a - y.a));
   }
   const total = (list) => list.reduce((n, c) => n + c.b - c.a, 0);
+  /** The time with no signal, for the title line and the summary. A file that declares its gaps gives their
+   *  length and count, because a gap can start inside an epoch. For each other file the epochs give them. */
+  function lostTime(s) {
+    const rt = s.recordTime;
+    if (rt && rt.placed === 'onsets' && fin(rt.gapSec) && fin(rt.gapCount)) return { sec: rt.gapSec, count: rt.gapCount };
+    const parts = silent();
+    return { sec: total(parts), count: parts.length };
+  }
   function sumQuality(s, f) {
     const q = s.quality || {},
       n = N.hyp.length,
-      parts = silent(),
-      min = num(total(parts) / 60, 1);
+      gone = lostTime(s),
+      min = num(gone.sec / 60, 1);
     if (!has(f.usable)) return { say: `The usable share is unmeasured: ${reason(f.usable)}.` };
-    const gap = !parts.length ? '' : parts.length === 1 ? ` It has one gap of ${min} min.` : ` It has ${parts.length} gaps, ${min} min in all.`;
+    const gap = !gone.count ? '' : gone.count === 1 ? ` It has one gap of ${min} min.` : ` It has ${gone.count} gaps, ${min} min in all.`;
     const first = f.refused
       ? `The stage model refused this record, so 0 of ${n} epochs have a stage.`
       : `${f.usable.v} % of the signal is usable: ${q.scoredEpochs == null ? DASH : q.scoredEpochs} of ${n} epochs have a stage.`;
@@ -789,16 +797,13 @@
   function head(s) {
     const t = N.t0,
       clock = (sec) => window.DexTimeline.clock(t, sec, false),
-      gap = N.holes.reduce((n, g) => n + g.b - g.a, 0);
-    const absent = N.cells((e) => ({ x: e.absentReason === 'signal-absent' || e.absentReason === 'no-samples' }))
-      .filter((c) => c.x)
-      .reduce((n, c) => n + c.b - c.a, 0);
+      gone = lostTime(s).sec;
     const text = (id, v) => {
       if ($(id)) $(id).textContent = v;
     };
     text('ovNight', t == null ? 'No date in this file' : new Date(t).toISOString().slice(0, 10));
     text('ovRange', N.total ? `${clock(0)} – ${clock(N.total)} (${span(N.total)})` : 'no epoch');
-    text('ovCover', N.total ? `${span(N.total - gap - absent)} with signal · ${gap + absent ? span(gap + absent) + ' without' : 'no gap'}` : '');
+    text('ovCover', N.total ? `${span(Math.max(0, N.total - gone))} with signal · ${gone ? span(gone) + ' without' : 'no gap'}` : '');
     const sim = s.source === 'synthetic';
     text('egSideName', sim ? 'Simulated night' : N.review ? 'Stored export' : 'Night loaded');
     const usable = s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable');
