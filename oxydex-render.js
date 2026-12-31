@@ -2791,10 +2791,12 @@ function chartTitle(title, metricLabel) {
   return '<div class="chart-title">' + b + title + '</div>';
 }
 /* A ranked number names its metric by key. Its label can be a short form that the registry does not know ('T95%',
-   'ODI-4/hr'), and that lookup gives the fallback grade. So the key goes first, then the label. */
+   'ODI-4/hr'), and that lookup gives the fallback grade. So the key goes first, then the label.
+   The summary gives one key, 'waso', to two numbers: the minutes and the share. Each has its own grade. */
 function rankBadge(m) {
-  var d = typeof window !== 'undefined' && window.OXY_REGISTRY ? window.OXY_REGISTRY[m.key] : null;
-  return (d && d.evidence && _oxyBadgeById(m.key)) || evBadge(m.label);
+  var key = m.key === 'waso' && m.label === 'WASO %' ? 'wasoPct' : m.key;
+  var d = typeof window !== 'undefined' && window.OXY_REGISTRY ? window.OXY_REGISTRY[key] : null;
+  return (d && d.evidence && _oxyBadgeById(key)) || evBadge(m.label);
 }
 /* The page prints a flag in words. The export, the CSV and the filters keep the code. */
 function flagText(code, share) {

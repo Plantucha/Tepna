@@ -157,7 +157,7 @@ const OXY_NET_LIMITS = [
   'The published test used clinic oximeters. A ring is another device, and its agreement is not measured here.',
   'A pulse oximeter separates the stages less well than an electroencephalogram.',
   'It scores after the night and not during it.',
-  'Deep amount not validated. The strip shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
+  'Deep amount not validated. The chart shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
   'The ring motion byte is not an input. No cohort of the fit carried it.',
   'A research aid, and not a diagnosis.'
 ];
