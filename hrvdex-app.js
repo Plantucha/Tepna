@@ -1,7 +1,7 @@
 /* ════ HRVDex · APP · INGEST · EXPORTS · GLUE (hrvdex-app.js) ───────────────────────────────────────────────
  * Copyright 2026 Michal Planicka
  * SPDX-License-Identifier: Apache-2.0
-   File ingest (drag/drop + paste), CSV/JSON exports, clear-all, progress bar,
+   File ingest (drag/drop + paste), CSV/JSON exports, clear-all,
    theme + back-to-top, and startup profile load. Loaded LAST.
    Plain global script — shares page scope with the other hrvdex-*.js files,
    exactly as in the original single-script monolith. No behavior change.
@@ -61,13 +61,6 @@ uploadZone.addEventListener('drop', (e) => {
   if (fs && fs.length) _hrvRead(fs);
 });
 
-/* ∅ Shrike A5 — `setProgress(10)` ran before the file was read, and only the SUCCESSFUL road
-   reached `setProgress(100)`. A file with no parseable row, a picker the reader closed, and a read
-   error each left the bar standing at 10 %, which reads as a load still in flight. Every load now
-   ends the bar, on every road. */
-function _hrvProgressEnd() {
-  if (typeof setProgress === 'function') setProgress(100);
-}
 /* The ring of a load (`dex-load-render.js`). A year of days is ready in less than a second, so the work is done
    in one piece. A page with no panel reads the files at once. */
 const _HRV_ASK_MB = 20,
@@ -90,14 +83,12 @@ function _hrvRead(list) {
     sec: mb / _HRV_MB_PER_SEC,
     go,
     stop: () => {
-      _hrvProgressEnd();
       setStatus('The files were not read: ' + files.map((f) => f.name).join(', ') + '.');
     }
   });
 }
 /* Clear drops each file that did not end. Its late answer then finds nothing and writes nothing. */
 function _hrvDropReads() {
-  if (_hrvReads.size) _hrvProgressEnd();
   _hrvReads.clear();
   _hrvNotRead.length = 0;
   _hrvUi('stop');
@@ -108,13 +99,8 @@ function _hrvStep(at, what, mb) {
   _hrvUi('quick', at, what, { title: 'Reading the days', steps: 2, key: 'days', size: mb });
 }
 function loadFile(e) {
-  setProgress(10);
   const fs = e.target.files;
-  if (!fs || !fs.length) {
-    _hrvProgressEnd(); // A5 — a picker that handed over no file is a load that ended
-    return;
-  }
-  _hrvRead(fs);
+  if (fs && fs.length) _hrvRead(fs);
 }
 function loadPasted() {
   const text = document.getElementById('pasteArea').value.trim();
@@ -202,11 +188,10 @@ function openDemo() {
 function processFile(file) {
   if (!file) return;
   const reader = new FileReader();
-  /* ∅ A5 — a read failure had no arm at all: no status, and the bar left at 10 %. The reason is
+  /* ∅ A5 — a read failure had no arm at all: no status at all. The reason is
      named, because "nothing happened" is what the page said before. */
   const ends = (why) => {
     if (!_hrvReads.delete(ends)) return;
-    _hrvProgressEnd();
     const name = file.name ? String(file.name) : 'that file';
     if (why && typeof setStatus === 'function') setStatus('\u26a0 Could not read ' + name + ' \u2014 ' + why + '. Nothing was imported.');
     const bar = document.getElementById('statusBar'),
@@ -831,6 +816,12 @@ function exportGanglior() {
 function clearAll() {
   if (!confirm('Clear all accumulated measurements and wipe the saved history from this browser? This cannot be undone.')) return;
   _hrvDropReads();
+  // the status line named the measurements that go now
+  const sb = document.getElementById('statusBar');
+  if (sb) {
+    sb.textContent = '';
+    sb.classList.remove('show', 'warn');
+  }
   // Review mode ends FIRST: it gives the export bar back as it was, and the lines below then hide it.
   _hrvLeaveReviewMode();
   showSynthChip('');
@@ -877,20 +868,6 @@ function _hrvInit() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _hrvInit);
 else _hrvInit();
-
-// ── Progress bar ───────────────────────────────────────────────
-function setProgress(pct) {
-  var pw = document.getElementById('progressWrap');
-  var pb = document.getElementById('progressBar');
-  if (!pw || !pb) return;
-  pw.style.display = 'block';
-  pb.style.width = pct + '%';
-  if (pct >= 100)
-    setTimeout(function () {
-      pw.style.display = 'none';
-      pw.classList.remove('show');
-    }, 700);
-}
 
 // ── Light / dark theme toggle ──────────────────────────────────
 (function () {
@@ -1063,7 +1040,7 @@ function hrvSmoothText(k) {
 }
 
 // ESM-MIGRATION deep-3: app is now an ES module — publish the cross-file surface
-// (hrvdex-dsp's export/clear/progress reach-ins + the uploadZone element it inspects,
+// (hrvdex-dsp's export/clear reach-ins + the uploadZone element it inspects,
 // and the loadFile/loadPasted data-act wrappers).
 Object.assign(window, {
   loadFile,
@@ -1072,8 +1049,5 @@ Object.assign(window, {
   exportJSONL,
   exportGanglior,
   clearAll,
-  setProgress,
   uploadZone
 });
-// FOLLOWUPS-II item 3: inject app's UI hooks into the DSP (it no longer reaches them as bare globals).
-if (window.HRVDex && window.HRVDex.setHooks) window.HRVDex.setHooks({ setProgress });
