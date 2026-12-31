@@ -10465,9 +10465,6 @@
       ? { v: e, source: 'your entry', entered: true }
       : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
   }
-  function oxyVo2Label(vo2, age, ageAssumed) {
-    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
-  }
 
   // `ageGiven` === false: the caller passes a default age that nobody entered.
   function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
@@ -10587,7 +10584,7 @@
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: oxyVo2Label(vo2est, age, ageAssumed),
+      label: vo2Category, // one class text: the table by age and sex (upVO2category) is its only source
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
     });
@@ -10906,7 +10903,8 @@
     // ── LTHR estimate (Lactate Threshold HR) ─────────────────────
     // Conservative: HRmax × 0.88 (Seiler 2010 estimate for recreational athletes)
     var lthr = Math.round(hrMax * 0.88);
-    var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
+    var lthrNote =
+      'The LTHR is an estimate of its own: 0.88 of the highest heart rate. It is not a limit of a zone. Confirm it with a field test (30 minutes at maximum effort, average of the last 20 minutes).';
 
     return oxyLimitKarv({
       hrRest: hrRest,
@@ -13868,7 +13866,6 @@
     oxyProfileLimitBlock,
     oxySummaryWithout,
     oxyHrMaxOf,
-    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,

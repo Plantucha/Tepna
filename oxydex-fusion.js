@@ -496,6 +496,11 @@ function _oxyConfirmReasonText(F) {
   if (F.confirmReason === 'no-surge-time') return 'none of the ' + F.surgesSeen + ' surges of the paired ECG has a readable time';
   return String(F.confirmReason);
 }
+/* True when the night was read and holds no oxygen value. The card and the CSV cell both ask here. */
+function _oxyNoOxygen(n) {
+  return !!(n && n.stats && (n.stats.spo2MeasuredSec === 0 || n.stats.nSpo2 === 0));
+}
+
 function oxyComputeFusion(n, ecg) {
   if (!n || !ecg) return null;
   var s = n.stats || {},
@@ -699,6 +704,7 @@ function oxyComputeFusion(n, ecg) {
     surgesSeen: surgesSeen,
     surgesNoTime: surgesSeen == null ? null : surgesSeen - surges.length,
     desIdxTimed: desIdxTimed,
+    noOxygen: _oxyNoOxygen(n),
     coveredDesats: coveredDesats,
     coveragePct: coveragePct,
     confPct: confPct,
@@ -782,7 +788,7 @@ function oxyEcgFusionSection(n, ecg) {
     rSd = rstat ? _oxyNum(rstat.sd) : null,
     rMed = rstat ? _oxyNum(rstat.median) : null;
   var desScored = F.desScored != null ? F.desScored : desN,
-    noOx = !!(n && n.stats && (n.stats.spo2MeasuredSec === 0 || n.stats.nSpo2 === 0)),
+    noOx = _oxyNoOxygen(n),
     whyNull = _oxyConfirmReasonText(F);
   /* FU-1 (Tern #26448) — the coverage reason is ONE text for the tile and the story. The story said "desats
      here look non-apneic" for a night whose desaturations the ECG did not see. */
@@ -1590,7 +1596,8 @@ function oxyConfirmedApneaCsv(F) {
     cov = F.coveredDesats,
     why = _oxyConfirmReasonText(F),
     cell;
-  if (!scored) cell = 'no scored desaturations this night';
+  if (F.noOxygen) cell = 'not asserted: the file has no oxygen value';
+  else if (!scored) cell = 'no scored desaturations this night';
   else if (why) cell = 'not asserted: ' + why;
   else if (cov == null) cell = 'not asserted: the paired ECG has no usable recording window';
   else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
