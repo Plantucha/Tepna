@@ -203,3 +203,8 @@ main .ev-legend .ev::after { content: none; }
   .cx-t.cx-t th { color: var(--text); }
   main table.cx-t.cx-t tbody th { white-space: nowrap !important; } /* a date stays on one line */
 }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'watch'; --say-bad: 'out of range'; }
+body.dx-paper main .readiness-zone-chip.ok::after { content: ' \00b7  ' var(--say-ok); }
+body.dx-paper main .readiness-zone-chip.warn::after { content: ' \00b7  ' var(--say-warn); }
+body.dx-paper main .readiness-zone-chip.bad::after { content: ' \00b7  ' var(--say-bad); }

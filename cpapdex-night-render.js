@@ -1253,6 +1253,7 @@
     now = null;
     waits = 0;
     document.body.classList.remove('has-data');
+    delete document.body.dataset.source;
     for (const id of PLACES.concat(
       TLS.map((t) => t.el),
       ['ovNight', 'ovRange', 'ovCover', 'cxSideInfo']
