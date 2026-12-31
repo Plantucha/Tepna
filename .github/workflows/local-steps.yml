@@ -240,6 +240,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run -s verify:browser-gate-selftest
 
+      - name: verify:page-export-legs
+        if: ${{ !cancelled() }}
+        run: npm run -s verify:page-export-legs
       - name: test:trio-anchor
         if: ${{ !cancelled() }}
         run: npm run -s test:trio-anchor

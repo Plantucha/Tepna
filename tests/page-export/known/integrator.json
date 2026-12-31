@@ -1,0 +1,177 @@
+{
+ "differences": [
+  {
+   "name": "absence differs | page | Shared time, two sources or more | j:window.overlapMin",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "page only | page | #mat.ix-g>.bars>.v | j:#mat|#",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Confirmed breathing events | j:#ovh",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Confirmed events | j:#ovh",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | ECGDex · Jun # | j:#pov|ECGDex · Jun #|OxyDex · Jun #",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Nights with both values | j:#gn",
+   "why": "The export holds the correlation of glucose and heart rhythm from three nights on. With fewer nights the page shows the count of nights, and the export holds no such finding."
+  },
+  {
+   "name": "page only | page | Overlap coverage | j:#ovh",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Overlap coverage | j:#shp",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Shared part of the time | j:#shp",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  },
+  {
+   "name": "page only | page | Shared time, oximeter and heart | j:#ovh",
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+  }
+ ],
+ "texts": {
+  "axis of a chart": [
+   "# % @ #dd.ix-g>.bars>text #dd.ix-g>.bars>text",
+   "# @ #bi.ix-g>.bars>text #bi.ix-g>.bars>text",
+   "# @ #conf.ix-g>.bars>text #conf.ix-g>.bars>text",
+   "# @ #dd.ix-g>.bars>text #dd.ix-g>.bars>text",
+   "# @ #depth.ix-g>.bars>text #depth.ix-g>.bars>text",
+   "# @ #hours.ix-g>.bars>text #hours.ix-g>.bars>text",
+   "# @ #hr#ix-g>.bars>text #hr#ix-g>.bars>text",
+   "# @ #hrd.ix-g>.bars>text #hrd.ix-g>.bars>text",
+   "# @ #perh.ix-g>.bars>text #perh.ix-g>.bars>text",
+   "# @ #rate.ix-g>.bars>text #rate.ix-g>.bars>text",
+   "# @ #rm.ix-g>.bars>text #rm.ix-g>.bars>text",
+   "# @ #rs#ix-g>.bars>text #rs#ix-g>.bars>text",
+   "# @ #sc#ix-g>.bars>text #sc#ix-g>.bars>text",
+   "# @ #sd.ix-g>.bars>text #sd.ix-g>.bars>text",
+   "# @ #t#ix-g>.bars>text #t#ix-g>.bars>text",
+   "# @ .nr-lanes>svg>.nr-ax #nightReportdiv>.nr>.nr-lanes>svg>.nr-ax",
+   "# @ .tl-row>.tl-y>.b #inBody.tl-body>.tl-row>.tl-y>.b",
+   "# @ .tl-row>.tl-y>.t #inBody.tl-body>.tl-row>.tl-y>.t",
+   "# @ .tl-scroll>.tl-svg>.tl-axis-lbl ECG against firmware",
+   "# @ .tl-scroll>.tl-svg>.tl-axis-lbl Source",
+   "# s counts",
+   "##hex @ .nr-lanes>svg>.nr-ax #nightReportdiv>.nr>.nr-lanes>svg>.nr-ax",
+   "#-# @ #conf.ix-g>.bars>text #conf.ix-g>.bars>text",
+   "#-# @ #cov.ix-g>.bars>text #cov.ix-g>.bars>text",
+   "#-# @ #depth.ix-g>.bars>text #depth.ix-g>.bars>text",
+   "#-# @ #t#ix-g>.bars>text #t#ix-g>.bars>text",
+   "#-# @ #win.ix-g>.bars>text #win.ix-g>.bars>text",
+   "#:# @ #bi.ix-g>.bars>text #bi.ix-g>.bars>text",
+   "#:# @ #conf.ix-g>.bars>text #conf.ix-g>.bars>text",
+   "#:# @ #depth.ix-g>.bars>text #depth.ix-g>.bars>text",
+   "#:# @ #hr#ix-g>.bars>text #hr#ix-g>.bars>text",
+   "#:# @ #hrd.ix-g>.bars>text #hrd.ix-g>.bars>text",
+   "#:# @ #inRule.tl-plot>.tl-#nd #inRule.tl-plot>.tl-#nd",
+   "#:# @ #inRule.tl-plot>span #inRule.tl-plot>span",
+   "#:# @ #near.ix-g>.bars>text #near.ix-g>.bars>text",
+   "#:# @ #perh.ix-g>.bars>text #perh.ix-g>.bars>text",
+   "#:# @ #pos.ix-g>.bars>text #pos.ix-g>.bars>text",
+   "#:# @ #rs#ix-g>.bars>text #rs#ix-g>.bars>text",
+   "#:# @ #slp.ix-g>.bars>text #slp.ix-g>.bars>text",
+   "#:# @ #win.ix-g>.bars>text #win.ix-g>.bars>text",
+   "#:# @ .nr-lanes>svg>.nr-ax #nightReportdiv>.nr>.nr-lanes>svg>.nr-ax",
+   "#:# @ .tl-scroll>.tl-svg>.tl-axis-lbl ECG against firmware",
+   "#:# @ .tl-scroll>.tl-svg>.tl-axis-lbl Source",
+   "#:# @ .tl-scroll>.tl-svg>.tl-axis-lbl elinediv>.tl-scroll>.tl-svg>.tl-axis-lbl",
+   "+# @ #hrd.ix-g>.bars>text #hrd.ix-g>.bars>text",
+   "-# @ .tl-scroll>.tl-svg>.tl-axis-lbl Source",
+   "Chest ECG #-#",
+   "PAP device #-#",
+   "Ring #-#",
+   "×# @ #ratio.ix-g>.bars>text #ratio.ix-g>.bars>text",
+   "— @ #heat.ix-g>.bars>text #heat.ix-g>.bars>text",
+   "— @ #rate.ix-g>.bars>text #rate.ix-g>.bars>text",
+   "−# @ #hrd.ix-g>.bars>text #hrd.ix-g>.bars>text"
+  ],
+  "button": [
+   "First # rows"
+  ],
+  "limit, unit or method": [
+   "# % limits, bpm",
+   "# % range # to #",
+   "# means the same rate.",
+   "# night has both values, and a correlation needs #",
+   "# night has both values. A correlation needs # Measured over # overlapping pair of files: # carried an autonomic slope, # a glucose CV. # night had both. Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).",
+   "# night has both values. A correlation needs # Measured over # overlapping pair of files: # carried an autonomic slope, # a glucose CV. # night had both. Glucose variability is computed on each night's EXACT overlap window (median coverage #%), not the whole #-day wear — windowing lives here at the fusion layer. Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).",
+   "#-minute windows",
+   "A correlation goes from −# to +# At # the two values have no relation. The app needs # nights with both values.",
+   "A night is mostly sleep, so two sources can agree often by chance. The κ value takes that chance out: # is chance, and # is full agreement. Below # shared windows (# h) the table says \"few windows\", because the value can then change much by chance.",
+   "A score from # to # It is not a probability.",
+   "Asleep or awake over the night, #-minute windows",
+   "Bias against the PAP (# % limits)",
+   "Confidence is a score from # to # It is not a probability.",
+   "Load # or more dated nodes to see how their recording windows overlap, pair by pair.",
+   "One value for each # minutes. Hatched: at least one source has no value there.",
+   "Over the # shared #-minute windows, the mean heart rates of Chest ECG and Optical differ by # bpm",
+   "Over the # shared #-minute windows, the mean heart rates of Chest ECG and PAP device differ by # bpm",
+   "Pearson r over # overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Small n. Measured over # overlapping pairs of files: # carried an autonomic slope, # a glucose CV. # nights had both. Glucose variability is computed on each night's EXACT overlap window (median coverage #%), not the whole #-day wear — windowing lives here at the fusion layer. Closes the reserved handshake both nodes stub (GlucoDex.glucose_autonomic_correlation ↔ ECGDex.glucoseCorrelation).",
+   "Percent of the #-minute windows of that source that have an answer.",
+   "Percent of the #-minute windows of that source.",
+   "Posture over the night, #-minute windows",
+   "Provisional — body position is chest-ACC-derived, not PSG. No answer on positional apnea: the events do not decide it (# on the back and # on the side or the front). Hours are hours of the recording, not hours of sleep. Events come in groups. The range allows for that by an estimate, so the true range can be wider. Rate on the back over the other rate: ratio # # % range # to # (spread of the events #). Counts: back # events in # h · side or front # events in # h · no position # events in # h. Share of the events that are supine: #%. It decides nothing.",
+   "Provisional — body position is chest-ACC-derived, not PSG. No answer on positional apnea: the events do not decide it (# on the back and # on the side or the front). Hours are hours of the recording, not hours of sleep. Events come in groups. The range allows for that by an estimate, so the true range can be wider. Rate on the back over the other rate: ratio # # % range # to # (spread of the events #). Counts: back # events in # h · side or front # events in # h. Share of the events that are supine: #%. It decides nothing.",
+   "Rate over the night, #-minute windows",
+   "Solid line: bias. Dashed lines: # % limits of agreement. Neighbouring windows are not independent, so the limits describe this night only.",
+   "The line is the # % range of the rate on the back divided by the other rate. It holds # so the events do not decide it.",
+   "The same fit against firmware intervals from # minutes away gives # ms. Those are other beats, so a typical difference near that value shows no agreement.",
+   "This cannot show a relation: # night has both values, and a correlation needs #",
+   "Typical difference over the night, #-minute windows",
+   "Usual difference in each # minutes, in ms.",
+   "Worst # minutes",
+   "Worst #-minute window",
+   "correlation over # nights, from −# to +#",
+   "too few nights: # of #",
+   "— # night has both values, and a correlation needs #",
+   "⚠ eeg.json — ganglior_events[#] needs t \"HH:MM:SS\" or absolute tMs",
+   "⚠ ✓ Generated #-day synthetic patient (on CPAP) — OxyDex · ECGDex · GlucoDex · HRVDex · PulseDex · CPAPDex. Last night fused (apnea, positional, glucose⟷autonomic, #-way HRV consensus, device-scored AHI).",
+   "⚠ ✓ Generated #-day synthetic patient (untreated OSA) — OxyDex · ECGDex · GlucoDex · HRVDex · PulseDex. Last night fused (apnea, positional, glucose⟷autonomic, #-way HRV consensus, periodic breathing).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from CPAPDex (persisted).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from ECGDex (persisted).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from GlucoDex (persisted).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from HRVDex (persisted).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from OxyDex (persisted).",
+   "⚠ ✓ Longitudinal: absorbed # day-summary rows from PulseDex (persisted)."
+  ],
+  "name of a value": [
+   "# % of windows: −# to +#",
+   "Count of # % falls",
+   "Leak, #th pct.",
+   "ODI-# @ .nr-cards>.nr-card>h# ODI-#",
+   "Time below # %",
+   "across: dips of # % each hour",
+   "falls of # % or more.",
+   "mean over the # shared #-minute windows"
+  ],
+  "place of the line on the time line": [
+   "#:#:# @ #inTagb #inTagb"
+  ],
+  "setting of the page": [
+   "# days",
+   "# h @ .tl-tools>.tl-g>.tl-b #tldiv>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# h @ .tl-tools>.tl-g>.tl-b .ix-whole>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b #tldiv>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b .ix-whole>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "#× @ #timelinediv>.tl-toolbar>.tl-zoom-val #timelinediv>.tl-toolbar>.tl-zoom-val",
+   "Drop # or more -Dex JSON exports"
+  ],
+  "version or license": [
+   "#% local · no network. Nothing leaves this device.",
+   "Apache-#",
+   "© # @ .dxl>.dxl-seg>span p-shell>.main-content>.dxl>.dxl-seg>span"
+  ]
+ }
+}

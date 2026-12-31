@@ -70,7 +70,7 @@ function srcFor(bundleFile) {
 const readT = (p) => readFileSync(join(ROOT, p), 'utf8');
 
 // Build ONE bundle in memory: read its .src.html + every referenced asset, hand to the core.
-function buildOne(bundleFile) {
+export function buildOne(bundleFile) {
   const srcFile = srcFor(bundleFile);
   if (!existsSync(join(ROOT, srcFile))) throw new Error('missing source ' + srcFile);
   const srcHtml = readT(srcFile);

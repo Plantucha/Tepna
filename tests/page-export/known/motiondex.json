@@ -1,0 +1,161 @@
+{
+ "differences": [
+  {
+   "name": "absence differs | page | # | j:recording.timing.ppm",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "absence differs | page | Activity counts | j:#total",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "absence differs | page | Arm acceleration | j:recording.timing.ppm",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "different | page | #btv-pos.tl-v | j:#where|#:#:#",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "different | page | #rtv-pos.tl-v | j:#where|#:#:#",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "different | page | #tlv-pos.tl-v | j:#where|#:#:#",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "page only | page | # | j:#axis|chestAcc",
+   "why": "A repair of this difference is in its own pull request."
+  },
+  {
+   "name": "page only | page | Chest acceleration | j:#axis|chestAcc",
+   "why": "A repair of this difference is in its own pull request."
+  }
+ ],
+ "texts": {
+  "axis or method of a chart": [
+   "# @ .mx-fr>.mx-fx>.odd eCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
+   "# @ .mx-fr>.mx-fx>.odd pCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
+   "# @ .mx-fr>.mx-fx>.odd yCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
+   "# @ .mx-fr>.mx-fx>span eCards.mx-cards>.card>.mx-fr>.mx-fx>span",
+   "# @ .mx-fr>.mx-fx>span pCards.mx-cards>.card>.mx-fr>.mx-fx>span",
+   "# @ .mx-fr>.mx-fx>span yCards.mx-cards>.card>.mx-fr>.mx-fx>span",
+   "# @ .mx-fr>.mx-fy>span eCards.mx-cards>.card>.mx-fr>.mx-fy>span",
+   "# @ .mx-fr>.mx-fy>span pCards.mx-cards>.card>.mx-fr>.mx-fy>span",
+   "# @ .mx-fr>.mx-fy>span yCards.mx-cards>.card>.mx-fr>.mx-fy>span",
+   "# @ .tl-row>.tl-y>.b #btBody.tl-body>.tl-row>.tl-y>.b",
+   "# @ .tl-row>.tl-y>.b #qtBody.tl-body>.tl-row>.tl-y>.b",
+   "# @ .tl-row>.tl-y>.b #rtBody.tl-body>.tl-row>.tl-y>.b",
+   "# @ .tl-row>.tl-y>.b #tlBody.tl-body>.tl-row>.tl-y>.b",
+   "# @ .tl-row>.tl-y>.t #btBody.tl-body>.tl-row>.tl-y>.t",
+   "# @ .tl-row>.tl-y>.t #qtBody.tl-body>.tl-row>.tl-y>.t",
+   "# @ .tl-row>.tl-y>.t #rtBody.tl-body>.tl-row>.tl-y>.t",
+   "# @ .tl-row>.tl-y>.t #tlBody.tl-body>.tl-row>.tl-y>.t",
+   "# epochs of # s have no samples",
+   "# h @ .tl-tools>.tl-g>.tl-b dyTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# h @ .tl-tools>.tl-g>.tl-b htTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# h @ .tl-tools>.tl-g>.tl-b spTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# h @ .tl-tools>.tl-g>.tl-b tyTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b dyTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b htTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b spTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# min @ .tl-tools>.tl-g>.tl-b tyTl.card>.tl-head>.tl-tools>.tl-g>.tl-b",
+   "# s epochs",
+   "# s steps",
+   "#+ @ .tl-row>.tl-y>.t #rtBody.tl-body>.tl-row>.tl-y>.t",
+   "#+ @ .tl-row>.tl-y>.t #tlBody.tl-body>.tl-row>.tl-y>.t",
+   "#:# @ .mx-fr>.mx-fx>.odd eCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
+   "#:# @ .mx-fr>.mx-fx>.odd yCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
+   "#:# @ .mx-fr>.mx-fx>span eCards.mx-cards>.card>.mx-fr>.mx-fx>span",
+   "#:# @ .mx-fr>.mx-fx>span yCards.mx-cards>.card>.mx-fr>.mx-fx>span",
+   "Number of # s epochs for each activity count. # epochs have movement.",
+   "Steps of # s for each amplitude, in g. # steps have an amplitude.",
+   "Steps of # s for each rate, in breaths a minute. # steps have a rate.",
+   "The first bar holds # min.",
+   "The last bar holds # min.",
+   "an effort above # g is drawn at # g",
+   "of # @ #qtv-conf.tl-v>small #qtv-conf.tl-v>small",
+   "of # @ #rtv-conf.tl-v>small #rtv-conf.tl-v>small"
+  ],
+  "dash of a card with no data": [
+   "— @ #bodyCards.mx-cards>.card>.mx-none —",
+   "— @ #homeCards.mx-cards>.card>.mx-none —",
+   "— @ #qualityCards.mx-cards>.card>.mx-none —",
+   "— @ #respCards.mx-cards>.card>.mx-none —"
+  ],
+  "length of a step": [
+   "Activity counts · per # s epoch"
+  ],
+  "limit, unit or method": [
+   "# anchors over a span that is not stated, uncertainty not stated.",
+   "# of # @ li>a>b # of #",
+   "A chest movement surrogate (Ryser #). It is not airflow.",
+   "RMS of the whole night, # to # Hz.",
+   "RMS, #–# Hz band",
+   "Spectral method on chest acceleration, one value for each # s.",
+   "The recording has no gap of # min or more. The seam file is absent, so the app cannot check the arrival times.",
+   "mean count for each # s epoch",
+   "no block of # min is complete",
+   "of # @ .ov-tb>.ov-tv>small Arm or wrist quality",
+   "of # @ .ov-tb>.ov-tv>small Chest signal quality",
+   "of # recorded steps of # s",
+   "per # s epoch",
+   "the recording is shorter than # h",
+   "the recording is shorter than one block of # min",
+   "with a value, of # epochs of # s"
+  ],
+  "list of the files and of the facts": [
+   "# absent · # not-read — show each file and the reason it carries",
+   "# listed · # read · # not-applicable",
+   "# listed · # read · # not-read · # absent · # not-applicable",
+   "# of the # facts cannot exist on this channel, so they draw no card — no-score: this node scores its accelerometer streams alone · no-walk: the epoch walks of this node read the accelerometer streams alone · no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record · no-reference: one sensor of this kind reaches this node · no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node · not-measured: this node computes no in-band ratio for a motion stream · not-measured: this node computes no mains ratio for a motion stream",
+   "# of the # facts cannot exist on this channel, so they draw no card — no-walk: this node builds no rate walk over the night — the axis rate beside it is the figure for the whole record · no-reference: the armband and the chest strap move apart, so neither holds the other to a number · no-range: a rail is the full-scale limit of the converter, and no declared range for this stream reaches this node · not-measured: this node computes no in-band ratio for a motion stream · not-measured: this node computes no mains ratio for a motion stream",
+   "# s windows · # channel · # channels hold no card · # of the # facts cannot exist here",
+   "# s windows · # channels · # channels hold no card · # of the # facts cannot exist here",
+   "# s windows · # channels · # of the # facts cannot exist here",
+   "absent × #",
+   "device axis is DRAWN — # % of inter-sample deltas share one value (≥ # %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
+   "device axis is DRAWN — # % of inter-sample deltas share one value or its # ns neighbour (≥ # %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
+   "from # anchors · a median read, so a span this short is limited by host jitter rather than by drift",
+   "quality score of the whole stream, # to #",
+   "— @ .sq-foot>.q-note>b #mxSensorCard.card>.sq-foot>.q-note>b"
+  ],
+  "literature or name of a file": [
+   "chest-ACC thoraco-abdominal surrogate (Ryser #)"
+  ],
+  "name of a value": [
+   "#th percentile ENMO",
+   "step of # s with a slower movement",
+   "steps of # s with a rate",
+   "steps of # s with an effort amplitude",
+   "steps of # s with low confidence",
+   "steps of # s with no periodic signal"
+  ],
+  "text of the page": [
+   "object of the node export and computes nothing of its own, so a reason stands here rather than an empty card (EXPORT-PATH-UNREACHABLE-#-#-#: an export path no one watches rots unseen)."
+  ],
+  "time that the reader selects, or a time axis": [
+   "#:# @ #btRule.tl-plot>.tl-#nd #btRule.tl-plot>.tl-#nd",
+   "#:# @ #btRule.tl-plot>span #btRule.tl-plot>span",
+   "#:# @ #qtRule.tl-plot>.tl-#nd #qtRule.tl-plot>.tl-#nd",
+   "#:# @ #qtRule.tl-plot>span #qtRule.tl-plot>span",
+   "#:# @ #rtRule.tl-plot>.tl-#nd #rtRule.tl-plot>.tl-#nd",
+   "#:# @ #rtRule.tl-plot>span #rtRule.tl-plot>span",
+   "#:# @ #tlRule.tl-plot>.tl-#nd #tlRule.tl-plot>.tl-#nd",
+   "#:# @ #tlRule.tl-plot>span #tlRule.tl-plot>span",
+   "#:#:# @ #btRule.tl-plot>span #btRule.tl-plot>span",
+   "#:#:# @ #btTagb #btTagb",
+   "#:#:# @ #qtRule.tl-plot>span #qtRule.tl-plot>span",
+   "#:#:# @ #qtTagb #qtTagb",
+   "#:#:# @ #rtRule.tl-plot>span #rtRule.tl-plot>span",
+   "#:#:# @ #rtTagb #rtTagb",
+   "#:#:# @ #tlRule.tl-plot>span #tlRule.tl-plot>span",
+   "#:#:# @ #tlTagb #tlTagb"
+  ],
+  "version, license or source": [
+   "For personal wellness and research use only; not for diagnosis or treatment. Body-position labels use an uncalibrated device frame; respiratory effort is an accelerometer surrogate. Apache-# · © # Michal Planicka.",
+   "— @ .app-shell>.main-content>.chart-note .app-shell>.main-content>.chart-note"
+  ]
+ }
+}

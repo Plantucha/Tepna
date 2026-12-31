@@ -215,3 +215,100 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:8080
         run: npm run gates:browser
+
+  # ── THE PAGE AND EXPORT TEST (tests/page-export/README.md) ─────────────────────────────────────
+  # Each number of a page against the files that the same page saves, on made-up input. Only the apps
+  # that the change moves run, one machine for each app.
+  # NOT A REQUIRED CONTEXT, by decision: the author reads a red of it before the merge. It runs on a
+  # draft too, because it has no second run in the merge-queue batch. The concurrency group above stops
+  # the old run of the same pull request, so each head has one run.
+  # A CHANGE WITH NO PAGE FILE IS NEVER A SUCCESS HERE. The list job writes a NOT_RUN verdict with its
+  # reason to the summary, and the job `page-export` then shows as skipped.
+  page-export-list:
+    if: github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/merge-queue/')
+    runs-on: ubuntu-latest
+    # Node built-ins and one git diff. No measurement exists yet, so the cap is that of `changes`.
+    timeout-minutes: 7
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2   # the first parent of the merge commit is the base of the change
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+      - id: list
+        run: |
+          set -o pipefail
+          node tests/page-export/run.mjs --affected --base HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+
+  page-export-app:
+    needs: page-export-list
+    if: needs.page-export-list.outputs.apps != '' && needs.page-export-list.outputs.apps != '[]'
+    strategy:
+      fail-fast: false   # one red app must not stop the result of another
+      max-parallel: 5
+      matrix:
+        app: ${{ fromJSON(needs.page-export-list.outputs.apps) }}
+    runs-on: ubuntu-latest
+    # The slowest app takes 504 s of page time on the development computer. No hosted run is measured
+    # yet, so the cap gives about four times that. A hosted sample re-derives it.
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+      # The same browser build and the same bounded install as `browser-gates` above. Its comments give the reasons.
+      - name: Cache the Playwright chromium build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ms-playwright-chromium-1.65.2-${{ runner.os }}
+      - name: Install Playwright (chromium only)
+        run: |
+          npm install --no-save playwright@1.65.2
+          timeout --kill-after=10 120 npx playwright install --with-deps chromium || {
+            echo "::warning title=Playwright OS deps unavailable::this run installed chromium alone"
+            npx playwright install chromium
+          }
+      - name: Compare the page with its exports
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/verdict"
+          npm run -s gates:page-export -- --app "$APP" --verdict "$RUNNER_TEMP/verdict/$APP.json" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Keep the verdict
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: page-export-${{ matrix.app }}
+          path: ${{ runner.temp }}/verdict/
+          if-no-files-found: ignore   # the result job names an app with no verdict
+          overwrite: true
+
+  page-export:
+    needs: [page-export-list, page-export-app]
+    # A failed list job gives an empty list, and this job then runs and exits 2.
+    if: always() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/merge-queue/') && needs.page-export-list.outputs.apps != '[]'
+    runs-on: ubuntu-latest
+    # One download of small files and one Node program. The cap is that of `changes`.
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      actions: read   # reads the verdicts that the machines of this run kept
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+      - name: Put the results together
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_EXPORT_APPS: ${{ needs.page-export-list.outputs.apps }}
+        run: |
+          set -o pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'page-export-*' --dir verdicts || echo "no verdict came"
+          node tests/page-export/run.mjs --collect verdicts | tee -a "$GITHUB_STEP_SUMMARY"
