@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c5472cd062bd" data-compute-hash="d26a26365ae7">
+<html lang="en" data-manifest-hash="3ee256b14615" data-compute-hash="d26a26365ae7">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5WZD8zSb682EY9qNlxNRiGwYSXQSLk3AqHBgcCtQFSw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-W2De+zALhiiBwWJUnPiWzMhRg0wPLVqdib1VPwO6BEk=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kAOpvhxm4WNETKidoFdyOkl7oVO0qunAbiQ4YM4Y6Qw=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-qxjFNl39gmyjG8KRjTg1INxEDk6nevEKKZmRgt/WN2Q=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-51G8w8l1GfR4COc6PxoDTRX9opscfWze4QkUogDpyr8=' 'sha256-5WZD8zSb682EY9qNlxNRiGwYSXQSLk3AqHBgcCtQFSw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J9keVRroE1GYsT2UQyoVT+If9VobuPFzEIAa9MBVuoQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-kAOpvhxm4WNETKidoFdyOkl7oVO0qunAbiQ4YM4Y6Qw=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-qxjFNl39gmyjG8KRjTg1INxEDk6nevEKKZmRgt/WN2Q=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v5.1.0</title>
@@ -3627,6 +3627,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="motiondex-workstation.css">/*
  * motiondex-workstation.css — the parts of the look that only MotionDex has.
  * Copyright 2026 Michal Planicka
@@ -3770,6 +3848,7 @@ main { --p-upright: var(--amber); --p-supine: var(--blue); --p-side: var(--teal)
   [data-lane="pos"] .tl-y::before { content: none; }
   .mx-pk { display: inline; }
 }
+body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says the same */
 @media print {
   main * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .mx-card, .mx-tl, .mx-block :is(.kpi, .q-stat, .sq-grid > *), .ov-tile, .ov-tiles, .tl-counts, .mx-t.mx-t tr { break-inside: avoid; }
@@ -3891,6 +3970,7 @@ main { --p-upright: var(--amber); --p-supine: var(--blue); --p-side: var(--teal)
     </div>
     <div id="mxNotices"></div>
     <p class="chart-note" id="mxStatusHere"></p>
+    <div id="dxLoad" hidden></div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
     <template data-dx-empty="start"><p>No night is open. Open motion files, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="mxInput">Open files</button><button type="button" class="dx-btn" data-act="clickEl" data-target="mxDemo">Example night</button></template>
     <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
@@ -14594,6 +14674,242 @@ main { --p-upright: var(--amber); --p-supine: var(--blue); --p-side: var(--teal)
   window.DexUI = { show, page: () => page };
 })();
 </script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    quiet = { sec, gone: 0, last: now(), then };
+  }
+
+  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
+})();
+</script>
 <script data-inline-src="motiondex-dsp.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("motiondex-dsp.js",function(__require,__exports){
 /* ════════════════════════════════════════════════════════════════════════
  * Copyright 2026 Michal Planicka
@@ -20869,40 +21185,53 @@ const { MOTIONUI } = __require('motiondex-render.js');
     var seq = ++SEQ;
     /* A drop with a recording takes the page at once. A stored export takes it when it is accepted,
        because a refused one leaves the page as it was. */
-    if (
-      files.some(function (f) {
-        return STREAM_SLOTS.indexOf(slotFor(f.name)) >= 0;
-      })
-    )
-      NIGHT_SEQ = seq;
-    setStatus('Reading ' + files.length + ' file(s)…');
-    Promise.all(
-      files.map(function (f) {
-        var slot = slotFor(f.name);
-        return readText(f).then(function (txt) {
-          return { name: f.name, slot: slot, txt: txt };
-        });
-      })
-    ).then(function (read) {
-      if (seq < CLEAR_SEQ) return;
-      /* One bad file used to end the read with an error that nobody caught, and the page kept the line
-         of the act before it (M6). */
-      try {
-        takeDrop(read, files, seq);
-      } catch (e) {
-        if (seq < NIGHT_SEQ) {
-          lateNote('the read of ' + files.length + ' file(s) stopped: ' + ((e && e.message) || String(e)));
-          return;
-        }
-        RESULT = null;
-        setStatus('The read of ' + files.length + ' file(s) stopped: ' + ((e && e.message) || String(e)) + heldNote());
-        setExportReady(Object.keys(SESSIONS).length > 0);
-        MOTIONUI.renderSummary(null);
-      }
+    var hasStream = files.some(function (f) {
+      return STREAM_SLOTS.indexOf(slotFor(f.name)) >= 0;
     });
+    /* A drop with a recording is a load of this page: a ring, a stop button and a worker. */
+    var job = hasStream && window.DexLoad ? jobOpen(files, seq) : null;
+    var read = function () {
+      /* A very large load takes the page at the answer and not at the drop. A "no" thus leaves the page to
+         the night before it (Tern #32226). */
+      if (job && job.asked) job.seq = seq = ++SEQ;
+      if (hasStream) NIGHT_SEQ = seq;
+      setStatus('Reading ' + files.length + ' file(s)…');
+      Promise.all(
+        files.map(function (f) {
+          var slot = slotFor(f.name);
+          return readText(f).then(function (txt) {
+            return { name: f.name, slot: slot, txt: txt };
+          });
+        })
+      ).then(function (got) {
+        if (seq < CLEAR_SEQ || (job && JOBS.indexOf(job) < 0)) return;
+        /* One bad file used to end the read with an error that nobody caught, and the page kept the line
+           of the act before it (M6). */
+        try {
+          takeDrop(got, files, seq, job);
+          failsSay();
+        } catch (e) {
+          if (job) jobFails(job, (e && e.message) || String(e));
+          else dropStops(files, seq, (e && e.message) || String(e));
+        }
+      });
+    };
+    if (job) jobRead(job, read);
+    else read();
   }
 
-  function takeDrop(read, files, seq) {
+  function dropStops(files, seq, why) {
+    if (seq < NIGHT_SEQ) {
+      lateNote('the read of ' + files.length + ' file(s) stopped: ' + why);
+      return;
+    }
+    RESULT = null;
+    setStatus('The read of ' + files.length + ' file(s) stopped: ' + why + heldNote());
+    setExportReady(Object.keys(SESSIONS).length > 0);
+    MOTIONUI.renderSummary(null);
+  }
+
+  function takeDrop(read, files, seq, job) {
     var input = {},
       placed = [],
       aside = [],
@@ -20963,12 +21292,12 @@ const { MOTIONUI } = __require('motiondex-render.js');
       refused++;
       aside.push({ name: r.name, why: o.why });
     });
-    var asideNote = function () {
-      return aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
-    };
+    /* A drop with no recording has nothing to compute, so its load ends here. */
+    if (job && !hasRecording) jobEnd(job, !!own);
+    if (!hasRecording && !own) failNote(asideList(aside));
     if (!hasRecording && seq < NIGHT_SEQ) {
       // a newer act owns the page, and nothing here is a night to keep
-      lateNote('no recording held' + asideNote());
+      lateNote('no recording held' + asideNote(aside));
       return;
     }
     if (own) {
@@ -20981,12 +21310,12 @@ const { MOTIONUI } = __require('motiondex-render.js');
       setExportReady(Object.keys(SESSIONS).length > 0);
       MOTIONUI.renderReview(own.review);
       var nEl = own.review.elements.length;
-      setStatus(ownName + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote() + heldNote());
+      setStatus(ownName + ' — MotionDex export shown as stored, not recomputed · ' + nEl + ' session' + (nEl === 1 ? '' : 's') + asideNote(aside) + heldNote());
       return;
     }
     if (refused) {
       // a refused file leaves the screen as it was, and the status line carries each reason
-      setStatus('No stored export was read' + asideNote());
+      setStatus('No stored export was read' + asideNote(aside));
       return;
     }
     if (!hasRecording) {
@@ -20996,7 +21325,20 @@ const { MOTIONUI } = __require('motiondex-render.js');
       setExportReady(Object.keys(SESSIONS).length > 0);
       return;
     }
-    var result = MOTIONDSP.compute(input);
+    if (job) {
+      jobCompute(job, input, function (result) {
+        showDrop(result, placed, aside, files, seq);
+      });
+      return;
+    }
+    showDrop(MOTIONDSP.compute(input), placed, aside, files, seq);
+  }
+
+  function asideNote(aside) {
+    return aside.length ? ' · set aside ' + aside.length + ': ' + asideList(aside) : '';
+  }
+
+  function showDrop(result, placed, aside, files, seq) {
     // a file of another session was read and then set aside, so the line must not count it as read
     ((result && result.setAside) || []).forEach(function (a) {
       placed = placed.filter(function (r) {
@@ -21022,11 +21364,12 @@ const { MOTIONUI } = __require('motiondex-render.js');
     // The name says whether the capture box or a vendor app wrote the file, which the sidecar ledger reads.
     if (result && names.length) result.fname = names[0];
     var kept = hasRows(result);
+    if (!kept) failNote(names.join(', ') + ' (no row parsed)');
     var newest = kept && keepSession(result, seq);
     if (seq < NIGHT_SEQ) {
       // a late night is in the store and can be exported, and the page stays with the newer act (M1)
       if (kept) setExportReady(true);
-      lateNote((!kept ? 'no recording held' : names.join(', ') + (newest ? ' held, not shown' : ' not held, because a newer copy of this night is')) + asideNote() + untimedNote);
+      lateNote((!kept ? 'no recording held' : names.join(', ') + (newest ? ' held, not shown' : ' not held, because a newer copy of this night is')) + asideNote(aside) + untimedNote);
       return;
     }
     /* A FILE WITH NO PARSED ROW IS NOT A SESSION. It was kept under a sequence key, so the status
@@ -21035,13 +21378,13 @@ const { MOTIONUI } = __require('motiondex-render.js');
     if (!kept) {
       RESULT = null;
       MOTIONUI.renderSummary(result);
-      setStatus('No row parsed from ' + names.join(', ') + ' — not kept as a session' + asideNote() + heldNote());
+      setStatus('No row parsed from ' + names.join(', ') + ' — not kept as a session' + asideNote(aside) + heldNote());
       setExportReady(Object.keys(SESSIONS).length > 0);
       return;
     }
     RESULT = result;
     MOTIONUI.renderSummary(RESULT);
-    setStatus(names.length + ' of ' + files.length + ' file(s): ' + names.join(', ') + asideNote() + untimedNote + sessionNote());
+    setStatus(names.length + ' of ' + files.length + ' file(s): ' + names.join(', ') + asideNote(aside) + untimedNote + sessionNote());
     setExportReady(true);
   }
 
@@ -21072,10 +21415,15 @@ const { MOTIONUI } = __require('motiondex-render.js');
      written by JS, so it never inherited the `.show` call every other node makes in the same statement
      that writes its buttons: `#mxExport` was being enabled inside a container with a 0x0 rect, and a real
      click was rejected "Element is not visible". Enabling the button and revealing its bar are one act. */
-  function setExportReady(on) {
+  /* No export while a load runs: the held sessions would leave without the one that is on its way. */
+  function setExportReady(ready) {
     var btn = $('mxExport'),
-      bar = $('exportBar');
-    if (btn) btn.disabled = !on;
+      bar = $('exportBar'),
+      on = ready && !JOBS.length;
+    if (btn) {
+      btn.disabled = !on;
+      btn.title = JOBS.length ? 'Not ready: a recording is still being read' : '';
+    }
     if (bar) bar.classList.toggle('show', !!on);
   }
 
@@ -21113,6 +21461,10 @@ const { MOTIONUI } = __require('motiondex-render.js');
 
   function exportJSON() {
     var list = sessionsSorted();
+    if (JOBS.length) {
+      setStatus('No export yet: a recording is still being read. Export when it is ready.');
+      return;
+    }
     if (!list.length) return;
     if (list.length <= 1) {
       // UNCHANGED: one session exports the same bytes under the same name as before this store existed
@@ -21147,8 +21499,315 @@ const { MOTIONUI } = __require('motiondex-render.js');
   function setStatus(msg) {
     if ($('mxStatus')) $('mxStatus').textContent = msg;
     if ($('mxStatusHere')) $('mxStatusHere').textContent = msg; // the same words above each page
-    /* Each path of a drop ends in a status, also when it fails, so the first and the last one bound the load. */
-    if (document.body && document.body.classList) document.body.classList.toggle('is-loading', msg.indexOf('Reading ') === 0);
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     THE LOAD — a ring, a stop button, and the calculation in a worker
+     ────────────────────────────────────────────────────────────────────────
+     Each drop with a recording is a job. The files of all jobs are read at once, and the calculation takes one
+     job after the other, so two large nights never stand in two workers. The rules of the newest act (above)
+     decide what an older job may show.
+
+     THE WORKER RUNS THE INLINE SCRIPTS OF THIS PAGE, read out of this document, so there is one `compute` and
+     no copy of it. In a browser with no worker, and in the unbuilt page, whose script elements hold no text,
+     the page makes the same call after the ring is drawn.
+     ════════════════════════════════════════════════════════════════════════ */
+  var JOBS = []; // { files, seq, mb, go, at, what, facts, input, take, sec, t0 }, the oldest first
+  var FAILS = []; // the reasons of the loads that failed while another one was still there
+  var LANE = null; // { w, job }: the calculation that runs. w is null when the page makes it
+  var LANE_URL = null; // '' = this page has no worker
+  var RATE = null; // seconds for one MB, measured on this page
+  var ASK_MB = 300;
+  var LANE_SCRIPTS = ['kernel-constants.js', 'dex-export.js', 'clock.js', 'motiondex-dsp.js'];
+  var LANE_NEEDS = ['DexClock', 'DexKernel', 'MOTIONDSP'];
+  /* THE WHOLE CALCULATION AGAINST A SAMPLE OF ITS FIRST PART, on made-up nights of 8 h at 26, 52 and 200 Hz:
+     it needs this many times the pace of the sample. It serves the first load of a page only. */
+  var SAMPLE_TIMES = 1.4;
+
+  /* The body of the worker. Its text travels, so it reads nothing of this file.
+     First it reads a small part of the start and of the end of each stream. That gives the page the two times of
+     each recording at once, and the pace of this computer. */
+  function laneBody(w, needs, times) {
+    if (w.__dexEsm) w.__dexEsm.require('motiondex-dsp.js');
+    var absent = needs.filter(function (n) {
+      return w[n] == null;
+    });
+    function plain(v) {
+      if (!v || typeof v !== 'object' || w.ArrayBuffer.isView(v)) return;
+      Object.keys(v).forEach(function (k) {
+        /* The axis carries the function that corrected the rows. Nothing reads it after that, and it cannot travel. */
+        if (typeof v[k] === 'function') delete v[k];
+        else plain(v[k]);
+      });
+    }
+    w.onmessage = function (e) {
+      var D = w.MOTIONDSP,
+        input = e.data.input,
+        facts = [],
+        all = 0,
+        part = 0,
+        t = w.performance.now();
+      try {
+        ['acc', 'chestAcc', 'gyro', 'mag'].forEach(function (slot) {
+          var txt = input[slot];
+          if (!txt) return;
+          var head = txt.slice(0, 2e6),
+            cut = txt.indexOf('\n', Math.max(0, txt.length - 4000)),
+            a = D.parseSensorXYZ(head, { runsText: input[slot + 'Runs'] }),
+            /* The sidecar counts rows from the start of the file, so it does not fit the end. Only the time is read. */
+            b = D.parseSensorXYZ(txt.slice(0, txt.indexOf('\n') + 1) + txt.slice(cut + 1), { runsText: null });
+          all += txt.length;
+          part += head.length;
+          facts.push({ slot: slot, from: a.length ? a[0].tMs : null, to: b.length ? b[b.length - 1].tMs : null });
+        });
+        var sec = (w.performance.now() - t) / 1000;
+        w.postMessage({ type: 'facts', facts: facts, sec: part ? ((sec * all) / part) * times : null });
+        var r = D.compute(input);
+        plain(r);
+        w.postMessage({ type: 'done', r: r });
+      } catch (err) {
+        w.postMessage({ type: 'error', message: (err && err.message) || String(err) });
+      }
+    };
+    w.postMessage(absent.length ? { type: 'cannot' } : { type: 'ready' });
+  }
+  function laneUrl() {
+    if (LANE_URL !== null) return LANE_URL;
+    var src = LANE_SCRIPTS.map(function (n) {
+      var el = document.querySelector('script[data-inline-src="' + n + '"]');
+      return el ? el.textContent : '';
+    });
+    var whole =
+      typeof Worker === 'function' &&
+      src.every(function (t) {
+        return t.trim();
+      });
+    LANE_URL = whole
+      ? URL.createObjectURL(
+          new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ', ' + SAMPLE_TIMES + ');'], { type: 'application/javascript' })
+        )
+      : '';
+    return LANE_URL;
+  }
+
+  function jobOpen(files, seq) {
+    var mb =
+      files.reduce(function (a, f) {
+        return a + f.size;
+      }, 0) / 1e6;
+    var job = { files: files, seq: seq, mb: mb, go: null, at: 1, what: 'reading the files', facts: [], input: null, take: null, sec: null, t0: 0 };
+    JOBS.push(job);
+    setExportReady(false);
+    return job;
+  }
+  /* A very large load asks first, and nothing of it is read before the answer. */
+  function jobRead(job, read) {
+    if (job.mb > ASK_MB) {
+      job.asked = true;
+      job.go = read;
+    }
+    loadPanel();
+    if (!job.go) read();
+  }
+  function jobCompute(job, input, take) {
+    job.input = input;
+    job.take = take;
+    lanePump();
+  }
+  /* A later load writes over the status line, so the reason of a load that failed waits here for the last line
+     (Tern #32226). With no other load, the line of the failure itself stays. */
+  function failNote(text) {
+    if (JOBS.length) FAILS.push(text);
+  }
+  function failsSay() {
+    if (JOBS.length || !FAILS.length) return;
+    setStatus(($('mxStatus') || {}).textContent + ' · Not read: ' + FAILS.join('; '));
+    FAILS = [];
+  }
+  /* Takes the job off the list, with its worker. "Ready" is only for a load that gave a result. */
+  function jobEnd(job, good) {
+    JOBS = JOBS.filter(function (j) {
+      return j !== job;
+    });
+    if (LANE && LANE.job === job) {
+      if (LANE.w) LANE.w.terminate();
+      LANE = null;
+    }
+    if (!JOBS.length) {
+      if (good) window.DexLoad.done();
+      else window.DexLoad.stop();
+    }
+    setExportReady(Object.keys(SESSIONS).length > 0);
+  }
+  function jobDone(job, result) {
+    RATE = job.mb > 0 ? (performance.now() - job.t0) / 1000 / job.mb : RATE;
+    jobEnd(job, hasRows(result));
+    try {
+      job.take(result);
+    } catch (e) {
+      jobStops(job, (e && e.message) || String(e));
+    }
+    failsSay();
+    lanePump();
+  }
+  function jobFails(job, why) {
+    jobEnd(job, false);
+    jobStops(job, why);
+    failsSay();
+    lanePump();
+  }
+  function jobStops(job, why) {
+    failNote(
+      job.files
+        .map(function (f) {
+          return f.name;
+        })
+        .join(', ') +
+        ' (' +
+        why +
+        ')'
+    );
+    dropStops(job.files, job.seq, why);
+  }
+  /* Clear all, and the stop button: each job goes, and the answer of its worker has no place to go. */
+  function jobsDrop() {
+    JOBS.slice().forEach(function (j) {
+      jobEnd(j, false);
+    });
+    if (window.DexLoad) window.DexLoad.stop();
+  }
+  function loadStop() {
+    jobsDrop();
+    setStatus('Stopped. Nothing of this load is on the page.' + heldNote());
+    failsSay();
+  }
+
+  var FACT_NAMES = { acc: 'Wrist', chestAcc: 'Chest', gyro: 'Rotation', mag: 'Magnetic field' };
+  function factLine(f) {
+    var at = function (ms) {
+      if (ms == null) return 'time not known';
+      return new Date(ms).toLocaleString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    };
+    return FACT_NAMES[f.slot] + ': ' + at(f.from) + ' to ' + at(f.to);
+  }
+  /* The panel is drawn from the state of the jobs, so a question or a second drop can come at any time. */
+  function loadPanel() {
+    var L = window.DexLoad,
+      asks = JOBS.filter(function (j) {
+        return j.go;
+      })[0],
+      job = LANE ? LANE.job : JOBS[0];
+    if (asks) {
+      L.ask({
+        title: 'These files are very large',
+        text: 'They hold ' + Math.round(asks.mb) + ' MB. The work can need more than ' + Math.round(asks.mb / 30) + ' seconds and much memory. You can stop it at any time.',
+        yes: 'Read the files',
+        no: 'Do not read them',
+        go: function () {
+          var go = asks.go;
+          asks.go = null;
+          loadPanel();
+          go();
+        },
+        stop: function () {
+          jobEnd(asks, false);
+          setStatus('The files were not read.' + heldNote());
+          failsSay();
+          if (JOBS.length) loadPanel();
+        }
+      });
+      return;
+    }
+    if (!job) return;
+    L.start({ title: 'Reading the recording, then its movement and breathing', steps: 3, stop: loadStop, since: job.t0 });
+    L.facts(job.facts.map(factLine));
+    L.step(job.at, job.what + (JOBS.length > 1 ? ' (' + (JOBS.length - 1) + ' more to do)' : ''), job.sec);
+    if (LANE && LANE.w) laneWatch(LANE);
+  }
+  /* A WORKER CAN DIE WITH NO WORD, so silence has a limit. It is far above the slowest run that was measured. */
+  function laneWatch(lane) {
+    var sec = Math.round(60 + 3 * lane.job.mb);
+    window.DexLoad.watch(sec, function () {
+      if (LANE === lane) jobFails(lane.job, 'no answer from the calculation in ' + sec + ' s');
+    });
+  }
+
+  function lanePump() {
+    if (LANE) return;
+    var job = JOBS.filter(function (j) {
+      return j.input;
+    })[0];
+    if (!job) {
+      if (JOBS.length) loadPanel();
+      return;
+    }
+    var lane = { w: null, job: job };
+    if (laneUrl()) {
+      try {
+        lane.w = new Worker(LANE_URL);
+      } catch (_e) {}
+    }
+    LANE = lane;
+    job.t0 = performance.now();
+    job.sec = RATE === null ? null : RATE * job.mb;
+    job.at = 2;
+    job.what = 'the start and the end of each recording';
+    if (!lane.w) {
+      lanePage(lane);
+      return;
+    }
+    /* An answer of a worker that the page left is never shown: `jobEnd` ends the worker, and this test stops a
+       message that was on its way (Tern #32091, case 2). */
+    lane.w.onmessage = function (e) {
+      if (LANE === lane) laneTakes(lane, e.data);
+    };
+    lane.w.onerror = function (e) {
+      if (e.preventDefault) e.preventDefault();
+      if (LANE !== lane) return;
+      if (job.input) lanePage(lane);
+      else jobFails(job, e.message || 'the worker stopped, with no reason given');
+    };
+    lane.w.onmessageerror = function () {
+      if (LANE === lane) jobFails(job, 'an answer of the worker could not be read');
+    };
+    loadPanel();
+  }
+  /* The page makes the calculation: there is no worker, or it cannot take the night. */
+  function lanePage(lane) {
+    var job = lane.job;
+    if (lane.w) lane.w.terminate();
+    lane.w = null;
+    LANE_URL = '';
+    job.at = 3;
+    job.what = 'position, movement and breathing';
+    loadPanel();
+    setTimeout(function () {
+      if (LANE !== lane) return;
+      var result;
+      try {
+        result = MOTIONDSP.compute(job.input);
+      } catch (e) {
+        jobFails(job, (e && e.message) || String(e));
+        return;
+      }
+      jobDone(job, result);
+    }, 30);
+  }
+  function laneTakes(lane, d) {
+    var job = lane.job;
+    if (d.type === 'cannot') lanePage(lane);
+    else if (d.type === 'ready') {
+      lane.w.postMessage({ input: job.input });
+      job.input = null; // the worker holds it now
+      laneWatch(lane);
+    } else if (d.type === 'facts') {
+      job.facts = d.facts;
+      if (job.sec === null) job.sec = d.sec;
+      job.at = 3;
+      job.what = 'position, movement and breathing';
+      loadPanel();
+    } else if (d.type === 'error') jobFails(job, d.message);
+    else if (d.type === 'done') jobDone(job, d.r);
   }
 
   function wire() {
@@ -21195,8 +21854,10 @@ const { MOTIONUI } = __require('motiondex-render.js');
     if ($('mxClear'))
       $('mxClear').addEventListener('click', function () {
         CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
+        jobsDrop();
         RESULT = null;
         SESSIONS = {};
+        FAILS = [];
         _mxSeq = 0;
         ['mxKpiGrid', 'mxSensorCard', 'mxPositionCard', 'mxEffortCard', 'mxActivityCard', 'mxQualityCard'].forEach(function (id) {
           var el = $(id);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="57bf2efff2ea" data-compute-hash="ca8a84e4717e">
+<html lang="en" data-manifest-hash="33edb15e958a" data-compute-hash="6b6e5c3614dc">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5L61qba5GFHzPjETjT7F2F8aFgea1dPrLEg/gOxVzJI=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-zmSRhz1gHChbxpNTi2/sLoPufyr9Sh7vrY5vM8aeCbw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-51G8w8l1GfR4COc6PxoDTRX9opscfWze4QkUogDpyr8=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E7DpYoWCq4G01yoa7rodOx8ErPkG04ggwsMFTE/h5o8=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-WoN+vj3PcYLZw5smvLT5zGtF7ZC+/zdizKaPZCHh+tE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-ahmZ2xJ2JBWlDwHmEchmL0Fc3VJ6IhCppn2rMhwF2tk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-mR2gpOc+w1xR5/hZuOE5+yqS/ce7Ib9pveRjERLbACM=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qDow19xqN0sDDT9RDcBg8H1yP4Ns0ZLxZXs5RiZ1V7o=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v5.1.0</title>
@@ -2920,13 +2920,9 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 /* ── STATUS BAR ────────────────────────────────────────────── */
 /* #statusBar removed — setStatus() targets #procStatus; this rule was dead code */
 
-/* ── PROGRESS ──────────────────────────────────────────────── */
-.progress { height:6px; background:var(--surface2); border-radius:4px; display:none; margin:0 0 12px; overflow:hidden; }
-.progress.show { display:block; }
-.progress-bar { height:100%; background:linear-gradient(90deg,var(--blue),var(--teal)); border-radius:4px; transition:width .3s; width:0; box-shadow:0 0 12px rgba(61,224,208,.45); }
-
 /* ── ERROR / STATUS ────────────────────────────────────────── */
 .error { font-size:12px; color:var(--red); min-height:0; margin-bottom:8px; }
+body.is-loading .proc-status { display:none !important; } /* the ring says the same */
 .proc-status { font-size:12px; color:var(--teal); min-height:0; margin-bottom:8px; font-weight:600; letter-spacing:.02em; }
 
 /* ── SECTION DIVIDERS ──────────────────────────────────────── */
@@ -5479,7 +5475,7 @@ body.light .metric.cite-note {
   .chart-wrap,.chart-card{break-inside:avoid}
   body{background:#fff!important;color:#000!important}
 }
-#progressWrap, #errorMsg, #procStatus { order:-2; }
+#dxLoad, #errorMsg, #procStatus { order:-2; }
 #uploadArea                           { order:-1; }
 #results                              { order:1; }
 #userProfilePanel                     { order:9; margin-top:var(--sp-5) !important; }
@@ -6784,6 +6780,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="oxydex-workstation.css">/*
  * oxydex-workstation.css — the parts of the look that only OxyDex has.
  * Copyright 2026 Michal Planicka
@@ -7153,7 +7227,7 @@ main .prof-derived-item .org, .ov-tiles .ov-tv small { display: inline-block; }
 <template data-dx-empty="other"><p>This recording has no result for this page.</p></template>
 
 <!-- Loading bar / status — positioned ABOVE upload area so it stays visible on mobile during file ingestion -->
-<div id="progressWrap" class="progress" role="progressbar" aria-label="Processing"><div id="progressBar" class="progress-bar" style="width:0"></div></div>
+<div id="dxLoad" hidden></div>
 <div id="errorMsg" class="error hidden"></div>
 <div id="procStatus" class="proc-status"></div>
 
@@ -18892,6 +18966,242 @@ function _oxyOdiShownBand(odi) {
   };
 })(typeof self !== 'undefined' ? self : globalThis);
 </script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    quiet = { sec, gone: 0, last: now(), then };
+  }
+
+  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
+})();
+</script>
 <!-- ESM-MIGRATION Phase 4: namespaced load — the DSP attaches ONLY its namespace (no bare-global
      spray on this page); the UI modules import their DSP helpers explicitly (destructured from
      the namespace _bare surface). The spray still serves the non-namespaced classic realms
@@ -19462,9 +19772,12 @@ function profileAutoDetectUpdate(allNights) {
   // Auto-fill HR rest (p5 + 8) if user hasn't manually set it
   // Detected resting HR → shared DETECTED tier (NOT manual identity). window._upHRrest
   // (set above) still feeds the Karvonen zones; the unified panel shows it as "detected".
-  if (hrRestEst && window.DexProfile) {
+  // `_floor` lets the panel name the rate of the night beside the awake estimate. A load with no
+  // pulse clears it, so the floor of an earlier file does not stay.
+  if (window.DexProfile) {
     try {
-      window.DexProfile.prefillFrom({ hrRest: hrRestEst });
+      window.DexProfile.setDetected(hrRestEst ? { hrRest: hrRestEst, _floor: hrFloorMed } : {});
+      if (hrRestEst) window.DexProfile.prefillFrom({ hrRest: hrRestEst });
     } catch {}
   }
 
@@ -19479,6 +19792,9 @@ function profileAutoDetectUpdate(allNights) {
       window.DexProfile.prefillFrom({ vo2: vo2Med });
     } catch {}
   }
+
+  // The panel drew itself before the load. Without this step it keeps the typical values on the screen.
+  if (window._oxyPanel) window._oxyPanel.refresh();
 
   profileDerivedUpdate();
   // No upSave: auto-detected values live in the DETECTED tier (prefillFrom above), never
@@ -19517,7 +19833,6 @@ function recomputeFromProfile() {
         n.vo2est.hrRest = hrRest;
         n.vo2est.hrMax = hrMax;
         n.vo2est.hrMaxSource = _hm.source;
-        n.vo2est.label = B.oxyVo2Label(_newVo2, _age, !_given);
         n.vo2est.ageAssumed = !_given;
         n.vo2est.rmssdAdj = _rmssdAdj;
         n.vo2est.vo2est = _newVo2;
@@ -19526,6 +19841,7 @@ function recomputeFromProfile() {
         var _vc = upVO2category(_newVo2);
         if (_vc) {
           n.vo2est.vo2Category = _vc.label;
+          n.vo2est.label = _vc.label; // one table for both texts
           n.vo2est.vo2Pct = _vc.pct;
           n.vo2est.vo2Assumed = _vc.assumed;
         }
@@ -19703,6 +20019,12 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
     },
     ageGiven: function () {
       return null;
+    },
+    /* A batch of files starts, before anything of the batch before it is dropped. */
+    batchStart: function (_files) {},
+    /* How one file is read. The page reads them one after the other, so that its ring moves and Stop works. */
+    readFile: function (f) {
+      return readFile(f);
     }
   });
   function setHooks(h) {
@@ -20213,6 +20535,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
   }
 
   function handleFiles(files) {
+    _ui.batchStart(files);
     safeStyle('errorMsg', 'display', 'none');
     // SELF-INGEST: a fresh load starts NON-review; readFile re-sets window._oxyReview only when an
     // envelope is among the dropped files (renderAll honors it only if every loaded night is from it).
@@ -20222,7 +20545,9 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
     // N2 (PRIVACY-SECURITY-AUDIT-2026-07-13): removed a console.log dumping every dropped filename.
     var _rEl = safeEl('results');
     if (!_rEl) return;
-    _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…</div>';
+    // The nights that are open stay on the page until the new ones are ready.
+    var _count = files.length + ' file' + (files.length > 1 ? 's' : '');
+    if (!Object.keys(allNights).length) _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + escHTML(_count) + '…</div>';
     safeStyle('results', 'display', 'block');
     _ui.setProgress(3);
 
@@ -20238,7 +20563,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
     }
 
     var promises = files.map(function (f) {
-      return readFile(f).then(function (r) {
+      return _ui.readFile(f).then(function (r) {
         onFileComplete();
         return r;
       });
@@ -20404,6 +20729,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
         }, 30);
       })
       .catch(function (e) {
+        _ui.setProgress(0);
         var errEl = document.getElementById('results');
         if (errEl) {
           errEl.innerHTML =
@@ -30071,9 +30397,6 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
       ? { v: e, source: 'your entry', entered: true }
       : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
   }
-  function oxyVo2Label(vo2, age, ageAssumed) {
-    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
-  }
 
   // `ageGiven` === false: the caller passes a default age that nobody entered.
   function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
@@ -30193,7 +30516,7 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: oxyVo2Label(vo2est, age, ageAssumed),
+      label: vo2Category, // one class text: the table by age and sex (upVO2category) is its only source
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
     });
@@ -30512,7 +30835,8 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
     // ── LTHR estimate (Lactate Threshold HR) ─────────────────────
     // Conservative: HRmax × 0.88 (Seiler 2010 estimate for recreational athletes)
     var lthr = Math.round(hrMax * 0.88);
-    var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
+    var lthrNote =
+      'The LTHR is an estimate of its own: 0.88 of the highest heart rate. It is not a limit of a zone. Confirm it with a field test (30 minutes at maximum effort, average of the last 20 minutes).';
 
     return oxyLimitKarv({
       hrRest: hrRest,
@@ -33474,7 +33798,6 @@ if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(window.oxyPr
     oxyProfileLimitBlock,
     oxySummaryWithout,
     oxyHrMaxOf,
-    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,
@@ -36635,6 +36958,18 @@ window.syncNightRail = function (activeIdx) {
 //    Shared by the main dashboard and each night's detail panel so the
 //    card is always visible, not buried inside the collapsed night row.
 //    BP Projection REMOVED 2026-06-21 (external-review WP-A).
+function _oxyNoPulse(n) {
+  var s = n && n.hrSeries;
+  return !!(
+    n &&
+    ((n.stats && n.stats.hrColumnAbsent === true) ||
+      (Array.isArray(s) &&
+        s.length > 0 &&
+        s.every(function (v) {
+          return v == null;
+        })))
+  );
+}
 function renderProjectionCards(n) {
   var html = '<div class="sec-label">Performance Projection</div>';
   if (!n || !n.vo2est) {
@@ -36646,10 +36981,14 @@ function renderProjectionCards(n) {
       evBadge('vo2est') +
       'VO₂max Estimate</span>' +
       '<span class="proj-badge proj-warn">No estimate</span></div>' +
-      '<div class="proj-disclaimer">⚠️ Not enough signal to estimate. ' +
-      'These need a continuous recording of roughly an hour or more with enough ' +
-      'motion-free heart-rate samples. Re-import a full overnight raw O2Ring CSV ' +
-      '(JSONL summary imports do not carry these fields).</div></div></div>'
+      '<div class="proj-disclaimer">⚠️ ' +
+      (_oxyNoPulse(n)
+        ? 'The file has no pulse value, and this estimate needs the pulse. A longer recording does not change that.'
+        : 'Not enough signal to estimate. ' +
+          'These need a continuous recording of roughly an hour or more with enough ' +
+          'motion-free heart-rate samples. Re-import a full overnight raw O2Ring CSV ' +
+          '(JSONL summary imports do not carry these fields).') +
+      '</div></div></div>'
     );
   }
   html += '<div class="proj-grid">';
@@ -36699,8 +37038,6 @@ function renderProjectionCards(n) {
         '</span></div>';
     html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-neutral">' + escHTML(v.vo2est) + ' ml/kg/min</span></div>';
     html += '</div>';
-    // The label keeps its own line after vo2Conf left (#25122 card 2): it carries the "(assumed)" note of the age.
-    if (v.label) html += '<div class="proj-note">' + escHTML(v.label) + '</div>';
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + escHTML(v.disclaimer) + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + escHTML(v.formula) + '</div>';
     html += '</div>';
@@ -37155,10 +37492,14 @@ function oxyStageNetSection(n, idx) {
   if (!window.OxyDexStager.netPeek(n)) {
     window.OxyDexStager.netQueue(n, function () {
       var el = typeof document !== 'undefined' ? document.getElementById(slot) : null;
-      if (el && el.getAttribute('data-night') === key) el.innerHTML = oxyStageNetInner(n);
+      if (!el || el.getAttribute('data-night') !== key) return;
+      el.removeAttribute('data-late');
+      el.innerHTML = oxyStageNetInner(n);
     });
   }
-  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '">' + oxyStageNetInner(n) + '</div>';
+  /* `data-late`: the ring of dex-load.css turns here while the stages of the shown night are awaited. */
+  var late = window.OxyDexStager.netPeek(n) ? '' : ' data-late=""';
+  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '"' + late + '>' + oxyStageNetInner(n) + '</div>';
 }
 function nightTraces(n) {
   var sp = n.spo2Series,
@@ -39050,6 +39391,11 @@ function _oxyConfirmReasonText(F) {
   if (F.confirmReason === 'no-surge-time') return 'none of the ' + F.surgesSeen + ' surges of the paired ECG has a readable time';
   return String(F.confirmReason);
 }
+/* True when the night was read and holds no oxygen value. The card and the CSV cell both ask here. */
+function _oxyNoOxygen(n) {
+  return !!(n && n.stats && (n.stats.spo2MeasuredSec === 0 || n.stats.nSpo2 === 0));
+}
+
 function oxyComputeFusion(n, ecg) {
   if (!n || !ecg) return null;
   var s = n.stats || {},
@@ -39253,6 +39599,7 @@ function oxyComputeFusion(n, ecg) {
     surgesSeen: surgesSeen,
     surgesNoTime: surgesSeen == null ? null : surgesSeen - surges.length,
     desIdxTimed: desIdxTimed,
+    noOxygen: _oxyNoOxygen(n),
     coveredDesats: coveredDesats,
     coveragePct: coveragePct,
     confPct: confPct,
@@ -39336,7 +39683,7 @@ function oxyEcgFusionSection(n, ecg) {
     rSd = rstat ? _oxyNum(rstat.sd) : null,
     rMed = rstat ? _oxyNum(rstat.median) : null;
   var desScored = F.desScored != null ? F.desScored : desN,
-    noOx = !!(n && n.stats && (n.stats.spo2MeasuredSec === 0 || n.stats.nSpo2 === 0)),
+    noOx = _oxyNoOxygen(n),
     whyNull = _oxyConfirmReasonText(F);
   /* FU-1 (Tern #26448) — the coverage reason is ONE text for the tile and the story. The story said "desats
      here look non-apneic" for a night whose desaturations the ECG did not see. */
@@ -40144,7 +40491,8 @@ function oxyConfirmedApneaCsv(F) {
     cov = F.coveredDesats,
     why = _oxyConfirmReasonText(F),
     cell;
-  if (!scored) cell = 'no scored desaturations this night';
+  if (F.noOxygen) cell = 'not asserted: the file has no oxygen value';
+  else if (!scored) cell = 'no scored desaturations this night';
   else if (why) cell = 'not asserted: ' + why;
   else if (cov == null) cell = 'not asserted: the paired ECG has no usable recording window';
   else if (cov === 0) cell = 'not asserted: the paired ECG overlaps none of the desaturations';
@@ -45888,10 +46236,6 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
   };
   legend();
   if ($('dexProfilePanel') && typeof MutationObserver === 'function') new MutationObserver(legend).observe($('dexProfilePanel'), { childList: true, subtree: true });
-  /* The progress bar of the app stands open while a file loads, and the shell reads a class on <body>. */
-  const prog = $('progressWrap');
-  const busy = () => body.classList.toggle('is-loading', !!prog && prog.style.display !== 'none' && prog.style.display !== '');
-  if (prog) new MutationObserver(busy).observe(prog, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(() => {
     if (!N) return;
     pair();
@@ -45938,16 +46282,19 @@ Object.defineProperty(window, 'allNights', {
 // ═══════════════════════════════════════════
 // UI helpers
 // ═══════════════════════════════════════════
+/* The DSP names its place in a load: 0 is a stop, 95 the drawing, 100 the end. The panel of dex-load-render.js
+   shows it, and the reader below counts the files. A batch that ends while another one still reads ends nothing. */
 function setProgress(pct) {
-  var pw = document.getElementById('progressWrap'),
-    pb = document.getElementById('progressBar');
-  if (!pw || !pb) return;
-  pw.style.display = 'block';
-  pb.style.width = pct + '%';
-  if (pct >= 100)
-    setTimeout(function () {
-      pw.style.display = 'none';
-    }, 600);
+  if (!READ || READ.done < READ.total) return;
+  if (pct > 0 && pct < 95) return;
+  if (pct >= 95 && pct < 100) {
+    window.DexLoad.step(READ.total + 1, 'drawing the pages');
+    return;
+  }
+  READ = null;
+  if (pct >= 100) window.DexLoad.done();
+  else window.DexLoad.stop();
+  stagePump(); // stages that still run get their ring back
 }
 function setStatus(msg) {
   var el = document.getElementById('procStatus');
@@ -45986,6 +46333,9 @@ function addMoreFiles() {
 }
 function clearAll() {
   allNights = {};
+  READ = null;
+  stagePump();
+  window.DexLoad.stop();
   // SECURITY-REMEDIATION-2026-07-11 F5: "Clear" also drops the persisted raw-recording cache keys
   // (F4 stopped writing them, but old entries can linger from a prior version). removeItem is a no-op
   // on absent keys. A suite-wide "erase all data on this device" lives in dex-forget.js (profile panel).
@@ -46005,12 +46355,278 @@ function clearAll() {
   setIfPresent('results', 'innerHTML', '');
   safeStyle('results', 'display', 'none');
   safeStyle('errorMsg', 'display', 'none');
-  safeStyle('progressWrap', 'display', 'none');
-  safeStyle('progressBar', 'width', '0%');
   if (window.OxyLook) window.OxyLook.clear();
   setStatus('');
   reset();
 }
+
+// ═══════════════════════════════════════════
+// THE LOAD — one file after the other, with a ring and a stop button
+// ═══════════════════════════════════════════
+/* The page reads the files itself. One night of 1 Hz needs a part of a second, so a pause between two files keeps
+   the ring and the buttons alive. The slow part is the sleep stages, and those have a worker (below).
+   STOP drops the whole batch: the reads that wait never end, so `handleFiles` adds nothing, and what the read
+   files left in the bags of the page goes back to its state before the batch. Files that come during a load
+   join its batch, and a load whose files are all read is complete: `ends` holds the counts where one is. */
+let READ = null; // { total, done, mb, doneMb, asks, keep, ends, chain, t0, from }
+const ASK_MB = 50;
+const READ_BAGS = ['_csvParseErrors', '_oxyRtcSidecarEmpty', '_oxyRtcLog', '_oxyAcqEvidence', '_oxyReview', '_oxyW2R', '_oxyW2', '_oxyW2S'];
+const never = () => new Promise(() => {});
+const sizeMb = (f) => f.size / 1e6;
+
+function bagsKeep() {
+  return READ_BAGS.map((k) => {
+    const v = window[k];
+    return Array.isArray(v) ? v.slice() : v && typeof v === 'object' ? Object.assign({}, v) : v;
+  });
+}
+function bagsRenew(run) {
+  if (!run.ends.delete(run.done)) return;
+  run.keep = bagsKeep();
+}
+function readPanel() {
+  READ.asks = false;
+  READ.t0 = performance.now();
+  READ.from = READ.doneMb;
+  window.DexLoad.start({ title: 'Reading the files, then drawing the pages', steps: READ.total + 1, key: 'read', size: READ.mb - READ.doneMb, stop: readStop });
+}
+function batchStart(files) {
+  const mb = files.reduce((a, f) => a + sizeMb(f), 0);
+  stageRing = null; // the panel belongs to the read now, and to its question
+  if (READ) {
+    READ.ends.add(READ.total);
+    if (READ.done === READ.total) bagsRenew(READ);
+    READ.total += files.length;
+    READ.mb += mb;
+    if (!READ.asks) readPanel();
+    return;
+  }
+  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), ends: new Set(), chain: Promise.resolve(), t0: 0, from: 0 };
+  if (!READ.asks) {
+    readPanel();
+    return;
+  }
+  const run = READ;
+  run.chain = new Promise((go) => {
+    window.DexLoad.ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(mb)} MB. The page reads one file after the other and does not answer while it works on a large one. You can stop between two files.`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: () => {
+        if (READ !== run) return;
+        readPanel();
+        go();
+      },
+      stop: readStop
+    });
+  });
+}
+function readFileInTurn(f) {
+  const run = READ;
+  const out = run.chain.then(() => (READ === run ? readOne(run, f) : never()));
+  run.chain = out;
+  return out;
+}
+function readOne(run, f) {
+  /* Seconds for the whole load, from the files of this load that are ready. */
+  const got = run.doneMb - run.from,
+    gone = (performance.now() - run.t0) / 1000;
+  window.DexLoad.step(run.done + 1, `reading file ${run.done + 1} of ${run.total}`, got > 0 ? (gone / got) * (run.mb - run.from) : null);
+  const limit = Math.round(60 + 20 * sizeMb(f));
+  window.DexLoad.watch(limit, () => {
+    readStop();
+    showError(`${f.name}: no answer from the file in ${limit} s. The page kept nothing of this load.`);
+  });
+  return new Promise((go) => setTimeout(go, 20)) // the ring moves before the page works
+    .then(() => {
+      if (READ !== run) return never();
+      bagsRenew(run); // the nights of the load before this one are on the page
+      return window.OxyDex._bare.readFile(f);
+    })
+    .then(
+      (night) => {
+        if (READ !== run) return never();
+        run.done++;
+        run.doneMb += sizeMb(f);
+        return night;
+      },
+      (why) => {
+        run.done = run.total; // the batch is over: `handleFiles` shows the reason, and that ends the ring
+        throw why;
+      }
+    );
+}
+function readStop() {
+  if (!READ) return;
+  bagsRenew(READ);
+  READ_BAGS.forEach((k, i) => {
+    window[k] = READ.keep[i];
+  });
+  READ = null;
+  window.DexLoad.stop();
+  setStatus('');
+  setIfPresent('fileInput', 'value', '');
+  if (!Object.keys(allNights).length) {
+    setIfPresent('results', 'innerHTML', '');
+    safeStyle('results', 'display', 'none');
+  }
+  stagePump();
+}
+
+// ═══════════════════════════════════════════
+// THE STAGE WORKER — the page stays usable while the network scores a night
+// ═══════════════════════════════════════════
+/* The worker runs three inline scripts of this page, read out of this document, so there is one stager and no
+   copy of it. In a browser with no worker, and in the unbuilt page whose script elements hold no text, the
+   stager's own queue does the work on the page.
+   The night on the page goes first. An answer belongs to one series and never to a place on the page, so a night
+   that left the page cannot write into the night after it. No export holds a stage, so none waits for one. */
+const STAGE_SCRIPTS = ['tools/stage-lab-core.mjs', 'tools/seqnet-infer.mjs', 'oxydex-stager.js'];
+const stager = window.OxyDexStager;
+const pageQueue = stager && stager.netQueue;
+const stageOf = new WeakMap(); // the SpO₂ series of a night → its answer
+let stageJobs = []; // { night, key, done, t0 }
+let stageBusy = null; // the job that runs
+let stageRing = null; // the job that the ring waits for
+let stageLane = null; // { w, ready }
+let stageUrl = null; // '' = this page has no worker
+let stageRate = null; // seconds for one epoch, measured on this page
+
+/* The body of the worker. Its text travels, so it reads nothing of this file. */
+function stageBody(w) {
+  let S = null,
+    net = null;
+  try {
+    S = w.__dexEsm.require('oxydex-stager.js');
+  } catch {}
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (d.net !== undefined) {
+      net = S.readBuiltinNet({ getElementById: () => (d.net === null ? null : { textContent: d.net }) });
+      return;
+    }
+    const t = w.performance.now();
+    w.postMessage({ out: net.net ? S.oxyNetStages(net.net, d.spo2, d.hr) : { err: net.why }, sec: (w.performance.now() - t) / 1000 });
+  };
+  w.postMessage({ ready: !!(S && S.readBuiltinNet && S.oxyNetStages) });
+}
+function stageWorkerUrl() {
+  if (stageUrl !== null) return stageUrl;
+  const src = STAGE_SCRIPTS.map((n) => {
+    const el = document.querySelector(`script[data-inline-src="${n}"]`);
+    return el ? el.textContent : '';
+  });
+  const whole = typeof Worker === 'function' && src.every((t) => t.trim());
+  stageUrl = whole ? URL.createObjectURL(new Blob([src.join('\n;\n') + '\n;(' + stageBody + ')(self);'], { type: 'application/javascript' })) : '';
+  return stageUrl;
+}
+const stageAlive = (job) => Object.values(allNights).some((n) => n.spo2Series === job.key);
+const stageEpochs = (job) => job.key.length / 30;
+function stageShown() {
+  const slot = document.querySelector('.ox-net > [data-night]');
+  return slot ? stageJobs.find((j) => String(j.night.key) === slot.getAttribute('data-night')) : undefined;
+}
+
+function stageQueue(night, done) {
+  if (!night) return;
+  const key = night.spo2Series;
+  if (key && !night._stageNet && stageOf.has(key)) night._stageNet = stageOf.get(key);
+  if (night._stageNet || !key) {
+    pageQueue(night, done);
+    return;
+  }
+  const have = stageJobs.find((j) => j.key === key);
+  // the latest drawing owns the slot: the element of an older one is gone
+  if (have) Object.assign(have, { night, done });
+  else stageJobs.push({ night, key, done, t0: 0 });
+  setTimeout(stagePump, 0); // after the drawing, when the page knows its night
+}
+function stagePump() {
+  stageJobs = stageJobs.filter(stageAlive);
+  if (!stageBusy && stageJobs.length) stageSend(stageShown() || stageJobs[0]);
+  stageTurn();
+}
+/** Turns the ring for the night on the page. During a read the panel of the read stands there. */
+function stageTurn() {
+  if (READ) return;
+  const job = stageShown() || null;
+  if (job === stageRing) return;
+  stageRing = job;
+  if (!job) {
+    window.DexLoad.stop();
+    return;
+  }
+  const need = (j) => stageEpochs(j) * stageRate - (j === stageBusy ? (performance.now() - j.t0) / 1000 : 0);
+  window.DexLoad.late({ text: 'Sleep stages', sec: stageRate === null ? null : need(job) + (stageBusy && stageBusy !== job ? Math.max(0, need(stageBusy)) : 0) });
+  stageWatch();
+}
+/* A worker can die with no word, so silence has a limit. It is far above the slowest night that was measured. */
+function stageWatch() {
+  if (!stageRing || !stageLane || !stageBusy) return;
+  const sec = Math.round(60 + stageEpochs(stageBusy) / 4);
+  window.DexLoad.watch(sec, () => stageDies(`no answer in ${sec} s`));
+}
+function stageSend(job) {
+  stageBusy = job;
+  job.t0 = performance.now();
+  if (!stageLane && stageWorkerUrl()) {
+    try {
+      const lane = { w: new Worker(stageUrl), ready: false };
+      lane.w.onmessage = (e) => stageLane === lane && stageTakes(e.data);
+      lane.w.onmessageerror = () => stageLane === lane && stageDies('its answer could not be read');
+      lane.w.onerror = (e) => {
+        if (e.preventDefault) e.preventDefault();
+        if (stageLane === lane) stageDies(e.message || 'no reason given');
+      };
+      stageLane = lane;
+      const net = document.getElementById('oxBuiltinNet');
+      lane.w.postMessage({ net: net ? net.textContent : null });
+    } catch {
+      stageLane = null;
+      stageUrl = '';
+    }
+  }
+  if (stageLane) {
+    stageLane.w.postMessage({ spo2: job.key, hr: job.night.hrSeries });
+    stageWatch();
+  } else pageQueue(job.night, () => stageSettle(job, job.night._stageNet));
+}
+function stageTakes(d) {
+  if (d.ready === undefined) {
+    stageRate = d.sec / stageEpochs(stageBusy);
+    stageSettle(stageBusy, d.out);
+  } else if (d.ready) stageLane.ready = true;
+  else stageDies('');
+}
+/* A worker that never started gives its work to the page. One that stopped later leaves its reason in the place
+   of the stages, and the next night gets a new worker. */
+function stageDies(why) {
+  const lane = stageLane,
+    job = stageBusy;
+  lane.w.terminate();
+  stageLane = null;
+  if (lane.ready) {
+    if (job) stageSettle(job, { err: `the calculation stopped (${why}). Load the night again.` });
+    return;
+  }
+  stageUrl = '';
+  stageBusy = null;
+  stagePump();
+}
+function stageSettle(job, out) {
+  stageOf.set(job.key, out);
+  job.night._stageNet = out;
+  stageBusy = null;
+  stageJobs = stageJobs.filter((j) => j !== job);
+  if (stageRing === job) {
+    stageRing = null;
+    window.DexLoad.done();
+  }
+  if (job.done && stageAlive(job)) job.done();
+  stagePump();
+}
+if (stager) stager.netQueue = stageQueue;
 
 // ═══════════════════════════════════════════
 // EXPORTS
@@ -46677,9 +47293,6 @@ function genSyntheticPatient() {
     return;
   }
   try {
-    setProgress && setProgress(3);
-  } catch (_) {}
-  try {
     var files = r.tls.map(function (tl, i) {
       return new File([SYNTH.renderOxy(tl)], 'O2Ring_synthetic_' + r.profile + '_day' + (i + 1) + '.csv', { type: 'text/csv' });
     });
@@ -46889,6 +47502,7 @@ window.oxyRenderSpo2w = function (res, stem) {
 
 // FOLLOWUPS-II item 3: inject app's UI hooks into the DSP (it no longer reaches them as bare globals).
 if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(Object.assign({ setStatus, setProgress, showError }, window.oxyProfileHooks || {}));
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ batchStart, readFile: readFileInTurn });
 
 });})();</script>
 <script data-inline-src="dex-ui-render.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("dex-ui-render.js",function(__require,__exports){

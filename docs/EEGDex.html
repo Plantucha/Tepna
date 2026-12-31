@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="d3034b0fa310" data-compute-hash="8f20007ed12f">
+<html lang="en" data-manifest-hash="af5f7fa347b5" data-compute-hash="8f20007ed12f">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Vx/h6FUQfSWzhA9JHrcy1agZQ3HMQ/v+2SwTME/Nq+k=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e5/upXhgOEn+Ma732xLZB0tZ7BVMCSGVcOKRWqV7OiY=' 'sha256-f3w5j3AvPHklFuEhMokNZW5fb+FdGzFGKrp5bI55eoo=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uDEqHG6vyF1O7QJmNKYt9yxf0mB7d9390wJoJ8HGZLY=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-51G8w8l1GfR4COc6PxoDTRX9opscfWze4QkUogDpyr8=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Vx/h6FUQfSWzhA9JHrcy1agZQ3HMQ/v+2SwTME/Nq+k=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e5/upXhgOEn+Ma732xLZB0tZ7BVMCSGVcOKRWqV7OiY=' 'sha256-f3w5j3AvPHklFuEhMokNZW5fb+FdGzFGKrp5bI55eoo=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.1.0</title>
@@ -3601,6 +3601,12 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
 .ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
 .ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
 .ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
 .ld-ring::before {
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
@@ -3633,6 +3639,7 @@ body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
 body.is-late .dx-item[data-late]::after {
   content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
 }
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
 /* The foot of the page says that work goes on. */
 body.is-late #dxReady { font-size: 0; }
 body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
@@ -3644,6 +3651,7 @@ body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
 }
 @media print {
   #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
 }
@@ -14745,8 +14753,12 @@ global.EegRegistry = {
  * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
  * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
  *
- *   start({ title, steps, key, size })   the outline, the ring and `body.is-loading`
- *   step(at, text)                       the step that runs now
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
  *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
  *   done()                               all of it is ready
  *   fail(text)                           the reason stands in the place of each ring, until the next load
@@ -14816,11 +14828,22 @@ global.EegRegistry = {
     n.textContent = v;
   }
 
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
   function paint() {
     if (!part) return;
-    const t = leftText(left(part, (now() - part.t0) / 1000));
-    if (part.late) say(t || part.text);
-    else text('ldLeft', t);
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
   }
   function tick() {
     paint();
@@ -14853,6 +14876,37 @@ global.EegRegistry = {
     body.classList.remove('is-loading', 'is-late', 'is-late-off');
   }
 
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
   function outline(o) {
     const b = box();
     if (!b) return;
@@ -14862,12 +14916,16 @@ global.EegRegistry = {
     ring.id = 'ldRing';
     ring.setAttribute('aria-hidden', 'true');
     ring.lastChild.id = 'ldAt';
-    const line = (id, cls, v) => {
-      const n = node(cls, v);
-      if (id) n.id = id;
-      return n;
-    };
-    const main = node('card ld-main', ring, line('', 'ld-t', o.title), line('ldStep', 'ld-s', ''), line('ldLeft', 'ld-s', ''), line('', 'ld-s', 'All of it runs on this device.'));
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
     b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
     b.hidden = false;
   }
@@ -14879,16 +14937,20 @@ global.EegRegistry = {
     outline(o);
     body.classList.add('is-loading');
     if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
-    run({ key: o.key, size: o.size });
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
     tell(o.title);
   }
-  function step(at, what) {
+  function step(at, what, sec) {
     if (!part || part.late) return;
-    const ring = doc.getElementById('ldRing');
-    if (ring) ring.style.setProperty('--ld-p', String((100 * at) / steps));
+    if (sec > 0) part.sec = sec;
+    part.at = at;
     text('ldAt', `${at} / ${steps}`);
     text('ldStep', `Step ${at} of ${steps}: ${what}`);
     paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
   }
   function late(o) {
     end(!(part && part.late)); // a waiting part that starts again did not finish
@@ -14917,7 +14979,7 @@ global.EegRegistry = {
     quiet = { sec, gone: 0, last: now(), then };
   }
 
-  window.DexLoad = { start, step, late, done, fail, stop, watch, left, need };
+  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
 })();
 </script>
 <script data-inline-src="eegdex-night-render.js">/*

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1369efa3434f" data-compute-hash="655de522b3fd"><head>
+<html lang="en" data-manifest-hash="4075794f741f" data-compute-hash="fe2a7221d66d"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3NdHZPCdyaKzKbdGOMV5Et+A3mDewDrQnktARe82EfM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-POeFyK4uk9xNNKXawtfqpbBErxI0bNC4WrebgTToaGg=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-51G8w8l1GfR4COc6PxoDTRX9opscfWze4QkUogDpyr8=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-prHHY7IzvkM6zlyrF78ESaADNCH27K3mpf0bUyWtGY8=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v5.1.0</title>
@@ -3594,6 +3594,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="pulsedex-workstation.css">/*
  * pulsedex-workstation.css — the parts of the look that only PulseDex has.
  * Copyright 2026 Michal Planicka
@@ -3866,6 +3944,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
     <template data-dx-empty="days"><p>This page compares two or more recordings. Open them together on the Files page.</p><a class="dx-btn" href="#sec-upload">Files</a></template>
     <template data-dx-empty="other"><p class="px-of-rec">This recording has no result for this page.</p><p class="px-of-exp">An export is open, and it has values for the Whole Night page only. Open the file with the beat intervals to fill this page.</p></template>
 
+    <div id="dxLoad" hidden></div>
     <!-- ALERTS -->
     <div class="alert alert-info show" id="aInfo"><span class="alert-icon">ℹ️</span><div class="alert-body">Upload or paste raw RR-intervals (ms). Optionally also upload a Welltory CSV to compare side-by-side.</div></div>
     <div class="alert alert-green" id="aOK"><span class="alert-icon">✅</span><div class="alert-body" id="aOKmsg"></div></div>
@@ -21814,6 +21893,242 @@ Object.assign(window, {
   if (typeof module !== 'undefined' && module.exports) module.exports = DexExport;
 })(typeof globalThis !== 'undefined' ? globalThis : typeof self !== 'undefined' ? self : /** @type {any} */ (this));
 </script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    quiet = { sec, gone: 0, last: now(), then };
+  }
+
+  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
+})();
+</script>
 <script data-inline-src="pulsedex-app.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("pulsedex-app.js",function(__require,__exports){
 /* ════ PulseDex · App (pulsedex-app.js) ────────────────────────────────────────────────
  * Copyright 2026 Michal Planicka
@@ -21995,137 +22310,319 @@ rawZone.addEventListener('drop', (e) => {
 // Load one or many RR recordings. Each becomes its own stored result (multi-day);
 // the last one loaded becomes the active view. A single file behaves exactly as before.
 /* THE NEWEST DROP KEEPS THE VIEW, whichever read ends last (the `SEQ` pattern of `eegdex-app.js`).
-   `_dropSeq` counts each drop and each Clear all. `_viewSeq` is the count of the act that owns the
-   view, and `_clearSeq` is the count of the last Clear all. This page holds many recordings, so an
-   older drop that ends late still adds its recordings, and then the view goes back to the newer drop.
-   After a Clear all it adds nothing. `_keptSeq` holds the count of the drop that wrote each recording,
-   so an older copy of one night never replaces the newer copy. The chip takes the name when the
-   figures of that drop are on the page, so it never names a file above the figures of another. */
+   `_dropSeq` counts each drop and each Clear all. `_viewSeq` is the count of the act that owns the view.
+   This page holds many recordings, so an older drop that ends late still adds its recordings, and the view
+   stays on the newer drop. After a Clear all it adds nothing. `_keptSeq` holds the count of the drop that
+   wrote each recording, so an older copy of one night never replaces the newer copy. The chip takes the name
+   when the figures of that drop are on the page, so it never names a file above the figures of another. */
 let _dropSeq = 0,
-  _viewSeq = 0,
-  _clearSeq = 0;
+  _viewSeq = 0;
 const _keptSeq = {};
-function loadRawFiles(fileList) {
-  const arr = [...fileList];
-  const seq = ++_dropSeq;
-  const label = arr.length > 1 ? arr.length + ' files' : arr[0].name;
-  Promise.all(arr.map((f) => f.text().then((t) => ({ name: f.name, text: t }))))
-    .then((list) => {
-      if (seq < _clearSeq) return;
-      const late = seq < _viewSeq;
-      // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
-      // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
-      /* The line of the missing parts belongs to the drop that owns the view. An older drop that ends late
-         adds its own text behind that line and does not clear it. */
-      const _gapKept = late ? partGapText() : '';
-      if (!late) showPartGap('');
-      try {
-        if (!late && typeof pulseClearReview === 'function') pulseClearReview();
-      } catch (_pc) {}
-      var _envItem = list.find(function (it) {
-        try {
-          var j = JSON.parse(it.text);
-          return j && j.schema && j.schema.name === 'ganglior.node-export';
-        } catch {
-          return false;
-        }
-      });
-      if (_envItem) {
-        var _res = typeof pulseLoadOwnExport === 'function' ? pulseLoadOwnExport(JSON.parse(_envItem.text)) : null;
-        if (_res && _res.ok) {
-          if (late) return;
-          _viewSeq = seq;
-          showChip(label);
-          try {
-            window._pulseReview = _res;
-          } catch (_w) {}
-          if (typeof pulseRenderReview === 'function') pulseRenderReview(_res);
-          if (typeof showOK === 'function') showOK('Loaded PulseDex export — review mode (not recomputed).');
-          _curFname = null;
-          return;
-        }
-        if (_res && _res.reason === 'foreign-node') {
-          if (typeof showErr === 'function') showErr(_res.message);
-          _curFname = null;
-          return;
-        }
-        // not a PulseDex envelope kind → fall through to the normal RR path (which reports if unreadable).
+/* ONE LOAD IS CALCULATED AT A TIME, in the order in which the files were read. A night needs about half a
+   second, so there is no worker. The calculation stops for a moment after each `LOAD_WORK_MS` of work, and
+   the page can then draw the ring, take a click or stop the load. The first recording shows its figures at
+   once. The others of the same drop wait in the list, and the longest one takes the view at the end. */
+const LOAD_ASK_MB = 20,
+  LOAD_WORK_MS = 80,
+  LOAD_STEPS = 4,
+  LOAD_WAIT = 'The load is not complete. Export the recordings when it ends.';
+let _loads = [], // each load that did not end: { seq, arr, label, mb, asks, list, run, at, what, facts, t0 }
+  _loadQueue = [], // the loads whose files are read
+  _loadRuns = null, // the load whose recordings are calculated now
+  _loadErrs = [], // each file that did not load, until the last load ends
+  _okWaits = ''; // the green note of a load, until the panel goes away
+const _loadUi = (name, ...args) => {
+  const L = window.DexLoad;
+  if (L && typeof L[name] === 'function') L[name](...args);
+};
+/* The panel goes away, and the note that stood behind it comes on. */
+function _loadGone(how) {
+  _loadUi(how);
+  if (_okWaits) showOK(_okWaits);
+}
+/* The panel is drawn from the state of the loads, so a question or a second drop can come at any time. */
+function _loadPanel() {
+  const asks = _loads.find((j) => j.asks),
+    job = _loadRuns || _loads.find((j) => !j.asks);
+  if (asks) {
+    _loadUi('ask', {
+      title: 'These files are very large',
+      text: 'They hold ' + Math.round(asks.mb) + ' MB. The work can need more than ' + Math.round(asks.mb / 3) + ' seconds and much memory. You can stop it at any time.',
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: () => {
+        const go = asks.asks;
+        asks.asks = null;
+        asks.seq = ++_dropSeq; // the answer is the newest act of the reader
+        asks.t0 = performance.now();
+        _loadPanel();
+        go();
+      },
+      stop: () => {
+        _loads = _loads.filter((j) => j !== asks);
+        showErr('The files were not read: ' + asks.label + '.');
+        _loadPanel();
       }
-      /* ── SEAM-SIDECAR-CONSUMPTION §4 — THE BOX'S CLOCK-SEAM SIDECAR ON THE DROP ROAD ─────────────
-       `…_PPISEAMS.txt` (Verity PPI) and `…_HRSEAMS.txt` (H10 RR, whose writer owns the `_RR.txt`
-       sibling) are not recordings: dropped with their primary they used to be parsed AS interval
-       streams, which is how a sidecar becomes a bogus night. Set aside BEFORE the multipart fold, so
-       nothing can fold a sidecar into a stream, and paired back by the base its own filename carries
-       — device id plus session stamp — never by nearest-stamp, which has nothing to decide here. A
-       primary with no sidecar in the drop reads seams UNKNOWN, never zero (owner, 2026-11-05). */
-      const _seamDrops = [];
-      list = list.filter(function (it) {
-        if (_PD_SEAM_NAME.test(it.name || '')) {
-          _seamDrops.push(it);
-          return false;
-        }
-        return true;
-      });
-      const _absentText = partsAbsentText(list.map((it) => it.name));
-      list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
-      showPartGap([_gapKept, _absentText, partsRefusedText(list)].filter(Boolean).join(' '));
-      const _before = Object.assign({}, allRecordings);
-      const _keysBefore = new Set(Object.keys(allRecordings));
-      const _rawBox = document.getElementById('rawPaste');
-      /* `seen` and `_inputs` go back with the view and the record. If they stayed, the Mode control would
-         read the restored text as typed text, or compute a newer record from the input of an older copy. */
-      const _view = { key: activeKey, raw: _rawBox.value, seen: _rawSeen };
-      const _inputs = new Map(_recInputs);
-      let _stored = 0;
-      const _unread = [];
-      list.forEach((it) => {
-        document.getElementById('rawPaste').value = it.text;
-        _curFname = it.name;
-        _curSeamsText = _pdPickSeams(it.name, _seamDrops);
-        _curFileParts = it.fileParts || null;
-        const _why = calculate(); // stores into allRecordings + sets active
-        if (_why) _unread.push(it.name + ' — ' + _why);
-        if (activeKey == null || allRecordings[activeKey] === _before[activeKey]) return; // refused, nothing stored
-        _stored++;
-        if (_before[activeKey] && _keptSeq[activeKey] > seq) {
-          allRecordings[activeKey] = _before[activeKey];
-          if (_inputs.has(activeKey)) _recInputs.set(activeKey, _inputs.get(activeKey));
-        } else _keptSeq[activeKey] = seq;
-      });
+    });
+    return;
+  }
+  if (!job) return _loadGone('stop');
+  _loadUi('start', { title: 'Reading the beat intervals', steps: LOAD_STEPS, stop: _loadStop, since: job.t0, key: 'beats', size: job.mb });
+  _loadUi('facts', job.facts.slice(-6));
+  _loadSay(job);
+}
+function _loadSay(job) {
+  const more = _loads.length - 1;
+  _loadUi('step', job.at, job.what + (more > 0 ? ' (' + more + ' more to do)' : ''), job.sec);
+  // a file that never ends its read must not turn the ring forever
+  const sec = Math.round(60 + 3 * job.mb);
+  _loadUi('watch', sec, () => _loadFails(job, new Error('no answer in ' + sec + ' s')));
+}
+/* The load leaves the list. The ring ends with the last one, and a question that waits stays. */
+function _loadEnds(job, how) {
+  _loads = _loads.filter((j) => j !== job);
+  _loadQueue = _loadQueue.filter((j) => j !== job);
+  if (_loadRuns === job) _loadRuns = null;
+  /* The next load clears the alerts, so the reasons of all loads stand on the page at the end. */
+  if (!_loads.some((j) => !j.asks)) _loadReasons();
+  if (!_loads.length) _loadGone(how);
+  else if (!_loads.some((j) => j.asks)) _loadPanel();
+  _loadPump();
+}
+/* The last load ended or stopped. "Not complete" is then false, and the reason of each file left out stays. */
+function _loadReasons() {
+  if (document.getElementById('aErrmsg').textContent === LOAD_WAIT) document.getElementById('aErr').classList.remove('show');
+  if (_loadErrs.length) showErr(_loadErrs.splice(0).join(' '));
+}
+function _loadErr(msg) {
+  _loadErrs.push(msg);
+  showErr(msg);
+}
+function _loadFails(job, err) {
+  if (!_loads.includes(job)) return;
+  /* A file that cannot be read names itself (Shrike report 2332 A1). */
+  const what = job.arr.length > 1 ? 'the ' + job.arr.length + ' dropped files' : job.arr[0].name;
+  _loadErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
+  _loadEnds(job, 'stop');
+}
+/* Stop ends each load. A recording that is complete stays, and the others leave nothing on the page. */
+function _loadStop() {
+  const job = _loadRuns;
+  _loads = [];
+  _loadQueue = [];
+  _loadRuns = null;
+  if (job) {
+    job.stopped = true;
+    job.run.next(); // the lane puts the page in order, and it calculates nothing more
+  }
+  _loadReasons();
+  showOK('Stopped. ' + (job && job.stored ? 'Complete recordings of this load: ' + job.stored + ' of ' + job.of + '.' : 'Nothing of this load is on the page.'));
+}
+function _loadPump() {
+  if (_loadRuns || !_loadQueue.length) return;
+  const job = _loadQueue.shift();
+  _loadRuns = job;
+  job.t0 = performance.now();
+  job.run = _loadLane(job);
+  if (!_loads.some((j) => j.asks)) _loadPanel();
+  setTimeout(() => _loadTurn(job), 0);
+}
+function _loadTurn(job) {
+  if (_loadRuns !== job) return;
+  const until = performance.now() + (document.hidden ? 1000 : LOAD_WORK_MS); // a hidden page gets few turns
+  try {
+    do if (job.run.next().done) return _loadEnds(job, job.good ? 'done' : 'stop');
+    while (performance.now() < until);
+  } catch (err) {
+    _curFname = _curSeamsText = _curFileParts = null;
+    return _loadFails(job, err);
+  }
+  _loadSay(job);
+  setTimeout(() => _loadTurn(job), 0);
+}
+/* What is known of a finished recording, as a line under the ring. */
+function _loadFact(r) {
+  const at = r.t0Ms == null ? 'Time not known' : fmtDateTime(r.t0Ms);
+  return at + ': ' + r.N + ' beats, ' + (r.durMin >= 60 ? (r.durMin / 60).toFixed(1) + ' h' : Math.round(r.durMin) + ' min');
+}
+/* The work of one load, in small parts. It gives the page back at each `yield`. */
+function* _loadLane(job) {
+  if (job.stopped) return;
+  const { seq, label } = job;
+  let list = job.list;
+  const late = seq < _viewSeq;
+  // SELF-INGEST (PulseDex pass): a PulseDex ganglior.node-export among the dropped files → review mode
+  // (a faithful VIEW of the export's stored HRV, no recompute); a foreign export shows the redirect msg.
+  /* The line of the missing parts belongs to the drop that owns the view. An older drop that ends late
+     adds its own text behind that line and does not clear it. */
+  const _gapBefore = partGapText(),
+    _gapKept = late ? _gapBefore : '',
+    _review = window._pulseReview || null,
+    _inputs = new Map(_recInputs);
+  if (!late) showPartGap('');
+  try {
+    if (!late && typeof pulseClearReview === 'function') pulseClearReview();
+  } catch (_pc) {}
+  var _envItem = list.find(function (it) {
+    try {
+      var j = JSON.parse(it.text);
+      return j && j.schema && j.schema.name === 'ganglior.node-export';
+    } catch {
+      return false;
+    }
+  });
+  if (_envItem) {
+    var _res = typeof pulseLoadOwnExport === 'function' ? pulseLoadOwnExport(JSON.parse(_envItem.text)) : null;
+    if (_res && _res.ok) {
+      job.good = true;
+      if (late) return;
+      _viewSeq = seq;
+      showChip(label);
+      try {
+        window._pulseReview = _res;
+      } catch (_w) {}
+      if (typeof pulseRenderReview === 'function') pulseRenderReview(_res);
+      if (typeof showOK === 'function') showOK('Loaded PulseDex export — review mode (not recomputed).');
+      _curFname = null;
+      return;
+    }
+    if (_res && _res.reason === 'foreign-node') {
+      if (typeof showErr === 'function') showErr(_res.message);
+      _curFname = null;
+      return;
+    }
+    // not a PulseDex envelope kind → fall through to the normal RR path (which reports if unreadable).
+  }
+  /* ── SEAM-SIDECAR-CONSUMPTION §4 — THE BOX'S CLOCK-SEAM SIDECAR ON THE DROP ROAD ─────────────
+   `…_PPISEAMS.txt` (Verity PPI) and `…_HRSEAMS.txt` (H10 RR, whose writer owns the `_RR.txt`
+   sibling) are not recordings: dropped with their primary they used to be parsed AS interval
+   streams, which is how a sidecar becomes a bogus night. Set aside BEFORE the multipart fold, so
+   nothing can fold a sidecar into a stream, and paired back by the base its own filename carries
+   — device id plus session stamp — never by nearest-stamp, which has nothing to decide here. A
+   primary with no sidecar in the drop reads seams UNKNOWN, never zero (owner, 2026-11-05). */
+  const _seamDrops = [];
+  list = list.filter(function (it) {
+    if (_PD_SEAM_NAME.test(it.name || '')) {
+      _seamDrops.push(it);
+      return false;
+    }
+    return true;
+  });
+  const _absentText = partsAbsentText(list.map((it) => it.name));
+  list = mergeMultipart(list); // fold Polar `_RR_part01of..` / `_PPI_part..` splits into one stream per base
+  showPartGap([_gapKept, _absentText, partsRefusedText(list)].filter(Boolean).join(' '));
+  const _before = Object.assign({}, allRecordings);
+  const _keysBefore = new Set(Object.keys(allRecordings));
+  const _rawBox = document.getElementById('rawPaste');
+  /* `seen` goes back with the text. If it stayed, the Mode control would read the restored text as typed. */
+  const _view = { raw: _rawBox.value, seen: _rawSeen };
+  const _unread = [];
+  const size = (it) => it.text.length;
+  const all = list.reduce((n, it) => n + size(it), 0);
+  let did = 0,
+    held = false, // a recording was calculated and its figures were not drawn
+    last = null, // the newest recording of this load
+    shown = null; // the recording that this load put on the page
+  job.of = list.length;
+  for (const [n, it] of list.entries()) {
+    /* Only the first recording of the newest drop is drawn at once. The reader can look at it, or open
+       another one, while the rest is calculated. */
+    const quiet = activeKey != null && (late || job.stored > 0);
+    _rawBox.value = it.text;
+    const run = calcSteps(quiet);
+    let part;
+    for (;;) {
+      _curFname = it.name;
+      _curSeamsText = _pdPickSeams(it.name, _seamDrops);
+      _curFileParts = it.fileParts || null;
+      part = run.next(); // the end of it stores into allRecordings
       _curFname = null;
       _curSeamsText = null;
       _curFileParts = null;
-      /* Each `calculate` clears the alerts, so a refused file followed by a good one left no message. */
-      if (_unread.length && list.length > 1) showErr('Not loaded: ' + _unread.join(' · '));
-      if (!list.length && _seamDrops.length) showErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
-      if (late) {
-        _rawBox.value = _view.raw;
-        _rawSeen = _view.seen;
-        if (_view.key != null) selectRecordingPx(_view.key);
-        if (_stored) showOK(label + ' was dropped earlier. It is held, and the view stays on the newer drop.');
-        return;
-      }
-      if (_stored) _viewSeq = seq;
-      if (_stored || activeKey == null) showChip(label);
-      /* Show the LONGEST recording of this drop, not the last one parsed: a night handed over with a
-       25-min next-morning fragment otherwise headlined the fragment (audit 2026-11-11, night 2026-11-04). */
-      const _newKeys = Object.keys(allRecordings).filter((k) => !_keysBefore.has(k));
-      if (_newKeys.length > 1) {
-        let _best = null;
-        for (const k of _newKeys) {
-          const d = allRecordings[k].durMin;
-          if (Number.isFinite(d) && (_best == null || d > allRecordings[_best].durMin)) _best = k;
-        }
-        if (_best != null && _best !== activeKey) selectRecordingPx(_best);
-      }
-    })
-    .catch((err) => {
-      if (seq < _clearSeq) return;
-      /* A file that cannot be read names itself (Shrike report 2332 A1). `Promise.all` had no rejection
-       handler, so one unreadable file in a drop stopped the whole load with no message. */
-      const what = arr.length > 1 ? 'the ' + arr.length + ' dropped files' : arr[0].name;
-      showErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
-    });
+      if (part.done) break;
+      [job.at, job.what] = part.value;
+      if (list.length > 1) job.what = 'recording ' + (n + 1) + ' of ' + list.length + ', ' + job.what;
+      yield;
+      if (job.stopped) break;
+    }
+    if (job.stopped) break;
+    did += size(it);
+    /* A time comes only from the recordings of this load that are already done. */
+    job.sec = ((performance.now() - job.t0) / 1000 / did) * all;
+    const { why, key } = part.value;
+    if (why) _unread.push(it.name + ' — ' + why);
+    if (key == null) continue; // refused, nothing stored
+    job.stored++;
+    job.good = true;
+    job.facts.push(_loadFact(allRecordings[key]));
+    _loadUi('facts', job.facts.slice(-6));
+    if (_before[key] && _keptSeq[key] > seq) {
+      allRecordings[key] = _before[key];
+      if (_inputs.has(key)) _recInputs.set(key, _inputs.get(key));
+    } else _keptSeq[key] = seq;
+    if (quiet) held = true;
+    else shown = key;
+    last = key;
+    yield;
+    if (job.stopped) break;
+  }
+  /* A refused file followed by a good one left no message. */
+  if (_unread.length && (list.length > 1 || _loads.length > 1)) _loadErr('Not loaded: ' + _unread.join(' · '));
+  if (!list.length && _seamDrops.length) _loadErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
+  if (job.stopped && !job.stored) {
+    _rawBox.value = _view.raw;
+    _rawSeen = _view.seen;
+    showPartGap(_gapBefore);
+    if (_review && typeof pulseRenderReview === 'function') {
+      window._pulseReview = _review;
+      pulseRenderReview(_review);
+    }
+    return;
+  }
+  if (late) {
+    _rawBox.value = _view.raw;
+    _rawSeen = _view.seen;
+    if (held) selectRecordingPx(activeKey); // the trends of the page read the recordings that came in
+    if (job.stored) showOK(label + ' was dropped earlier. It is held, and the view stays on the newer drop.');
+    return;
+  }
+  if (job.stored) _viewSeq = seq;
+  if (job.stored || activeKey == null) showChip(label);
+  /* Show the LONGEST recording of this drop, not the last one parsed: a night handed over with a
+     25-min next-morning fragment otherwise headlined the fragment (audit 2026-11-11, night 2026-11-04).
+     A recording that the reader opened during the load keeps the view. */
+  const _newKeys = Object.keys(allRecordings).filter((k) => !_keysBefore.has(k));
+  let _best = _newKeys.length > 1 ? null : last;
+  if (_newKeys.length > 1)
+    for (const k of _newKeys) {
+      const d = allRecordings[k].durMin;
+      if (Number.isFinite(d) && (_best == null || d > allRecordings[_best].durMin)) _best = k;
+    }
+  if (activeKey !== shown) _best = activeKey;
+  if (_best != null && (held || _best !== activeKey)) selectRecordingPx(_best);
+}
+function loadRawFiles(fileList) {
+  const arr = [...fileList];
+  const mb = arr.reduce((s, f) => s + f.size, 0) / 1e6;
+  const job = { seq: ++_dropSeq, arr, label: arr.length > 1 ? arr.length + ' files' : arr[0].name, mb, asks: null, at: 1, what: 'the files', facts: [], stored: 0, t0: performance.now() };
+  /* `Promise.all` had no rejection handler, so one unreadable file in a drop stopped the whole load with
+     no message. */
+  const read = () => {
+    Promise.all(arr.map((f) => f.text().then((t) => ({ name: f.name, text: t }))))
+      .then((list) => {
+        if (!_loads.includes(job)) return; // Stop or Clear all came first
+        job.list = list;
+        _loadQueue.push(job);
+        _loadPump();
+      })
+      .catch((err) => {
+        if (_loads.includes(job)) _loadFails(job, err);
+      });
+  };
+  _loads.push(job);
+  if (mb > LOAD_ASK_MB) job.asks = read;
+  _loadPanel();
+  if (!job.asks) read();
 }
 
 function showChip(name) {
@@ -22491,13 +22988,20 @@ function findWTRow(dateStr) {
 }
 
 // ─── ACTIONS ──────────────────────────────────────────────────────────────────
+/* An export during a load would hold a part of the recordings, so it waits. */
+function _whenReady(run) {
+  return () => {
+    if (_loads.some((j) => !j.asks)) showErr(LOAD_WAIT);
+    else run();
+  };
+}
 document.getElementById('calcBtn').addEventListener('click', calculate);
 document.getElementById('btnClear').addEventListener('click', resetAll);
-document.getElementById('btnCSV').addEventListener('click', exportCSV);
-document.getElementById('btnJSON').addEventListener('click', exportJSON);
+document.getElementById('btnCSV').addEventListener('click', _whenReady(exportCSV));
+document.getElementById('btnJSON').addEventListener('click', _whenReady(exportJSON));
 (function () {
   var _b = document.getElementById('btnSumCSV');
-  if (_b) _b.addEventListener('click', exportSummaryCSV);
+  if (_b) _b.addEventListener('click', _whenReady(exportSummaryCSV));
 })();
 // EXPORT-PATH-UNREACHABLE §4: exportGanglior() (the ganglior.node-export builder, shared with
 // pdBuildNodeExport so the app / Unifier / OverDex emit byte-identical envelopes) was reachable from
@@ -22506,7 +23010,7 @@ document.getElementById('btnJSON').addEventListener('click', exportJSON);
 // so the Integrator loaded it as 0 events and told the user to press a button that did not exist.
 (function () {
   var _g = document.getElementById('btnGanglior');
-  if (_g) _g.addEventListener('click', exportGanglior);
+  if (_g) _g.addEventListener('click', _whenReady(exportGanglior));
 })();
 
 // ── Synthetic patient generator (shared coherence engine · dex-patient-gen.js) ──
@@ -22568,9 +23072,25 @@ function recalculateActive() {
   }
 }
 
-/** Compute the text in the input box and show it. Returns the refusal sentence, or null when it computed. */
+/** Compute the text in the input box and show it, in one go. Returns the refusal sentence, or null when it computed. */
 function calculate() {
-  clearAlerts();
+  const run = calcSteps(false);
+  let part = run.next();
+  for (; !part.done; part = run.next()) if (part.value[2]) progress(part.value[2], part.value[1]);
+  if (part.value.why) return part.value.why;
+  progress(100, 'Done');
+  setTimeout(() => {
+    document.getElementById('prog').classList.remove('show');
+    document.getElementById('proc').textContent = '';
+  }, 700);
+  return null;
+}
+/** The same calculation in parts. Each `yield` gives [step of the load, what runs, percent of the bar], and the
+    last value is { why } for a refusal or { key } for a stored recording. With `quiet` the recording is stored
+    and the page keeps the one that it shows. Between the first part and the last one nothing changes on the
+    page, so a calculation that stops half way leaves nothing. */
+function* calcSteps(quiet) {
+  if (!quiet) clearAlerts();
   const raw = document.getElementById('rawPaste').value;
   _rawSeen = raw;
   const parsed = parseRRInput(raw, _curSeamsText != null ? { seamsText: _curSeamsText } : undefined);
@@ -22580,7 +23100,7 @@ function calculate() {
     const deviceEmpty = parsed.nRaw === 0 || (parsed.nUsable === 0 && parsed.nRaw > 0);
     const msg = why + (deviceEmpty ? ' — analyze the raw optical waveform in PpgDex (`*_PPG.txt`) instead of the device onboard stream.' : '');
     showErr(msg);
-    return msg;
+    return { why: msg };
   }
   // T5: RR content had no timestamp → try the filename so PulseDex can still be
   // placed on the shared clock and fused (was silently dropped as dateUnknown).
@@ -22596,7 +23116,7 @@ function calculate() {
     }
   }
 
-  progress(15, 'Cleaning artifacts…');
+  yield [2, 'the beats are checked', 15];
   const clean = artifactClean(parsed.vals);
   const a = clean.clean;
   /* PZ-1 — the parser lists each kept index with a removed member just before it. The pair across
@@ -22620,7 +23140,7 @@ function calculate() {
   if (N < 10) {
     const msg = 'Fewer than 10 usable RR values found.';
     showErr(msg);
-    return msg;
+    return { why: msg };
   }
 
   // ── timing & coverage ──
@@ -22654,7 +23174,7 @@ function calculate() {
   const overridden = !!(ov && ov !== 'auto' && ov !== cls.mode);
   const longRec = mode === 'overnight' || mode === 'continuous';
 
-  progress(35, 'Computing metrics…');
+  yield [3, 'the numbers of the recording', 35];
 
   /* The seams the box recorded at ARRIVAL, placed on this record's beat axis (§4). TWO consumers
      read one verdict. A 5-min window spanning a seam refuses and publishes its reason instead of
@@ -22714,7 +23234,7 @@ function calculate() {
     dispPn = pn,
     dispMeanRR = meanRR;
   if (longRec) {
-    progress(50, 'Windowing ' + (durSec / 3600).toFixed(1) + ' h into 5-min epochs…');
+    yield [3, 'windows of 5 minutes', 50];
     /* The REAL distribution scan, merged with the placed sidecar rows. This passed `null` as the
        scan, so `windowVerdict` had no distribution to judge a window against and every window
        over a detected seam was kept (Tern batch 69 A1). */
@@ -22753,7 +23273,7 @@ function calculate() {
       repSeg = win.segs[bi];
       repTMin = win.wins[bi].tMin;
       // robust spectrum = MEDIAN of per-window Lomb–Scargle (detrended), not one window
-      progress(60, 'Per-window spectra…');
+      yield [3, 'the spectrum of each window', 60];
       const sh = [],
         sl = [],
         sv = [],
@@ -22767,6 +23287,7 @@ function calculate() {
          bands and no ratio, so one test governs both, and `specWindows` publishes how many
          windows the medians summarise. */
       for (const [i, seg] of win.segs.entries()) {
+        if (i % 8 === 7) yield [3, 'the spectrum of window ' + (i + 1) + ' of ' + win.segs.length];
         const w = lombScargle(seg, 256);
         winSpectra.push(pdWindowSpectrum(win.wins[i].tMin, w));
         if (!(w.lfhf != null && isFinite(w.lfhf))) continue; // the admission test for BOTH the bands and the ratio
@@ -22940,7 +23461,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   const otr = ans.psns && cPn ? +((ans.sns / ans.psns) * (100 / cPn)).toFixed(2) : null;
   const rsa = sp.hf == null || !(cMeanRR > 0) ? null : +(sp.hf / (cMeanRR / 1000) ** 2).toFixed(2); // §∅ — a refused HF or mean interval gives no proxy, never 0
 
-  progress(70, 'Advanced / research metrics…');
+  yield [3, 'the longer calculations', 70];
   /* A3 (Tern batch 69) — THE REFUSAL COVERS EVERY FIGURE OVER THE REFUSED SERIES. The whole-record
      variability trio already refuses on `_pdRefuses`, and these five families read the SAME series:
      the fragmentation indices, the two PRSA capacities and the triangular index integrate over `a`,
@@ -22977,7 +23498,8 @@ altitude factor then sat at 1 without saying whether a height was entered at all
      series, so one of them can lie across a seam. It refuses with the breathing rate. */
   const pb = longRec && !_lsRefused ? periodicBreathingIndex(a) : null;
 
-  progress(85, 'Building tables…');
+  yield [4, 'the pages', 85];
+  const _shown = lastResult;
   lastResult = {
     ...(parsed.synthetic === true ? { synthetic: true } : {}),
     t0Ms: parsed.t0Ms,
@@ -23197,6 +23719,12 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   lastResult._key = _key;
   allRecordings[_key] = lastResult;
   _recInputs.set(_key, { raw, fname: _curFname, seamsText: _curSeamsText, fileParts: _curFileParts });
+  if (quiet) {
+    lastResult = _shown;
+    renderRecSwitcherPx();
+    renderCrossNightPx();
+    return { key: _key };
+  }
   activeKey = _key;
 
   renderContext(lastResult);
@@ -23214,12 +23742,7 @@ altitude factor then sat at 1 without saying whether a height was entered at all
   document.getElementById('sidebarDataInfo').innerHTML =
     escapeHTML(lastResult.modeLabel) + '<br>' + N + ' beats · ' + hr + ' bpm (whole recording) · ' + (durSec >= 3600 ? (durSec / 3600).toFixed(1) + ' h' : Math.round(durSec / 60) + ' min');
   showOK(pdOkLine(lastResult));
-  progress(100, 'Done');
-  setTimeout(() => {
-    document.getElementById('prog').classList.remove('show');
-    document.getElementById('proc').textContent = '';
-  }, 700);
-  return null;
+  return { key: _key };
 }
 
 // ─── MULTI-DAY: switcher + cross-recording trends (additive; gated at ≥2) ─────
@@ -23249,8 +23772,8 @@ function _pxDates(list) {
   const t = list.map((s) => s.t0Ms).filter(Number.isFinite);
   if (!t.length) return '';
   const day = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const a = day(Math.min(...t)),
-    b = day(Math.max(...t));
+  const a = day(arrMin(t)),
+    b = day(arrMax(t));
   return ' · ' + (a === b ? a : a + ' to ' + b);
 }
 function _pxNightSpan(list) {
@@ -23729,7 +24252,13 @@ function exportSummaryCSV() {
 
 // ─── RESET ────────────────────────────────────────────────────────────────────
 function resetAll() {
-  _clearSeq = _viewSeq = ++_dropSeq;
+  _viewSeq = ++_dropSeq;
+  _loads = [];
+  _loadQueue = [];
+  _loadRuns = null;
+  _loadErrs = [];
+  _okWaits = '';
+  _loadUi('stop');
   document.body.classList.remove('has-data');
   document.getElementById('sec-profile').style.display = 'none';
   document.getElementById('profilePanel').style.display = 'none';
@@ -23806,6 +24335,7 @@ function progress(pct, msg) {
   document.getElementById('proc').textContent = msg || '';
 }
 function clearAlerts() {
+  _okWaits = '';
   ['aInfo', 'aOK', 'aErr'].forEach((id) => document.getElementById(id).classList.remove('show'));
 }
 /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
@@ -23829,6 +24359,8 @@ function showPartGap(msg) {
   el.textContent = msg ? '⚠ ' + msg : '';
 }
 function showOK(msg) {
+  _okWaits = _loads.length ? msg : '';
+  if (_okWaits) return;
   document.getElementById('aOKmsg').textContent = msg;
   document.getElementById('aOK').classList.add('show');
   setTimeout(() => document.getElementById('aOK').classList.remove('show'), 6000);
@@ -24806,7 +25338,8 @@ window.findWTRow = findWTRow;
     bar = $('exportBar');
   function state() {
     const review = $('pulseReviewCard');
-    body.classList.toggle('is-loading', !!prog && prog.classList.contains('show'));
+    const load = $('dxLoad'); // the ring of a load sets the same class, and it stays until the load ends
+    body.classList.toggle('is-loading', (!!prog && prog.classList.contains('show')) || (!!load && !load.hidden));
     const open = !!(review && review.childNodes.length && review.style.display !== 'none');
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export with no recording behind it: the blocks of a recording are empty then, so they do not show.
