@@ -818,7 +818,8 @@
     const posCard = (k, name) =>
       g && g[k] && fin(g[k].hours)
         ? card('bed', name, 'positional_apnea', rate(g[k]), '/h', few(g[k].events, 'event', 'events') + ' in ' + g[k].hours + ' h')
-        : card('bed', name, '', '—', '', esc(posWhy()));
+        : /* The old axis rule has the back right, so the unknown place of the sensor is what stops this rate. */
+          card('bed', name, '', '—', '', esc(k === 'supine' && oldAxis() && !p.byBodyPosition ? 'the file does not name the place of the sensor' : posWhy()));
     out.push(apneaCard());
     if (aa) {
       const why = R.deviceAhiWhy(aa),

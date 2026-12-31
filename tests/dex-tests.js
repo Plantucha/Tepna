@@ -93718,6 +93718,11 @@
         posText().every((t) => /—/.test(t) && /old axis rule/.test(t) && !/not on the chest/.test(t)) && !/not on the chest/.test(el('ixSum').innerHTML),
         posText().join(' | ')
       );
+      T.ok(
+        '🔴 and the rate on the back names the unknown place of the sensor, because the old rule has the back right',
+        / — the file does not name the place of the sensor$/.test(plain(one('events', 'Rate on the back'))),
+        plain(one('events', 'Rate on the back'))
+      );
       draw({ positional: { ...noMount, positionalReasonCode: 'mount-not-chest-strap', byBodyPosition: null, bySensorDirection: noMount.byBodyPosition } });
       T.ok(
         'CONTROL: a new file with another mount keeps its own reason',
