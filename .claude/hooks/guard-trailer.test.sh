@@ -38,6 +38,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 # The hook must not inherit the running session's hatch.
 unset CLAUDE_ALLOW_NO_TRAILER
+# Nor its pane: the name check then reads the name of the bird that runs this test.
+unset HERDR_PANE_ID HERDR_BIN_PATH TEPNA_NAME_CHECK
 
 # ⚠ THE PAYLOAD IS FED FROM A FILE, NOT A PIPE, AND THAT IS NOT TIDINESS. The hook used to exit
 # at the hatch check BEFORE reading stdin (it drains first now; the last leg pins that), so a `jq | hook` pipeline leaves jq writing to a
@@ -139,6 +141,43 @@ out="$(bash "$H" < "$TMP/deny.json" 2>&1 >/dev/null)"
 for want in 'Fleet-Session: <YourName>' 'CLAUDE_ALLOW_NO_TRAILER=1' 'SELF-DECLARED'; do
   if <<<"$out" grep -qF "$want"; then pass=$((pass + 1)); else fail=$((fail + 1)); printf '  ✕ the refusal does not mention: %s\n' "$want" >&2; fi
 done
+
+# ── THE NAME AGAINST THE PANE (board #32474, #32485) ────────────────────────────
+# A made-up herdr names the pane, so no leg reads the real one. `named` prints the exit code and
+# whether the session got a warning.
+cat > "$TMP/herdr" <<'EOF'
+#!/bin/sh
+echo '{"result":{"agents":[{"pane_id":"t:p1","name":"kestrel"},{"pane_id":"t:p2","name":"heron"},{"pane_id":"t:p3"}]}}'
+EOF
+chmod +x "$TMP/herdr"
+named() { # named <pane> <setting> <command> -> "<exit> <warned|silent>"
+  local out rc
+  jq -nc --arg c "$3" '{tool_input:{command:$c}}' > "$TMP/payload.json"
+  out="$(HERDR_PANE_ID="$1" HERDR_BIN_PATH="$TMP/herdr" TEPNA_NAME_CHECK="$2" bash "$H" < "$TMP/payload.json" 2>/dev/null)"; rc=$?
+  if printf '%s' "$out" | jq -e '.hookSpecificOutput | .hookEventName == "PreToolUse" and (.additionalContext | contains("Name check"))' >/dev/null 2>&1
+  then printf '%s warned' "$rc"; else printf '%s silent' "$rc"; fi
+}
+expect_named() { # expect_named <want> <label> <pane> <setting> <command>
+  local got; got="$(named "$3" "$4" "$5")"
+  if [ "$got" = "$1" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf '  ✕ %s — wanted %s, got %s\n' "$2" "$1" "$got" >&2; fi
+}
+own='git commit -m "fix: x
+
+Fleet-Session: Heron"'
+other='git commit -m "fix: x
+
+Fleet-Session: Kestrel"'
+printf 'fix: x\n\nFleet-Session: Kestrel (relay: Heron)\n' > "$TMP/relay-me.txt"
+printf 'fix: x\n\nFleet-Session: Kestrel\n' > "$TMP/other.txt"
+expect_named '0 silent' 'the name of the pane passes' t:p2 refuse "$own"
+expect_named '0 warned' 'another name warns, and the commit goes on' t:p2 '' "$other"
+expect_named '0 warned' 'another name in a -F file warns' t:p2 '' "git commit -F $TMP/other.txt"
+expect_named '2 silent' 'another name is denied under refuse' t:p2 refuse "$other"
+expect_named '0 silent' 'off compares nothing' t:p2 off "$other"
+expect_named '0 silent' 'a relay by this pane passes' t:p2 refuse "git commit -F $TMP/relay-me.txt"
+expect_named '0 silent' 'a pane with no name compares nothing' t:p3 refuse "$other"
+expect_named '0 silent' 'a terminal with no pane behaves as before' '' refuse "$other"
+expect_named '2 silent' 'no trailer is still denied in a named pane' t:p2 off 'git commit -m "fix: x"'
 
 # ⚠ THE HOOK MUST DRAIN STDIN BEFORE THE HATCH EXITS, AND NO LEG ABOVE CAN SEE IT. Every
 # leg above reads the hook's verdict as DENY (exit 2) or ALLOW (anything else), so a hatch
