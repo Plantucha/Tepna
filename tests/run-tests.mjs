@@ -136,7 +136,7 @@ import { attenuateAndRecover, buildTemplate as beatBuildTemplate } from '../tool
 import * as deviceStability from '../tools/device-stability.mjs';
 import * as beatCorrespondence from '../tools/beat-correspondence.mjs';
 import * as circularStats from '../tools/circular-stats.mjs';
-import { captureChild, lateDeclarationCount, suiteVerdict, undecidedChildren, undeclaredSkipCount, unionVerdict } from '../tools/run-tests-verdict.mjs';
+import { captureChild, firstFolderLine, lateDeclarationCount, suiteVerdict, undecidedChildren, undeclaredSkipCount, unionVerdict } from '../tools/run-tests-verdict.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import vm from 'node:vm';
@@ -184,12 +184,23 @@ const UPLOADS = process.env.DEX_UPLOADS ? resolve(process.env.DEX_UPLOADS) : joi
    it, so every input that resolves today resolves to the same bytes tomorrow and the change is a
    widening only; the remaining rails are `corpusSearch`'s, in its order. The FIXTURE rail is untouched:
    an answer key is always `ROOT/uploads`. */
-const INPUT_RAILS = [UPLOADS, ...corpusSearch(ROOT).candidates.map((c) => c.dir)].filter((d, i, a) => a.indexOf(d) === i);
+/* `--first-folder-only` KEEPS THE SEARCH IN THE FIRST RAIL (board #32612, #32613). An empty DEX_UPLOADS
+   looks like a run with no corpus, but each absent input then goes to the next rail, and the links of
+   the primary checkout's `uploads/` lead to a network mount. With the mount away, a test run waited there.
+   The default stays the full search. INPUT_SEEN holds the answer for each input the run looked for, so
+   the report can say how many were absent: such a run is no full pass. */
+const FIRST_FOLDER_ONLY = process.argv.slice(2).some((a) => /^--?first-folder-only$/i.test(a));
+const INPUT_RAILS = [UPLOADS, ...(FIRST_FOLDER_ONLY ? [] : corpusSearch(ROOT).candidates.map((c) => c.dir))].filter((d, i, a) => a.indexOf(d) === i);
+const INPUT_SEEN = new Map();
 function inputPath(name) {
   for (const rail of INPUT_RAILS) {
     const p = join(rail, name);
-    if (existsSync(p)) return p;
+    if (existsSync(p)) {
+      INPUT_SEEN.set(name, true);
+      return p;
+    }
   }
+  INPUT_SEEN.set(name, false);
   /* No rail holds it: name the rail this runner has always used, so an "absent" message still says
      where the file was looked for. */
   return join(UPLOADS, name);
@@ -237,6 +248,7 @@ const RUN_TESTS_FLAGS = [
   { names: ['quiet', 'q'], help: '           failures only (the default under CI)' },
   { names: ['verbose', 'no-quiet'], help: '           the whole tree, even under CI' },
   { names: ['no-progress'], help: '           no live progress line' },
+  { names: ['first-folder-only'], help: 'look for inputs in DEX_UPLOADS (or uploads/ of this checkout) only — never the full gate' },
   { names: ['verify-drafts'], help: "           run the draft-surface verifier in this suite's realm" },
   { names: ['help', 'h'], help: '           this list' }
 ];
@@ -5143,8 +5155,11 @@ async function main() {
           groupIndices: GROUP_INDICES ? [...GROUP_INDICES] : null,
           shard: SHARD ? SHARD.label : null,
           skipViolations: auditSkips(groups, EXPECTED_SKIPS.allow || []).violations,
-          lateViolations
+          lateViolations,
+          inputs: FIRST_FOLDER_ONLY ? { looked: INPUT_SEEN.size, absent: [...INPUT_SEEN.values()].filter((v) => !v).length } : null
         });
+  /* Said in each lane: stdout of `--json` carries one payload, so there the line goes to stderr. */
+  if (FIRST_FOLDER_ONLY && !LIST_ONLY) (AS_JSON ? console.error : console.log)(paint('▸ ' + firstFolderLine(verdict, UPLOADS), C.yellow));
   if (__covPost && process.env.DEX_IV_COUNTS) {
     const iv = await __covPost('Profiler.takePreciseCoverage');
     writeFileSync(INTERVAL_COV, JSON.stringify({ groupIndices: GROUP_INDICES ? [...GROUP_INDICES] : null, counts: intervalToCounts(iv) }));
@@ -5401,7 +5416,8 @@ async function main() {
       '  ' +
       summary +
       paint('  (' + groups.length + ' groups)', C.dim) +
-      (groupFilter ? paint('  [FILTERED — not the full gate]', C.yellow) : GROUP_INDICES ? paint('  [SCOPED — not the full gate]', C.yellow) : '')
+      (groupFilter ? paint('  [FILTERED — not the full gate]', C.yellow) : GROUP_INDICES ? paint('  [SCOPED — not the full gate]', C.yellow) : '') +
+      (FIRST_FOLDER_ONLY ? paint('  [FIRST FOLDER ONLY — not the full gate]', C.yellow) : '')
   );
   /* §3d — the object's one-line reading, so the human lane cannot say "all green" without it. The
      object itself is on stdout under --json; the exit code below is unchanged. */
