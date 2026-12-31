@@ -229700,6 +229700,11 @@
       T.ok('2p · ECGDex gives each beat class its own place in the lane', lane.length === 4 && new Set(lane).size === 4);
       T.ok('2p · GlucoDex prints the share in the dark bar in white', /body\.dx-paper \.tir-seg span\{color:#fff\}/.test(env.srcHtml['GlucoDex.src.html'] || ''));
       T.ok('2p · CPAPDex names the outline of an hour with no grade', /dx-screen">Gray<\/span><span class="dx-on-paper">Outline</.test(env.sources['cpapdex-night-render.js'] || ''));
+      T.ok(
+        '2p · HRVDex shows its secondary charts before the shell measures them for paper',
+        /body\[data-mode="core"\]:not\(\.dx-paper\) main \.gc\[data-tier="secondary"\]:not\(#_\) \{ display: none/.test(env.srcHtml['HRVDex.src.html'] || '')
+      );
+      T.ok('2p · HRVDex keeps a space between the evidence word and a note', /#alertPanel \.ev \{ margin-right: 6px; \}/.test(env.srcHtml['HRVDex.src.html'] || ''));
       T.ok('2p · HRVDex says which dashes are the difference', /Short dashes: Energy less Stress\./.test(env.srcHtml['HRVDex.src.html'] || ''));
 
       /* A word needs a limit. A heart-rate zone has none, and a flagged value has its word in the heading. */
