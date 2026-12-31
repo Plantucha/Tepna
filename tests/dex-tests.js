@@ -1036,8 +1036,11 @@
         })()
       );
       T.ok('A5 · the picker that hands over no file ends the bar', /if \(!fs \|\| !fs\.length\) \{\s*\n\s*_hrvProgressEnd\(\);/.test(src));
-      T.ok('A5 · the import road ends it too', /_hrvProgressEnd\(\); \/\/ A5 — the import road ended/.test(src));
-      T.ok('A5 · a read error has an arm, and it names the file', /reader\.onerror = function \(\) \{[\s\S]{0,240}Could not read/.test(src));
+      T.ok(
+        'A5 · the import road ends it too',
+        /ends\(\); \/\/ A5 — the import road ended/.test(src) && /const ends = \(why\) => \{\s+if \(!_hrvReads\.delete\(ends\)\) return;\s+_hrvProgressEnd\(\);/.test(src)
+      );
+      T.ok('A5 · a read error has an arm, and it names the file', /reader\.onerror = function \(\) \{\s+ends\('the browser refused the read'\);/.test(src) && /Could not read ' \+ name/.test(src));
 
       /* ── A6 · the bus status over zero events ────────────────────────────────────────────── */
       function busStatus(nEv) {
@@ -1182,7 +1185,11 @@
       /* THE SINK IS REACHABLE: the app still puts `file.name` in a status message. A leg that only
          read the render file would stay green after the call site stopped passing a filename. */
       var site = (app.match(/setStatus\('\\u26a0 Could not read[^\n]*/) || [''])[0];
-      T.ok('the app still puts a capture filename in a status message', /file\.name/.test(site), site ? site.slice(0, 120) : 'NO READ-REFUSAL setStatus CALL IN hrvdex-app.js');
+      T.ok(
+        'the app still puts a capture filename in a status message',
+        /Could not read ' \+ name/.test(site) && /const name = file\.name \? String\(file\.name\)/.test(app),
+        site ? site.slice(0, 120) : 'NO READ-REFUSAL setStatus CALL IN hrvdex-app.js'
+      );
 
       var head = '\nfunction setStatus(';
       var i = src.indexOf(head);
@@ -4427,6 +4434,7 @@
     function _appSlice(T, src, name, pre) {
       var head = '\n  ' + (pre || '') + 'function ' + name + '(';
       var i = src.indexOf(head);
+      if (i < 0) i = src.indexOf(head.replace('function ', 'function* ')); // a load that runs in turns
       var j = i < 0 ? -1 : src.indexOf('\n  }\n', i);
       T.ok('the slice marker is present · ' + name, i >= 0 && j > i, 'moved: ' + head);
       return i < 0 || j < 0 ? '' : src.slice(i + 1, j + 4);
@@ -4772,14 +4780,25 @@
           info.dips = untouched ? null : 'fixed-20min';
           return buf;
         };
-        var handleEntries = function () {
+        var handleEntries = function* () {
           if (decodeErr) setStatus('decode failed', 'error');
           else setStatus('');
         };
+        var runLoad = function (job) {
+          for (var _x of job());
+        };
         var src = 'var DEMO_FILES = ["n_BRP.edf", "n_SA2.edf", "n_EVE.edf"];\n' + _appSlice(T, cp, 'loadDemo') + '\n' + _appSlice(T, cp, 'demoStatus');
-        var ld = new Function('setStatus', 'fetch', 'handleEntries', 'simulateOximetrySA2', 'global', '$', src + '\nreturn loadDemo;')(setStatus, fetch, handleEntries, simStub, {}, function () {
-          return el;
-        });
+        var ld = new Function('setStatus', 'fetch', 'handleEntries', 'simulateOximetrySA2', 'global', 'runLoad', '$', src + '\nreturn loadDemo;')(
+          setStatus,
+          fetch,
+          handleEntries,
+          simStub,
+          {},
+          runLoad,
+          function () {
+            return el;
+          }
+        );
         ld();
         return el;
       };
@@ -72978,7 +72997,7 @@
         return;
       }
       function mk() {
-        var st = { t: 0, tick: null, say: '', cls: {} };
+        var st = { t: 0, tick: null, say: '', cls: {}, later: [] };
         function node() {
           var n = {
             kids: [],
@@ -73039,7 +73058,7 @@
           return null;
         };
         var win = { scrollTo: function () {} };
-        new Function('document', 'window', 'performance', 'setInterval', 'clearInterval', src)(
+        new Function('document', 'window', 'performance', 'setInterval', 'clearInterval', 'setTimeout', 'requestAnimationFrame', src)(
           {
             body: body,
             createElement: node,
@@ -73059,8 +73078,19 @@
           },
           function () {
             st.tick = null;
+          },
+          function (f) {
+            st.later.push(f);
+          },
+          function (f) {
+            st.later.push(function () {
+              f();
+            });
           }
         );
+        st.ask = function () {
+          return box.kids[0].kids[1].textContent;
+        };
         st.L = win.DexLoad;
         st.go = function (sec) {
           for (var i = 0; i < sec * 2; i++) {
@@ -73172,6 +73202,56 @@
       s.box.id = 'gone';
       s.L.ask({ title: 'Large', text: 'Long', yes: 'Y', no: 'N', go: at('go'), stop: at('no') });
       T.eq('a page with no panel cannot ask, so it loads', said.length === 1 && /^go/.test(said[0]), true);
+
+      /* The calls of an app that does its work in one piece. */
+      s = mk();
+      said = [];
+      var big = function (mb, k) {
+        return { mb: mb, limit: 10, sec: 7, go: at('go ' + k), stop: at('no ' + k) };
+      };
+      s.L.large(big(10, 'a'));
+      T.eq('files at the limit load with no question', [said.length, s.box.hidden], [1, true]);
+      said = [];
+      s.L.large(big(11, 'b'));
+      T.ok('files above it wait, with their size and the time on the page', said.length === 0 && s.txt('ldYes') === 'Read the files' && /11 MB[\s\S]*7 seconds/.test(s.ask()), s.ask());
+      s.L.quick(1, 'x', { title: 'T', steps: 2, key: 'k', size: 1 });
+      s.L.over(true);
+      T.eq('a step or an end of another load leaves the question', s.txt('ldYes'), 'Read the files');
+      s.L.large(big(12, 'c'));
+      T.eq('a second question answers the first with no', said.length === 1 && /^no b/.test(said[0]), true);
+      s.press('ldYes');
+      T.eq('…and its own answer counts', said.length === 2 && /^go c/.test(said[1]), true);
+      s = mk();
+      said = [];
+      n = 0;
+      var o2 = { title: 'T', steps: 2, key: 'k', size: 1 };
+      s.go(1); // a real page has no load in its first millisecond
+      s.L.quick(1, 'x', o2);
+      s.L.watch(20, function () {
+        n++;
+      });
+      s.go(5);
+      s.L.large(big(11, 'd'));
+      s.L.quick(2, 'y', o2, 12);
+      s.press('ldNo');
+      T.eq('after "no" the load behind the question has its ring, its newest step and its time', [s.txt('ldStep'), s.txt('ldLeft'), said.length], ['Step 2 of 2: y', 'About 7 s left', 1]);
+      s.go(21);
+      T.eq('…and its limit of silence', n, 1);
+      s.L.over(true);
+      s.L.quick(1, 'x', o2);
+      s.L.large(big(11, 'e'));
+      s.L.over(true);
+      s.press('ldNo');
+      T.eq('a load that ended behind the question opens no ring', [s.classes(), s.tick], ['', null]);
+      var calls = 0;
+      s.L.soon(function () {
+        calls++;
+      });
+      T.eq('work that stops the page waits for the paint', calls, 0);
+      s.later.splice(0).forEach(function (f) {
+        f();
+      });
+      T.eq('…and runs one time, also when both of its timers fire', calls, 1);
       T.ok('the panel stores nothing and names no app', !/localStorage|sessionStorage|indexedDB|EEG|ECG|innerHTML/.test(src), 'a store, an app name or innerHTML');
 
       var css = (env.docs || {})['dex-load.css'] || '';
@@ -73706,6 +73786,44 @@
        and ends it by name, so the leg chooses the order. `SP` is a synchronous promise. It also runs a
        generator, and each leg rewrites `async`/`await` of the page source to a generator, so every wait
        of the page stays a wait here. */
+    /* A stand-in for `window.DexLoad` that writes down what an app asks of it. `asks` holds a large file back,
+       and `run` does the work that waits for a painted ring. */
+    function _ringRec() {
+      var L = {
+        log: [],
+        wait: [],
+        asks: false,
+        large: function (o) {
+          L.ask = o;
+          if (!L.asks) o.go();
+        },
+        quick: function (at, text, o, sec) {
+          L.log.push(at + ' ' + text);
+          L.o = o;
+          L.left = sec;
+        },
+        soon: function (f) {
+          L.wait.push(f);
+        },
+        facts: function (list) {
+          L.known = list;
+        },
+        watch: function (sec, f) {
+          L.sec = sec;
+          L.quiet = f;
+        },
+        over: function (good) {
+          L.log.push(good ? 'ready' : 'gone');
+        },
+        stop: function () {
+          L.log.push('stop');
+        },
+        run: function () {
+          while (L.wait.length) L.wait.shift()();
+        }
+      };
+      return L;
+    }
     function _dropRig() {
       var held = [],
         timers = [];
@@ -74828,13 +74946,314 @@
       for (var q = 0; q < 200000; q++) many.push({ t0Ms: Date.UTC(2026, 4, 12) + (q % 3) * 864e5 });
       T.eq('200,000 values give a result and no error', dates(many), ' · 2026-05-12 to 2026-05-14');
     });
+    /* THE FOUR QUICK APPS SHOW THE RING OF ECGDex (owner, 2026-12-28). Each leg runs the load functions of the app over
+       a reader that waits and a ring that writes down its calls (`_ringRec`). */
+    group('The load ring of HRVDex, CPAPDex and the Integrator — each road of a load ends it', 'hrvdex-app · cpapdex-app · integrator-app · dex-load · loading', function (T) {
+      var S = env.sources || {},
+        D = env.srcHtml || {};
+      ['HRVDex', 'GlucoDex', 'CPAPDex', 'Integrator'].forEach(function (a) {
+        var h = D[a + '.src.html'] || '';
+        if (!h) return T.skip(a + '.src.html readable', 'not in this lane');
+        T.ok(
+          a + ' · the page holds the panel, its style and its script before the app',
+          h.indexOf('<div id="dxLoad" hidden></div>') > 0 &&
+            h.indexOf('href="dex-load.css"') > h.indexOf('href="dex-ui.css"') &&
+            h.indexOf('src="dex-load-render.js"') > 0 &&
+            h.indexOf('src="dex-load-render.js"') < h.indexOf('src="' + a.toLowerCase() + '-app.js"'),
+          a
+        );
+      });
+
+      /* ── HRVDex ── */
+      var hrv = S['hrvdex-app.js'] || '';
+      var look = S['hrvdex-look-render.js'] || '';
+      T.ok(
+        'HRVDex · only the load panel sets the loading state, so a print after a load does not say "not complete"',
+        look.length > 0 && !/['"]is-loading['"]/.test(look),
+        look.length + ' characters'
+      );
+      var hCut = hrv.slice(hrv.indexOf('const _HRV_ASK_MB'), hrv.indexOf('function loadPasted')) + hrv.slice(hrv.indexOf('function processFile'));
+      hCut = hCut.slice(0, hCut.indexOf('\n}\n', hCut.indexOf('function processFile')) + 3);
+      var hMk = function (L, src) {
+        var rig = _dropRig(),
+          bar = rig.el('statusBar'),
+          st = { L: L, rig: rig, bar: bar, bars: 0, rows: [] };
+        st.api = new Function(
+          'document',
+          'window',
+          'FileReader',
+          'setStatus',
+          '_hrvMaybeReview',
+          '_hrvLeaveReviewMode',
+          'parseCSV',
+          '_hrvProgressEnd',
+          'setProgress',
+          (src || hCut) + '\nreturn { read: _hrvRead };'
+        )(
+          { getElementById: rig.el },
+          { DexLoad: L },
+          rig.Reader,
+          function (m) {
+            bar.className = /^\u26a0/.test(m) ? 'warn' : '';
+            bar.textContent = m;
+          },
+          function () {
+            return false;
+          },
+          function () {},
+          function (t) {
+            if (t === 'none') {
+              bar.className = 'warn';
+              bar.textContent = '\u26a0 No valid measurements found in that file.';
+              return;
+            }
+            bar.className = '';
+            st.rows.push(t);
+            bar.textContent = 'Added ' + t;
+          },
+          function () {
+            st.bars++;
+          },
+          function () {}
+        );
+        st.file = function (n, d, mb) {
+          return { name: n, data: d, size: (mb || 0.1) * 1e6 };
+        };
+        return st;
+      };
+      if (hCut.length > 1500) {
+        var h = hMk(_ringRec());
+        h.api.read([h.file('a.csv', 'A')]);
+        h.rig.end('a.csv');
+        T.eq('HRVDex · the ring stands and the work waits for its paint', [h.L.log, h.rows], [['1 the files', '2 the numbers and the charts'], []]);
+        h.L.run();
+        T.eq('HRVDex · …then the rows come and the ring ends', [h.L.log.slice(-1), h.rows, h.bars], [['ready'], ['A'], 1]);
+        h = hMk(_ringRec());
+        h.api.read([h.file('x.csv', 'none'), h.file('b.csv', 'B')]);
+        h.rig.end('x.csv');
+        h.rig.end('b.csv');
+        h.L.run();
+        T.eq(
+          'HRVDex · a file with no row is no "Ready", and its reason stays beside the good file',
+          [h.L.log.slice(-1), h.bar.textContent, h.rows],
+          [['gone'], '\u26a0 No valid measurements found in that file. (x.csv) Added B', ['B']]
+        );
+        h = hMk(_ringRec());
+        h.api.read([h.file('mute.csv', 'M')]);
+        h.L.quiet();
+        T.ok(
+          'HRVDex · a read that never answers ends the ring with a reason',
+          h.L.log.slice(-1)[0] === 'gone' && /Could not read mute\.csv \u2014 no answer in 60 s/.test(h.bar.textContent),
+          h.bar.textContent
+        );
+        h.rig.end('mute.csv');
+        h.L.run();
+        T.eq('HRVDex · …and its late answer imports nothing', h.rows, []);
+        h = hMk(_ringRec());
+        h.L.asks = true;
+        h.api.read([h.file('big.csv', 'G', 21)]);
+        T.ok('HRVDex · a large file waits for an answer', h.L.ask.mb > h.L.ask.limit && !h.L.log.length, JSON.stringify(h.L.log));
+        h.L.ask.stop();
+        T.eq('HRVDex · "no" names it', h.bar.textContent, 'The files were not read: big.csv.');
+        h = hMk(null);
+        h.api.read([h.file('a.csv', 'A')]);
+        h.rig.end('a.csv');
+        T.eq('HRVDex · a page with no panel imports at once', h.rows, ['A']);
+        h = hMk(_ringRec(), hCut.replace("_hrvUi('over', !lost.length);", "_hrvUi('over', true);"));
+        h.api.read([h.file('x.csv', 'none')]);
+        h.rig.end('x.csv');
+        h.L.run();
+        T.eq('PLANT · with no look at the reasons, a file with no row says "Ready"', h.L.log.slice(-1), ['ready']);
+      } else T.skip('hrvdex-app.js readable', 'env.sources entry missing in this lane');
+
+      /* ── Integrator ── */
+      var ig = S['integrator-app.js'] || '';
+      var iCut = ig.slice(ig.indexOf('  var ASK_MB = 100'), ig.indexOf('  /* \u2500\u2500 drag-drop + picker'));
+      var iMk = function (L) {
+        var rig = _dropRig(),
+          st = { L: L, rig: rig, seen: [], drawn: [] };
+        st.api = new Function('window', 'FileReader', 'ingestJSON', 'drew', 'var WARN = [];\nfunction recompute() { drew(WARN); }\n' + iCut + '\nreturn { read: readFiles };')(
+          { DexLoad: L },
+          rig.Reader,
+          function (j) {
+            st.seen.push(j.n);
+          },
+          function (w) {
+            st.warn = w.slice();
+            st.drawn.push(st.seen.join(''));
+          }
+        );
+        st.file = function (n, d, mb) {
+          return { name: n, data: d, size: (mb || 0.1) * 1e6 };
+        };
+        return st;
+      };
+      if (iCut.length > 1500) {
+        var g = iMk(_ringRec());
+        g.api.read([g.file('a.json', '{"n":"a"}'), g.file('b.json', '{"n":"b"}')]);
+        g.rig.end('a.json');
+        g.rig.end('b.json');
+        T.eq('Integrator · the last file draws the page, after the ring is painted', [g.L.log, g.drawn], [['1 2 files', '2 the numbers and the charts'], []]);
+        g.L.run();
+        T.eq('Integrator · …one time, and the ring ends', [g.L.log.slice(-1), g.drawn], [['ready'], ['ab']]);
+        g = iMk(_ringRec());
+        g.api.read([g.file('a.json', '{"n":"a"}')]);
+        g.rig.end('a.json');
+        g.api.read([g.file('b.json', '{"n":"b"}')]);
+        g.L.run();
+        T.eq('Integrator · a drop during the work keeps the ring', [g.L.log.slice(-1), g.drawn], [['1 the file'], ['a']]);
+        g.rig.end('b.json');
+        g.L.run();
+        T.eq('Integrator · …until its own end', [g.L.log.slice(-1), g.drawn], [['ready'], ['a', 'ab']]);
+        g = iMk(_ringRec());
+        g.api.read([g.file('bad.json', 'hello')]);
+        g.rig.end('bad.json');
+        g.L.run();
+        T.ok('Integrator · a drop with no readable file is no "Ready", and names it', g.L.log.slice(-1)[0] === 'gone' && /"bad\.json"/.test(g.warn.join()), g.warn.join());
+        g = iMk(_ringRec());
+        g.api.read([g.file('a.json', '{"n":"a"}'), g.file('mute.json', '{"n":"m"}')]);
+        g.rig.end('a.json');
+        g.L.quiet();
+        g.L.run();
+        T.ok('Integrator · a read that never answers is named, and the others are drawn', g.drawn.join() === 'a' && /"mute\.json" \u2014 gave no answer in 61 s/.test(g.warn.join()), g.warn.join());
+        g.rig.end('mute.json');
+        g.L.run();
+        T.eq('Integrator · …and its late answer changes nothing', g.seen, ['a']);
+        g = iMk(_ringRec());
+        g.L.asks = true;
+        g.api.read([g.file('big.json', '{"n":"a"}', 101)]);
+        T.ok('Integrator · large files wait for an answer', g.L.ask.mb > g.L.ask.limit && !g.drawn.length, g.drawn.join());
+        g.L.ask.stop();
+        T.ok('Integrator · "no" names them', /"big\.json" was not read/.test(g.warn.join()), g.warn.join());
+      } else T.skip('integrator-app.js readable', 'env.sources entry missing in this lane');
+
+      /* ── CPAPDex: the work runs in turns ── */
+      var cp = S['cpapdex-app.js'] || '';
+      var cCut = cp.slice(cp.indexOf('  /* \u2500\u2500 THE LOAD '), cp.indexOf('  /* end of THE LOAD */'));
+      var cMk = function (L, src) {
+        var st = { L: L, turns: [], now: 0, el: { textContent: '', className: '' }, yes: null, nights: '' };
+        if (L) {
+          L.soon = function (f) {
+            st.turns.push(f);
+          };
+        }
+        st.api = new Function(
+          'global',
+          'document',
+          'performance',
+          'setTimeout',
+          'console',
+          '$',
+          'st',
+          'var EDF_FILES = {}, ACQ_EVIDENCE = {}, CLOCK_COMPANIONS = [], SESSION_CACHE = [];\n' +
+            'function setStatus(m, k) { st.el.textContent = m || ""; st.el.className = k || ""; }\n' +
+            (src || cCut) +
+            '\nreturn { run: runLoad, stop: stopLoad, drop: dropLoads, step: loadStep, open: openFile, runs: loadRuns, files: function () { return Object.keys(EDF_FILES).join(""); }, add: function (n) { EDF_FILES[n] = 1; }, say: setStatus };'
+        )(
+          { DexLoad: L },
+          { hidden: false, body: { classList: { toggle: function () {} } } },
+          {
+            now: function () {
+              return st.now;
+            }
+          },
+          function (f) {
+            st.turns.push(f);
+          },
+          { error: function () {} },
+          function (id) {
+            return id === 'status' ? st.el : null;
+          },
+          st
+        );
+        st.turn = function (n) {
+          for (var i = 0; i < n && st.turns.length; i++) st.turns.shift()();
+        };
+        /* A load of `list`: each name takes 50 ms. `end` is its last line, and an `end` of null throws. */
+        st.load = function (list, end, kind) {
+          st.api.run(function* () {
+            for (var k of list) {
+              yield;
+              st.api.add(k);
+              st.now += 50;
+            }
+            if (end == null) throw new Error('made-up fault');
+            st.nights = st.api.files();
+            st.api.say(end, kind);
+          });
+        };
+        return st;
+      };
+      if (cCut.length > 1500) {
+        var c = cMk(_ringRec());
+        c.load(['a', 'b', 'c', 'd'], 'Loaded');
+        T.eq('CPAPDex · a load does nothing before the ring is painted', c.api.files(), '');
+        c.turn(1);
+        T.eq('CPAPDex · a turn ends after 80 ms, and the page can answer', [c.api.files(), c.nights, c.turns.length], ['ab', '', 1]);
+        c.load(['e'], 'Loaded 2');
+        c.turn(99);
+        T.eq('CPAPDex · the second load runs after the first, and the ring ends one time', [c.nights, c.L.log, c.api.runs()], ['abcde', ['ready'], false]);
+        c.load(['f', 'g', 'h'], 'Loaded 3');
+        c.load(['i'], 'Loaded 4');
+        c.turn(1);
+        T.eq('CONTROL \u00b7 a part of the third load is in the store', c.api.files(), 'abcdefg');
+        c.api.stop();
+        T.eq('CPAPDex · Stop puts the files back as before the load, and the waiting load goes too', [c.api.files(), c.nights, c.api.runs()], ['abcde', 'abcde', false]);
+        T.eq('CPAPDex · …and says so', c.el.textContent, 'Stopped. Nothing of the load that ran is on the page.');
+        c.turn(99);
+        T.eq('CPAPDex · …and no turn of it runs later', c.api.files(), 'abcde');
+        c.load(['j'], 'Loaded 5');
+        c.turn(99);
+        T.eq('CPAPDex · a load after a stop works', c.nights, 'abcdej');
+        c = cMk(_ringRec());
+        c.load(['a'], 'could not decode a', 'error');
+        c.load(['b'], 'Loaded 1 night', '');
+        c.turn(99);
+        T.eq('CPAPDex · the reason of the first load stays in the last line, and this is no "Ready"', [c.el.textContent, c.L.log], ['could not decode a Loaded 1 night', ['gone']]);
+        c = cMk(_ringRec());
+        c.load(['a'], 'Loaded');
+        c.turn(99);
+        c.load(['b'], null);
+        c.turn(99);
+        T.eq('CPAPDex · a fault puts the files back, ends the ring and names itself', [c.api.files(), c.el.textContent, c.L.log.slice(-1)], ['a', 'made-up fault', ['gone']]);
+        c = cMk(_ringRec());
+        var lost = [],
+          end = c.api.open({ name: 'mute.edf', size: 2e6 }, function (n) {
+            lost.push(n);
+          });
+        c.api.step(1, 'read 1 file');
+        c.L.quiet();
+        T.eq('CPAPDex · a read that never answers is named', lost, ['mute.edf (no answer in 66 s)']);
+        T.eq('CPAPDex · …and it ends one time', [end(), end()], [true, false]);
+        c = cMk(null);
+        c.load(['a', 'b'], 'Loaded');
+        T.eq('CPAPDex · a page with no panel loads at once', c.nights, 'ab');
+        c = cMk(_ringRec(), cCut.replace('if (LOAD.before) loadState(LOAD.before);', ''));
+        c.load(['a', 'b', 'c'], 'Loaded');
+        c.turn(1);
+        c.api.stop();
+        T.eq('PLANT · with no return of the files, a stopped load leaves a part of itself', c.api.files(), 'ab');
+        c = cMk(_ringRec(), cCut.replace('if (turn !== LOAD.turn) return;\n      var until', 'var until'));
+        c.load(['a', 'b', 'c'], 'Loaded');
+        c.turn(1);
+        c.api.drop();
+        var fell = false;
+        try {
+          c.turn(99);
+        } catch (_e) {
+          fell = true;
+        }
+        T.ok('PLANT · with no number of the load, a stopped load runs on', fell || c.api.files() !== '', c.api.files());
+      } else T.skip('cpapdex-app.js readable', 'env.sources entry missing in this lane');
+    });
+
     group('GlucoDex app — the newest act owns the page, and the chip names the file on it', 'glucodex-app · drop-order · clear-all · file-chip', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src.length < 1000) {
         T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
         return;
       }
-      var mk = function () {
+      var mk = function (L) {
         var rig = _dropRig(),
           st = { shown: null, chip: null, err: '', review: null, pages: null, cls: {}, load: 0, rig: rig };
         st.api = new Function(
@@ -74854,12 +75273,13 @@
             'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
             'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
             'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
-            ['loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
+            'var ASK_MB = 40, MB_PER_SEC = 9;\n' +
+            ['ui', 'ring', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
               .map(function (n) {
                 return _appSlice(T, src, n);
               })
               .join('\n') +
-            '\nreturn { load: loadCSV, demo: genSynthetic, clear: resetAll, record: function () { return RESULT; } };'
+            '\nreturn { load: loadCSV, open: openFile, demo: genSynthetic, clear: resetAll, record: function () { return RESULT; } };'
         )(
           rig.el,
           {
@@ -74881,6 +75301,7 @@
             }
           },
           {
+            DexLoad: L,
             DexPatientGen: 1,
             SYNTH: 1,
             GluPages: {
@@ -74927,6 +75348,41 @@
         );
         return st;
       };
+      /* The ring: each road of a load ends it, and only a load with figures says "Ready". */
+      var L = _ringRec(),
+        g = mk(L);
+      g.api.open({ name: 'a.csv', data: 'a', size: 1e6 });
+      T.eq('RING · it stands from the read', L.log, ['1 the file']);
+      g.rig.end('a.csv');
+      T.eq('RING · …names each step, and ends with the figures', [L.log, g.shown], [['1 the file', '2 the values', '3 the numbers and the charts', 'ready'], 'a']);
+      ['bad', 'hollow'].forEach(function (k) {
+        L.log = [];
+        g.api.open({ name: k + '.csv', data: k, size: 1 });
+        g.rig.end(k + '.csv');
+        T.eq(
+          'RING · a file that gives no figures ends it and says nothing of "Ready" · ' + k,
+          [L.log.slice(-1), g.shown, g.err.indexOf(k) === 0],
+          [['gone'], 'a', k === 'bad' || g.err.indexOf(k) === 0]
+        );
+      });
+      L.log = [];
+      g.api.open({ name: 'mute.csv', data: 'mute', size: 1e6 });
+      L.quiet();
+      T.eq('RING · a read that never answers ends it with a reason', [L.log.slice(-1), g.err, L.sec], [['gone'], 'Could not read mute.csv: no answer in 63 s.', 63]);
+      g.rig.end('mute.csv');
+      T.eq('RING · …and its late answer changes nothing', g.shown, 'a');
+      L.asks = true;
+      g.api.open({ name: 'big.csv', data: 'big', size: 41e6 });
+      T.eq('RING · a large file waits for an answer', [L.ask && L.ask.mb > L.ask.limit, g.shown], [true, 'a']);
+      L.ask.stop();
+      T.eq('RING · "no" names the file and keeps the figures', [g.err, g.shown], ['The file was not read: big.csv.', 'a']);
+      L.ask.go();
+      g.rig.end('big.csv');
+      T.eq('RING · "yes" reads it', g.shown, 'big');
+      L.log = [];
+      g.api.clear();
+      T.eq('RING · Clear ends it', L.log, ['stop']);
+
       var s = mk(),
         r = s.rig;
       s.api.load(r.file('a.csv', 'a'));
@@ -114912,9 +115368,9 @@
           'CpapEdf',
           'CpapDsp',
           'FILE_TYPES',
-          'var EDF_FILES = {}, SESSION_CACHE = [], CLOCK_COMPANIONS = [], ACQ_EVIDENCE = {};\nfunction buildSession(set) { if (!set.PLD && !set.BRP) return null; return { t0Ms: (set.PLD || set.BRP).clock.t0Ms, tags: Object.keys(set).map(function (k) { return k + set[k].tag; }).join() }; }\n' +
+          'var EDF_FILES = {}, SESSION_CACHE = [], CLOCK_COMPANIONS = [], ACQ_EVIDENCE = {}, LOAD = { t0: 0 };\nfunction loadStep() {}\nfunction ui() {}\nfunction all(g) { var r; do r = g.next(); while (!r.done); return r.value; }\nfunction buildSession(set) { if (!set.PLD && !set.BRP) return null; return { t0Ms: (set.PLD || set.BRP).clock.t0Ms, tags: Object.keys(set).map(function (k) { return k + set[k].tag; }).join() }; }\n' +
             body +
-            '\nreturn { drop: function (e) { var k = keepFiles(e); return { k: k, nights: buildNights().nights.map(function (n) { return n.sessions.map(function (s) { return new Date(s.t0Ms).toISOString().slice(8, 16) + s.tags; }); }) }; } };'
+            '\nreturn { drop: function (e) { var k = all(keepFiles(e)); return { k: k, nights: all(buildNights()).nights.map(function (n) { return n.sessions.map(function (s) { return new Date(s.t0Ms).toISOString().slice(8, 16) + s.tags; }); }) }; } };'
         )(g, g.CpapEdf, dsp, ['BRP', 'PLD', 'SA2', 'EVE', 'CSL']);
       };
       var p2 = function (n) {
@@ -117466,6 +117922,9 @@
       var src = (app.match(/\n {2}function handleFileList\(fileList\) \{[\s\S]*?\n {2}\}\n/) || [''])[0];
       T.ok('ANTI-VACUITY · handleFileList was extracted from cpapdex-app.js', src.length > 0, 'extracted ' + src.length + ' chars');
       if (!src) return;
+      // the real load block, on a page with no ring: each load then runs at once
+      var load = app.slice(app.indexOf('  /* \u2500\u2500 THE LOAD '), app.indexOf('  /* end of THE LOAD */'));
+      T.ok('ANTI-VACUITY \u00b7 the load block was extracted from cpapdex-app.js', load.length > 1000, load.length + ' chars');
       var run = function (files, bad, entriesStatus) {
         var el = { textContent: '', className: '' };
         var calls = { entries: 0 };
@@ -117488,9 +117947,9 @@
             this.onload();
           }
         };
-        var h = new Function('setStatus', 'handleEntries', 'FileReader', '$', 'LOADED_NIGHTS', 'CpapDsp', 'global', src + '\nreturn handleFileList;')(
+        var h = new Function('setStatus', 'handleEntries', 'FileReader', '$', 'LOADED_NIGHTS', 'CpapDsp', 'global', load + src + '\nreturn handleFileList;')(
           setStatus,
-          function () {
+          function* () {
             calls.entries++;
             setStatus(entriesStatus);
           },

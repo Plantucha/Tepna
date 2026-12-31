@@ -179,6 +179,7 @@ body.light .cov-grid td.cg-node{ background:#fff; }
 .hdr-note{ font-size:11px; font-weight:500; color:var(--text4); letter-spacing:0; text-transform:none; margin-left:8px; }
 </style>
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="dex-load.css">
 <style id="int-look">
 /* The look of the Integrator on top of the shared shell. `integrator-look-render.js` draws the cards and the charts. */
 @media screen {
@@ -401,6 +402,7 @@ body.dx-paper main .ix-paper { display: block; }
       </div>
     </div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <div id="dxLoad" hidden></div>
     <template data-dx-empty="start"><p>No recording is open. Add two or more exports of the other apps, or make example nights.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
     <template data-dx-empty="nights"><p>No day summary is stored. Add the exports of several nights, or make example nights.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
     <template data-dx-empty="other"><p>No recording of a night is open. This page needs the exports of one night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Add files</button> <button type="button" class="dx-btn" data-act="clickEl" data-target="genBtn">Make example nights</button></template>
@@ -581,6 +583,7 @@ body.dx-paper main .ix-paper { display: block; }
 <script src="integrator-longitudinal.js"></script>
 <script src="integrator-render.js"></script>
 <script src="integrator-report.js"></script>
+<script src="dex-load-render.js"></script>
 <script src="dex-parts-render.js"></script>
 <script src="dex-timeline-render.js"></script>
 <script src="integrator-look-render.js"></script>
