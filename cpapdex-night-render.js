@@ -1255,9 +1255,10 @@
     document.body.classList.remove('has-data');
     for (const id of PLACES.concat(
       TLS.map((t) => t.el),
-      ['ovNight', 'ovRange', 'ovCover']
+      ['ovNight', 'ovRange', 'ovCover', 'cxSideInfo']
     ))
       say(id, '');
+    say('cxSideName', 'Night open');
   }
 
   /* Paper has no click, so the closed parts open for the print and close again after it. Paper is white, so the print uses the light colors. */

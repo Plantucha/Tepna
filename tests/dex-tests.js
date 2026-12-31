@@ -118361,10 +118361,10 @@
           .join()
       );
       var whole = parts.join('');
-      var mk = function (src) {
+      var mk = function (src, opt) {
         var L = _ringRec(),
           rig = _dropRig(),
-          st = { L: L, rig: rig, el: { textContent: '', className: '' }, drawn: [], turns: [] };
+          st = { L: L, rig: rig, win: {}, el: { textContent: '', className: '' }, drawn: [] };
         st.api = new Function(
           'global',
           'window',
@@ -118384,10 +118384,10 @@
             'function* buildNights() { yield; var k = {}; Object.keys(EDF_FILES).forEach(function (n) { var q = parseEdfName(n); if (q.type) k[CpapDsp.nightKey(q.prefixMs)] = q.prefixMs; }); var ks = Object.keys(k).sort(); if (!ks.length) throw new Error("no night"); return { nights: ks.map(function (x) { return { t0Ms: k[x] }; }) }; }\n' +
             'function renderResults() { CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1]; st.drawn.push(CpapDsp.fmtDate(CURRENT.t0Ms) + " " + shownNights().length + "/" + WAITS); }\n' +
             (src || whole) +
-            '\nreturn { drop: handleFileList, pick: newestNight, stop: stopLoad, clear: clearLoaded, may: mayExport, held: function () { return LOADED_NIGHTS.length; }, files: function () { return Object.keys(EDF_FILES).length; }, waits: function () { return WAITS; } };'
+            '\nreturn { drop: handleFileList, pick: newestNight, stop: stopLoad, clear: clearLoaded, may: mayExport, held: function () { return LOADED_NIGHTS.length; }, files: function () { return Object.keys(EDF_FILES).length; }, waits: function () { return WAITS; }, nights: function () { return LOADED_NIGHTS; } };'
         )(
-          { DexLoad: L },
-          {},
+          { DexLoad: L, CpapEdf: opt || env.CpapEdf },
+          st.win,
           { hidden: false, body: { classList: { toggle: function () {} } } },
           {
             now: function () {
@@ -118402,7 +118402,7 @@
             return id === 'status' ? st.el : null;
           },
           rig.Reader,
-          env.CpapEdf,
+          opt || env.CpapEdf,
           env.CpapDsp,
           st
         );
@@ -118471,7 +118471,7 @@
       s.drop(all);
       s.end(head);
       T.eq('the newest night is on the page before the other files are read', s.drawn, ['2026-04-09 1/8']);
-      T.eq('…and the page says which night it holds', s.el.textContent, 'The page holds the night of 2026-04-09 only. 8 other nights still load.');
+      T.eq('…and the page says which night it holds', s.el.textContent, 'The page holds the night of 2026-04-09. 8 other nights still load.');
       T.eq('…an export waits', [s.api.may(), /The load is not complete/.test(s.el.textContent)], [false, true]);
       T.eq('…and the ring still turns', /ready|gone|stop/.test(s.L.log.join()), false);
       s.end(rest);
@@ -118526,6 +118526,128 @@
       T.eq('a second drop during the load shows no figure over a part of the nights', [s.drawn.slice(-1), s.api.may()], [['2026-04-09 1/8'], false]);
       s.end(rest);
       T.eq('…and the end holds the nights of the two drops', s.drawn.slice(-1), ['2026-04-09 10/0']);
+      /* Stop after the page took something else during the load (Tern #32327). */
+      var stopText = function (review, src) {
+        var p = mk(src);
+        p.drop(all);
+        p.end(head);
+        if (review) {
+          p.win._cpapReview = { elements: [] };
+        } else {
+          p.drop(['20260301_223000_PLD.edf']);
+          p.end(['20260301_223000_PLD.edf']);
+        }
+        p.api.stop();
+        return p.el.textContent;
+      };
+      var tail = '. The other nights of that load are not on the page.';
+      T.eq('Stop after a second drop counts the nights of the page', stopText(false), 'Stopped. The page holds 2 nights, and the latest is 2026-04-09' + tail);
+      T.eq('Stop under a loaded export names the export', stopText(true), 'Stopped. The page shows the loaded export' + tail);
+      T.eq(
+        'PLANT · with no count of the nights, the text names one night',
+        stopText(false, whole.replace('return n > 1 ?', 'return n > 9 ?')),
+        'Stopped. The page holds the night of 2026-04-09' + tail
+      );
+      T.eq(
+        'PLANT · with no look at the export, the text names a night that is not in view',
+        stopText(true, whole.replace("if (window._cpapReview) return 'The page shows the loaded export';", '')),
+        'Stopped. The page holds the night of 2026-04-09' + tail
+      );
+      var nr = (env.sources || {})['cpapdex-night-render.js'] || '',
+        side = function (src) {
+          var said = {};
+          new Function('document', 'PLACES', 'TLS', 'say', 'var now, waits;\n' + src + '\nclear();')({ body: { classList: { remove: function () {} } } }, [], [], function (id, t) {
+            said[id] = t;
+          });
+          return [said.cxSideInfo, said.cxSideName];
+        },
+        clr = nr.slice(nr.indexOf('  function clear() {'), nr.indexOf('  /* Paper has no click'));
+      T.eq('a cleared page says at the side that nothing loads', side(clr), ['', 'Night open']);
+      T.eq('PLANT · with the side line left out, the old count stays', side(clr.replace(", 'cxSideInfo'", ''))[0], undefined);
+      /* THE EXPORTS HOLD THE SAME VALUES (Kestrel #32328). The page's own store, sessions, nights and export builders run
+         on made-up nights of different lengths. The road with one part is the load of all files together. Only the
+         order in which the files were read can differ. */
+      var F = env.CpapFusion;
+      if (F && typeof env.CpapDsp._synthEdfSet === 'function') {
+        var real = ['_cpFin', '_cpByStamp', 'groupEdfFiles', 'keepFile', 'keepFiles', 'buildSession', 'buildNights']
+          .map(function (n) {
+            return _appSlice(T, app, n);
+          })
+          .join('\n');
+        var csvRows = new Function(_appSlice(T, app, '_cpFin') + app.slice(app.indexOf('  function nightMaskOn('), app.indexOf('  /* CTH-1 END */')) + '\nreturn summaryCsvRows;')();
+        var decoder = Object.assign({}, env.CpapEdf, {
+          readEDF: function (d) {
+            if (d.bad) throw new Error('EDF too short');
+            var q = d.name.match(/^(\d{4})(\d\d)(\d\d)_223000_(\w+)\.edf$/),
+              f = env.CpapDsp._synthEdfSet({ oxi: true, cs: true })[q[4]],
+              t0 = Date.UTC(+q[1], +q[2] - 1, +q[3], 22, 30),
+              move = t0 - Date.UTC(2026, 5, 12, 22, 28, 30);
+            f.clock.t0Ms += move;
+            Object.keys(f.signals || {}).forEach(function (k) {
+              var g = f.signals[k];
+              g.data = g.data.slice(0, (g.data.length * d.rec) / 10);
+            });
+            f.recordsRead = f.numRecords = d.rec;
+            (f.annotations || []).forEach(function (x) {
+              if (x.tMs != null) x.tMs += move;
+            });
+            return f;
+          }
+        });
+        var road = function (src, broken) {
+          var p = mk(src + real, decoder),
+            read = [],
+            files = [];
+          for (var d = 1; d <= 8; d++)
+            ['BRP', 'PLD', 'SA2', 'EVE'].forEach(function (k) {
+              var name = '2026040' + d + '_223000_' + k + '.edf';
+              files.push({ name: name, size: 1000 * (11 - d), lastModified: d, data: { name: name, rec: 11 - d, bad: broken && broken.test(name) } });
+            });
+          p.api.drop(files);
+          // a read ends when it is held, in the order of the list
+          for (var round = 0; round < 2; round++) {
+            files.forEach(function (f) {
+              if (read.indexOf(f.name) >= 0) return;
+              try {
+                p.rig.end(f.name);
+              } catch (_e) {
+                return; // the page did not ask for it yet
+              }
+              read.push(f.name);
+            });
+            p.L.run();
+          }
+          var nights = p.api.nights(),
+            json = JSON.stringify(F.cpapBuildMultiNightExport(nights, Date.UTC(2026, 4, 1)), function (k, v) {
+              return k === 'generated' ? undefined : v;
+            });
+          return {
+            n: nights.length,
+            drawn: p.drawn.length,
+            line: p.el.textContent,
+            json: json,
+            csv: JSON.stringify(csvRows(nights, env.CpapDsp.fmtDate, F, env.CpapRegistry)),
+            read: read.join(),
+            sorted: read.slice().sort().join()
+          };
+        };
+        var whole1 = whole.replace('early = newestNight(edfs);', 'early = null;');
+        [
+          [null, 'nights of different lengths', 8],
+          [/^20260408_\d+_PLD/, 'a broken file in the newest night', 8],
+          [/^20260403_\d+_(PLD|BRP)/, 'a night whose therapy files are broken, so its oxygen file makes the night', 8]
+        ].forEach(function (c) {
+          var two = road(whole, c[0]),
+            one = road(whole1, c[0]);
+          T.eq('CONTROL · ' + c[1] + ': one road draws two times and the other one time, over all nights', [two.drawn, one.drawn, two.n, one.n], [2, 1, c[2], c[2]]);
+          T.ok(c[1] + ' · the JSON is equal', two.json === one.json && one.json.length > 5000, one.json.length + ' characters');
+          T.ok(c[1] + ' · the CSV is equal', two.csv === one.csv && one.csv.length > 500, one.csv.length + ' characters');
+          T.eq(c[1] + ' · the last line of the page is equal', two.line, one.line);
+          T.ok(c[1] + ' · the same files were read, and the newest night came first', two.sorted === one.sorted && two.read !== one.read && /^20260408/.test(two.read), two.read.slice(0, 80));
+        });
+        var off = road(whole.replace('entries = first ? [] : mine;', 'entries = [];').replace('return kept;', 'EDF_FILES = {};\n    return kept;'));
+        T.ok('PLANT · with the files of the first night lost, the JSON differs', off.json !== road(whole1).json, off.n + ' nights');
+      } else T.skip('the exports of the two roads', 'CpapFusion is not in this lane');
       T.ok('each export of the nights asks first', (app.match(/mayExport\(\)/g) || []).length === 3, 'one definition and two calls');
     });
     group('∅ ECGDex file loads — a read that failed says so on both lanes', 'ecgdex-app · load refusal', function (T) {

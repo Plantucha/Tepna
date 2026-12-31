@@ -210,18 +210,21 @@ import { CpapRender } from './cpapdex-render.js';
       held = WAITS > 0;
     waitsEnd();
     setStatus(
-      [held ? 'Stopped. The page holds the night of ' + nightName() + '. The other nights of that load are not on the page.' : 'Stopped. Nothing of the load that ran is on the page.']
-        .concat(bad)
-        .join(' '),
+      [held ? 'Stopped. ' + holdsText() + '. The other nights of that load are not on the page.' : 'Stopped. Nothing of the load that ran is on the page.'].concat(bad).join(' '),
       bad.length ? 'error' : ''
     );
   }
   function nightName() {
     return (CURRENT && CpapDsp.fmtDate(CURRENT.t0Ms)) || 'no date';
   }
-  /* The one night that the page holds during the load, in words. */
+  /* What the page holds now. A second drop can add nights during the load, and an own export can cover them. */
+  function holdsText() {
+    if (window._cpapReview) return 'The page shows the loaded export';
+    var n = LOADED_NIGHTS.length;
+    return n > 1 ? 'The page holds ' + n + ' nights, and the latest is ' + nightName() : 'The page holds the night of ' + nightName();
+  }
   function waitsText() {
-    return 'The page holds the night of ' + nightName() + ' only. ' + WAITS + ' other night' + (WAITS === 1 ? '' : 's') + ' still load' + (WAITS === 1 ? 's' : '') + '.';
+    return holdsText() + '. ' + WAITS + ' other night' + (WAITS === 1 ? '' : 's') + ' still load' + (WAITS === 1 ? 's' : '') + '.';
   }
   /* The load ended and not each night came in, so the page stops saying that they still load. */
   function waitsEnd() {
@@ -513,6 +516,7 @@ import { CpapRender } from './cpapdex-render.js';
     } catch (_r) {}
     host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : '';
     if (window.CpapNight) window.CpapNight.clear(); // a stored export has no curve to draw
+    if ($('cxSideName')) $('cxSideName').textContent = 'Export open';
     document.body.classList.add('has-data');
     if (global.MetricRegistry)
       try {
