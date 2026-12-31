@@ -4822,6 +4822,55 @@
     return glucoBuildNodeExport(glucoComputeResult(input, opts), opts || {});
   }
 
+  /* THE ANALYSIS WITH THE LAB A1c OF THE PROFILE. The first run reads the mean of the sensor. If the user asked
+     for the calibration, a second run gets the offset from that mean to the lab value. It stood in
+     `glucodex-app.js`, which the compute closure leaves out, so an edit moved an export and `computeHash` stayed. */
+  function analyzeCalibrated(parsed, progress, opts, profile) {
+    const base = opts || {};
+    const switches = { levelSessions: !!base.levelSessions, deDrift: !!base.deDrift };
+    // through the public name, so a caller that replaces `analyze` is served by its own one
+    let r = global.GLUDSP.analyze(parsed, progress, base);
+    if (profile && profile.calib && profile.a1c > 0) {
+      // ∅ with no mean there is no bias to correct
+      const bias = r.mean == null ? 0 : Math.round(28.7 * profile.a1c - 46.7 - r.mean);
+      if (Math.abs(bias) >= 1) r = global.GLUDSP.analyze(parsed, null, Object.assign({}, base, { biasOffset: bias }));
+    }
+    r.switches = switches;
+    return r;
+  }
+
+  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
+     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
+     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
+  function traceChanges(r, disp) {
+    const c = r.sessionCorr || {},
+      on = r.switches || {},
+      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
+      out = [];
+    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
+    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
+    if (r.calib && r.calib.applied)
+      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
+    return out;
+  }
+  /** The rows of the cleaned CSV, the header first: time, glucose in mg/dL, the word of the flag. */
+  function cleanedRows(r) {
+    const s = r.series;
+    const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
+    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
+    const mark = traceChanges(r)
+      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
+      .join('; ');
+    const tail = mark ? [mark] : [];
+    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
+    // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
+    for (let i = 0; i < s.N; i++) {
+      const g = s.gV[i];
+      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
+    }
+    return rows;
+  }
+
   global.GLUDSP = {
     // THE SUMMARY-EXPORT ROAD. `glucodex-app.js exportJSON` reads this one; a node runner and
     // tools/regen-glucodex-goldens.mjs read it too, so one payload serves every caller.
@@ -4830,6 +4879,9 @@
     glucoComputeResult,
     parseCSV,
     analyze,
+    analyzeCalibrated,
+    traceChanges,
+    cleanedRows,
     genSynthetic,
     coreMetrics,
     // MET-4 — the Klonoff 2023 risk index over a band-count table, exposed for its fixed-point legs
