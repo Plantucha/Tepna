@@ -61,5 +61,24 @@ chmod +x "$TMP/grep"
   if [ "$r" = 2 ]; then printf '  ok    %s\n' 'matches reports UNEXAMINED when grep cannot run'; else printf '  FAIL  matches read rc %s from a grep that could not look\n' "$r"; exit 1; fi
 ) || fail=$((fail+1))
 
+echo "── no hook and no hook test pipes a text into a quiet grep ──────────────"
+# `grep -q` stops at the first match and closes the pipe. The writer then fails, and `pipefail` turns the
+# match into a miss, so a guard allows a command that it must refuse. A here-string has no writer to fail.
+HOOKS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.claude/hooks" && pwd)"
+# Reads stdin, prints each piped quiet grep. The pipe can end one line and the grep can start the next.
+piped_quiet_grep() { sed -E '/^[[:space:]]*#/d; s/\|\|/ OR /g' | tr '\n' ' ' | grep -oE '\|[[:space:]\\]*([A-Z_]+=[^[:space:]]*[[:space:]]+)*grep[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-[A-Za-z]*q|--quiet)'; }
+found="$(printf '%s\n' "printf x | grep -qE y" | piped_quiet_grep)"
+grep -q . <<<"$found"; expect 0 $? 'the search finds a planted pipe'
+found="$(printf '%s\n' "printf x \\" "  | LC_ALL=C grep -F -q y" | piped_quiet_grep)"
+grep -q . <<<"$found"; expect 0 $? '…and one that starts on a new line'
+found="$(printf '%s\n' '# printf x | grep -q y' 'a || grep -q y <<<text' 'printf x | grep -c y' | piped_quiet_grep)"
+grep -q . <<<"$found"; expect 1 $? 'CONTROL: a comment, an OR and a grep that reads to the end are not found'
+n=0; bad=''
+for f in "$HOOKS"/*.sh; do
+  n=$((n+1)); [ -z "$(piped_quiet_grep < "$f")" ] || bad="$bad ${f##*/}"
+done
+test "$n" -ge 20; expect 0 $? "the search read the hooks ($n files)"
+grep -q . <<<"$bad"; expect 1 $? "no file under .claude/hooks has the form${bad:+ — found in:$bad}"
+
 if [ "$fail" = 0 ]; then echo "✓ hook-test-lib: every leg passes"; exit 0; fi
 printf '✗ hook-test-lib: %s leg(s) FAILED\n' "$fail"; exit 1

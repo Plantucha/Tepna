@@ -178,11 +178,11 @@ else echo "  FAIL  malformed payload denied"; fail=$((fail+1)); fi
 # ── the message must carry the fix, not just the refusal ──────────────────────────
 msg="$(jq -nc --arg c 'git commit -m x' '{tool_input:{command:$c}}' | bash "$H" 2>&1 >/dev/null)"
 for want in 'ruff check --fix' 'capture-host/dirty.py' 'CLAUDE_ALLOW_UNFORMATTED_RUFF=1' 'check.sh'; do
-  if printf '%s' "$msg" | grep -qF "$want"; then printf '  ok    message carries %-40s\n' "$want"
+  if <<<"$msg" grep -qF "$want"; then printf '  ok    message carries %-40s\n' "$want"
   else printf '  FAIL  message missing %s\n' "$want"; fail=$((fail+1)); fi
 done
 # The pytest-is-not-enough line is the whole reason this guard exists (#852, #880).
-if printf '%s' "$msg" | grep -qF 'GREEN pytest DOES NOT COVER THIS'; then echo "  ok    …and says a green pytest does not cover it"
+if <<<"$msg" grep -qF 'GREEN pytest DOES NOT COVER THIS'; then echo "  ok    …and says a green pytest does not cover it"
 else echo "  FAIL  message omits the pytest caveat"; fail=$((fail+1)); fi
 
 # ⚠ THE HOOK MUST DRAIN STDIN BEFORE THE HATCH EXITS, AND NO LEG ABOVE CAN SEE IT. Every
@@ -242,9 +242,9 @@ else
     printf '%s|%s' "$ec" "$out"
   }
   first="$(absent)"; first_ec="${first%%|*}"; first_out="${first#*|}"
-  if printf '%s' "$first_out" | grep -qF 'was NOT ruff-checked'; then echo "  ok    absent ruff SAYS so — not a silent pass"
+  if <<<"$first_out" grep -qF 'was NOT ruff-checked'; then echo "  ok    absent ruff SAYS so — not a silent pass"
   else echo "  FAIL  absent ruff produced no notice"; fail=$((fail+1)); fi
-  if printf '%s' "$first_out" | grep -qF 'Looked for it at:'; then echo "  ok    …and prints WHERE it looked, so 'absent' is checkable"
+  if <<<"$first_out" grep -qF 'Looked for it at:'; then echo "  ok    …and prints WHERE it looked, so 'absent' is checkable"
   else echo "  FAIL  notice does not say where it looked"; fail=$((fail+1)); fi
   second="$(absent)"; second_out="${second#*|}"
   if [ -z "$second_out" ]; then echo "  ok    …and says it ONCE per session, not on every commit"
