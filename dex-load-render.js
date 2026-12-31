@@ -14,7 +14,7 @@
  *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
  *   done()                               all of it is ready
  *   fail(text)                           the reason stands in the place of each ring, until the next load
- *   stop()                               the load is gone: a refused file, or Clear
+ *   stop()                               the load is gone: a refused file, or Clear. A question goes with it
  *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
  *
  * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
@@ -278,8 +278,14 @@
     }
     if (!part) start(o);
     steps = o.steps;
+    if (o.size > 0) part.size = o.size; // a file that joins makes the load larger
     shown = { at, what, o, sec };
     step(at, what, sec);
+  }
+  /** The app drops all of its work. The load behind a question goes too, so no answer brings its ring back. */
+  function clear() {
+    under = asks = shown = null;
+    stop();
   }
   function over(good) {
     under = null;
@@ -299,5 +305,5 @@
     setTimeout(go, 200);
   }
 
-  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop, watch, left, need };
+  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop: clear, watch, left, need };
 })();

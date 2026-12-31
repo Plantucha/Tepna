@@ -81,8 +81,35 @@ import './glucodex-profile.js';
     const L = window.DexLoad;
     if (L && typeof L[name] === 'function') L[name](...args);
   }
-  function ring(at, what, mb) {
-    ui('quick', at, what, { title: 'Reading the glucose values', steps: 3, key: 'glucose', size: mb });
+  /* The acts that did not end: the count of each one and its file name. The ring and its limit of silence stay until
+     the last one ends. `LOST` holds the reasons until then, so the figures of another file do not hide them. */
+  const OPEN = new Map(),
+    LOST = [];
+  let READ_MB = 0;
+  function ring(at, what) {
+    ui('quick', at, what, { title: 'Reading the glucose values', steps: 3, key: 'glucose', size: READ_MB });
+  }
+  function opens(seq, name, mb) {
+    if (!OPEN.size) READ_MB = 0;
+    READ_MB += mb;
+    OPEN.set(seq, name);
+  }
+  /* An act that ends with figures also ends each older one: an older read can write nothing after it. */
+  function ends(seq, good) {
+    [...OPEN.keys()].forEach((k) => {
+      if (k === seq || (good && k < seq)) OPEN.delete(k);
+    });
+    if (OPEN.size) return ring(1, 'the file');
+    const lost = LOST.splice(0);
+    if (good && lost.length) showErr(lost.join(' '));
+    ui('over', good && !lost.length);
+  }
+  function failed(seq, why) {
+    LOST.push(why);
+    showErr(LOST.join(' '));
+    progress(0, '');
+    $('prog').classList.remove('show');
+    ends(seq, false);
   }
   function openFile(file) {
     const mb = file.size / 1e6,
@@ -92,24 +119,19 @@ import './glucodex-profile.js';
   }
   function loadCSV(file) {
     const seq = ++SEQ;
-    let gone = false; // the page said that this file gave no answer
-    const sec = Math.round(60 + 3 * (file.size / 1e6));
-    ring(1, 'the file', file.size / 1e6);
+    opens(seq, file.name, file.size / 1e6);
+    const sec = Math.round(60 + 3 * READ_MB);
+    ring(1, 'the file');
     ui('watch', sec, () => {
-      gone = true;
-      if (seq < VIEW_SEQ) return;
-      showErr('Could not read ' + file.name + ': no answer in ' + sec + ' s.');
-      progress(0, '');
-      $('prog').classList.remove('show');
-      ui('over', false);
+      [...OPEN].forEach(([k, name]) => failed(k, 'Could not read ' + name + ': no answer in ' + sec + ' s.'));
     });
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
-      if (gone) return;
-      if (seq >= VIEW_SEQ) ring(2, 'the values');
+      if (!OPEN.has(seq)) return; // Clear, a newer record, or no answer in time
+      ring(2, 'the values');
       setTimeout(() => {
-        if (seq < VIEW_SEQ) return;
+        if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
@@ -121,7 +143,7 @@ import './glucodex-profile.js';
           var _res = window.GlucoDex && typeof window.GlucoDex.loadOwnExport === 'function' ? window.GlucoDex.loadOwnExport(_j) : null;
           if (_res && _res.ok) {
             // The page holds one record. The earlier one leaves each page, as with Clear all.
-            resetAll();
+            emptyPage();
             $('aInfo').classList.remove('show');
             if (window.GluPages) window.GluPages.review(_res.recording);
             VIEW_SEQ = seq;
@@ -130,14 +152,11 @@ import './glucodex-profile.js';
             showOK('Loaded GlucoDex export \u2014 review mode (not recomputed).');
             progress(0, '');
             $('prog').classList.remove('show');
-            ui('over', true);
+            ends(seq, true);
             return;
           }
           if (_res && _res.reason === 'foreign-node') {
-            showErr(_res.message);
-            progress(0, '');
-            $('prog').classList.remove('show');
-            ui('over', false);
+            failed(seq, _res.message);
             return;
           }
           // not a GlucoDex envelope kind \u2014 fall through to the CSV path (which reports if unreadable).
@@ -147,23 +166,17 @@ import './glucodex-profile.js';
           parsed = DSP.parseCSV(_txt);
           parsed.source = 'file';
         } catch (err) {
-          showErr(file.name + ': ' + (err.message || String(err)));
-          progress(0, '');
-          $('prog').classList.remove('show');
-          ui('over', false);
+          failed(seq, file.name + ': ' + (err.message || String(err)));
           return;
         }
         VIEW_SEQ = seq;
-        runPipeline(parsed, file.name);
+        runPipeline(parsed, file.name, seq);
       }, 20);
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
     fr.onerror = () => {
-      if (gone || seq < VIEW_SEQ) return;
-      showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
-      progress(0, '');
-      $('prog').classList.remove('show');
-      ui('over', false);
+      if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
+      failed(seq, 'Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
     };
     fr.readAsText(file);
   }
@@ -186,38 +199,36 @@ import './glucodex-profile.js';
       showErr('Synthetic generator unavailable');
       return;
     }
-    VIEW_SEQ = ++SEQ;
+    const seq = ++SEQ;
+    VIEW_SEQ = seq;
+    dropReads();
+    opens(seq, 'the synthetic record', 0);
     progress(4, 'Synthesizing ' + days + ' days of CGM…');
     showChip(sel === 'predm' ? 'synthetic · ' + days + '-day · pre-diabetes' : DexPatientGen.chip(r));
     setTimeout(() => {
+      if (!OPEN.has(seq)) return;
       try {
         const csv = SYNTH.renderGlucoAll(r.tls);
         const parsed = DSP.parseCSV(csv);
         parsed.source = 'synthetic';
-        runPipeline(parsed);
+        runPipeline(parsed, null, seq);
       } catch (err) {
-        showErr(err.message || String(err));
-        progress(0, '');
-        $('prog').classList.remove('show');
+        failed(seq, err.message || String(err));
       }
     }, 30);
   }
 
-  function runPipeline(parsed, fileName) {
+  function runPipeline(parsed, fileName, seq) {
     clearAlerts();
     LASTPARSED = parsed;
-    document.body.classList.add('is-loading');
     ring(3, 'the numbers and the charts');
     setTimeout(() => {
+      if (seq && !OPEN.has(seq)) return; // Clear, or a newer record
       let r;
       try {
         r = analyzeWithProfile(parsed, progress);
       } catch (err) {
-        showErr(err.message || String(err));
-        progress(0, '');
-        $('prog').classList.remove('show');
-        document.body.classList.remove('is-loading');
-        ui('over', false);
+        failed(seq, err.message || String(err));
         return;
       }
       RESULT = r;
@@ -236,8 +247,6 @@ import './glucodex-profile.js';
       document.body.classList.add('has-data'); // before the pages draw: a chart measures its place
       document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
-      document.body.classList.remove('is-loading');
-      ui('over', true);
       $('mealCard').style.display = 'block';
       $('exportBar').classList.add('show');
       showOK(
@@ -253,6 +262,7 @@ import './glucodex-profile.js';
           '% sensor active · GMI ' +
           UI.pctText(r.gmi)
       );
+      ends(seq, true); // after the line of the result, which hides an older one
       setTimeout(() => {
         $('prog').classList.remove('show');
         $('proc').textContent = '';
@@ -1790,7 +1800,15 @@ import './glucodex-profile.js';
 
   function resetAll() {
     VIEW_SEQ = ++SEQ;
+    dropReads();
     ui('stop');
+    emptyPage();
+  }
+  function dropReads() {
+    OPEN.clear();
+    LOST.length = 0;
+  }
+  function emptyPage() {
     document.body.classList.remove('has-data');
     delete document.body.dataset.source;
     if (window.GluPages) window.GluPages.clear();
