@@ -28,6 +28,22 @@
 
 /* ── Blocks ── */
 .eg-tl:empty, .eg-note:empty, .eg-gap:empty { display: none; }
+
+/* ── Whole Night before the stages are ready ──
+   Delta share, sigma share and signal read no stage, so they stand on the page with the first figures. The
+   other three lanes turn a ring in their own place. The time line draws its rows again at each zoom, so the
+   lane names select them here and no mark on the row is lost. */
+body:is(.is-late, .is-late-off) #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) :is(.tl-plot > *, .tl-y, .tl-v) { visibility: hidden; }
+body:is(.is-late, .is-late-off) #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) .tl-plot::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: flex; align-items: center; padding-left: 34px; color: var(--text2); font-size: 12px; line-height: 1.3;
+}
+body.is-late #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) .tl-plot::before {
+  content: ''; position: absolute; left: 8px; top: calc(50% - 8px); width: 16px; height: 16px; box-sizing: border-box; border-radius: 50%;
+  border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* An event is a change of stage, so its two buttons have nothing to go to yet. */
+body:is(.is-late, .is-late-off) #nightTl .tl-g:has(#nightTlLPrev) { display: none; }
+@media (prefers-reduced-motion: reduce) { #nightTl .tl-plot::before { animation: none !important; } }
 .eg-main { grid-template-columns: minmax(0, 1fr) 372px; }
 .eg-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-bottom: 20px; align-items: start; }
 .eg-two > .card, .eg-two > div > .card { margin: 0; min-width: 0; }
@@ -151,6 +167,8 @@ main .eg-pow { display: block; width: 100%; height: auto; }
 @media print {
   .ov-tile, .ov-tiles, .eg-an, .eg-line, .tl-counts { break-inside: avoid; }
   .eg-scr { display: none; }
+  body.is-late #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) .tl-plot::before { display: none; }
+  body.is-late #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) .tl-plot::after { content: 'Not ready when this page was printed'; padding-left: 0; }
   .eg-prt { display: inline; }
   .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
   /* The summary leaves its page for the time of the print. An empty page would take a sheet of its own. */

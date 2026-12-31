@@ -97,8 +97,9 @@
     return key ? RESULT_WHY[key] || key : absent || 'absent, with no reason given';
   }
 
-  /* The engine gives `no-sleep-onset` also when no epoch has a stage. Nobody knows then if sleep began,
-     so the page names the absent stages. The export keeps the reason of the engine. */
+  /* The words of `no-staged-epoch` are about the search for spindles, so the slow-wave trend has its own.
+     An export of an earlier build holds `no-sleep-onset` also when no epoch has a stage. Nobody knows then
+     if sleep began, so the page names the absent stages for that file too. */
   function swaReason(summary) {
     var r = summary && summary.swa && summary.swa.reason,
       hyp = (summary && summary.hypnogram) || [];
@@ -107,7 +108,7 @@
       hyp.every(function (e) {
         return e.stage == null;
       });
-    return r === 'no-sleep-onset' && none ? 'no-stage-at-all' : r;
+    return r === 'no-staged-epoch' || (r === 'no-sleep-onset' && none) ? 'no-stage-at-all' : r;
   }
 
   /* The minutes a spindle rate divides by. The engine divides by the COVERED minutes, so the page
