@@ -1861,7 +1861,7 @@ window.evBadge = evBadge;
     }
     return was;
   }
-  function askLoad(/** @type {{ mb: number, sec: number, go: () => void, stop: () => void }} */ o) {
+  function askLoad(/** @type {{ mb: number, sec: number, go: () => void, stop: (other?: boolean) => void }} */ o) {
     const box = ovEl('ovAsk');
     if (!box) return o.go(); // a page with no box cannot ask
     const was = endAsk();
@@ -1878,9 +1878,9 @@ window.evBadge = evBadge;
         then();
       });
     press('ldYes', o.go);
-    press('ldNo', o.stop);
+    press('ldNo', () => o.stop(false));
     ovEl('ldYes').focus();
-    if (was) was.stop(); // the second question takes the place of the first, and the first files are named
+    if (was) was.stop(true); // the second question takes the place of the first, and the first files are named
   }
   function loadPanel() {
     const el = ovEl('ovLoad'),

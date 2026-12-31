@@ -120677,8 +120677,8 @@
             go: function () {
               w.said.push('go ' + k + ' ' + w.box.hidden);
             },
-            stop: function () {
-              w.said.push('no ' + k + ' ' + w.box.hidden);
+            stop: function (other) {
+              w.said.push((other ? 'other ' : 'no ') + k + ' ' + w.box.hidden);
             }
           };
         };
@@ -120712,11 +120712,11 @@
           return x.split(' ').slice(0, 2).join(' ');
         });
       };
-      T.eq('a second question answers the first with no', twice(), ['no first', 'go second']);
+      T.eq('a second question ends the first, and says that other files came', twice(), ['other first', 'go second']);
       T.eq(
         'PLANT · with no answer to the first, its files go with no word',
         twice(function (c) {
-          return c.replace(/if \(was\) was\.stop\(\);/, '');
+          return c.replace(/if \(was\) was\.stop\(true\);/, '');
         }),
         ['go second']
       );
@@ -121243,6 +121243,7 @@
         '_reads',
         'askFiles',
         '_namesOf',
+        '_putBack',
         'stopLoad',
         '_cardsNow',
         '_cardOff',
@@ -121272,7 +121273,7 @@
       // the async body runs on the synchronous promise: each `yield` waits for the value it gives
       body +=
         asks +
-        '\nfunction _loadDrop(files) { return new Promise(function (res, rej) { var g = _dropSteps(files);' +
+        '\nfunction _loadDrop(files, swap) { return new Promise(function (res, rej) { var g = _dropSteps(files, swap);' +
         ' (function step(v) { var st; try { st = g.next(v); } catch (e) { return rej(e); }' +
         ' if (st.done) return res(st.value); Promise.resolve(st.value).then(step, rej); })(); }); }';
 
@@ -121533,7 +121534,7 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap(), _fileOf = new WeakMap(), _reading = new Set(), _drops = new Set(), _replaced = null, edfSources = {}, _draw = null;\n' +
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap(), _fileOf = new WeakMap(), _reading = new Set(), _drops = new Set(), edfSources = {}, _draw = null;\n' +
             'function drawRest() { var d = _draw; _draw = null; if (d) d.done(); }\n' +
             (change || String)(behind + body) +
             '\nreturn { stop: stopLoad, replace: function () { _replaceMode = true; }, replaces: function () { return _replaceMode; }, hold: function (done) { _draw = { done: done }; }, page: function () { return [RESULT && RESULT.rec.text, Object.keys(allRecordings), activeKey]; }, load: loadFiles, run: runPipeline, reset: resetAll, left: function () { return _loadQueue.length; } };'
@@ -122012,13 +122013,76 @@
         'PLANT · with the replace mode left on, the next drop takes a recording away',
         (function () {
           var p = sized(1001, function (s) {
-            return s.replace(/_replaceMode = false; \/\/ no recording came[^\n]*/, '');
+            return s.replace('_replaceMode = false;\n    return askFiles', 'return askFiles');
           });
           p.asks[0].stop();
           return p.api.replaces();
         })(),
         true
       );
+      /* The order to replace belongs to its own drop, and to the recording of the page at that drop. */
+      var BIG = function (i) {
+        return { name: N(i), size: 1200e6 };
+      };
+      var ready = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(BIG(2));
+        return p;
+      };
+      var between = function (change) {
+        var p = ready(change);
+        p.drop(N(3));
+        p.read(N(3), 'three');
+        var small = p.api.page()[1];
+        p.asks[0].go();
+        return [small, p.api.page()[1]];
+      };
+      T.eq('REPLACE · a small file during the question replaces nothing, and the large file replaces the first one', between(), [['rec_1', 'rec_2'], ['rec_2']]);
+      T.eq(
+        'PLANT · with the order read at the join, the wrong recording goes',
+        between(function (s) {
+          return s.replace('if (swap && allRecordings[swap]) {', 'swap = swap && activeKey; if (swap && allRecordings[swap]) {');
+        })[1],
+        ['rec_1']
+      );
+      var again = function (change) {
+        var p = ready(change);
+        p.api.replace();
+        p.drop(BIG(3)); // the page ends the first question and says so
+        p.asks[0].stop(true);
+        var said = p.err;
+        p.asks[1].go();
+        return [said, p.api.page()[1]];
+      };
+      T.eq('REPLACE · a second large file still replaces, and the page says that other files came', again(), ['Not read, because you chose other files: ' + N(2) + '.', []]);
+      T.eq(
+        'PLANT · with an end of the first question that clears the order, the second replaces nothing',
+        again(function (s) {
+          return s.replace('swap = _replaceMode ? activeKey : null;', 'swap = null;');
+        })[1],
+        ['rec_1']
+      );
+      var noBeats = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(N(2));
+        p.read(N(2), null);
+        return p.api.page();
+      };
+      T.eq('REPLACE · a file with no result leaves the old recording in the list', noBeats(), ['one', ['rec_1'], 'rec_1']);
+      T.eq(
+        'PLANT · with no way back, the old recording is lost',
+        noBeats(function (s) {
+          return s.replace(/else if \(!_loadQueue\.some\([^\n]*_putBack\(job\.drop\);/, '');
+        }),
+        ['one', [], null]
+      );
+      T.ok('REPLACE · a file window that closes with no choice ends the order', /input\.addEventListener\('cancel', \(\) => \{\s*_replaceMode = false;/.test(app));
       over.drop(N(3));
       T.eq('QUESTION · the next drop takes the old message away', [over.err, !!over.reads[N(3)]], [null, true]);
       var yes = sized(1001);
@@ -122116,15 +122180,14 @@
         return [during, p.api.page()];
       };
       T.eq('STOP · a recording that the stopped file was to replace comes back', swap(), [[], ['one', ['rec_1'], 'rec_1']]);
-      T.eq('PLANT · with no way back, it is lost from the list', swap(inStop('if (_replaced) {', 'if (false) {'))[1], ['one', [], null]);
+      T.eq('PLANT · with no way back, it is lost from the list', swap(inStop('for (const j of jobs) _putBack(j.drop);', ''))[1], ['one', [], null]);
       var ended = function (change) {
         var p = page(change);
         p.drop(N(1));
         p.read(N(1), 'one');
         p.api.replace();
-        p.drop(N(2));
+        p.drop(N(2), N(3)); // the first of the two takes its place
         p.read(N(2), 'two');
-        p.drop(N(3));
         p.api.stop();
         return p.api.page();
       };
@@ -122132,7 +122195,7 @@
       T.eq(
         'PLANT · with the old recording still held, it comes back',
         ended(function (s) {
-          return s.replace(/if \(!failMsg \|\| !_loadQueue\.length\) _replaced = null;/, '');
+          return s.replace('if (!failMsg) job.drop.replaced = null;', 'if (!failMsg);');
         })[1],
         ['rec_2', 'rec_1']
       );

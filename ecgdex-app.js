@@ -46,8 +46,7 @@ import { ECGUI } from './ecgdex-render.js';
        for the same reason. A SEPARATE list, not a field on the runs entries: the two sidecars are
        separate files with separate stamps, and a drop may carry either one alone. */
     _seamsFiles = [],
-    _replaceMode = false,
-    _replaced = null; // the recording that a load takes the place of, until that load ends
+    _replaceMode = false; // the Replace button was the last one pressed; the next drop takes this order with it
 
   /* ════════════════════════════════════════════════════════════════════════
      STREAMING PARSE WORKER  (zero-copy Int16Array transfer + the DSP's own timing scan)
@@ -3627,10 +3626,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       mb,
       sec: mb / MB_PER_SEC,
       go,
-      stop: () => {
-        _replaceMode = false; // no recording came, so the next drop replaces none
-        showErr('Not read, because you answered no: ' + _namesOf(files) + '.');
-      }
+      stop: (/** @type {boolean} */ other) => showErr('Not read, because you ' + (other ? 'chose other files' : 'answered no') + ': ' + _namesOf(files) + '.')
     });
   }
   /* The names of some files, with one name for the parts of a split recording. */
@@ -3642,6 +3638,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       n.set(name, (n.get(name) || []).concat(f));
     }
     return [...n].map(([name, list]) => (list.length > 1 ? name + ' (' + list.length + ' files)' : list[0].name)).join(', ');
+  }
+  /* A drop that replaces a recording holds it until a file of the drop gives a result. With no result, the
+     recording is still the one of the page. */
+  function _putBack(drop) {
+    const old = drop.replaced;
+    if (!old) return;
+    drop.replaced = null;
+    allRecordings[old.key] = old.r;
+    edfSources[old.key] = old.edf;
+    if (!activeKey) activeKey = old.key;
   }
   /* STOP. Each recording that is ready stays, and the page names each file whose work did not end. A companion
      that came alone was ready, so it looks for its place again. No late answer of a stopped read shows. */
@@ -3664,13 +3670,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _laneStop();
     _drops.clear();
     _reading.clear();
-    if (_replaced) {
-      // the recording that a stopped file was to replace is still the one of the page
-      allRecordings[_replaced.key] = _replaced.r;
-      edfSources[_replaced.key] = _replaced.edf;
-      activeKey = _replaced.key;
-      _replaced = null;
-    }
+    for (const j of jobs) _putBack(j.drop);
     if (window.GangliorProvenance) window.GangliorProvenance.takeBack(files);
     for (const at of [...jobs, made]) {
       if (!at) continue;
@@ -3716,21 +3716,23 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (card) card.classList.remove('loaded');
   }
   function loadFiles(fileList) {
-    const files = Array.from(fileList || []);
-    return askFiles(files, () => _takeDrop(files));
+    const files = Array.from(fileList || []),
+      swap = _replaceMode ? activeKey : null; // the recording of the page at the drop, not at the answer
+    _replaceMode = false;
+    return askFiles(files, () => _takeDrop(files, swap));
   }
-  function _takeDrop(files) {
+  function _takeDrop(files, swap) {
     const gen = _clearGen;
     if (!_drops.size && !_loadQueue.length) $('aErr').classList.remove('show'); // it names the load before this one
     _drops.add(files);
-    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files) : undefined));
+    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files, swap) : undefined));
     const next = () => {
       _drops.delete(files);
     };
     _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
     return turn;
   }
-  async function _loadDrop(files) {
+  async function _loadDrop(files, swap) {
     if (!files.length) return;
     const gen = _clearGen;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
@@ -3778,7 +3780,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       partKey: DSP.partKey
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
-    const drop = { runs: [], seams: [], ready: false };
+    const drop = { runs: [], seams: [], ready: false, replaced: null };
     const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, with: [], stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
@@ -3816,12 +3818,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
-    if (_replaceMode && activeKey) {
-      _replaced = { key: activeKey, r: allRecordings[activeKey], edf: edfSources[activeKey] };
-      delete allRecordings[activeKey];
-      delete edfSources[activeKey];
-      activeKey = null;
-      _replaceMode = false;
+    if (swap && allRecordings[swap]) {
+      drop.replaced = { key: swap, r: allRecordings[swap], edf: edfSources[swap] };
+      delete allRecordings[swap];
+      delete edfSources[swap];
+      if (activeKey === swap) activeKey = null;
     }
     if (!_loadQueue.length) _queueFails = [];
     _loadQueue = _loadQueue.concat(jobs);
@@ -4270,7 +4271,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // each good recording clears the alerts when it starts, so the files that failed are named again
     if (_queueFails.length) showErr(_queueFails.join(' '));
     _loadQueue.shift();
-    if (!failMsg || !_loadQueue.length) _replaced = null;
+    if (!failMsg) job.drop.replaced = null;
+    else if (!_loadQueue.some((j) => j.drop === job.drop)) _putBack(job.drop);
     if (failMsg) _handBack(job);
     _leaveFiles();
     if (_loadQueue.length) setTimeout(_processQueue, 40);
@@ -4577,7 +4579,6 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _running = null;
     $('prog').classList.remove('show');
     _replaceMode = false;
-    _replaced = null;
     _drops.clear();
     _reading.clear();
     if (UI.endAsk) UI.endAsk(); // a question about files goes with the page
@@ -4676,6 +4677,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const fs = e.target.files;
       if (fs && fs.length) loadFiles(fs);
       e.target.value = '';
+    });
+    input.addEventListener('cancel', () => {
+      _replaceMode = false; // no file was chosen, so the next drop replaces none
     });
     zone.addEventListener('dragover', (e) => {
       e.preventDefault();
