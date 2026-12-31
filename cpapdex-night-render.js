@@ -58,6 +58,7 @@
   };
 
   // ── the night as lists in seconds ────────────────────────────────────────
+  let waits = 0; // the nights that still load, while the page holds one night of them
   let now = null;
   const joined = (list) => {
     const out = [];
@@ -694,7 +695,7 @@
   function trendCard(nights, id, last, word) {
     const [, name, ic, get, d, unit, col] = TREND.find((q) => q[0] === id);
     const list = byDate(nights).slice(last ? -14 : 0);
-    if (list.length < 2) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, 'needs two nights');
+    if (list.length < 2) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, waits ? 'the other nights still load' : 'needs two nights');
     if (!list.some((x) => fin(get(x)))) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, 'no night has a value');
     const b = REG().BANDS[id],
       limit = b && fin(b.good) ? b.good : null;
@@ -1005,7 +1006,11 @@
     const D = window.CpapDsp,
       list = byDate(nights);
     if (nights.length < 2 || !D.buildLongitudinal)
-      return { nyTiles: '', nyCards: '', nyMore: '<div class="card"><p class="cx-none">— <small>Trends need two nights. One night is open. Add nights to see this page.</small></p></div>' };
+      return {
+        nyTiles: '',
+        nyCards: '',
+        nyMore: `<div class="card"><p class="cx-none">— <small>${waits ? `Trends need all nights of the load. ${waits} other night${waits === 1 ? ' still loads' : 's still load'}.` : 'Trends need two nights. One night is open. Add nights to see this page.'}</small></p></div>`
+      };
     const L = D.buildLongitudinal(nights, nowMs),
       a = L.ahiTrend30d,
       word = (id) => {
@@ -1220,11 +1225,16 @@
     say('ovRange', n.total ? `${clock(n.t0, 0)} – ${clock(n.t0, n.total)} (${spanText(n.total)})` : '');
     say('ovCover', off >= 1 ? `${spanText(off)} between the sessions` : '');
     say('cxSideName', count > 1 ? `${count} nights open` : 'Night open');
-    say('cxSideInfo', `${count > 1 ? 'This is the latest night. ' : ''}The times come from the clock of the machine.`);
+    say(
+      'cxSideInfo',
+      `${count > 1 ? 'This is the latest night. ' : waits ? `${waits} other night${waits === 1 ? ' still loads' : 's still load'}. ` : ''}The times come from the clock of the machine.`
+    );
   }
-  function render(night, nights, nowMs) {
+  /** `wait` is the number of nights that still load. The page then holds one night of them. */
+  function render(night, nights, nowMs, wait) {
     clear();
     if (!night || !$('homeTiles')) return;
+    waits = wait > 0 ? wait : 0;
     now = nightOf(night);
     const all = nights && nights.length ? nights : [night];
     document.body.classList.add('has-data');
@@ -1237,10 +1247,11 @@
     }
     if (!(now.total > 0)) return;
     const mid = now.events.length ? now.events[Math.floor(now.events.length / 2)].a : now.total / 2;
-    for (const t of TLS) t.tl.open({ key: [now.t0, now.total, all.length].join('|'), total: now.total, t0Ms: now.t0, sec: mid });
+    for (const t of TLS) t.tl.open({ key: [now.t0, now.total].join('|'), total: now.total, t0Ms: now.t0, sec: mid });
   }
   function clear() {
     now = null;
+    waits = 0;
     document.body.classList.remove('has-data');
     for (const id of PLACES.concat(
       TLS.map((t) => t.el),

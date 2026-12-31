@@ -627,27 +627,6 @@
       })();
       G();
       T.ok('A7 · only the dated rows reach the bus export', seen && seen.length === 2 && seen[0]._tMs === 1000 && seen[1]._tMs === 2000, 'rows: ' + JSON.stringify(seen));
-
-      /* A8 · :535 — setProgress(100) must schedule the hide. */
-      var timers = [],
-        pw = { style: {}, classList: { remove: noop } },
-        pb = { style: {} };
-      var SP = new Function('document', 'setTimeout', slice('setProgress') + '\nreturn setProgress;')(
-        {
-          getElementById: function (id) {
-            return id === 'progressWrap' ? pw : pb;
-          }
-        },
-        function (fn, ms) {
-          timers.push({ fn: fn, ms: ms });
-        }
-      );
-      SP(50);
-      T.ok('A8 · CONTROL · a partial bar schedules no hide', timers.length === 0 && pw.style.display === 'block');
-      SP(100);
-      T.ok('A8 · a completed bar schedules the hide', timers.length === 1 && timers[0].ms === 700, 'timers ' + timers.length);
-      if (timers.length) timers[0].fn();
-      T.ok('A8 · …and the hide runs', pw.style.display === 'none');
     });
 
     /* ── HV-A1 · THE REVIEW-MODE SURFACES (Shrike ABS-hrvdex-app-2 A1/A2/A3) ─────────────────────
@@ -1016,30 +995,9 @@
         'sites: ' + (src.match(/_hrvViewRowsOrRefuse\(/g) || []).length
       );
 
-      /* ── A5 · every load ends the bar ────────────────────────────────────────────────────── */
-      var pcts = [];
-      var PE = new Function('setProgress', slice('_hrvProgressEnd') + '\nreturn _hrvProgressEnd;')(function (p) {
-        pcts.push(p);
-      });
-      PE();
-      T.eq('A5 · the end of a load drives the bar to 100', pcts.join(','), '100');
-      var PE2 = new Function(slice('_hrvProgressEnd') + '\nreturn _hrvProgressEnd;')();
-      T.ok(
-        'A5 · a realm with no setProgress does not throw',
-        (function () {
-          try {
-            PE2();
-            return true;
-          } catch (_e) {
-            return false;
-          }
-        })()
-      );
-      T.ok('A5 · the picker that hands over no file ends the bar', /if \(!fs \|\| !fs\.length\) \{\s*\n\s*_hrvProgressEnd\(\);/.test(src));
-      T.ok(
-        'A5 · the import road ends it too',
-        /ends\(\); \/\/ A5 — the import road ended/.test(src) && /const ends = \(why\) => \{\s+if \(!_hrvReads\.delete\(ends\)\) return;\s+_hrvProgressEnd\(\);/.test(src)
-      );
+      /* ── A5 · every read ends, with its reason ──────────────────────────────────────────── */
+      T.ok('A5 · the import road ends the read', /ends\(\); \/\/ A5 — the import road ended/.test(src) && /const ends = \(why\) => \{\s+if \(!_hrvReads\.delete\(ends\)\) return;/.test(src));
+      T.ok('A5 · no second bar repeats the ring', !/_hrvProgressEnd|function setProgress/.test(src) && !/progressWrap/.test((env.srcHtml || {})['HRVDex.src.html'] || ''));
       T.ok('A5 · a read error has an arm, and it names the file', /reader\.onerror = function \(\) \{\s+ends\('the browser refused the read'\);/.test(src) && /Could not read ' \+ name/.test(src));
 
       /* ── A6 · the bus status over zero events ────────────────────────────────────────────── */
@@ -73954,7 +73912,7 @@
         held.push({ name: name, ok: ok, no: no });
       };
       function Reader() {}
-      Reader.prototype.readAsText = function (f) {
+      Reader.prototype.readAsText = Reader.prototype.readAsArrayBuffer = function (f) {
         var me = this;
         hold(
           f.name,
@@ -75189,7 +75147,7 @@
       var hMk = function (L, src) {
         var rig = _dropRig(),
           bar = rig.el('statusBar'),
-          st = { L: L, rig: rig, bar: bar, bars: 0, rows: [] };
+          st = { L: L, rig: rig, bar: bar, rows: [] };
         st.api = new Function(
           'document',
           'window',
@@ -75198,8 +75156,6 @@
           '_hrvMaybeReview',
           '_hrvLeaveReviewMode',
           'parseCSV',
-          '_hrvProgressEnd',
-          'setProgress',
           (src || hCut) + '\nreturn { read: _hrvRead, clear: _hrvDropReads };'
         )(
           { getElementById: rig.el },
@@ -75222,11 +75178,7 @@
             bar.className = '';
             st.rows.push(t);
             bar.textContent = 'Added ' + t;
-          },
-          function () {
-            st.bars++;
-          },
-          function () {}
+          }
         );
         st.file = function (n, d, mb) {
           return { name: n, data: d, size: (mb || 0.1) * 1e6 };
@@ -75239,7 +75191,7 @@
         h.rig.end('a.csv');
         T.eq('HRVDex · the ring stands and the work waits for its paint', [h.L.log, h.rows], [['1 the files', '2 the numbers and the charts'], []]);
         h.L.run();
-        T.eq('HRVDex · …then the rows come and the ring ends', [h.L.log.slice(-1), h.rows, h.bars], [['ready'], ['A'], 1]);
+        T.eq('HRVDex · …then the rows come and the ring ends', [h.L.log.slice(-1), h.rows], [['ready'], ['A']]);
         h = hMk(_ringRec());
         h.api.read([h.file('x.csv', 'none'), h.file('b.csv', 'B')]);
         h.rig.end('x.csv');
@@ -118336,7 +118288,16 @@
             this.onload();
           }
         };
-        var h = new Function('setStatus', 'handleEntries', 'FileReader', '$', 'LOADED_NIGHTS', 'CpapDsp', 'global', load + src + '\nreturn handleFileList;')(
+        var h = new Function(
+          'setStatus',
+          'handleEntries',
+          'FileReader',
+          '$',
+          'LOADED_NIGHTS',
+          'CpapDsp',
+          'global',
+          'function newestNight() { return null; }\n' + load + src + '\nreturn handleFileList;'
+        )(
           setStatus,
           function* () {
             calls.entries++;
@@ -118369,6 +118330,203 @@
       var js = run(['x.json'], ['x.json'], '');
       T.eq('an unreadable JSON export names itself', js.status, 'Nothing loaded \u00b7 could not read x.json.');
       T.ok('done() has an arm for a drop that loaded nothing', /\} else if \(!unread\.length\) setStatus\('Nothing in this drop could be loaded\.', 'error'\);/.test(src), 'no empty-result arm');
+    });
+    /* THE NEWEST NIGHT COMES FIRST (owner, 2026-12-28: "lazy loading"). The page's own load block, its choice of the
+       newest night and its file reader run here. A made-up night is the noon-to-noon key of its file names. */
+    group('CPAPDex · seven nights or more: the newest night shows first, and the others load behind it', 'cpapdex-app · cpapdex-night-render · dex-load · loading', function (T) {
+      var app = (env.sources || {})['cpapdex-app.js'] || '';
+      if (!app || !env.CpapEdf || !env.CpapDsp) return T.skip('the first night of CPAPDex', 'cpapdex-app.js or its modules are not in this lane');
+      var piece = function (a, b) {
+        var i = app.indexOf(a),
+          j = app.indexOf(b, i + 1);
+        return i >= 0 && j > i ? app.slice(i, j) : '';
+      };
+      var parts = [
+        piece('  /* \u2500\u2500 THE LOAD ', '  /* end of THE LOAD */'),
+        piece('  function shownNights() {', '  // The computer time as'),
+        piece('  function parseEdfName(name) {', '  /* group {name'),
+        piece('  function clearLoaded() {', '  /* Two files with one name'),
+        piece('  function newestNight(files) {', '  /* A drop with only sidecars'),
+        piece('  function handleFileList(fileList) {', '\n  }\n') + '\n  }\n'
+      ];
+      T.ok(
+        'ANTI-VACUITY · each part of the load was found',
+        parts.every(function (x) {
+          return x.length > 60;
+        }),
+        parts
+          .map(function (x) {
+            return x.length;
+          })
+          .join()
+      );
+      var whole = parts.join('');
+      var mk = function (src) {
+        var L = _ringRec(),
+          rig = _dropRig(),
+          st = { L: L, rig: rig, el: { textContent: '', className: '' }, drawn: [], turns: [] };
+        st.api = new Function(
+          'global',
+          'window',
+          'document',
+          'performance',
+          'setTimeout',
+          'console',
+          '$',
+          'FileReader',
+          'CpapEdf',
+          'CpapDsp',
+          'st',
+          'var FILE_TYPES = ["BRP", "PLD", "SA2", "EVE", "CSL"], EDF_FILES = {}, ACQ_EVIDENCE = {}, CLOCK_COMPANIONS = [], SESSION_CACHE = [], LOADED_NIGHTS = [], CURRENT = null;\n' +
+            'function setStatus(m, k) { st.el.textContent = m || ""; st.el.className = k || ""; }\n' +
+            'function keepNote() { return ""; }\n' +
+            'function* keepFiles(list) { var out = { added: [], replaced: [], kept: [], failed: [], unknown: [] }; for (var e of list) { yield; if (e.buf === "bad") out.failed.push(e.name); else { EDF_FILES[e.name] = e; out.added.push(e.name); } } return out; }\n' +
+            'function* buildNights() { yield; var k = {}; Object.keys(EDF_FILES).forEach(function (n) { var q = parseEdfName(n); if (q.type) k[CpapDsp.nightKey(q.prefixMs)] = q.prefixMs; }); var ks = Object.keys(k).sort(); if (!ks.length) throw new Error("no night"); return { nights: ks.map(function (x) { return { t0Ms: k[x] }; }) }; }\n' +
+            'function renderResults() { CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1]; st.drawn.push(CpapDsp.fmtDate(CURRENT.t0Ms) + " " + shownNights().length + "/" + WAITS); }\n' +
+            (src || whole) +
+            '\nreturn { drop: handleFileList, pick: newestNight, stop: stopLoad, clear: clearLoaded, may: mayExport, held: function () { return LOADED_NIGHTS.length; }, files: function () { return Object.keys(EDF_FILES).length; }, waits: function () { return WAITS; } };'
+        )(
+          { DexLoad: L },
+          {},
+          { hidden: false, body: { classList: { toggle: function () {} } } },
+          {
+            now: function () {
+              return 0;
+            }
+          },
+          function (f) {
+            L.wait.push(f);
+          },
+          { error: function () {}, warn: function () {} },
+          function (id) {
+            return id === 'status' ? st.el : null;
+          },
+          rig.Reader,
+          env.CpapEdf,
+          env.CpapDsp,
+          st
+        );
+        // `n` nights from 1 April, the newest one in the middle of the list, two files each
+        st.names = function (n) {
+          var out = [];
+          for (var i = 0; i < n; i++) {
+            var d = String(((i + 3) % n) + 1).padStart(2, '0');
+            out.push('202604' + d + '_223000_PLD.edf', '202604' + d + '_223000_EVE.edf');
+          }
+          return out.concat('STR.edf');
+        };
+        st.drop = function (names, bad) {
+          st.api.drop(
+            names.map(function (n) {
+              return { name: n, size: 1000, data: bad && bad.test(n) ? 'bad' : 'ok' };
+            })
+          );
+        };
+        st.end = function (names) {
+          names.forEach(function (n) {
+            rig.end(n);
+          });
+          L.run();
+        };
+        return st;
+      };
+      var newest = /^20260409_/,
+        late = function (n) {
+          return !newest.test(n) && n !== 'STR.edf';
+        };
+      var s = mk(),
+        all = s.names(9),
+        rest = all.filter(late),
+        head = all.filter(function (n) {
+          return !late(n);
+        });
+      var asFiles = function (l) {
+        return l.map(function (n) {
+          return { name: n };
+        });
+      };
+      T.eq('six nights give no first night', s.api.pick(asFiles(s.names(6))), null);
+      T.eq('seven nights give one, and six others', (s.api.pick(asFiles(s.names(7))) || {}).others, 6);
+      T.eq(
+        'a night with an event file and no therapy file is not counted',
+        s.api.pick(
+          asFiles(
+            s.names(7).filter(function (n) {
+              return n !== '20260402_223000_PLD.edf';
+            })
+          )
+        ),
+        null
+      );
+      T.eq(
+        'a session after midnight belongs to the evening before it',
+        s.api
+          .pick(asFiles(s.names(7).concat('20260408_010000_BRP.edf')))
+          .files.map(function (f) {
+            return f.name;
+          })
+          .sort(),
+        ['20260407_223000_EVE.edf', '20260407_223000_PLD.edf', '20260408_010000_BRP.edf', 'STR.edf']
+      );
+      s.drop(all);
+      s.end(head);
+      T.eq('the newest night is on the page before the other files are read', s.drawn, ['2026-04-09 1/8']);
+      T.eq('…and the page says which night it holds', s.el.textContent, 'The page holds the night of 2026-04-09 only. 8 other nights still load.');
+      T.eq('…an export waits', [s.api.may(), /The load is not complete/.test(s.el.textContent)], [false, true]);
+      T.eq('…and the ring still turns', /ready|gone|stop/.test(s.L.log.join()), false);
+      s.end(rest);
+      T.eq('at the end all nights are there, and the same night stays in view', s.drawn, ['2026-04-09 1/8', '2026-04-09 9/0']);
+      T.eq(
+        '…the ring ends one time, the line counts the nights and an export runs',
+        [s.L.log.slice(-1), s.L.log.filter((x) => x === 'ready').length, s.el.textContent, s.api.may()],
+        [['ready'], 1, 'Loaded 9 nights', true]
+      );
+      T.eq('a second drop has no first night', s.api.pick(asFiles(all)), null);
+      T.eq(
+        'PLANT · with no wait, two answers over all nights would show early',
+        (function () {
+          var p = mk(whole.replace('WAITS = others;', ''));
+          p.drop(all);
+          p.end(head);
+          return [p.api.may(), p.drawn];
+        })(),
+        [true, ['2026-04-09 1/0']]
+      );
+
+      s = mk();
+      s.drop(all);
+      s.end(head);
+      s.api.stop();
+      s.end(rest);
+      T.eq('Stop keeps the night that is on the page', [s.api.held(), s.api.files(), s.api.waits(), s.drawn.slice(-1)], [1, 3, 0, ['2026-04-09 1/0']]);
+      T.eq('…and names it', s.el.textContent, 'Stopped. The page holds the night of 2026-04-09. The other nights of that load are not on the page.');
+      s = mk();
+      s.drop(all);
+      s.api.stop();
+      s.end(head);
+      T.eq('Stop before the first night leaves nothing', [s.api.held(), s.api.files(), s.el.textContent], [0, 0, 'Stopped. Nothing of the load that ran is on the page.']);
+      s = mk();
+      s.drop(all);
+      s.end(head);
+      s.api.clear();
+      s.end(rest);
+      T.eq('Clear takes the first night away, and no late file comes', [s.api.held(), s.api.files(), s.api.waits(), s.drawn.length], [0, 0, 0, 1]);
+
+      s = mk();
+      s.drop(all, newest);
+      s.end(head);
+      T.eq('a newest night that cannot be decoded is not shown', s.drawn, []);
+      s.end(rest);
+      T.eq('…and the other nights still come', [s.drawn, s.api.waits()], [['2026-04-08 8/0'], 0]);
+      s = mk();
+      s.drop(all);
+      s.end(head);
+      s.drop(['20260301_223000_PLD.edf']);
+      s.end(['20260301_223000_PLD.edf']);
+      T.eq('a second drop during the load shows no figure over a part of the nights', [s.drawn.slice(-1), s.api.may()], [['2026-04-09 1/8'], false]);
+      s.end(rest);
+      T.eq('…and the end holds the nights of the two drops', s.drawn.slice(-1), ['2026-04-09 10/0']);
+      T.ok('each export of the nights asks first', (app.match(/mayExport\(\)/g) || []).length === 3, 'one definition and two calls');
     });
     group('∅ ECGDex file loads — a read that failed says so on both lanes', 'ecgdex-app · load refusal', function (T) {
       /* Shrike report 2311: the small-file FileReader (A1) and the streaming worker (A2) had no error
@@ -122023,17 +122181,17 @@
 
         /* 2 · Clear from review mode, run over the real leave function. */
         var els = {};
-        ['exportBar', 'mainUI', 'synthChip'].forEach(function (id) {
+        ['exportBar', 'mainUI', 'synthChip', 'statusBar'].forEach(function (id) {
           els[id] = {
             style: { display: id === 'exportBar' ? 'none' : '' },
-            textContent: 'Synthetic',
-            cls: {},
+            textContent: id === 'statusBar' ? 'Added 30 new measurements (30 total).' : 'Synthetic',
+            cls: id === 'statusBar' ? { show: true, warn: true } : {},
             classList: {
               add: function (c) {
                 els[id].cls[c] = true;
               },
-              remove: function (c) {
-                delete els[id].cls[c];
+              remove: function (...list) {
+                for (var c of list) delete els[id].cls[c];
               },
               toggle: function (c, on) {
                 if (on) els[id].cls[c] = true;
@@ -122067,6 +122225,7 @@
         T.ok('2 · Clear empties the store and leaves review mode', after.n === 0 && after.reviewing === false);
         T.ok('2 · and the export bar stays hidden over no data', els.exportBar.style.display === 'none' && !els.exportBar.cls.show, els.exportBar.style.display);
         T.eq('2 · and the chip names no generated patient', els.synthChip.textContent, '');
+        T.eq('2 · and the status line names no measurement that went', [els.statusBar.textContent, els.statusBar.cls], ['', {}]);
       }
     );
 
@@ -177418,7 +177577,19 @@
       var save = function (loaded) {
         var out = [],
           asked = null;
-        new Function('window', 'global', 'setStatus', 'exportName', 'Blob', 'URL', 'document', 'setTimeout', 'LOADED_NIGHTS', 'CURRENT', body + '\nexportNight();')(
+        new Function(
+          'window',
+          'global',
+          'setStatus',
+          'exportName',
+          'Blob',
+          'URL',
+          'document',
+          'setTimeout',
+          'LOADED_NIGHTS',
+          'CURRENT',
+          'function mayExport() { return true; }\n' + body + '\nexportNight();'
+        )(
           { _cpapScrub: false, _cpapReview: null },
           { CpapFusion: F },
           () => {},
@@ -177490,7 +177661,19 @@
         var files = [],
           said = [];
         var node = { click: function () {} };
-        new Function('window', 'global', 'setStatus', 'exportName', 'Blob', 'URL', 'document', 'setTimeout', 'LOADED_NIGHTS', 'CURRENT', body + '\nexportNight();')(
+        new Function(
+          'window',
+          'global',
+          'setStatus',
+          'exportName',
+          'Blob',
+          'URL',
+          'document',
+          'setTimeout',
+          'LOADED_NIGHTS',
+          'CURRENT',
+          'function mayExport() { return true; }\n' + body + '\nexportNight();'
+        )(
           { _cpapScrub: scrubOn, _cpapReview: review ? { raw: made } : null },
           { dexScrubExport: shared, CpapFusion: { cpapBuildExport: () => made } },
           (t) => said.push(t),
