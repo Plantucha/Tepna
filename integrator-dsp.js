@@ -588,6 +588,12 @@ function adaptEnvelopeNode(json, node, filename) {
     summary.respRateBrpm = _hf.respRate != null && _hf.respRate > 0 ? _hf.respRate : null;
     summary.respRateMethod = summary.respRateBrpm != null ? _hf.respRateMethod || 'RSA (ECG)' : null;
     if (summary.respRateBrpm == null) summary.respRateReason = _hf.respRateReason || null;
+    /* An old file holds no whole-record value, so the value above is the one of `hrv.time`, and the file does not
+       state its window. The page reads this list. `hrvWindow` stays, because the consensus groups the sources by it. */
+    var _noWin = [];
+    if (summary.rmssd != null && _ht.wholeRecordRMSSD == null) _noWin.push('rmssd');
+    if (summary.sdnn != null && _ht.wholeRecordSDNN == null) _noWin.push('sdnn');
+    if (_noWin.length) summary.hrvWindowNotStated = _noWin;
     summary.hrvWindow = 'wholeRecord';
     summary.hrvUnits = 'ms';
     summary.sdnnEpochMedian = _ht.sdnn != null ? _ht.sdnn : null; // the overnight display value (rep 5-min)
@@ -4032,16 +4038,22 @@ function positionalRates(events, grids, covered) {
     .filter(function (g, i, all) {
       return all.indexOf(g) === i;
     });
-  /* ∅ The old axis rule can exchange upright and side, so files with only that rule measure no time in a
-     named direction. Their time stays under `notNamed`. */
+  /* ∅ The old axis rule exchanged the X and the Y axis, so it can exchange upright and side. Back and front read
+     the Z axis alone, and the old files have them right. With only old files the back keeps its numbers.
+     `upright` is null, and `other` is null because its side part is not known. The front, the one part of `other`
+     that is known, goes to `notNamed`, so the groups still add up to the shared hours. */
   if (
     used.every(function (g) {
       return g.oldAxis;
     })
-  )
-    ['supine', 'other', 'upright'].forEach(function (k) {
+  ) {
+    var openMs = ms.notNamed + ms.other,
+      openN = n.notNamed + n.other;
+    out.groups.notNamed = { events: openN, hours: +(openMs / 3600000).toFixed(2), perHour: openMs > 0 ? +(openN / (openMs / 3600000)).toFixed(1) : null };
+    ['other', 'upright'].forEach(function (k) {
       out.groups[k] = { events: null, hours: null, perHour: null };
     });
+  }
   var strap = used.every(function (g) {
     return g.mount === POSRATE_MOUNT;
   });

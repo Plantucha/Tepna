@@ -93646,6 +93646,86 @@
         draw(hv(c[1], c[2]));
         T.eq('🔴 SDNN and rMSSD name their window on the two cards and below the two charts · ' + c[0], hrvText().toLowerCase().split(c[3]).length - 1, 4);
       });
+      /* An old ECGDex file does not state the window of its value. The page says so, and the consensus stays. */
+      var hrvFile = (time) =>
+        env.adaptEnvelopeNode(
+          { schema: { node: 'ECGDex' }, recording: { startEpochMs: t0, durationMin: 480 }, quality: { analyzablePct: 95 }, hrv: { time: time }, ganglior_events: [] },
+          'ECGDex',
+          'ECGDex.json'
+        )[0];
+      var fOld = hrvFile({ rmssd: 39.2, sdnn: 80.5 }),
+        fNew = hrvFile({ rmssd: 39.2, sdnn: 80.5, wholeRecordRMSSD: 39.2, wholeRecordSDNN: 80.5 }),
+        fHalf = hrvFile({ rmssd: 39.2, sdnn: 80.5, wholeRecordRMSSD: 39.2 }),
+        pulse = { ...hrvFile({ rmssd: 45, sdnn: 70, wholeRecordRMSSD: 45, wholeRecordSDNN: 70 }), node: 'PulseDex' },
+        cons = (f) => env.fuseHRVConsensus([f, pulse], 1000);
+      T.eq(
+        '🔴 an ECGDex file names the values with no stated window',
+        JSON.stringify([fOld, fNew, fHalf].map((f) => f.summary.hrvWindowNotStated || null)),
+        JSON.stringify([['rmssd', 'sdnn'], null, ['sdnn']])
+      );
+      T.ok(
+        '🔴 and the consensus with the old file is the same as with the new one',
+        cons(fNew) && cons(fNew).blocks.length === 1 && JSON.stringify(cons(fOld)) === JSON.stringify(cons(fNew)),
+        JSON.stringify(cons(fOld))
+      );
+      [
+        ['an old file', fOld, 4, 0],
+        ['CONTROL, a new file', fNew, 0, 4],
+        ['a file with only the window of rMSSD', fHalf, 2, 2]
+      ].forEach((c) => {
+        draw(hv('wholeRecord', v1), [c[1], two[1]]);
+        T.eq(
+          '🔴 the cards and the charts say "window not stated" where the file does not state it · ' + c[0],
+          ['window not stated', 'whole record'].map((w) => hrvText().toLowerCase().split(w).length - 1).join(),
+          c[2] + ',' + c[3]
+        );
+      });
+      /* Files with only the old axis rule: the reason is the rule, and never the time or the events. */
+      var posOf = (code, other) => ({
+          positional: {
+            available: true,
+            positional: null,
+            positionalReasonCode: code,
+            byBodyPosition: {
+              supine: { events: 40, hours: 2, perHour: 20 },
+              other: other,
+              upright: { events: null, hours: null, perHour: null },
+              notNamed: { events: 21, hours: 5, perHour: 4.2 }
+            }
+          }
+        }),
+        none = { events: null, hours: null, perHour: null },
+        posText = () => [one('events', 'Rate in other positions'), one('night', 'On the back / other')].map(plain);
+      draw(posOf('old-axis-rule', none));
+      posText().forEach((t, i) =>
+        T.ok(
+          '🔴 the old axis rule is the reason of the dash, card ' + (i + 1),
+          /—/.test(t) && /old axis rule, which can exchange side and upright/.test(t) && !/no time in a named position|the events do not decide it/.test(t),
+          t
+        )
+      );
+      T.ok(
+        '🔴 and the summary gives the same reason',
+        /old axis rule, which can exchange side and upright/.test(el('ixSum').innerHTML) && !/do not decide if position matters/.test(el('ixSum').innerHTML),
+        plain(el('ixSum').innerHTML)
+      );
+      T.ok('🔴 and the rate on the back keeps its number', /\b20\b/.test(plain(one('events', 'Rate on the back'))), plain(one('events', 'Rate on the back')));
+      /* A file of an old ECGDex names no mount, so its groups stand under the direction of the sensor. */
+      var noMount = posOf('old-axis-rule', none).positional;
+      draw({ positional: { ...noMount, byBodyPosition: null, bySensorDirection: noMount.byBodyPosition } });
+      T.ok(
+        '🔴 an old file with no mount gives the old axis rule as the reason, and not the place of the sensor',
+        posText().every((t) => /—/.test(t) && /old axis rule/.test(t) && !/not on the chest/.test(t)) && !/not on the chest/.test(el('ixSum').innerHTML),
+        posText().join(' | ')
+      );
+      draw({ positional: { ...noMount, positionalReasonCode: 'mount-not-chest-strap', byBodyPosition: null, bySensorDirection: noMount.byBodyPosition } });
+      T.ok(
+        'CONTROL: a new file with another mount keeps its own reason',
+        posText().every((t) => /not on the chest/.test(t)),
+        posText().join(' | ')
+      );
+      draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
+      T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));
       draw({ window: { ...noTime([{ node: 'MotionDex', reason: 'end-unknown' }]), overlapMin: 60 }, pairs: [openEnd, { a: 'OxyDex', b: 'ECGDex', overlap: { overlapMin: 60 }, aWin: {}, bWin: {} }] });
       T.ok(
         '🔴 a known pair counts, and the pair with no end is named beside it',
@@ -222238,23 +222318,45 @@
         ],
         [
           [0, 120, 40],
-          [120, 240, 20]
+          [120, 240, 20],
+          [360, 60, 1]
         ],
         { oldAxis: true }
       );
+      var sumOf = function (o) {
+        var g = o.groups,
+          all = [g.supine, g.other, g.upright, g.notNamed];
+        return ['hours', 'events']
+          .map(function (k) {
+            return all.reduce(function (n, x) {
+              return n + (x[k] || 0);
+            }, 0);
+          })
+          .join(' ');
+      };
       T.eq(
-        '🔴 only the old axis rule · no answer, the three named directions are null, and the time with no name stays',
+        '🔴 only the old axis rule · no answer, the back stays, upright and other are null, and the front joins the time with no name',
         JSON.stringify([word(old), old.groups]),
         JSON.stringify([
           'null old-axis-rule',
           {
-            supine: { events: null, hours: null, perHour: null },
+            supine: { events: 40, hours: 2, perHour: 20 },
             other: { events: null, hours: null, perHour: null },
             upright: { events: null, hours: null, perHour: null },
-            notNamed: { events: 20, hours: 4, perHour: 5 }
+            notNamed: { events: 21, hours: 5, perHour: 4.2 }
           }
         ])
       );
+      T.eq('🔴 only the old axis rule · the groups still add up to the 7 shared hours and the 61 events', sumOf(old), '7 61');
+      var old0 = run(
+        [
+          [120, 'supine'],
+          [240, 'lateral']
+        ],
+        [[120, 240, 20]],
+        { oldAxis: true }
+      );
+      T.eq('🔴 only the old axis rule · a measured 0 on the back stays 0', JSON.stringify(old0.groups.supine), JSON.stringify({ events: 0, hours: 2, perHour: 0 }));
       var mixed = PR(
         evs([[0, 120, 40]]),
         [grid([[120, 'supine']]), { oldAxis: true, mount: null, spans: [{ startMs: t0 + 120 * MIN, endMs: t0 + 360 * MIN, pos: 'lateral' }] }],

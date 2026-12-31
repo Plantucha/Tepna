@@ -387,15 +387,25 @@
   }
   const rate = (g) => (g && fin(g.perHour) ? String(g.perHour) : '—');
   const posGroups = () => F.positional && (F.positional.byBodyPosition || null);
+  /* The old files exchanged two axes: back and front are right, and side and upright are not known. */
+  const OLD_AXIS = 'the file has the old axis rule, which can exchange side and upright',
+    oldAxis = () => !!F.positional && F.positional.positionalReasonCode === 'old-axis-rule';
   const posWhy = () => {
     const p = F.positional;
     if (!p) return apnea() || noPair().card === NO_PAIR ? 'no confirmed events to place' : noPair().card;
+    /* First, because a file with the old axis rule never names its mount: both came with one change of ECGDex. */
+    if (oldAxis()) return OLD_AXIS;
     if (p.bySensorDirection && !p.byBodyPosition) return 'the sensor is not on the chest, so it gives no body position';
     return p.available ? 'no time in a named position' : p.note || 'no body position in these files';
   };
   /* The time that SDNN and rMSSD cover. The report can show the middle of the 5-minute windows for the same night. */
   const HRV_WINDOW = { wholeRecord: 'whole record', measurementMedian: 'middle of the spot readings' },
-    hrvWindow = () => HRV_WINDOW[(hrv() || {}).hrvWindow] || 'window not stated';
+    hrvWindow = (kind) => {
+      const h = hrv() || {},
+        from = ((h[kind] || {}).values || []).map((v) => v.node),
+        old = RECS.some((r) => from.includes(r.node) && ((r.summary || {}).hrvWindowNotStated || []).includes(kind));
+      return (!old && HRV_WINDOW[h.hrvWindow]) || 'window not stated';
+    };
   function hrvCard(kind, name) {
     const h = hrv(),
       k = h && h[kind],
@@ -407,7 +417,7 @@
       n > 1 ? 'emerging' : 'validated',
       nf(k.median, 1),
       'ms',
-      (n > 1 ? 'heart rhythm' : 'one source: ' + esc(nameOf(k.values[0].node))) + ', ' + hrvWindow()
+      (n > 1 ? 'heart rhythm' : 'one source: ' + esc(nameOf(k.values[0].node))) + ', ' + hrvWindow(kind)
     );
   }
   function drawNight() {
@@ -437,7 +447,7 @@
               'positional_apnea',
               rate(g.supine) + ' / ' + rate(g.other),
               '/h',
-              F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
+              oldAxis() ? OLD_AXIS : F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
             )
           : card('bed', 'On the back / other', '', '—', '', esc(posWhy())),
         pb
@@ -511,7 +521,7 @@
     text(
       id + 'Note',
       (!list.length ? '' : many ? `The dashed line is the middle value, ${nf(k.median, 1)} ms. The value of one source on its own is validated.` : 'Only one source has this value.') +
-        (list.length ? ` Window: ${hrvWindow()}.` : '') +
+        (list.length ? ` Window: ${hrvWindow(kind)}.` : '') +
         (kind === 'rmssd' && list.some((q) => q.node === 'PpgDex' && fin(q.v)) ? ' ' + PULSE_NOTE : '')
     );
   }
@@ -767,7 +777,13 @@
       'Position',
       g && rate(g.supine) !== '—' && rate(g.other) !== '—'
         ? `The rate is ${rate(g.supine)} each hour on the back and ${rate(g.other)} in other positions ${mark('positional_apnea')}. ` +
-          (pv == null ? 'The events do not decide if position matters.' : pv ? 'The events point to a position effect.' : 'The events show no position effect.')
+          (oldAxis()
+            ? 'There is no answer: ' + OLD_AXIS + '.'
+            : pv == null
+              ? 'The events do not decide if position matters.'
+              : pv
+                ? 'The events point to a position effect.'
+                : 'The events show no position effect.')
         : 'No rate for two positions: ' + esc(posWhy().replace(/\.+$/, '')) + '.',
       pv == null ? 'No answer' : 'Estimated'
     ]);

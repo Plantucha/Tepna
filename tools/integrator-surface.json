@@ -1000,7 +1000,7 @@
     "eventSpread": "How much the counts of the 30-minute blocks vary against chance, 1 or more. It makes the range wider. The finding card prints it."
    },
    "nullWhen": "`fusion.positional` is null when the apnea pass produced no result, or when it produced no findings: `integrator-dsp.js:7815` writes `apnea ? labelPositionalApnea(recs, apnea) : null` and the builder returns null at :2611 on an empty finding list. Both render sites guard the subtree before they read it.",
-   "depthNote": "`byBodyPosition` and `bySensorDirection` hold one object for each position group, with `events`, `hours` and `perHour`. The builder names them by reference (`rates.groups`) and not by a literal, so there is no inner literal for this gate to read. When every file has the old axis rule, `events`, `hours` and `perHour` of `supine`, `other` and `upright` are null, and `notNamed` keeps its values."
+   "depthNote": "`byBodyPosition` and `bySensorDirection` hold one object for each position group, with `events`, `hours` and `perHour`. The builder names them by reference (`rates.groups`) and not by a literal, so there is no inner literal for this gate to read. The old axis rule exchanged two axes, so it can exchange `upright` and side. Back and front do not use those axes. When every file has that rule, `supine` keeps its values, and `other` and `upright` are null. The events and the hours of the front go to `notNamed`, so the groups still add up to the shared hours."
   },
   "matchWindow": {
    "inline": true,
