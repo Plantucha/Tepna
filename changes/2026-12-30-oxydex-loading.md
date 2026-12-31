@@ -10,4 +10,6 @@ A load shows a ring, its step and the time left. The page reads one file after t
 
 Before more than 50 MB of files, the page asks first.
 
-When the calculation of the stages stops, its reason stands in their place. A file that cannot be read ends the ring. The numbers, the limits and the exports are the same as before.
+When the calculation of the stages stops, its reason stands in their place. A file that cannot be read ends the ring.
+
+The numbers and the limits are the same as before, and the CSV export has the same bytes. In the JSON export, the list of input files now follows the order of the files. Before, it followed the speed of each read.
