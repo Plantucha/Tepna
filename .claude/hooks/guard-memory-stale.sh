@@ -327,8 +327,8 @@ EOF5
   # `grep -n ">>>>>>>" <file>` is a READ, and a guard that denies its own remedy is worse than the gap.
   probe="$(printf '%s' "$cmd" | sed 's/>\{3,\}//g')"
   write_shaped=1
-  printf '%s' "$probe" | grep -qE "(>>?|\btee\b|\bcp\b|\bmv\b|\btruncate\b)[^|;&]*${MEM_RE}" && write_shaped=0
-  printf '%s' "$cmd" | grep -qE '\bsed\b[^|;&]*(-[A-Za-z]*i\b|--in-place)' && printf '%s' "$cmd" | grep -qE "$MEM_RE" && write_shaped=0
+  <<<"$probe" grep -qE "(>>?|\btee\b|\bcp\b|\bmv\b|\btruncate\b)[^|;&]*${MEM_RE}" && write_shaped=0
+  <<<"$cmd" grep -qE '\bsed\b[^|;&]*(-[A-Za-z]*i\b|--in-place)' && <<<"$cmd" grep -qE "$MEM_RE" && write_shaped=0
   [ "$write_shaped" = "0" ] || exit 0
   # Collected, not written yet: a command DENIED on its second path must not leave an expectation
   # behind for its first — that licence would outlive a command that never ran.

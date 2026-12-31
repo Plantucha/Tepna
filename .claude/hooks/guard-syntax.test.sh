@@ -170,11 +170,11 @@ fi
 if [ "$have_node" = 1 ]; then
   msg="$(jq -nc --arg p "$W/broken.js" '{tool_input:{file_path:$p}}' | bash "$H" 2>&1 >/dev/null)"
   for want in 'broken.js' 'node --check' 'CLAUDE_ALLOW_SYNTAX_ERROR=1' 'Reproduce with'; do
-    if printf '%s' "$msg" | grep -qF "$want"; then printf '  ok    message carries %-42s\n' "$want"
+    if <<<"$msg" grep -qF "$want"; then printf '  ok    message carries %-42s\n' "$want"
     else printf '  FAIL  message missing %s\n' "$want"; fail=$((fail+1)); fi
   done
   # The caret is the only part a reader acts on, and node's own frames push it away.
-  if printf '%s' "$msg" | grep -q '\^'; then echo "  ok    …and keeps the caret line"
+  if <<<"$msg" grep -q '\^'; then echo "  ok    …and keeps the caret line"
   else echo "  FAIL  message lost the caret"; fail=$((fail+1)); fi
   # A per-line anchor is an ERE, so `says` cannot state this needle and grep stays. `matches`
   # reports a reader that could not look as UNEXAMINED, against the file name the loop above
@@ -185,7 +185,7 @@ if [ "$have_node" = 1 ]; then
   elif [ "$_m" = 1 ]; then echo "  ok    …and drops node's internal stack frames"
   else echo "  FAIL  UNEXAMINED: this reader found no 'broken.js' either, so its ABSENT is no evidence"; fail=$((fail+1)); fi
   # §4b: the reason a broken file must not travel is that the gates report green about it.
-  if printf '%s' "$msg" | grep -qF 'reads as a pass'; then echo "  ok    …and says why a broken file must not travel"
+  if <<<"$msg" grep -qF 'reads as a pass'; then echo "  ok    …and says why a broken file must not travel"
   else echo "  FAIL  message omits the §4b caveat"; fail=$((fail+1)); fi
 fi
 

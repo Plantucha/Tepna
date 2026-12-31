@@ -90,8 +90,8 @@ cmdscan="$(printf '%s\n' "$cmd" | strip_heredocs)"
 # hatch. A `git commit` behind a quote, inside prose or as a grep pattern is data and no
 # longer matches, so this guard fails OPEN on an exotic position rather than denying a
 # command that commits nothing. `pr-compliance.mjs` stays the agent-neutral backstop.
-printf '%s' "$cmdscan" | grep -qE '(^|[;&|(){]|\b(then|do|else)[[:space:]])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*git[[:space:]]+(-[^ ]+\s+|-C\s+\S+\s+)*commit(\s|$)' || exit 0
-printf '%s' "$cmdscan" | grep -qE '\-\-help|\-h\b' && exit 0
+<<<"$cmdscan" grep -qE '(^|[;&|(){]|\b(then|do|else)[[:space:]])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*git[[:space:]]+(-[^ ]+\s+|-C\s+\S+\s+)*commit(\s|$)' || exit 0
+<<<"$cmdscan" grep -qE '\-\-help|\-h\b' && exit 0
 
 # ── WHERE IS THE MESSAGE? ───────────────────────────────────────────────────────
 # Three readable shapes and two unreadable ones. `msg` stays empty when unreadable.
@@ -120,14 +120,14 @@ fi
 #     string. jq gives us the command as the one string the harness has, so the fallback
 #     below is a regex — but it only has to find the TRAILER, not reconstruct the message,
 #     and the trailer is anchored to a line start.
-if [ -z "$msg" ] && printf '%s' "$cmdscan" | grep -qE '(^|\s)(-m|--message)(=|[[:space:]])'; then
+if [ -z "$msg" ] && <<<"$cmdscan" grep -qE '(^|\s)(-m|--message)(=|[[:space:]])'; then
   msg="$cmd"
   src='-m'
 fi
 
 # 3 · --amend with neither: the message is HEAD's, which lives in the tree the command
 #     names. Resolve that tree the way guard-format.sh does — §👥 lesson, see header.
-if [ -z "$msg" ] && printf '%s' "$cmdscan" | grep -qE '(^|\s)--amend(\s|$)'; then
+if [ -z "$msg" ] && <<<"$cmdscan" grep -qE '(^|\s)--amend(\s|$)'; then
   tree="$(printf '%s' "$cmdscan" \
     | grep -oE '(^|[;&|]|\s)git\s+(-[^ ]+\s+)*-C\s+\S+\s+(-[^ ]+\s+)*commit(\s|$)' \
     | head -1 | sed -E 's/^.*-C[[:space:]]+([^[:space:]]+).*$/\1/' | tr -d '\042\047')"
@@ -149,7 +149,7 @@ fi
 # trailer is self-declared, and a hook that policed the name would be asserting an
 # authorship claim this repo deliberately does not make. An empty `Fleet-Session:` is
 # not a declaration, for the same reason `timeout-minutes: 0` is not a cap.
-printf '%s' "$msg" | grep -qE '(^|[[:space:]])Fleet-Session:[[:space:]]*[A-Za-z]' && exit 0
+<<<"$msg" grep -qE '(^|[[:space:]])Fleet-Session:[[:space:]]*[A-Za-z]' && exit 0
 
 cat >&2 <<EOF
 BLOCKED: this commit message carries no \`Fleet-Session: <Name>\` trailer.

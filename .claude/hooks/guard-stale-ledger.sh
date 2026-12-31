@@ -91,7 +91,7 @@ f="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // .tool_input.path /
 # The inline half of the hatch. COMMAND POSITION only — start of the command or straight after a
 # `;`/`&&`/`||`/`|`/newline — so a bare occurrence in an echo, a grep pattern or a heredoc line
 # cannot release the guard. Quoting the variable's name in prose must not switch it off.
-printf '%s' "${cmd:-}" | grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_STALE_LEDGER=1[[:space:]]' && exit 0
+<<<"${cmd:-}" grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_STALE_LEDGER=1[[:space:]]' && exit 0
 
 LEDGER='briefs/RESIDUE.md'
 
@@ -100,7 +100,7 @@ LEDGER='briefs/RESIDUE.md'
 #    variables, but it is still data as far as "which files does this command read" goes, so both
 #    forms are dropped. The terminator is matched with optional leading tabs for `<<-`.
 code="$cmd"
-if printf '%s' "$cmd" | grep -q '<<'; then
+if <<<"$cmd" grep -q '<<'; then
   code="$(printf '%s\n' "$cmd" | awk '
     BEGIN { indq = 0 }
     {
@@ -127,11 +127,11 @@ if [ -z "$names_ledger" ] && [ -n "$code" ]; then
   while IFS= read -r clause; do
     case "$clause" in *"$LEDGER"*) : ;; *) continue ;; esac
     # `git show <ref>:<path>` reads the ref, which is the remedy this hook prints.
-    printf '%s' "$clause" | grep -qE '\bgit\b.*\bshow\b.*:[^[:space:]]*'"$LEDGER" && continue
+    <<<"$clause" grep -qE '\bgit\b.*\bshow\b.*:[^[:space:]]*'"$LEDGER" && continue
     # The documented pickup path reads the ref itself.
-    printf '%s' "$clause" | grep -q 'residue-ids\.mjs' && continue
+    <<<"$clause" grep -q 'residue-ids\.mjs' && continue
     # History, not state.
-    printf '%s' "$clause" | grep -qE '\bgit\b.*\b(log|diff|blame|annotate)\b' && continue
+    <<<"$clause" grep -qE '\bgit\b.*\b(log|diff|blame|annotate)\b' && continue
     # ── DATA CARRIERS: PRINTING a path, and DESCRIBING it in a commit message, read nothing ─
     #    The heredoc drop above already says a body is data as far as "which files does this
     #    command read" goes. Two more positions carry that same property: the operand of
@@ -155,19 +155,19 @@ if [ -z "$names_ledger" ] && [ -n "$code" ]; then
     #    keeps `echo "briefs/RESIDUE.md"` denied, and it is also what keeps the `sed -i` above
     #    shut whichever command carries it.
     _op=''
-    printf '%s' "$clause" | grep -qE '>>?[[:space:]]*["'"'"']?[^[:space:]"'"'"']*'"$LEDGER" && _op=1
-    printf '%s' "$clause" | grep -q '[$`]' && _op=1
-    printf '%s' "$clause" | grep -qE '["'"'"']'"$LEDGER"'["'"'"']' && _op=1
+    <<<"$clause" grep -qE '>>?[[:space:]]*["'"'"']?[^[:space:]"'"'"']*'"$LEDGER" && _op=1
+    <<<"$clause" grep -q '[$`]' && _op=1
+    <<<"$clause" grep -qE '["'"'"']'"$LEDGER"'["'"'"']' && _op=1
     if [ -z "$_op" ]; then
-      printf '%s' "$clause" | grep -qE '^[[:space:]]*(echo|printf)[[:space:]]' && continue
+      <<<"$clause" grep -qE '^[[:space:]]*(echo|printf)[[:space:]]' && continue
       # The mention must live inside a quoted span AND the clause must still read as a
       # `git commit` carrying a message flag once the spans are blanked. Blanking alone is the
       # refused shape above; the command test is what keeps every read and write denied.
       _bare="$(printf '%s' "$clause" | sed "s/'[^']*'/''/g; s/\"[^\"]*\"/\"\"/g")"
       case "$_bare" in
         *"$LEDGER"*) : ;;
-        *) printf '%s' "$_bare" | grep -qE '\bgit\b.*\bcommit\b' \
-             && printf '%s' "$_bare" | grep -qE '(^|[[:space:]])(-m|-F|--message|--file)([[:space:]]|=|$)' \
+        *) <<<"$_bare" grep -qE '\bgit\b.*\bcommit\b' \
+             && <<<"$_bare" grep -qE '(^|[[:space:]])(-m|-F|--message|--file)([[:space:]]|=|$)' \
              && continue ;;
       esac
     fi

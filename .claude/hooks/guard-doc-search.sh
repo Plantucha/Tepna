@@ -96,17 +96,17 @@ elif [ -n "$cmd" ]; then
   # transport; twelve went out that way on 2026-09-26 while only SendMessage was gated). The last two
   # added 2026-09-27, owner-ordered "is everyone using bge, rule 0? if not enforce it". Never reads:
   # status, fetch, push, `gh pr view/list/checks`, `herdr agent list`.
-  if printf '%s\n' "$cmd" | grep -qE '(^|[;&|(]|then |do )[[:space:]]*(sudo[[:space:]]+)?(env[[:space:]]+[^ ]+[[:space:]]+)*git([[:space:]]+-[A-Za-z]+([[:space:]]+[^ ]+)?)*[[:space:]]+commit([[:space:]]|$)'; then
+  if <<<"$cmd" grep -qE '(^|[;&|(]|then |do )[[:space:]]*(sudo[[:space:]]+)?(env[[:space:]]+[^ ]+[[:space:]]+)*git([[:space:]]+-[A-Za-z]+([[:space:]]+[^ ]+)?)*[[:space:]]+commit([[:space:]]|$)'; then
     shape="committing"
-  elif printf '%s\n' "$cmd" | grep -qE '(^|[;&|(]|then |do )[[:space:]]*gh[[:space:]]+pr[[:space:]]+create([[:space:]]|$)'; then
+  elif <<<"$cmd" grep -qE '(^|[;&|(]|then |do )[[:space:]]*gh[[:space:]]+pr[[:space:]]+create([[:space:]]|$)'; then
     shape="opening a PR (gh pr create — its body is the report)"
-  elif printf '%s\n' "$cmd" | grep -qE '(^|[;&|(]|then |do )[[:space:]]*([^ ]*/)?herdr([[:space:]]+--session[[:space:]]+[^ ]+)?[[:space:]]+agent[[:space:]]+prompt([[:space:]]|$)'; then
+  elif <<<"$cmd" grep -qE '(^|[;&|(]|then |do )[[:space:]]*([^ ]*/)?herdr([[:space:]]+--session[[:space:]]+[^ ]+)?[[:space:]]+agent[[:space:]]+prompt([[:space:]]|$)'; then
     shape="handing a unit or ruling to a peer (herdr agent prompt)"
   else
     exit 0                                           # not a shape this guard judges
   fi
   # inline hatch on the command line itself (an Edit/Write cannot carry one; a command can)
-  printf '%s\n' "$cmd" | grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_NO_DOC_SEARCH=1[[:space:]]' && exit 0
+  <<<"$cmd" grep -qE '(^|[;&|])[[:space:]]*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*CLAUDE_ALLOW_NO_DOC_SEARCH=1[[:space:]]' && exit 0
   what="$shape (\`$(printf '%s' "$cmd" | head -c 60 | tr '\n' ' ')…\`)"
   target_dir="$(printf '%s\n' "$cmd" | grep -oE 'git[[:space:]]+-C[[:space:]]+[^ ;&|]+' | head -1 | awk '{print $3}')"
   [ -z "$target_dir" ] && target_dir="$(printf '%s\n' "$cmd" | grep -oE '^[[:space:]]*cd[[:space:]]+[^ ;&|]+' | head -1 | awk '{print $2}')"
