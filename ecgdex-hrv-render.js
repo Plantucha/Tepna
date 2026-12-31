@@ -283,7 +283,7 @@
     const pts = window.ECGUI.epochSeries(r.epochs, r.epochsRefused)[key];
     if (pts.filter((p) => fin(p.y)).length < 3) return '';
     const h = (x) => (x / 60).toFixed(1) + 'h';
-    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, offScale: key === 'lfhf', xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
+    return `<div><div class="mini-h">${badge(label)}${title}</div>${window.ECGUI.lineChart(pts, color, { W: 680, H: 140, label: title, offScale: key === 'lfhf', xfmt: h, yfmt: (y) => y.toFixed(digits) + unit })}</div>`;
   }
 
   /* ── THE TIME AXIS AND THE LABEL SIZE ── the charts come with elapsed time ("1.2h", "73m") and scale

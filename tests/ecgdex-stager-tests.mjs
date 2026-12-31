@@ -16,7 +16,19 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 /* The feature block is a classic script that assigns `ECGFEAT` to the global: a side-effect import. */
 import '../ecgdex-stage-features.js';
-import { ECG_NET_BLOCKS, ECG_NET_EPOCH_S, ECG_NET_LIMITS, ecgNetStages, makeStageNight, netMeanPosterior, parseNet, readBuiltinNet, stageNight, tensoriseByNames } from '../ecgdex-stager.js';
+import {
+  ECG_NET_BLOCKS,
+  ECG_NET_COMPARES,
+  ECG_NET_EPOCH_S,
+  ECG_NET_LIMITS,
+  ecgNetStages,
+  makeStageNight,
+  netMeanPosterior,
+  parseNet,
+  readBuiltinNet,
+  stageNight,
+  tensoriseByNames
+} from '../ecgdex-stager.js';
 
 let pass = 0;
 const fails = [];
@@ -261,7 +273,10 @@ for (const phrase of [
   'padded batches',
   'one night alone',
   'A chest strap is another device',
-  'Deep amount not validated',
+  'Deep amount not validated. The chart shows where the network places deep sleep',
+  'compare this recording only with itself',
+  'awake and still can read as asleep',
+  'A daytime recording is outside the test of the model',
   'reads no breathing series',
   'not a diagnosis'
 ]) {
@@ -270,6 +285,8 @@ for (const phrase of [
     `the network's limits state: ${phrase}`
   );
 }
+
+ok(ans.compares === ECG_NET_COMPARES && ECG_NET_LIMITS.filter((l) => l === ans.compares).length === 1, 'the answer carries the text about the comparison, and the limits hold the same text one time');
 
 /* ── 4 · §∅ — EVERY REFUSAL BY NAME, AND BOTH SIDES OF EACH RULE ───────────────────────────────── */
 {

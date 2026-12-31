@@ -1641,7 +1641,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function renderCharts(r) {
     // tachogram (downsample NN for display)
     const tach = UI.tachoPoints(r.nn, r.tt, 1600, r.nnSpansGap);
-    $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, { W: 680, H: 262, med: r.medianRR, xfmt: (x) => x.toFixed(0) + 'm', yfmt: (y) => y.toFixed(0) + ' ms' });
+    $('tachoBody').innerHTML = UI.lineChart(tach, UI.COLORS.teal, {
+      W: 680,
+      H: 262,
+      label: 'Time between normal beats through the recording',
+      med: r.medianRR,
+      xfmt: (x) => x.toFixed(0) + 'm',
+      yfmt: (y) => y.toFixed(0) + ' ms'
+    });
     // poincaré — plot the exact array SD1/SD2 were computed from (ellipse matches cloud)
     /* ∅ — THE SAME LINE AS PpgDex's, WITH A HARDER FAILURE: `r.ellArea.toLocaleString()` THROWS.
        ecgdex-dsp.js nulls sd1sd2 and ellArea together whenever either axis is absent (its own comment
@@ -1677,9 +1684,24 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const _medWord = r.dispBasis === 'epoch-median' ? 'median' : 'whole record';
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
-        UI.lineChart(rmPts, UI.COLORS.teal, { W: 680, H: 140, offScale: true, med: r.dispRm, xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'), yfmt: (y) => y.toFixed(0) + ' ms' }) +
+        UI.lineChart(rmPts, UI.COLORS.teal, {
+          W: 680,
+          H: 140,
+          label: 'rMSSD of each 5 min window',
+          offScale: true,
+          med: r.dispRm,
+          xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
+          yfmt: (y) => y.toFixed(0) + ' ms'
+        }) +
         `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
-        UI.lineChart(hrPts, UI.COLORS.blue, { W: 680, H: 140, med: r.dispHr, xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'), yfmt: (y) => y.toFixed(0) + ' bpm' });
+        UI.lineChart(hrPts, UI.COLORS.blue, {
+          W: 680,
+          H: 140,
+          label: 'Heart rate of each 5 min window',
+          med: r.dispHr,
+          xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
+          yfmt: (y) => y.toFixed(0) + ' bpm'
+        });
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     // CVHR
@@ -1691,7 +1713,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
         `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · 1 Hz, smoothed</span></div>` +
-        UI.lineChart(pts, UI.COLORS.amber, { W: 680, H: 420, marks, xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'), yfmt: (y) => y.toFixed(0) + ' bpm' }) +
+        UI.lineChart(pts, UI.COLORS.amber, {
+          W: 680,
+          H: 420,
+          label: 'Smoothed heart rate with a mark at each surge',
+          marks,
+          xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
+          yfmt: (y) => y.toFixed(0) + ' bpm'
+        }) +
         /* The "Est. AHI ≈ N /h · Moderate" pill that stood here is retired (§10). The two pills that
            remain state provenance rather than a clinical grade. */
         `<div class="gang-summary" style="margin-top:10px">
@@ -1749,7 +1778,15 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const surgeMarks = r.longRec && !r.ambulatory && r.cvhr && r.cvhr.events ? r.cvhr.events.map((e) => e.sec / 60) : [];
       epochChart =
         `<div class="mini-h" style="margin-top:14px">${evBadge('CRC PLV')}Phase lock (PLV) across the night${surgeMarks.length ? ' <span class="mini-sub">purple ticks = CVHR surges</span>' : ''}</div>` +
-        UI.lineChart(ep, UI.COLORS.blue, { W: 680, H: 140, ymn: 0, ymx: 1, marks: surgeMarks, xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h') });
+        UI.lineChart(ep, UI.COLORS.blue, {
+          W: 680,
+          H: 140,
+          label: 'Phase lock of heart rate and breath through the recording',
+          ymn: 0,
+          ymx: 1,
+          marks: surgeMarks,
+          xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h')
+        });
     }
 
     /* THE SURGE SPLIT IS TWO NUMBERS AND NO CONCLUSION. The card said that a fall "raises confidence" in
@@ -1763,7 +1800,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('crcBody').innerHTML =
       `<div class="mini-h">${evBadge('RSA amplitude')}Phase-averaged HR over the respiratory cycle <span class="mini-sub">one breath, drawn twice</span></div>` +
       (pts.length > 4
-        ? UI.lineChart(pts, ratioCol, { W: 680, H: 150, xt: [0, 90, 180, 270, 360, 450, 540, 630, 720], xfmt: (x) => (x % 360).toFixed(0) + '°', yfmt: (y) => y.toFixed(0) + ' bpm' })
+        ? UI.lineChart(pts, ratioCol, {
+            W: 680,
+            H: 150,
+            label: 'Mean heart rate through one breath, drawn twice',
+            xt: [0, 90, 180, 270, 360, 450, 540, 630, 720],
+            xfmt: (x) => (x % 360).toFixed(0) + '°',
+            yfmt: (y) => y.toFixed(0) + ' bpm'
+          })
         : `<div class="q-note" style="padding:18px 8px;text-align:center">RSA phase curve unavailable — too few clean respiratory cycles.</div>`) +
       `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill" style="border-color:${ratioCol};color:${ratioCol}">${evBadge('RSA efficiency')}${c.rsaEfficiencyRatio != null ? `<b>RSA efficiency ${c.rsaEfficiencyRatio}</b> insp:exp HR · higher = stronger` : 'RSA efficiency — <b>no estimate</b>'}</div>
@@ -1981,7 +2025,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         const [lo, hi] = UI.extent(qt.map((p) => p.qtc));
         chart =
           `<div class="mini-h" style="margin-top:14px">${evBadge('QTc (Bazett)')}Nocturnal QTc trend <span class="mini-sub">${qt.length} × 15-min windowed median beats · ${lo}–${hi} ms${nBreaks ? ` · ${nBreaks} break${nBreaks === 1 ? '' : 's'} where the recording has a gap or a window has no delineated beat` : ''}</span></div>` +
-          UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
+          UI.lineChart(pts, '#FFB84D', { W: 680, H: 140, label: 'QTc of each 15 min window', ymn: Math.max(300, lo - 15), ymx: hi + 15, xfmt: (x) => (x / 60).toFixed(1) + 'h' });
       }
       if (!qt && !tw && !(m.qtcTrendRefused || []).length) return '';
       return `<div class="gang-summary" style="margin-top:12px">${twaPill}${qt ? `<div class="gang-pill">${evBadge('QTc (Bazett)')}QTc trend: <b>${qt.length}</b> windows → export${qtcRefusedNote(m.qtcTrendRefused)}</div>` : `<div class="gang-pill" style="opacity:.7">${evBadge('QTc (Bazett)')}QTc trend: ${(m.qtcTrendRefused || []).length ? 'fewer than two windows gave a value' + qtcRefusedNote(m.qtcTrendRefused) : 'too short for windows'}</div>`}</div>${chart}
@@ -2111,7 +2155,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       tally +
       limits +
       '</div></div>';
-    return UI.hypnogram(series, mins, nightX(r, null)) + about;
+    /* What the stages compare with stays in view, and the text is the answer's own (Kestrel #32413). */
+    var compares = out.compares ? '<div class="q-note" style="margin:6px 0">' + escapeHTML(out.compares) + '</div>' : '';
+    return UI.hypnogram(series, mins, nightX(r, null)) + compares + about;
   }
 
   function renderSleep(r) {
@@ -2199,7 +2245,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const esc = r.surgeEsc;
       $('stabilityBody').innerHTML =
         `<div class="mini-h">${evBadge('bσ(ln RMSSD)')}bσ(ln RMSSD) — within-window instability across the night <span class="mini-sub">slope ${slopeArrow} ${hs.sigma_lnRMSSD_slope}/h over ${hs.nWindows} windows</span></div>` +
-        UI.lineChart(pts, sevColor, { W: 680, H: 150, xfmt: nightX(r, (x) => x.toFixed(1) + 'h', 60), yfmt: (y) => y.toFixed(2) }) +
+        UI.lineChart(pts, sevColor, { W: 680, H: 150, label: 'bσ(ln RMSSD) through the recording', xfmt: nightX(r, (x) => x.toFixed(1) + 'h', 60), yfmt: (y) => y.toFixed(2) }) +
         `<div class="gang-summary" style="margin-top:10px">
            <div class="gang-pill" style="border-color:${sevColor};color:${sevColor}">${evBadge('HRV stability')}<b>${stabilityWords(r).text}</b></div>
            <div class="gang-pill">${evBadge('bσ(ln RMSSD)')}bσ slope <b>${hs.sigma_lnRMSSD_slope}</b>/h</div>
@@ -2442,6 +2488,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         UI.lineChart(UI.breakAtGaps(a.motionSeries, 0, true), UI.COLORS.teal, {
           W: 680,
           H: 140,
+          label: 'Movement through the recording',
           ymn: 0,
           med: a.motionMedian,
           hatchWhy: 'no motion data',
@@ -2830,7 +2877,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         ? `<div class="mini-h" style="margin-top:14px">${evBadge('Total steps')}Cadence <span class="mini-sub">steps / min · per 60-s epoch</span></div>${UI.lineChart(
             g.cadEpochs.map((c) => ({ x: c.tMin, y: c.cadence })),
             UI.COLORS.amber,
-            { W: 600, H: 120, ymn: 0, xfmt: nightX(r, (x) => (ex.durMin > 90 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm')) }
+            { W: 600, H: 120, label: 'Steps per minute through the recording', ymn: 0, xfmt: nightX(r, (x) => (ex.durMin > 90 ? (x / 60).toFixed(1) + 'h' : x.toFixed(0) + 'm')) }
           )}`
         : '';
     const bouts = g.bouts.length
@@ -4165,7 +4212,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
          recordings only. The spark reads every row of the block: a recording with no value is a
          point with a null `y`, and `lineChart` lifts the line there. */
       const sparkPts = block.series.map((row, i) => ({ x: i, y: row.values[m.id] ?? null }));
-      const spark = UI2.lineChart(sparkPts, col, { W: 200, H: 52, med: st.mean });
+      const spark = UI2.lineChart(sparkPts, col, { W: 200, H: 52, label: escapeHTML(m.label) + ' of each recording', med: st.mean });
       /* XN-5 (Tern #19680) — the colour of a deviation knows the good direction. A large z in the good
          direction is neutral: it can also be an artifact, so it gets no green. A metric with no good
          direction is neutral. The size alone put red on an improvement. */
