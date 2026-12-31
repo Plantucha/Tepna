@@ -192,15 +192,22 @@ const _keptSeq = {};
    once. The others of the same drop wait in the list, and the longest one takes the view at the end. */
 const LOAD_ASK_MB = 20,
   LOAD_WORK_MS = 80,
-  LOAD_STEPS = 4;
+  LOAD_STEPS = 4,
+  LOAD_WAIT = 'The load is not complete. Export the recordings when it ends.';
 let _loads = [], // each load that did not end: { seq, arr, label, mb, asks, list, run, at, what, facts, t0 }
   _loadQueue = [], // the loads whose files are read
   _loadRuns = null, // the load whose recordings are calculated now
-  _loadErrs = []; // each file that did not load, until the last load ends
+  _loadErrs = [], // each file that did not load, until the last load ends
+  _okWaits = ''; // the green note of a load, until the panel goes away
 const _loadUi = (name, ...args) => {
   const L = window.DexLoad;
   if (L && typeof L[name] === 'function') L[name](...args);
 };
+/* The panel goes away, and the note that stood behind it comes on. */
+function _loadGone(how) {
+  _loadUi(how);
+  if (_okWaits) showOK(_okWaits);
+}
 /* The panel is drawn from the state of the loads, so a question or a second drop can come at any time. */
 function _loadPanel() {
   const asks = _loads.find((j) => j.asks),
@@ -227,7 +234,7 @@ function _loadPanel() {
     });
     return;
   }
-  if (!job) return _loadUi('stop');
+  if (!job) return _loadGone('stop');
   _loadUi('start', { title: 'Reading the beat intervals', steps: LOAD_STEPS, stop: _loadStop, since: job.t0, key: 'beats', size: job.mb });
   _loadUi('facts', job.facts.slice(-6));
   _loadSay(job);
@@ -245,10 +252,15 @@ function _loadEnds(job, how) {
   _loadQueue = _loadQueue.filter((j) => j !== job);
   if (_loadRuns === job) _loadRuns = null;
   /* The next load clears the alerts, so the reasons of all loads stand on the page at the end. */
-  if (_loadErrs.length && !_loads.some((j) => !j.asks)) showErr(_loadErrs.splice(0).join(' '));
-  if (!_loads.length) _loadUi(how);
+  if (!_loads.some((j) => !j.asks)) _loadReasons();
+  if (!_loads.length) _loadGone(how);
   else if (!_loads.some((j) => j.asks)) _loadPanel();
   _loadPump();
+}
+/* The last load ended or stopped. "Not complete" is then false, and the reason of each file left out stays. */
+function _loadReasons() {
+  if (document.getElementById('aErrmsg').textContent === LOAD_WAIT) document.getElementById('aErr').classList.remove('show');
+  if (_loadErrs.length) showErr(_loadErrs.splice(0).join(' '));
 }
 function _loadErr(msg) {
   _loadErrs.push(msg);
@@ -271,7 +283,7 @@ function _loadStop() {
     job.stopped = true;
     job.run.next(); // the lane puts the page in order, and it calculates nothing more
   }
-  if (_loadErrs.length) showErr(_loadErrs.splice(0).join(' '));
+  _loadReasons();
   showOK('Stopped. ' + (job && job.stored ? 'Complete recordings of this load: ' + job.stored + ' of ' + job.of + '.' : 'Nothing of this load is on the page.'));
 }
 function _loadPump() {
@@ -847,7 +859,7 @@ function findWTRow(dateStr) {
 /* An export during a load would hold a part of the recordings, so it waits. */
 function _whenReady(run) {
   return () => {
-    if (_loads.some((j) => !j.asks)) showErr('The load is not complete. Export the recordings when it ends.');
+    if (_loads.some((j) => !j.asks)) showErr(LOAD_WAIT);
     else run();
   };
 }
@@ -2113,6 +2125,7 @@ function resetAll() {
   _loadQueue = [];
   _loadRuns = null;
   _loadErrs = [];
+  _okWaits = '';
   _loadUi('stop');
   document.body.classList.remove('has-data');
   document.getElementById('sec-profile').style.display = 'none';
@@ -2190,6 +2203,7 @@ function progress(pct, msg) {
   document.getElementById('proc').textContent = msg || '';
 }
 function clearAlerts() {
+  _okWaits = '';
   ['aInfo', 'aOK', 'aErr'].forEach((id) => document.getElementById(id).classList.remove('show'));
 }
 /* The parts that a drop does not hold stay on the page until the next drop. The OK line goes away
@@ -2213,6 +2227,8 @@ function showPartGap(msg) {
   el.textContent = msg ? '⚠ ' + msg : '';
 }
 function showOK(msg) {
+  _okWaits = _loads.length ? msg : '';
+  if (_okWaits) return;
   document.getElementById('aOKmsg').textContent = msg;
   document.getElementById('aOK').classList.add('show');
   setTimeout(() => document.getElementById('aOK').classList.remove('show'), 6000);

@@ -74366,7 +74366,7 @@
       var mk = function (o) {
         var opt = o || {},
           rig = _dropRig(),
-          st = { shown: null, chip: null, ok: '', err: '', review: null, rig: rig, parts: 0, views: [], load: [], turns: [], t: 0, watch: null, open: false };
+          st = { shown: null, chip: null, err: '', review: null, rig: rig, parts: 0, views: [], load: [], turns: [], t: 0, watch: null, open: false };
         /* The panel of the page: what the app asked it to show. As in the real one, each of these calls ends the
            limit of silence. */
         var L = {};
@@ -74400,7 +74400,7 @@
           'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, _curFileParts = null, _curKey = null, _rawSeen = null, cmpData = null, welltoryData = null;\n' +
             'const _recInputs = new Map();\nfunction partsRefusedText() { return ""; }\n' +
             'var _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nfunction mergeMultipart(l) { return l; }\n' +
-            'function showChip(n) { st.chip = n; }\nfunction showOK(m) { st.ok = m; }\nfunction showErr(m) { st.err = m; }\n' +
+            'function showChip(n) { st.chip = n; }\nfunction showErr(m) { st.err = m; st.errOn = true; document.getElementById("aErrmsg").textContent = m; }\n' +
             'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
             'function pulseLoadOwnExport() { return { ok: true }; }\n' +
             'function* calcSteps(quiet) { var raw = document.getElementById("rawPaste").value, p = raw.split(":"), f = _curFname; st.err = ""; _rawSeen = raw;\n' +
@@ -74417,10 +74417,11 @@
             text('let _dropSeq = 0', 'loadRawFiles') +
             text('function _whenReady(run) {', '_whenReady') +
             text('function resetAll() {', 'resetAll') +
+            text('function showOK(msg) {', 'showOK') +
             cut('function recalculateActive() {', 'recalculateActive') +
             cut('function partGapText() {', 'partGapText') +
             cut('function showPartGap(msg) {', 'showPartGap') +
-            '\nreturn { pick: selectRecordingPx, ready: _whenReady, box: function () { return document.getElementById("rawPaste").value === _rawSeen; }, mode: recalculateActive, name: function () { return allRecordings[activeKey].fname; }, load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
+            '\nreturn { pick: selectRecordingPx, ready: _whenReady, box: function () { return document.getElementById("rawPaste").value === _rawSeen; }, mode: recalculateActive, name: function () { return allRecordings[activeKey].fname; }, ok: showOK, waits: function () { return _okWaits; }, load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
         )(
           {
             getElementById: rig.el,
@@ -74431,7 +74432,8 @@
           },
           { DexLoad: L, _pulseReview: null },
           rig.SP,
-          function (f) {
+          function (f, ms) {
+            if (ms === 6000) return; // the note goes off by itself, after the test
             if (opt.hold) st.turns.push(f);
             else f();
           },
@@ -74444,6 +74446,32 @@
           _absentStub
         );
         st.api = api;
+        rig.el('aErr').classList = {
+          add: function () {},
+          remove: function () {
+            st.errOn = false;
+          }
+        };
+        /* The green note as the page shows it. `ok` is its last text, and `okOn` is that text while it is on. */
+        var okOn = false;
+        rig.el('aOK').classList = {
+          add: function () {
+            okOn = true;
+          },
+          remove: function () {
+            okOn = false;
+          }
+        };
+        Object.defineProperty(st, 'ok', {
+          get: function () {
+            return rig.el('aOKmsg').textContent || '';
+          }
+        });
+        Object.defineProperty(st, 'okOn', {
+          get: function () {
+            return okOn ? st.ok : '';
+          }
+        });
         st.drop = function () {
           api.load(Array.prototype.slice.call(arguments));
         };
@@ -74707,7 +74735,67 @@
       all(s);
       T.eq('"yes" counts from the moment of the answer, so the large file has the view', [s.shown, s.chip, s.open], ['large', 'large.txt', false]);
 
+      /* The green note stands behind the panel, so it waits until the panel goes away. */
+      var noteWay = function (change) {
+        var st = road(change),
+          seen = [];
+        ['a.txt', 'b.txt', 'c.txt'].forEach(st.rig.end);
+        turn(st, 3);
+        st.api.ok('Analyzed a.');
+        seen.push(st.open + ' ' + st.okOn);
+        all(st);
+        seen.push(st.open + ' ' + st.okOn);
+        return seen;
+      };
+      T.eq('the green note comes on when the panel goes away', noteWay(), ['true ', 'false Analyzed a.']);
+      s = road();
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 3);
+      s.api.ok('Analyzed a.');
+      s.api.clear();
+      T.eq('…and Clear takes a note that waits away', [s.open, s.okOn, s.api.waits()], [false, '', '']);
+      s.api.ok('Exported.');
+      T.eq('CONTROL · with no load, a note comes on at once', s.okOn, 'Exported.');
+
+      /* "Not complete" is false when the load is over, so that message goes away. */
+      var waitWay = function (change) {
+        return ['end', 'stop'].reduce(function (out, how) {
+          var st = road(change);
+          ['a.txt', 'b.txt', 'c.txt'].forEach(st.rig.end);
+          turn(st, 5);
+          st.api.ready(function () {})();
+          out.push(st.errOn && /not complete/.test(st.err));
+          if (how === 'stop') st.stop();
+          all(st);
+          return out.concat(st.errOn);
+        }, []);
+      };
+      T.eq('an export that must wait says so, and the message goes at the end and at Stop', waitWay(), [true, false, true, false]);
+      s = mk({ hold: true });
+      s.drop(s.rig.file('bad.txt', 'throws'));
+      s.drop(s.rig.file('good.txt', '2:good'));
+      s.rig.end('bad.txt');
+      s.rig.end('good.txt');
+      for (var w = 0; w < 50 && !/bad\.txt/.test(s.err); w++) turn(s, 1);
+      s.api.ready(function () {})();
+      all(s);
+      T.ok('…and the reason of a file that did not load stays', s.errOn && /bad\.txt/.test(s.err) && !/not complete/.test(s.err), s.err);
+
       /* A leg that cannot fail proves nothing. */
+      T.eq(
+        'PLANT · with no test of the message, it stays on the finished page',
+        waitWay(function (t) {
+          return t.split('.textContent === LOAD_WAIT').join('.textContent === null');
+        }),
+        [true, true, true, true]
+      );
+      T.eq(
+        'PLANT · with no wait, the note stands behind the panel',
+        noteWay(function (t) {
+          return t.split('if (_okWaits) return;').join('');
+        })[0],
+        'true Analyzed a.'
+      );
       var plant = function (a, b) {
         return function (t) {
           return t.split(a).join(b);
