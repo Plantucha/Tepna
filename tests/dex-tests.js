@@ -71927,6 +71927,8 @@
         ['start', 'step', 'late', 'done', 'fail', 'stop'].forEach(function (k) {
           load[k] = function (v) {
             st.load.push(k === 'fail' ? 'fail ' + v : k);
+            /* The real panel ends its watch in each of these, so the app starts a new one (Tern #32124). */
+            if (k !== 'step') st.quiet = null;
           };
         });
         load.watch = function (sec, then) {
@@ -72129,6 +72131,8 @@
         T.ok('…and on the line of the night', /No sleep stages and no export/.test(q.status()) && q.status().indexOf(k[2]) > 0, q.status());
 
         T.eq('…the first figures stay, the worker is ended and nothing exports', [q.shown, x.ended, q.armed(), q.forced()], ['a first', true, false, 0]);
+        q.drop(net);
+        T.eq('…and a model file after the failure starts no calculation of a night that left', [q.pageRuns, q.shown], [0, 'a first']);
         q = mk();
         x = q.drop(night('a.edf'));
         say(x, { type: 'ready' });
