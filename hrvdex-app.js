@@ -826,6 +826,7 @@ function clearAll() {
   _hrvLeaveReviewMode();
   showSynthChip('');
   allRows = [];
+  if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   try {
     localStorage.removeItem(typeof HRV_STORE_KEY !== 'undefined' ? HRV_STORE_KEY : 'hrvdex_rows_v1');
   } catch {}
