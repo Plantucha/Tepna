@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f14f2adbc3f6" data-compute-hash="1c7001bdcc19">
+<html lang="en" data-manifest-hash="bc46584eadfe" data-compute-hash="116faaafcad0">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9NZlOgmQPv0pqedcfWOLn82BtVli2lEbFCEXx6ipf9Y=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-Au1gFA72BuAVLESNMGsfMNkW/B4LTVsAtQGMqq3SwOI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PRPQqot70jpYS4YIjPEFyuEXk6FNQZbYyivze4XA9cI=' 'sha256-PYesSuamL9nTfVgv8Iw9Wb0wMG8z6eSE7g5fHO2CmV4=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-YmBDXsiHFL4kch/9Q68rx/qiJTbZmHAv4n8eSWRgjZU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-37UL3IHCnCmuNG+SwkZcimIFxttLmZvYPXz89XTZtPE=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7G2v2cLKfStCtvWwZaej2VnPBDX9hpzW07lv0OB2vBY=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-fqUq2ZfK7SKKp5MNxcb/zJ8Kfqf2+7p4NVuWqhGe7C4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-gq2st4NAGCboHC1I/8FNwiHF3fCBlYQ1POSA4Dqyta0=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qXwrcJHUj/WNFBELcCyimhwq81wPNE2DOSvIHMYtUr8=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v5.1.0</title>
@@ -18872,6 +18872,21 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return { bp: bpCopy, peaks: detectPeaks(copy, bpCopy, fs), wave, samples: copy };
   }
 
+  /* THE BEATS OF THE OTHER DIRECTION, for Klopytat (its rule `tools/direction.py`, v0.2.0). They are null where the
+     direction is clear. They exist where it is not clear or changes, and where the turned signal still does not
+     clearly point up. No other figure reads them. */
+  /** @param {Int16Array} int16 @param {number} fs @param {any} wave @param {Int16Array} oriented @param {ArrayLike<number>} refIdx */
+  function oppositeBeats(int16, fs, wave, oriented, refIdx) {
+    if (wave.turnedOver) {
+      const after = mainWaveDirection(oriented, refIdx, fs);
+      if (after.reason == null && !after.turnedOver) return null;
+    } else if (wave.reason !== 'main-wave-direction-not-clear' && wave.reason !== 'main-wave-direction-changes') return null;
+    const copy = wave.turnedOver ? int16 : oppositeSamples(int16),
+      bp = bandpass(copy, fs),
+      peaks = detectPeaks(copy, bp, fs);
+    return peaks.length < 12 ? new Float64Array(0) : refinePeaks(bp, peaks, fs, copy).refIdx;
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  SUB-SAMPLE R-PEAK REFINEMENT — parabolic vertex on the band-passed signal.
   //  delta = 0.5*(a-c)/(a-2b+c);  t = (i+delta)/fs.  Recovers ~Ts/10 (~0.8 ms).
@@ -22763,8 +22778,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     r.bp = bp;
     r.peaks = up(r.peaks);
     r.refIdx = up(r.refIdx);
-    /* What the page reads later against the whole trace: the joins for Klopytat, and the start of each episode. */
+    /* What the page reads later against the whole trace: the joins and the second beat list for Klopytat, and the start of each episode. */
     if (r.morph && r.morph.joins) r.morph.joins = up(r.morph.joins);
+    if (r.morph && r.morph.oppositeIdx) r.morph.oppositeIdx = up(r.morph.oppositeIdx); // null stays null: the direction is clear
     if (r.morph && r.morph.af && r.morph.af.episodes) r.morph.af.episodes = r.morph.af.episodes.map((e) => ({ ...e, startSample: e.startSample + p.a }));
     r.peaksIdx = r.peaks;
     r.refIdxFrac = r.refIdx;
@@ -23841,6 +23857,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            never a borrowed one, and `ecgBuildMeasurementBlocks` carries it to a reader. */
         if (morph) {
           /* What Klopytat needs beside the beats, for the page that runs it later. */
+          morph.oppositeIdx = oppositeBeats(int16, fs, mainWave, oriented, refIdx);
           morph.beatMask = Uint8Array.from(_sqiMorph, (v, k) => (v === 0 && sqi[k] > 0 ? 1 : 0));
           morph.joins = (Array.isArray(rec.gaps) ? rec.gaps : []).filter((g) => g && Number.isFinite(g.idx)).map((g) => g.idx);
           morph.beatsArtifactMasked = _conf.calibrated ? _maskedBeats : null;
@@ -26888,6 +26905,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                   pvcBurdenPct: r.morph.klopytat.pvcBurden == null ? null : r.morph.klopytat.pvcBurden,
                   beatsAnswered: r.morph.klopytat.beatsAnswered == null ? null : r.morph.klopytat.beatsAnswered,
                   beatsRefused: r.morph.klopytat.beatsRefused == null ? null : r.morph.klopytat.beatsRefused,
+                  /* null: the direction of the main wave is clear, so nothing was compared */
+                  beatsRefusedByDirection: r.morph.klopytat.beatsRefusedByDirection == null ? null : r.morph.klopytat.beatsRefusedByDirection,
                   note: r.morph.klopytat.limits == null ? null : r.morph.klopytat.limits
                 }
               : { state: 'not-run', reason: 'the page runs it after the first paint', pvc: null, pvcBurdenPct: null }
@@ -27261,6 +27280,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     beatHeights,
     mainWaveDirection,
     detectOriented,
+    oppositeBeats,
     cardiorespCoupling,
     plvWindows: _plvWindows, // the one phase-lock function of the record and its moved copies
     crcChance: _crcChance, // the chance level and its four refusals
@@ -33588,10 +33608,19 @@ window.evBadge = evBadge;
   /* THE DIRECTION OF THE MAIN WAVE, in words that a reader sees. `mainWave` of the result is the only input, so this
      decides nothing. It names no electrode as the cause, because an upright lead with a deep S wave reads the same.
      `full` gives the whole text. A card on the same page as a whole text takes the short one. A usual signal gets no
-     notice, and a record with no beat to read has no PVC count, so it gets none too. */
+     notice, and a record with no beat to read has no PVC count, so it gets none too. `agree` is the text at the
+     Klopytat card, when that caller compared the two directions. */
   const WAVE_CHECK = ' Check the electrodes or the strap.';
-  function waveNotice(w, full) {
+  function waveNotice(w, full, agree) {
     if (!w) return '';
+    if (agree) {
+      const first = w.turnedOver
+        ? 'The main wave points down in this recording. The app turned the signal, and the direction is still not clear.'
+        : w.reason === 'main-wave-direction-changes'
+          ? 'The main wave points up in some parts of this recording and down in others.'
+          : 'The direction of the main wave is not clear.';
+      return `<div class="${w.reason === 'main-wave-direction-not-clear' ? 'ov-note' : 'ov-warn'}">${first} Klopytat gives an answer only where both directions agree, so it can miss PVCs.</div>`;
+    }
     if (w.turnedOver) {
       const more = full ? ' The chart and the wave heights keep the recorded direction.' + WAVE_CHECK + ' A lead with a deep S wave looks the same, and then nothing is wrong.' : '';
       return `<div class="ov-warn">The main wave points down in this recording. The app turned the signal to find the beats.${more}</div>`;
@@ -36800,7 +36829,11 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
  * line, about the PVCs inside noise that it does not refuse, failed. Later work did not pass its own
  * limits. The reader-facing text is in `LIMITS`, so no surface words its own.
  *
- * The release is Klopytat v0.1.0, https://github.com/Plantucha/klopytat. The code is Apache-2.0, and the
+ * Where the direction of the main wave is not clear, the marks of the beats can sit on the wrong wave. The
+ * caller then runs on the marks of both directions, and it keeps an answer only where the two agree
+ * (`directionRule`). The nets always read the samples as stored.
+ *
+ * The release is Klopytat v0.2.0, https://github.com/Plantucha/klopytat. The code is Apache-2.0, and the
  * numbers of the nets are CC BY 4.0 (`THIRD-PARTY.md`).
  *
  * The caller costs seconds to minutes on a night, so `ECGDSP.analyze` does not run it: the page does, in
@@ -37490,22 +37523,69 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
       if (!int16 || !beats || beats.length < 20) return 'too-few-beats';
       return null;
     }
+    /* ── both directions ───────────────────────────────────────────────────────────────────────────
+       The rule of `tools/direction.py` of Klopytat v0.2.0. A beat of the first list keeps its answer when
+       the second list holds the same beat with the same answer. */
+    const SAME_BEAT = 13; // samples: two marks at most 100 ms apart are one beat
+    /** The partner in `Q` of each beat of `P`, or -1. A beat has one partner at most, the nearest pair first. Both lists ascend. */
+    function partners(P, Q) {
+      const near = [],
+        of = new Int32Array(P.length).fill(-1),
+        used = new Uint8Array(Q.length);
+      P.forEach((p, i) => {
+        for (let j = bisect(Q, p - SAME_BEAT); j < Q.length && Q[j] <= p + SAME_BEAT; j++) near.push([Math.abs(p - Q[j]), p + Q[j], i, j]);
+      });
+      near.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || a[3] - b[3]);
+      for (const [, , i, j] of near) {
+        if (of[i] >= 0 || used[j]) continue;
+        of[i] = j;
+        used[j] = 1;
+      }
+      return of;
+    }
+    /** The answers of `one` that `two` shares. Each other beat gets no answer. */
+    function directionRule(one, two) {
+      const of = partners(one.P, two.P);
+      return one.called.map((c, i) => (of[i] >= 0 && two.called[of[i]] === c ? c : null));
+    }
+    /** How many beats lost their answer because of the direction: one list answers the beat, and the rule
+     * does not. It does not matter which list answers. A beat of `masked` is noise, so it does not count. */
+    function lostByDirection(one, two, masked) {
+      const of = partners(one.P, two.P),
+        ruled = directionRule(one, two),
+        has = (c) => c === true || c === false;
+      return ruled.filter((c, i) => c === null && !masked[i] && (has(one.called[i]) || (of[i] >= 0 && has(two.called[of[i]])))).length;
+    }
+
     /** Prepare one recording: `int16` in microvolts at 130 Hz, `beats` the sample of each R peak in order.
      * `opts.cuts`: the samples where the array joins the two sides of a dropout; a beat within 5 s of one is refused.
-     * `opts.masked`: 1 for each beat in a second that the artifact gate of the page threw out; it is refused too. */
+     * `opts.masked`: 1 for each beat in a second that the artifact gate of the page threw out; it is refused too.
+     * `opts.opposite`: the beats of the signal with the opposite sign, when the direction is not clear, or null. */
     function start(int16, fs, beats, opts) {
       const why = refusal(int16, fs, beats);
       if (why) return { refused: why };
       const N = int16.length,
         P = Array.from(beats, (v) => Math.max(0, Math.min(N - 1, Math.round(v)))),
-        x = Float64Array.from(int16);
+        x = Float64Array.from(int16),
+        y = resample200(x),
+        cuts = Array.from((opts && opts.cuts) || []).sort((p, q) => p - q),
+        one = prepare(N, P, x, y, cuts, (opts && opts.masked) || []);
+      if (opts && opts.opposite) {
+        const Q = Array.from(opts.opposite, (v) => Math.max(0, Math.min(N - 1, Math.round(v))));
+        // under 20 beats the caller has no answer, so no beat of the first list has a partner
+        one.other = prepare(N, Q.length < 20 ? [] : Q, x, y, cuts, []);
+      }
+      return one;
+    }
+    function prepare(N, P, x, y, cuts, masked) {
       return {
         N,
         P,
-        masked: (opts && opts.masked) || [],
-        cuts: Array.from((opts && opts.cuts) || []).sort((p, q) => p - q),
-        geo: geometry(x, P),
-        y: resample200(x),
+        masked,
+        cuts,
+        other: null,
+        geo: P.length ? geometry(x, P) : null,
+        y,
         score: new Float64Array(P.length).fill(NaN),
         byNets: 0,
         next: 0,
@@ -37516,6 +37596,14 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     /** Score up to `count` more beats. Returns the share that is done, 0 to 1. */
     function step(st, count) {
       if (st.refused) return 1;
+      if (!st.other) return score(st, count);
+      if (st.next < st.P.length) score(st, count);
+      else score(st.other, count);
+      if (count === Infinity) score(st.other, count);
+      return (st.next + st.other.next) / (st.P.length + st.other.P.length);
+    }
+    function score(st, count) {
+      if (!st.P.length) return 1;
       const W = nets(),
         end = Math.min(st.P.length, st.next + count);
       for (let k = st.next; k < end; k++) {
@@ -37532,7 +37620,34 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     /** The answer for each beat, and the counts. A refused beat has no answer: `called` is null for it. */
     function finish(st) {
       if (st.refused) return { state: 'refused', reason: st.refused, limits: LIMITS };
-      if (st.next < st.P.length) return { state: 'running', reason: 'not-finished', limits: LIMITS };
+      if (st.next < st.P.length || (st.other && st.other.next < st.other.P.length)) return { state: 'running', reason: 'not-finished', limits: LIMITS };
+      const alone = answers(st),
+        one = { P: st.P, called: alone },
+        two = st.other ? { P: st.other.P, called: answers(st.other) } : null,
+        called = two ? directionRule(one, two) : alone,
+        // null: the direction is clear, so the caller ran one time and compared nothing
+        lost = two ? lostByDirection(one, two, st.masked) : null,
+        count = (list, f) => list.filter(f).length,
+        answered = count(called, (c) => c !== null),
+        pvc = count(called, (c) => c === true);
+      return {
+        state: 'done',
+        reason: answered ? null : lost ? 'the-directions-do-not-agree' : 'every-beat-refused',
+        called,
+        score: st.score,
+        beats: st.P.length,
+        beatsByNets: st.byNets + (st.other ? st.other.byNets : 0),
+        beatsAnswered: answered,
+        beatsRefused: st.P.length - answered,
+        beatsRefusedByDirection: lost,
+        nPVC: answered ? pvc : null,
+        pvcBurden: answered ? +((100 * pvc) / answered).toFixed(2) : null,
+        limits: LIMITS
+      };
+    }
+    /** The answer for each beat of one list: PVC true, not PVC false, refused null. */
+    function answers(st) {
+      if (!st.P.length) return [];
       const M = nets().merges,
         lim = M.reduce((s, m) => s + m.lim, 0) / N_FOLD,
         raw = Array.from(st.score, (v) => v > 0),
@@ -37540,32 +37655,28 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
         joined = (p) => {
           const k = bisect(st.cuts, p - 5 * FS);
           return k < st.cuts.length && st.cuts[k] <= p + 5 * FS;
-        },
-        called = raw.map((c, i) => (un[i] > lim || st.masked[i] || joined(st.P[i]) ? null : c)),
-        answered = called.filter((c) => c !== null).length,
-        pvc = called.filter((c) => c === true).length;
-      return {
-        state: 'done',
-        reason: answered ? null : 'every-beat-refused',
-        called,
-        score: st.score,
-        beats: st.P.length,
-        beatsByNets: st.byNets,
-        beatsAnswered: answered,
-        beatsRefused: st.P.length - answered,
-        nPVC: answered ? pvc : null,
-        pvcBurden: answered ? +((100 * pvc) / answered).toFixed(2) : null,
-        limits: LIMITS
-      };
+        };
+      return raw.map((c, i) => (un[i] > lim || st.masked[i] || joined(st.P[i]) ? null : c));
     }
     /** All of it in one call, for a tool or a test. */
     function call(int16, fs, beats, every, opts) {
       const st = start(int16, fs, beats, opts);
       if (!st.refused) st.every = !!every; // run the nets on every beat, for a test of the ceiling
+      if (st.other) st.other.every = !!every;
       step(st, Infinity);
       return finish(st);
     }
-    global.ECGKlopytat = { VERSION: 'plan-15-T-run-3', LIMITS, refusal, netData, start, step, finish, call, _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf } };
+    global.ECGKlopytat = {
+      VERSION: 'plan-15-T-run-3',
+      LIMITS,
+      refusal,
+      netData,
+      start,
+      step,
+      finish,
+      call,
+      _: { geometry, unexplained, resample200, spectrum, nets, netLogits, ceilingOf, partners, directionRule, lostByDirection }
+    };
   }
   klopytat(host);
 
@@ -41879,7 +41990,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'rate-not-130-hz': 'it reads a signal of 130 samples per second only',
     'net-not-loaded': 'its networks are not in this page',
     'too-few-beats': 'the recording holds too few beats',
-    'every-beat-refused': 'no beat had a neighbourhood it can read'
+    'every-beat-refused': 'no beat had a neighbourhood it can read',
+    'the-directions-do-not-agree': 'the direction of the main wave is not clear, and the two directions agree on no beat'
   };
   function renderKlopytat(r) {
     const el = $('klopytatBody'),
@@ -41915,12 +42027,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     } else {
       const klopTiles = `<div class="klop-out"><div class="q-grid">
         <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.nPVC.toLocaleString('en-US')}</div><div class="q-lbl">PVCs (Klopytat)</div><div class="q-sub">${pv(k.pvcBurden, '% of its beats')} · the PVC card counts ${pv(r.morph.nPVC)}</div></div>
-        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${k.beatsRefused.toLocaleString('en-US')} refused, near noise or a dropout</div></div>
+        <div class="q-stat">${evBadge('klopytatPvc')}<div class="q-val neutral">${k.beatsAnswered.toLocaleString('en-US')}</div><div class="q-lbl">Beats answered</div><div class="q-sub">${klopRefused(k)}</div></div>
       </div></div>`;
       el.innerHTML = klopTiles;
       note.textContent = k.limits;
     }
     (el.querySelector('.klop-out') || el).appendChild(note);
+  }
+  /** Why the beats have no answer. With a clear direction, noise and dropouts are the only reasons. */
+  function klopRefused(k) {
+    const n = (v) => v.toLocaleString('en-US'),
+      by = k.beatsRefusedByDirection;
+    if (k.beatsRefused === 0) return '0 refused';
+    if (by == null) return n(k.beatsRefused) + ' refused, near noise or a dropout';
+    return n(k.beatsRefused) + ' refused: ' + n(k.beatsRefused - by) + ' near noise or a dropout, ' + n(by) + ' because the two directions do not agree';
   }
   function startKlopytat(r) {
     const K = window.ECGKlopytat,
@@ -41936,7 +42056,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         k.waits = false;
         show();
         const t0 = performance.now();
-        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask }, (share) => {
+        return K.run(r.int16, r.fs, r.refIdx, { cuts: m.joins, masked: m.beatMask, opposite: m.oppositeIdx }, (share) => {
           k.share = share;
           if (share >= 0.1 && share < 1) k.left = Math.ceil(((performance.now() - t0) / 1000) * (1 / share - 1));
           show();
@@ -48085,7 +48205,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['wvEctopy', false],
       ['wvKlopytat', false]
     ])
-      put(id, window.ECGUI.waveNotice(r.mainWave, full));
+      put(id, window.ECGUI.waveNotice(r.mainWave, full, id === 'wvKlopytat' && !!(r.morph && r.morph.oppositeIdx)));
     put('qlTiles', qualityTiles(r));
     put('qlCharts', qualityCharts(r, cur.total, window.ECGNight && ((i) => window.ECGNight.sampleToSec(i, scope.times, scope.peakSamp, scope.fs))));
     put('ckClock', clockCharts(r, cur.total));
