@@ -62,6 +62,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
+import { withoutCallerGitEnv } from './git-env.mjs';
 import { resolveStatePath } from './mutation-map.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -92,10 +93,17 @@ const NOT_READ = 'the served copies in `docs/`, the analysis pages and `docs/TOO
 
 /* ── git, objects only ─────────────────────────────────────────────────────────────────────── */
 
-/** A git call in `dir`. GIT_* of the caller is dropped, because a hook sets GIT_DIR for another tree. */
+let gitEnv = null;
+/** The environment without the variables that tie git to one repository. A hook sets GIT_DIR for another
+ *  tree. The helper asks git for the names, so one answer serves all calls of a run. */
+const cleanEnv = () => {
+  gitEnv ??= withoutCallerGitEnv();
+  return gitEnv;
+};
+
+/** A git call in `dir`. */
 function gitRun(dir, args, input) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const r = spawnSync('git', args, { cwd: dir, input, env, maxBuffer: 1 << 30, timeout: GIT_TIMEOUT_MS });
+  const r = spawnSync('git', args, { cwd: dir, input, env: cleanEnv(), maxBuffer: 1 << 30, timeout: GIT_TIMEOUT_MS });
   if (r.error || r.status !== 0) throw new Error(`\`git ${args[0]}\` failed: ${(r.error ? r.error.message : r.stderr.toString()).trim().split('\n')[0] || `status ${r.status}`}`);
   return r.stdout;
 }
@@ -433,7 +441,7 @@ export function selftest() {
     mkdirSync(join(repo, 'tools'), { recursive: true });
     const g = (args, atMs = T0) => {
       const env = {
-        ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))),
+        ...cleanEnv(),
         GIT_COMMITTER_DATE: `${atMs / 1000} +0000`,
         GIT_AUTHOR_DATE: `${(T0 - 900 * H) / 1000} +0000`
       };
@@ -683,7 +691,7 @@ function main() {
   refuseUnknownArgvOrExit(argv, { boolean: ['--json', '--post', '--selftest'], valued: ['--ref'] }, { tool: 'built-page-age' });
   if (argv.includes('--selftest')) {
     const r = selftest();
-    console.log(`built-page-age --selftest: ${r.legs - r.fail.length}/${r.legs} legs passed`);
+    console.log(r.ok ? `built-page-age: all ${r.legs} selftests passed` : `built-page-age: ${r.fail.length} of ${r.legs} selftests FAILED`);
     for (const f of r.fail) console.log(`  ✕ ${f}`);
     process.exit(r.ok ? 0 : 1);
   }
