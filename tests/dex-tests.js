@@ -93834,6 +93834,24 @@
       T.eq('🔴 the strip below the oxygen falls is hatched in these windows', (el('depth').innerHTML.match(/position not known/gi) || []).length, 3);
       T.eq('🔴 the strip on "Do the Sources Agree?" gives the rule as the reason', (el('pos').innerHTML.match(/no value: the file has the old axis rule/gi) || []).length, 2);
       T.ok('🔴 the share on the back counts the windows with no known side', /\b25\b/.test(plain(el('same').innerHTML)), plain(el('same').innerHTML));
+      /* The same old file beside a new MotionDex file, which knows each position. */
+      var knows = (id, node, said) => ({ id: id, node: node, cells: said.map((c, i) => ({ k: i, tMs: t0 + i * 300000, cls: c, reason: null })), windows: 5, scored: 5, counts: {} }),
+        moved = knows('motion-posture', 'MotionDex', ['supine', 'lateral', 'upright', 'prone', 'prone']),
+        placesOf = (sources) => {
+          draw({ posture: { ...posture, sources: sources }, ...dips });
+          var p = lanesOf.lane({ id: 'p' });
+          return (
+            p.blocks.map((x) => x.s).join() +
+            ' ' +
+            p.absent.length +
+            ' ' +
+            (el('depth').innerHTML.match(/position not known/gi) || []).length +
+            ' ' +
+            (el('depth').innerHTML.match(/<rect [^>]*opacity:\.75/g) || []).length
+          );
+        };
+      T.eq('🔴 beside a new MotionDex file, the lane and the strip leave the old ECGDex file', placesOf([posture.sources[0], moved]), 'back,side,upright,front 0 0 5');
+      T.eq('CONTROL: of two new files, the lane and the strip take ECGDex', placesOf([knows('ecg-posture', 'ECGDex', ['supine', 'supine', 'prone', 'prone']), moved]), 'back,front 0 0 4');
       w.DexTimeline.create = plainTl;
       draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
       T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));

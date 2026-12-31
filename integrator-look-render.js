@@ -606,6 +606,11 @@
       .sort((x, y) => x - y);
     return d.length ? d[d.length >> 1] : 30000;
   };
+  /* One source for the position lane and for the strip: the first that knows each position, before an old file. */
+  function posSource() {
+    const has = ((F.posture && F.posture.sources) || []).filter((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    return has.find((q) => !R.clsOldAxis(q)) || has[0];
+  }
   function buildLanes() {
     const out = {},
       name = {},
@@ -641,7 +646,7 @@
       name.s = 'Sleep, from the ' + (net.node === 'ECGDex' ? 'ECG' : nameOf(net.node));
       ev.s = net.node === 'EEGDex' ? 'cls:eeg-network' : net.node === 'ECGDex' ? 'cls:ecg-network' : net.node === 'OxyDex' ? 'cls:ring' : 'experimental';
     }
-    const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    const po = posSource();
     if (po) {
       out.p = wordLane(po.cells, stepOf(po.cells), POS);
       ev.p = 'cls:' + po.id;
@@ -920,7 +925,7 @@
     const depth = ev.map((e) => (e.meta || {}).desatDepth).filter(fin);
     html('depthKey', placeKey(ev.filter((e) => fin((e.meta || {}).desatDepth))));
     if (depth.length) {
-      const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls])),
+      const po = posSource(),
         w = width(1),
         X = (t) => 40 + ((t - A) / (B - A)) * (w - 48),
         cell = po ? stepOf(po.cells) : 0,
