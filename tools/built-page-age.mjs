@@ -46,6 +46,13 @@
  *       2 = it could not look (no ref, a page it could not read, a state file it could not read, a post
  *       that did not land), or a flag it does not know. An unread page outranks a finding, because the
  *       finding is in the note and the unread page is in nothing else.
+ * `--post` never exits 1 for a finding: the note carries it, so a run that read all pages exits 0. Node
+ *       itself exits 1 when a module does not load, and the service must see that as a failed run
+ *       (Tern, board #32144).
+ *
+ * THE RUN HAS A TIME LIMIT OF ITS OWN. A page that no commit builds costs one build for each change in
+ * its history. All pages get a short walk first, and only then a long one, so such a page cannot take
+ * the time of an old page beside it. A page that the time did not reach is unread, with that reason.
  */
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,9 +71,18 @@ const SELF = 'tools/built-page-age.mjs';
 export const LIMIT_MS = 6 * 3600 * 1000;
 /** A page whose source is not in this many changes of its inputs is unread, never fresh and never old. */
 export const WALK_MAX = 300;
+/** The first walk of each page. The pages that it does not settle get the long walk after all others. */
+export const WALK_FIRST = 15;
+/** The time for all reads of one run. The service allows 8 min: this, a fetch and one slow git call of
+ *  2 min each, and 30 s for the post. */
+export const BUDGET_MS = 150 * 1000;
 /** A merge stamp may lead this clock a little. More than this, and an age is not a measurement. */
 export const CLOCK_SLACK_MS = 5 * 60 * 1000;
+const GIT_TIMEOUT_MS = 120 * 1000;
+const POST_TIMEOUT_MS = 30 * 1000;
 const BOARD_THREAD = '8';
+/** The note that opens a case reaches an inbox. The note that ends one needs no act of a bird. */
+const BOARD_TO = 'kestrel';
 const CORE = 'tools/build-core.js';
 const GATE = 'manifest-gate.js';
 const BUILDER = 'tools/build.mjs';
@@ -79,7 +95,7 @@ const NOT_READ = 'the served copies in `docs/`, the analysis pages and `docs/TOO
 /** A git call in `dir`. GIT_* of the caller is dropped, because a hook sets GIT_DIR for another tree. */
 function gitRun(dir, args, input) {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-  const r = spawnSync('git', args, { cwd: dir, input, env, maxBuffer: 1 << 30, timeout: 120000 });
+  const r = spawnSync('git', args, { cwd: dir, input, env, maxBuffer: 1 << 30, timeout: GIT_TIMEOUT_MS });
   if (r.error || r.status !== 0) throw new Error(`\`git ${args[0]}\` failed: ${(r.error ? r.error.message : r.stderr.toString()).trim().split('\n')[0] || `status ${r.status}`}`);
   return r.stdout;
 }
@@ -173,8 +189,9 @@ export const heldFiles = (html) => [...new Set([...html.matchAll(/<(?:script|sty
 
 /** Read one page at `main` → { page, state: 'fresh' | 'old' | 'unread', … }.
  *  An `old` page carries `since`: the oldest change that it does not hold. */
-export function readPage(git, main, page, nowMs, walkMax = WALK_MAX) {
-  const unread = (reason) => ({ page, state: 'unread', reason });
+export function readPage(git, main, page, nowMs, walkMax = WALK_MAX, timeIsUp = () => false) {
+  const unread = (reason, more = false) => ({ page, state: 'unread', reason, more });
+  if (timeIsUp()) return unread('the time limit of the run ended before this page');
   try {
     const committed = git.texts(main, [page]).get(page);
     if (committed === null) return unread('the page is absent at this commit');
@@ -190,8 +207,15 @@ export function readPage(git, main, page, nowMs, walkMax = WALK_MAX) {
        left between the two moved the source page also, so the walk still stops at each commit. */
     const inputs = [...new Set([sourceOf(page), SUITE, CORE, GATE, ...heldFiles(committed), ...refs])];
     const commits = git.touching(main, inputs, walkMax);
-    const at = commits.findIndex((c) => buildAt(git, c.sha, page).html === committed);
-    if (at < 0) return unread(`none of the last ${commits.length} change(s) of its source builds the committed bytes`);
+    let at = -1;
+    for (const [i, c] of commits.entries()) {
+      if (timeIsUp()) return unread(`the time limit of the run ended after ${i} change(s) of its source`);
+      if (buildAt(git, c.sha, page).html === committed) {
+        at = i;
+        break;
+      }
+    }
+    if (at < 0) return unread(`none of the last ${commits.length} change(s) of its source builds the committed bytes`, commits.length === walkMax);
     if (at === 0) return unread('the newest change of its source builds the committed bytes, and main does not: this tool does not know an input of the page');
     const since = commits[at - 1];
     if (since.atMs - nowMs > CLOCK_SLACK_MS) return unread(`the change ${since.sha.slice(0, 10)} has a merge time after the clock of this computer`);
@@ -313,13 +337,17 @@ export const exitOf = ({ rows, limitMs = LIMIT_MS }) => (rows.length === 0 || ro
 /* ── one run ───────────────────────────────────────────────────────────────────────────────── */
 
 /** Read all owned pages. `error` is set when nothing could be read at all. */
-export function readAll(dir, ref, nowMs) {
+export function readAll(dir, ref, nowMs, { first = WALK_FIRST, max = WALK_MAX, budgetMs = BUDGET_MS, clock = Date.now } = {}) {
   let main = null;
   try {
     const git = gitReader(dir);
     main = git.resolve(ref);
     const refStampMs = git.stampOf(main);
-    return { main, refStampMs, rows: ownedPages(git, main).map((p) => readPage(git, main, p, nowMs)), error: null };
+    const end = clock() + budgetMs;
+    const timeIsUp = () => clock() >= end;
+    const short = ownedPages(git, main).map((p) => readPage(git, main, p, nowMs, first, timeIsUp));
+    const rows = short.map((r) => (r.state === 'unread' && r.more ? readPage(git, main, r.page, nowMs, max, timeIsUp) : r));
+    return { main, refStampMs, rows, error: null };
   } catch (e) {
     return { main, refStampMs: null, rows: [], error: `${ref} did not read. ${String(e?.message ?? e).split('\n')[0]}` };
   }
@@ -328,7 +356,7 @@ export function readAll(dir, ref, nowMs) {
 /** The posting run. Each reach outside is a parameter, so the self-test drives the same code.
  *  THE STATE MOVES ONLY AFTER THE POST LANDED. The new state is on disk beside the old one before the
  *  post, so a folder that takes no file stops the run before it can post one case each hour. */
-export function postRun({ dir, ref, nowMs, statePath, fetch, post }) {
+export function postRun({ dir, ref, nowMs, statePath, fetch, post, limits }) {
   const none = (error) => ({ read: { main: null, refStampMs: null, rows: [], error }, code: 2, posted: false, error });
   let prev;
   try {
@@ -338,10 +366,10 @@ export function postRun({ dir, ref, nowMs, statePath, fetch, post }) {
   }
   const fetched = fetch();
   if (fetched !== true) return none(`the fetch of main failed, so the local ref can be old: ${fetched}`);
-  const read = readAll(dir, ref, nowMs);
+  const read = readAll(dir, ref, nowMs, limits);
   if (read.error) return { read, code: 2, posted: false, error: read.error };
   const { cases, opened, ended } = nextCases(prev, read.rows, nowMs);
-  const code = exitOf(read);
+  const code = exitOf(read) === 2 ? 2 : 0; // the note carries a finding, and exit 1 is a crash
   if (!opened.length && !ended.length) return { read, code, posted: false, error: null };
   const next = `${statePath}.next`;
   try {
@@ -350,7 +378,7 @@ export function postRun({ dir, ref, nowMs, statePath, fetch, post }) {
   } catch (e) {
     return { read, code: 2, posted: false, error: `the state did not write, so nothing was posted: ${e.message}` };
   }
-  const landed = post(noteText({ opened, ended, rows: read.rows, main: read.main }), opened.length ? 'warning' : 'note');
+  const landed = post(noteText({ opened, ended, rows: read.rows, main: read.main }), opened.length ? 'warning' : 'note', opened.length ? BOARD_TO : null);
   if (landed !== true) {
     rmSync(next, { force: true });
     return { read, code: 2, posted: false, error: `the post did not land, and the next run tries again: ${landed}` };
@@ -369,9 +397,9 @@ function fetchMain() {
 }
 
 /** The board takes the note under the name of the walker, whose builds the note is about. */
-function postToBoard(text, kind) {
+function postToBoard(text, kind, to) {
   const bin = process.env.AGENT_BOARD_BIN || join(process.env.HOME || '', '.local/bin/agent-board');
-  const r = spawnSync(bin, ['--as', 'pr-walker', 'post', BOARD_THREAD, '--kind', kind, '-'], { input: text, encoding: 'utf8', timeout: 30000 });
+  const r = spawnSync(bin, ['--as', 'pr-walker', 'post', BOARD_THREAD, '--kind', kind, ...(to ? ['--to', to] : []), '-'], { input: text, encoding: 'utf8', timeout: POST_TIMEOUT_MS });
   return r.status === 0 ? true : (r.error?.message ?? r.stderr ?? '').trim().split('\n')[0] || `status ${r.status}`;
 }
 
@@ -521,6 +549,24 @@ export function selftest() {
     commit({ 'A.src.html': page('a.js'), 'A.html': `${built('B.html')}<!-- hand edit -->` }, at(34));
     t('a page with bytes that no source built is unread', rd(35).state === 'unread');
     const handEdit = g(['rev-parse', 'HEAD']);
+    /* one page that no commit builds, first in the list, beside a page that is over the limit */
+    commit({ 'b.js': 'var b = 4;' }, at(34.5));
+    let ticks = 0;
+    const tight = { first: 3, max: 300, budgetMs: 14, clock: () => ticks++ };
+    const timed = readAll(repo, 'HEAD', at(42), tight).rows;
+    t('a page that the time did not settle is unread, with that reason', timed[0].page === 'A.html' && timed[0].state === 'unread' && /time limit/.test(timed[0].reason));
+    ticks = 0;
+    const notes = [];
+    const late = postRun({ dir: repo, ref: 'HEAD', nowMs: at(42), statePath: join(tmp, 'late', 'cases.json'), fetch: () => true, post: (text) => !!notes.push(text), limits: tight });
+    t('and a page over the limit still gets its note when the time ends', late.code === 2 && notes.length === 1 && /- `B\.html` does not hold/.test(notes[0]));
+    t(
+      'with no time at all each page is unread, and none is fresh',
+      readAll(repo, `${brokenAt}~1`, at(42), { budgetMs: 0 }).rows.every((r) => r.state === 'unread')
+    );
+    t(
+      'with time the long walk settles what the short one did not',
+      readAll(repo, `${brokenAt}~1`, at(33), { first: 1 }).rows.every((r) => r.state !== 'unread') && readAll(repo, behind, at(5), { first: 1 }).rows[0].ageMs === 5 * H
+    );
     t('a commit that does not resolve reads nothing and says so', !!readAll(repo, 'no-such-ref', at(35)).error);
     t('a folder that is no repository reads nothing and says so', !!readAll(tmp, 'HEAD', at(35)).error);
     commit({ [BUILDER]: 'const NOTHING = 1;\n' }, at(35));
@@ -544,16 +590,19 @@ export function selftest() {
     const board = [];
     let lands = true;
     const run = (ref, h, over = {}) =>
-      postRun({ dir: repo, ref, nowMs: at(h), statePath, fetch: () => true, post: (text, kind) => (lands ? !!board.push({ text, kind }) : 'the board is closed'), ...over });
+      postRun({ dir: repo, ref, nowMs: at(h), statePath, fetch: () => true, post: (text, kind, to) => (lands ? !!board.push({ text, kind, to }) : 'the board is closed'), ...over });
     t('under the limit nothing is posted and the run passes', run(behind, 5).code === 0 && board.length === 0 && !existsSync(statePath));
     lands = false;
     const lost = run(behind, 7);
     t('a post that does not land exits 2 and keeps no state', lost.code === 2 && !existsSync(statePath) && !existsSync(`${statePath}.next`));
     lands = true;
     const hit = run(behind, 7);
-    t('over the limit one note goes out and the run exits 1', hit.code === 1 && board.length === 1 && board[0].kind === 'warning');
+    t(
+      'over the limit one note goes out to the coordinator, and the run exits 0 because the note landed',
+      hit.code === 0 && board.length === 1 && board[0].kind === 'warning' && board[0].to === BOARD_TO
+    );
     t('the note names each page over the limit, and no other page', board[0].text.includes('`A.html`') && board[0].text.includes('`C D.html`') && !board[0].text.includes('`B.html`'));
-    t('the same case posts nothing on the next run', run(behind, 8).code === 1 && board.length === 1);
+    t('the same case posts nothing on the next run', run(behind, 8).code === 0 && board.length === 1);
     t('a fetch that fails reads nothing, posts nothing and exits 2', run(behind, 9, { fetch: () => 'no network' }).code === 2 && board.length === 1);
     const blindRun = run(handEdit, 35);
     t(
@@ -562,7 +611,10 @@ export function selftest() {
     );
     const before = board.length;
     const okAt = g(['rev-parse', `${brokenAt}~1`]);
-    t('the end of a case posts one note', run(okAt, 36).code === 0 && board.length === before + 1 && board.at(-1).kind === 'note' && board.at(-1).text.includes('`A.html`'));
+    t(
+      'the end of a case posts one note',
+      run(okAt, 36).code === 0 && board.length === before + 1 && board.at(-1).kind === 'note' && board.at(-1).to === null && board.at(-1).text.includes('`A.html`')
+    );
     t('and the run after that posts nothing', run(okAt, 37).code === 0 && board.length === before + 1);
     writeFileSync(statePath, '{"cases":');
     t('a state file that does not parse exits 2, posts nothing and stays as it is', run(behind, 9).code === 2 && board.length === before + 1 && readFileSync(statePath, 'utf8') === '{"cases":');
@@ -587,12 +639,34 @@ export function selftest() {
       })()
     );
 
+    /* the line of the service, with the tool in three states */
+    const unit = readFileSync(join(ROOT, 'tools', 'systemd', 'tepna-built-page-age.service'), 'utf8');
+    const line = /^ExecStart=\/bin\/sh -c '([^']+)'$/m.exec(unit)?.[1] ?? 'exit 99';
+    const home = join(tmp, 'home');
+    const service = () => spawnSync('/bin/sh', ['-c', line.replaceAll('%h', home)], { encoding: 'utf8', env: { ...process.env, HOME: home, AGENT_BOARD_BIN: '/bin/false' } });
+    const tool = join(home, 'Tepna', SELF);
+    mkdirSync(dirname(tool), { recursive: true });
+    t('the service passes while the tool is not on main', service().status === 0);
+    copyFileSync(fileURLToPath(import.meta.url), tool);
+    const crash = service();
+    t('the service FAILS when a module of the tool does not load', crash.status !== 0 && crash.status !== 99 && /ERR_MODULE_NOT_FOUND/.test(crash.stderr));
+    writeFileSync(tool, 'process.exit(process.argv[2] === "--post" ? 0 : 3);\n');
+    t('and it passes when the posting run exits 0', service().status === 0);
+    const minutes = Number(/^TimeoutStartSec=(\d+)min$/m.exec(unit)?.[1]);
+    t('the service waits longer than the slowest run: the reads, a fetch, one git call and the post', minutes * 60000 > BUDGET_MS + 2 * GIT_TIMEOUT_MS + POST_TIMEOUT_MS);
+
     /* the command line */
     const cli = (...a) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), ...a], { encoding: 'utf8', env: { ...process.env, AGENT_BOARD_BIN: '/bin/false' } });
     const bad = cli('--pots');
     t('an unknown flag exits 2 before it reads', bad.status === 2 && /unknown flag --pots/.test(bad.stderr) && !bad.stdout);
     t('--ref without a value exits 2', cli('--ref').status === 2);
     t('--post with --ref exits 2, because the alarm is about main only', cli('--post', '--ref', 'HEAD').status === 2);
+    const thrown = spawnSync(
+      process.execPath,
+      ['--import', 'data:text/javascript,Date.prototype.toISOString=()=>{throw new Error("planted")}', fileURLToPath(import.meta.url), '--json', '--ref', 'no-such-ref-anywhere'],
+      { encoding: 'utf8' }
+    );
+    t('an error that escapes the run exits 2 and names itself', thrown.status === 2 && /stopped on an error[\s\S]*planted/.test(thrown.stderr));
     const nr = cli('--json', '--ref', 'no-such-ref-anywhere');
     t('a ref that does not resolve exits 2 with a NOT_RUN object', nr.status === 2 && JSON.parse(nr.stdout).status === 'NOT_RUN');
   } catch (e) {
@@ -631,4 +705,11 @@ function main() {
   process.exit(exitOf(read));
 }
 
-if (isCliEntry(import.meta.url)) main();
+if (isCliEntry(import.meta.url)) {
+  try {
+    main();
+  } catch (e) {
+    console.error(`✗ built-page-age: it stopped on an error, so it could not look. ${e?.stack ?? e}`);
+    process.exit(2);
+  }
+}
