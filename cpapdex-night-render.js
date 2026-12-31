@@ -624,7 +624,12 @@
       'Events in Each Hour',
       'from the start of the night',
       'deviceEvents',
-      barChart({ label: 'Events in each hour of the night', items, least: 4, foot: ['Green below 5, amber 5 to 15, red 15 or more, limits for adults. Gray: no full hour of mask-on time.', ...notes] })
+      barChart({
+        label: 'Events in each hour of the night',
+        items,
+        least: 4,
+        foot: ['Green below 5, amber 5 to 15, red 15 or more, limits for adults. <span class="dx-screen">Gray</span><span class="dx-on-paper">Outline</span>: no full hour of mask-on time.', ...notes]
+      })
     );
   }
   function dipsByHour(n) {
@@ -1253,6 +1258,7 @@
     now = null;
     waits = 0;
     document.body.classList.remove('has-data');
+    delete document.body.dataset.source;
     for (const id of PLACES.concat(
       TLS.map((t) => t.el),
       ['ovNight', 'ovRange', 'ovCover', 'cxSideInfo']

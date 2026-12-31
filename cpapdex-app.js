@@ -251,6 +251,12 @@ import { CpapRender } from './cpapdex-render.js';
       document.body.classList.add('has-data');
       setStatus('The charts of this night could not be drawn: ' + ((e && e.message) || e), 'error');
     }
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    document.body.dataset.source = Object.keys(EDF_FILES).some(function (k) {
+      return EDF_FILES[k].madeUp;
+    })
+      ? 'synthetic'
+      : '';
   }
   /* A chart in a closed part has no width, so it is drawn when the part opens. */
   function drawOlderCharts(host) {
@@ -605,7 +611,7 @@ import { CpapRender } from './cpapdex-render.js';
         out.failed.push(base + ' (' + (err && err.message ? err.message : String(err)) + ')');
         continue;
       }
-      out[keepFile(EDF_FILES, { name: base, edf: edf, records: edf.recordsRead, modifiedMs: e.modifiedMs })].push(base);
+      out[keepFile(EDF_FILES, { name: base, edf: edf, records: edf.recordsRead, modifiedMs: e.modifiedMs, madeUp: e.madeUp === true })].push(base);
     }
     return out;
   }
@@ -1177,7 +1183,7 @@ import { CpapRender } from './cpapdex-render.js';
           return r.arrayBuffer();
         })
         .then(function (buf) {
-          entries.push({ name: name, buf: buf });
+          entries.push({ name: name, buf: buf, madeUp: true });
         })
         .catch(function (err) {
           // ∅ MSX-24 (Shrike 2466 A4) — a demo file that did not load is named, never dropped in silence
@@ -1776,10 +1782,9 @@ import { CpapRender } from './cpapdex-render.js';
         if (res) drawOlderCharts(res);
       });
     // The print opens each closed part in the light colors, and a closed part held no drawn chart.
-    ['beforeprint', 'afterprint'].forEach(function (k) {
-      window.addEventListener(k, function () {
-        if (res) drawOlderCharts(res);
-      });
+    // The shell sends `dx-ink` when the colors of the paper, or of the screen after it, stand. A lent card stands outside `res` then.
+    window.addEventListener('dx-ink', function () {
+      drawOlderCharts(document.body);
     });
     if (location.hash === '#demo') setTimeout(loadDemo, 200);
   }

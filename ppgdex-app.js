@@ -843,7 +843,8 @@ import { PPGUI } from './ppgdex-render.js';
     renderSwitcher();
 
     document.body.classList.add('has-data');
-    document.body.dataset.source = /^Polar_Sense_synthetic_/.test(r.fname || '') ? 'synthetic' : '';
+    // The mark follows each session that the page holds, not only the one on the screen.
+    document.body.dataset.source = [r, ...Object.values(allSessions)].some((q) => /^Polar_Sense_synthetic_/.test(q.fname || '')) ? 'synthetic' : '';
     if (window.PPGNight) window.PPGNight.render(SCOPE, r);
     $('exportBar').classList.add('show');
     $('sidebarDataCard').style.display = 'block';

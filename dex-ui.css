@@ -799,7 +799,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 

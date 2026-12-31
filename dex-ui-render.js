@@ -18,6 +18,9 @@
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -271,7 +274,7 @@
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -287,6 +290,13 @@
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -314,16 +324,21 @@
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;

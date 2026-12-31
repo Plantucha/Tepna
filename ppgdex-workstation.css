@@ -277,3 +277,7 @@ body.is-loading:not(.has-data) :is(#emptyInput, #dxEmpty) { display: none !impor
 body.is-loading:not(.has-data) main [data-view] { visibility: hidden; }
 /* The outline is the one of Whole Night. Another page shows the ring alone. */
 body.is-loading:not([data-dx="night"]) #dxLoad .ld-sk { display: none; }
+/* The first results stand on page 1 of the print, above the device and the recording. */
+body.dx-paper .pp-stack > .dx-print-title { order: -2; }
+body.dx-paper .pp-stack > #ovTiles { order: -1; }
+body.dx-paper .pp-id { break-inside: avoid; }

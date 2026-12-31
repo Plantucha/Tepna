@@ -208,3 +208,11 @@ body.light main .global-controls { background: var(--surface); }
 main :is(.m-unit, .ss-label) { white-space: normal; overflow: visible; text-overflow: clip; }
 main .tl-name .ev, #profileAutoText .auto-pill { white-space: normal; }
 main .prof-derived-item .org, .ov-tiles .ov-tv small { display: inline-block; }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'OK'; --say-warn: 'WATCH'; --say-bad: 'FLAG'; }
+body.dx-paper main .ox-warn .ov-tv::after { content: var(--say-warn); }
+body.dx-paper main .ox-bad .ov-tv::after { content: var(--say-bad); }
+body.dx-paper main .ss-kpi .text-yellow { color: #000; }
+/* A gray print shows no hue: the second bar of a pair is hollow, in the key too. */
+body.dx-paper .chart-svg rect[fill$="-1)"] { fill: #fff; stroke: #000; stroke-width: 1.4; }
+body.dx-paper .chart-wrap:has(rect[fill$="-1)"]) .legend-item + .legend-item .legend-dot { background: #fff !important; box-shadow: inset 0 0 0 1.5px #000; }
