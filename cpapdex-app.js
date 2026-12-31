@@ -80,12 +80,17 @@ import { CpapRender } from './cpapdex-render.js';
      Thirty nights took more than three seconds in one piece, and the page gave no answer in that time. Each load
      is now a generator that runs in short turns, one load after the other. The nights reach the page at the end of
      a load and not before, so the page and its exports always hold one complete state. A page with no
-     `dex-load-render.js` runs each load at once. */
+     `dex-load-render.js` runs each load at once.
+     A load of `FIRST_NIGHTS` or more on an empty page has two parts. The newest night comes first, because the page
+     shows it at the end too. `WAITS` counts the nights that still load. Until it is 0, no figure over all nights
+     shows, the page names the night it holds, and an export waits. */
   var LOAD_TURN_MS = 80,
     LOAD_STEPS = 4,
     ASK_MB = 200,
     MB_PER_SEC = 15; // measured with thirty and with sixty made-up nights of eight hours
-  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0 };
+  var FIRST_NIGHTS = 7;
+  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0, first: 0 }; // first: 1 the newest night loads, 2 the others load
+  var WAITS = 0;
   function ui(name) {
     var L = global.DexLoad;
     if (L && typeof L[name] === 'function') L[name].apply(L, Array.prototype.slice.call(arguments, 1));
@@ -104,7 +109,13 @@ import { CpapRender } from './cpapdex-render.js';
     if (!global.DexLoad) return;
     var limit = Math.round(60 + 3 * LOAD.mb),
       turn = LOAD.turn;
-    ui('quick', at, what, { title: 'Reading the therapy files', steps: LOAD_STEPS, stop: stopLoad, key: 'cpap', size: LOAD.mb }, sec);
+    // the newest night is one step more, and it is the first one
+    if (LOAD.first === 1) {
+      at = 1;
+      what = 'show the newest night';
+      sec = null;
+    } else if (LOAD.first === 2) at++;
+    ui('quick', at, what, { title: 'Reading the therapy files', steps: LOAD_STEPS + (LOAD.first ? 1 : 0), stop: stopLoad, key: 'cpap', size: LOAD.mb }, sec);
     ui('watch', limit, function () {
       if (turn !== LOAD.turn) return;
       LOAD.open.slice().forEach(function (o) {
@@ -119,6 +130,7 @@ import { CpapRender } from './cpapdex-render.js';
     if (!loadRuns()) {
       LOAD.mb = 0;
       LOAD.t0 = Date.now();
+      LOAD.first = 0;
     }
     LOAD.mb += (f.size || 0) / 1e6; // absence-ok: a demo file states no size, and the size serves the ring alone
     LOAD.open.push(o);
@@ -166,6 +178,7 @@ import { CpapRender } from './cpapdex-render.js';
     if (bad) LOAD.bad.push(el.textContent);
     if (LOAD.jobs.length) return nextLoad();
     if (LOAD.open.length) return;
+    waitsEnd();
     var all = LOAD.bad.splice(0);
     if (all.length > (bad ? 1 : 0)) setStatus(all.join(' ') + (bad || !el.textContent ? '' : ' ' + el.textContent), 'error');
     ui('over', !all.length);
@@ -193,8 +206,36 @@ import { CpapRender } from './cpapdex-render.js';
     return bad;
   }
   function stopLoad() {
-    var bad = dropLoads();
-    setStatus(['Stopped. Nothing of the load that ran is on the page.'].concat(bad).join(' '), bad.length ? 'error' : '');
+    var bad = dropLoads(),
+      held = WAITS > 0;
+    waitsEnd();
+    setStatus(
+      [held ? 'Stopped. ' + holdsText() + '. The other nights of that load are not on the page.' : 'Stopped. Nothing of the load that ran is on the page.'].concat(bad).join(' '),
+      bad.length ? 'error' : ''
+    );
+  }
+  function nightName() {
+    return (CURRENT && CpapDsp.fmtDate(CURRENT.t0Ms)) || 'no date';
+  }
+  /* What the page holds now. A second drop can add nights during the load, and an own export can cover them. */
+  function holdsText() {
+    if (window._cpapReview) return 'The page shows the loaded export';
+    var n = LOADED_NIGHTS.length;
+    return n > 1 ? 'The page holds ' + n + ' nights, and the latest is ' + nightName() : 'The page holds the night of ' + nightName();
+  }
+  function waitsText() {
+    return holdsText() + '. ' + WAITS + ' other night' + (WAITS === 1 ? '' : 's') + ' still load' + (WAITS === 1 ? 's' : '') + '.';
+  }
+  /* The load ended and not each night came in, so the page stops saying that they still load. */
+  function waitsEnd() {
+    if (!WAITS) return;
+    WAITS = 0;
+    if (!window._cpapReview) renderResults();
+  }
+  function mayExport() {
+    if (!WAITS) return true;
+    setStatus('The load is not complete. Export the nights when it ends. ' + waitsText(), 'busy');
+    return false;
   }
   /* end of THE LOAD */
   /* The pages of the new look. They draw from the same night object as the older cards, and a fault in
@@ -203,7 +244,7 @@ import { CpapRender } from './cpapdex-render.js';
     var N = window.CpapNight;
     if (!N) return;
     try {
-      N.render(CURRENT, LOADED_NIGHTS, nowMs);
+      N.render(CURRENT, shownNights(), nowMs, WAITS);
     } catch (e) {
       document.body.classList.add('has-data');
       setStatus('The charts of this night could not be drawn: ' + ((e && e.message) || e), 'error');
@@ -213,7 +254,11 @@ import { CpapRender } from './cpapdex-render.js';
   function drawOlderCharts(host) {
     if (!CURRENT || window._cpapReview) return;
     CpapRender.hydrate(host, CURRENT);
-    if (LOADED_NIGHTS.length >= 2 && CpapRender.hydrateHistory) CpapRender.hydrateHistory(host, LOADED_NIGHTS, wallNow());
+    if (shownNights().length >= 2 && CpapRender.hydrateHistory) CpapRender.hydrateHistory(host, LOADED_NIGHTS, wallNow());
+  }
+  /* The nights that the page can show together. While some of them still load, this is the one night in view. */
+  function shownNights() {
+    return WAITS ? [CURRENT] : LOADED_NIGHTS;
   }
   // The computer time as floating wall-clock ms (Clock Contract §1): a night dated after it leaves the 30-day tiles.
   function wallNow() {
@@ -385,24 +430,26 @@ import { CpapRender } from './cpapdex-render.js';
     if (!CURRENT) CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1] || null; // no night is dated
     if (!CURRENT) return;
     var nowMs = wallNow();
-    var history = LOADED_NIGHTS.length >= 2 && R.renderHistory ? R.renderHistory(LOADED_NIGHTS, nowMs) : '';
+    var shown = shownNights();
+    var history = shown.length >= 2 && R.renderHistory ? R.renderHistory(shown, nowMs) : '';
     // Phase C: the acquisition envelope for THIS night, when one was paired. Empty string when absent,
     // so a drop with no sidecar renders byte-identically to before (contract §19).
     var acq = R.acqEvidencePanel ? R.acqEvidencePanel(CURRENT.acquisitionEvidence) : '';
     host.innerHTML = R.pagePart('nights', history) + R.pagePart('quality', acq, true) + R.renderNight(CURRENT);
     R.hydrate(host, CURRENT);
-    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS, nowMs);
+    if (history && R.hydrateHistory) R.hydrateHistory(host, shown, nowMs);
     if (global.MetricRegistry)
       try {
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
       } catch {}
     var hdr = $('nightHeader');
     if (hdr) {
-      var multi = LOADED_NIGHTS.length > 1;
+      var multi = shown.length > 1,
+        side = WAITS ? 'the other nights still load' : multi ? 'latest of ' + LOADED_NIGHTS.length + ' nights' : '';
       hdr.innerHTML =
         '<div class="nh-date">' +
         (D ? D.fmtDate(CURRENT.t0Ms) : '') +
-        (multi ? ' <span style="color:var(--text3);font-size:.6em;font-weight:600">latest of ' + LOADED_NIGHTS.length + ' nights</span>' : '') +
+        (side ? ' <span style="color:var(--text3);font-size:.6em;font-weight:600">' + side + '</span>' : '') +
         '</div>' +
         '<div class="nh-meta">' +
         (D ? D.fmtClock(CURRENT.t0Ms) : '') +
@@ -469,6 +516,7 @@ import { CpapRender } from './cpapdex-render.js';
     } catch (_r) {}
     host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : '';
     if (window.CpapNight) window.CpapNight.clear(); // a stored export has no curve to draw
+    if ($('cxSideName')) $('cxSideName').textContent = 'Export open';
     document.body.classList.add('has-data');
     if (global.MetricRegistry)
       try {
@@ -521,6 +569,7 @@ import { CpapRender } from './cpapdex-render.js';
     SESSION_CACHE = [];
     LOADED_NIGHTS = [];
     CURRENT = null;
+    WAITS = 0;
   }
   /* Two files with one name are two copies of one recording. The copy with more data records is the
      more complete one. Two copies of one length differ only in when they were written, so the newer
@@ -570,14 +619,66 @@ import { CpapRender } from './cpapdex-render.js';
     return parts.join(' \u00b7 ');
   }
 
-  function* handleEntries(entries) {
+  /* The files of the newest night of a drop, when the drop brings `FIRST_NIGHTS` or more to an empty page, or null.
+     A night here is the noon-to-noon key of the file names. It needs a therapy file. `STR.edf` goes with it, because
+     it states the daily summary of that night too. */
+  function newestNight(files) {
+    if (!global.DexLoad || LOADED_NIGHTS.length || Object.keys(EDF_FILES).length || window._cpapReview || loadRuns()) return null;
+    var keys = {},
+      best = null,
+      keyOf = function (f) {
+        var p = parseEdfName(f.name.replace(/^.*[\\/]/, ''));
+        return p.type ? { k: CpapDsp.nightKey(p.prefixMs), type: p.type } : null;
+      };
+    files.forEach(function (f) {
+      var q = keyOf(f);
+      if (!q || q.k == null || (q.type !== 'PLD' && q.type !== 'BRP')) return;
+      keys[q.k] = true;
+      if (best == null || q.k > best) best = q.k;
+    });
+    var n = Object.keys(keys).length;
+    if (n < FIRST_NIGHTS) return null;
+    return {
+      others: n - 1,
+      files: files.filter(function (f) {
+        var q = keyOf(f);
+        return q ? q.k === best : /(^|[\\/])STR\.edf$/i.test(f.name);
+      })
+    };
+  }
+  /* Shows the newest night alone. It answers what became of its files, or null when they do not make exactly one
+     night. The store is then as before, and the load of all files gives the reason. */
+  function* showNewest(entries, others) {
+    var before = loadState(),
+      kept = yield* keepFiles(entries),
+      nights = [];
+    try {
+      nights = (yield* buildNights()).nights;
+    } catch (err) {
+      console.warn('CPAPDex: the newest night did not load first', err);
+    }
+    if (nights.length !== 1) {
+      loadState(before);
+      return null;
+    }
+    LOADED_NIGHTS = nights;
+    WAITS = others;
+    renderResults();
+    return kept;
+  }
+  function* handleEntries(entries, first) {
     var many = entries.length + ' file' + (entries.length === 1 ? '' : 's');
-    setStatus('Decoding ' + many + '\u2026', 'busy');
+    setStatus(first ? waitsText() : 'Decoding ' + many + '\u2026', 'busy');
     loadStep(2, 'decode ' + many);
     yield true;
     try {
-      var kept = yield* keepFiles(entries),
-        note = keepNote(kept);
+      var kept = yield* keepFiles(entries);
+      // one answer for the two parts of one drop
+      if (first)
+        Object.keys(kept).forEach(function (k) {
+          kept[k] = first[k].concat(kept[k]);
+        });
+      var note = keepNote(kept);
       var res;
       try {
         res = yield* buildNights();
@@ -587,8 +688,9 @@ import { CpapRender } from './cpapdex-render.js';
       loadStep(4, 'draw the charts');
       yield true;
       LOADED_NIGHTS = res.nights;
+      if (first) WAITS = 0;
       renderResults();
-      var lead = res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
+      var lead = WAITS ? waitsText() : res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
       if (res.strError) note += (note ? ' \u00b7 ' : '') + 'could not read the daily summary in STR.edf (' + res.strError + ')';
       var lost = res.eventOnlyUnplaced;
       if (lost && lost.sets > 0) note += (note ? ' \u00b7 ' : '') + lost.events + ' scored event' + (lost.events === 1 ? '' : 's') + ' in no night: an event file with no therapy file for its night';
@@ -831,28 +933,51 @@ import { CpapRender } from './cpapdex-render.js';
       peerMsgs = [],
       reviewPending = null,
       texts = [],
-      unread = [];
+      unread = [],
+      early = null, // the newest night, when it comes first
+      first = null; // what became of its files
     /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
        handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
        nothing, so the status stayed on "Reading N files…". */
     function done() {
-      if (--pending === 0) runLoad(land);
+      if (--pending === 0) runLoad(early ? landFirst : land);
     }
-    function* land() {
-      texts.forEach(function (x) {
+    function* landFirst() {
+      yield true;
+      var mine = entries;
+      takeTexts();
+      first = yield* showNewest(mine, early.others);
+      entries = first ? [] : mine;
+      if (first) setStatus(waitsText(), 'busy');
+      // the page shows this night before it reads the other files
+      yield true;
+      LOAD.first = 2;
+      read(
+        edfs.filter(function (f) {
+          return early.files.indexOf(f) < 0;
+        }),
+        []
+      );
+      early = null;
+    }
+    function takeTexts() {
+      texts.splice(0).forEach(function (x) {
         takeJson(x.f, x.text);
       });
+    }
+    function* land() {
+      takeTexts();
       yield* finish();
       if (unread.length && $('status')) {
-        var _any = entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
+        var _any = !!first || entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
         var _was = _any ? $('status').textContent : '';
         var _lead = !_any ? 'Nothing loaded \u00b7 ' : _was ? _was + ' \u00b7 ' : '';
         setStatus(_lead + 'could not read ' + unread.join(', ') + '.', 'error');
       }
     }
     function* finish() {
-      if (entries.length) {
-        yield* handleEntries(entries); // EDF wins → normal (non-review) dashboard
+      if (entries.length || first) {
+        yield* handleEntries(entries, first); // EDF wins → normal (non-review) dashboard
         /* The other files of the drop have their own answer. A clock file that the page refused was
            not named when the same drop carried an EDF file. */
         var _st = $('status');
@@ -913,8 +1038,17 @@ import { CpapRender } from './cpapdex-render.js';
       return rd;
     }
     function readAll() {
+      early = newestNight(edfs);
+      read(early ? early.files : edfs, jsons);
+      if (early) {
+        LOAD.first = 1;
+        loadStep(1);
+      }
+    }
+    function read(edfs, jsons) {
+      pending = edfs.length + jsons.length;
       var what = pending + ' file' + (pending === 1 ? '' : 's');
-      setStatus('Reading ' + what + '\u2026', 'busy');
+      if (!first) setStatus('Reading ' + what + '\u2026', 'busy');
       var edfReaders = edfs.map(function (f) {
           return reader(f, function (buf) {
             entries.push({ name: f.name, buf: buf, modifiedMs: f.lastModified });
@@ -925,7 +1059,7 @@ import { CpapRender } from './cpapdex-render.js';
             texts.push({ f: f, text: text });
           });
         });
-      if (LOAD.jobs.length === 0) loadStep(1, 'read ' + what);
+      if (LOAD.jobs.length === 0 || LOAD.first === 2) loadStep(1, 'read ' + what);
       edfReaders.forEach(function (rd, i) {
         rd.readAsArrayBuffer(edfs[i]);
       });
@@ -1281,7 +1415,7 @@ import { CpapRender } from './cpapdex-render.js';
       }, 1000);
       return;
     }
-    if (!LOADED_NIGHTS.length || !global.CpapFusion) return;
+    if (!LOADED_NIGHTS.length || !global.CpapFusion || !mayExport()) return;
     var payload, fname;
     if (LOADED_NIGHTS.length >= 2) {
       var chrono = LOADED_NIGHTS.slice().sort(_cpByStamp('t0Ms'));
@@ -1467,6 +1601,7 @@ import { CpapRender } from './cpapdex-render.js';
   /* CTH-1 END */
   function exportCSV() {
     if (window._cpapReview) return; // the loaded export is on the page, not these nights
+    if (!mayExport()) return;
     var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
     if (!nights.length) return;
     var D = CpapDsp;

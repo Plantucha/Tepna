@@ -262,12 +262,6 @@ const ALLOW = [
     reason: 'the load panel. loadHtml holds literal markup and one of three literal titles. The step, the share and the time left go in later as textContent.'
   },
   {
-    file: 'ppgdex-render.js',
-    match: 'box.innerHTML = loadHtml',
-    reason:
-      'the load panel, as in ECGDex. loadHtml holds literal markup only: empty tiles, empty cards and one fixed title. The step, the name of the file and the time left go in later as textContent.'
-  },
-  {
     file: 'ecgdex-render.js',
     match: 'box.innerHTML = firstTiles',
     reason:
