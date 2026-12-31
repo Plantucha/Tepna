@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**441 tools** · 440 with a purpose line · **1 without**
+**443 tools** · 442 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -55,6 +55,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`build-analysis.mjs`](../tools/build-analysis.mjs) | Make the science/analysis tools SELF-CONTAINED single-file HTML, so they run when a user downloads ONE.html to disk and opens it over file:// — the way the bundled apps already do. |
 | [`build-docs.mjs`](../tools/build-docs.mjs) | Build the public GitHub-Pages deploy snapshot in../docs (the served root per docs/SITE-DEPLOY-AND-LAYOUT.md §D) from the repo-root source of truth. |
 | [`build.mjs`](../tools/build.mjs) | **⚠ NO PURPOSE LINE — add one to the header** |
+| [`built-page-age.mjs`](../tools/built-page-age.mjs) | AN ALARM FOR BUILT PAGES THAT STAY OLDER THAN THEIR SOURCE (board #32138). |
 | [`bus-conf-provenance.mjs`](../tools/bus-conf-provenance.mjs) | every published bus `conf` site, and whether a source stands above it |
 | [`buzz-fiducial-correlate.mjs`](../tools/buzz-fiducial-correlate.mjs) | O2RING-BUZZ-FIDUCIAL step 2/3 — correlate a commanded APERIODIC buzz sequence against the ring's own motion channel, and report the host-axis residual. |
 | [`buzz-onset-extract.mjs`](../tools/buzz-onset-extract.mjs) | EXTRACT COMMANDED-BUZZ ONSETS from ACC / ring-motion streams and turn them into numbers: the command→artifact latency per fire, and the pairwise inter-device onset delta per event. |
@@ -420,6 +421,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`trio-eligible-nights.mjs`](../tools/trio-eligible-nights.mjs) | THE TRIO-ELIGIBLE NIGHT POPULATION, PRODUCED FROM THE COMMITTED TREE. |
 | [`trio-fold-clock.mjs`](../tools/trio-fold-clock.mjs) | A FOLDED NIGHT KEEPS THE CLOCK ANNOTATIONS OF ITS FRAGMENTS `mergePpg` in `tools/trio-batch.mjs` builds a fresh record, and it carried neither `offsetSegments` nor `clockResyncs`. |
 | [`trio-fold-export.mjs`](../tools/trio-fold-export.mjs) | what the fold states about an export before it writes the file, and why a ring night has none. |
+| [`trio-fold-index.mjs`](../tools/trio-fold-index.mjs) | what the repo still knows about the trio folds after they left git. |
 | [`trio-fold-merge.mjs`](../tools/trio-fold-merge.mjs) | A NIGHT'S FRAGMENTS MERGE ON PARSED RECORDS, AND EVERY TOOL OWES THE SAME MERGE |
 | [`trio-fold-validity.mjs`](../tools/trio-fold-validity.mjs) | A FOLDED NIGHT KEEPS THE VALIDITY OF ITS FRAGMENTS The box writes a `…RUNS.txt` validity sidecar beside each raw stream: `_ECGRUNS.txt` beside the H10 `_ECG.txt`, `_PPGRUNS.txt` beside the… |
 | [`trio-power-headless.mjs`](../tools/trio-power-headless.mjs) | run the sensor-trio power sweep headlessly, ON THE GPU. WHY. |
