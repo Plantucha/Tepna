@@ -35676,7 +35676,9 @@
         /* `respRate` LEFT this baseline on 2026-11-11: motiondex-cross.js gave MotionDex a
            *_DEFS table, and the id is a key in it with a get: accessor naming the real export
            key (`respRateBrpm`) — route 2. The set ratchets DOWN only. */
-        motiondex: 'activityCounts effortAmp effortPresent',
+        /* `activityCounts` and `effortAmp` LEFT this baseline on 2026-12-31: the node export carries
+           both (`motion.activityTotalCounts`, `motion.effortAmplitudeG`), and the registry names the path. */
+        motiondex: 'effortPresent',
         /* EIGHT IDS JOINED THIS BASELINE on 2026-12-02 (Tern batch 14 rows O-3/O-4/O-5), and the
            set otherwise ratchets DOWN only: `ansAgeEcg desatArousalLatency ecgPnn50 ecgRmssd ecgSdnn
            oscTotalCrossings pulseVsEcgHr sampleRate`. Each is a number a reader already SEES — six
@@ -107971,10 +107973,22 @@
       T.eq('the posture SQI reads back as the stored value', v.sqi.conf, JSON.parse(text).motion.sqi);
       T.eq('a night with no seam sidecar reads back seams UNKNOWN with its reason', JSON.stringify([v.seams.seams, v.seams.reason]), JSON.stringify([null, 'no-seam-sidecar']));
       /* §∅ — what the export does not carry stays absent. Nothing is summed or counted to fill it. */
+      T.eq('the two figures the export lacks read null, never a rebuilt number', JSON.stringify([v.activity.coveredEpochs, v.sqi.flags]), JSON.stringify([null, null]));
       T.eq(
-        'the six figures the export lacks read null, never a rebuilt number',
-        JSON.stringify([v.position.track, v.activity.totalCounts, v.activity.coveredEpochs, v.effort.nBreaths, v.effort.amplitudeG, v.sqi.flags]),
-        JSON.stringify([null, null, null, null, null, null])
+        'the count total, the breath count and the effort RMS read back equal',
+        JSON.stringify([v.activity.totalCounts, v.effort.nBreaths, v.effort.amplitudeG]),
+        JSON.stringify([res.activity.totalCounts, res.effort.nBreaths, res.effort.amplitudeG])
+      );
+      /* AN OLDER EXPORT has none of the three keys and no posture run. */
+      var oldEx = JSON.parse(text);
+      ['activityTotalCounts', 'respBreathCount', 'effortAmplitudeG', 'postureRuns'].forEach(function (k) {
+        delete oldEx.motion[k];
+      });
+      var oldV = D.loadOwnExport(oldEx).view;
+      T.eq(
+        'an older export keeps null for the three figures and the track, with no reason that it did not store',
+        JSON.stringify([oldV.position.track, oldV.activity.totalCounts, oldV.activity.totalCountsReason, oldV.effort.nBreaths, oldV.effort.amplitudeG]),
+        JSON.stringify([null, null, null, null, null])
       );
       T.ok('CONTROL · the live night did hold a count total and a breath count', typeof res.activity.totalCounts === 'number' && typeof res.effort.nBreaths === 'number', 'the control is empty');
       T.eq('the posture-change events are all handed back', rv.events.length, JSON.parse(text).ganglior_events.length);
@@ -108010,9 +108024,15 @@
         JSON.stringify([true, true, true, true])
       );
       T.ok(
-        'the count total and the effort RMS are named as not stored',
-        /night total not in this export/.test(cards.activity) && /night RMS not in this export/.test(cards.effort),
+        'the count total and the effort RMS print their stored values',
+        !/not in this export/.test(cards.activity + cards.effort) && cards.activity.includes(res.activity.totalCounts.toFixed(1)) && cards.effort.includes(res.effort.amplitudeG.toFixed(4) + ' g'),
         cards.activity + cards.effort
+      );
+      var oldCards = U.reviewCardsHtml(oldV);
+      T.ok(
+        'an older export names both as not stored',
+        /night total not in this export/.test(oldCards.activity) && /night RMS not in this export/.test(oldCards.effort),
+        oldCards.activity + oldCards.effort
       );
       T.ok('the quality card states the unknown seam channel', /Seam channel UNKNOWN/.test(cards.quality) && /no-seam-sidecar/.test(cards.quality), cards.quality);
       var bc = U.reviewCardsHtml(bv);
@@ -110745,6 +110765,97 @@
        separates it — 40 epochs, 0 with a non-null `moving` — so a consumer that counts the track can
        tell the two absences apart, and this field alone cannot. The last three legs pin that
        separability, so it cannot regress while the naming stays open. */
+    /* Tern #32588 · a refused rate, the position lane of a loaded export, and a recording with no stamp. */
+    group('MotionDex audit repairs — a refused axis has no rate, a loaded export has its positions, and no stamp gives null', 'motiondex-dsp · host-axis · self-ingest · absence', function (T) {
+      var D = env.MOTIONDSP;
+      if (!D || typeof D.compute !== 'function' || typeof D.buildNodeExport !== 'function' || typeof D.reviewSummary !== 'function') {
+        T.ok('MOTIONDSP compute, buildNodeExport and reviewSummary are available', false, 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 2, 22, 0, 0);
+      var back = function (x) {
+        return D.reviewSummary(JSON.parse(JSON.stringify(x)));
+      };
+      /* Ten minutes at 10 Hz. `scale` is the device time for each second of the host, and `stamped`
+         false leaves both clocks out. The jitter keeps the device column a clock. */
+      var file = function (scale, stamped) {
+        var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < 6000; i++) {
+          var dev = i * 100000 * scale + ((i * 7919) % 613);
+          out.push([stamped ? new Date(T0 + i * 100).toISOString().slice(0, 23) : '', stamped ? Math.round(dev) + '000' : '', 30 + (i % 7), 40 + (i % 5), 1000 + (i % 11)].join(';'));
+        }
+        return out.join('\n');
+      };
+      var rate = function (scale) {
+        var s = D.compute({ acc: file(scale, true) }),
+          x = D.buildNodeExport(s, { rich: true }),
+          c = x.signalQuality ? x.signalQuality.channels.acc.timing : {};
+        return { ax: s.hostAxis, x: x.recording.hostAxis, tim: x.recording.timing, cell: c };
+      };
+      // 1 · the refused pair, and a good pair with a planted rate of 100 ppm
+      var bad = rate(0.8),
+        good = rate(1 / 1.0001);
+      T.eq('PRECONDITION · the first pair is refused and the second is not', JSON.stringify([bad.ax.ok, good.ax.ok, good.ax.deviceDrawn === true]), '[false,true,false]');
+      T.eq(
+        'a refused axis publishes no rate on the summary, in the export, in the timing block and in the table',
+        JSON.stringify([bad.ax.ppm, bad.ax.spanPpm, bad.x.ppm, bad.x.spanPpm, bad.tim.ppm, bad.cell.value]),
+        JSON.stringify([null, null, null, null, null, null])
+      );
+      T.ok('…and the reason keeps the rejected number', /implausible host\/device rate 2\d{5} ppm/.test(bad.x.reason) && /2\d{5} ppm/.test(bad.cell.reason), bad.x.reason + ' | ' + bad.cell.reason);
+      T.ok('…with no container for a drawn column', !('drawnColumn' in JSON.parse(JSON.stringify(bad.x))), JSON.stringify(bad.x));
+      T.approx('CONTROL · the good axis keeps its rate in the export', good.x.ppm, 100, 15);
+      T.approx('CONTROL · and on the summary', good.ax.ppm, 100, 15);
+      T.approx('CONTROL · and in the table', good.cell.value, 100, 15);
+
+      // 3 · the runs give the track back, and a run with no position keeps its reason
+      var step = 30000,
+        live = [];
+      for (var e = 0; e < 12; e++)
+        live.push(
+          e < 4
+            ? { tStartMs: T0 + e * step, pos: 'supine' }
+            : e < 6
+              ? { tStartMs: T0 + e * step, pos: 'unknown', reason: 'no-samples' }
+              : e < 8
+                ? { tStartMs: T0 + e * step, pos: 'unknown', reason: 'mount-unknown' }
+                : { tStartMs: T0 + e * step, pos: 'prone' }
+        );
+      var ex = D.buildNodeExport(D.compute({ acc: file(1 / 1.0001, true) }), {});
+      ex.motion.postureRuns = D.postureRuns({ hasData: true, epochSec: 30, track: live });
+      T.eq('PRECONDITION · the export folds the epochs into four runs', ex.motion.postureRuns.length, 4);
+      var tr = back(ex).position.track;
+      T.eq('the loaded track is the live track, epoch for epoch', JSON.stringify(tr), JSON.stringify(live));
+      T.eq('a run with no position keeps its reason on each epoch', JSON.stringify([tr[4], tr[7]].map((t) => [t.pos, t.reason])), '[["unknown","no-samples"],["unknown","mount-unknown"]]');
+      ex.motion.postureRuns = [];
+      T.eq('∅ an export with no run has no track', back(ex).position.track, null);
+
+      // 6 · no time stamp: each value is there as null, with the reason of the block
+      var none = D.compute({ acc: file(1, false), chestAcc: file(1, false) });
+      T.eq('PRECONDITION · no block has a length', JSON.stringify([none.position.reason, none.activity.reason, none.effort.reason]), '["duration-unknown","duration-unknown","duration-unknown"]');
+      var nx = D.buildNodeExport(none, {}),
+        m = JSON.parse(JSON.stringify(nx)).motion;
+      T.eq(
+        'the JSON holds each value as null, and drops none',
+        ['supineFrac', 'dwellFrac', 'dwellCoveredEpochs', 'immobileFrac', 'movementIndex', 'activityTotalCounts', 'respRateBrpm', 'respBreathCount', 'effortAmplitudeG']
+          .filter((k) => m[k] !== null)
+          .join(),
+        ''
+      );
+      T.eq('both reasons name the unknown length', JSON.stringify([m.dwellFracReason, m.immobileFracReason]), '["duration-unknown","duration-unknown"]');
+      var nv = back(nx);
+      T.eq(
+        'a loaded export keeps each refused block without data, with its reason',
+        JSON.stringify([nv.position, nv.activity, nv.effort].map((b) => [b.hasData, b.reason])),
+        '[[false,"duration-unknown"],[false,"duration-unknown"],[false,"duration-unknown"]]'
+      );
+      // a block that ran and covered no epoch is not a refused block
+      var zero = JSON.parse(JSON.stringify(ex));
+      Object.assign(zero.motion, { dwellFrac: null, supineFrac: null, dwellCoveredEpochs: 0, dwellFracReason: 'no-covered-epoch' });
+      T.eq('CONTROL · a block that ran over no covered epoch still has data', back(zero).position.hasData, true);
+      delete zero.motion.dwellCoveredEpochs;
+      T.eq('CONTROL · so has an older export that holds the reason alone', back(zero).position.hasData, true);
+    });
+
     group('MotionDex §∅ — the clock-seam reason reaches the node-export, beside the value it refuses', 'motiondex-dsp · absence · clock-seam · node-export', function (T) {
       var M = env.MOTIONDSP || (env.MotionDex && env.MotionDex._bare);
       if (!M || typeof M.compute !== 'function' || typeof M.buildNodeExport !== 'function') {
@@ -220193,7 +220304,7 @@
       T.eq('M2 · one epoch is "1 epoch"', MU.actNote({ hasData: true, sensorOffEpochs: 1 }, 0.12, null, cap), cap + ' · 1 epoch refused as sensor off');
       T.eq('M2 · four epochs are "4 epochs"', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, 0.12, null, cap), cap + ' · 4 epochs refused as sensor off');
       T.eq('M2 · a count that is no number prints nothing', MU.actNote({ hasData: true, sensorOffEpochs: '3' }, 0.12, null, cap), cap);
-      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'counter-lost-time');
+      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'the counter of the sensor lost time');
       T.eq('chest data, a null rate and no token: no reason stated', MU.respAbsenceWhy({ hasData: true, rateBrpm: null }), 'no reason stated');
       T.eq('…and no effort block still says that there is no chest stream', JSON.stringify([MU.respAbsenceWhy(null), MU.respAbsenceWhy({ hasData: false })]), '["no chest ACC","no chest ACC"]');
       T.eq('…and a token keeps its words', MU.respAbsenceWhy({ hasData: true, rateBrpm: null, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
@@ -220340,7 +220451,7 @@
         JSON.stringify([nx.motion.respRateBrpm, nx.motion.respRateReason, nx.motion.respRateCoverage, nx.motion.respRateCoverageReason]),
         '[null,"unit-unknown",null,"unit-unknown"]'
       );
-      T.eq('R4 · the rate tile and both movement tiles give it in the review', nk.split('<div class="kpi-sub">ACC unit unknown</div>').length - 1, 3);
+      T.eq('R4 · the position tile, the rate tile and both movement tiles give it in the review', nk.split('<div class="kpi-sub">ACC unit unknown</div>').length - 1, 4);
       // MT-1 (Tern #26553) · the live card opens when one of the two streams has a figure
       var wrist = D.genSynthetic({ sec: 300, hz: 26, brpm: 15, seed: 7 }),
         half = D.compute({ acc: wrist, chestAcc: noUnit }),
@@ -231801,6 +231912,53 @@
       T.eq('5 · a recorded epoch with no known position is gray and not a gap, and it is no change of position', R.gray, '1200-1440 Unknown true true 600');
       T.eq('5 · an arm recording gives the absent chest as the reason on the whole lane', R.arm, '0-3600 no-chest | 0-3600 no-chest | 0-3600 no-chest | 0-3600 no-chest');
       T.eq('6 · a stored export with no track says that the export does not hold it', R.stored, 'not-stored');
+      /* Tern #32588 · the runs of a loaded export draw the lane that the live night draws. */
+      if (env.MOTIONDSP && typeof env.MOTIONDSP.reviewSummary === 'function') {
+        var NM = load(js),
+          liveR = made();
+        liveR.position.track.forEach(function (e, i) {
+          if (e.reason) e.pos = 'unknown';
+          else if (i > 100) e.pos = 'unknown';
+        });
+        var stored = env.MOTIONDSP.reviewSummary({
+          recording: { startEpochMs: T0, durSec: 3600 },
+          motion: { streams: { acc: 1000, chestAcc: 1000 }, dwellFrac: { supine: 0.2 }, dwellCoveredEpochs: 112, postureRuns: env.MOTIONDSP.postureRuns(liveR.position), activitySeries: [] }
+        });
+        var laneOf = function (r) {
+          var l = NM.LANES.pos.make(NM.nightOf(r));
+          return JSON.stringify([l.absent.map((g) => [g.a, g.b, g.reason]), [300, 1300, 2000, 3300].map((x) => l.value(x)), NM.turns(NM.nightOf(r))]);
+        };
+        T.eq('6 · a loaded export draws the position lane from its runs, as the live night does', laneOf(stored), laneOf(liveR));
+        T.eq('6 · and its gap, its positions and its recorded epoch with no name are there', laneOf(stored), '[[[1200,1440,"no-samples"]],["Supine",null,"Side","Unknown"],[600]]');
+        var totalOf = (r) => NM.pages.bodyPage(NM.nightOf(r)).bodyTiles.replace(/<[^>]*>/g, ' ');
+        T.ok(
+          '6 · an older export with no count total says that the export does not hold it',
+          /Activity counts[^A-Z]*— +not in this export/.test(totalOf(stored).replace(/\s+/g, ' ')),
+          totalOf(stored)
+        );
+        stored.activity.totalCounts = 41.5;
+        T.ok('6 · a loaded count total prints', /Activity counts[^A-Z]*41\.5/.test(totalOf(stored).replace(/\s+/g, ' ')), totalOf(stored));
+        /* Tern #32643 · a null total of a loaded export keeps its reason. */
+        var nullTotal = env.MOTIONDSP.reviewSummary({
+          recording: { startEpochMs: T0, durSec: 3600 },
+          motion: { streams: { acc: 1000 }, immobileFrac: 0.9, activityTotalCounts: null, accelStatsReason: 'no-covered-epoch', activitySeries: [] }
+        });
+        T.eq('6 · PRECONDITION · the block has data and its total has a reason', JSON.stringify([nullTotal.activity.hasData, nullTotal.activity.totalCountsReason]), '[true,"no-covered-epoch"]');
+        T.ok(
+          '6 · a loaded null total prints its reason, and not that the export does not hold it',
+          /Activity counts[^A-Z]*— +no epoch holds a recorded sample/.test(totalOf(nullTotal).replace(/\s+/g, ' ')),
+          totalOf(nullTotal)
+        );
+        /* Tern #32643 · each tile of a refused night prints words, and no bare code. */
+        [
+          ['counter-lost-time', 'the counter of the sensor lost time'],
+          ['duration-unknown', 'the length of the recording is unknown']
+        ].forEach(function (p) {
+          var gone = { hasData: false, reason: p[0] },
+            text = totalOf(made({ position: gone, activity: gone, effort: gone })).replace(/\s+/g, ' ');
+          T.eq('6 · ' + p[0] + ' · each of the five tiles prints the words', [text.split(p[1]).length - 1, text.indexOf(p[0])].join(), '5,-1');
+        });
+      } else T.ok('6 · MOTIONDSP.reviewSummary is available', false, 'not loaded');
       var css = (env.sources || {})['motiondex-workstation.css'] || (env.docs || {})['motiondex-workstation.css'] || '';
       T.ok(
         '7 · the style sheet takes the height of the floor line from the script, and draws no line without it',
@@ -232041,7 +232199,7 @@
         ['the gaps of a lane are dropped', "return out.concat(gaps(list, total, list.gone || (() => 'no-samples')))", 'return out.concat([])', 'eff'],
         ['the reason of a record is dropped', "x.e.reason || 'no-samples'", "'no-samples'", 'reason'],
         ['a changed top of the lane moves the floor', 'EFF_TOP = 0.04', 'EFF_TOP = 0.05', 'floor'],
-        ['a recorded epoch with no known position reads as a gap', "(!e.reason || e.reason === 'mount-unknown')", '!e.reason', 'gray'],
+        ['a recorded epoch with no known position reads as a gap', "(!e.reason || e.reason === 'mount-unknown' || e.reason === 'no-posture-label')", '!e.reason', 'gray'],
         ['the floor line stays on an empty lane', ' && n.effort.some((x) => fin(x.e.amp))', '', 'floor'],
         ['a stored absence takes another word', "'not-stored' : block.reason", "'no-time' : block.reason", 'stored']
       ].forEach(function (p) {

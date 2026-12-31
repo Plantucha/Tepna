@@ -245,7 +245,7 @@
   /** The top of a lane that starts at 0: the first multiple of `step` that holds each value. */
   const topOf = (step) => (ys) => ({ lo: 0, hi: Math.max(step, Math.ceil(ys.reduce((m, y) => Math.max(m, y), 0) / step) * step) });
   /* The sensor recorded these epochs, and the rule found no position. So they are a gray value and not a gap. */
-  const seenUnknown = (e) => e.pos === 'unknown' && (!e.reason || e.reason === 'mount-unknown');
+  const seenUnknown = (e) => e.pos === 'unknown' && (!e.reason || e.reason === 'mount-unknown' || e.reason === 'no-posture-label');
   const posWord = (e) => (!e.pos || (e.pos === 'unknown' && !seenUnknown(e)) ? null : POS[e.pos] || null);
   const hasUnknown = (n) => n.track.some((x) => seenUnknown(x.e));
   const LANES = {
@@ -729,7 +729,14 @@
       const v = n.act.hasData ? n.act.totalCounts : null,
         sum = n.epochs.filter((x) => fin(x.e.count));
       if (fin(v)) return tile('pulse', 'Activity counts', 'Activity counts', num(v, 1), '', `sum of dynamic g over ${many(sum.length, 'epoch', 'epochs')}<br>${moveSensor(n)}`);
-      return tile('pulse', 'Activity counts', 'Activity counts', '—', '', n.r._fromExport ? why('not-stored') : esc(UI().actNote(n.act, null, n.act.totalCountsReason, '')));
+      return tile(
+        'pulse',
+        'Activity counts',
+        'Activity counts',
+        '—',
+        '',
+        n.r._fromExport && n.act.hasData && !n.act.totalCountsReason ? why('not-stored') : esc(UI().actNote(n.act, null, n.act.totalCountsReason, ''))
+      );
     },
     nonwear: (n) => {
       const v = n.act.hasData ? n.act.nonwearFrac : null;

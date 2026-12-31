@@ -114,7 +114,9 @@
     'mount-unknown': 'the file does not say how the sensor sat on the body',
     'no-covered-epoch': 'no epoch holds a recorded sample',
     'unit-unknown': 'ACC unit unknown',
-    'no-acc-rows': 'too few ACC rows'
+    'no-acc-rows': 'too few ACC rows',
+    'counter-lost-time': 'the counter of the sensor lost time',
+    'duration-unknown': 'the length of the recording is unknown'
   };
   // The words of one posture or actigraphy reason. A token without words prints itself.
   function absentWhyWords(token) {
@@ -391,7 +393,7 @@
       out += mxNote('⏱ Actigraphy block refused', act.reason, 'The node published no epoch track for this recording. The absent Actigraphy card is a refusal, not a stream that never arrived.');
 
     // ── a refused FIGURE beside the figures that stand ──
-    if (act.immobileFracReason)
+    if (act.hasData !== false && act.immobileFracReason)
       out += mxNote(
         '⏱ Immobile time refused',
         act.immobileFracReason,
@@ -656,7 +658,11 @@
       // the block's own reason left the node as `accelStatsReason` (Tern #26425 R4)
       noAct = act.accelStatsReason ? absentWhyWords(act.accelStatsReason) : 'no actigraphy answer in this export',
       k = '';
-    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : 'no posture answer in this export');
+    k += kpi(
+      'Supine time',
+      pct(pos.supineFrac),
+      pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : pos.reason ? absentWhyWords(pos.reason) : 'no posture answer in this export'
+    );
     k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : noAct);
     k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : noAct);
     k += kpi(
@@ -670,6 +676,10 @@
     return k;
   }
 
+  // the row of the night RMS, for the live card and for the card of a loaded export
+  function effortAmpRow(eff) {
+    return row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+  }
   /* One HTML string per card, and `null` for a card the export stores no answer for. Pure, so the
      node lane can read the markup without a document. */
   function reviewCardsHtml(v) {
@@ -692,13 +702,15 @@
           eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
           eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptNote(eff, eff.respRateMethod || '')
         ) +
-        mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
+        (eff.amplitudeG == null ? mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) : effortAmpRow(eff)) +
         effortPresentRow(eff.series);
     }
     if (act.hasData) {
       out.activity =
         activitySpark(act.epochs) +
-        mxNote('Activity counts', null, 'night total ' + NOT_STORED) +
+        (act.totalCounts == null && !act.totalCountsReason
+          ? mxNote('Activity counts', null, 'night total ' + NOT_STORED)
+          : row('Activity counts', num(act.totalCounts, 1), act.totalCountsReason || 'Σ dynamic g')) +
         row('Movement index', num(act.movementIndex, 2), 'per ' + (act.epochSec == null ? '—' : act.epochSec) + ' s epoch') +
         row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
     }
@@ -842,7 +854,7 @@
     if (eff.hasData) {
       var e = effortSpark(eff.series);
       e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptNote(eff, ''));
-      e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+      e += effortAmpRow(eff);
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
       // registry id rather than a relabel onto effortAmp.
