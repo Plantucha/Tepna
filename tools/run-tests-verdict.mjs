@@ -86,7 +86,21 @@ export function lateDeclarationCount(verdict) {
 }
 
 /* The object for ONE process — a full serial run, a --group= run, or one shard's run. */
-export function suiteVerdict({ groups, totalGroups, groupFilter = null, groupIndices = null, shard = null, skipViolations = [], lateViolations = [] }, { commit, commitReason, at } = {}) {
+/* `--first-folder-only` (board #32613): the runner looked for its inputs in one folder. A green run can
+   then hold fewer checks than the gate, so the object carries the count and the rule. */
+const FIRST_FOLDER_RULE = 'a PASS with inputs.firstFolderOnly is NOT the gate — the runner looked for its inputs in one folder only';
+export function firstFolderLine(verdict, folder) {
+  const n = verdict && verdict.result && verdict.result.inputs;
+  const head = 'FIRST FOLDER ONLY — not the full gate: ';
+  if (!n) return head + 'the number of absent inputs is unknown, because the run gave no result.';
+  if (!n.looked) return head + 'the groups of this run looked for no input.';
+  return head + `${n.absent} of ${n.looked} inputs are absent in ${folder}.`;
+}
+
+export function suiteVerdict(
+  { groups, totalGroups, groupFilter = null, groupIndices = null, shard = null, skipViolations = [], lateViolations = [], inputs = null },
+  { commit, commitReason, at } = {}
+) {
   const children = groups.map(groupChild);
   const total = Number.isInteger(totalGroups) ? totalGroups : groups.length;
   /* `--group-index=` IS A DECLARED EXCLUSION TOO (residue
@@ -109,8 +123,10 @@ export function suiteVerdict({ groups, totalGroups, groupFilter = null, groupInd
       shard,
       groupFilter,
       groupIndices: idx,
+      ...(inputs ? { inputs: { firstFolderOnly: true, looked: inputs.looked, absent: inputs.absent } } : {}),
       children: result.children.map((c, i) => ({ ...c, n: children[i].n }))
     };
+  if (inputs && status === 'PASS' && !result.consumerRule) result.consumerRule = FIRST_FOLDER_RULE;
   /* THE SKIP BUDGET — the runner's own pre-stated criterion. */
   if (skipViolations.length && status !== 'FAIL') {
     status = 'FAIL';
@@ -170,6 +186,12 @@ export function unionVerdict(shards, jobs, { groupFilter = null, commit, commitR
       skipViolations: live.reduce((a, s) => a + (s.verdict.result.skipViolations || 0), 0),
       lateDeclarations: live.reduce((a, s) => a + (s.verdict.result.lateDeclarations || 0), 0)
     };
+    /* Each shard reads the whole input table or none of it, so the union is the largest count, not a sum. */
+    const inp = live.map((s) => s.verdict.result.inputs).filter(Boolean);
+    if (inp.length) {
+      result.inputs = { firstFolderOnly: true, looked: Math.max(...inp.map((n) => n.looked)), absent: Math.max(...inp.map((n) => n.absent)) };
+      if (agg.status === 'PASS') result.consumerRule = FIRST_FOLDER_RULE;
+    }
     /* a --group= passed through to every shard filters the union too; say so at this level. A shard's
        own `--shard=i/N` exclusion is NOT a filter here — the union is exactly what resolves it. */
     const f = live.find((s) => s.verdict.result && s.verdict.result.filtered && /^--group=/.test(s.verdict.result.excludedBy || ''));
@@ -307,6 +329,19 @@ async function selftest() {
   eq(dead.status, 'UNKNOWN', '§3d plant · a DEAD shard ⇒ the union is UNKNOWN, never a pass over the shard that finished (§4c)');
   eq(JSON.stringify(dead.population), JSON.stringify({ checked: 1, eligible: 2, excluded: 1 }), '§3d plant · …the dead shard is an undeclared NOT_RUN, counted excluded');
   eq(/shard 2\/2/.test(dead.reason), true, '§3d plant · …and named');
+  /* the first folder only (board #32613) */
+  const IN = { looked: 9, absent: 4 };
+  const ff = suiteVerdict({ groups: [G('a', 3)], totalGroups: 1, inputs: IN }, AT);
+  eq(JSON.stringify(ff.result.inputs), JSON.stringify({ firstFolderOnly: true, looked: 9, absent: 4 }), 'first folder · the object carries the two counts');
+  eq(ff.status === 'PASS' && /NOT the gate/.test(ff.result.consumerRule || ''), true, 'first folder · a PASS says that it is not the gate');
+  eq(full.result.inputs === undefined && full.result.consumerRule === undefined, true, 'first folder · control: a full run has neither field');
+  eq(firstFolderLine(ff, 'F'), 'FIRST FOLDER ONLY — not the full gate: 4 of 9 inputs are absent in F.', 'first folder · the line names both counts and the folder');
+  eq(/looked for no input/.test(firstFolderLine(suiteVerdict({ groups: [G('a', 3)], totalGroups: 1, inputs: { looked: 0, absent: 0 } }, AT), 'F')), true, 'first folder · no search is not "0 absent"');
+  eq(/unknown/.test(firstFolderLine(null, 'F')), true, 'first folder · no result ⇒ the count is unknown, never 0');
+  const ffShard = (i, inputs) => ({ i, code: 0, verdict: suiteVerdict({ groups: [G('s' + i, 1)], totalGroups: 2, shard: i + '/2', inputs }, AT) });
+  const ffu = unionVerdict([ffShard(1, { looked: 0, absent: 0 }), ffShard(2, IN)], 2, AT);
+  eq(JSON.stringify(ffu.result.inputs), JSON.stringify({ firstFolderOnly: true, looked: 9, absent: 4 }), 'first folder · the union keeps the count of the shard that looked');
+  eq(ffu.status === 'PASS' && /NOT the gate/.test(ffu.result.consumerRule || ''), true, 'first folder · the union says that it is not the gate');
   const redU = unionVerdict(
     [
       { i: 1, code: 0, verdict: s1 },
