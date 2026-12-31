@@ -8,6 +8,7 @@
        node tools/trio-to-nas.mjs --verify           # re-hash the NAS snapshot against the manifest
        node tools/trio-to-nas.mjs --manifest-only    # write the manifest from git; NAS not touched
        node tools/trio-to-nas.mjs --folder <dir>     # THE FOLD TIMER: copy a fold folder, move LATEST
+       node tools/trio-to-nas.mjs --folder <dir> --manifest-only   # write the index from a fold folder
        node tools/trio-to-nas.mjs --json             # the verdict alone (any mode)
        node tools/trio-to-nas.mjs --selftest
        node tools/trio-to-nas.mjs --verdict-sample
@@ -44,6 +45,9 @@
    when the folder holds fewer nights than that snapshot: a fold folder that lost nights reads as
    SHORTFALL, exit 1. `--allow-fewer-nights` accepts the loss. This mode writes no file in a checkout.
 
+   THE INDEX FROM A FOLDER (`--folder <dir> --manifest-only`). It writes the repo copy at `--out` and not
+   the NAS. It lists the night files only, and `--verify` then checks the NAS snapshot of those folds.
+
    EXIT: 0 PASS (or manifest written) · 1 FAIL (a hash mismatch) · 2 could not look (NAS parent absent
    or empty, a non-blob entry, a git or I/O error). An unmounted NFS mount point reads as an EMPTY
    directory, so the parent of `--dest` must exist and hold at least one entry.
@@ -77,6 +81,7 @@ import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { populationVerdict, ruleLine, snapshotNights } from './corpus-scope-core.mjs';
 import { dropCallerGitEnv } from './git-env.mjs';
 import { auditTree, verdictFor } from './trio-cache-audit.mjs';
+import { parseFoldIndex } from './trio-fold-index.mjs';
 import { writeRootOrDie } from './write-root.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
@@ -197,7 +202,7 @@ function checkFile(file, row) {
 export function syncSnapshot(repo, manifest, dest, { copy }) {
   const snap = join(dest, manifest.snapshot);
   const res = { checked: 0, mismatches: [], missing: [], written: 0, present: 0 };
-  const byPath = new Map(listTree(repo, manifest.source.commit).map((e) => [e.path, e]));
+  const byPath = new Map(copy ? listTree(repo, manifest.source.commit).map((e) => [e.path, e]) : []);
   for (const row of manifest.files) {
     const file = join(snap, row.path);
     let state = checkFile(file, row);
@@ -214,7 +219,11 @@ export function syncSnapshot(repo, manifest, dest, { copy }) {
   const mf = join(snap, 'MANIFEST.json');
   const text = manifestText(manifest);
   if (copy && !existsSync(mf)) writeOnce(mf, Buffer.from(text));
-  if (existsSync(mf) && readFileSync(mf, 'utf8') !== text) res.mismatches.push('MANIFEST.json');
+  /* The hashes decide. A snapshot from before the index held stamps lists the same files. */
+  if (existsSync(mf)) {
+    const held = new Map(JSON.parse(readFileSync(mf, 'utf8')).files.map((f) => [f.path, f.sha256]));
+    if (manifest.files.some((f) => held.get(f.path) !== f.sha256)) res.mismatches.push('MANIFEST.json');
+  }
   return res;
 }
 
@@ -287,6 +296,39 @@ export function buildFolderManifest(dir) {
     snapshot: `fold-${digest.slice(0, 12)}`,
     totals: { files: files.length, bytes: files.reduce((a, f) => a + f.size, 0) },
     files
+  };
+}
+
+/** Write the committed index from a fold folder, so that a published digest of a later fold re-resolves.
+ *  A folder with fewer nights than the index that is there writes nothing, unless the caller accepts it. */
+export function writeFolderIndex({ folder, repo, out = DEFAULT_OUT, allowFewer = false }) {
+  const outPath = resolve(repo, out);
+  const stop = (reason, eligible = 0) => ({ exit: 2, lines: [], verdict: verdictOf({ status: 'NOT_RUN', eligible, reason, manifestAt: out }) });
+  let m;
+  try {
+    m = buildFolderManifest(folder);
+    const files = m.files.filter(ofNight);
+    const buf = (f) => readFileSync(join(folder, f.path));
+    m = {
+      ...m,
+      totals: { files: files.length, bytes: files.reduce((a, f) => a + f.size, 0) },
+      files: files.map((f) => ({ path: f.path, size: f.size, blob: gitBlobId(buf(f)), sha256: f.sha256 })),
+      stamps: stampsOf(files.filter((f) => f.path.endsWith('/.trio-stamp')).map((f) => [f.path, buf(f)]))
+    };
+  } catch (err) {
+    return stop(`could not read the folder: ${err.message}`);
+  }
+  const nights = m.source.nights;
+  if (!nights.length) return stop('the folder holds no stamped night');
+  const held = existsSync(outPath) ? Object.keys(JSON.parse(readFileSync(outPath, 'utf8')).stamps ?? {}) : [];
+  const lost = held.filter((n) => !nights.includes(n));
+  if (lost.length && !allowFewer) return stop(`${lost.length} stamped night(s) of the present index are not in the folder; nothing was written`, m.files.length);
+  parseFoldIndex(manifestText(m)); // the reader must accept what this writes
+  writeFileSync(outPath, manifestText(m));
+  return {
+    exit: 0,
+    lines: [`✓ wrote ${out}: ${m.files.length} files, ${nights.length} stamped nights, snapshot ${m.snapshot}. The NAS was not touched.`],
+    verdict: verdictOf({ status: 'NOT_RUN', eligible: m.files.length, reason: `index only for ${m.snapshot}; the NAS was not examined`, manifestAt: out })
   };
 }
 
@@ -434,7 +476,7 @@ export function run({ repo = ROOT, commit = 'origin/main', dest = DEFAULT_DEST, 
     return { exit: 2, lines, verdict: verdictOf({ status: 'NOT_RUN', reason: `could not read the source: ${err.message}` }) };
   }
   const eligible = manifest.files.length;
-  const short = manifest.source.commit.slice(0, 12);
+  const short = manifest.source.commit?.slice(0, 12) ?? manifest.snapshot;
   if (mode === 'manifest-only') {
     writeFileSync(outPath, manifestText(manifest));
     lines.push(`✓ wrote ${out}: ${eligible} files, ${manifest.totals.bytes} bytes, commit ${short}. The NAS was not touched.`);
@@ -450,7 +492,14 @@ export function run({ repo = ROOT, commit = 'origin/main', dest = DEFAULT_DEST, 
   } catch (err) {
     return { exit: 2, lines, verdict: verdictOf({ status: 'UNKNOWN', eligible, reason: `I/O stopped the run (source ${short}): ${err.message}` }) };
   }
-  const result = { source: manifest.source.commit, snapshot: join(dest, manifest.snapshot), written: r.written, present: r.present, mismatches: r.mismatches.length, missing: r.missing.length };
+  const result = {
+    source: manifest.source.commit ?? manifest.source.digest,
+    snapshot: join(dest, manifest.snapshot),
+    written: r.written,
+    present: r.present,
+    mismatches: r.mismatches.length,
+    missing: r.missing.length
+  };
   for (const p of r.mismatches.slice(0, 10)) lines.push(`✗ hash differs: ${p}`);
   for (const p of r.missing.slice(0, 10)) lines.push(`✗ absent on the NAS: ${p}`);
   let status;
@@ -618,7 +667,7 @@ function selftest() {
 
     // PLANT 6: an export that moved under its stamp. The copy passes and the run still exits 1.
     const moved = join(fold, '2026-06-12', 'ECGDex_2026-06-12.node-export.json');
-    const kept = readFileSync(moved);
+    const movedBytes = readFileSync(moved);
     writeFileSync(moved, 'moved after the stamp');
     const f7 = go();
     ok(f7.exit === 1 && f7.verdict.status === 'PASS' && f7.lines.some((l) => /^✗ stamps: .*export-bytes-moved/.test(l)), 'plant: a byte moved under its stamp → exit 1');
@@ -626,8 +675,32 @@ function selftest() {
       f7.lines.filter((l) => l.startsWith('{')).every((l) => Verdict.validate(JSON.parse(l)).ok !== false),
       'the stamp verdict validates'
     );
-    writeFileSync(moved, kept);
+    writeFileSync(moved, movedBytes);
     ok(go().exit === 0, 'control: the byte put back → exit 0');
+
+    /* ── the index from a folder ── */
+    const index = (extra) => writeFolderIndex({ folder: fold, repo, out: 'index.json', ...extra });
+    const indexText = () => readFileSync(join(repo, 'index.json'), 'utf8');
+    const i1 = index();
+    const read1 = parseFoldIndex(indexText());
+    ok(i1.exit === 0 && read1.paths.length === JSON.parse(indexText()).files.length && read1.paths.every((p) => /\/\d{4}-\d{2}-\d{2}\//.test(p)), 'index: it lists the night files and no run record');
+    const one = '2026-06-12/ECGDex_2026-06-12.node-export.json';
+    ok(read1.blobOf(`${SRC_PATH}/${one}`) === g('hash-object', join(fold, one)).toString().trim(), 'index: the blob id is the one that git gives');
+    ok(!indexText().includes(base), 'index: it names no host path');
+    ok(run({ repo, dest: fdest, out: 'index.json', mode: 'verify' }).exit === 0, 'index: --verify checks the snapshot of those folds');
+    const kept = join(fdest, latest().snapshot, one);
+    const bytes = readFileSync(kept);
+    rmSync(kept);
+    writeFileSync(kept, 'damaged');
+    ok(run({ repo, dest: fdest, out: 'index.json', mode: 'verify' }).exit === 1, 'plant: a damaged snapshot file → --verify FAIL');
+    writeFileSync(kept, bytes);
+    const before = indexText();
+    renameSync(join(fold, '2026-06-12'), join(base, 'away'));
+    const i2 = index();
+    ok(i2.exit === 2 && /1 stamped night/.test(i2.verdict.reason) && indexText() === before, 'plant: a lost night writes no index');
+    ok(index({ allowFewer: true }).exit === 0 && indexText() !== before, 'index: the caller can accept the loss');
+    renameSync(join(base, 'away'), join(fold, '2026-06-12'));
+    ok(index({ folder: join(base, 'nowhere') }).exit === 2 && index({ folder: empty }).verdict.reason === 'the folder holds no stamped night', 'index: no folder or no night → exit 2');
 
     ok(/not mounted/.test(runFolder({ folder: fold, dest: join(empty, 'x') }).verdict.reason), 'folder: an unmounted share → NOT_RUN by name');
     execFileSync('ln', ['-s', '.trio-stamp', join(fold, '2026-06-12', 'link')]);
@@ -667,8 +740,9 @@ if (isCliEntry(import.meta.url)) {
     process.exit(2);
   }
   /* Each mode refuses the flags of the other, so a flag that does nothing never reads as obeyed. */
+  const folderIndex = has('--folder') && has('--manifest-only');
   const folderOnly = ['--allow-fewer-nights'].filter(has);
-  const commitOnly = ['--verify', '--manifest-only', '--commit', '--out'].filter(has);
+  const commitOnly = ['--verify', '--commit', ...(folderIndex ? ['--dest'] : ['--manifest-only', '--out'])].filter(has);
   if (has('--folder') ? commitOnly.length : folderOnly.length) {
     console.error(has('--folder') ? `✗ ${TOOL}: --folder does not take ${commitOnly.join(', ')}` : `✗ ${TOOL}: ${folderOnly[0]} needs --folder`);
     process.exit(2);
@@ -683,7 +757,11 @@ if (isCliEntry(import.meta.url)) {
       out: val('--out', DEFAULT_OUT),
       mode
     });
-  const r = has('--folder') ? runFolder({ folder: resolve(val('--folder')), dest: val('--dest', DEFAULT_DEST), allowFewer: has('--allow-fewer-nights') }) : commitRun();
+  const folderRun = () =>
+    folderIndex
+      ? writeFolderIndex({ folder: resolve(val('--folder')), repo: writeRootOrDie(import.meta.url), out: val('--out', DEFAULT_OUT), allowFewer: has('--allow-fewer-nights') })
+      : runFolder({ folder: resolve(val('--folder')), dest: val('--dest', DEFAULT_DEST), allowFewer: has('--allow-fewer-nights') });
+  const r = has('--folder') ? folderRun() : commitRun();
   if (has('--json')) console.log(JSON.stringify(r.verdict));
   else {
     for (const l of r.lines) console.log(l);
