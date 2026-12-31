@@ -10,6 +10,6 @@ The export gave `no-sleep-onset` for such a record. Nobody knows there if sleep 
 
 Whole Night shows delta share, sigma share and signal with the first figures. The other three lanes turn a ring in their own place until the stages are ready.
 
-The side column has a space between the evidence word and the number.
+The side column has a gap between the evidence word and the number.
 
 `computeHash` of EEGDex moves because of the new reason. No number, stage, grade or limit changes.

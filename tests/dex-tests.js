@@ -230265,7 +230265,12 @@
       var early = (env.docs || {})['eegdex-workstation.css'] || '';
       if (!early) T.skip('5 · the rings of Whole Night', 'the style file is not in this runner');
       else T.eq('5 · on Whole Night a ring stands on each lane that the stages move, and on no other lane', RINGS(early).sort(), MOVES(js).sort());
-      T.ok('5 · the side column has a space between the evidence word and the number', /% Analyzable\] \d/.test(p.els.egSideInfo.innerHTML), p.els.egSideInfo.innerHTML);
+      /* The gap comes from the shared rule `aside .side-val > .ev`, so the mark is a direct child of that part. */
+      T.ok(
+        '5 · the side column has the shared gap between the evidence word and the number',
+        /<span class="side-val"[^>]*>\[% Analyzable\][\d.]+ % analyzable<\/span>/.test(p.els.egSideInfo.innerHTML),
+        p.els.egSideInfo.innerHTML
+      );
 
       /* The channel label comes from the file. */
       var bad = facts(js, made({ channel: '<img src=x onerror=1>', unit: '<b>u' }));
