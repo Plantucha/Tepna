@@ -5,8 +5,10 @@
  * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
  * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
  *
- *   start({ title, steps, key, size })   the outline, the ring and `body.is-loading`
- *   step(at, text)                       the step that runs now
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop })  the outline, the ring and `body.is-loading`. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
  *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
  *   done()                               all of it is ready
  *   fail(text)                           the reason stands in the place of each ring, until the next load
@@ -113,6 +115,37 @@
     body.classList.remove('is-loading', 'is-late', 'is-late-off');
   }
 
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
   function outline(o) {
     const b = box();
     if (!b) return;
@@ -122,12 +155,8 @@
     ring.id = 'ldRing';
     ring.setAttribute('aria-hidden', 'true');
     ring.lastChild.id = 'ldAt';
-    const line = (id, cls, v) => {
-      const n = node(cls, v);
-      if (id) n.id = id;
-      return n;
-    };
     const main = node('card ld-main', ring, line('', 'ld-t', o.title), line('ldStep', 'ld-s', ''), line('ldLeft', 'ld-s', ''), line('', 'ld-s', 'All of it runs on this device.'));
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
     b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
     b.hidden = false;
   }
@@ -142,8 +171,9 @@
     run({ key: o.key, size: o.size });
     tell(o.title);
   }
-  function step(at, what) {
+  function step(at, what, sec) {
     if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
     const ring = doc.getElementById('ldRing');
     if (ring) ring.style.setProperty('--ld-p', String((100 * at) / steps));
     text('ldAt', `${at} / ${steps}`);
@@ -177,5 +207,5 @@
     quiet = { sec, gone: 0, last: now(), then };
   }
 
-  window.DexLoad = { start, step, late, done, fail, stop, watch, left, need };
+  window.DexLoad = { ask, start, step, late, done, fail, stop, watch, left, need };
 })();

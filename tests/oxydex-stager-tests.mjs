@@ -7,6 +7,7 @@
    asserts a κ. */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { serialize } from 'node:v8';
 import { EPOCH_S, nightFeatures } from '../tools/stage-lab-core.mjs';
 import { BLOCKS_USED, netMeanPosterior, netPeek, netQueue, nightFromSeries, OXY_NET_LIMITS, OXY_STAGE_POLICY, oxyNetStages, parseNet, readBuiltinNet, stageStripSvg } from '../oxydex-stager.js';
 
@@ -332,6 +333,31 @@ const ok = (cond, what) => {
   const qa = netPeek(nightA);
   ok(!!qa && !qa.err && qa.epochs.map((e) => NAME_LET[e.stage]).join('') === pin.parity.cases.synthetic_full.stages, 'the queued answer is the one-call answer, epoch for epoch');
   ok(netPeek(nightB).epochs[0].reason === 'no-pulse-block', 'and a refused night is answered through the same queue');
+
+  /* THE WORKER OF THE PAGE GIVES THE BYTES OF THE PAGE (Kestrel #32178). The body of the worker is cut from the
+     app, and each message is copied as a browser copies it. The two nights are the scored one and the refused one. */
+  {
+    const app = readFileSync(new URL('../oxydex-app.js', import.meta.url), 'utf8');
+    const from = app.indexOf('function stageBody(w) {');
+    const cut = app.slice(from, app.indexOf('\n}\n', from) + 3);
+    ok(from > 0 && cut.includes('oxyNetStages'), 'ANTI-VACUITY: the body of the worker was cut from oxydex-app.js');
+    const scored = (change) => {
+      const out = [];
+      const w = { performance, postMessage: (m) => out.push(structuredClone(m)), __dexEsm: { require: () => ({ readBuiltinNet, oxyNetStages }) } };
+      new Function(`return ${cut}`)()(w);
+      const send = (data) => w.onmessage({ data: structuredClone(data) });
+      send({ net: bytes.toString('utf8') });
+      for (const n of [nightA, nightB]) send({ spo2: change ? change(n.spo2Series) : n.spo2Series, hr: n.hrSeries });
+      return out.slice(1).map((m) => serialize(m.out));
+    };
+    const page = [nightA, nightB].map((n) => serialize(structuredClone(n._stageNet))); // the encoder writes a copy and its original differently
+    const lane = scored();
+    ok(
+      page.every((b, i) => b.equals(lane[i])),
+      `the worker and the page give the same bytes for both nights: ${page.map((b) => b.length)} and ${lane.map((b) => b.length)}`
+    );
+    ok(!page[0].equals(scored((v) => v.slice().reverse())[0]), 'CONTROL: the same night with its SpO₂ turned round gives other bytes');
+  }
   let again = 0;
   netQueue(nightA, () => again++, d, defer);
   ok(again === 1 && ticks.length === 0, 'a night that holds its answer calls back at once and queues nothing');

@@ -3092,6 +3092,18 @@ window.syncNightRail = function (activeIdx) {
 //    Shared by the main dashboard and each night's detail panel so the
 //    card is always visible, not buried inside the collapsed night row.
 //    BP Projection REMOVED 2026-06-21 (external-review WP-A).
+function _oxyNoPulse(n) {
+  var s = n && n.hrSeries;
+  return !!(
+    n &&
+    ((n.stats && n.stats.hrColumnAbsent === true) ||
+      (Array.isArray(s) &&
+        s.length > 0 &&
+        s.every(function (v) {
+          return v == null;
+        })))
+  );
+}
 function renderProjectionCards(n) {
   var html = '<div class="sec-label">Performance Projection</div>';
   if (!n || !n.vo2est) {
@@ -3103,10 +3115,14 @@ function renderProjectionCards(n) {
       evBadge('vo2est') +
       'VO₂max Estimate</span>' +
       '<span class="proj-badge proj-warn">No estimate</span></div>' +
-      '<div class="proj-disclaimer">⚠️ Not enough signal to estimate. ' +
-      'These need a continuous recording of roughly an hour or more with enough ' +
-      'motion-free heart-rate samples. Re-import a full overnight raw O2Ring CSV ' +
-      '(JSONL summary imports do not carry these fields).</div></div></div>'
+      '<div class="proj-disclaimer">⚠️ ' +
+      (_oxyNoPulse(n)
+        ? 'The file has no pulse value, and this estimate needs the pulse. A longer recording does not change that.'
+        : 'Not enough signal to estimate. ' +
+          'These need a continuous recording of roughly an hour or more with enough ' +
+          'motion-free heart-rate samples. Re-import a full overnight raw O2Ring CSV ' +
+          '(JSONL summary imports do not carry these fields).') +
+      '</div></div></div>'
     );
   }
   html += '<div class="proj-grid">';
@@ -3156,8 +3172,6 @@ function renderProjectionCards(n) {
         '</span></div>';
     html += '<div class="proj-factor proj-total"><span>' + _oxyBadgeById('vo2est') + 'Estimated VO₂max</span><span class="pf-val proj-val-neutral">' + escHTML(v.vo2est) + ' ml/kg/min</span></div>';
     html += '</div>';
-    // The label keeps its own line after vo2Conf left (#25122 card 2): it carries the "(assumed)" note of the age.
-    if (v.label) html += '<div class="proj-note">' + escHTML(v.label) + '</div>';
     if (v.disclaimer) html += '<div class="proj-disclaimer">⚠️ ' + escHTML(v.disclaimer) + '</div>';
     if (v.formula) html += '<div class="proj-cite">Formula: ' + escHTML(v.formula) + '</div>';
     html += '</div>';
@@ -3612,10 +3626,14 @@ function oxyStageNetSection(n, idx) {
   if (!window.OxyDexStager.netPeek(n)) {
     window.OxyDexStager.netQueue(n, function () {
       var el = typeof document !== 'undefined' ? document.getElementById(slot) : null;
-      if (el && el.getAttribute('data-night') === key) el.innerHTML = oxyStageNetInner(n);
+      if (!el || el.getAttribute('data-night') !== key) return;
+      el.removeAttribute('data-late');
+      el.innerHTML = oxyStageNetInner(n);
     });
   }
-  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '">' + oxyStageNetInner(n) + '</div>';
+  /* `data-late`: the ring of dex-load.css turns here while the stages of the shown night are awaited. */
+  var late = window.OxyDexStager.netPeek(n) ? '' : ' data-late=""';
+  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '"' + late + '>' + oxyStageNetInner(n) + '</div>';
 }
 function nightTraces(n) {
   var sp = n.spo2Series,

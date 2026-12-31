@@ -87,6 +87,12 @@
     },
     ageGiven: function () {
       return null;
+    },
+    /* A batch of files starts, before anything of the batch before it is dropped. */
+    batchStart: function (_files) {},
+    /* How one file is read. The page reads them one after the other, so that its ring moves and Stop works. */
+    readFile: function (f) {
+      return readFile(f);
     }
   });
   function setHooks(h) {
@@ -597,6 +603,7 @@
   }
 
   function handleFiles(files) {
+    _ui.batchStart(files);
     safeStyle('errorMsg', 'display', 'none');
     // SELF-INGEST: a fresh load starts NON-review; readFile re-sets window._oxyReview only when an
     // envelope is among the dropped files (renderAll honors it only if every loaded night is from it).
@@ -606,7 +613,9 @@
     // N2 (PRIVACY-SECURITY-AUDIT-2026-07-13): removed a console.log dumping every dropped filename.
     var _rEl = safeEl('results');
     if (!_rEl) return;
-    _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…</div>';
+    // The nights that are open stay on the page until the new ones are ready.
+    var _count = files.length + ' file' + (files.length > 1 ? 's' : '');
+    if (!Object.keys(allNights).length) _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + escHTML(_count) + '…</div>';
     safeStyle('results', 'display', 'block');
     _ui.setProgress(3);
 
@@ -622,7 +631,7 @@
     }
 
     var promises = files.map(function (f) {
-      return readFile(f).then(function (r) {
+      return _ui.readFile(f).then(function (r) {
         onFileComplete();
         return r;
       });
@@ -788,6 +797,7 @@
         }, 30);
       })
       .catch(function (e) {
+        _ui.setProgress(0);
         var errEl = document.getElementById('results');
         if (errEl) {
           errEl.innerHTML =
@@ -10455,9 +10465,6 @@
       ? { v: e, source: 'your entry', entered: true }
       : { v: Math.round(208 - 0.7 * age), source: 'Age formula (Tanaka 2001)' + (ageAssumed ? ' · age ' + age + ' assumed' : ''), entered: false };
   }
-  function oxyVo2Label(vo2, age, ageAssumed) {
-    return vo2 >= 42 ? 'Top-25% for age ' + age + (ageAssumed ? ' (assumed)' : '') : vo2 >= 35 ? 'Above average' : vo2 >= 30 ? 'Average' : 'Below average';
-  }
 
   // `ageGiven` === false: the caller passes a default age that nobody entered.
   function computeVO2maxEstimate(rows, hrv, dfa, hrNadirT, age, ageGiven) {
@@ -10577,7 +10584,7 @@
       rmssdAdj: rmssdAdj,
       rmssdNote: rmssdNote,
       formula: 'Uth-Sørensen 2004 (VO2max = 15.3 × HRmax/HRrest)',
-      label: oxyVo2Label(vo2est, age, ageAssumed),
+      label: vo2Category, // one class text: the table by age and sex (upVO2category) is its only source
       ageAssumed: ageAssumed,
       disclaimer: 'Surrogate estimate ±10.8 ml/kg/min — a band this app sets itself, not a figure from Uth 2004, which reports an SEE of 2.7–4.7 ml/kg/min in 46 well-trained men. Trend tracking only.'
     });
@@ -10896,7 +10903,8 @@
     // ── LTHR estimate (Lactate Threshold HR) ─────────────────────
     // Conservative: HRmax × 0.88 (Seiler 2010 estimate for recreational athletes)
     var lthr = Math.round(hrMax * 0.88);
-    var lthrNote = 'Zone 4 top ≈ LTHR. Confirm with field test (30-min max effort, avg last 20 min).';
+    var lthrNote =
+      'The LTHR is an estimate of its own: 0.88 of the highest heart rate. It is not a limit of a zone. Confirm it with a field test (30 minutes at maximum effort, average of the last 20 minutes).';
 
     return oxyLimitKarv({
       hrRest: hrRest,
@@ -13858,7 +13866,6 @@
     oxyProfileLimitBlock,
     oxySummaryWithout,
     oxyHrMaxOf,
-    oxyVo2Label,
     computeKarvonenZones,
     computeSBII,
     computePRED3p,

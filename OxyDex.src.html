@@ -224,13 +224,9 @@
 /* ── STATUS BAR ────────────────────────────────────────────── */
 /* #statusBar removed — setStatus() targets #procStatus; this rule was dead code */
 
-/* ── PROGRESS ──────────────────────────────────────────────── */
-.progress { height:6px; background:var(--surface2); border-radius:4px; display:none; margin:0 0 12px; overflow:hidden; }
-.progress.show { display:block; }
-.progress-bar { height:100%; background:linear-gradient(90deg,var(--blue),var(--teal)); border-radius:4px; transition:width .3s; width:0; box-shadow:0 0 12px rgba(61,224,208,.45); }
-
 /* ── ERROR / STATUS ────────────────────────────────────────── */
 .error { font-size:12px; color:var(--red); min-height:0; margin-bottom:8px; }
+body.is-loading .proc-status { display:none !important; } /* the ring says the same */
 .proc-status { font-size:12px; color:var(--teal); min-height:0; margin-bottom:8px; font-weight:600; letter-spacing:.02em; }
 
 /* ── SECTION DIVIDERS ──────────────────────────────────────── */
@@ -2783,7 +2779,7 @@ body.light .metric.cite-note {
   .chart-wrap,.chart-card{break-inside:avoid}
   body{background:#fff!important;color:#000!important}
 }
-#progressWrap, #errorMsg, #procStatus { order:-2; }
+#dxLoad, #errorMsg, #procStatus { order:-2; }
 #uploadArea                           { order:-1; }
 #results                              { order:1; }
 #userProfilePanel                     { order:9; margin-top:var(--sp-5) !important; }
@@ -3262,6 +3258,7 @@ html .mobile-nav-item { font-size: var(--dex-text-floor, 12px) !important; }
 }
 </style>
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="dex-load.css">
 <link rel="stylesheet" href="oxydex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Overnight blood oxygen — ODI-4, T90, hypoxic burden. OxyDex is the local SpO₂ / oximetry analyzer for O2Ring / Wellue / ViATOM: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -3386,7 +3383,7 @@ html .mobile-nav-item { font-size: var(--dex-text-floor, 12px) !important; }
 <template data-dx-empty="other"><p>This recording has no result for this page.</p></template>
 
 <!-- Loading bar / status — positioned ABOVE upload area so it stays visible on mobile during file ingestion -->
-<div id="progressWrap" class="progress" role="progressbar" aria-label="Processing"><div id="progressBar" class="progress-bar" style="width:0"></div></div>
+<div id="dxLoad" hidden></div>
 <div id="errorMsg" class="error hidden"></div>
 <div id="procStatus" class="proc-status"></div>
 
@@ -3631,6 +3628,7 @@ html .mobile-nav-item { font-size: var(--dex-text-floor, 12px) !important; }
 <script src="clock.js"></script>
 <script src="clock-seam.js"></script>
 <script src="sq-table.js"></script>
+<script src="dex-load-render.js"></script>
 <!-- ESM-MIGRATION Phase 4: namespaced load — the DSP attaches ONLY its namespace (no bare-global
      spray on this page); the UI modules import their DSP helpers explicitly (destructured from
      the namespace _bare surface). The spray still serves the non-namespaced classic realms
