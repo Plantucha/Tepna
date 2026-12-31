@@ -133369,6 +133369,7 @@
       win.DexKernel = env.DexKernel || env.KERNEL;
       win.MetricRegistry = env.MetricRegistry;
       win.OxyRegistry = env.OxyRegistry;
+      win.DexExport = env.DexExport;
       win.DexProfile = P;
       var scope = new Proxy(win, {
         has: (o, k) => typeof k === 'string' && k in o && !(k in Object.prototype)
@@ -179139,6 +179140,7 @@
           'global',
           'setStatus',
           'exportName',
+          'DexExport',
           'Blob',
           'URL',
           'document',
@@ -179154,6 +179156,7 @@
             asked = o;
             return 'made-up.json';
           },
+          env.DexExport,
           function (parts) {
             out.push(parts.join(''));
           },
@@ -179175,7 +179178,7 @@
         starts.slice(0, 2)
       );
       T.eq('two nights have no trend', [two.json.nightCount, two.json.crossNight], [2, null]);
-      T.eq('the file name says series and one day', [two.asked.kind, two.asked.spanDays], ['series', 1]);
+      T.eq('the file name says series and two days', [two.asked.kind, two.asked.spanDays], ['series', 2]);
       var again = F.cpapLoadOwnExport(two.json);
       T.eq('the file loads again with both nights', [again.ok, again.elements && again.elements.length, again.multiNight], [true, 2, true]);
       T.eq('the loaded events are the events of the two nights', again.events.length, save([nights[0]]).json.ganglior_events.length + save([nights[1]]).json.ganglior_events.length);
