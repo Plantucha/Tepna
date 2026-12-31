@@ -55250,7 +55250,7 @@
       // the wiring, read from the source
       T.ok(
         'loadFiles reads the twin when the raw file refuses',
-        /const twin = ringTwinOf\(pf\.name, picked\.dropped\);\s*if \(!twin\) throw e;/.test(app) && /pf = await readPlain\(twin\);/.test(app)
+        /const twin = ringTwinOf\(pf\.name, picked\.dropped\);\s*if \(!twin \|\| stopped\) throw e;/.test(app) && /pf = await readPlain\(twin\);/.test(app)
       );
       T.ok('…the result line stops calling that pleth a duplicate', /skipped = skipped\.filter\(\(x\) => !\(x\.kind === 'duplicate' && x\.name === twin\.name\)\);/.test(app));
       T.ok(
@@ -73247,6 +73247,14 @@
       s.L.over(true);
       s.press('ldNo');
       T.eq('a load that ended behind the question opens no ring', [s.classes(), s.tick], ['', null]);
+      s.L.large(big(11, 'f'));
+      s.L.quick(1, 'x', o2);
+      s.go(3);
+      s.press('ldNo');
+      T.eq('a load that began behind the question gets its ring after the answer', [s.txt('ldStep'), s.classes()], ['Step 1 of 2: x', 'is-loading']);
+      s.L.quick(3, 'z', { title: 'T', steps: 4 });
+      T.eq('…and its count of steps can grow', [s.txt('ldAt'), s.txt('ldStep')], ['3 / 4', 'Step 3 of 4: z']);
+      s.L.over(true);
       var calls = 0;
       s.L.soon(function () {
         calls++;
@@ -73878,7 +73886,16 @@
         return this.then(null, g);
       };
       SP.prototype.finally = function (f) {
-        return this.then(f, f);
+        return this.then(
+          function (v) {
+            f();
+            return v;
+          },
+          function (e) {
+            f();
+            throw e;
+          }
+        );
       };
       SP.resolve = function (v) {
         return new SP(function (ok) {
@@ -74148,10 +74165,8 @@
           seen.join(' ')
         );
         T.eq('a read half done is half of the part that reads', U.loadShare('headband', 0.5, 0, 0, []), 0.3);
-        T.eq('the time left comes from the load itself: 4 s for a quarter is 12 s more', U.loadLeft(undefined, 50, 0.25, 4, 4), 12);
-        T.eq('a pace of this page answers before any step does', U.loadLeft(0.1, 50, 0, 0, 1), 4);
-        T.eq('∅ too little behind gives no time', U.loadLeft(undefined, 50, 0.05, 1, 1), null);
-        T.eq('∅ a load past its estimate gives no time, never 0', [U.loadLeft(0.1, 50, 0, 0, 5), U.loadLeft(0.1, 50, 0, 0, 9)], [null, null]);
+        T.eq('the whole load comes from the load itself: 4 s for a quarter is 16 s', U.loadWhole(0.25, 4), 16);
+        T.eq('∅ too little behind gives no time', U.loadWhole(0.05, 1), null);
       } else T.skip('PPGUI.loadStep', 'the render file is not loaded in this runner');
 
       if (src.length < 1000 || !P) {
@@ -74169,17 +74184,39 @@
       /* A worker of this thread: the real body, and the copy that a message makes. A copy refuses a function. */
       var lane = function (scope, needs) {
         var doc = { body: { dataset: {} } },
-          st = { doc: doc, ended: 0, said: 0 };
+          st = { doc: doc, ended: 0, said: 0, ms: 0, beat: null };
+        var clock = {
+          set: function (f) {
+            st.beat = f;
+            return 1;
+          },
+          off: function () {
+            st.beat = null;
+          },
+          now: function () {
+            return st.ms;
+          }
+        };
+        /* `n` beats of the limit of silence, `each` ms apart */
+        st.wait = function (n, each) {
+          for (var k = 0; k < n && st.beat; k++) {
+            st.ms += each;
+            st.beat();
+          }
+        };
         var api = new Function(
           'DSP',
           'window',
           'document',
           'Promise',
           'console',
+          'setInterval',
+          'clearInterval',
+          'performance',
           'st',
           'scope',
           'needs',
-          code + '\nfunction _laneWorker() { if (!scope) return null; _laneBody(scope, needs, _ppgSteps); return st.worker; }' + '\nreturn openLane();'
+          code + '\nfunction _laneWorker() { if (!scope) return null; _laneBody(scope, needs, _ppgSteps); return st.worker; }' + '\nreturn openLane(60);'
         );
         st.worker = {
           postMessage: function (m) {
@@ -74193,7 +74230,7 @@
           scope.postMessage = function (m) {
             st.worker.onmessage({ data: structuredClone(m) });
           };
-        st.lane = api(P, { PPGDSP: P }, doc, rig.SP, { warn: function () {} }, st, scope, needs || ['PPGDSP']);
+        st.lane = api(P, { PPGDSP: P }, doc, rig.SP, { warn: function () {} }, clock.set, clock.off, clock, st, scope, needs || ['PPGDSP']);
         st.run = function (step, data) {
           var got = {};
           rig.SP.resolve(
@@ -74260,6 +74297,116 @@
       }).run('parse', { text: 'x', opts: null });
       T.eq('a refusal of the parser keeps the fields that it carries', no.err && [no.err.message, no.err.reason, no.err.fs, no.err.replies], ['no rate', 'rate-refused', 9, 4]);
 
+      /* A worker with no word, and a person who presses Stop. */
+      T.eq('CONTROL · a step that answered leaves no clock behind', far.beat, null);
+      var mute = lane({ PPGDSP: P }),
+        word = mute.worker.postMessage;
+      mute.worker.postMessage = function () {};
+      var rMute = mute.run('parse', { text: text, opts: null });
+      mute.wait(59, 1000);
+      T.eq('59 s with no word end nothing', [rMute.err, mute.ended], [undefined, 0]);
+      mute.wait(1, 3600000);
+      T.eq(
+        'an hour of sleep counts as 2 s, and past the limit the step gives its reason',
+        [rMute.err && rMute.err.message, mute.ended, mute.beat],
+        ['no answer from the calculation in 60 s', 1, null]
+      );
+      mute.worker.postMessage = word;
+      T.ok('…and the next recording gets a new worker', !!both(mute) && mute.doc.body.dataset.lane === 'worker');
+      mute = lane({ PPGDSP: P });
+      mute.worker.postMessage = function () {};
+      rMute = mute.run('parse', { text: text, opts: null });
+      mute.wait(50, 1000);
+      mute.worker.onmessage({ data: { id: 1, pct: 42, msg: 'x' } });
+      mute.wait(50, 1000);
+      T.eq('a word of the worker starts the limit again', [rMute.err, mute.said], [undefined, 1]);
+      mute.lane.end();
+      T.eq('the end of the drop ends the step that waits, and its clock', [rMute.err && rMute.err.message, mute.ended, mute.beat], ['stopped', 1, null]);
+
+      /* The adapter: the drops that run, and the panel that shows the newest one. */
+      var rsrc = (env.sources || {})['ppgdex-render.js'] || '',
+        ra = rsrc.indexOf('  const LOAD_STEPS = '),
+        rb = rsrc.indexOf('  global.PPGUI = {');
+      T.ok('the load part of ppgdex-render.js is present', ra > 0 && rb > ra, ra + ' ' + rb);
+      if (ra > 0 && rb > ra) {
+        var panel = function (change) {
+          var L = _ringRec(),
+            ms = { t: 0 };
+          var load = new Function('window', 'performance', (change || String)(rsrc.slice(ra, rb)) + '\nreturn load;')(
+            { DexLoad: L },
+            {
+              now: function () {
+                return ms.t;
+              }
+            }
+          );
+          return { L: L, load: load, ms: ms };
+        };
+        var none = function () {};
+        var a = panel();
+        a.load.begin(1, { kind: 'file', mb: 100, stop: none });
+        a.load.step(1, 6, 'read');
+        T.eq('one drop opens the ring with its first step and no time', [a.L.log.slice(-1)[0], a.L.o.steps, a.L.left], ['1 read', 8, null]);
+        a.load.part(1, 1, [300, 100]);
+        a.ms.t = 6000;
+        a.load.step(1, 20, 'parse');
+        T.eq(
+          'the second of two recordings: its step, the time of the whole load, and its place',
+          [a.L.log.slice(-1)[0], a.L.o.steps, Math.round(a.L.left * 100) / 100, a.L.known[0]],
+          ['9 parse', 15, 7.5, 'Recording 2 of 2']
+        );
+        a.load.read(1, 0.5);
+        T.eq('a pace needs more than a very small file', [a.L.o.key, panelKey(1)], ['file', '']);
+        a.load.begin(2, { kind: 'file', mb: 100, stop: none });
+        a.load.step(2, 6, 'newer');
+        var n0 = a.L.log.length;
+        a.load.step(1, 42, 'older');
+        T.eq('an older drop does not write on the ring of the newer one', a.L.log.length, n0);
+        a.load.end(2, true);
+        T.eq('…and it gets the ring back when the newer one ends, with its own start', [a.L.log.slice(-2), a.L.o.since], [['ready', '10 older'], 0]);
+        var cut = 0;
+        a.load.begin(3, {
+          kind: 'file',
+          mb: 9,
+          stop: function () {
+            cut++;
+          }
+        });
+        a.load.step(3, 6, 'third');
+        a.L.o.stop();
+        T.eq('Stop ends the drop on the ring alone', [cut, a.L.log.slice(-1)[0]], [1, '10 older']);
+        n0 = a.L.log.length;
+        a.load.step(3, 42, 'late word');
+        a.load.end(3);
+        T.eq('…and a late word of the stopped drop opens no ring', a.L.log.length, n0);
+        a.load.end(null);
+        a.load.step(1, 62, 'after');
+        T.eq('Clear ends all of them', a.L.log.slice(-1)[0], 'gone');
+        var b = panel(function (v) {
+          return v.replace('id !== top()', 'false');
+        });
+        b.load.begin(1, { kind: 'file', mb: 9, stop: none });
+        b.load.begin(2, { kind: 'file', mb: 9, stop: none });
+        b.load.step(2, 6, 'newer');
+        b.load.step(1, 6, 'older');
+        T.eq('PLANT · with no test of the newest, the older drop writes on its ring', b.L.log.slice(-1)[0], '1 older');
+      }
+      function panelKey(mb) {
+        var p = panel();
+        p.load.begin(1, { kind: 'file', mb: mb, stop: none });
+        p.load.step(1, 6, 'x');
+        return p.L.o.key;
+      }
+
+      var page0 = (env.srcHtml || {})['PpgDex.src.html'] || '';
+      if (page0)
+        T.ok(
+          'the page holds the shared panel, its style and its script',
+          page0.indexOf('<div id="dxLoad" hidden></div>') > 0 && page0.indexOf('href="dex-load.css"') > page0.indexOf('href="dex-ui.css"') && page0.indexOf('src="dex-load-render.js"') > 0,
+          'the marks of the panel'
+        );
+      else T.skip('PpgDex.src.html readable', 'not in this lane');
+
       var drawn = [];
       var draw = new Function(
         'Promise',
@@ -74303,9 +74450,9 @@
         T.skip('ppgdex-app.js readable', 'env.sources entry missing in this lane');
         return;
       }
-      var mk = function () {
+      var mk = function (change) {
         var rig = _dropRig(),
-          st = { shown: null, ok: '', refused: null, review: null, rig: rig };
+          st = { shown: null, ok: '', refused: null, review: null, rig: rig, L: _ringRec(), ended: 0 };
         var api = new Function(
           'ING',
           'DSP',
@@ -74321,15 +74468,17 @@
           'var allSessions = {}, edfSources = {}, activeKey = null, SCOPE = null, SEQ = 0, VIEW_SEQ = 0, CLEAR_SEQ = 0;\n' +
             'var keptSeq = {}, MUSE_RAW_RE = /_RAW\\.txt$/i, MUSE_REASON = {}, MUSE_SIGN = 1, MUSE_FOOT_HI_HZ = 1;\n' +
             'function classify() { return "ppg"; }\nfunction fnameStampMs() { return null; }\nfunction isMuse() { return false; }\n' +
-            'function ringTwinOf() { return null; }\nfunction progress() {}\n' +
+            'function ringTwinOf() { return null; }\nfunction progressBar() {}\n' +
             'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
             'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
             'var renderInTurns = renderSession, _drawn = 0;\nfunction renderSwitcher() {}\nfunction renderCrossNight() {}\nfunction joinMuseNight(a) { return a; }\n' +
-            'var none = function () {}, UI = { load: { begin: none, read: none, part: none, step: none, end: none } };\n' +
-            'function openLane() { var steps = _ppgSteps({ PPGDSP: DSP }); return { run: function (step, d, say) { return steps[step](d, say); }, end: none }; }\n' +
+            'var none = function () {}, UI = { load: { begin: function (_i, o) { st.stop = o.stop; st.mb = o.mb; }, read: none, part: none, step: none, end: none } };\n' +
+            'function openLane() { var steps = _ppgSteps({ PPGDSP: DSP }); return { run: function (step, d, say) { if (st.hook) st.hook(step, d); return steps[step](d, say); }, end: function () { st.ended++; } }; }\n' +
             rig.gen(_appSlice(T, src, '_ppgSteps')) +
-            rig.gen(_appSlice(T, src, 'loadFiles')) +
+            src.slice(src.indexOf('  const ASK_MB = '), src.indexOf('  function loadFiles(')) +
+            _appSlice(T, src, 'loadFiles') +
+            rig.gen((change || String)(_appSlice(T, src, 'readFiles'))) +
             _appSlice(T, src, 'clearAll') +
             _appSlice(T, src, 'partGapText') +
             _appSlice(T, src, 'showPartGap') +
@@ -74374,6 +74523,7 @@
           rig.SP,
           rig.el,
           {
+            DexLoad: st.L,
             PpgDex: {
               loadOwnExport: function () {
                 return { ok: true };
@@ -74467,6 +74617,53 @@
       T.eq('after Clear all an older read adds no session', s.api.keys(), '');
       T.eq('…and shows none', s.shown, null);
       T.eq('…and writes no refusal', s.refused, null);
+
+      /* Stop, and the question before very large files. */
+      s = mk();
+      r = s.rig;
+      s.drop(r.file('a.txt', '1'));
+      s.stop();
+      T.ok('Stop ends the worker, and the page says so', s.ended === 1 && /^The load was stopped\. No session was added\.$/.test(s.err), s.err);
+      r.end('a.txt');
+      T.eq('…and a read that ends later adds nothing and refuses nothing', [s.api.keys(), s.shown, s.refused], ['', null, null]);
+      s.drop(r.file('b.txt', '2'));
+      r.end('b.txt');
+      T.eq('CONTROL · the next drop loads', [s.shown, s.ok], ['b.txt@1', 'Analyzed 1 session · 1 loaded total.']);
+      var inSecond = function (change) {
+        s = mk(change);
+        r = s.rig;
+        s.hook = function (step, d) {
+          if (step === 'parse' && d.text === '2') s.stop();
+        };
+        s.drop(r.file('one.txt', '11'), r.file('two.txt', '2'));
+        r.end('one.txt');
+        r.end('two.txt');
+      };
+      inSecond();
+      T.eq(
+        'Stop in the second recording keeps the first, and the message names both facts',
+        [s.api.keys(), s.ok, s.refused],
+        ['11', 'The load was stopped. Analyzed 1 session · 1 loaded total.', null]
+      );
+      inSecond(function (v) {
+        return v.split('if (stopped) break;').join('');
+      });
+      T.eq('PLANT · with no test of Stop, the second recording comes too', s.api.keys(), '2,11');
+      s = mk();
+      r = s.rig;
+      s.L.asks = true;
+      s.drop(r.file('large.txt', '1'));
+      T.eq('the question gets the size of the files, and nothing runs before the answer', [s.L.ask.mb, s.L.ask.limit, s.mb], [0.000009, 1000, undefined]);
+      s.L.ask.stop();
+      T.eq('"No" names the files', s.err, 'Not read, because you answered no: large.txt.');
+      s.drop(r.file('large.txt', '1'));
+      var late = s.L.ask;
+      s.L.asks = false;
+      s.drop(r.file('small.txt', '2'));
+      r.end('small.txt');
+      late.go();
+      r.end('large.txt');
+      T.eq('an answer after a newer drop still counts as the newest act', s.shown, 'large.txt@2');
     });
 
     group('PulseDex app — the newest drop keeps the view, and the chip names the file on the page', 'pulsedex-app · drop-order · clear-all · file-chip', function (T) {
