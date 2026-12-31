@@ -577,9 +577,10 @@
         last = blocks[blocks.length - 1];
       if (b <= a) continue;
       if (!w) {
-        const gap = absent[absent.length - 1];
-        if (gap && a - gap.b <= 1) gap.b = b;
-        else absent.push({ a, b, reason: 'none' });
+        const gap = absent[absent.length - 1],
+          why = p.reason === 'old-axis-rule' ? 'oldAxis' : 'none';
+        if (gap && gap.reason === why && a - gap.b <= 1) gap.b = b;
+        else absent.push({ a, b, reason: why });
         continue;
       }
       if (last && last.s === w && a - last.b <= 1) last.b = b;
@@ -669,7 +670,7 @@
         id: 'in',
         lanes: built.defs,
         lane: (d) => lanes[d.id],
-        words: { none: 'this source has no value here' },
+        words: { none: 'this source has no value here', oldAxis: 'position not known: ' + OLD_AXIS },
         absentText: 'no value',
         how: 'Left: the value at the blue line. Drag to move the line.',
         key: words.length ? `<span>${words.join(' and ')}: a line marks each change</span>` : '',
@@ -873,7 +874,9 @@
         : card('clock', 'Shared time, oximeter and heart', '', '—', '', a ? 'the end of one recording is not known' : esc(noPair().card))
     );
     out.push(
-      p && fin(p.eventsNoPosition) ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events with no known position') : card('bell', 'No position', '', '—', '', esc(posWhy()))
+      p && fin(p.eventsNoPosition)
+        ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events at a time with no position in the file')
+        : card('bell', 'No position', '', '—', '', esc(posWhy()))
     );
     for (const s of (pb && pb.sources) || [])
       if (fin(s.cvhrIndex)) out.push(card('pulse', 'Heart rate waves (CVHR)', s.tier || 'periodic_breathing', nf(s.cvhrIndex), '/h', 'can go with periodic breathing, ' + esc(nameOf(s.node))));
@@ -1137,7 +1140,7 @@
     } else html('bi', none(biWhy));
     const rows = [];
     for (const q of (F.sleepSources && F.sleepSources.sources) || []) rows.push(['Awake, ' + clsName(q.id), share(q.counts && q.counts.wake, q.scored), 'cls:' + q.id]);
-    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored), 'cls:' + q.id]);
+    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored + R.clsOldAxis(q)), 'cls:' + q.id]);
     html('same', rows.length ? hbars(rows) : none('no source has an answer over the night'));
   }
   const goneText = (b) => ((b && b.absentSources) || []).map((q) => clsName(q.id) + ': ' + R.why.cls(q.reason) + (/[.]$/.test(R.why.cls(q.reason)) ? '' : '.')).join(' ');

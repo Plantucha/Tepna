@@ -93813,6 +93813,28 @@
         posText().every((t) => /not on the chest/.test(t)),
         posText().join(' | ')
       );
+      /* The strips over the night, with the position series of an old file: back, then two that it can exchange. */
+      var cellsOld = ['supine', null, null, 'prone', null].map((c, i) => ({ k: i, tMs: t0 + i * 300000, cls: c, reason: c ? null : i === 4 ? 'no-accelerometer' : 'old-axis-rule' })),
+        posture = { cellSec: 300, pairs: [], absentSources: [], sources: [{ id: 'ecg-posture', node: 'ECGDex', cells: cellsOld, windows: 5, scored: 2, counts: { supine: 1, prone: 1 } }] },
+        lanesOf = null,
+        plainTl = w.DexTimeline.create;
+      w.DexTimeline.create = (o) => {
+        lanesOf = o;
+        return plainTl(o);
+      };
+      var dips = { apnea: { matched: { desat: 1 }, total: { desat: 1 }, overlapHours: 8, findings: [{ tMs: t0 + 60000, type: 'confirmed_apnea_event', conf: 0.9, meta: { desatDepth: 5 } }] } };
+      draw({ posture: posture, ...dips });
+      var laneP = lanesOf && lanesOf.lane({ id: 'p' });
+      T.eq(
+        '🔴 the position lane says "not known" for the windows that an old file can exchange',
+        laneP && [laneP.blocks.map((x) => x.s).join(), laneP.absent.map((x) => x.reason + ':' + (x.b - x.a)).join(), laneP.value(400)].join(' '),
+        'back,front oldAxis:600,none:300 '
+      );
+      T.ok('🔴 and its words name the old axis rule', lanesOf && /^position not known: the file has the old axis rule/.test(lanesOf.words.oldAxis), lanesOf && lanesOf.words.oldAxis);
+      T.eq('🔴 the strip below the oxygen falls is hatched in these windows', (el('depth').innerHTML.match(/position not known/gi) || []).length, 3);
+      T.eq('🔴 the strip on "Do the Sources Agree?" gives the rule as the reason', (el('pos').innerHTML.match(/no value: the file has the old axis rule/gi) || []).length, 2);
+      T.ok('🔴 the share on the back counts the windows with no known side', /\b25\b/.test(plain(el('same').innerHTML)), plain(el('same').innerHTML));
+      w.DexTimeline.create = plainTl;
       draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
       T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));
       draw({ window: { ...noTime([{ node: 'MotionDex', reason: 'end-unknown' }]), overlapMin: 60 }, pairs: [openEnd, { a: 'OxyDex', b: 'ECGDex', overlap: { overlapMin: 60 }, aWin: {}, bWin: {} }] });
@@ -94160,6 +94182,11 @@
       );
       T.eq('🔴 the gray dots are the events that the card counts with no known position', gaps.gray, q.eventsNoPosition);
       T.ok('🔴 the card states that number', plain(one('events', 'No position')).indexOf(' ' + q.eventsNoPosition + ' ') > 0, plain(one('events', 'No position')));
+      T.ok(
+        '🔴 the card counts only an event at a time with no position, because a gray dot can also come from an old file',
+        plain(one('events', 'No position')).indexOf('with no position in the file') > 0,
+        plain(one('events', 'No position'))
+      );
       T.eq('🔴 the dots on the back are the events that the rate on the back counts', gaps.back, ((q.byBodyPosition || {}).supine || {}).events);
       T.ok('the note names the stripes of the strip', /Hatched: position not known\./.test(el('depthNote').textContent), el('depthNote').textContent);
       var full = night([]);
@@ -213780,7 +213807,7 @@
           return e;
         });
         var stages = o.stage === null ? null : Array.from({ length: N }, (_, k) => ({ tMin: k * 5, stage: (o.stage || truth)(k) }));
-        return mk('ECGDex', { timeseries: { epochs: eps, sleepStages: stages }, sleep: { stagesReason: o.why || null } }, start);
+        return mk('ECGDex', { timeseries: { postureRule: o.old ? undefined : 2, epochs: eps, sleepStages: stages }, sleep: { stagesReason: o.why || null } }, start);
       };
       var eeg = function (stageOf, start) {
         var s0 = start || t0;
@@ -213946,7 +213973,7 @@
         'supine:40:null,left:40:null,right:30:null,null:10:no-samples'
       );
       T.eq('∅ no posture gives no runs', M.postureRuns({ hasData: false }), null);
-      var motion = (stream) => mk('MotionDex', { motion: { postureRuns: runs, postureStream: stream } });
+      var motion = (stream) => mk('MotionDex', { motion: { postureRule: 2, postureRuns: runs, postureStream: stream } });
       var pos = (k) => (k < 10 ? 'supine' : k < 20 ? 'lateral' : 'prone');
       var pc = D.comparePosture([ecg({ pos: pos }), motion('chestAcc')]);
       T.eq('left and right count as one side posture', JSON.stringify(src(pc, 'motion-posture').counts), '{"supine":8,"lateral":14}');
@@ -213974,6 +214001,52 @@
       T.ok('an absent source shows its reason in words', R.sleepSourcesHtml(flat).indexOf('no export of this app is loaded') > 0);
       T.ok('the posture card says that both read one strap', ph.indexOf('two methods, not two sensors') > 0);
       T.ok('the arm sensor gets its own warning', R.postureHtml(D.comparePosture([ecg({ pos: pos }), motion('acc')])).indexOf('An arm can turn') > 0);
+      /* One made-up body in an old file and in a new one. The old axis rule exchanged upright and side. */
+      var bodyAt = (k) => (k < 8 ? 'supine' : k < 14 ? 'lateral' : k < 20 ? 'upright' : 'prone'),
+        swap = { lateral: 'upright', upright: 'lateral' },
+        said = (old, k) => (old && swap[bodyAt(k)]) || bodyAt(k),
+        eOf = (old, at) => ecg({ old: old, pos: at || ((k) => said(old, k)) }),
+        mOf = (old, at) =>
+          mk('MotionDex', {
+            motion: {
+              postureRule: old ? undefined : 2,
+              postureStream: 'chestAcc',
+              postureRuns: Array.from({ length: N }, (_, k) => ({ startMs: t0 + k * 5 * MIN, endMs: t0 + (k + 1) * 5 * MIN, pos: (at || ((q) => said(old, q)))(k), reason: null }))
+            }
+          }),
+        verdict = (a, b) => {
+          var q = D.comparePosture([a, b]).pairs[0];
+          return [q.agreePct, q.reason, q.kappa, q.kappaReason, q.kappaFew].map(String).join(' ');
+        },
+        noPair = 'null old-axis-rule null old-axis-rule null';
+      T.eq('CONTROL · two new files of one body agree', verdict(eOf(false), mOf(false)), '100 null 1 null true');
+      T.eq('🔴 an old ECGDex file gives no agreement', verdict(eOf(true), mOf(false)), noPair);
+      T.eq('🔴 an old MotionDex file gives no agreement', verdict(eOf(false), mOf(true)), noPair);
+      T.eq('🔴 two old files give no agreement', verdict(eOf(true), mOf(true)), noPair);
+      var flatBody = (k) => (k < 12 ? 'supine' : 'prone');
+      T.eq('🔴 an old file with only back and front gives no agreement', verdict(eOf(true, flatBody), mOf(false, flatBody)), noPair);
+      var oldPc = D.comparePosture([eOf(true), mOf(true)]);
+      ['ecg-posture', 'motion-posture'].forEach((id) => {
+        var q = src(oldPc, id);
+        T.eq('🔴 in an old file, back and front keep their class and the other windows have none · ' + id, JSON.stringify([q.counts, q.scored, q.windows]), '[{"supine":8,"prone":4},12,24]');
+        T.eq('🔴 and each such window has the old axis rule as its reason · ' + id, q.cells.filter((c) => c.reason === 'old-axis-rule').length, 12);
+      });
+      T.eq(
+        '🔴 an old file with only side and upright gives no source, and the reason is the rule',
+        gone(D.comparePosture([eOf(true, (k) => (k < 9 ? 'lateral' : 'upright')), mOf(false)]), 'ecg-posture'),
+        'old-axis-rule'
+      );
+      var row = R.postureHtml(D.comparePosture([eOf(true), mOf(false)]));
+      T.eq(
+        '🔴 the table gives no share for side and upright of the old file, and the back is a share of all its windows',
+        (row.match(/<tbody>[\s\S]*?<\/tbody>/) || [''])[0]
+          .split('</tr>')
+          .slice(0, 2)
+          .map((x) => (x.match(/<td(?: class="mono")?>[^<]*/g) || []).map((y) => y.replace(/.*>/, '')).join('|'))
+          .join(' / '),
+        '— old axis rule|— old axis rule|17 %|33 %|12 of 24 / 25 %|25 %|17 %|33 %|24 of 24'
+      );
+      T.ok('🔴 and the pair gives the reason in words', row.split('the file has the old axis rule').length === 3, String(row.split('the file has the old axis rule').length));
       T.ok('an empty comparison draws no graph', (R.sleepSourcesHtml(null) + R.postureHtml(null)).indexOf('<svg') < 0);
       T.ok('a reason from a file is escaped', R.sleepSourcesHtml(D.compareSleepSources([ecg({ stage: null, why: '<b>x' }), eeg()])).indexOf('<b>x') < 0);
       T.ok(
