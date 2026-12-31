@@ -5530,7 +5530,7 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0, LANE = null;\n' +
         [
           'activeModel',
           'activeWhy',
@@ -5543,8 +5543,14 @@
           'nightStatus',
           'fileNames',
           'ignoredNote',
+          'laneEnd',
+          'hasLane',
+          'loadPanel',
+          'away',
           'ingestFiles',
           'showFrame',
+          'showNight',
+          'channelLine',
           '_sqObject',
           '_sqSet',
           'renderSqTable',
@@ -71854,6 +71860,608 @@
       T.ok('Clear all holds no id list of its own', !/egHypnoCard|egArchCard|egBandsCard/.test(cl), 'a hard-coded card id is back in the Clear all handler');
     });
 
+    /* THE ANALYSIS WORKER OF EEGDex (board #32088, unit 1; the four cases are Tern #32091). The whole app runs
+       over a stub page and a stub worker, and the leg sends each answer, so the leg chooses the order. */
+    group('EEGDex app — the worker: no half night leaves the page, and the newest night owns it', 'eegdex-app · worker · loading · stale-export', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '';
+      if (src.length < 1000) {
+        T.skip('eegdex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      function mk(change) {
+        var st = { shown: null, plan: null, cleared: 0, built: 0, pageRuns: 0, workers: [], load: [], quiet: null };
+        var body = src.replace(/^import .*$/gm, '');
+        if (change) {
+          var was = body;
+          body = change(body);
+          T.ok('the plant changed the source', was !== body, 'the planted text is gone from the app');
+        }
+        var els = {};
+        var el = function (id) {
+          if (!els[id])
+            els[id] = {
+              style: {},
+              on: {},
+              textContent: '',
+              classList: { toggle: function () {}, add: function () {}, remove: function () {} },
+              addEventListener: function (k, f) {
+                this.on[k] = f;
+              }
+            };
+          return els[id];
+        };
+        function Now(run) {
+          var v;
+          run(function (x) {
+            v = x;
+          });
+          return SP(v);
+        }
+        function SP(v) {
+          return {
+            then: function (fn) {
+              var r = fn(v);
+              return r && r.then ? r : SP(r);
+            }
+          };
+        }
+        Now.resolve = SP;
+        function Reader() {}
+        Reader.prototype.readAsText = Reader.prototype.readAsArrayBuffer = function (f) {
+          this.result = f.data;
+          this.onload();
+        };
+        function StubWorker() {
+          if (st.noStart) throw new Error('no worker');
+          this.sent = [];
+          this.ended = false;
+          st.workers.push(this);
+        }
+        StubWorker.prototype.postMessage = function (d) {
+          this.sent.push(d);
+        };
+        StubWorker.prototype.terminate = function () {
+          this.ended = true;
+        };
+        var load = {};
+        ['start', 'step', 'late', 'done', 'fail', 'stop'].forEach(function (k) {
+          load[k] = function (v) {
+            st.load.push(k === 'fail' ? 'fail ' + v : k);
+            /* The real panel ends its watch in each of these, so the app starts a new one (Tern #32124). */
+            if (k !== 'step') st.quiet = null;
+          };
+        });
+        load.watch = function (sec, then) {
+          st.quiet = then;
+        };
+        new Function('EEGDSP', 'EEGUI', 'document', 'window', 'location', 'FileReader', 'Promise', 'Worker', 'URL', 'Blob', body)(
+          {
+            ingestEDF: function (buf) {
+              return { ok: true, id: buf, channel: 'C4' };
+            },
+            genOvernight: function () {
+              return { ok: true, id: 'page demo', channel: 'S' };
+            },
+            compute: function (frame) {
+              st.pageRuns++;
+              return { id: 'page ' + frame.id };
+            },
+            buildNodeExport: function () {
+              st.built++;
+              return { signalQuality: {} };
+            }
+          },
+          {
+            renderSummary: function (r, plan) {
+              st.shown = r ? r.id : null;
+              st.plan = plan || null;
+            },
+            clearSummary: function () {
+              st.shown = null;
+              st.cleared++;
+            },
+            synthNote: function () {
+              return '';
+            },
+            streamLossText: (env.EEGUI || {}).streamLossText,
+            sqTable: function () {
+              return '';
+            }
+          },
+          {
+            getElementById: el,
+            querySelector: function () {
+              return { textContent: st.noText ? ' ' : 'inline' };
+            },
+            readyState: 'complete',
+            body: el('body'),
+            addEventListener: function () {}
+          },
+          {
+            DexLoad: load,
+            EEGNET: {
+              NIN: 1,
+              runPrepared: function () {
+                return { posterior: [[1]] };
+              }
+            }
+          },
+          { hash: '' },
+          Reader,
+          Now,
+          StubWorker,
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          function () {}
+        );
+        st.drop = function (f) {
+          el('egInput').on.change({ target: { files: [f] } });
+          return st.workers[st.workers.length - 1];
+        };
+        st.click = function (id) {
+          el(id).on.click();
+          return st.workers[st.workers.length - 1];
+        };
+        st.status = function () {
+          return el('egStatus').textContent;
+        };
+        st.armed = function () {
+          return el('egExport').disabled === false;
+        };
+        /* The quality card reads the export object too, so the count is that of the click alone. */
+        st.forced = function () {
+          var n = st.built;
+          el('egExport').on.click();
+          return st.built - n;
+        };
+        return st;
+      }
+      var night = function (n) {
+        return { name: n, size: 1e6, data: n };
+      };
+      var net = { name: 'm.json', size: 9, data: JSON.stringify({ schema: 'tepna.stage-net/1', id: 'mine', mu: [0], sd: [1] }) };
+      var say = function (w, d) {
+        w.onmessage({ data: d });
+      };
+      function first(w, id) {
+        say(w, { type: 'ready' });
+        say(w, { type: 'frame', frame: { ok: true, channel: 'C4' } });
+        say(w, { type: 'first', r: { id: id + ' first' }, sec: 1 });
+      }
+
+      /* The order of one night. */
+      var s = mk(),
+        w = s.drop(night('a.edf'));
+      T.eq('the file waits until the worker has named each part that it needs', w.sent.length, 0);
+      first(w, 'a');
+      T.eq(
+        'the worker gets the night, then the run with the stages',
+        w.sent.map(function (d) {
+          return d.type + (d.kind ? ' ' + d.kind : '');
+        }),
+        ['night edf', 'stages']
+      );
+      T.eq('the first figures stand on the page', s.shown, 'a first');
+      T.ok('…and the line says that the stages are not ready', /The sleep stages are not ready yet\.$/.test(s.status()), s.status());
+
+      /* Case 1: no first result reaches a file. */
+
+      T.eq('case 1 · during the stages the export is off, and a forced click builds nothing', [s.armed(), s.forced()], [false, 0]);
+      say(w, { type: 'done', run: 1, r: { id: 'a last' } });
+      T.eq('the second run is the night of the page, and the export is on', [s.shown, s.armed(), s.load[s.load.length - 1] !== 'late'], ['a last', true, true]);
+      T.ok('…and the line has no word about waiting', !/not ready/.test(s.status()), s.status());
+      T.eq('the page itself computed nothing', s.pageRuns, 0);
+
+      /* Case 2: an answer of the night before never reaches the new page. */
+      function second(change) {
+        var q = mk(change),
+          old = q.drop(night('a.edf'));
+        first(old, 'a');
+        var on = q.drop(night('b.edf'));
+        first(on, 'b');
+        say(old, { type: 'done', run: 1, r: { id: 'a last' } });
+        return { q: q, old: old, on: on };
+      }
+      var c = second();
+      T.eq('case 2 · the first worker is ended, and its late answer changes nothing', [c.old.ended, c.q.shown, c.q.armed()], [true, 'b first', false]);
+      say(c.on, { type: 'done', run: 1, r: { id: 'b last' } });
+      T.eq('…and the second night ends as itself', c.q.shown, 'b last');
+      var plant = second(function (t) {
+        return t.replace('if (LANE === lane && seq >= NIGHT_SEQ) laneTakes(lane, e.data);', 'laneTakes(lane, e.data);');
+      });
+      T.eq('PLANT · with no test of the worker, the old night takes the page', plant.q.shown, 'a last');
+      s = mk();
+      w = s.drop(night('a.edf'));
+      first(w, 'a');
+      s.click('egClear');
+      say(w, { type: 'done', run: 1, r: { id: 'a last' } });
+      T.eq('Clear during the stages ends the worker and keeps the page empty', [w.ended, s.shown, s.armed()], [true, null, false]);
+
+      /* A model that arrives during the stages is a new run, and the older run counts for nothing. */
+      s = mk();
+      w = s.drop(night('a.edf'));
+      first(w, 'a');
+      s.drop(net);
+      T.eq('a model file during the stages starts a second run with that model', [w.sent[2].run, w.sent[2].model && w.sent[2].model.id], [2, 'mine']);
+      say(w, { type: 'done', run: 1, r: { id: 'old model' } });
+      T.eq('…and the answer of the older run is left out', [s.shown, s.armed()], ['a first', false]);
+      say(w, { type: 'done', run: 2, r: { id: 'new model' } });
+      T.eq('…and the answer of the newer run is the night', [s.shown, s.armed()], ['new model', true]);
+
+      /* Case 4: a worker that fails, dies or says nothing. */
+      [
+        [
+          'an error message',
+          function (q, x) {
+            say(x, { type: 'error', run: 1, message: 'WHY' });
+          },
+          'WHY'
+        ],
+        [
+          'a dead worker',
+          function (q, x) {
+            x.onerror({ message: 'WHY' });
+          },
+          'WHY'
+        ],
+        [
+          'an answer that cannot be read',
+          function (q, x) {
+            x.onmessageerror();
+          },
+          'could not be read'
+        ],
+        [
+          'silence',
+          function (q) {
+            q.quiet();
+          },
+          'no answer from the calculation in'
+        ]
+      ].forEach(function (k) {
+        var q = mk(),
+          x = q.drop(night('a.edf'));
+        first(x, 'a');
+        k[1](q, x);
+        var last = q.load[q.load.length - 1];
+        T.ok('case 4 · ' + k[0] + ' puts the reason in the place of the rings', /^fail No sleep stages/.test(last) && last.indexOf(k[2]) > 0, last);
+        T.ok('…and on the line of the night', /No sleep stages and no export/.test(q.status()) && q.status().indexOf(k[2]) > 0, q.status());
+
+        T.eq('…the first figures stay, the worker is ended and nothing exports', [q.shown, x.ended, q.armed(), q.forced()], ['a first', true, false, 0]);
+        q.drop(net);
+        T.eq('…and a model file after the failure starts no calculation of a night that left', [q.pageRuns, q.shown], [0, 'a first']);
+        q = mk();
+        x = q.drop(night('a.edf'));
+        say(x, { type: 'ready' });
+        if (k[0] === 'an error message') say(x, { type: 'error', message: 'WHY' });
+        else k[1](q, x);
+        T.ok('…and before the first figures the line names the file and the reason', /^a\.edf — no EEG analyzed/.test(q.status()) && q.status().indexOf(k[2]) > 0, q.status());
+        T.eq('…with no ring left', q.load[q.load.length - 1], 'stop');
+      });
+
+      /* A page with no usable worker computes the night itself. */
+      s = mk();
+      s.noText = true;
+      s.drop(night('a.edf'));
+      T.eq('with no inline script text the page computes the night', [s.workers.length, s.shown, s.armed()], [0, 'page a.edf', true]);
+      s = mk();
+      s.noStart = true;
+      s.drop(night('a.edf'));
+      T.eq('a worker that cannot start leaves the night to the page', [s.shown, s.armed()], ['page a.edf', true]);
+      s = mk();
+      w = s.drop(night('a.edf'));
+      say(w, { type: 'cannot', message: 'EEGDSP' });
+      T.eq('a worker with an absent part leaves the night to the page', [w.ended, s.shown, s.armed()], [true, 'page a.edf', true]);
+      s = mk();
+      w = s.click('egDemo');
+      w.onerror({ message: 'x' });
+      T.eq('…and the example night too, with no second worker', [s.workers.length, s.shown], [1, 'page page demo']);
+
+      /* The two nights that end early. */
+      s = mk();
+      w = s.drop(night('a.edf'));
+      say(w, { type: 'ready' });
+      say(w, { type: 'frame', frame: { ok: false, reason: 'no-eeg-channel' } });
+      T.ok('a refused file gives the reason of the reader', /^a\.edf — no EEG analyzed: no-eeg-channel/.test(s.status()), s.status());
+      T.eq('…and its worker is ended', w.ended, true);
+      s = mk();
+      w = s.drop(night('a.edf'));
+      say(w, { type: 'ready' });
+      say(w, { type: 'frame', frame: { ok: true, channel: 'C4' } });
+      say(w, { type: 'first', r: { id: 'x', err: 'no usable epoch' }, sec: 1 });
+      T.eq('a refused night shows no first figures', s.shown, null);
+      say(w, { type: 'done', run: 1, r: { id: 'x', err: 'no usable epoch' } });
+      T.eq('…and it exports nothing', [s.shown, s.armed()], ['x', false]);
+      T.ok('…and the line gives the reason', /no usable epoch/.test(s.status()), s.status());
+
+      /* The planned stages of the example night reach both pictures. */
+      s = mk();
+      w = s.click('egDemo');
+      say(w, { type: 'ready' });
+      say(w, { type: 'frame', frame: { ok: true, channel: 'S', truth: 'PLAN' } });
+      say(w, { type: 'first', r: { id: 'd first' }, sec: 1 });
+      var p1 = s.plan;
+      say(w, { type: 'done', run: 1, r: { id: 'd last' } });
+      T.eq('the example night keeps its plan in both pictures', [p1, s.plan], ['PLAN', 'PLAN']);
+    });
+
+    group('EEGDex worker — its body gives the result of the page, and it holds each part that it needs', 'eegdex-app · eegdex-dsp · worker · parity', function (T) {
+      var src = (env.sources || {})['eegdex-app.js'] || '',
+        D = env.EEGDSP;
+      if (src.length < 1000 || !D) {
+        T.skip('eegdex-app.js readable', 'env.sources entry or EEGDSP missing in this lane');
+        return;
+      }
+      var body = new Function(_appSlice(T, src, 'laneBody') + '\nreturn laneBody;')();
+      var facts = /var FRAME_FACTS = \[([^\]]*)\]/.exec(src)[1].match(/[\w]+/g);
+      function mk(DSP, needs) {
+        var w = {
+          EEGDSP: DSP,
+          performance: {
+            now: function () {
+              return 0;
+            }
+          },
+          out: []
+        };
+        w.postMessage = function (d) {
+          w.out.push(d);
+        };
+        body(w, needs || ['EEGDSP'], facts);
+        return w;
+      }
+      var plan = { durSec: 1800, scenario: 'artefactual', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) };
+      var w = mk(D),
+        page = D.genOvernight(plan);
+      T.eq('a worker with each part says that it is ready', w.out[0].type, 'ready');
+      w.onmessage({ data: { type: 'night', kind: 'demo', data: plan } });
+      w.onmessage({ data: { type: 'stages', run: 4, model: null } });
+      var by = function (t) {
+        return w.out.filter(function (d) {
+          return d.type === t;
+        })[0];
+      };
+      T.eq('the last run holds the bytes of the result of the page', JSON.stringify(by('done').r) === JSON.stringify(D.compute(page, { model: null })), true);
+      T.eq('…and the number of its run', by('done').run, 4);
+      T.eq('the first run is the same analysis with no model', JSON.stringify(by('first').r) === JSON.stringify(D.compute(page, {})), true);
+      T.eq(
+        'the facts of the frame hold no signal and no function',
+        Object.keys(by('frame').frame).filter(function (k) {
+          return facts.indexOf(k) < 0 || typeof by('frame').frame[k] === 'function';
+        }),
+        []
+      );
+
+      w = mk(D, ['EEGDSP', 'EEGNET']);
+      T.eq('a worker with an absent part names it', [w.out[0].type, w.out[0].message], ['cannot', 'EEGNET']);
+      w = mk({
+        ingestEDF: function () {
+          throw new Error('BAD HEADER');
+        }
+      });
+      w.onmessage({ data: { type: 'night', kind: 'edf', data: null } });
+      T.eq('a header that the reader refuses gives its reason, as on the page', w.out[1].frame, { ok: false, reason: 'edf-header-refused — BAD HEADER' });
+      T.eq('…and no analysis runs', w.out.length, 2);
+      w = mk({
+        ingestEDF: function () {
+          return { ok: true };
+        },
+        compute: function () {
+          throw new Error('WHY');
+        }
+      });
+      w.onmessage({ data: { type: 'night', kind: 'edf', data: null } });
+      T.eq('an analysis that throws gives its reason', [w.out[2].type, w.out[2].message], ['error', 'WHY']);
+      w.onmessage({ data: { type: 'stages', run: 3, model: null } });
+      T.eq('…with the number of its run', [w.out[3].type, w.out[3].run], ['error', 3]);
+
+      /* The page source and the list of the worker. */
+      var html = (env.srcHtml || {})['EEGDex.src.html'] || '';
+      if (!html) {
+        T.skip('the page source of EEGDex', 'EEGDex.src.html is not in this lane');
+        return;
+      }
+      var list = /var LANE_SCRIPTS = \[([^\]]*)\]/
+        .exec(src)[1]
+        .match(/'[^']+'/g)
+        .map(function (n) {
+          return n.slice(1, -1);
+        });
+      var at = list.map(function (n) {
+        return html.indexOf('src="' + n + '"');
+      });
+      T.ok(
+        'each script of the worker is a script of the page',
+        at.every(function (i) {
+          return i > 0;
+        }),
+        list
+          .filter(function (_n, i) {
+            return at[i] < 0;
+          })
+          .join(', ')
+      );
+      T.ok(
+        '…in the order of the page',
+        at.every(function (v, i) {
+          return !i || v > at[i - 1];
+        }),
+        list.join(', ')
+      );
+      T.ok('the page holds the empty box of the load panel, hidden', html.indexOf('<div id="dxLoad" hidden></div>') > 0, 'dxLoad');
+    });
+
+    group('Shared load panel — a time stands only on a measured pace, and a ring always ends', 'dex-load · shared · loading', function (T) {
+      var src = (env.sources || {})['dex-load-render.js'] || '';
+      if (!src) {
+        T.skip('dex-load-render.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      function mk() {
+        var st = { t: 0, tick: null, say: '', cls: {} };
+        function node() {
+          var n = {
+            kids: [],
+            textContent: '',
+            hidden: false,
+            className: '',
+            style: {
+              setProperty: function (k, v) {
+                if (k === '--ld-say') st.say = v;
+              }
+            },
+            setAttribute: function () {},
+            append: function () {
+              for (var i = 0; i < arguments.length; i++)
+                if (typeof arguments[i] === 'string') n.textContent += arguments[i];
+                else n.kids.push(arguments[i]);
+            },
+            replaceChildren: function () {
+              n.kids = Array.prototype.slice.call(arguments);
+            }
+          };
+          Object.defineProperty(n, 'lastChild', {
+            get: function () {
+              return n.kids[n.kids.length - 1];
+            }
+          });
+          return n;
+        }
+        var body = node(),
+          box = node();
+        box.id = 'dxLoad';
+        box.hidden = true;
+        body.kids.push(box);
+        body.classList = {
+          add: function (k) {
+            st.cls[k] = true;
+          },
+          remove: function () {
+            for (var i = 0; i < arguments.length; i++) delete st.cls[arguments[i]];
+          },
+          contains: function (k) {
+            return !!st.cls[k];
+          }
+        };
+        var find = function (n, id) {
+          if (n.id === id) return n;
+          for (var i = 0; i < n.kids.length; i++) {
+            var r = find(n.kids[i], id);
+            if (r) return r;
+          }
+          return null;
+        };
+        var win = { scrollTo: function () {} };
+        new Function('document', 'window', 'performance', 'setInterval', 'clearInterval', src)(
+          {
+            body: body,
+            createElement: node,
+            getElementById: function (id) {
+              return find(body, id);
+            }
+          },
+          win,
+          {
+            now: function () {
+              return st.t * 1000;
+            }
+          },
+          function (f) {
+            st.tick = f;
+            return 1;
+          },
+          function () {
+            st.tick = null;
+          }
+        );
+        st.L = win.DexLoad;
+        st.go = function (sec) {
+          for (var i = 0; i < sec * 2; i++) {
+            st.t += 0.5;
+            if (st.tick) st.tick();
+          }
+        };
+        st.txt = function (id) {
+          var n = find(body, id);
+          return n && n.textContent;
+        };
+        st.box = box;
+        st.classes = function () {
+          return Object.keys(st.cls).sort().join(' ');
+        };
+        return st;
+      }
+      var s = mk();
+      s.L.start({ title: 'T', steps: 4, key: 'a', size: 10 });
+      s.L.step(2, 'reading');
+      T.eq('a first load shows its step', [s.txt('ldAt'), s.txt('ldStep'), s.classes(), s.box.hidden], ['2 / 4', 'Step 2 of 4: reading', 'is-loading', false]);
+      s.go(5);
+      T.eq('…and no time, because this page measured nothing yet', s.txt('ldLeft'), '');
+      s.L.late({ text: 'Stages', key: 'b', size: 10, sec: null });
+      T.eq('the first figures end the outline, and the waiting parts name their step', [s.classes(), s.box.hidden, s.say], ['is-late', true, '"Stages"']);
+      s.go(20);
+      s.L.done();
+      T.eq('at the end no ring is left and the clock stops', [s.classes(), s.tick], ['', null]);
+      s.L.start({ title: 'T', steps: 4, key: 'a', size: 20 });
+      s.L.step(1, 'x');
+      T.eq('the second load reads the pace of the first: 5 s for 10 give 10 s for 20', s.txt('ldLeft'), 'About 10 s left');
+      s.go(4);
+      T.eq('…and the time counts down', s.txt('ldLeft'), 'About 6 s left');
+      s.go(8);
+      T.eq('…and a load that is slower shows no time, and never 0 s', s.txt('ldLeft'), '');
+      s.L.late({ text: 'Stages', key: 'c', size: 1, sec: 7 });
+      T.eq('an estimate of the app gives a time too', s.say, '"About 7 s left"');
+      s.go(2);
+      s.L.late({ text: 'Stages', key: 'c', size: 1, sec: 7 });
+      s.go(1);
+      T.eq('a waiting part that starts again gives no pace', s.say, '"About 6 s left"');
+      s.L.fail('It "stopped"');
+      T.eq('a failure puts its words in the place of the ring', [s.classes(), s.say, s.tick], ['is-late-off', '"It \\"stopped\\""', null]);
+      s.L.start({ title: 'T', steps: 4, key: 'z', size: 1 });
+      T.eq('the next load takes the reason away', s.classes(), 'is-loading');
+      s.L.fail('x');
+      T.eq('a failure before the first figures leaves no ring and no outline', [s.classes(), s.box.hidden], ['', true]);
+
+      /* The limit of silence. */
+      s = mk();
+      var n = 0;
+      s.L.start({ title: 'T', steps: 1, key: 'q', size: 1 });
+      s.L.watch(10, function () {
+        n++;
+      });
+      s.go(9);
+      T.eq('silence below its limit does nothing', n, 0);
+      s.t += 3600;
+      s.tick();
+      T.eq('an hour of sleep of the computer is not an hour of silence', n <= 1, true);
+      s.go(9);
+      T.eq('silence past its limit calls one time', n, 1);
+      s = mk();
+      n = 0;
+      s.L.start({ title: 'T', steps: 1, key: 'q', size: 1 });
+      s.L.watch(100, function () {
+        n++;
+      });
+      s.t += 3600;
+      s.tick();
+      T.eq('…and that hour alone does not reach a limit of 100 s', n, 0);
+      s.L.stop();
+      s.go(200);
+      T.eq('a load that stopped calls nothing', [n, s.classes()], [0, '']);
+      T.ok('the panel stores nothing and names no app', !/localStorage|sessionStorage|indexedDB|EEG|ECG|innerHTML/.test(src), 'a store, an app name or innerHTML');
+
+      var css = (env.docs || {})['dex-load.css'] || '';
+      if (!css) {
+        T.skip('dex-load.css', 'not in this lane');
+        return;
+      }
+      T.ok('a print says which part was not ready', /@media print \{[\s\S]*Not ready when this page was printed/.test(css), 'the print rule');
+      T.ok('a reader who asks for less motion gets a ring that stands still', /prefers-reduced-motion/.test(css), 'reduced motion');
+    });
+
     /* THE NEWEST ACT OF THE READER WINS (Tern #23360, E1 to E4). The whole app runs here over a stub
        page, and each file read is held until the leg ends it, so the leg chooses the order. */
     group('EEGDex app — the newest drop owns the page, and each file left out is named', 'eegdex-app · drop-order · clear-all · ignored-files · clock-seam', function (T) {
@@ -73636,8 +74244,29 @@
         };
       }
       var body =
-        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0;\n' +
-        ['activeModel', 'rescore', 'modelScores', 'nightStatus', 'fileNames', 'ignoredNote', 'ingestFiles', 'edfNote', 'showFrame', 'setExportReady', 'setStatus', 'loading'].map(sl).join('\n') +
+        'var RESULT = null, FRAME = null, MODEL = null, BUILTIN_NET = null, BUILTIN_NET_WHY = null, MODEL_NOTE = null, NIGHT_NOTE = "", SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, MODEL_SEQ = 0, LANE = null;\n' +
+        [
+          'activeModel',
+          'rescore',
+          'modelScores',
+          'nightStatus',
+          'fileNames',
+          'ignoredNote',
+          'laneEnd',
+          'hasLane',
+          'loadPanel',
+          'away',
+          'ingestFiles',
+          'edfNote',
+          'showFrame',
+          'showNight',
+          'channelLine',
+          'setExportReady',
+          'setStatus',
+          'loading'
+        ]
+          .map(sl)
+          .join('\n') +
         '\nreturn {ingest:ingestFiles};';
       function mk(frame, modelWhy) {
         var st = { els: { egStatus: {}, egExport: {}, exportBar: { classList: { toggle: function () {} } } } };
@@ -157267,6 +157896,7 @@
         'dex-doctor-render.js',
         'dex-forms-render.js',
         'dex-timeline-render.js',
+        'dex-load-render.js',
         'ecgdex-night-render.js',
         'ecgdex-hrv-render.js',
         'ecgdex-freq-render.js',
@@ -157315,6 +157945,7 @@
         'cpapdex-night-render.js': { 'the label of a lane': /name: 'Central apnea', ev: 'centralIndex'/, 'the label of a card': /return rawTile\(ic, name, id, has \? / },
         'dex-ui-render.js': null, // the menu and the page switch: it prints no number
         'dex-doctor-render.js': { 'a reason with its number': /n\.reasons\.map\(\(s, i\) => `<p class=\"doctor-why\">\$\{badge\(n\.labels\[i\]\)\}<b>\$\{s\}<\/b><\/p>`\)/ },
+        'dex-load-render.js': null,
         'dex-forms-render.js': {
           'the name of a part of the bar': /<\/i>\$\{esc\(p\.name\)\} \$\{badge\(p\.label\)\}/,
           'the name of a row': /<b>\$\{esc\(m\.name\)\}<\/b> \$\{badge\(m\.label\)\}/
