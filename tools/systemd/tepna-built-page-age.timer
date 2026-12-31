@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Tepna — built-page age alarm, every 30 minutes
+
+[Timer]
+# OnCalendar for the reason in tepna-unit-health.timer: it always holds a next elapse.
+OnCalendar=*-*-* *:11/30:00
+RandomizedDelaySec=60
+Persistent=false
+
+[Install]
+WantedBy=timers.target
