@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="72ccdb2cda0a" data-compute-hash="8b087e6f373b">
+<html lang="en" data-manifest-hash="37d9dd3a62c6" data-compute-hash="8b087e6f373b">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/NjuC3MpUgXUX7N+VSu14KlhFHpqmZJVHNxnmuHawg0=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-E7DpYoWCq4G01yoa7rodOx8ErPkG04ggwsMFTE/h5o8=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-WUshIj6NIJE7Ue59kgWNVoTxy/ocMGCQ1ME6aSl/rIc=' 'sha256-WoN+vj3PcYLZw5smvLT5zGtF7ZC+/zdizKaPZCHh+tE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-ahmZ2xJ2JBWlDwHmEchmL0Fc3VJ6IhCppn2rMhwF2tk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-E7DpYoWCq4G01yoa7rodOx8ErPkG04ggwsMFTE/h5o8=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-WUshIj6NIJE7Ue59kgWNVoTxy/ocMGCQ1ME6aSl/rIc=' 'sha256-WoN+vj3PcYLZw5smvLT5zGtF7ZC+/zdizKaPZCHh+tE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-ahmZ2xJ2JBWlDwHmEchmL0Fc3VJ6IhCppn2rMhwF2tk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zpeE3OjHRzjHVAQDRNldAu5Y4PLGCAf21KjhN6T434U='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v6.0.0</title>
@@ -46374,6 +46374,7 @@ function setProgress(pct) {
     window.DexLoad.step(READ.total + 1, 'drawing the pages');
     return;
   }
+  leaveDoubles();
   READ = null;
   if (pct >= 100) window.DexLoad.done();
   else window.DexLoad.stop();
@@ -46417,6 +46418,7 @@ function addMoreFiles() {
 function clearAll() {
   allNights = {};
   READ = null;
+  GAVE = new Map();
   if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   stagePump();
   window.DexLoad.stop();
@@ -46457,6 +46459,16 @@ const ASK_MB = 50;
 const READ_BAGS = ['_csvParseErrors', '_oxyRtcSidecarEmpty', '_oxyRtcLog', '_oxyAcqEvidence', '_oxyReview', '_oxyW2R', '_oxyW2', '_oxyW2S'];
 const never = () => new Promise(() => {});
 const sizeMb = (f) => f.size / 1e6;
+
+/* The nights that each file of a load gave. `handleFiles` leaves a night out that the page has already. When the
+   page holds no night of a file, that file is behind no export, so it leaves the record of inputs. */
+let GAVE = new Map(); // File → its nights
+function leaveDoubles() {
+  const held = new Set(Object.values(allNights));
+  const out = [...GAVE.keys()].filter((f) => !GAVE.get(f).some((n) => held.has(n)));
+  GAVE = new Map();
+  if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+}
 
 function bagsKeep() {
   return READ_BAGS.map((k) => {
@@ -46535,6 +46547,8 @@ function readOne(run, f) {
         if (READ !== run) return never();
         run.done++;
         run.doneMb += sizeMb(f);
+        const nights = [].concat(night).filter((n) => n && n.date);
+        if (nights.length) GAVE.set(f, nights);
         return night;
       },
       (why) => {

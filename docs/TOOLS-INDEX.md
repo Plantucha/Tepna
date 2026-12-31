@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**443 tools** · 442 with a purpose line · **1 without**
+**444 tools** · 443 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -247,6 +247,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`oxydex-psga-control.mjs`](../tools/oxydex-psga-control.mjs) | THE CONTROL OF GATE B1 — the gate of `tools/oxydex-psga-read.mjs`, on sets whose labels sit right. |
 | [`oxydex-psga-read.mjs`](../tools/oxydex-psga-read.mjs) | THE OXYDEX STAGE NETWORK ON PSG-AUDIO — gate B1, then one read, in one command. |
 | [`oxydex-solo-nights-read.mjs`](../tools/oxydex-solo-nights-read.mjs) | THE OXYDEX STAGE NETWORK ON NIGHTS SCORED ALONE — one pre-stated read of Challenge 2018. |
+| [`pane-name.mjs`](../tools/pane-name.mjs) | compares the name that a session signs with the name of its herdr pane. |
 | [`paper-claim-markers.mjs`](../tools/paper-claim-markers.mjs) | A PUBLISHED NUMBER THAT NO MARKER BINDS IS PROSE, AND NO GATE READS PROSE. |
 | [`paper-reference-use.mjs`](../tools/paper-reference-use.mjs) | A LISTED REFERENCE THAT THE BODY NEVER INVOKES CLAIMS A PROVENANCE THE PAPER NEVER USED. |
 | [`papers-audit.mjs`](../tools/papers-audit.mjs) | ONE ROW FOR EACH PAPER, READ FROM THE COMMITTED RECORDS. `papers/PAPERS-AUDIT.md` was a hand ledger with one status row for each paper. |
