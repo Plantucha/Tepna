@@ -74,8 +74,129 @@ import { CpapRender } from './cpapdex-render.js';
     if (!el) return;
     el.textContent = msg || '';
     el.className = 'status' + (kind ? ' ' + kind : '');
-    document.body.classList.toggle('is-loading', kind === 'busy'); // the page shell shows that the app works
+    document.body.classList.toggle('is-loading', kind === 'busy' || loadRuns() || !!$('ldYes')); // the page shell shows that the app works or asks
   }
+  /* ── THE LOAD ─────────────────────────────────────────────────────────────────────────────────────
+     Thirty nights took more than three seconds in one piece, and the page gave no answer in that time. Each load
+     is now a generator that runs in short turns, one load after the other. The nights reach the page at the end of
+     a load and not before, so the page and its exports always hold one complete state. A page with no
+     `dex-load-render.js` runs each load at once. */
+  var LOAD_TURN_MS = 80,
+    LOAD_STEPS = 4,
+    ASK_MB = 200,
+    MB_PER_SEC = 15; // measured with thirty and with sixty made-up nights of eight hours
+  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0 };
+  function ui(name) {
+    var L = global.DexLoad;
+    if (L && typeof L[name] === 'function') L[name].apply(L, Array.prototype.slice.call(arguments, 1));
+  }
+  function loadRuns() {
+    return LOAD.open.length > 0 || LOAD.jobs.length > 0;
+  }
+  function drain(gen) {
+    var r;
+    do r = gen.next();
+    while (!r.done);
+    return r.value;
+  }
+  /* The step on the ring. Each call is a sign of life, and the silence of a minute and more ends the load. */
+  function loadStep(at, what, sec) {
+    if (!global.DexLoad) return;
+    var limit = Math.round(60 + 3 * LOAD.mb),
+      turn = LOAD.turn;
+    ui('quick', at, what, { title: 'Reading the therapy files', steps: LOAD_STEPS, stop: stopLoad, key: 'cpap', size: LOAD.mb }, sec);
+    ui('watch', limit, function () {
+      if (turn !== LOAD.turn) return;
+      LOAD.open.slice().forEach(function (o) {
+        o.lost(o.name + ' (no answer in ' + limit + ' s)');
+      });
+    });
+  }
+  /* A file that the browser reads. `lost(name)` runs when it gives no answer. The function that comes back ends it,
+     and it answers false for a file that ended before. */
+  function openFile(f, lost) {
+    var o = { name: f.name, lost: lost };
+    if (!loadRuns()) {
+      LOAD.mb = 0;
+      LOAD.t0 = Date.now();
+    }
+    LOAD.mb += (f.size || 0) / 1e6; // absence-ok: a demo file states no size, and the size serves the ring alone
+    LOAD.open.push(o);
+    return function () {
+      var i = LOAD.open.indexOf(o);
+      if (i >= 0) LOAD.open.splice(i, 1);
+      return i >= 0;
+    };
+  }
+  /* `job` is a generator function. It calculates between two `yield`s and it writes the status line at its end. */
+  function runLoad(job) {
+    if (!global.DexLoad) return drain(job());
+    LOAD.jobs.push(job);
+    if (LOAD.jobs.length === 1) nextLoad();
+  }
+  function nextLoad() {
+    var gen = LOAD.jobs[0](),
+      turn = LOAD.turn;
+    LOAD.before = loadState();
+    var go = function () {
+      if (turn !== LOAD.turn) return;
+      var until = performance.now() + (document.hidden ? 1000 : LOAD_TURN_MS), // a hidden page gets few turns
+        r;
+      try {
+        do r = gen.next();
+        while (!r.done && !r.value && performance.now() < until);
+      } catch (err) {
+        loadState(LOAD.before);
+        setStatus((err && err.message) || String(err), 'error');
+        console.error(err);
+        r = { done: true };
+      }
+      if (r.done) loadEnds();
+      else if (r.value) global.DexLoad.soon(go);
+      else setTimeout(go, 0);
+    };
+    global.DexLoad.soon(go);
+  }
+  /* The last load ends the ring, and its line does not hide the reason of a load before it. */
+  function loadEnds() {
+    var el = $('status');
+    LOAD.jobs.shift();
+    LOAD.before = null;
+    var bad = /\berror\b/.test(el.className);
+    if (bad) LOAD.bad.push(el.textContent);
+    if (LOAD.jobs.length) return nextLoad();
+    if (LOAD.open.length) return;
+    var all = LOAD.bad.splice(0);
+    if (all.length > (bad ? 1 : 0)) setStatus(all.join(' ') + (bad || !el.textContent ? '' : ' ' + el.textContent), 'error');
+    ui('over', !all.length);
+    document.body.classList.toggle('is-loading', !!$('ldYes')); // a question can still wait
+  }
+  /* The stores that a load writes. With an argument, they get that state back. */
+  function loadState(s) {
+    if (s) {
+      EDF_FILES = s.files;
+      ACQ_EVIDENCE = s.evidence;
+      CLOCK_COMPANIONS = s.clocks;
+      SESSION_CACHE = s.cache;
+      return s;
+    }
+    return { files: Object.assign({}, EDF_FILES), evidence: Object.assign({}, ACQ_EVIDENCE), clocks: CLOCK_COMPANIONS.slice(), cache: SESSION_CACHE };
+  }
+  function dropLoads() {
+    if (LOAD.before) loadState(LOAD.before);
+    LOAD.turn++;
+    LOAD.before = null;
+    LOAD.open = [];
+    LOAD.jobs = [];
+    var bad = LOAD.bad.splice(0);
+    ui('stop');
+    return bad;
+  }
+  function stopLoad() {
+    var bad = dropLoads();
+    setStatus(['Stopped. Nothing of the load that ran is on the page.'].concat(bad).join(' '), bad.length ? 'error' : '');
+  }
+  /* end of THE LOAD */
   /* The pages of the new look. They draw from the same night object as the older cards, and a fault in
      them leaves the older cards on the page and names itself. */
   function drawPages(nowMs) {
@@ -393,6 +514,7 @@ import { CpapRender } from './cpapdex-render.js';
   var ACQ_EVIDENCE = {}; // session_id → acquisition-evidence envelope
   var SESSION_CACHE = []; // [{ files: [decoded, …], session }] of the last build
   function clearLoaded() {
+    dropLoads();
     EDF_FILES = {};
     ACQ_EVIDENCE = {};
     CLOCK_COMPANIONS = [];
@@ -415,23 +537,24 @@ import { CpapRender } from './cpapdex-render.js';
   }
   /* Decode the EDF files of one drop into the store. The result names each file with its fate. A file
      that does not decode is not kept, so an earlier good copy of it stays. */
-  function keepFiles(entries) {
+  function* keepFiles(entries) {
     var out = { added: [], replaced: [], kept: [], failed: [], unknown: [] };
-    entries.forEach(function (e) {
+    for (var e of entries) {
+      yield;
       var base = e.name.replace(/^.*[\\/]/, '');
       if (!parseEdfName(base).type && !/^STR\.edf$/i.test(base)) {
         out.unknown.push(base);
-        return;
+        continue;
       }
       var edf;
       try {
         edf = global.CpapEdf.readEDF(e.buf);
       } catch (err) {
         out.failed.push(base + ' (' + (err && err.message ? err.message : String(err)) + ')');
-        return;
+        continue;
       }
       out[keepFile(EDF_FILES, { name: base, edf: edf, records: edf.recordsRead, modifiedMs: e.modifiedMs })].push(base);
-    });
+    }
     return out;
   }
   /* What the page did with the files that it did not simply add, or ''. */
@@ -447,17 +570,22 @@ import { CpapRender } from './cpapdex-render.js';
     return parts.join(' \u00b7 ');
   }
 
-  function handleEntries(entries) {
-    setStatus('Decoding ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + '\u2026', 'busy');
+  function* handleEntries(entries) {
+    var many = entries.length + ' file' + (entries.length === 1 ? '' : 's');
+    setStatus('Decoding ' + many + '\u2026', 'busy');
+    loadStep(2, 'decode ' + many);
+    yield true;
     try {
-      var kept = keepFiles(entries),
+      var kept = yield* keepFiles(entries),
         note = keepNote(kept);
       var res;
       try {
-        res = buildNights();
+        res = yield* buildNights();
       } catch (err) {
         throw new Error((err.message || String(err)) + (note ? ' \u00b7 ' + note : ''));
       }
+      loadStep(4, 'draw the charts');
+      yield true;
       LOADED_NIGHTS = res.nights;
       renderResults();
       var lead = res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
@@ -471,8 +599,8 @@ import { CpapRender } from './cpapdex-render.js';
     }
   }
   /* A drop with only sidecars changes what the nights carry, so it builds them again too. */
-  function rebuildLoaded() {
-    if (Object.keys(EDF_FILES).length) LOADED_NIGHTS = buildNights().nights;
+  function* rebuildLoaded() {
+    if (Object.keys(EDF_FILES).length) LOADED_NIGHTS = (yield* buildNights()).nights;
   }
 
   /* one cluster of decoded files → its session, or null */
@@ -497,7 +625,7 @@ import { CpapRender } from './cpapdex-render.js';
 
   /* every kept file → sessions → nights, with each sidecar attached. This is the one place that builds
      a night, so no drop can leave a night without its clock companion or its evidence. */
-  function buildNights() {
+  function* buildNights() {
     if (!global.CpapEdf || !CpapDsp) throw new Error('modules not loaded');
     var files = Object.keys(EDF_FILES)
       .sort()
@@ -509,8 +637,19 @@ import { CpapRender } from './cpapdex-render.js';
     var sessions = [],
       allSets = [],
       badClock = [],
-      cache = [];
-    clusters.forEach(function (c) {
+      cache = [],
+      from = Date.now(),
+      known = []; // the sessions that are ready, as lines under the ring
+    for (var c of clusters) {
+      var at = cache.length,
+        gone = Date.now();
+      // the time comes from the sessions of this load, so it stands from the second one
+      loadStep(3, 'build session ' + (at + 1) + ' of ' + clusters.length, at ? (gone - LOAD.t0 + ((gone - from) / at) * (clusters.length - at)) / 1000 : null);
+      ui('facts', known.slice(-4));
+      yield;
+      buildOne(c);
+    }
+    function buildOne(c) {
       var set = {},
         used = [];
       FILE_TYPES.forEach(function (t) {
@@ -541,7 +680,9 @@ import { CpapRender } from './cpapdex-render.js';
       var _ther = set.PLD || set.BRP || set.SA2;
       sess.clockAlignment = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
       sessions.push(sess);
-    });
+      if (_cpFin(sess.t0Ms) && global.DexLoad) known.push(CpapDsp.fmtDateTime(sess.t0Ms) + (_cpFin(sess.durMin) ? ' \u00b7 ' + (sess.durMin / 60).toFixed(1) + ' h' : ''));
+    }
+    yield;
     SESSION_CACHE = cache;
     if (!sessions.length)
       throw new Error(
@@ -689,13 +830,19 @@ import { CpapRender } from './cpapdex-render.js';
       entries = [],
       peerMsgs = [],
       reviewPending = null,
+      texts = [],
       unread = [];
     /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
        handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
        nothing, so the status stayed on "Reading N files…". */
     function done() {
-      if (--pending > 0) return;
-      finish();
+      if (--pending === 0) runLoad(land);
+    }
+    function* land() {
+      texts.forEach(function (x) {
+        takeJson(x.f, x.text);
+      });
+      yield* finish();
       if (unread.length && $('status')) {
         var _any = entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
         var _was = _any ? $('status').textContent : '';
@@ -703,9 +850,9 @@ import { CpapRender } from './cpapdex-render.js';
         setStatus(_lead + 'could not read ' + unread.join(', ') + '.', 'error');
       }
     }
-    function finish() {
+    function* finish() {
       if (entries.length) {
-        handleEntries(entries); // EDF wins → normal (non-review) dashboard
+        yield* handleEntries(entries); // EDF wins → normal (non-review) dashboard
         /* The other files of the drop have their own answer. A clock file that the page refused was
            not named when the same drop carried an EDF file. */
         var _st = $('status');
@@ -721,7 +868,7 @@ import { CpapRender } from './cpapdex-render.js';
           setStatus('Loaded ' + peerMsgs.join(' + ') + '. Now drop the AirSense .edf set to pair it.'); // no 'busy': this load has ended
           return;
         }
-        rebuildLoaded();
+        yield* rebuildLoaded();
         renderResults();
         setStatus('Paired ' + peerMsgs.join(' + ') + ' to ' + LOADED_NIGHTS.length + ' night' + (LOADED_NIGHTS.length === 1 ? '' : 's') + '.');
       } else if (!unread.length) setStatus('Nothing in this drop could be loaded.', 'error');
@@ -730,100 +877,130 @@ import { CpapRender } from './cpapdex-render.js';
       setStatus('No readable files.', 'error');
       return;
     }
-    setStatus('Reading ' + pending + ' file' + (pending === 1 ? '' : 's') + '…', 'busy');
+    var mb =
+      all.reduce(function (sum, f) {
+        return sum + (f.size || 0); // absence-ok: the size serves the question alone
+      }, 0) / 1e6;
+    if (!global.DexLoad) return readAll();
+    global.DexLoad.large({
+      mb: mb,
+      limit: ASK_MB,
+      sec: mb / MB_PER_SEC,
+      more: 'You can stop it at any time.',
+      go: readAll,
+      stop: function () {
+        setStatus('The files were not read: you answered no.', loadRuns() ? 'busy' : 'error');
+      }
+    });
 
-    edfs.forEach(function (f) {
-      var rd = new FileReader();
+    /* Each file ends one time: an answer that comes after the limit of silence changes nothing. */
+    function reader(f, take) {
+      var rd = new FileReader(),
+        lost = function (name) {
+          if (!ends()) return;
+          unread.push(name);
+          done();
+        },
+        ends = openFile(f, lost);
       rd.onload = function () {
-        entries.push({ name: f.name, buf: rd.result, modifiedMs: f.lastModified });
+        if (!ends()) return;
+        take(rd.result);
         done();
       };
       rd.onerror = function () {
-        unread.push(f.name);
-        done();
+        lost(f.name);
       };
-      rd.readAsArrayBuffer(f);
-    });
-    jsons.forEach(function (f) {
-      var rd = new FileReader();
-      rd.onload = function () {
-        var parsed = null;
-        try {
-          parsed = JSON.parse(rd.result);
-        } catch {
-          peerMsgs.push(f.name + ' (invalid JSON)');
-          done();
-          return;
+      return rd;
+    }
+    function readAll() {
+      var what = pending + ' file' + (pending === 1 ? '' : 's');
+      setStatus('Reading ' + what + '\u2026', 'busy');
+      var edfReaders = edfs.map(function (f) {
+          return reader(f, function (buf) {
+            entries.push({ name: f.name, buf: buf, modifiedMs: f.lastModified });
+          });
+        }),
+        jsonReaders = jsons.map(function (f) {
+          return reader(f, function (text) {
+            texts.push({ f: f, text: text });
+          });
+        });
+      if (LOAD.jobs.length === 0) loadStep(1, 'read ' + what);
+      edfReaders.forEach(function (rd, i) {
+        rd.readAsArrayBuffer(edfs[i]);
+      });
+      jsonReaders.forEach(function (rd, i) {
+        rd.readAsText(jsons[i]);
+      });
+    }
+
+    function takeJson(f, text) {
+      var parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        peerMsgs.push(f.name + ' (invalid JSON)');
+        return;
+      }
+      // CPAP-CLOCK-CONSUMER §4 — the measured CPAP clock companion, read BEFORE the peer path (which
+      // would report it as an unrecognized export). A malformed one is ignored with a word, never guessed.
+      if ((parsed && parsed.schema === CpapDsp.CPAP_CLOCK_SCHEMA) || /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(f.name)) {
+        var _cc = CpapDsp.parseClockCompanion(parsed, f.name);
+        if (_cc) {
+          addClockCompanion(_cc);
+          peerMsgs.push('CPAP clock' + (_cc.night ? ' ' + _cc.night : ''));
+        } else peerMsgs.push(f.name + ' (malformed CPAP clock file, ignored)');
+        return;
+      }
+      // SELF-INGEST: CPAPDex's OWN node-export → review-mode clinical view (NOT co-import). A foreign
+      // OxyDex/ECGDex export falls through to CpapCoimport below (borrowed corroboration).
+      if (
+        parsed &&
+        parsed.schema &&
+        parsed.schema.name === 'ganglior.node-export' &&
+        parsed.schema.node === 'CPAPDex' &&
+        global.CpapFusion &&
+        typeof global.CpapFusion.cpapLoadOwnExport === 'function'
+      ) {
+        var r = global.CpapFusion.cpapLoadOwnExport(parsed);
+        if (r && r.ok) {
+          reviewPending = {
+            provenance: r.provenance,
+            generated: r.generated,
+            derivedFrom: r.derivedFrom,
+            kernel: r.kernel,
+            events: r.events,
+            elements: r.elements,
+            crossNight: r.crossNight,
+            node: r.node,
+            scrubbed: r.scrubbed,
+            multiNight: r.multiNight,
+            raw: r.raw
+          };
+        } else {
+          peerMsgs.push(f.name + ' (' + ((r && r.message) || 'not loadable') + ')');
         }
-        // CPAP-CLOCK-CONSUMER §4 — the measured CPAP clock companion, read BEFORE the peer path (which
-        // would report it as an unrecognized export). A malformed one is ignored with a word, never guessed.
-        if ((parsed && parsed.schema === CpapDsp.CPAP_CLOCK_SCHEMA) || /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(f.name)) {
-          var _cc = CpapDsp.parseClockCompanion(parsed, f.name);
-          if (_cc) {
-            addClockCompanion(_cc);
-            peerMsgs.push('CPAP clock' + (_cc.night ? ' ' + _cc.night : ''));
-          } else peerMsgs.push(f.name + ' (malformed CPAP clock file, ignored)');
-          done();
-          return;
-        }
-        // SELF-INGEST: CPAPDex's OWN node-export → review-mode clinical view (NOT co-import). A foreign
-        // OxyDex/ECGDex export falls through to CpapCoimport below (borrowed corroboration).
-        if (
-          parsed &&
-          parsed.schema &&
-          parsed.schema.name === 'ganglior.node-export' &&
-          parsed.schema.node === 'CPAPDex' &&
-          global.CpapFusion &&
-          typeof global.CpapFusion.cpapLoadOwnExport === 'function'
-        ) {
-          var r = global.CpapFusion.cpapLoadOwnExport(parsed);
-          if (r && r.ok) {
-            reviewPending = {
-              provenance: r.provenance,
-              generated: r.generated,
-              derivedFrom: r.derivedFrom,
-              kernel: r.kernel,
-              events: r.events,
-              elements: r.elements,
-              crossNight: r.crossNight,
-              node: r.node,
-              scrubbed: r.scrubbed,
-              multiNight: r.multiNight,
-              raw: r.raw
-            };
-          } else {
-            peerMsgs.push(f.name + ' (' + ((r && r.message) || 'not loadable') + ')');
-          }
-          done();
-          return;
-        }
-        // ACQUISITION EVIDENCE sidecar (ACQ-EVIDENCE-CONTRACT Phase C, CPAP half). Stash by
-        // session_id; the pairing with each night runs after every file resolves, so drop order does
-        // not matter. READ-ONLY — it never gates or modifies any science (contract §4), and a drop
-        // with no sidecar behaves exactly as before (§19). Checked BEFORE the co-import fallthrough,
-        // which would otherwise report a perfectly good sidecar as "unrecognized".
-        if (parsed && parsed.acquisition_evidence && parsed.acquisition_evidence.session_id) {
-          var _ev = parsed.acquisition_evidence;
-          ACQ_EVIDENCE[_ev.session_id] = _ev;
-          peerMsgs.push('acquisition evidence');
-          done();
-          return;
-        }
-        try {
-          var res = global.CpapCoimport ? global.CpapCoimport.ingest(parsed, f.name) : null;
-          if (res && res.count) peerMsgs.push(res.node + (res.count > 1 ? ' ×' + res.count : ''));
-          else peerMsgs.push(f.name + ' (unrecognized — need an OxyDex/ECGDex node-export)');
-        } catch {
-          peerMsgs.push(f.name + ' (invalid JSON)');
-        }
-        done();
-      };
-      rd.onerror = function () {
-        unread.push(f.name);
-        done();
-      };
-      rd.readAsText(f);
-    });
+        return;
+      }
+      // ACQUISITION EVIDENCE sidecar (ACQ-EVIDENCE-CONTRACT Phase C, CPAP half). Stash by
+      // session_id; the pairing with each night runs after every file resolves, so drop order does
+      // not matter. READ-ONLY — it never gates or modifies any science (contract §4), and a drop
+      // with no sidecar behaves exactly as before (§19). Checked BEFORE the co-import fallthrough,
+      // which would otherwise report a perfectly good sidecar as "unrecognized".
+      if (parsed && parsed.acquisition_evidence && parsed.acquisition_evidence.session_id) {
+        var _ev = parsed.acquisition_evidence;
+        ACQ_EVIDENCE[_ev.session_id] = _ev;
+        peerMsgs.push('acquisition evidence');
+        return;
+      }
+      try {
+        var res = global.CpapCoimport ? global.CpapCoimport.ingest(parsed, f.name) : null;
+        if (res && res.count) peerMsgs.push(res.node + (res.count > 1 ? ' ×' + res.count : ''));
+        else peerMsgs.push(f.name + ' (unrecognized — need an OxyDex/ECGDex node-export)');
+      } catch {
+        peerMsgs.push(f.name + ' (invalid JSON)');
+      }
+    }
   }
 
   /* ── demo loader ───────────────────────────────────────────────────────────────────────────
@@ -899,12 +1076,14 @@ import { CpapRender } from './cpapdex-render.js';
                 } catch (_) {}
               }
             });
-            handleEntries(entries);
-            // a decode failure keeps its own message; the demo note never paints over it
-            var st = $('status');
-            if (st && /\berror\b/.test(st.className || '')) return;
-            var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
-            if (note) setStatus(note);
+            runLoad(function* () {
+              yield* handleEntries(entries);
+              // a decode failure keeps its own message; the demo note never paints over it
+              var st = $('status');
+              if (st && /\berror\b/.test(st.className || '')) return;
+              var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
+              if (note) setStatus(note);
+            });
           }
         });
     });

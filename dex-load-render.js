@@ -14,8 +14,16 @@
  *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
  *   done()                               all of it is ready
  *   fail(text)                           the reason stands in the place of each ring, until the next load
- *   stop()                               the load is gone: a refused file, or Clear
+ *   stop()                               the load is gone: a refused file, or Clear. A question goes with it
  *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
+ *   large({ mb, limit, sec, go, stop })  calls `go`, and asks first when `mb` is above `limit`. `sec` is what the app
+ *                                        measured for this amount. `more` takes the place of the last sentence
+ *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open,
+ *                                        and `o.steps` can grow during the load
+ *   soon(then)                           calls `then` when the panel stands on the screen
+ *   over(good)                           `done` or `stop`. A question that waits stays through these three calls
  *
  * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
  * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
@@ -228,8 +236,74 @@
     tell('');
   }
   function watch(sec, then) {
-    quiet = { sec, gone: 0, last: now(), then };
+    const q = { sec, gone: 0, last: now(), then };
+    if (under) under.quiet = q;
+    else quiet = q;
   }
 
-  window.DexLoad = { ask, start, step, facts, late, done, fail, stop, watch, left, need };
+  let asks = null; // the large files that wait for an answer
+  let under = null; // the load that runs behind the question: { at, what, o, sec, quiet }
+  let shown = null; // the last step of `quick`, in the same form
+  function large(o) {
+    if (!(o.mb > o.limit)) return o.go();
+    const was = asks;
+    if (part && shown) under = Object.assign(shown, { quiet, since: part.t0 });
+    const end = (then) => () => {
+      const u = under;
+      asks = under = null;
+      then();
+      if (!u || part || waits()) return;
+      // the load behind the question gets its ring and its limit of silence back
+      quick(u.at, u.what, Object.assign({}, u.o, { since: u.since }), u.sec);
+      if (u.quiet) watch(u.quiet.sec, u.quiet.then);
+    };
+    asks = o;
+    ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. ${o.more || 'The page gives no answer while it works.'}`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: end(o.go),
+      stop: end(o.stop)
+    });
+    if (was) was.stop(); // the second question takes the place of the first, and the first files are named
+  }
+  const waits = () => !!doc.getElementById('ldYes');
+  function quick(at, what, o, sec) {
+    if (waits()) {
+      // a load that began behind the question waits for its ring too
+      if (!under) under = { quiet: null, since: o.since > 0 ? o.since : now() };
+      Object.assign(under, { at, what, o, sec });
+      return;
+    }
+    if (!part) start(o);
+    steps = o.steps;
+    if (o.size > 0) part.size = o.size; // a file that joins makes the load larger
+    shown = { at, what, o, sec };
+    step(at, what, sec);
+  }
+  /** The app drops all of its work. The load behind a question goes too, so no answer brings its ring back. */
+  function clear() {
+    under = asks = shown = null;
+    stop();
+  }
+  function over(good) {
+    under = null;
+    if (waits()) return;
+    if (good) done();
+    else stop();
+  }
+  /* Work in one piece stops the page, so a panel that is not painted before it never shows. A hidden page paints
+     nothing, and the second timer then does the call. */
+  function soon(then) {
+    let went = false;
+    const go = () => {
+      if (!went) then();
+      went = true;
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 200);
+  }
+
+  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop: clear, watch, left, need };
 })();

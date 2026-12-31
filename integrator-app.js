@@ -547,6 +547,9 @@
     recompute();
   }
   function clearAll() {
+    READS = []; // a file that is still open writes nothing after this
+    READ_MB = READ_GOOD = 0;
+    ui('stop');
     RECS = [];
     WARN = [];
     recompute();
@@ -668,25 +671,92 @@
     }
   }
 
+  /* The ring of a load (`dex-load-render.js`). Ninety nights are ready in less than a second, so the work is
+     done in one piece. */
+  var ASK_MB = 100,
+    MB_PER_SEC = 45; // measured with ninety made-up nights of three exports each
+  function ui(name) {
+    var L = window.DexLoad;
+    if (L && typeof L[name] === 'function') L[name].apply(L, Array.prototype.slice.call(arguments, 1));
+  }
   function readFiles(fileList) {
-    WARN = WARN.slice(); // keep prior warnings
     var files = Array.prototype.slice.call(fileList);
     if (!files.length) return;
-    var pending = files.length;
+    var mb =
+      files.reduce(function (s, f) {
+        return s + f.size;
+      }, 0) / 1e6;
+    if (!window.DexLoad) return readAll(files, mb);
+    ui('large', {
+      mb: mb,
+      limit: ASK_MB,
+      sec: mb / MB_PER_SEC,
+      go: function () {
+        readAll(files, mb);
+      },
+      stop: function () {
+        files.forEach(function (f) {
+          WARN.push('"' + f.name + '" was not read: you answered no');
+        });
+        recompute();
+      }
+    });
+  }
+  /* The files that the browser reads now, of each drop. The last one draws the page and ends the ring. `ends` answers
+     false for a file that ended before, so an answer that comes after the limit of silence changes nothing. */
+  var READS = [],
+    READ_MB = 0,
+    READ_GOOD = 0;
+  function ring(at, what) {
+    ui('quick', at, what, { title: 'Reading the exports', steps: 2, key: 'exports', size: READ_MB });
+  }
+  function ends(file) {
+    var i = READS.indexOf(file);
+    if (i < 0) return false;
+    READS.splice(i, 1);
+    return true;
+  }
+  function drawAfterLast() {
+    if (READS.length) return;
+    var draw = function () {
+      recompute();
+      if (READS.length) return; // a drop that came in between keeps the ring
+      ui('over', READ_GOOD > 0);
+      READ_MB = READ_GOOD = 0;
+    };
+    ring(2, 'the numbers and the charts');
+    if (window.DexLoad) window.DexLoad.soon(draw);
+    else draw();
+  }
+  function readAll(files, mb) {
+    WARN = WARN.slice(); // keep prior warnings
+    READS = READS.concat(files);
+    READ_MB += mb;
+    var sec = Math.round(60 + 3 * READ_MB);
+    ring(1, READS.length === 1 ? 'the file' : READS.length + ' files');
+    ui('watch', sec, function () {
+      READS.splice(0).forEach(function (f) {
+        WARN.push('"' + f.name + '" — gave no answer in ' + sec + ' s');
+      });
+      drawAfterLast();
+    });
     files.forEach(function (file) {
       var reader = new FileReader();
       reader.onload = function () {
+        if (!ends(file)) return;
         try {
           var json = JSON.parse(reader.result);
           ingestJSON(json, file.name);
+          READ_GOOD++;
         } catch (err) {
           WARN.push('"' + file.name + '" — not valid JSON, skipped (' + err.message + ')');
         }
-        if (--pending === 0) recompute();
+        drawAfterLast();
       };
       reader.onerror = function () {
+        if (!ends(file)) return;
         WARN.push('"' + file.name + '" — could not be read');
-        if (--pending === 0) recompute();
+        drawAfterLast();
       };
       reader.readAsText(file);
     });
