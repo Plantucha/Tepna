@@ -917,7 +917,9 @@
       );
       text(
         'depthNote',
-        'One dot for each event, in percent of oxygen.' + (po ? ' The strip below shows the position in the forms of the key.' : '') + (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
+        'One dot for each event, in percent of oxygen.' +
+          (po ? ' The strip below shows the position in the forms of the key.' : '') +
+          (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {
       html('depth', none(why));
