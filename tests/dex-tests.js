@@ -229453,6 +229453,7 @@
           body: { dataset: {}, classList: { contains: () => false } },
           getElementById: (id) => ids[id] || null,
           querySelector: (q) => (q === 'main' ? { querySelectorAll: () => [], contains: () => false } : { dataset: { home: 'night', files: 'night' } }),
+          createElement: () => ({}),
           querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
           addEventListener: none
         };
@@ -229507,6 +229508,7 @@
           body: { dataset: {}, classList: { contains: () => false } },
           getElementById: (id) => ids[id] || null,
           querySelector: (q) => (q === 'main' ? main : { dataset: { home: 'night', files: 'night' } }),
+          createElement: () => ({}),
           querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
           addEventListener: none
         };
@@ -229854,6 +229856,7 @@
           body: { dataset: {}, classList: { contains: (c) => c === 'has-data' } },
           getElementById: (id) => ids[id] || null,
           querySelector: (q) => (q === 'main' ? { querySelectorAll: () => [sec], contains: () => false } : { dataset: { home: 'night', files: 'night' } }),
+          createElement: () => ({}),
           querySelectorAll: (q) => (/data-page/.test(q) ? [link] : []),
           addEventListener: none
         };
