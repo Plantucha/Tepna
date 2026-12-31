@@ -23,7 +23,7 @@
 #
 # THE NAME. A board identity is the bird's name (`--as kestrel`); the CLI's own guess is
 # `claude:<job>`, which nobody addresses. Resolution: $AGENT_BOARD_NAME, else the herdr
-# agent name of $HERDR_PANE_ID, accepted only when it is one of the six fleet names. No
+# agent name of $HERDR_PANE_ID, accepted only when it is in FLEET below. No
 # name → exit 0: a session outside the fleet (Muse, a scratch pane) is not wired.
 #
 # FAILS OPEN. No agent-board, no herdr, an unreadable transcript, any error: exit 0. A
@@ -47,7 +47,18 @@ mode="${1:-}"
 BOARD="${AGENT_BOARD_BIN:-$HOME/.local/bin/agent-board}"
 [ -x "$BOARD" ] || exit 0
 
-FLEET=" kestrel heron osprey magpie finch wren crane plover "
+# THE FLEET. A copy of BIRDS in tools/fleet-names.mjs, which holds the one list. This hook runs on
+# every turn, so it starts no node process to read it; board-hook.test.sh compares the two and reds
+# on a difference. A new bird goes into FLEET_ADDED.
+#
+# Until 2026-12-31 the list ended at plover, so twelve birds got no inbox push and no ack check
+# (board #32473). Decisions of many weeks stand open for them. An ack says that a bird read the post,
+# so nobody asks for those in bulk: an added bird owes an ack only for a decision from ACK_SINCE on.
+# The first eight keep the rule they had, which is every decision at every age.
+FLEET_FIRST="kestrel heron osprey magpie finch wren crane plover"
+FLEET_ADDED="tern rook lark kite ibis swift egret petrel grebe avocet jay dipper"
+FLEET=" $FLEET_FIRST $FLEET_ADDED "
+ACK_SINCE="2027-01-01T00:00:00Z"
 
 resolve_name() {
   local n="${AGENT_BOARD_NAME:-}"
@@ -71,12 +82,20 @@ resolve_name() {
 
 name="$(resolve_name)"
 [ -n "$name" ] || exit 0
+ack_since=""
+case " $FLEET_ADDED " in *" $name "*) ack_since="$ACK_SINCE" ;; esac
 
 # Once per bird: subscribe to the fleet thread and tag, so a fleet-wide post reaches the
 # bird and not only a post addressed to it by name (on 2026-10-18 five of six birds had no
 # subscription). `subscribe` is idempotent; the marker only saves the call.
+#
+# An added bird first takes its old reminders unseen. The board pushes a reminder of EVERY open
+# decision that it never delivered to the bird, at any age. On a private copy of the board the first
+# push to one bird was 6 kB of reminders for old decisions, "562 new items". The call marks
+# nothing as read: `inbox` still shows each entry.
 mark="${AGENT_BOARD_DIR:-$HOME/.agent-board}/hook/subscribed-$name"
 if [ ! -f "$mark" ]; then
+  [ -n "$ack_since" ] && "$BOARD" --as "$name" hook --interval 0 </dev/null >/dev/null 2>&1
   "$BOARD" --as "$name" subscribe 1 >/dev/null 2>&1 &&
     "$BOARD" --as "$name" subscribe tag:fleet >/dev/null 2>&1 &&
     mkdir -p "$(dirname "$mark")" 2>/dev/null && : > "$mark"
@@ -152,7 +171,7 @@ PY
 }
 
 # Every open decision that names this bird (or a group it belongs to) and still lacks its
-# ack, at EVERY age. `Board.open_acks` defaults to a 7-day window, which hid 43 of 53 open
+# ack, at EVERY age (for an added bird: from ACK_SINCE on). `Board.open_acks` defaults to a 7-day window, which hid 43 of 53 open
 # entries on 2026-11-07, so this passes a 100-year window. It loads the board module itself,
 # read-only, so the rule that decides "acked" stays the board's own. A decision the bird wrote
 # is not owed by it. Any error prints nothing: the hook fails open.
@@ -166,10 +185,10 @@ acks_owed() {
   [ "${CLAUDE_ALLOW_UNACKED:-}" = 1 ] && return 0
   local py="${AGENT_BOARD_PY:-$(readlink -f "$BOARD" 2>/dev/null)}"
   [ -n "$py" ] && [ -r "$py" ] || return 0
-  python3 -I - "$py" "$name" <<'PY' 2>/dev/null
-import importlib.machinery, importlib.util, sys
+  python3 -I - "$py" "$name" "$ack_since" <<'PY' 2>/dev/null
+import importlib.machinery, importlib.util, re, sys
 
-path, me = sys.argv[1], sys.argv[2]
+path, me, since = sys.argv[1], sys.argv[2], sys.argv[3]
 try:
     loader = importlib.machinery.SourceFileLoader("agent_board_hook", path)
     spec = importlib.util.spec_from_loader("agent_board_hook", loader)
@@ -197,6 +216,7 @@ def missing_of(it):
     return None
 
 
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
 owed, garbled = [], 0
 for it in items:
     miss = missing_of(it)
@@ -205,15 +225,24 @@ for it in items:
         continue
     if str(it.get("author", "")).casefold() in aliases:
         continue
-    if mine & miss:
-        owed.append(it)
+    if not mine & miss:
+        continue
+    if since:
+        # The board writes every stamp as YYYY-MM-DDTHH:MM:SSZ, so text order is time order.
+        at = it.get("created_at")
+        if not isinstance(at, str) or not STAMP.fullmatch(at):
+            garbled += 1
+            continue
+        if at < since:
+            continue
+    owed.append(it)
 for it in owed[:10]:
     body = " ".join(str(it.get("body", "")).split())[:100]
     print(f"- #{it.get('id', '?')} by {it.get('author', '?')} in thread {it.get('thread_id', '?')}: {body}")
 if len(owed) > 10:
     print(f"- and {len(owed) - 10} more: agent-board --as {me} acks --mine")
 if owed and garbled:
-    print(f"- {garbled} further open entry/entries carry no readable ack field: this gate could not read them")
+    print(f"- {garbled} further open entry/entries carry no readable ack field or date: this gate could not read them")
 PY
 }
 

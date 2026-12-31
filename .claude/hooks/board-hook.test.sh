@@ -160,11 +160,43 @@ printf '[{"id":82,"thread_id":8,"author":"heron","body":"@magpie string","ack":{
 printf '["oops",{"id":77,"thread_id":8,"author":"heron","body":"@magpie take the slot","ack":{"missing":["magpie"]}}]' > "$T/a-notdict.json"
 check "a garbled entry beside a valid owed ack: still blocks" "block" "$(ackrun false "$T/a-mixed.json" | jq -r .decision)"
 check "…and the reason names the valid entry" "1" "$(ackrun false "$T/a-mixed.json" | jq -r .reason | grep -c '#77 by heron in thread 8')"
-check "…and it reports the entry it could not read" "1" "$(ackrun false "$T/a-mixed.json" | jq -r .reason | grep -c '1 further open entry/entries carry no readable ack field')"
+check "…and it reports the entry it could not read" "1" "$(ackrun false "$T/a-mixed.json" | jq -r .reason | grep -c '1 further open entry/entries carry no readable ack field or date')"
 check "a missing field that is a string: the valid ack beside it still blocks" "block" "$(ackrun false "$T/a-str.json" | jq -r .decision)"
 check "an entry that is not an object at all: still blocks" "block" "$(ackrun false "$T/a-notdict.json" | jq -r .decision)"
 check "a garbled entry alone owes nothing: no block" "" "$(ackrun false "$T/a-garbled.json")"
 check "…and it exits 0" "rc=0" "$(ackrun false "$T/a-garbled.json"; echo "rc=$?")"
+
+echo "### THE FLEET LIST, AND THE START DATE OF THE ADDED BIRDS"
+# The hook carries a copy of the list, because it starts on every turn. The one list is BIRDS.
+FLEET_TOOL="$(cd "$(dirname "$0")/../.." && pwd)/tools/fleet-names.mjs"
+want="$(FLEET_TOOL="$FLEET_TOOL" node -e 'import(process.env.FLEET_TOOL).then((m) => console.log([...m.BIRDS].sort().join(" ")))')"
+got="$(sed -nE 's/^FLEET_(FIRST|ADDED)="([a-z ]*)"$/\2/p' "$HOOK" | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
+check "the one list was read" "yes" "$(case " $want " in *" kestrel "*) echo yes ;; *) echo "no: $want" ;; esac)"
+check "the hook's list equals BIRDS of tools/fleet-names.mjs" "$want" "$got"
+check "the first eight keep the rule for every age" 'FLEET_FIRST="kestrel heron osprey magpie finch wren crane plover"' "$(grep '^FLEET_FIRST=' "$HOOK")"
+since="$(sed -nE 's/^ACK_SINCE="(.*)"$/\1/p' "$HOOK")"
+check "the start date has the board's own stamp form" "1" "$(printf '%s\n' "$since" | grep -cE '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$')"
+dated() { # id name created_at-json
+  printf '{"id":%s,"thread_id":7,"author":"heron","body":"@%s do this","created_at":%s,"ack":{"missing":["%s"]}}' "$1" "$2" "$3" "$2"
+}
+ackas() { AGENT_BOARD_NAME="$1" ackrun false "$2"; }
+printf '[%s]' "$(dated 90 tern "\"$since\"")" > "$T/s-at.json"
+printf '[%s]' "$(dated 91 tern '"2026-12-30T23:59:59Z"')" > "$T/s-before.json"
+printf '[%s,%s]' "$(dated 91 tern '"2026-12-30T23:59:59Z"')" "$(dated 92 tern '"2027-02-01T08:00:00Z"')" > "$T/s-both.json"
+printf '[%s,%s]' "$(dated 93 tern null)" "$(dated 92 tern '"2027-02-01T08:00:00Z"')" > "$T/s-nodate.json"
+printf '[%s]' "$(dated 94 magpie '"2026-10-20T08:00:00Z"')" > "$T/s-first.json"
+check "an added bird owes the ack of a decision at the start date: block" "block" "$(ackas tern "$T/s-at.json" | jq -r .decision)"
+check "…a decision before the start date: no block" "" "$(ackas tern "$T/s-before.json")"
+check "…one of each: only the new one is named" "#92" "$(ackas tern "$T/s-both.json" | jq -r .reason | grep -oE '#[0-9]+ by' | cut -d' ' -f1)"
+check "…an entry with no date is not asked for, and it is counted" "#92 1" "$(ackas tern "$T/s-nodate.json" | jq -r .reason | sed -nE 's/^- (#[0-9]+) by .*/\1/p; s/^- ([0-9]+) further open.*/\1/p' | tr '\n' ' ' | sed 's/ $//')"
+check "one of the first eight owes an old decision: block" "block" "$(ackas magpie "$T/s-first.json" | jq -r .decision)"
+: > "$T/dir/calls"
+rm -f "$T/dir/hook/subscribed-rook"
+got="$(printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_NAME=rook bash "$HOOK" inbox | grep -c 'board item')"
+check "an added bird gets its inbox, once" "1" "$got"
+check "…and its old reminders went by unseen before that" "2" "$(grep -c -- '--as rook hook --interval 0$' "$T/dir/calls")"
+printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_NAME=rook bash "$HOOK" inbox >/dev/null
+check "…on the first run only" "3" "$(grep -c -- '--as rook hook --interval 0$' "$T/dir/calls")"
 
 check "the post hatch leaves the ack check armed" "block" "$(ackrun false "$T/a-me.json" "" CLAUDE_ALLOW_NO_BOARD_POST=1 | jq -r .decision)"
 
