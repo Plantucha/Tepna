@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="c1f6a89871f8" data-compute-hash="9a2cae79c786"><head>
+<html lang="en" data-manifest-hash="4c4dddab7b4a" data-compute-hash="5fe5f7739091"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-mjsvpM9UnR92xwN55g56lVRtQwfDog90v2qzs8tztnY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-YFVHT77+QOuZD8SfXhkJq8QX0IKQqrK/muouEU6Is4w=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -22513,6 +22513,19 @@ function _loadFails(job, err) {
   _loadErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
   _loadEnds(job, 'stop');
 }
+/* The files behind each recording, and behind the Welltory table and the second signal. A file that is behind none
+   of them leaves the record of inputs, so no export names it. */
+const _filesOf = new Map(); // the key of a recording, 'welltory' or 'compare' → its files
+function _leaveFiles(files) {
+  const held = new Set([..._filesOf.values()].flat()),
+    out = files.filter((f) => !held.has(f));
+  if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+}
+function _holdFiles(key, files) {
+  const old = _filesOf.get(key) || [];
+  _filesOf.set(key, files);
+  return old;
+}
 /* Is this file behind a recording that the load stored: as the file itself, as one part of it, or as its sidecar? */
 function _loadHolds(job, name) {
   const pk = partKey(name),
@@ -22632,6 +22645,7 @@ function* _loadLane(job) {
   /* `seen` goes back with the text. If it stayed, the Mode control would read the restored text as typed. */
   const _view = { raw: _rawBox.value, seen: _rawSeen };
   const _unread = [];
+  const _loose = []; // the files of each recording that another one took the place of
   const size = (it) => it.text.length;
   const all = list.reduce((n, it) => n + size(it), 0);
   let did = 0,
@@ -22672,16 +22686,22 @@ function* _loadLane(job) {
     job.good = true;
     job.facts.push(_loadFact(allRecordings[key]));
     _loadUi('facts', job.facts.slice(-6));
+    const _files = job.arr.filter((f) => _loadHolds({ took: [it.name] }, f.name));
     if (_before[key] && _keptSeq[key] > seq) {
+      _loose.push(..._files);
       allRecordings[key] = _before[key];
       if (_inputs.has(key)) _recInputs.set(key, _inputs.get(key));
-    } else _keptSeq[key] = seq;
+    } else {
+      _keptSeq[key] = seq;
+      _loose.push(..._holdFiles(key, _files));
+    }
     if (quiet) held = true;
     else shown = key;
     last = key;
     yield;
     if (job.stopped) break;
   }
+  _leaveFiles(_loose);
   /* A refused file followed by a good one left no message. */
   if (_unread.length && (list.length > 1 || _loads.length > 1)) _loadErr('Not loaded: ' + _unread.join(' · '));
   if (!list.length && _seamDrops.length) _loadErr(_seamDrops.map((d) => d.name).join(', ') + ' — a clock-seam sidecar holds no beat intervals. Drop it together with the recording it belongs to.');
@@ -22820,6 +22840,7 @@ wtInput.addEventListener('change', (e) => {
       return;
     }
     welltoryData = parsed;
+    _leaveFiles(_holdFiles('welltory', [f]));
     st.textContent = '✅ ' + welltoryData.rows.length + ' row(s) loaded';
     if (lastResult) {
       renderWTTable(lastResult);
@@ -22853,6 +22874,7 @@ function _pdKind(sourceFormat, fname) {
         }
         const kind = _pdKind(p.sourceFormat, f.name);
         cmpData = { vals: p.vals, tsMs: p.tsMs, t0Ms: p.t0Ms, kind, label: f.name };
+        _leaveFiles(_holdFiles('compare', [f]));
         st.textContent = '✅ ' + p.vals.length.toLocaleString() + ' ' + (kind === 'ppi' ? 'PPI' : 'RR') + ' intervals · ' + f.name + (lastResult ? '' : ' — load/calculate a recording to compare');
         if (lastResult) renderComparison();
       })
@@ -24406,6 +24428,7 @@ function resetAll() {
   lastResult = null;
   allRecordings = {};
   _recInputs.clear();
+  _filesOf.clear();
   _rawSeen = null;
   activeKey = null;
   _recSeq = 0;

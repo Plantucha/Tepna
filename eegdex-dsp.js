@@ -709,7 +709,12 @@
       }
     }
     if (onset < 0) {
-      out.reason = 'no-sleep-onset';
+      /* With no stage at all, nobody knows if sleep began. That is another absence than a night of wake. */
+      out.reason = stages.some(function (st) {
+        return st != null;
+      })
+        ? 'no-sleep-onset'
+        : 'no-staged-epoch';
       return out;
     }
     /* The stretch boundaries: onset, then every REM period's end, closing at the next REM start or
@@ -2475,8 +2480,8 @@
          moves a published epoch time by 50 µs. `hostCorr` is the live axis, and it is `null` unless the axis
          resolved over an INDEPENDENT host column — a host stamp that is the device time rounded
          disciplines nothing, and spending it would publish rounding as a correction.
-         ⚠️ `hostCorr` carries a FUNCTION, so it crosses no `postMessage`. No worker loads EEGDSP
-         today (`git grep EEGDSP -- '*worker*.js'` is empty). A road that ever serialises this frame
+         ⚠️ `hostCorr` carries a FUNCTION, so it crosses no `postMessage`. The analysis worker of
+         `eegdex-app.js` keeps the frame on its own side for this reason. A road that serialises this frame
          drops the field and `compute` then publishes `tMsBasis: 'device-index'` with its reason, so
          the degradation is NAMED rather than silent. */
       devMs0: anchors.length ? anchors[0].devMs : null,

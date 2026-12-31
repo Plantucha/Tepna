@@ -804,7 +804,7 @@
     const usable = s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable');
     put(
       'egSideInfo',
-      [sim ? 'Not a recording' : '', esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`), `<span data-late="quiet">${usable}</span>`]
+      [sim ? 'Not a recording' : '', esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`), `<span class="side-val" data-late="quiet">${usable}</span>`]
         .filter(Boolean)
         .join('<br>')
     );
