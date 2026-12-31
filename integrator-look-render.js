@@ -1681,6 +1681,13 @@
     drawNotes();
     text('ixCover', loaded ? few(RECS.length, 'recording', 'recordings') : '');
     doc.body.classList.toggle('has-data', loaded || nights);
+    markMadeUp();
+  }
+  /* The paper names made-up data. One made-up file or one stored made-up day is enough. */
+  function markMadeUp() {
+    const L = Long(),
+      made = RECS.some((r) => /(^|_)synthetic_/.test(r._src || '')) || !!(L && L.countSynthetic && L.countSynthetic());
+    doc.body.dataset.source = made ? 'synthetic' : '';
   }
   /* The notes of the load stay whole on Files. Each other page says how many there are. With no recording
      open, each page has them, so a refused file gives its reason where the reader stands. */
@@ -1725,6 +1732,7 @@
       queued = false;
       const on = drawNights();
       doc.body.classList.toggle('has-data', on || (RECS.length > 0 && !!F));
+      markMadeUp();
     }, 0);
   }
   init();
