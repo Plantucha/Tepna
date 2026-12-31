@@ -241,7 +241,7 @@ const ok = (cond, what) => {
     'these five networks alone agreed with the sleep laboratory at a kappa of 0.30 (95 % interval 0.28 to 0.32)',
     'the laboratory scored wake in only about one in four of the epochs that they called wake',
     'A ring is another device',
-    'Deep amount not validated',
+    'Deep amount not validated. The chart shows where the network places deep sleep',
     'ring motion byte is not an input',
     'not a diagnosis'
   ]) {

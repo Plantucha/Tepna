@@ -142450,6 +142450,35 @@
         }).join(' '),
         ''
       );
+
+      /* THE SHARE OF THE WINDOWS AND THE MINUTES HAVE ONE KEY IN THE SUMMARY AND TWO GRADES (owner, 2026-12-31).
+         Each printed 'WASO %' has the experimental badge, in the tiles and in both ranked lists. */
+      win.OXY_REGISTRY = env.OXY_REGISTRY; // as on the page: the ranked lists read the grade by key first
+      var wasoGrades = function (label, arch) {
+        var h =
+          page(JSON.parse(clean), function (n) {
+            n.sleepArch = arch ? { wasoMin: 40, solMin: 5, ultradianCycles: 1, ultradianValleys: 1 } : null;
+            n.motSleep = { sleepEff: 99, wasoPct: 40, wasoWindows: 4, posShifts: 1, longestSleepMin: 60 };
+            n.summary = OXY._bare.computeSmartSummary(n);
+          }) || '';
+        var parts = h.split(new RegExp('>\\s*' + label + '\\s*</div>'));
+        return parts.slice(0, -1).map(function (p) {
+          var tail = p.slice(p.lastIndexOf('<div'));
+          return (/\bev ev-([a-z]+)/.exec(tail) || [])[1] || 'no badge';
+        });
+      };
+      var shareGrades = wasoGrades('WASO %', false),
+        minuteGrades = wasoGrades('WASO', true),
+        countGrades = wasoGrades('WASO Win', false);
+      T.ok('ANTI-VACUITY · WASO % shows in the tiles and in the ranked lists', shareGrades.length >= 3, shareGrades.join(' '));
+      T.ok('#32336-3 · each WASO % has the experimental badge', shareGrades.length > 0 && shareGrades.every((g) => g === 'experimental'), shareGrades.join(' '));
+      T.ok('#32336-3 · WASO minutes keep the emerging badge', minuteGrades.length >= 2 && minuteGrades.every((g) => g === 'emerging'), minuteGrades.join(' '));
+      T.ok('#32336-3 · the count of the windows has the same grade as the share', countGrades.length > 0 && countGrades.every((g) => g === 'experimental'), countGrades.join(' '));
+      T.eq(
+        '#32336-3 · the registry gives the share its own entry, in percent',
+        ['WASO %', 'WASO'].map((l) => env.OxyRegistry.idForLabel(l)).join(' ') + ' ' + env.OXY_REGISTRY.wasoPct.unit,
+        'wasoPct waso %'
+      );
     });
 
     /* ════ SEAM-SIDECAR-NODE-COVERAGE §6.1 — THE OXYDEX LEG IS AN ANNOTATION, NEVER A READER ═════
