@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ce39927ba22b" data-compute-hash="fe2a7221d66d"><head>
+<html lang="en" data-manifest-hash="c1f6a89871f8" data-compute-hash="9a2cae79c786"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-prHHY7IzvkM6zlyrF78ESaADNCH27K3mpf0bUyWtGY8=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Cads2Ifj/bYxGVefpUzBcdeHxa6axphgme42sF41jEY=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-mjsvpM9UnR92xwN55g56lVRtQwfDog90v2qzs8tztnY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -4404,12 +4404,16 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
        gated separately by Dex-Test-Suite.html. See GENERATOR-FOLLOWUPS-BRIEF §1.
      • inputs[] — { name, bytes, lastModifiedMs(floating), sha256[0:16] } for
        every file FileReader touched this session, captured via a passive hook
-       that does NOT change read behaviour. Dedupes by name|size|mtime.
+       that does NOT change read behaviour. Dedupes by name|size|mtime. An app takes
+       a file back at Stop or Clear, so an export names no file that it did not use.
        ⚠️ `name` is PHI-SCRUBBED (EXPORT-IDENTITY-FOLLOWUPS-2026-06-29 §2): only
        the diagnostic vendor family + lane tag + ext survive (e.g.
        "Jane_Smith_2026-06-12_RR.txt" → "RR.txt", "Polar_H10_AAAAAAAA_…_RR.txt"
        → "polar_RR.txt"). The raw name never reaches an export; the dedupe KEY
        still uses it (internal only). bytes/mtime/sha256 were already identity-free.
+     • inputsNotCompared — how many Files have the name, size and mtime of an input
+       above, and no comparison of content says whether they are a further input. The
+       key is absent when there is none.
      • generated — export wall-clock ISO (a real instant; fine for provenance).
 
    Clock Contract note: lastModifiedMs is converted to FLOATING wall-clock ms
@@ -4419,9 +4423,11 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
 (function () {
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
-  var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
-  var _noted = new WeakSet(); // the File objects already recorded
-  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
+  var _log = []; // one entry per File: { key, kind, hash, rec }
+  var _noted = new WeakMap(); // File → its entry
+  var _back = new WeakMap(); // File → the turn in which an app took it back
+  var _turn = 0, // counts the calls that take files back
+    _allBack = 0; // the turn of the last Clear
   var _buildHash = null,
     _buildPromise = null;
 
@@ -4560,78 +4566,101 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
     return ext ? stem + '.' + ext : stem;
   }
 
-  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
-  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
-  // written as null beside `origin` (Tern batch 85 L1, I3).
-  function _hashOf(key, content) {
-    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
-    (_hashes[key] = _hashes[key] || []).push(h);
-    return h.p;
-  }
-  /* A second File object under a known key. It is a second input only when its content hash differs from
-     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
-     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
-  function _noteTwin(key, content) {
-    if (content == null) return;
-    var prior = (_hashes[key] || []).slice();
-    var first = _inputs[key];
-    var own = _hashOf(key, content);
-    var kind = typeof content === 'string' ? 'text' : 'bytes';
-    if (!prior.length || prior[0].kind !== kind) return;
-    var same = prior.filter(function (x) {
-      return x.kind === kind;
-    });
-    own.then(function (h) {
-      var i = 0;
-      var next = function () {
-        if (i < same.length) {
-          same[i++].p.then(function (q) {
-            if (h && q && q !== h) next();
-          });
-          return;
-        }
-        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
-        delete twin.sha256Reason;
-        _inputs[key + '|' + twin.sha256] = twin;
-      };
-      next();
-    });
-  }
+  /* One entry of `_log` is one File. `stamp` makes the list from the entries, so an app can take a File back
+     and the others stay as they are. An entry holds no File: `_noted` leads from the File to its entry.
+     content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+     time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+     written as null beside `origin` (Tern batch 85 L1, I3). */
   function noteInput(file, content, opts) {
+    _note(file, content, opts, _turn);
+  }
+  /* `turn` is the turn in which the read began. A read that began before its File was taken back adds nothing. */
+  function _note(file, content, opts, turn) {
     try {
-      if (!file) return;
-      var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
+      if (!file || turn < _allBack) return;
       /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
          objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
-      if (typeof file === 'object') {
-        if (_noted.has(file)) return;
-        _noted.add(file);
-      }
-      if (_inputs[key]) {
-        _noteTwin(key, content);
-        return;
-      }
+      var isObject = typeof file === 'object';
+      if (isObject && (_noted.has(file) || turn < _back.get(file))) return;
       var generated = !!opts && opts.origin === 'generated';
-      var rec = {
-        name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
-        bytes: file.size != null ? file.size : null,
-        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
-        sha256: null
+      var e = {
+        key: (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0), // RAW name — internal dedupe only, never exported. absence-ok: a key part, not a value
+        kind: typeof content === 'string' ? 'text' : 'bytes',
+        hash: null,
+        rec: {
+          name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
+          bytes: file.size != null ? file.size : null,
+          lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
+          sha256: null
+        }
       };
-      if (generated) rec.origin = 'generated';
-      _inputs[key] = rec;
-      if (content == null) {
-        rec.sha256Reason = 'not-hashed';
-        return;
-      }
-      rec.sha256Reason = 'pending';
-      _hashOf(key, content).then(function (h) {
+      if (generated) e.rec.origin = 'generated';
+      e.rec.sha256Reason = content == null ? 'not-hashed' : 'pending';
+      _log.push(e);
+      if (isObject) _noted.set(file, e);
+      if (content == null) return;
+      sha256(content).then(function (h) {
+        e.hash = h;
         if (h) {
-          rec.sha256 = h.slice(0, 16);
-          delete rec.sha256Reason;
-        } else rec.sha256Reason = 'unavailable';
+          e.rec.sha256 = h.slice(0, 16);
+          delete e.rec.sha256Reason;
+        } else e.rec.sha256Reason = 'unavailable';
       });
     } catch {}
+  }
+  /* The files that gave nothing to the page, after Stop. The same File can come in again with a new read. */
+  function takeBack(files) {
+    _turn++;
+    Array.prototype.forEach.call(files || [], function (f) {
+      var e = _noted.get(f);
+      _noted.delete(f);
+      _back.set(f, _turn);
+      if (e) _log.splice(_log.indexOf(e), 1);
+    });
+  }
+  /* Clear: the page holds nothing, so no file is behind an export. */
+  function takeBackAll() {
+    _allBack = ++_turn;
+    _log = [];
+    _noted = new WeakMap();
+  }
+  /* Is this File one that the record holds already? An equal hash of any kind says yes. A different hash
+     says no only against a read of the SAME kind: a text read and a byte read of one file can hash apart
+     (a byte-order mark). So the files of one key are at least as many as the different hashes of one
+     kind. A File gets an entry only when that number passes the entries of the key. Each File with no
+     answer is counted in `open`, and `stamp` gives the total as `inputsNotCompared`. The files are judged
+     in the order they came, whatever digest landed first. */
+  function _inputs() {
+    var known = {},
+      first = [],
+      twins = [],
+      open = 0;
+    _log.forEach(function (e) {
+      var k = known[e.key],
+        h = e.hash;
+      if (!k) {
+        k = known[e.key] = { rec: e.rec, text: {}, bytes: {}, entries: 1 };
+        first.push(Object.assign({}, e.rec));
+        if (h) k[e.kind][h] = true;
+        return;
+      }
+      if (!h) {
+        open++;
+        return;
+      }
+      var held = k.text[h] || k.bytes[h];
+      k[e.kind][h] = true;
+      if (held) return;
+      if (Object.keys(k[e.kind]).length <= k.entries) {
+        open++;
+        return;
+      }
+      k.entries++;
+      var twin = Object.assign({}, k.rec, { sha256: h.slice(0, 16) });
+      delete twin.sha256Reason;
+      twins.push(twin);
+    });
+    return { list: first.concat(twins), open: open };
   }
 
   // Passive FileReader hook — records the File + its decoded result as a side
@@ -4642,12 +4671,13 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       if (!orig || orig._gpWrapped) return;
       var wrapped = function (file) {
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           self.addEventListener(
             'load',
             function () {
               try {
-                noteInput(file, self.result);
+                _note(file, self.result, null, turn);
               } catch {}
             },
             { once: true }
@@ -4670,12 +4700,13 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
       var wrapped = function () {
         var p = orig.apply(this, arguments);
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           if (self instanceof File && self.name)
             p.then(
               function (res) {
                 try {
-                  noteInput(self, res);
+                  _note(self, res, null, turn);
                 } catch {}
               },
               function () {}
@@ -4695,13 +4726,15 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
     stamp: function () {
       // COPIES: a record still being digested must not change under an export that already holds it, and a
       // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
-      var ins = Object.keys(_inputs).map(function (k) {
-        return Object.assign({}, _inputs[k]);
-      });
-      return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+      var ins = _inputs();
+      var out = { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins.list };
+      if (ins.open) out.inputsNotCompared = ins.open;
+      return out;
     },
     buildHash: buildHash, // async → resolves to the hash (for tests/CI)
-    noteInput: noteInput // manual hook if an app ingests outside FileReader
+    noteInput: noteInput, // manual hook if an app ingests outside FileReader
+    takeBack: takeBack, // Stop: the files that gave nothing to the page
+    takeBackAll: takeBackAll // Clear: each file
   };
 })();
 </script>
@@ -22262,6 +22295,7 @@ const {
   triIdxNormApplies,
   lombScargle,
   mergeMultipart,
+  partKey,
   partsAbsentText,
   partsRefusedText,
   parseRRInput,
@@ -22479,9 +22513,16 @@ function _loadFails(job, err) {
   _loadErr('Could not load ' + what + (err && err.message ? ': ' + err.message : '') + '.');
   _loadEnds(job, 'stop');
 }
+/* Is this file behind a recording that the load stored: as the file itself, as one part of it, or as its sidecar? */
+function _loadHolds(job, name) {
+  const pk = partKey(name),
+    whole = pk ? pk.base : name;
+  return job.took.some((held) => held === whole || (_PD_SEAM_NAME.test(whole) && _pdSeamBase(whole) === _pdSeamBase(held)));
+}
 /* Stop ends each load. A recording that is complete stays, and the others leave nothing on the page. */
 function _loadStop() {
   const job = _loadRuns;
+  if (window.GangliorProvenance) _loads.forEach((j) => window.GangliorProvenance.takeBack(j.arr.filter((f) => !_loadHolds(j, f.name))));
   _loads = [];
   _loadQueue = [];
   _loadRuns = null;
@@ -22627,6 +22668,7 @@ function* _loadLane(job) {
     if (why) _unread.push(it.name + ' — ' + why);
     if (key == null) continue; // refused, nothing stored
     job.stored++;
+    job.took.push(it.name);
     job.good = true;
     job.facts.push(_loadFact(allRecordings[key]));
     _loadUi('facts', job.facts.slice(-6));
@@ -22678,7 +22720,7 @@ function* _loadLane(job) {
 function loadRawFiles(fileList) {
   const arr = [...fileList];
   const mb = arr.reduce((s, f) => s + f.size, 0) / 1e6;
-  const job = { seq: ++_dropSeq, arr, label: arr.length > 1 ? arr.length + ' files' : arr[0].name, mb, asks: null, at: 1, what: 'the files', facts: [], stored: 0, t0: performance.now() };
+  const job = { seq: ++_dropSeq, arr, label: arr.length > 1 ? arr.length + ' files' : arr[0].name, mb, asks: null, at: 1, what: 'the files', facts: [], stored: 0, took: [], t0: performance.now() };
   /* `Promise.all` had no rejection handler, so one unreadable file in a drop stopped the whole load with
      no message. */
   const read = () => {
@@ -24326,6 +24368,7 @@ function exportSummaryCSV() {
 
 // ─── RESET ────────────────────────────────────────────────────────────────────
 function resetAll() {
+  if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   _viewSeq = ++_dropSeq;
   _loads = [];
   _loadQueue = [];
