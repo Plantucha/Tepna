@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="53fb153fb817" data-compute-hash="86c180f0dc0a">
+<html lang="en" data-manifest-hash="0ad178f0379e" data-compute-hash="72d03bb248b6">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-/mP9m2J8IHmc0d5twtDMCxJgfoejsWb63T9oIF4Z9ss=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-94tkpqWbBygNZ/slh/T/Vq+zo1omsQ751R0VgP2RcAM=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-IzGvDXro72J7jx6bEVGjEv3jMaHF7AjQ1H2jn5auIm8=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QudR4D1l7gVjwjhE9P79esaamPtonK8pTHi4zgF9sLQ=' 'sha256-Sg05FpcmVMVPUDxhfT/cb4HcRiwvw2pdeV7n6uTHLv4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7NQ8iDF6hCXDOELk/Wuect8eXiAuerEs3nWWagRpEC8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PfME3fLSgia5DbsbEjW11g1FqGtM86UB0aZwB3Vieqc=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jqfYGn0k8CmcBpMseaR/E2EzjLm0i0TCsryC8wowTcA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -10386,6 +10386,46 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
       evidence: 'measured',
       cite: 'Share of measured meal days that came back within 15 mg/dL of baseline inside 3 h — direct'
     },
+    netCarbs: {
+      label: 'Net carbs',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Net carbs of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    carbs: {
+      label: 'Carbs',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Carbs of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    sugars: {
+      label: 'Sugars',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Sugars of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    fiber: {
+      label: 'Fiber',
+      unit: 'g',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Fiber of a day — from your food log, the app adds the servings of a day, not measured'
+    },
+    energy: {
+      label: 'Energy',
+      unit: 'kcal',
+      goodDirection: 'neutral',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Energy of a day — from your food log, the app adds the servings of a day, not measured'
+    },
     agpMedian: {
       label: 'AGP median band',
       unit: 'mg/dL',
@@ -15523,7 +15563,6 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
       has = !!N && N.matchedDays > 0,
       ck = (N && N.carbsKey) || 'netCarbs',
       carb = ck === 'netCarbs' ? 'Net carbs' : 'Carbs',
-      FOOD = 'Food amount, from your food log',
       list = (N && N.matched) || [],
       n = N ? N.matchedDays : null;
     const rel = (k) => {
@@ -15606,7 +15645,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
           dots('cv', (v) => v, `${carb} and CV`),
           `${n ? `The same ${n} matched days. ` : ''}Up: CV in percent. Across: ${carb.toLowerCase()} in g. A link is not a cause.`
         )}</div>` +
-        `<div class="gl-g3">${card(`${carb}, each day`, FOOD, fbar(ck, `${carb}, each day`), 'g, from your food log. Dashed: the two files do not share that day, or the log holds no amount.')}${card('Sugars, each day', FOOD, fbar('sugars', 'Sugars, each day'), 'g, from your food log.')}${card('Fiber, each day', FOOD, fbar('fiber', 'Fiber, each day'), 'g, from your food log.')}</div>` +
+        `<div class="gl-g3">${card(`${carb}, each day`, carb, fbar(ck, `${carb}, each day`), 'g, from your food log. Dashed: the two files do not share that day, or the log holds no amount.')}${card('Sugars, each day', 'Sugars', fbar('sugars', 'Sugars, each day'), 'g, from your food log.')}${card('Fiber, each day', 'Fiber', fbar('fiber', 'Fiber, each day'), 'g, from your food log.')}</div>` +
         `<div class="gl-g2"><div class="card gl-card"><div class="card-h">Events by day and clock time</div><div class="gl-keys">${key}</div>${svg(W1, show.length * rh + 26, c, 'Events by day and clock time')}<p class="tl-foot">One dot for each event of the export. Hatched: no value.${show.length < M.nd ? ` Days ${show[0].k + 1} to ${show[show.length - 1].k + 1} of ${M.nd}, as in All Days.` : ''}</p></div>` +
         card(
           'Events for the Integrator',
@@ -15621,9 +15660,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
           ? `<div class="card gl-card"><div class="card-h">Food and glucose, each day</div>${table(
               [
                 ['Day', null],
-                [carb, FOOD],
-                ['Sugars', FOOD],
-                ['Fiber', FOOD],
+                [carb, carb],
+                ['Sugars', 'Sugars'],
+                ['Fiber', 'Fiber'],
                 ['Mean', 'Mean glucose'],
                 ['In range', 'Time in Range'],
                 ['CV', 'CV']
@@ -21099,6 +21138,55 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     return glucoBuildNodeExport(glucoComputeResult(input, opts), opts || {});
   }
 
+  /* THE ANALYSIS WITH THE LAB A1c OF THE PROFILE. The first run reads the mean of the sensor. If the user asked
+     for the calibration, a second run gets the offset from that mean to the lab value. It stood in
+     `glucodex-app.js`, which the compute closure leaves out, so an edit moved an export and `computeHash` stayed. */
+  function analyzeCalibrated(parsed, progress, opts, profile) {
+    const base = opts || {};
+    const switches = { levelSessions: !!base.levelSessions, deDrift: !!base.deDrift };
+    // through the public name, so a caller that replaces `analyze` is served by its own one
+    let r = global.GLUDSP.analyze(parsed, progress, base);
+    if (profile && profile.calib && profile.a1c > 0) {
+      // ∅ with no mean there is no bias to correct
+      const bias = r.mean == null ? 0 : Math.round(28.7 * profile.a1c - 46.7 - r.mean);
+      if (Math.abs(bias) >= 1) r = global.GLUDSP.analyze(parsed, null, Object.assign({}, base, { biasOffset: bias }));
+    }
+    r.switches = switches;
+    return r;
+  }
+
+  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
+     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
+     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
+  function traceChanges(r, disp) {
+    const c = r.sessionCorr || {},
+      on = r.switches || {},
+      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
+      out = [];
+    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
+    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
+    if (r.calib && r.calib.applied)
+      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
+    return out;
+  }
+  /** The rows of the cleaned CSV, the header first: time, glucose in mg/dL, the word of the flag. */
+  function cleanedRows(r) {
+    const s = r.series;
+    const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
+    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
+    const mark = traceChanges(r)
+      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
+      .join('; ');
+    const tail = mark ? [mark] : [];
+    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
+    // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
+    for (let i = 0; i < s.N; i++) {
+      const g = s.gV[i];
+      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
+    }
+    return rows;
+  }
+
   global.GLUDSP = {
     // THE SUMMARY-EXPORT ROAD. `glucodex-app.js exportJSON` reads this one; a node runner and
     // tools/regen-glucodex-goldens.mjs read it too, so one payload serves every caller.
@@ -21107,6 +21195,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     glucoComputeResult,
     parseCSV,
     analyze,
+    analyzeCalibrated,
+    traceChanges,
+    cleanedRows,
     genSynthetic,
     coreMetrics,
     // MET-4 — the Klonoff 2023 risk index over a band-count table, exposed for its fixed-point legs
@@ -21762,7 +21853,15 @@ const { GLUDSP } = __require('glucodex-dsp.js');
     };
   }
 
-  window.GLUFUSION = { computeFusion, ecgNightSpan, ecgNightHypos, SLOPE_WHY, NOT_A_NUMBER };
+  /* ONE JOIN FOR THE EVENT LIST OF THE EXPORT. `events` is the list of the result, `fusion` the answer of
+     `computeFusion` or null. Each fusion replaces the events of the fusion before it. The node name cannot
+     tell the two apart, because both carry `GlucoDex`, so the impulse does. */
+  const FUSION_IMPULSES = ['glucose_autonomic_correlation', 'nocturnal_glucose_risk', 'hypo_qtc_arrhythmia_risk'];
+  function joinEvents(events, fusion) {
+    return events.filter((e) => FUSION_IMPULSES.indexOf(e.impulse) < 0).concat((fusion && fusion.events) || []);
+  }
+
+  window.GLUFUSION = { computeFusion, joinEvents, FUSION_IMPULSES, ecgNightSpan, ecgNightHypos, SLOPE_WHY, NOT_A_NUMBER };
 })();
 __exports.GLUFUSION = window.GLUFUSION;
 
@@ -24803,7 +24902,7 @@ __require('glucodex-profile.js');
   const DSP = GLUDSP,
     UI = GLUUI;
   // the compute half of the fusion has its own file, so that `computeHash` covers it
-  const { computeFusion, SLOPE_WHY, NOT_A_NUMBER } = GLUFUSION;
+  const { computeFusion, joinEvents, SLOPE_WHY, NOT_A_NUMBER } = GLUFUSION;
   let RESULT = null,
     SCOPE = null,
     ECGJSON = null,
@@ -24827,19 +24926,8 @@ __require('glucodex-profile.js');
   // run once uncalibrated to read the true sensor mean, then (if requested) re-run with
   // the offset that aligns sensor mean to the lab-A1c-implied average glucose.
   function analyzeWithProfile(parsed, prog) {
-    const baseOpts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
-    const switches = { levelSessions: !!CORR.levelSessions, deDrift: !!CORR.deDrift };
-    let r = DSP.analyze(parsed, prog, baseOpts);
-    const p = window.GLUProfile ? window.GLUProfile.getProfile() : null;
-    if (p && p.calib && p.a1c > 0) {
-      // ∅ with no mean there is no bias to correct
-      const bias = r.mean == null ? 0 : Math.round(28.7 * p.a1c - 46.7 - r.mean);
-      if (Math.abs(bias) >= 1) {
-        r = DSP.analyze(parsed, null, Object.assign({}, baseOpts, { biasOffset: bias }));
-      }
-    }
-    r.switches = switches; // the CSV files name each one that is on
-    return r;
+    const opts = { mealMarkers: MEALS, nutrition: NUTRITION, levelSessions: CORR.levelSessions, deDrift: CORR.deDrift };
+    return DSP.analyzeCalibrated(parsed, prog, opts, window.GLUProfile ? window.GLUProfile.getProfile() : null);
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -24890,6 +24978,19 @@ __require('glucodex-profile.js');
     $('prog').classList.remove('show');
     ends(seq, false);
   }
+  /* The file behind each part of the page. A file that is behind no part leaves the record of inputs, so no
+     export names it. */
+  const HELD = { rec: null, log: null, meals: null, ecg: null };
+  function holdFile(file, ...parts) {
+    const old = parts.map((k) => HELD[k]);
+    for (const k of parts) HELD[k] = file;
+    leaveFiles(old);
+  }
+  function leaveFiles(files) {
+    const held = Object.values(HELD),
+      out = files.filter((f) => f && !held.includes(f));
+    if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+  }
   function openFile(file) {
     const mb = file.size / 1e6,
       go = () => loadCSV(file);
@@ -24907,10 +25008,10 @@ __require('glucodex-profile.js');
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
-      if (!OPEN.has(seq)) return; // Clear, a newer record, or no answer in time
+      if (!OPEN.has(seq)) return leaveFiles([file]); // Clear, a newer record, or no answer in time
       ring(2, 'the values');
       setTimeout(() => {
-        if (!OPEN.has(seq) || seq < VIEW_SEQ) return;
+        if (!OPEN.has(seq) || seq < VIEW_SEQ) return leaveFiles([file]);
         var _txt = e.target.result;
         // SELF-INGEST: a GlucoDex ganglior.node-export among the input → review mode (a faithful VIEW of the
         // stored glucose summary, no recompute); a foreign export shows the redirect message.
@@ -24923,6 +25024,7 @@ __require('glucodex-profile.js');
           if (_res && _res.ok) {
             // The page holds one record. The earlier one leaves each page, as with Clear all.
             emptyPage();
+            holdFile(file, 'rec');
             $('aInfo').classList.remove('show');
             if (window.GluPages) window.GluPages.review(_res.recording);
             VIEW_SEQ = seq;
@@ -24949,7 +25051,7 @@ __require('glucodex-profile.js');
           return;
         }
         VIEW_SEQ = seq;
-        runPipeline(parsed, file.name, seq);
+        runPipeline(parsed, file.name, seq, file);
       }, 20);
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
@@ -24997,7 +25099,7 @@ __require('glucodex-profile.js');
     }, 30);
   }
 
-  function runPipeline(parsed, fileName, seq) {
+  function runPipeline(parsed, fileName, seq, file) {
     clearAlerts();
     LASTPARSED = parsed;
     ring(3, 'the numbers and the charts');
@@ -25011,6 +25113,7 @@ __require('glucodex-profile.js');
         return;
       }
       RESULT = r;
+      holdFile(file || null, 'rec');
       glucoClearReview();
       if (fileName) showChip(fileName);
       // if a fusion JSON was already loaded, recompute against this recording
@@ -25022,7 +25125,7 @@ __require('glucodex-profile.js');
           FUSION = null;
         }
       }
-      r.events = r.events.concat(FUSION && FUSION.events ? FUSION.events : []);
+      r.events = joinEvents(r.events, FUSION);
       document.body.classList.add('has-data'); // before the pages draw: a chart measures its place
       document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
@@ -25979,12 +26082,14 @@ __require('glucodex-profile.js');
         return;
       }
       NUTRITION = nut;
+      holdFile(file, 'log');
       const st = $('nutStatus');
       st.textContent = status.text;
       st.classList.add('ok');
       $('nutLoad').classList.add('loaded');
       if (nut.shape === 'servings' && nut.mealMarkers && nut.mealMarkers.length) {
         MEALS = nut.mealMarkers.map((m) => ({ minOfDay: m.minOfDay, category: m.category, label: m.label, events: m.events }));
+        holdFile(file, 'meals');
         saveMeals();
         renderMealList();
       }
@@ -26025,6 +26130,7 @@ __require('glucodex-profile.js');
         return;
       }
       ECGJSON = json;
+      holdFile(file, 'ecg');
       $('ecgJsonStatus').textContent =
         '✅ ' +
         (json.schema ? 'schema ' + json.schema.version : json.version ? 'v' + json.version : 'loaded') +
@@ -26035,7 +26141,7 @@ __require('glucodex-profile.js');
         try {
           FUSION = computeFusion(RESULT, json);
           RESULT.fusion = FUSION;
-          RESULT.events = RESULT.events.filter((ev) => ev.node === 'GlucoDex').concat(FUSION.events || []);
+          RESULT.events = joinEvents(RESULT.events, FUSION);
           renderKPI(RESULT);
           renderFusion(RESULT);
           renderGanglior(RESULT);
@@ -26485,36 +26591,11 @@ __require('glucodex-profile.js');
     return '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   }
 
-  /* WHAT CHANGED THE TRACE BEFORE THE FIGURES, one row for each switch that is on: the two of the sessions card and the
-     shift to the lab A1c. The names are the names of the page. The offset is in mg/dL, as the values of the cleaned file are; `disp` gives it in the
-     display unit. A switch that moved nothing says so: with one wear, leveling has an offset of 0. */
-  function traceChanges(r, disp) {
-    const c = r.sessionCorr || {},
-      on = r.switches || {},
-      moved = !!c.leveled && Array.isArray(c.offsets) && c.offsets.some((o) => o != null && o !== 0),
-      out = [];
-    if (on.levelSessions || c.leveled) out.push(['Level sessions', moved ? 'on' : 'on, no wear moved', c.offsetsReason || '']);
-    if (on.deDrift || c.deDrifted) out.push(['De-drift', c.deDrifted ? 'on' : 'on, no wear moved', '']);
-    if (r.calib && r.calib.applied)
-      out.push(['Shift to lab A1c', (r.calib.appliedOffset > 0 ? '+' : '') + (disp ? disp.delta(r.calib.appliedOffset) + ' ' + disp.label() : r.calib.appliedOffset + ' mg/dL'), '']);
-    return out;
-  }
   function exportCleanCSV() {
     if (!RESULT) return;
     const r = RESULT,
-      s = r.series;
-    const fnames = { 0: 'ok', 1: 'warmup', 2: 'gap-interp', 3: 'compression', 4: 'gap-long-interp', 5: 'below-range', 6: 'above-range' };
-    // with a switch on, a fourth column names it on each row; with none on, the file is the plain three columns
-    const mark = traceChanges(r)
-      .map((x) => x[0] + ': ' + x[1] + (x[2] ? ' (' + x[2] + ')' : ''))
-      .join('; ');
-    const tail = mark ? [mark] : [];
-    const rows = [['timestamp', 'glucose_mgdl', 'flag'].concat(mark ? ['corrections'] : [])];
-    // missing reading → blank, NOT Math.round(null)=0 (that would fabricate a real-looking value)
-    for (let i = 0; i < s.N; i++) {
-      const g = s.gV[i];
-      rows.push([new Date(s.gT[i]).toISOString(), g == null || !isFinite(g) ? '' : Math.round(g), fnames[s.gF[i]] || 'unknown'].concat(tail));
-    }
+      s = r.series,
+      rows = DSP.cleanedRows(r);
     dl(csvDoc(rows), 'glucodex_cleaned_' + new Date(r.t0Ms).toISOString().slice(0, 10) + '.csv', 'text/csv');
     showOK('Cleaned series exported (' + s.N.toLocaleString() + ' rows · warm-up/gap/compression flagged).');
   }
@@ -26564,7 +26645,7 @@ __require('glucodex-profile.js');
           : [metric, dash(row[1]), dash(row[2]), dash(row[3]), STAT[row[4]] !== undefined ? STAT[row[4]] : dash(row[4]), tier(row[6] || row[0]), dash(row[5])]
       );
     });
-    const changes = RESULT ? traceChanges(RESULT, window.GluDisp) : [];
+    const changes = RESULT ? DSP.traceChanges(RESULT, window.GluDisp) : [];
     if (changes.length) {
       out.push(['Corrections of the trace', '', '', '', '(section)', '', '']);
       changes.forEach((x) => out.push([x[0], x[1], '', '', '', '', x[2]]));
@@ -26596,6 +26677,7 @@ __require('glucodex-profile.js');
     RESULT = null;
     ECGJSON = null;
     FUSION = null;
+    holdFile(null, 'rec', 'log', 'ecg'); // the meals stay
     ['scopeSection', 'sensorSection', 'qualitySection', 'agpSection', 'variSection', 'patternsSection', 'ppgrSection', 'dailySection', 'gangSection'].forEach((id) => {
       const e = $(id);
       if (e) e.style.display = 'none';
@@ -26722,7 +26804,7 @@ __require('glucodex-profile.js');
         r.fusion = FUSION;
       } catch {}
     }
-    r.events = r.events.concat(FUSION && FUSION.events ? FUSION.events : []);
+    r.events = joinEvents(r.events, FUSION);
     if (window.GLUProfile) window.GLUProfile.render(r);
     renderKPI(r);
     renderPatterns(r);
