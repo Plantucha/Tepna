@@ -230213,7 +230213,14 @@
             innerHTML: '',
             textContent: ''
           });
-        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, PPGUI: env.PPGUI, evBadge: () => '', addEventListener: () => {} };
+        /* The chart itself: what the page file gives to each lane, and the length that it opens. */
+        var made = [],
+          opened = [],
+          lanes = [];
+        var DT = Object.assign({}, env.DexTimeline, {
+          create: (o) => (made.push(o), { open: (x) => opened.push(x), setTime: () => {}, time: () => 0 })
+        });
+        var w = { DexTimeline: DT, DexParts: env.DexParts, PPGProfile: env.PPGProfile, PPGUI: env.PPGUI, evBadge: () => '', addEventListener: () => {} };
         new Function('window', 'document', 'MutationObserver', src)(
           w,
           { getElementById: el, addEventListener: () => {}, querySelectorAll: () => [], body: { dataset: { dx: 'night' }, classList: { contains: () => false } } },
@@ -230227,6 +230234,7 @@
         } catch (_e) {
           /* The stub page has no real lanes. The head is written before them, and the legs read the head. */
         }
+        made.slice(0, 1).forEach((o) => o.lane({ make: (_r, t) => lanes.push(t) }));
         var total = N.totalSec(rec),
           lane = N.epochLane(rec, total, 'rmssd', 1, 20),
           last = lane.blocks[lane.blocks.length - 1],
@@ -230239,6 +230247,8 @@
           left: fact('Left out'),
           ends: cut.map((c) => c.reason).join(),
           axis: total,
+          opened: opened.map((x) => Math.round(x.total / 60)).join(),
+          lanes: lanes.map((t) => Math.round(t / 60)).join(),
           lastBlock: last ? last.b : null
         };
       }
@@ -230255,6 +230265,8 @@
         T.eq(name + ' · the two ends are both on the page', p.ends, 'settling-edge,end-cut');
         T.eq(name + ' · the time left out is that of the two ends', p.left, ((rec.settle.startSec + rec.settle.endFloorSec) / 60).toFixed(1) + ' min');
         T.ok(name + ' · the axis ends at the last sample', Math.abs(p.axis - far * 60) < 2, String(p.axis));
+        T.eq(name + ' · the chart opens with the time to the last sample', p.opened, String(far));
+        T.eq(name + ' · each lane of the chart gets the same time', p.lanes, String(far));
         var e = rec.epochs.filter((x) => Number.isFinite(x.rmssd)).pop();
         T.ok(
           name + ' · the last window with a value is on the axis to its end',
@@ -230267,6 +230279,15 @@
       ['a hole', 'a clock step'].forEach(function (name) {
         var b = page(bad, MADE[name]);
         T.ok('PLANT · ' + name + ' · the recorded length as the axis is found', bad !== js && b.range !== got[name].range && b.ends !== got[name].ends, JSON.stringify(b));
+      });
+      /* PLANT: the old length in the chart only, with the right end time above it (Tern #32595). */
+      [
+        ['in the lanes', 'def.make(rec, totalSec(rec))', 'def.make(rec, recordedSec(rec))', 'lanes'],
+        ['where the chart opens', '    const total = totalSec(r);\n    if (total > 0)', '    const total = recordedSec(r);\n    if (total > 0)', 'opened']
+      ].forEach(function (x) {
+        var src = js.replace(x[1], x[2]),
+          b = page(src, MADE['a hole']);
+        T.ok('PLANT · the old length ' + x[0] + ' is found', src !== js && b.range === got['a hole'].range && b[x[3]] !== got['a hole'][x[3]], JSON.stringify([b.lanes, b.opened]));
       });
       /* A short record has no cut, and its last time gives the end. An absent axis falls back to the length. */
       var N0 = (function () {
