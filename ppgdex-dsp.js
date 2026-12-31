@@ -46,7 +46,7 @@
     if (!s) return null;
     let m;
     // 1 — numeric epoch
-    if (/^\d{10,13}$/.test(s)) {
+    if (/^(?:\d{10}|\d{13})$/.test(s)) {
       let x = parseInt(s, 10);
       if (x < 1e11) x *= 1000;
       if (x < 1e11 || x > 4e12) return null;
@@ -3645,7 +3645,7 @@
     return { snr: quantile(snrs, 0.25), amp: quantile(amps, 0.25), nWindows: snrs.length, winSec: CH_SCORE_WIN_SEC };
   }
   // ── DEGENERATE-CHANNEL GUARD (PPGDEX-MULTICHANNEL-FUSION §4, ENGINE-VERIFICATION §1.3) ──
-  //  Two analog photodiodes CANNOT produce bit-identical streams over a recording — even the
+  //  Two analog LED channels CANNOT produce bit-identical streams over a recording — even the
   //  same LED sampled twice differs by ADC noise — so an identical pair is ONE sensor reported
   //  twice. Returns the indices of the DISTINCT channels; the caller treats that count as the
   //  real sensor count, so a replicated channel can never manufacture optical agreement.
@@ -8918,7 +8918,7 @@
     // replicated single-sensor stream (the O2Ring finger pleth) takes consensusBeats' honest
     // `nCh < 2` path — beats pass through, agreement reports null — instead of voting with itself
     // and scoring a structurally-guaranteed 100%. Genuine 3-LED Verity captures are untouched
-    // (three real photodiodes are never bit-identical), so this is export-inert for them.
+    // (three real LED channels are never bit-identical), so this is export-inert for them.
     const keepIdx = distinctChannelIdx(rec.ch);
     const perChannel = keepIdx.map((c) => perChannelAll[c]);
     /* ── CONSENSUS POLARITY (PPGDEX-ALGORITHM-DEEP-DIVE §6.2 / E-5) ────────────────────────────────
@@ -10801,7 +10801,8 @@
       // §2 — WHY the confidence dropped, as a field rather than a substring of the reason. Coverage
       // and shape call for different consumer responses: a sparse night can still be down-weighted
       // and pooled, an alternating one must be discarded outright.
-      hrvShapeViolation,
+      // ∅ On a refused record the intervals are noise, so their shape says nothing: null, not judged.
+      hrvShapeViolation: hrvRefusal ? null : hrvShapeViolation,
       motion,
       motionRejectedPct,
       motionRejectedPctReason,
@@ -12927,7 +12928,8 @@
           keptIntervals: nz(r.hrvKeptIntervals),
           omittedPct: nz(r.hrvOmittedPct),
           // \u00a72 \u2014 additive: absent on every clean night, so no existing export moves.
-          ...(r.hrvShapeViolation ? { shapeViolation: true } : {}),
+          // On a record with no pulse contact the key is null: nobody judged the shape of noise.
+          ...(r.hrvRefusal ? { shapeViolation: null } : r.hrvShapeViolation ? { shapeViolation: true } : {}),
           windowNote:
             'sdnn/rmssd are whole-record (single-site PPG); per-5-min values live in epochs[]. Directly comparable to another node\u2019s wholeRecord SDNN/RMSSD. hr is the DISPLAY rate instead: the 5-min epoch median on a record over 90 min, the whole-record rate below that. hrWindow names which one this export carries, and wholeRecordHR is the cross-node HR axis.',
           sdnnNote:
