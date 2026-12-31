@@ -505,6 +505,38 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     return { runsText: _pickSidecarFor(_runsFiles, primaryName), seamsText: _pickSidecarFor(_seamsFiles, primaryName), name: primaryName || '' };
   }
 
+  /* THE FILES BEHIND THE PAGE. A recording comes from its own files and sidecars, and from the files whose rows it
+     took. When no recording and no waiting row uses a file, the file leaves the record of inputs, so no export
+     names it. An analysis that runs holds rows of its own, so the check waits for the end of the queue. */
+  const _filesOf = new WeakMap(), // a result, or the rows of a companion → its files
+    _partsOf = new WeakMap(), // a file that the page joined → the parts of it
+    _known = new Set(); // each file that one of them came from
+  const _ROWS = ['deviceRR', 'deviceHR', 'deviceACC'];
+  function _behind(what, files) {
+    const all = files.flatMap((f) => [f, ...(_partsOf.get(f) || [])]);
+    for (const f of all) _known.add(f);
+    _filesOf.set(what, all);
+  }
+  function _leaveFiles() {
+    if (_loadQueue.length || _running) return;
+    const holders = [DEVICE_RR, DEVICE_HR, DEVICE_ACC];
+    for (const r of [RESULT, ...Object.values(allRecordings)]) if (r) holders.push(r, ..._ROWS.map((k) => r[k]));
+    const used = new Set(holders.flatMap((x) => _filesOf.get(x) || [])),
+      out = [..._known].filter((f) => !used.has(f));
+    for (const f of out) _known.delete(f);
+    if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+  }
+  /* The files of a result. The rows of the worker are copies, so they take the files of the rows it was given. */
+  function _holdResult(r, rec, name, job) {
+    for (const k of _ROWS) if (r[k] && _filesOf.has(rec[k])) _filesOf.set(r[k], _filesOf.get(rec[k]));
+    if (!job) return;
+    const cars = [job.drop.runs, job.drop.seams].flatMap((list) => {
+      const text = _pickSidecarFor(list, name);
+      return list.filter((x) => text != null && x.text === text).map((x) => x.file);
+    });
+    _behind(r, [...job.parts, ...cars]);
+  }
+
   function loadECGFile(files, job) {
     files = Array.isArray(files) ? files : [files];
     const pk0 = DSP.partKey ? DSP.partKey(files[0].name) : null;
@@ -772,6 +804,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const at = job || _loadQueue[0] || _running;
     if (at && !at.result) {
       (at.files = at.files || []).push(c);
+      _leaveFiles(); // the entry can be one that ended with no result
       return;
     }
     const r = at ? at.result : RESULT;
@@ -780,11 +813,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       _park(c.data);
       if (r) setLoad(c.say[0], c.say[1] + ' · waits for its ECG file');
       if (r) _waitSay.set(rows, c.say);
+      _leaveFiles();
       return;
     }
     _sqReady.delete(r); // the table of the worker is older than this file
     _accReady.delete(r);
     c.attach(r, r === RESULT);
+    _leaveFiles();
   }
   /* true when both sides carry time stamps and no moment is in both. With no stamp there is no answer. */
   function _apart(rows, r) {
@@ -821,6 +856,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No RR values parsed from file' + _dropNote(out) + '.');
         return;
       }
+      _behind(out, [file]);
       const say = ['rr', '✓ ' + out.length.toLocaleString() + ' RR beats loaded' + _dropNote(out)];
       setLoad(say[0], say[1]);
       const attach = (r, draw) => {
@@ -845,6 +881,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         showErr('No HR values parsed from file' + _dropNote(out) + '.');
         return;
       }
+      _behind(out, [file]);
       const say = ['hr', '✓ ' + out.length.toLocaleString() + ' HR samples loaded' + _dropNote(out)];
       setLoad(say[0], say[1]);
       const attach = (r, draw) => {
@@ -888,6 +925,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           fs = parsed.accFs,
           fsSrc = parsed.accFsSource;
         out._mount = DSP.accMount(file.name);
+        _behind(out, runsFile ? [file, runsFile] : [file]);
         /* ∅ — this line reads the rate as a measurement, so an assumed rate says so here. The parser
          answers 'assumed' when under six rows carried a parseable stamp, and posture, motion and the
          ACC card all refuse on it downstream (ABSENCE-SURVEY bb7e618a8fd9). */
@@ -1040,6 +1078,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         r.fileParts = fileParts || null; // which parts of a split recording the export must name
         RESULT = r;
         at.result = r;
+        _holdResult(r, rec, primaryName, job);
         // what came during the analysis: the page draws after this, and the table of the worker is too old
         const late = (at.files || []).splice(0);
         if (late.length) {
@@ -1058,6 +1097,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         r.deviceKey = primaryName ? ecgDeviceKey(primaryName) : rec.deviceKey || null;
         // the queue moves on before the page draws: a card that throws must not hold the next recording
         if (job) _finishJob(job);
+        else _leaveFiles();
         drawInTurns(r, () => {
           renderRecSwitcher();
           renderCrossNight();
@@ -3677,6 +3717,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
                    returns null, i.e. the sidecar silently never pairs. Measured that way first. */
                 fr.onload = (e) =>
                   res({
+                    file,
                     name: file.name,
                     text: String(e.target.result || ''),
                     stampMs: typeof DexIngest !== 'undefined' && typeof DexIngest.stampMs === 'function' ? DexIngest.stampMs(file.name) : null
@@ -4006,7 +4047,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const m = DSP.mergeMultipart(parts.map((f, i) => ({ name: f.name, text: texts[i] })))[0];
       if (gen === _clearGen) addPartGap(DSP.partsRefusedText([m])); // Clear came during the read: the page says nothing
       if (!m.parts) return null; // no part is left, so there is no file to load
-      return new File([m.text], m.name, { type: 'text/plain' });
+      const one = new File([m.text], m.name, { type: 'text/plain' });
+      _partsOf.set(one, parts);
+      return one;
     });
   }
   /* Two files hold the same bytes. A part of a night is large, so this reads one block at a time. */
@@ -4086,6 +4129,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (_queueFails.length) showErr(_queueFails.join(' '));
     _loadQueue.shift();
     if (failMsg) _handBack(job);
+    _leaveFiles();
     if (_loadQueue.length) setTimeout(_processQueue, 40);
   }
   function recordingsSorted() {
@@ -4336,6 +4380,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     allRecordings = {};
     edfSources = {};
     activeKey = null;
+    _known.clear();
     if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];

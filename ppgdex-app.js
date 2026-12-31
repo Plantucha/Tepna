@@ -405,6 +405,15 @@ import { PPGUI } from './ppgdex-render.js';
      it, so 1,000 MB take most of a minute, and they hold much memory. */
   const ASK_MB = 1000,
     MB_PER_SEC = 20;
+  /* The files behind each session. A file that is behind none of them leaves the record of inputs, so no export
+     names it. */
+  const filesOf = new Map(); // key of the session → its files
+  function leaveFiles(files) {
+    const held = new Set([...filesOf.values()].flat()),
+      out = files.filter((f) => !held.has(f));
+    if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+  }
+  const museText = (name) => name.replace(/_RAW\.txt$/i, '_PPG.txt'); // the optical rows of a headband file have this name
   function loadFiles(fileList) {
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
@@ -425,7 +434,7 @@ import { PPGUI } from './ppgdex-render.js';
     const lane = openLane(Math.round(60 + 3 * mb));
     const rawBytes = files.filter((f) => MUSE_RAW_RE.test(f.name)).reduce((a, f) => a + f.size, 0);
     const allBytes = files.reduce((a, f) => a + f.size, 0);
-    const took = new Set(); // the names of the files behind the sessions that this drop added
+    const loose = []; // the files of each session that another one took the place of
     let stopped = false; // a person pressed Stop: the sessions that are ready stay, and the rest is not read
     const barOff = () => {
       $('prog').classList.remove('show');
@@ -439,8 +448,7 @@ import { PPGUI } from './ppgdex-render.js';
         lane.end();
         barOff();
         // the other files gave nothing to the page, so no export names them
-        const holds = (f) => took.has(f.name) || took.has((DSP.partKey(f.name) || {}).base);
-        if (window.GangliorProvenance) window.GangliorProvenance.takeBack(files.concat(picked.dropped).filter((f) => !holds(f)));
+        leaveFiles(files.concat(picked.dropped));
         showErr('The load was stopped. No session was added.');
       }
     });
@@ -468,7 +476,7 @@ import { PPGUI } from './ppgdex-render.js';
           const got = await lane.run('optics', { file: f }, (_p, _m, read) => UI.load.read(seq, (rawDone + read) / rawBytes));
           if (stopped || seq < CLEAR_SEQ) return;
           rawDone += f.size;
-          const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
+          const name = museText(f.name);
           const lossNote = museLossNote(f.name, got.info);
           if (got.text && lossNote) museLoss.push(lossNote);
           if (got.info && got.info.leadNs != null) museLeadMs[name] = got.info.leadNs / 1e6;
@@ -670,13 +678,21 @@ import { PPGUI } from './ppgdex-render.js';
             continue;
           }
           const key = r.t0Ms != null ? String(r.t0Ms) : 'nodate_' + pf.name;
-          if (keptSeq[key] > seq && allSessions[key]) continue;
+          const names = new Set([pf.name, ...(pf.museParts || []).map((x) => x.name), ...Object.values(rec.companions), ...((seamsF && seamsF.names) || [])]);
+          const behind = files.concat(picked.dropped).filter((f) => names.has(MUSE_RAW_RE.test(f.name) ? museText(f.name) : f.name) || names.has((DSP.partKey(f.name) || {}).base));
+          if (keptSeq[key] > seq && allSessions[key]) {
+            loose.push(...behind);
+            continue;
+          }
+          loose.push(...(filesOf.get(key) || []));
+          filesOf.set(key, behind);
+          // the lane reads a headband file as a stream, and the hook of the reads does not see that
+          if (window.GangliorProvenance) for (const f of behind) if (MUSE_RAW_RE.test(f.name)) window.GangliorProvenance.noteInput(f);
           keptSeq[key] = seq;
           allSessions[key] = r;
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, relSecFilledRows: recWhole.relSecFilledRows, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
-          for (const n of [pf.name, ...Object.values(rec.companions), ...((seamsF && seamsF.names) || [])]) took.add(n);
           if (ringRawRefusal) rawRefused.push(ringRawRefusal);
           added++;
           /* The first session that is ready opens the page, and the others follow behind it. A headband
@@ -688,6 +704,7 @@ import { PPGUI } from './ppgdex-render.js';
             if (seq < CLEAR_SEQ) return;
           }
         }
+        leaveFiles(loose);
         /* PS-2 A5 — a refusal outlives the 9 s alert. The line stays until a drop refuses nothing. */
         if (refused.length || museRefused.length) showRefusal(refused.concat(museRefused));
         else if (added && seq >= VIEW_SEQ) clearRefusal();
@@ -2561,6 +2578,7 @@ import { PPGUI } from './ppgdex-render.js';
     _drawn++;
     UI.load.end(null);
     allSessions = {};
+    filesOf.clear();
     edfSources = {};
     activeKey = null;
     if (SCOPE) {

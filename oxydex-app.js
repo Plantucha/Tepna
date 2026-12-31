@@ -40,6 +40,7 @@ function setProgress(pct) {
     window.DexLoad.step(READ.total + 1, 'drawing the pages');
     return;
   }
+  leaveDoubles();
   READ = null;
   if (pct >= 100) window.DexLoad.done();
   else window.DexLoad.stop();
@@ -83,6 +84,7 @@ function addMoreFiles() {
 function clearAll() {
   allNights = {};
   READ = null;
+  GAVE = new Map();
   if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   stagePump();
   window.DexLoad.stop();
@@ -123,6 +125,16 @@ const ASK_MB = 50;
 const READ_BAGS = ['_csvParseErrors', '_oxyRtcSidecarEmpty', '_oxyRtcLog', '_oxyAcqEvidence', '_oxyReview', '_oxyW2R', '_oxyW2', '_oxyW2S'];
 const never = () => new Promise(() => {});
 const sizeMb = (f) => f.size / 1e6;
+
+/* The nights that each file of a load gave. `handleFiles` leaves a night out that the page has already. When the
+   page holds no night of a file, that file is behind no export, so it leaves the record of inputs. */
+let GAVE = new Map(); // File → its nights
+function leaveDoubles() {
+  const held = new Set(Object.values(allNights));
+  const out = [...GAVE.keys()].filter((f) => !GAVE.get(f).some((n) => held.has(n)));
+  GAVE = new Map();
+  if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
+}
 
 function bagsKeep() {
   return READ_BAGS.map((k) => {
@@ -201,6 +213,8 @@ function readOne(run, f) {
         if (READ !== run) return never();
         run.done++;
         run.doneMb += sizeMb(f);
+        const nights = [].concat(night).filter((n) => n && n.date);
+        if (nights.length) GAVE.set(f, nights);
         return night;
       },
       (why) => {
