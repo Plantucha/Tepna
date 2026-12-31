@@ -15,6 +15,7 @@
   /* THE STATE OF THE PAGE. The app shows its progress bar and its export buttons, and the shell reads two classes
      on <body>. This part copies the first into the second, so the app file stays as it is. */
   let N = null; // the finished result that the pages show
+  let madeUp = false; // a recording of the example generator is open. Only Clear all removes a recording.
   const prog = $('prog'),
     bar = $('exportBar');
   function state() {
@@ -25,6 +26,8 @@
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export with no recording behind it: the blocks of a recording are empty then, so they do not show.
     body.classList.toggle('px-review', open && !N);
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    body.dataset.source = madeUp ? 'synthetic' : '';
   }
   const watch = new MutationObserver(state);
   for (const el of [prog, bar]) if (el) watch.observe(el, { attributes: true, attributeFilter: ['class'] });
@@ -585,6 +588,7 @@
   }
   function draw(r) {
     N = read(r);
+    if (/^RR_synthetic_/.test((r && r.fname) || '')) madeUp = true;
     head();
     nightPage();
     hrvPage();
@@ -622,6 +626,7 @@
     'pxTime pxNightCards pxSummary heroWrap ctxBanner freqTiles freqCharts qualTiles qualCharts cmpCharts hrvTiles pxBeats numTiles daysCharts crossNightHeadlinePx crossNightTablePx crossNightNotePx profileDerived';
   function clear() {
     N = null;
+    madeUp = false;
     last = null;
     for (const id of FILLED.split(' ')) put(id, '');
     for (const id of ['ovNight', 'ovRange', 'ovCover', 'ovDays', 'sidebarDataInfo']) if ($(id)) $(id).textContent = '';
