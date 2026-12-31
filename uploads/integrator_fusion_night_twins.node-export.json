@@ -212,6 +212,7 @@
         "of": "confirmedApneaIndex",
         "unit": "events/h"
       },
+      "confirmedApneaIndexHours": 8,
       "confirmedApneaIndexReportable": true,
       "deviceScoredAHI": null,
       "findings": [
@@ -2241,6 +2242,7 @@
         "of": "confirmedApneaIndex",
         "unit": "events/h"
       },
+      "confirmedApneaIndexHours": 8,
       "confirmedApneaIndexReportable": false,
       "deviceScoredAHI": null,
       "findings": [
@@ -3178,6 +3180,7 @@
       },
       "confirmedApneaIndex": null,
       "confirmedApneaIndexContributions": null,
+      "confirmedApneaIndexHours": null,
       "confirmedApneaIndexReportable": false,
       "deviceScoredAHI": null,
       "findings": [],

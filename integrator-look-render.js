@@ -225,9 +225,14 @@
 
   /* A file that does not say when it ends has no length to share. The fusion counts it as 0, so a total of 0
      beside such a file is not known. With each end known, a 0 is a 0. */
+  const noDate = () => F.nodes.filter((q) => q.dateUnknown).map((q) => q.node),
+    datedApps = () => new Set(F.nodes.filter((q) => !q.dateUnknown).map((q) => q.node)).size;
   const noEnd = () => ((F.window && F.window.nodesEndUnknown) || []).map((q) => q.node),
     sharedMin = () => (F.window && !(F.window.overlapMin === 0 && noEnd().length) ? F.window.overlapMin : null),
-    noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end');
+    noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end'),
+    noDateWhy = () => (noDate().length === 1 ? noDate()[0] + ' has no date' : noDate().length + ' files have no date'),
+    // Why there is no shared time. Empty when the files give no reason.
+    noShareWhy = () => (datedApps() < 2 ? (noDate().length ? noDateWhy() : 'the files come from one app') : noEnd().length ? noEndWhy() : '');
 
   /* Why the page has no confirmed events to show. "They share no time" is a measurement, so a file that does not
      say when it ends cannot give it. `card` is the reason on a card, `row` is the sentence of the summary. */
@@ -382,12 +387,25 @@
   }
   const rate = (g) => (g && fin(g.perHour) ? String(g.perHour) : '—');
   const posGroups = () => F.positional && (F.positional.byBodyPosition || null);
+  /* The old files exchanged two axes: back and front are right, and side and upright are not known. */
+  const OLD_AXIS = 'the file has the old axis rule, which can exchange side and upright',
+    oldAxis = () => !!F.positional && F.positional.positionalReasonCode === 'old-axis-rule';
   const posWhy = () => {
     const p = F.positional;
     if (!p) return apnea() || noPair().card === NO_PAIR ? 'no confirmed events to place' : noPair().card;
+    /* First, because a file with the old axis rule never names its mount: both came with one change of ECGDex. */
+    if (oldAxis()) return OLD_AXIS;
     if (p.bySensorDirection && !p.byBodyPosition) return 'the sensor is not on the chest, so it gives no body position';
     return p.available ? 'no time in a named position' : p.note || 'no body position in these files';
   };
+  /* The time that SDNN and rMSSD cover. The report can show the middle of the 5-minute windows for the same night. */
+  const HRV_WINDOW = { wholeRecord: 'whole record', measurementMedian: 'middle of the spot readings' },
+    hrvWindow = (kind) => {
+      const h = hrv() || {},
+        from = ((h[kind] || {}).values || []).map((v) => v.node),
+        old = RECS.some((r) => from.includes(r.node) && ((r.summary || {}).hrvWindowNotStated || []).includes(kind));
+      return (!old && HRV_WINDOW[h.hrvWindow]) || 'window not stated';
+    };
   function hrvCard(kind, name) {
     const h = hrv(),
       k = h && h[kind],
@@ -399,7 +417,7 @@
       n > 1 ? 'emerging' : 'validated',
       nf(k.median, 1),
       'ms',
-      n > 1 ? 'heart rhythm, whole night' : 'one source: ' + esc(nameOf(k.values[0].node))
+      (n > 1 ? 'heart rhythm' : 'one source: ' + esc(nameOf(k.values[0].node))) + ', ' + hrvWindow(kind)
     );
   }
   function drawNight() {
@@ -420,7 +438,7 @@
         hrvCard('rmssd', 'rMSSD'),
         fin(sharedMin()) && F.nodes.length > 1
           ? card('clock', 'Shared time, two sources or more', 'measured', Math.round(sharedMin()), 'min', 'the time that at least two files share')
-          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not known') : 'one file cannot share time'),
+          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? esc(noShareWhy() || 'not known') : 'one file cannot share time'),
         dipCard(),
         g && (g.supine || g.other) && (rate(g.supine) !== '—' || rate(g.other) !== '—')
           ? card(
@@ -429,7 +447,7 @@
               'positional_apnea',
               rate(g.supine) + ' / ' + rate(g.other),
               '/h',
-              F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
+              oldAxis() ? OLD_AXIS : F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
             )
           : card('bed', 'On the back / other', '', '—', '', esc(posWhy())),
         pb
@@ -503,6 +521,7 @@
     text(
       id + 'Note',
       (!list.length ? '' : many ? `The dashed line is the middle value, ${nf(k.median, 1)} ms. The value of one source on its own is validated.` : 'Only one source has this value.') +
+        (list.length ? ` Window: ${hrvWindow(kind)}.` : '') +
         (kind === 'rmssd' && list.some((q) => q.node === 'PpgDex' && fin(q.v)) ? ' ' + PULSE_NOTE : '')
     );
   }
@@ -736,7 +755,7 @@
           ? 'The app needs two or more. '
           : fin(sharedMin())
             ? `Two or more of them share ${few(sharedMin(), 'minute', 'minutes')} ${mark('measured')}. `
-            : `The length of the time that they share is not known${noEnd().length ? ': ' + esc(noEndWhy()) : ''}. `) +
+            : `The length of the time that they share is not known${noShareWhy() ? ': ' + esc(noShareWhy()) : ''}. `) +
         (fin(w.intersectionMin) ? `All of them together share ${few(w.intersectionMin, 'minute', 'minutes')} ${mark('measured')}.` : ''),
       'Measured'
     ]);
@@ -758,7 +777,13 @@
       'Position',
       g && rate(g.supine) !== '—' && rate(g.other) !== '—'
         ? `The rate is ${rate(g.supine)} each hour on the back and ${rate(g.other)} in other positions ${mark('positional_apnea')}. ` +
-          (pv == null ? 'The events do not decide if position matters.' : pv ? 'The events point to a position effect.' : 'The events show no position effect.')
+          (oldAxis()
+            ? 'There is no answer: ' + OLD_AXIS + '.'
+            : pv == null
+              ? 'The events do not decide if position matters.'
+              : pv
+                ? 'The events point to a position effect.'
+                : 'The events show no position effect.')
         : 'No rate for two positions: ' + esc(posWhy().replace(/\.+$/, '')) + '.',
       pv == null ? 'No answer' : 'Estimated'
     ]);
@@ -793,7 +818,8 @@
     const posCard = (k, name) =>
       g && g[k] && fin(g[k].hours)
         ? card('bed', name, 'positional_apnea', rate(g[k]), '/h', few(g[k].events, 'event', 'events') + ' in ' + g[k].hours + ' h')
-        : card('bed', name, '', '—', '', esc(posWhy()));
+        : /* The old axis rule has the back right, so the unknown place of the sensor is what stops this rate. */
+          card('bed', name, '', '—', '', esc(k === 'supine' && oldAxis() && !p.byBodyPosition ? 'the file does not name the place of the sensor' : posWhy()));
     out.push(apneaCard());
     if (aa) {
       const why = R.deviceAhiWhy(aa),
@@ -1472,7 +1498,10 @@
       noLength = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin == null).length,
       shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length + noLength,
       // A pair with a file that has no end was not measured. It has no window in the list of pairs.
-      noAnswer = (F.pairs || []).filter((p) => !p.overlap && (p.aWin === null || p.bWin === null)).length,
+      // A pair with a file that has no date was not measured either. It is not in the list of pairs.
+      nPairs = (n * (n - 1)) / 2,
+      nDated = n - noDate().length,
+      noAnswer = (F.pairs || []).filter((p) => !p.overlap && (p.aWin === null || p.bWin === null)).length + nPairs - (nDated * (nDated - 1)) / 2,
       // The second test shifts one heart rate against the other. A pair with a reason was not tested.
       byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
       wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length,
@@ -1492,7 +1521,7 @@
               'min',
               w.intersectionMin > 0 && fin(w.intersectionSegments) ? 'in ' + few(w.intersectionSegments, 'stretch', 'stretches') : ''
             )
-          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not all recordings overlap') : 'one file cannot share time'),
+          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? esc(noShareWhy() || 'not all recordings overlap') : 'one file cannot share time'),
         card('list', 'Recordings', 'measured', n, null, (w.nodesEndUnknown || []).length ? few(w.nodesEndUnknown.length, 'does', 'do') + ' not say when it ends' : 'files that are open'),
         n > 1 && (shared || !noAnswer)
           ? card(
@@ -1501,9 +1530,9 @@
               'measured',
               shared,
               null,
-              'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : '') + (noAnswer ? `, ${noAnswer} not known` : '')
+              'of ' + few(nPairs, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : '') + (noAnswer ? `, ${noAnswer} not known` : '')
             )
-          : card('link', 'Pairs with shared time', '', '—', '', n > 1 ? esc(noEndWhy()) : 'one file has no pair'),
+          : card('link', 'Pairs with shared time', '', '—', '', n > 1 ? esc(noDate().length ? noDateWhy() : noEndWhy()) : 'one file has no pair'),
         // The count runs over the whole span of the files. It is not the count inside the time that they share.
         fin(w.nEventsInWindow)
           ? card('bell', 'Events, first start to last end', 'measured', w.nEventsInWindow, null, n > 1 ? 'from all sources, also outside the shared time' : 'from this file')
