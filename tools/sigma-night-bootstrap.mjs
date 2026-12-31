@@ -45,7 +45,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isCliEntry } from './argv-guard.mjs';
 import { gitCommitOf, populationVerdict, snapshotNights } from './corpus-scope-core.mjs';
-import { PRODUCER_COMMIT_NOTE, corpusBlock, corpusIdentity, repoRelative } from './fold-generation.mjs';
+import { PRODUCER_COMMIT_NOTE, corpusRecord } from './fold-generation.mjs';
 import { solveNight } from './tch-fused-corpus.mjs';
 import { estimators } from './tch-pooled-hat.mjs';
 import { writeRootOrDie } from './write-root.mjs';
@@ -286,10 +286,7 @@ function main() {
     }
     /* The bytes of THIS cut. The re-fold of 2026-12-19 moved every sigma and left `inputs.digest` as it
        was, because that digest reads the night names alone. Same block as `tch-pooled-hat.mjs`. */
-    const root = repoRelative(dir);
-    const corpus = root
-      ? corpusBlock(corpusIdentity(root, { nights: rows.map((r) => r.night) }))
-      : { root: null, resolvable: false, reason: 'the corpus is outside this checkout, so git cannot identify it', dataDigest: null, treeDigest: null, foldGeneration: null };
+    const corpus = corpusRecord(dir, { nights: rows.map((r) => r.night) });
     const record = {
       schema: 'tepna.published-number-record/1',
       producer: TOOL,
