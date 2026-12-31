@@ -1257,7 +1257,24 @@ async function readComputeHashProbe() {
     const page = (body) => mk('compute(1)', 'paint(1)') + `<script data-inline-src="${name}">${body}</script>`;
     return { before: await of(page('durMin=1')), after: await of(page('durMin=0')) };
   };
+  /* One changed constant in each part that left glucodex-app.js (board #31393), over the REAL sources. */
+  const real = (f) => readFileSync(join(ROOT, f), 'utf8');
+  const parts = { 'glucodex-dsp.js': real('glucodex-dsp.js'), 'glucodex-fusion.js': real('glucodex-fusion.js'), 'glucodex-app.js': real('glucodex-app.js') };
+  const glPage = (t) =>
+    Object.keys(t)
+      .map((f) => `<script data-inline-src="${f}">${t[f].replace(/<\/script/g, '<\\/script')}</script>`)
+      .join('');
+  const glucoParts = [];
+  for (const [name, f, from, to] of [
+    ['the lab offset', 'glucodex-dsp.js', 'Math.round(28.7 * profile.a1c', 'Math.round(28.8 * profile.a1c'],
+    ['the event list', 'glucodex-fusion.js', "FUSION_IMPULSES = ['glucose_autonomic_correlation', ", 'FUSION_IMPULSES = ['],
+    ['a flag word of the cleaned CSV', 'glucodex-dsp.js', "1: 'warmup'", "1: 'ok'"]
+  ]) {
+    const t = parts[f].replace(from, to);
+    glucoParts.push({ name, edited: t !== parts[f], before: (await of(glPage(parts))).c, after: (await of(glPage({ ...parts, [f]: t }))).c });
+  }
   return {
+    glucoParts,
     base: await of(mk('compute(1)', 'paint(1)')),
     render: await of(mk('compute(1)', 'paint(2)')), // display-only edit
     dsp: await of(mk('compute(2)', 'paint(1)')), // compute-path edit

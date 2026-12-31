@@ -1291,7 +1291,6 @@
       has = !!N && N.matchedDays > 0,
       ck = (N && N.carbsKey) || 'netCarbs',
       carb = ck === 'netCarbs' ? 'Net carbs' : 'Carbs',
-      FOOD = 'Food amount, from your food log',
       list = (N && N.matched) || [],
       n = N ? N.matchedDays : null;
     const rel = (k) => {
@@ -1374,7 +1373,7 @@
           dots('cv', (v) => v, `${carb} and CV`),
           `${n ? `The same ${n} matched days. ` : ''}Up: CV in percent. Across: ${carb.toLowerCase()} in g. A link is not a cause.`
         )}</div>` +
-        `<div class="gl-g3">${card(`${carb}, each day`, FOOD, fbar(ck, `${carb}, each day`), 'g, from your food log. Dashed: the two files do not share that day, or the log holds no amount.')}${card('Sugars, each day', FOOD, fbar('sugars', 'Sugars, each day'), 'g, from your food log.')}${card('Fiber, each day', FOOD, fbar('fiber', 'Fiber, each day'), 'g, from your food log.')}</div>` +
+        `<div class="gl-g3">${card(`${carb}, each day`, carb, fbar(ck, `${carb}, each day`), 'g, from your food log. Dashed: the two files do not share that day, or the log holds no amount.')}${card('Sugars, each day', 'Sugars', fbar('sugars', 'Sugars, each day'), 'g, from your food log.')}${card('Fiber, each day', 'Fiber', fbar('fiber', 'Fiber, each day'), 'g, from your food log.')}</div>` +
         `<div class="gl-g2"><div class="card gl-card"><div class="card-h">Events by day and clock time</div><div class="gl-keys">${key}</div>${svg(W1, show.length * rh + 26, c, 'Events by day and clock time')}<p class="tl-foot">One dot for each event of the export. Hatched: no value.${show.length < M.nd ? ` Days ${show[0].k + 1} to ${show[show.length - 1].k + 1} of ${M.nd}, as in All Days.` : ''}</p></div>` +
         card(
           'Events for the Integrator',
@@ -1389,9 +1388,9 @@
           ? `<div class="card gl-card"><div class="card-h">Food and glucose, each day</div>${table(
               [
                 ['Day', null],
-                [carb, FOOD],
-                ['Sugars', FOOD],
-                ['Fiber', FOOD],
+                [carb, carb],
+                ['Sugars', 'Sugars'],
+                ['Fiber', 'Fiber'],
                 ['Mean', 'Mean glucose'],
                 ['In range', 'Time in Range'],
                 ['CV', 'CV']
