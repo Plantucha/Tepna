@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="00405e6519d4" data-compute-hash="8f20007ed12f">
+<html lang="en" data-manifest-hash="d3034b0fa310" data-compute-hash="8f20007ed12f">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GBsMzCfZbTrfk+zR1pfR62SRORwDROh1/I8ryHbtYPo=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MDMn8Qa02fPaGf7aJXpJ653g1/blb8vQAY9xBJKaLzw=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Vx/h6FUQfSWzhA9JHrcy1agZQ3HMQ/v+2SwTME/Nq+k=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/OrbUpkPEf4d74KNB1LYP+m9L6frpy8NedN1k8HOZE8=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Vx/h6FUQfSWzhA9JHrcy1agZQ3HMQ/v+2SwTME/Nq+k=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e5/upXhgOEn+Ma732xLZB0tZ7BVMCSGVcOKRWqV7OiY=' 'sha256-f3w5j3AvPHklFuEhMokNZW5fb+FdGzFGKrp5bI55eoo=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-uDEqHG6vyF1O7QJmNKYt9yxf0mB7d9390wJoJ8HGZLY=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v5.1.0</title>
@@ -3578,6 +3578,76 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="eegdex-workstation.css">/*
  * eegdex-workstation.css — the parts of the look that only EEGDex has.
  * Copyright 2026 Michal Planicka
@@ -3779,9 +3849,9 @@ main .eg-pow { display: block; width: 100%; height: auto; }
       <div class="sec-label" id="dxg-night">This Night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="home" href="#nightTl"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
-        <li><a class="dx-item" data-page="stages" href="#stagesTl"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg><span>Sleep Stages</span></a></li>
+        <li><a class="dx-item" data-page="stages" data-late href="#stagesTl"><svg class="ic" aria-hidden="true"><use href="#i-bed"/></svg><span>Sleep Stages</span></a></li>
         <li><a class="dx-item" data-page="spectrum" href="#spectrumTl"><svg class="ic" aria-hidden="true"><use href="#i-bars"/></svg><span>Spectrum</span></a></li>
-        <li><a class="dx-item" data-page="waves" href="#wavesTl"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Slow Waves &amp; Spindles</span></a></li>
+        <li><a class="dx-item" data-page="waves" data-late href="#wavesTl"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Slow Waves &amp; Spindles</span></a></li>
       </ul>
       <div class="sec-label" id="dxg-numbers">Numbers</div>
       <ul aria-labelledby="dxg-numbers">
@@ -3853,30 +3923,31 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     </div>
     <div id="egNotices"></div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <div id="dxLoad" hidden></div>
     <template data-dx-empty="start"><p>No night is open. Open an EEG file, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="egInput">Open file</button><button type="button" class="dx-btn" data-act="clickEl" data-target="egDemo">Example night</button></template>
     <template data-dx-empty="other"><p>This recording gives no result for this page.</p></template>
 
     <section class="dx-page" data-view="home">
     <h2 class="dx-print-title">Whole Night</h2>
-    <div id="nightTiles"></div>
+    <div id="nightTiles" data-late="each"></div>
     <div id="nightNote" class="eg-note"></div>
-    <div id="nightTl" class="card eg-tl"></div>
-    <div id="nightNotes" class="tl-counts"></div>
+    <div id="nightTl" class="card eg-tl" data-late></div>
+    <div id="nightNotes" class="tl-counts" data-late="quiet"></div>
     <p class="chart-note ov-only" id="egStatusHere"></p>
     </section>
 
     <section class="dx-page" data-view="stages">
     <h2 class="dx-print-title">Sleep Stages</h2>
-    <div id="stagesTiles"></div>
-    <div id="stagesTl" class="card eg-tl"></div>
+    <div id="stagesTiles" data-late="each"></div>
+    <div id="stagesTl" class="card eg-tl" data-late></div>
     <div id="stagesSim"></div>
-    <div id="stagesNotes" class="tl-counts"></div>
-    <div id="stagesCards" class="eg-two"></div>
+    <div id="stagesNotes" class="tl-counts" data-late="quiet"></div>
+    <div id="stagesCards" class="eg-two" data-late="each"></div>
     <details class="how eg-more ov-only">
       <summary>How the stages are made, and the earlier strip</summary>
       <div class="eg-block">
     <div class="section-title" id="egHypno" style="display:none">Hypnogram <span class="st-note">30 s epochs · four classes: wake, light, deep, REM · unscored epochs hatched</span></div>
-    <div class="card" id="egHypnoCard" style="display:none"></div>
+    <div class="card" id="egHypnoCard" data-late style="display:none"></div>
       </div>
     </details>
     </section>
@@ -3884,7 +3955,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     <section class="dx-page" data-view="spectrum">
     <h2 class="dx-print-title">Spectrum</h2>
     <div id="spectrumTiles"></div>
-    <div id="spectrumTl" class="card eg-tl"></div>
+    <div id="spectrumTl" class="card eg-tl" data-late></div>
     </section>
 
     <section class="dx-page" data-view="home spectrum">
@@ -3902,11 +3973,11 @@ main .eg-pow { display: block; width: 100%; height: auto; }
 
     <!-- The last card of the page: `eegdex-night-render.js` writes one row for each subject. -->
     <section class="dx-page" data-view="home">
-    <div class="card eg-sum" id="nightSummary"></div>
+    <div class="card eg-sum" id="nightSummary" data-late></div>
     </section>
 
     <section class="dx-page" data-view="spectrum">
-    <div id="spectrumCards" class="eg-gap"></div>
+    <div id="spectrumCards" class="eg-gap" data-late="each"></div>
     <details class="how eg-more ov-only">
       <summary>The five band shares in one chart</summary>
       <div class="eg-block">
@@ -3918,18 +3989,18 @@ main .eg-pow { display: block; width: 100%; height: auto; }
 
     <section class="dx-page" data-view="waves">
     <h2 class="dx-print-title">Slow Waves &amp; Spindles</h2>
-    <div id="wavesTiles"></div>
-    <div id="wavesTl" class="card eg-tl"></div>
-    <div id="wavesCards" class="ov-main eg-main"></div>
+    <div id="wavesTiles" data-late="each"></div>
+    <div id="wavesTl" class="card eg-tl" data-late></div>
+    <div id="wavesCards" class="ov-main eg-main" data-late="each"></div>
     <details class="how eg-more ov-only">
       <summary>How the slow waves and the spindles are measured, and the earlier charts</summary>
       <div class="eg-block">
     <div class="section-title" id="egSwa" style="display:none">Slow-Wave Activity <span class="st-note">one bar per NREM stretch · the dashed line is the engine's own least squares</span></div>
-    <div class="card" id="egSwaCard" style="display:none"></div>
+    <div class="card" id="egSwaCard" data-late style="display:none"></div>
       </div>
       <div class="eg-block">
     <div class="section-title" id="egRaster" style="display:none">Spindle Raster <span class="st-note">one tick per detection over the stage staircase · no slow-wave events are detected</span></div>
-    <div class="card" id="egRasterCard" style="display:none"></div>
+    <div class="card" id="egRasterCard" data-late style="display:none"></div>
       </div>
     </details>
     </section>
@@ -3941,11 +4012,11 @@ main .eg-pow { display: block; width: 100%; height: auto; }
       <summary>The same numbers in the names and units of the export file</summary>
       <div class="eg-block">
     <div class="section-title" id="egKPI" style="display:none">Key Metrics <span class="st-note">one EEG channel, staged by a fitted model — not a polysomnogram score</span></div>
-    <div class="kpi-grid" id="egKpiGrid"></div>
+    <div class="kpi-grid" id="egKpiGrid" data-late="each"></div>
       </div>
       <div class="eg-block">
     <div class="section-title" id="egArch" style="display:none">Sleep Architecture <span class="st-note">twelve numbers over the staged series · each absence names its own reason</span></div>
-    <div class="card" id="egArchCard" style="display:none"></div>
+    <div class="card" id="egArchCard" data-late style="display:none"></div>
       </div>
     </details>
     </section>
@@ -3953,8 +4024,8 @@ main .eg-pow { display: block; width: 100%; height: auto; }
     <section class="dx-page" data-view="quality">
     <h2 class="dx-print-title">Signal Quality</h2>
     <div id="qualityTiles"></div>
-    <div id="qualityTl" class="card eg-tl"></div>
-    <div id="qualityNotes" class="tl-counts"></div>
+    <div id="qualityTl" class="card eg-tl" data-late></div>
+    <div id="qualityNotes" class="tl-counts" data-late="quiet"></div>
     <div id="qualityCards" class="eg-gap"></div>
       <div class="eg-block">
     <div class="section-title" id="egSqTable" style="display:none">Signal-Quality Table <span class="st-note">one column per EEG channel the file carries · ten facts · each absence names its own reason</span></div>
@@ -3964,11 +4035,11 @@ main .eg-pow { display: block; width: 100%; height: auto; }
       <summary>Each fact of the signal, and the earlier chart</summary>
       <div class="eg-block">
     <div class="section-title" id="egQuality" style="display:none">Signal Quality <span class="st-note">what was scored, and what this instrument refuses to measure</span></div>
-    <div class="card" id="egQualityCard" style="display:none"></div>
+    <div class="card" id="egQualityCard" data-late style="display:none"></div>
       </div>
       <div class="eg-block">
     <div class="section-title" id="egAbsence" style="display:none">Absence Timeline <span class="st-note">every unscored stretch in the colour or the stripes of its reason</span></div>
-    <div class="card" id="egAbsenceCard" style="display:none"></div>
+    <div class="card" id="egAbsenceCard" data-late style="display:none"></div>
       </div>
     </details>
     </section>
@@ -3981,7 +4052,7 @@ main .eg-pow { display: block; width: 100%; height: auto; }
            fitted formula beside the net, under a control with two settings. The owner order of
            2026-12-10 keeps one stager per Dex, so the control and the formula block left. -->
       <p class="chart-note">One fitted model ships in this page: three small recurrent nets, averaged, over 35 measurements per 30 s epoch. It is the small network of Klimbat release v0.4.0. Read the paper of that release for its measured agreement. The model has not been judged on the device that made your recording. Drop a stage net file of your own beside the recording to score that night with it instead. The hypnogram names the model that scored the night.</p>
-      <div class="chart-note" id="modelNow"></div>
+      <div class="chart-note" id="modelNow" data-late="quiet"></div>
       <p class="chart-note">Model confidence and deep score say how sure the model is. They are not the chance that the stage is correct.</p>
     </div>
     <div class="card">
@@ -14632,6 +14703,188 @@ global.EegRegistry = {
   window.DexTimeline = { create, clock, gaps, hatches, at, counts, plot, reasonText };
 })();
 </script>
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   start({ title, steps, key, size })   the outline, the ring and `body.is-loading`
+ *   step(at, text)                       the step that runs now
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  function paint() {
+    if (!part) return;
+    const t = leftText(left(part, (now() - part.t0) / 1000));
+    if (part.late) say(t || part.text);
+    else text('ldLeft', t);
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const line = (id, cls, v) => {
+      const n = node(cls, v);
+      if (id) n.id = id;
+      return n;
+    };
+    const main = node('card ld-main', ring, line('', 'ld-t', o.title), line('ldStep', 'ld-s', ''), line('ldLeft', 'ld-s', ''), line('', 'ld-s', 'All of it runs on this device.'));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run({ key: o.key, size: o.size });
+    tell(o.title);
+  }
+  function step(at, what) {
+    if (!part || part.late) return;
+    const ring = doc.getElementById('ldRing');
+    if (ring) ring.style.setProperty('--ld-p', String((100 * at) / steps));
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    quiet = { sec, gone: 0, last: now(), then };
+  }
+
+  window.DexLoad = { start, step, late, done, fail, stop, watch, left, need };
+})();
+</script>
 <script data-inline-src="eegdex-night-render.js">/*
  * eegdex-night-render.js — Tepna · EEGDex
  * The pages of EEGDex: the number cards, the time lines, the counts and the cards below them.
@@ -15028,7 +15281,9 @@ global.EegRegistry = {
     const el = $(id);
     if (el) el.innerHTML = html;
   }
-  const block = (ic, title, small, body) => `<div class="card"><div class="card-h">${icon(ic)}${title} ${small ? `<span class="scope-scale">${small}</span>` : ''}</div>${body}</div>`;
+  /* `late` marks a card that needs the stages: it turns a ring until they are ready (`dex-load-render.js`). */
+  const block = (ic, title, small, body, late) =>
+    `<div class="card"${late ? ' data-late' : ''}><div class="card-h">${icon(ic)}${title} ${small ? `<span class="scope-scale">${small}</span>` : ''}</div>${body}</div>`;
   const row = (name, label, f) =>
     `<div class="eg-line"><span>${name} ${label ? badge(label) : ''}<small>${esc(f.sub || '')}</small></span><b>${esc(f.v)}${f.v !== DASH && f.u ? ' ' + f.u : ''}</b></div>`;
 
@@ -15354,7 +15609,8 @@ global.EegRegistry = {
           an('Awakenings (Awak)', 'Awak', f.awak) +
           an('Stage shifts (Shifts)', 'Shifts', f.shifts) +
           an('REM periods (REM Per)', 'REM Per', f.remPer) +
-          U.archCautionNote(s)
+          U.archCautionNote(s),
+        true
       ) +
       block(
         'file',
@@ -15383,7 +15639,8 @@ global.EegRegistry = {
           an('Spindle detections', 'Spindles', w.found) +
           an('NREM time used', 'Hypnogram', w.time) +
           an('Slow-wave decay (SWA Decay)', 'SWA Decay', w.decay, w.decay.v === DASH ? '' : spark(L.swa)) +
-          an('NREM stretches', 'SWA Decay', w.stretches)
+          an('NREM stretches', 'SWA Decay', w.stretches),
+        true
       ) +
       block(
         'shield',
@@ -15395,7 +15652,8 @@ global.EegRegistry = {
             .join('') +
           U.refusals(s)
             .map((r) => an(r.name, r.label, { v: DASH, sub: r.why }))
-            .join('')
+            .join(''),
+        true
       );
     put('egAll', `<div class="eg-two"><div>${left}</div><div>${right}</div></div>`);
   }
@@ -15430,13 +15688,10 @@ global.EegRegistry = {
     text('ovCover', N.total ? `${span(N.total - gap - absent)} with signal · ${gap + absent ? span(gap + absent) + ' without' : 'no gap'}` : '');
     const sim = s.source === 'synthetic';
     text('egSideName', sim ? 'Simulated night' : N.review ? 'Stored export' : 'Night loaded');
+    const usable = s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable');
     put(
       'egSideInfo',
-      [
-        sim ? 'Not a recording' : '',
-        esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`),
-        s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable')
-      ]
+      [sim ? 'Not a recording' : '', esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`), `<span data-late="quiet">${usable}</span>`]
         .filter(Boolean)
         .join('<br>')
     );
@@ -15485,7 +15740,7 @@ global.EegRegistry = {
     ]);
     const c = census(s);
     tiles('qualityTiles', [
-      card('check', 'Usable signal', '% Analyzable', f.usable),
+      card('check', 'Usable signal', '% Analyzable', f.usable).replace('<div class="ov-tile"', '<div class="ov-tile" data-late'),
       ...c.map((x, i) => card(i ? 'wave' : 'pulse', x.name.split(' (')[0], x.label, x)),
       card('list', 'Epochs', 'Epoch population', { v: N.hyp.length ? N.hyp.length.toLocaleString('en-US') : DASH, u: '', sub: `of ${N.H} s` }),
       card('file', 'Sample rate', 'Sample rate', { v: s.fs == null ? DASH : num(s.fs, 0), u: 'Hz', sub: 'Channel ' + (s.channel || 'not named') })
@@ -22325,6 +22580,10 @@ const { EEGUI } = __require('eegdex-render.js');
      line is the whole answer. */
   function rescore() {
     if (!FRAME) return;
+    if (LANE) {
+      laneStages();
+      return;
+    }
     RESULT = EEGDSP.compute(FRAME, { model: activeModel() });
     EEGUI.renderSummary(RESULT, FRAME.truth || null);
     renderSqTable(RESULT);
@@ -22411,6 +22670,7 @@ const { EEGUI } = __require('eegdex-render.js');
             return;
           }
           NIGHT_SEQ = seq;
+          laneEnd();
           FRAME = null;
           RESULT = null;
           NIGHT_NOTE = '';
@@ -22457,9 +22717,12 @@ const { EEGUI } = __require('eegdex-render.js');
     var ignored = ignoredNote(files.slice(1));
     if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
+    laneEnd();
     loading(true);
+    loadPanel('edf', file.size / 1e6);
     readBuffer(file).then(function (buf) {
       if (seq < NIGHT_SEQ) return;
+      if (buf && away('edf', buf, file.size / 1e6, seq, shownEdf)) return;
       loading(false);
       if (!buf) {
         /* A failed read keeps no night: the previous export must not stay armed over a surface that no
@@ -22484,6 +22747,10 @@ const { EEGUI } = __require('eegdex-render.js');
       }
       showFrame(frame, file.name, 'edf-unreadable', edfNote(frame), ignored);
     });
+    /* The words of this night, for the frame that the worker read. */
+    function shownEdf(frame) {
+      return { label: file.name, why: 'edf-unreadable', note: edfNote(frame), ignored: ignored };
+    }
   }
 
   /* THE STATUS NOTE NAMES ONLY A POSITION THE READER MEASURED (Tern batch 190 F1). A payload that
@@ -22524,7 +22791,12 @@ const { EEGUI } = __require('eegdex-render.js');
       return;
     }
     FRAME = frame;
-    RESULT = EEGDSP.compute(frame, { model: activeModel() });
+    showNight(frame, EEGDSP.compute(frame, { model: activeModel() }), label, note, ignored);
+  }
+
+  /* The final result of a night, its line and the export. */
+  function showNight(frame, result, label, note, ignored) {
+    RESULT = result;
     EEGUI.renderSummary(RESULT);
     renderSqTable(RESULT);
     if (RESULT && RESULT.err) {
@@ -22532,26 +22804,30 @@ const { EEGUI } = __require('eegdex-render.js');
       nightStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : '') + (ignored || ''));
       return;
     }
-    /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
-       is a fact the reader needs beside the one this node staged. */
+    nightStatus(channelLine(frame, label, note, ignored));
+    setExportReady(true);
+  }
+
+  /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
+     is a fact the reader needs beside the one this node staged. */
+  function channelLine(frame, label, note, ignored) {
     var others = (frame.channelCandidates || []).filter(function (l) {
       return l !== frame.channel;
     });
-    nightStatus(
+    return (
       label +
-        ' · channel ' +
-        (frame.channel || 'label absent') +
-        (others.length
-          ? ' (' +
-            (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
-            '; also in the file: ' +
-            others.join(', ') +
-            ')'
-          : '') +
-        note +
-        (ignored || '')
+      ' · channel ' +
+      (frame.channel || 'label absent') +
+      (others.length
+        ? ' (' +
+          (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
+          '; also in the file: ' +
+          others.join(', ') +
+          ')'
+        : '') +
+      note +
+      (ignored || '')
     );
-    setExportReady(true);
   }
 
   /* The Muse frame files of one night, read one after another and handed to the ingest as one array.
@@ -22566,30 +22842,28 @@ const { EEGUI } = __require('eegdex-render.js');
      neither a failed read nor a copy of another empty part. */
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
+    var mb = raws.reduce(function (n, f) {
+      return n + f.size / 1e6;
+    }, 0);
     setStatus('Reading ' + label + '…');
+    laneEnd();
     loading(true);
+    loadPanel('muse', mb);
     var texts = [],
       copies = [],
       empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
+        if (away('muse', texts, mb, seq, shownMuse)) {
+          texts = null;
+          return;
+        }
         loading(false);
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
-        var fr = frame && frame.frames,
-          seams = (fr && fr.clockSeams) || [],
-          holes = seams.filter(function (s) {
-            return s.cause === 'hole-over-12h';
-          }).length,
-          /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
-          lossText = EEGUI.streamLossText(fr),
-          note = lossText ? ' · ' + lossText : '';
-        if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
-        if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
-        var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
-        if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
-        showFrame(frame, label, 'muse-unreadable', note, left + ignored);
+        var m = shownMuse(frame);
+        showFrame(frame, m.label, m.why, m.note, m.ignored);
         return;
       }
       var file = raws[k++];
@@ -22606,11 +22880,30 @@ const { EEGUI } = __require('eegdex-render.js');
         next();
       });
     }
+    /* The words of this night, from the frame and from the parts that stayed out. */
+    function shownMuse(frame) {
+      var fr = frame && frame.frames,
+        seams = (fr && fr.clockSeams) || [],
+        holes = seams.filter(function (s) {
+          return s.cause === 'hole-over-12h';
+        }).length,
+        /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
+        lossText = EEGUI.streamLossText(fr),
+        note = lossText ? ' · ' + lossText : '';
+      if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+      if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
+      var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
+      if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
+      return { label: label, why: 'muse-unreadable', note: note, ignored: left + ignored };
+    }
     next();
   }
 
   function runDemo() {
     NIGHT_SEQ = ++SEQ;
+    laneEnd();
+    MODEL_NOTE = null;
+    NIGHT_NOTE = '';
     loading(false);
     /* THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256), not a recording. Eight hours of
        authored arithmetic: about 90 min per cycle, one spectrum per segment, spindles and
@@ -22624,7 +22917,14 @@ const { EEGUI } = __require('eegdex-render.js');
 
        `genSynthetic` stays the five-block fixture for the render-coverage rig and for the
        known-answer band test, which pin its numbers. */
-    var frame = EEGDSP.genOvernight({ durSec: 8 * 3600, scenario: 'artefactual', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+    var plan = { durSec: 8 * 3600, scenario: 'artefactual', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) };
+    if (hasLane()) {
+      loading(true);
+      loadPanel('demo', 8);
+      if (away('demo', plan, 8, NIGHT_SEQ, null)) return;
+      loading(false);
+    }
+    var frame = EEGDSP.genOvernight(plan);
     RESULT = EEGDSP.compute(frame, { model: activeModel() });
     /* The render reads `summary.source`, which `compute` carries from the frame, so the label needs
        no second argument and an EDF run cannot accidentally claim it.
@@ -22636,14 +22936,289 @@ const { EEGUI } = __require('eegdex-render.js');
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
     renderSqTable(RESULT);
+    demoStatus();
+    setExportReady(true);
+  }
+
+  var DEMO_LINE = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
+  function demoStatus() {
     /* X4: THE DEMO OWNS THE STATUS LINE. A model that arrives later writes `NIGHT_NOTE` again, so the
        note holds the demo's line and never that of the night before it. The sentence about an absent
        model stays out of the note, because that model can still arrive. */
-    var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
-    MODEL_NOTE = null;
-    nightStatus(demoLine);
-    if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
-    setExportReady(true);
+    nightStatus(DEMO_LINE);
+    if (!activeModel()) setStatus(DEMO_LINE + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     THE ANALYSIS WORKER — the page stays usable while a night is computed
+     ────────────────────────────────────────────────────────────────────────
+     The worker runs the inline scripts of this page, read out of this document, so there is one analysis
+     and no copy of it. It names each global that it needs before it takes a night. When one is absent, the
+     page runs the same calls on its own thread, as it does in a browser with no worker and in the unbuilt
+     page, whose script elements hold no text.
+
+     TWO RUNS OF THE ONE `compute`. The first has no stage model and needs a small part of the time. The page
+     shows it, and each part that needs the stages (`data-late` in the page source) turns a ring. The second run
+     has the model, and its result is the one that the page holds: no export exists before it.
+
+     THE FRAME STAYS IN THE WORKER. It holds a function, which cannot travel, and it is the whole signal. The
+     page gets the facts that its words need. A model file that arrives later is a new second run over it.
+     ════════════════════════════════════════════════════════════════════════ */
+  var LANE = null; // { w, seq, kind, data, size, words, meta, runs, firstSec }
+  var LANE_URL = null;
+  var LANE_SCRIPTS = [
+    'kernel-constants.js',
+    'signal-frame.js',
+    'export-schema.js',
+    'dex-export.js',
+    'metric-registry.js',
+    'codegen/generated/eegdex-registry.js',
+    'cpapdex-edf.js',
+    'clock.js',
+    'muse-frame.js',
+    'eegdex-stage-features.js',
+    'stage-formula.js',
+    'eegdex-stage-model.js',
+    'eegdex-stage-net.js',
+    'sq-table.js',
+    'eegdex-dsp.js'
+  ];
+  var LANE_NEEDS = ['DexKernel', 'CpapEdf', 'DexClock', 'MuseFrame', 'EEGFEAT', 'EEGNET', 'EEGDSP'];
+  /* The facts of a frame that the page reads. */
+  var FRAME_FACTS = ['ok', 'reason', 'channel', 'channelRule', 'channelCandidates', 'channels', 'truncated', 'lossPosition', 'numRecords', 'recordsRead', 'recordTime', 'frames', 'truth'];
+  /* THE STAGES AGAINST THE REST, on made-up nights of 6 and 8 h: the second run needs this many times the
+     seconds of the first. It serves the first load of a page only, because its own pace replaces it. */
+  var STAGE_TIMES = 11;
+
+  /* The body of the worker. Its text travels, so it reads nothing of this file. */
+  function laneBody(w, needs, facts) {
+    var frame = null;
+    if (w.__dexEsm) w.__dexEsm.require('eegdex-dsp.js');
+    var absent = needs.filter(function (n) {
+      return w[n] == null;
+    });
+    w.onmessage = function (e) {
+      var d = e.data,
+        DSP = w.EEGDSP;
+      try {
+        if (d.type === 'stages') {
+          w.postMessage({ type: 'done', run: d.run, r: DSP.compute(frame, { model: d.model }) });
+          return;
+        }
+        if (d.kind === 'muse') frame = DSP.ingestMuseRaw(d.data);
+        else if (d.kind === 'demo') frame = Object.assign({ ok: true }, DSP.genOvernight(d.data));
+        else {
+          try {
+            frame = DSP.ingestEDF(d.data);
+          } catch (err) {
+            frame = { ok: false, reason: 'edf-header-refused — ' + ((err && err.message) || String(err)) };
+          }
+        }
+        var meta = {};
+        facts.forEach(function (k) {
+          if (frame && frame[k] !== undefined) meta[k] = frame[k];
+        });
+        w.postMessage({ type: 'frame', frame: meta });
+        if (!meta.ok) return;
+        var t = w.performance.now(),
+          first = DSP.compute(frame, {});
+        w.postMessage({ type: 'first', r: first, sec: (w.performance.now() - t) / 1000 });
+      } catch (err) {
+        w.postMessage({ type: 'error', run: d.run, message: (err && err.message) || String(err) });
+      }
+    };
+    w.postMessage(absent.length ? { type: 'cannot', message: absent.join(', ') } : { type: 'ready' });
+  }
+
+  function hasLane() {
+    return typeof Worker === 'function' && typeof window !== 'undefined' && !!window.DexLoad && laneUrl() !== '';
+  }
+  function laneUrl() {
+    if (LANE_URL !== null) return LANE_URL;
+    var src = LANE_SCRIPTS.map(function (n) {
+      var el = document.querySelector('script[data-inline-src="' + n + '"]');
+      return el ? el.textContent : '';
+    });
+    var whole = src.every(function (t) {
+      return t.trim();
+    });
+    LANE_URL = whole
+      ? URL.createObjectURL(
+          new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ', ' + JSON.stringify(FRAME_FACTS) + ');'], {
+            type: 'application/javascript'
+          })
+        )
+      : '';
+    return LANE_URL;
+  }
+
+  /* The worker of the night before goes, with each answer that it still owes. */
+  function laneEnd() {
+    if (!LANE) return;
+    var lane = LANE;
+    lane.w.terminate();
+    LANE = null;
+    if (FRAME === lane.meta) FRAME = null;
+    window.DexLoad.stop();
+    /* A night with no stages yet leaves the page, because its rings go too. */
+    if (lane.firstSec !== null && !RESULT) EEGUI.clearSummary();
+  }
+
+  var LOAD_TITLE = {
+    edf: 'Reading the recording, then its signal and its sleep stages',
+    muse: 'Reading the recording, then its signal and its sleep stages',
+    demo: 'Making an example night, then its analysis'
+  };
+  var LOAD_STEPS = 4;
+  function loadPanel(kind, size) {
+    if (!hasLane()) return;
+    window.DexLoad.start({ title: LOAD_TITLE[kind], steps: LOAD_STEPS, key: kind, size: size });
+    window.DexLoad.step(1, kind === 'demo' ? 'the start' : 'reading the file');
+  }
+
+  /* Gives a night to the worker. false: there is none, and the page computes the night itself.
+     `words(frame)` gives the texts of the status line; the example night has its own. */
+  function away(kind, data, size, seq, words) {
+    if (!hasLane()) return false;
+    laneEnd();
+    var w;
+    try {
+      w = new Worker(LANE_URL);
+    } catch (_e) {
+      return false;
+    }
+    var lane = { w: w, seq: seq, kind: kind, data: data, size: size, words: words, meta: null, runs: 0, firstSec: null };
+    LANE = lane;
+    setExportReady(false);
+    /* An answer of a worker that the page left is never shown: `laneEnd` ends the worker, and this test
+       stops a message that was on its way (Tern #32091, case 2). */
+    w.onmessage = function (e) {
+      if (LANE === lane && seq >= NIGHT_SEQ) laneTakes(lane, e.data);
+    };
+    w.onerror = function (e) {
+      if (e.preventDefault) e.preventDefault();
+      if (LANE !== lane) return;
+      if (lane.data) lanePage(lane);
+      else laneFails(e.message || 'the worker stopped, with no reason given');
+    };
+    w.onmessageerror = function () {
+      if (LANE === lane) laneFails('an answer of the worker could not be read');
+    };
+    laneWatch(60);
+    return true;
+  }
+  /* A WORKER CAN DIE WITH NO WORD, so silence has a limit too. It is far above the slowest run that was
+     measured, and it grows with the size of the file and with the pace of this computer. */
+  function laneWatch(sec) {
+    window.DexLoad.watch(sec, function () {
+      laneFails('no answer from the calculation in ' + Math.round(sec) + ' s');
+    });
+  }
+
+  /* The worker cannot take a night, so the page computes it, as in a browser with no worker. */
+  function lanePage(lane) {
+    var kind = lane.kind,
+      data = lane.data,
+      words = lane.words;
+    laneEnd();
+    LANE_URL = '';
+    loading(false);
+    if (kind === 'demo') {
+      runDemo();
+      return;
+    }
+    var frame;
+    try {
+      frame = kind === 'muse' ? EEGDSP.ingestMuseRaw(data) : EEGDSP.ingestEDF(data);
+    } catch (e) {
+      frame = { ok: false, reason: 'edf-header-refused — ' + ((e && e.message) || String(e)) };
+    }
+    var m = words(frame);
+    showFrame(frame, m.label, m.why, m.note, m.ignored);
+  }
+
+  function laneTakes(lane, d) {
+    var L = window.DexLoad;
+    if (d.type === 'cannot') lanePage(lane);
+    else if (d.type === 'error') {
+      if (d.run === undefined || d.run === lane.runs) laneFails(d.message);
+    } else if (d.type === 'ready') {
+      L.step(2, lane.kind === 'demo' ? 'making the night' : 'reading the signal');
+      laneWatch(60 + 3 * lane.size);
+      lane.w.postMessage({ type: 'night', kind: lane.kind, data: lane.data });
+      lane.data = null;
+    } else if (d.type === 'frame') {
+      if (!d.frame.ok) {
+        var no = lane.words(d.frame);
+        laneEnd();
+        loading(false);
+        showFrame(d.frame, no.label, no.why, no.note, no.ignored);
+        return;
+      }
+      FRAME = lane.meta = d.frame;
+      RESULT = null;
+      L.step(3, 'bands, spectrum and signal quality');
+      laneWatch(300);
+    } else if (d.type === 'first') {
+      lane.firstSec = d.sec;
+      /* A refused night has no first figures: the second run names its reason on the page. */
+      if (!d.r.err) {
+        EEGUI.renderSummary(d.r, lane.meta.truth || null);
+        renderSqTable(d.r);
+        setStatus(laneLine(lane) + ' The sleep stages are not ready yet.');
+      }
+      laneStages();
+    } else if (d.type === 'done' && d.run === lane.runs) {
+      L.done();
+      if (lane.words) {
+        var m = lane.words(lane.meta);
+        showNight(lane.meta, d.r, m.label, m.note, m.ignored);
+        return;
+      }
+      RESULT = d.r;
+      EEGUI.renderSummary(RESULT, lane.meta.truth);
+      renderSqTable(RESULT);
+      demoStatus();
+      setExportReady(true);
+    }
+  }
+  /* The line of the night before its stages. A sentence of the page can follow it. */
+  function laneLine(lane) {
+    if (!lane.words) return DEMO_LINE;
+    var m = lane.words(lane.meta);
+    return channelLine(lane.meta, m.label, m.note, m.ignored) + '.';
+  }
+
+  /* The second run, with the model of this moment. An older run of the same night then counts for nothing. */
+  function laneStages() {
+    var lane = LANE;
+    /* Before the first figures the model waits, and no model changes a refused night. */
+    if (lane.firstSec === null || (RESULT && RESULT.err)) return;
+    lane.runs++;
+    RESULT = null;
+    setExportReady(false);
+    window.DexLoad.late({ text: 'Sleep stages', key: lane.kind + ' stages', size: lane.size, sec: activeModel() ? lane.firstSec * STAGE_TIMES : lane.firstSec });
+    laneWatch(120 + 20 * STAGE_TIMES * lane.firstSec);
+    lane.w.postMessage({ type: 'stages', run: lane.runs, model: activeModel() });
+  }
+
+  /* A STEP THAT FAILED GIVES ITS REASON, in the place of each ring or, before the first figures, on the line
+     of the night. The figures that need no stage stay. The page holds no result then, so nothing exports. */
+  function laneFails(why) {
+    var lane = LANE;
+    lane.w.terminate();
+    LANE = null;
+    FRAME = null;
+    RESULT = null;
+    setExportReady(false);
+    if (lane.firstSec === null) {
+      loading(false);
+      EEGUI.renderSummary(null);
+      nightStatus((lane.words ? lane.words(lane.meta || {}).label : 'Example night') + ' — no EEG analyzed: the calculation stopped (' + why + ')');
+      return;
+    }
+    window.DexLoad.fail('No sleep stages: the calculation stopped (' + why + '). Load the night again.');
+    nightStatus(laneLine(lane) + ' No sleep stages and no export: the calculation stopped (' + why + '). Load the night again.');
   }
 
   /* Enabling the button and revealing its bar are ONE act: `ans-design.css` ships
@@ -22734,6 +23309,7 @@ const { EEGUI } = __require('eegdex-render.js');
   function loading(on) {
     var b = typeof document === 'undefined' ? null : document.body;
     if (b && b.classList) b.classList.toggle('is-loading', on);
+    if (!on && typeof window !== 'undefined' && window.DexLoad) window.DexLoad.stop();
   }
 
   function wire() {
@@ -22772,6 +23348,7 @@ const { EEGUI } = __require('eegdex-render.js');
     if ($('egClear'))
       $('egClear').addEventListener('click', function () {
         CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
+        laneEnd();
         loading(false);
         RESULT = null;
         FRAME = null;
