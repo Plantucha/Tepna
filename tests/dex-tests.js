@@ -230265,6 +230265,24 @@
       var early = (env.docs || {})['eegdex-workstation.css'] || '';
       if (!early) T.skip('5 · the rings of Whole Night', 'the style file is not in this runner');
       else T.eq('5 · on Whole Night a ring stands on each lane that the stages move, and on no other lane', RINGS(early).sort(), MOVES(js).sort());
+      /* The two rules that let a ready lane stand: the time line itself does not wait, and a waiting lane shows
+         no chart below its ring. */
+      var WAITS = (html) => (html.match(/<div id="nightTl"[^>]*>/) || ['data-late: no time line'])[0].indexOf('data-late') >= 0;
+      var homeSrc = (env.srcHtml || {})['EEGDex.src.html'] || '';
+      if (!homeSrc) T.skip('5 · the time line of Whole Night does not wait', 'the page source is not in this runner');
+      else {
+        T.eq('5 · the time line of Whole Night does not wait as a whole', WAITS(homeSrc), false);
+        T.eq('5 · PLANT · a time line that waits as a whole is found', WAITS(homeSrc.replace('<div id="nightTl"', '<div id="nightTl" data-late')), true);
+      }
+      var HIDES = (css) => {
+        var rule = css.split('\n').filter((l) => l.indexOf('#nightTl .tl-row:is(') > 0 && /\.tl-plot > \*/.test(l) && /visibility: hidden/.test(l))[0] || '';
+        return /:is\(\.is-late, \.is-late-off\)/.test(rule) ? (rule.match(/data-lane="[a-z]+"/g) || []).map((x) => x.slice(11, -1)) : [];
+      };
+      if (early) {
+        T.eq('5 · each lane with a ring hides its chart and its value, also after the stages fail', HIDES(early).sort(), RINGS(early).sort());
+        T.eq('5 · PLANT · a lane that shows its chart below the ring is found', HIDES(early.replace(/^.*\.tl-plot > \*.*$/m, '')), []);
+      }
+
       /* The gap comes from the shared rule `aside .side-val > .ev`, so the mark is a direct child of that part. */
       T.ok(
         '5 · the side column has the shared gap between the evidence word and the number',
