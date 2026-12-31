@@ -404,10 +404,10 @@ function fetchMain() {
   }
 }
 
-/** The board takes the note under the name of the walker, whose builds the note is about. */
+/** The post is the timer's own, so it carries the timer's name (board #32474). The text names the walker, whose builds it is about. */
 function postToBoard(text, kind, to) {
   const bin = process.env.AGENT_BOARD_BIN || join(process.env.HOME || '', '.local/bin/agent-board');
-  const r = spawnSync(bin, ['--as', 'pr-walker', 'post', BOARD_THREAD, '--kind', kind, ...(to ? ['--to', to] : []), '-'], { input: text, encoding: 'utf8', timeout: POST_TIMEOUT_MS });
+  const r = spawnSync(bin, ['--as', 'built-page-age', 'post', BOARD_THREAD, '--kind', kind, ...(to ? ['--to', to] : []), '-'], { input: text, encoding: 'utf8', timeout: POST_TIMEOUT_MS });
   return r.status === 0 ? true : (r.error?.message ?? r.stderr ?? '').trim().split('\n')[0] || `status ${r.status}`;
 }
 
