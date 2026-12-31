@@ -74,6 +74,7 @@ const _HRV_ASK_MB = 20,
   _HRV_MB_PER_SEC = 1.2; // measured with ten made-up years of one row each day
 const _hrvReads = new Set(), // what ends each file that did not end: a function of the reason
   _hrvNotRead = []; // the reason of each file that gave nothing, until the last file ends
+let _hrvMB = 0; // the size of the files of this load
 function _hrvUi(name, ...args) {
   const L = window.DexLoad;
   if (L && typeof L[name] === 'function') L[name](...args);
@@ -93,6 +94,15 @@ function _hrvRead(list) {
       setStatus('The files were not read: ' + files.map((f) => f.name).join(', ') + '.');
     }
   });
+}
+/* Clear drops each file that did not end. Its late answer then finds nothing and writes nothing. */
+function _hrvDropReads() {
+  if (_hrvReads.size) _hrvProgressEnd();
+  _hrvReads.clear();
+  _hrvNotRead.length = 0;
+  _hrvUi('stop');
+  const fi = document.getElementById('fileInput');
+  if (fi) fi.value = ''; // the same file can come again
 }
 function _hrvStep(at, what, mb) {
   _hrvUi('quick', at, what, { title: 'Reading the days', steps: 2, key: 'days', size: mb });
@@ -208,9 +218,11 @@ function processFile(file) {
     if (lost.length > (bad ? 1 : 0)) setStatus(lost.join(' ') + (bad ? '' : ' ' + bar.textContent));
     _hrvUi('over', !lost.length);
   };
-  const sec = Math.round(60 + 3 * (file.size / 1e6));
+  if (!_hrvReads.size) _hrvMB = 0;
+  _hrvMB += file.size / 1e6;
+  const sec = Math.round(60 + 3 * _hrvMB);
   _hrvReads.add(ends);
-  _hrvStep(1, 'the files', file.size / 1e6);
+  _hrvStep(1, 'the files', _hrvMB);
   _hrvUi('watch', sec, () => [..._hrvReads].forEach((end) => end('no answer in ' + sec + ' s')));
   reader.onerror = function () {
     ends('the browser refused the read');
@@ -242,6 +254,7 @@ function processFile(file) {
     } catch (_) {} // allow re-adding the same file
   };
   reader.onload = (ev) => {
+    if (!_hrvReads.has(ends)) return; // Clear, or no answer in time: no ring opens again
     _hrvStep(2, 'the numbers and the charts');
     if (window.DexLoad) window.DexLoad.soon(() => work(ev));
     else work(ev);
@@ -817,6 +830,7 @@ function exportGanglior() {
 // Clear all accumulated data + wipe the saved history mirror, then return to upload
 function clearAll() {
   if (!confirm('Clear all accumulated measurements and wipe the saved history from this browser? This cannot be undone.')) return;
+  _hrvDropReads();
   // Review mode ends FIRST: it gives the export bar back as it was, and the lines below then hide it.
   _hrvLeaveReviewMode();
   showSynthChip('');

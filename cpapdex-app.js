@@ -74,7 +74,7 @@ import { CpapRender } from './cpapdex-render.js';
     if (!el) return;
     el.textContent = msg || '';
     el.className = 'status' + (kind ? ' ' + kind : '');
-    document.body.classList.toggle('is-loading', kind === 'busy' || loadRuns()); // the page shell shows that the app works
+    document.body.classList.toggle('is-loading', kind === 'busy' || loadRuns() || !!$('ldYes')); // the page shell shows that the app works or asks
   }
   /* ── THE LOAD ─────────────────────────────────────────────────────────────────────────────────────
      Thirty nights took more than three seconds in one piece, and the page gave no answer in that time. Each load
