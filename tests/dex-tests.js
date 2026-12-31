@@ -70798,7 +70798,7 @@
         return;
       }
       T.ok('the page keeps the parsed recording under the key of its result', /allRecordings\[key\] = r;\s+if \(window\.DexEdf\) edfSources\[key\] = window\.DexEdf\.ecgSource\(rec\);/.test(app));
-      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[activeKey\];\s+delete edfSources\[activeKey\];/.test(app));
+      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[swap\];\s+delete edfSources\[swap\];/.test(app));
       T.ok('a clear of the page empties the list', /allRecordings = \{\};\s+edfSources = \{\};\s+activeKey = null;/.test(app));
       var ppg = (env.sources && env.sources['ppgdex-app.js']) || '';
       T.ok('PpgDex keeps the count of samples with a placed clock', /edfSources\[key\] = \{[^}]*relSecFilledRows: recWhole\.relSecFilledRows/.test(ppg));
@@ -176557,8 +176557,9 @@
           'addPartGap',
           'setTimeout',
           'queue',
-          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`
-          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\nfunction _leaveFiles() {}\n' +
+          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`,
+          // and no file here replaces a recording: the group "ECGDex load queue" runs the real `_putBack`
+          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\nfunction _putBack() {}\nfunction _leaveFiles() {}\n' +
             'var _loadQueue = queue.map(function (parts) { return { parts: parts, drop: { ready: true, runs: [], seams: [] }, started: false }; });\n' +
             src +
             '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'
