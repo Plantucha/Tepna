@@ -50,6 +50,11 @@ const ECG_NET_EPOCH_S = 30;
 const ECG_NET_BLOCKS = ['ecg-hrv', 'ecg-delta'];
 const ECG_NET_BLOCK_ID = 'ecBuiltinNet';
 
+/* THE SCALE OF THE NIGHT. Each heart column is scaled by the median and the quartile range of its own recording
+   (`ecgdex-stage-features.js`), so the network sees no absolute heart rate. The page also prints this beside the
+   stages, where a reader sees it without a click. */
+const ECG_NET_COMPARES = 'The stages compare this recording only with itself, so a person who is awake and still can read as asleep. A daytime recording is outside the test of the model.';
+
 /* THE LIMITS RIDE ON THE ANSWER, so the page holds no second copy. Sentences 2 to 4 are the ones a
    reader cannot guess, and each is a statement of the release itself. */
 const ECG_NET_LIMITS = [
@@ -57,9 +62,10 @@ const ECG_NET_LIMITS = [
   'The published agreement of the strap line was measured for these networks averaged with the electrocardiogram waveform networks. This page carries the feature networks only. The paper gives them alone a lower figure, on an earlier fit.',
   'The published agreement was measured with the nights scored in padded batches. This page scores one night alone, and the agreement of that way is not measured.',
   'The published test used sleep-laboratory leads. A chest strap is another device, and its agreement is not measured here.',
+  ECG_NET_COMPARES,
   'A heart signal separates the stages less well than an electroencephalogram.',
   'It scores the whole night at once, after the recording.',
-  'Deep amount not validated. The strip shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
+  'Deep amount not validated. The chart shows where the network places deep sleep, and this node publishes no deep minute count and no deep share.',
   'The network reads no breathing series.',
   'A research aid, and not a diagnosis.'
 ];
@@ -147,6 +153,7 @@ function netOpen(parsed, beats, spanSec, policy, F) {
     ruledInputs: cols.length,
     presenceScope: 'night-global',
     limits: ECG_NET_LIMITS,
+    compares: ECG_NET_COMPARES,
     members: parsed.members.length,
     release: parsed.source ? `${parsed.source.project || ''} ${parsed.source.release || ''}`.trim() : null,
     licence: (parsed.source && parsed.source.licence) || null,
@@ -275,13 +282,14 @@ function makeStageNight(json) {
 
 if (typeof document !== 'undefined' && typeof window !== 'undefined') {
   const w = /** @type {any} */ (window);
-  w.ECGDexStager = { parseNet, ecgNetStages, readBuiltinNet, stageNight, ECG_NET_LIMITS, ECG_NET_EPOCH_S };
+  w.ECGDexStager = { parseNet, ecgNetStages, readBuiltinNet, stageNight, ECG_NET_COMPARES, ECG_NET_LIMITS, ECG_NET_EPOCH_S };
 }
 
 export {
   ECG_NET_FORMAT,
   ECG_NET_EPOCH_S,
   ECG_NET_BLOCKS,
+  ECG_NET_COMPARES,
   ECG_NET_LIMITS,
   parseNet,
   tensoriseByNames,
