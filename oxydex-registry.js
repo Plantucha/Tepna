@@ -422,6 +422,15 @@
     apEn: { label: 'ApEn', unit: '', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Pincus approximate entropy — established method, unvalidated on this signal' },
     bradyCount: { label: 'Bradycardia', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of epochs below the stated HR threshold' },
     tachyCount: { label: 'Tachycardia', unit: 'count', goodDirection: 'down', depth: 'advanced', evidence: 'measured', cite: 'Count of epochs above the stated HR threshold' },
+    /* The share of the windows and their count come from one motion rule, so they have one grade (owner, 2026-12-31). */
+    wasoPct: {
+      label: 'WASO %',
+      unit: '%',
+      goodDirection: 'down',
+      depth: 'advanced',
+      evidence: 'experimental',
+      cite: 'Share of 5-minute windows with movement, inferred from motion, not PSG'
+    },
     wasoWindows: {
       label: 'WASO Win',
       unit: 'count',
@@ -1406,7 +1415,7 @@
     'training zones': 'karvZone',
     sol: 'sol',
     waso: 'waso',
-    'waso %': 'waso',
+    'waso %': 'wasoPct',
     'osc windows': 'oscWindows',
     'oscillation windows': 'oscWindows',
     /* event-stream impulse label → grade (OXYDEX-NODE-EXPORT-ENVELOPE §2b) */
