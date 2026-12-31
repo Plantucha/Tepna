@@ -10,7 +10,9 @@ const { scanRefs } = createRequire(import.meta.url)('../../tools/build-core.js')
 const HOME = 'tests/page-export/';
 const JOB = '.github/workflows/browser-gates.yml';
 /* Folders whose files never go into a page. A new folder is not in this list, so it moves all ten apps. */
-const APART = /^(briefs|audits|changes|docs|docs-archive|handoffs|licensing|capture-host|provenance|uploads|analysis|\.github|\.claude)\//;
+const APART = /^(briefs|audits|changes|docs|docs-archive|handoffs|licensing|papers|capture-host|provenance|uploads|analysis|\.github|\.claude)\//;
+/* The build of an app reads one HTML file, its own `.src.html`, and that file is in the list of the app. The other kinds here are no part of a page. */
+const NEVER = /\.(html|md|cff|txt|py|sh)$|^\.[\w-]+$|^\.mergify\.yml$/;
 
 /** The tools that this test and the build of a page load, by their import lines. */
 function toolsInUse() {
@@ -44,7 +46,7 @@ export function filesOf() {
   );
 }
 /** The apps of a list of changed files, each with the first file that moves it. */
-export function affected(changed, { pages = filesOf(), tools = toolsInUse(), hasSource = (f) => fs.existsSync(path.join(REPO, f)) } = {}) {
+export function affected(changed, { pages = filesOf(), tools = toolsInUse() } = {}) {
   const why = new Map(),
     all = (f) => NAMES.forEach((a) => why.has(a) || why.set(a, f));
   for (const f of changed) {
@@ -52,9 +54,8 @@ export function affected(changed, { pages = filesOf(), tools = toolsInUse(), has
     if (own.length) for (const a of own) why.has(a) || why.set(a, f);
     else if (f.startsWith(HOME) || f === JOB) all(f);
     else if (/^(tools|codegen)\//.test(f)) tools.has(f) && all(f);
-    else if (APART.test(f) || f.startsWith('tests/') || /\.md$/.test(f)) continue;
-    else if (/\.html$/.test(f) && !/\.src\.html$/.test(f) && hasSource(f.replace(/\.html$/, '.src.html')))
-      continue; // a built page: its source decides
+    else if (APART.test(f) || f.startsWith('tests/')) continue;
+    else if (NEVER.test(f)) continue;
     else all(f);
   }
   return NAMES.filter((a) => why.has(a)).map((app) => ({ app, why: why.get(app) }));

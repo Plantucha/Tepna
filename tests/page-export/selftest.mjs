@@ -149,9 +149,31 @@ const legs = {
       shared = [...pages.get('hrvdex')].find((f) => NAMES.filter((a) => pages.get(a).has(f)).length > 5);
     ok(list(own).join() === 'hrvdex', `${own} moves one app`);
     ok(list(shared).length === NAMES.filter((a) => pages.get(a).has(shared)).length, `${shared} moves each app that holds it`);
-    for (const f of ['a-new-worker.js', 'a-new-look.css', 'tools/build.mjs', 'tools/build-core.js', 'package-lock.json', 'tests/page-export/page.mjs', '.github/workflows/browser-gates.yml'])
+    for (const f of [
+      'a-new-worker.js',
+      'a-new-look.css',
+      'tools/build.mjs',
+      'tools/build-core.js',
+      'package-lock.json',
+      'a-new-model.json',
+      'tests/page-export/page.mjs',
+      '.github/workflows/browser-gates.yml'
+    ])
       ok(list(f).length === 10, f + ' moves all ten');
-    for (const f of ['briefs/RESIDUE.md', 'README.md', 'provenance/HRVDex.json', 'HRVDex.html', 'changes/x.md', 'tests/dex-tests.js', 'capture-host/a.py']) ok(!list(f).length, f + ' moves none');
+    for (const f of [
+      'briefs/RESIDUE.md',
+      'README.md',
+      'provenance/HRVDex.json',
+      'HRVDex.html',
+      'Dex-Test-Suite.html',
+      'Data Unifier.src.html',
+      'papers/a.html',
+      '.gitignore',
+      'changes/x.md',
+      'tests/dex-tests.js',
+      'capture-host/a.py'
+    ])
+      ok(!list(f).length, f + ' moves none');
   },
   'the lists and the makers': (ok) => {
     const ledger = fs.readFileSync(path.join(REPO, 'briefs/RESIDUE.md'), 'utf8'),
