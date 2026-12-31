@@ -283,36 +283,58 @@ import { PPGUI } from './ppgdex-render.js';
     return _laneURL ? new Worker(_laneURL) : null;
   }
   /* One lane for each drop. `run(step, data, say)` answers what the step answers, or throws its refusal.
-     When the worker cannot do a step, the page does it, and first repeats the parse that the worker held. */
-  function openLane() {
+     When the worker cannot do a step, the page does it, and first repeats the parse that the worker held.
+     A worker can die with no word. After `quietSec` seconds with no message, the step throws that reason, and the
+     next step gets a new worker. */
+  function openLane(/** @type {number} */ quietSec) {
     let worker = null,
       here = null,
       parsedFrom = null,
       broken = null, // why the worker stopped: it can stop while no step waits for it
       failed = (/** @type {string} */ _why) => {},
+      drop = (/** @type {Error} */ _why) => {}, // ends the step that waits
+      watch = 0,
       n = 0;
-    try {
-      worker = _laneWorker();
-      if (worker)
-        worker.onerror = (e) => {
-          if (e.preventDefault) e.preventDefault();
-          broken = e.message || 'the worker stopped';
-          failed(broken);
-        };
-    } catch (_e) {
-      worker = null; // the page does the work
-    }
+    const hire = () => {
+      try {
+        worker = _laneWorker();
+        if (worker)
+          worker.onerror = (e) => {
+            if (e.preventDefault) e.preventDefault();
+            broken = e.message || 'the worker stopped';
+            failed(broken);
+          };
+      } catch (_e) {
+        worker = null; // the page does the work
+      }
+    };
+    hire();
     const away = (step, data, say) =>
       new Promise((resolve, reject) => {
         const id = ++n;
         failed = (why) => resolve({ cannot: why });
+        drop = reject;
         if (broken) {
           failed(broken);
           return;
         }
+        let still = 0,
+          last = performance.now();
+        watch = setInterval(() => {
+          // a tab in the background or a computer that sleeps does not count as silence
+          const t = performance.now();
+          still += Math.min(t - last, 2000) / 1000;
+          last = t;
+          if (still < quietSec) return;
+          clearInterval(watch);
+          worker.terminate();
+          hire();
+          reject(new Error('no answer from the calculation in ' + quietSec + ' s'));
+        }, 1000);
         worker.onmessage = (e) => {
           const m = e.data;
           if (m.id !== id) return;
+          still = 0;
           if ('out' in m || m.cannot) resolve(m);
           else if (m.refused) reject(Object.assign(new Error(m.refused.message), m.refused));
           else say(m.pct, m.msg, m.read);
@@ -322,7 +344,7 @@ import { PPGUI } from './ppgdex-render.js';
     return {
       async run(/** @type {string} */ step, /** @type {any} */ data, /** @type {any} */ say) {
         if (worker) {
-          const got = await away(step, data, say);
+          const got = await away(step, data, say).finally(() => clearInterval(watch));
           if (!got.cannot) {
             if (step === 'parse') parsedFrom = data;
             if (step === 'finish') got.out._fmt = { fmtClock: DSP.fmtClock, fmtClockSec: DSP.fmtClockSec, fmtDate: DSP.fmtDate, fmtDateTime: DSP.fmtDateTime };
@@ -343,6 +365,7 @@ import { PPGUI } from './ppgdex-render.js';
       end() {
         if (worker) worker.terminate();
         worker = null;
+        drop(new Error('stopped')); // a step that waits ends here
       }
     };
   }
@@ -378,18 +401,51 @@ import { PPGUI } from './ppgdex-render.js';
     };
   }
 
+  /* The question before very large files. A made-up night of 105 MB took 4 seconds on the computer that measured
+     it, so 1,000 MB take most of a minute, and they hold much memory. */
+  const ASK_MB = 1000,
+    MB_PER_SEC = 20;
   function loadFiles(fileList) {
     const picked = ING.pickRingWave(Array.from(fileList || []));
     const files = picked.kept;
     if (!files.length) return;
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1e6;
+    window.DexLoad.large({
+      mb,
+      limit: ASK_MB,
+      sec: mb / MB_PER_SEC,
+      more: 'You can stop it at any time.',
+      go: () => readFiles(picked, mb),
+      stop: () => showErr('Not read, because you answered no: ' + files.map((f) => f.name).join(', ') + '.')
+    });
+  }
+  function readFiles(picked, mb) {
+    const files = picked.kept;
     const seq = ++SEQ;
-    const lane = openLane();
+    const lane = openLane(Math.round(60 + 3 * mb));
     const rawBytes = files.filter((f) => MUSE_RAW_RE.test(f.name)).reduce((a, f) => a + f.size, 0);
     const allBytes = files.reduce((a, f) => a + f.size, 0);
-    UI.load.begin(seq, { kind: !rawBytes ? 'file' : rawBytes === allBytes ? 'headband' : 'mixed', mb: allBytes / 1e6 });
+    let stopped = false; // a person pressed Stop: the sessions that are ready stay, and the rest is not read
+    const barOff = () => {
+      $('prog').classList.remove('show');
+      $('proc').textContent = '';
+    };
+    UI.load.begin(seq, {
+      kind: !rawBytes ? 'file' : rawBytes === allBytes ? 'headband' : 'mixed',
+      mb,
+      stop: () => {
+        stopped = true;
+        lane.end();
+        barOff();
+        showErr('The load was stopped. No session was added.');
+      }
+    });
+    $('alert').classList.remove('show'); // the message of an earlier load
     let shown = null; // the session of this drop that the page opened with, while the others are still read
-    const say = (pct, msg) => {
-      if (seq >= CLEAR_SEQ) progress(pct, msg);
+    const progress = (pct, msg) => {
+      if (stopped || seq < CLEAR_SEQ) return;
+      UI.load.step(seq, pct, msg);
+      progressBar(pct, msg);
     };
     progress(6, 'Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…');
     const museRefused = []; // a Muse recording that answered no PPG, named in the result line
@@ -406,7 +462,7 @@ import { PPGUI } from './ppgdex-render.js';
         for (const f of files.filter((x) => MUSE_RAW_RE.test(x.name))) {
           progress(10, 'Reading the Muse optical channels · ' + f.name + '…');
           const got = await lane.run('optics', { file: f }, (_p, _m, read) => UI.load.read(seq, (rawDone + read) / rawBytes));
-          if (seq < CLEAR_SEQ) return;
+          if (stopped || seq < CLEAR_SEQ) return;
           rawDone += f.size;
           const name = f.name.replace(/_RAW\.txt$/i, '_PPG.txt');
           const lossNote = museLossNote(f.name, got.info);
@@ -415,7 +471,7 @@ import { PPGUI } from './ppgdex-render.js';
           if (got.text) optical.push({ name, text: got.text, kind: classify(name), stampMs: fnameStampMs(name) });
           else museRefused.push(f.name + ' (' + (MUSE_REASON[got.reason] || got.reason) + ')');
         }
-        if (seq < CLEAR_SEQ) return;
+        if (stopped || seq < CLEAR_SEQ) return;
         for (const p of joinMuseNight(optical, (raw) => (DSP.parseTimestamp(raw) || { tMs: null }).tMs)) {
           parsed.push(p);
           const joined = museJoinNote(p);
@@ -488,7 +544,7 @@ import { PPGUI } from './ppgdex-render.js';
           lastKey = null;
         const addedKeys = [],
           rawRefused = []; // each raw ring file that refused and whose pleth twin answered
-        for (let pi = 0; pi < ppgFiles.length; pi++) {
+        for (let pi = 0; pi < ppgFiles.length && !stopped; pi++) {
           let pf = ppgFiles[pi];
           let eligible = plan.eligibleByPrimary[pf.name] || {};
           let ringRawRefusal = null; // the refused raw file of a session that its pleth twin answers
@@ -514,7 +570,7 @@ import { PPGUI } from './ppgdex-render.js';
             // what the parser already reads as "the drop carried none", and the single-argument call is kept
             // for a drop with neither, so a no-sidecar parse stays byte-identical.
             const opts = runs || seams ? { runsText: runs && typeof runs.text === 'string' ? runs.text : null, seamsText: seams && typeof seams.text === 'string' ? seams.text : null } : null;
-            const got = await lane.run('parse', { text: pf.text, opts }, say);
+            const got = await lane.run('parse', { text: pf.text, opts }, progress);
             return { rec: got, runsF: runs, seamsF: seams };
           };
           let rec, runsF, seamsF;
@@ -523,23 +579,27 @@ import { PPGUI } from './ppgdex-render.js';
               ({ rec, runsF, seamsF } = await parseOne());
             } catch (e) {
               const twin = ringTwinOf(pf.name, picked.dropped);
-              if (!twin) throw e;
+              if (!twin || stopped) throw e;
               ringRawRefusal = ringRawRefusalOf(pf.name, e);
               progress(20 + (pi / ppgFiles.length) * 20, 'Parsing PPG · ' + twin.name + '…');
               pf = await readPlain(twin);
               if (seq < CLEAR_SEQ) return;
+              if (stopped) break;
               // The planner sees the twin in place of the raw file, so the twin takes the companions of a pleth.
               eligible = ING.planIngestPpg(parsed.filter((p) => p.kind !== 'ppg').concat(pf)).eligibleByPrimary[pf.name] || {};
               skipped = skipped.filter((x) => !(x.kind === 'duplicate' && x.name === twin.name));
               ({ rec, runsF, seamsF } = await parseOne());
             }
           } catch (e) {
+            if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
             continue;
           }
           if (seq < CLEAR_SEQ) return;
+          if (stopped) break;
           rec.source = 'file';
           rec.fname = pf.name;
           const muse = isMuse(pf.name);
@@ -591,12 +651,15 @@ import { PPGUI } from './ppgdex-render.js';
             if (muse) rec.footHiHz = MUSE_FOOT_HI_HZ;
             const facts = {};
             for (const k of ['source', 'fname', 'site', 'companions', 'markers', 'footHiHz']) if (rec[k] !== undefined) facts[k] = rec[k];
-            r = await lane.run('finish', { texts, facts, sign: muse ? MUSE_SIGN : null }, say);
+            r = await lane.run('finish', { texts, facts, sign: muse ? MUSE_SIGN : null }, progress);
             if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             if (muse) r.opticalDevice = 'Muse';
             r.ringRawRefusal = ringRawRefusal;
             r.fileParts = pf.fileParts || null; // which parts of a split recording the export must name
           } catch (e) {
+            if (seq < CLEAR_SEQ) return;
+            if (stopped) break;
             showErr(e.message || String(e));
             refused.push(pf.name + ' (' + (e.message || String(e)) + ')');
             if (ringRawRefusal) refused.push(ringRawRefusal.file + ' (' + ringRawRefusal.message + ')'); // neither ring file answered
@@ -651,7 +714,7 @@ import { PPGUI } from './ppgdex-render.js';
               localStorage.setItem('ppgdex_active', activeKey);
             } catch {}
           } else if (activeKey && allSessions[activeKey]) renderSession(allSessions[activeKey]); // the list grew, the view stays
-          let msg = 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
+          let msg = (stopped ? 'The load was stopped. ' : '') + 'Analyzed ' + added + ' session' + (added > 1 ? 's' : '') + ' · ' + Object.keys(allSessions).length + ' loaded total.';
           if (skipped.length) {
             const dups = skipped.filter((s) => s.kind === 'duplicate').length,
               fors = skipped.length - dups,
@@ -668,13 +731,10 @@ import { PPGUI } from './ppgdex-render.js';
           showOK(msg);
           UI.load.end(seq, true);
         }
-        setTimeout(() => {
-          $('prog').classList.remove('show');
-          $('proc').textContent = '';
-        }, 700);
+        setTimeout(barOff, 700);
       })
       .catch((e) => {
-        if (seq < CLEAR_SEQ) return;
+        if (stopped || seq < CLEAR_SEQ) return;
         showErr(e.message || String(e));
         showRefusal(files.map((x) => x.name + ' (' + (e.message || String(e)) + ')'));
         progress(0, '');
@@ -2523,8 +2583,7 @@ import { PPGUI } from './ppgdex-render.js';
   }
 
   // ── UI helpers ────────────────────────────────────────────────────────────
-  function progress(pct, msg) {
-    UI.load.step(pct, msg);
+  function progressBar(pct, msg) {
     const p = $('prog');
     p.classList.add('show');
     $('progBar').style.width = Math.min(100, pct) + '%';

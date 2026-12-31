@@ -58,7 +58,7 @@ uploadZone.addEventListener('drop', (e) => {
   e.preventDefault();
   uploadZone.classList.remove('drag');
   const fs = e.dataTransfer.files;
-  if (fs && fs.length) Array.from(fs).forEach(processFile);
+  if (fs && fs.length) _hrvRead(fs);
 });
 
 /* ∅ Shrike A5 — `setProgress(10)` ran before the file was read, and only the SUCCESSFUL road
@@ -68,6 +68,45 @@ uploadZone.addEventListener('drop', (e) => {
 function _hrvProgressEnd() {
   if (typeof setProgress === 'function') setProgress(100);
 }
+/* The ring of a load (`dex-load-render.js`). A year of days is ready in less than a second, so the work is done
+   in one piece. A page with no panel reads the files at once. */
+const _HRV_ASK_MB = 20,
+  _HRV_MB_PER_SEC = 1.2; // measured with ten made-up years of one row each day
+const _hrvReads = new Set(), // what ends each file that did not end: a function of the reason
+  _hrvNotRead = []; // the reason of each file that gave nothing, until the last file ends
+let _hrvMB = 0; // the size of the files of this load
+function _hrvUi(name, ...args) {
+  const L = window.DexLoad;
+  if (L && typeof L[name] === 'function') L[name](...args);
+}
+function _hrvRead(list) {
+  const files = Array.from(list),
+    mb = files.reduce((s, f) => s + f.size, 0) / 1e6,
+    go = () => files.forEach(processFile);
+  if (!window.DexLoad) return go();
+  _hrvUi('large', {
+    mb,
+    limit: _HRV_ASK_MB,
+    sec: mb / _HRV_MB_PER_SEC,
+    go,
+    stop: () => {
+      _hrvProgressEnd();
+      setStatus('The files were not read: ' + files.map((f) => f.name).join(', ') + '.');
+    }
+  });
+}
+/* Clear drops each file that did not end. Its late answer then finds nothing and writes nothing. */
+function _hrvDropReads() {
+  if (_hrvReads.size) _hrvProgressEnd();
+  _hrvReads.clear();
+  _hrvNotRead.length = 0;
+  _hrvUi('stop');
+  const fi = document.getElementById('fileInput');
+  if (fi) fi.value = ''; // the same file can come again
+}
+function _hrvStep(at, what, mb) {
+  _hrvUi('quick', at, what, { title: 'Reading the days', steps: 2, key: 'days', size: mb });
+}
 function loadFile(e) {
   setProgress(10);
   const fs = e.target.files;
@@ -75,7 +114,7 @@ function loadFile(e) {
     _hrvProgressEnd(); // A5 — a picker that handed over no file is a load that ended
     return;
   }
-  Array.from(fs).forEach(processFile);
+  _hrvRead(fs);
 }
 function loadPasted() {
   const text = document.getElementById('pasteArea').value.trim();
@@ -165,17 +204,37 @@ function processFile(file) {
   const reader = new FileReader();
   /* ∅ A5 — a read failure had no arm at all: no status, and the bar left at 10 %. The reason is
      named, because "nothing happened" is what the page said before. */
-  reader.onerror = function () {
+  const ends = (why) => {
+    if (!_hrvReads.delete(ends)) return;
     _hrvProgressEnd();
-    if (typeof setStatus === 'function') setStatus('\u26a0 Could not read ' + (file.name ? String(file.name) : 'that file') + ' \u2014 the browser refused the read. Nothing was imported.');
+    const name = file.name ? String(file.name) : 'that file';
+    if (why && typeof setStatus === 'function') setStatus('\u26a0 Could not read ' + name + ' \u2014 ' + why + '. Nothing was imported.');
+    const bar = document.getElementById('statusBar'),
+      bad = bar.classList.contains('warn');
+    if (bad) _hrvNotRead.push(why ? bar.textContent : bar.textContent + ' (' + name + ')');
+    if (_hrvReads.size) return;
+    // the last file ends the ring, and its own line does not hide the reason of a file before it
+    const lost = _hrvNotRead.splice(0);
+    if (lost.length > (bad ? 1 : 0)) setStatus(lost.join(' ') + (bad ? '' : ' ' + bar.textContent));
+    _hrvUi('over', !lost.length);
+  };
+  if (!_hrvReads.size) _hrvMB = 0;
+  _hrvMB += file.size / 1e6;
+  const sec = Math.round(60 + 3 * _hrvMB);
+  _hrvReads.add(ends);
+  _hrvStep(1, 'the files', _hrvMB);
+  _hrvUi('watch', sec, () => [..._hrvReads].forEach((end) => end('no answer in ' + sec + ' s')));
+  reader.onerror = function () {
+    ends('the browser refused the read');
   };
   const name = (file.name || '').toLowerCase();
-  reader.onload = (ev) => {
+  const work = (ev) => {
+    if (!_hrvReads.has(ends)) return; // the page said that this file gave no answer
     const text = ev.target.result || '';
     const head = text.replace(/^\uFEFF/, '').trimStart();
     const looksJSON = name.endsWith('.json') || head[0] === '{' || head[0] === '[';
     if (looksJSON && _hrvMaybeReview(text)) {
-      _hrvProgressEnd(); // an opened export is the end of a load too
+      ends(); // an opened export is the end of a load too
       try {
         var fir = document.getElementById('fileInput');
         if (fir) fir.value = '';
@@ -188,11 +247,17 @@ function processFile(file) {
     _hrvLeaveReviewMode();
     if (looksJSON && typeof ingestGangliorJSON === 'function') ingestGangliorJSON(text, {});
     else parseCSV(text, {});
-    _hrvProgressEnd(); // A5 — the import road ended, whether it committed a row or warned
+    ends(); // A5 — the import road ended, whether it committed a row or warned
     try {
       var fi = document.getElementById('fileInput');
       if (fi) fi.value = '';
     } catch (_) {} // allow re-adding the same file
+  };
+  reader.onload = (ev) => {
+    if (!_hrvReads.has(ends)) return; // Clear, or no answer in time: no ring opens again
+    _hrvStep(2, 'the numbers and the charts');
+    if (window.DexLoad) window.DexLoad.soon(() => work(ev));
+    else work(ev);
   };
   reader.readAsText(file);
 }
@@ -765,6 +830,7 @@ function exportGanglior() {
 // Clear all accumulated data + wipe the saved history mirror, then return to upload
 function clearAll() {
   if (!confirm('Clear all accumulated measurements and wipe the saved history from this browser? This cannot be undone.')) return;
+  _hrvDropReads();
   // Review mode ends FIRST: it gives the export bar back as it was, and the lines below then hide it.
   _hrvLeaveReviewMode();
   showSynthChip('');

@@ -931,11 +931,10 @@
 
   const body = doc.body;
   const bar = $('exportBar');
-  const prog = $('progressWrap');
   function state() {
+    // the load panel alone sets `is-loading`: the bar stays for a moment after the last figure
     const card = $('hrvReviewCard');
     const open = !!(card && card.childNodes.length && card.style.display !== 'none');
-    body.classList.toggle('is-loading', !!prog && prog.style.display === 'block');
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export has no recording behind it, so the blocks of a recording do not show.
     body.classList.toggle('hx-review', open);
@@ -950,7 +949,6 @@
 
   const watch = new MutationObserver(state);
   if (bar) watch.observe(bar, { attributes: true, attributeFilter: ['class', 'style'] });
-  if (prog) watch.observe(prog, { attributes: true, attributeFilter: ['style'] });
   if (doc.querySelector('main')) watch.observe(doc.querySelector('main'), { childList: true });
   new MutationObserver(method).observe(body, { attributes: true, attributeFilter: ['data-mode'] });
   phone.addEventListener('change', () => D.rows && graphs());
