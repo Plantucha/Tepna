@@ -277,7 +277,7 @@
   function eventMark(name) {
     if (/^autonomic_surge$/.test(name)) return window.evBadge('CVHR events');
     if (/^stage/.test(name)) return window.evBadge('Total sleep');
-    if (name === 'movement_onset') return window.MetricRegistry.badge('heuristic', 'Movement of the chest sensor above a fixed limit; no test against marked movements yet');
+    if (name === 'movement_onset') return window.MetricRegistry.badge('heuristic', 'Movement of the chest sensor above a limit from this recording; no test against marked movements yet');
     return '';
   }
   function marks() {

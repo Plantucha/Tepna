@@ -57782,6 +57782,26 @@
       };
       T.eq('ECGDex accExtras — a 12 mg jerk is an onset', chest(12), '[100,250,400]');
       T.eq('ECGDex accExtras — a 6 mg jerk is under the floor', chest(6), '[]');
+      /* THE SAMPLE RATE. One turn takes 0.25 s, with noise of 2 mg to each side, in whole mg. The turn is
+         the same at each rate, so the onsets are the same. */
+      var turns = function (fs) {
+        var rows = [],
+          s = 1;
+        for (var i = 0; i < fs * 600; i++) {
+          s = (s * 1103515245 + 12345) % 2147483648;
+          var t = i / fs,
+            z = 1000 + 4 * (s / 2147483648) - 2;
+          at3.forEach(function (sec, k) {
+            var p = Math.min(1, Math.max(0, (t - sec) / 0.25));
+            z += (k % 2 ? -400 : 400) * 0.5 * (1 - Math.cos(Math.PI * p));
+          });
+          rows.push({ x: 0, y: 0, z: Math.round(z), tsMs: T0 + t * 1000 });
+        }
+        return JSON.stringify(Array.from(E.accExtras(rows, fs, T0, 600, [], []).movementOnsets));
+      };
+      [50, 100, 200].forEach(function (fs) {
+        T.eq('ECGDex accExtras — turns of 400 mg at ' + fs + ' Hz are onsets', turns(fs), '[100,250,400]');
+      });
       var arm = function (mg) {
         var g = new Float64Array(2400);
         for (var i = 0; i < g.length; i++) g[i] = (0.1 * ((i * 7919) % 13)) / 13 / 120;

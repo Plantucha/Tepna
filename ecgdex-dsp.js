@@ -8356,8 +8356,12 @@
        detector's local-maximum test read it as quiet. The twin in `ppgdex-dsp.js` tracks the same
        flag beside its own grid, for the same reason and under the parity gate. */
     const _mvCov = new Uint8Array(_mvN);
-    for (let i = 1; i < N; i++) {
-      const d = Math.abs(vm[i] - vm[i - 1]);
+    /* The difference spans about 20 ms at each sample rate. Between two neighbour samples the same
+       movement is four times smaller at 200 Hz than at 50 Hz, and the noise is not, so the threshold
+       hid it. Below 75 Hz the span is one sample. */
+    const _mvLag = Math.max(1, Math.round(fs / 50));
+    for (let i = _mvLag; i < N; i++) {
+      const d = Math.abs(vm[i] - vm[i - _mvLag]);
       if (!Number.isFinite(d)) continue;
       const g = Math.floor((i / fs + off) / _mvDt);
       if (g >= 0 && g < _mvN) {
