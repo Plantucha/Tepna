@@ -46,7 +46,8 @@ import { ECGUI } from './ecgdex-render.js';
        for the same reason. A SEPARATE list, not a field on the runs entries: the two sidecars are
        separate files with separate stamps, and a drop may carry either one alone. */
     _seamsFiles = [],
-    _replaceMode = false;
+    _replaceMode = false,
+    _replaced = null; // the recording that a load takes the place of, until that load ends
 
   /* ════════════════════════════════════════════════════════════════════════
      STREAMING PARSE WORKER  (zero-copy Int16Array transfer + the DSP's own timing scan)
@@ -319,13 +320,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   /* The motion file of a night is long, and its parse stopped the page for some seconds. The same parser
      runs in the worker, and the rows come back as columns. null: the page parses the text itself. */
+  const _motions = new Set(); // the end of each motion parse that runs
   function _motionAway(/** @type {string} */ text, /** @type {any} */ runsText) {
     return new Promise((res) => {
       let w = null;
       const end = (/** @type {any} */ out) => {
+        _motions.delete(end);
         if (w) w.terminate();
         res(out);
       };
+      _motions.add(end);
       try {
         w = _laneWorker();
         if (!w) {
@@ -476,6 +480,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _laneNow = null;
     _lane = [];
     _draw = null;
+    for (const end of [..._motions]) end(null);
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -517,11 +522,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     for (const f of all) _known.add(f);
     _filesOf.set(what, all);
   }
-  function _leaveFiles() {
-    if (_loadQueue.length || _running) return;
+  function _filesHeld() {
     const holders = [DEVICE_RR, DEVICE_HR, DEVICE_ACC];
     for (const r of [RESULT, ...Object.values(allRecordings)]) if (r) holders.push(r, ..._ROWS.map((k) => r[k]));
-    const used = new Set(holders.flatMap((x) => _filesOf.get(x) || [])),
+    return new Set(holders.flatMap((x) => _filesOf.get(x) || []));
+  }
+  function _leaveFiles() {
+    if (_loadQueue.length || _running) return;
+    const used = _filesHeld(),
       out = [..._known].filter((f) => !used.has(f));
     for (const f of out) _known.delete(f);
     if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
@@ -782,6 +790,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      a finished result, and `c.say` is the text of its load card. */
   /** @type {any} */
   let _running = null; // an analysis with no queue entry: a made-up recording
+  const _fileOf = new WeakMap(); // the rows of a companion → its entry `c`
+  const _reading = new Set(); // the companion files whose read has not ended
   const _waitSay = new WeakMap(); // rows that wait → the text of their load card, for the time when they are taken
   /* The analysis of a recording reads the motion file of its drop, so it waits while that file is read.
      Each reader holds the job once, and the call that comes back lets it go. The last one starts the run. */
@@ -799,8 +809,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       go();
     };
   }
+  /* A companion file is read now. The call that comes back says that its read ended. */
+  function _reads(...files) {
+    for (const f of files) if (f) _reading.add(f);
+    return () => {
+      for (const f of files) _reading.delete(f);
+    };
+  }
   function _companion(c, job) {
     c.own = !!job;
+    _fileOf.set(c.data.deviceRR || c.data.deviceHR || c.data.deviceACC, c);
     const at = job || _loadQueue[0] || _running;
     if (at && !at.result) {
       (at.files = at.files || []).push(c);
@@ -844,6 +862,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function loadDeviceRR(file, job) {
     const fr = new FileReader();
+    const ends = _reads(file);
+    fr.onloadend = ends;
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -869,6 +889,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function loadDeviceHR(file, job) {
     const fr = new FileReader();
+    const ends = _reads(file);
+    fr.onloadend = ends;
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -895,7 +917,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
   function loadDeviceACC(file, runsFile, job) {
     const fr = new FileReader();
-    const taken = _hold(job);
+    const free = _hold(job),
+      ends = _reads(file, runsFile);
+    const taken = () => {
+      ends();
+      free();
+    };
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -1048,8 +1075,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_ACC = _cg.remaining.deviceACC;
       ACC_FS = _cg.remaining.accFs;
       _park(wait);
-      for (const rows of [_cg.graft.deviceRR, _cg.graft.deviceHR, _cg.graft.deviceACC]) {
-        const say = rows && _waitSay.get(rows);
+      at.took = [_cg.graft.deviceRR, _cg.graft.deviceHR, _cg.graft.deviceACC].filter(Boolean);
+      for (const rows of at.took) {
+        const say = _waitSay.get(rows);
         if (say) setLoad(say[0], say[1]); // its card no longer says that it waits
       }
       clearAlerts();
@@ -1057,7 +1085,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const onFail = (/** @type {any} */ err) => {
         progress(0, '');
         $('prog').classList.remove('show');
-        if (at.first && !RESULT) document.body.classList.remove('has-data'); // the page that opened early has no result
+        if (at.first && !RESULT) _blank(); // the page that opened early has no result
         failRun(err);
       };
       /* The page opens before the sleep stages are ready. `RESULT` stays empty until the whole result is here,
@@ -1079,6 +1107,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         RESULT = r;
         at.result = r;
         _holdResult(r, rec, primaryName, job);
+        r._chip = $('ecgChipName').textContent;
         // what came during the analysis: the page draws after this, and the table of the worker is too old
         const late = (at.files || []).splice(0);
         if (late.length) {
@@ -3586,11 +3615,118 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* DROPS LOAD IN THE ORDER OF THE DROPS. A drop reads file headers before it joins the load queue, so
      a slow older drop could join after a newer one and take the screen. Each drop now waits for the
      one before it. The list is copied at once, because the file input empties it after the event. */
+  const _drops = new Set(); // the files of each drop that has not joined the queue
+  /* THE QUESTION BEFORE A VERY LARGE LOAD. Measured on made-up recordings: 45 MB each second. One night of 8 h
+     with its motion file holds 307 MB, and 24 h hold 923 MB. Those 24 h needed 3.4 GB of memory. */
+  const ASK_MB = 1000,
+    MB_PER_SEC = 45;
+  function askFiles(files, go) {
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1e6;
+    if (!(mb > ASK_MB) || !UI.askLoad) return go();
+    UI.askLoad({
+      mb,
+      sec: mb / MB_PER_SEC,
+      go,
+      stop: () => {
+        _replaceMode = false; // no recording came, so the next drop replaces none
+        showErr('Not read, because you answered no: ' + _namesOf(files) + '.');
+      }
+    });
+  }
+  /* The names of some files, with one name for the parts of a split recording. */
+  function _namesOf(/** @type {File[]} */ files) {
+    const n = new Map();
+    for (const f of files) {
+      const pk = DSP.partKey ? DSP.partKey(f.name) : null,
+        name = pk ? pk.base : f.name;
+      n.set(name, (n.get(name) || []).concat(f));
+    }
+    return [...n].map(([name, list]) => (list.length > 1 ? name + ' (' + list.length + ' files)' : list[0].name)).join(', ');
+  }
+  /* STOP. Each recording that is ready stays, and the page names each file whose work did not end. A companion
+     that came alone was ready, so it looks for its place again. No late answer of a stopped read shows. */
+  function stopLoad() {
+    const drew = !!_draw && !_draw.first;
+    if (drew) drawRest(); // a recording that is ready gets all of its cards
+    const jobs = _loadQueue,
+      made = _running,
+      held = _filesHeld(),
+      open = [..._drops].flat().concat(
+        jobs.flatMap((j) => [...j.parts, ...j.with]),
+        [..._reading].flatMap((f) => _partsOf.get(f) || [f])
+      ),
+      files = [...new Set(open)].filter((f) => !held.has(f));
+    if (drew && !files.length && !made) return; // the work was done, and only its cards were missing
+    if (jobs.length && jobs[0].worker) jobs[0].worker.terminate();
+    _loadQueue = [];
+    _running = null;
+    _clearGen++;
+    _laneStop();
+    _drops.clear();
+    _reading.clear();
+    if (_replaced) {
+      // the recording that a stopped file was to replace is still the one of the page
+      allRecordings[_replaced.key] = _replaced.r;
+      edfSources[_replaced.key] = _replaced.edf;
+      activeKey = _replaced.key;
+      _replaced = null;
+    }
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBack(files);
+    for (const at of [...jobs, made]) {
+      if (!at) continue;
+      _handBack(at);
+      for (const rows of at.took || []) {
+        const c = _fileOf.get(rows);
+        if (c && !c.own) _companion(c);
+      }
+    }
+    _cardsNow();
+    if (RESULT && RESULT._chip) showChip(RESULT._chip);
+    else if (!RESULT) {
+      _blank(); // the page that opened early has no result
+      $('aInfo').classList.add('show');
+    }
+    $('prog').classList.remove('show');
+    $('proc').textContent = '';
+    $('aOK').classList.remove('show'); // it names the load before this one
+    const were = _queueFails.splice(0);
+    showErr(
+      ['The load was stopped.', ...were, files.length ? 'Not read to the end: ' + _namesOf(files) + '.' : '', RESULT ? 'Each recording that was ready stays on the page.' : 'No recording was added.']
+        .filter(Boolean)
+        .join(' ')
+    );
+  }
+  /* The three load cards say what the page holds now, after a stop took some files away. */
+  function _cardsNow() {
+    const slot = { rr: DEVICE_RR, hr: DEVICE_HR, acc: DEVICE_ACC },
+      kept = { rr: RESULT && RESULT.deviceRR, hr: RESULT && RESULT.deviceHR, acc: RESULT && RESULT.deviceACC };
+    for (const w of ['rr', 'hr', 'acc']) {
+      const c = _fileOf.get(slot[w] || kept[w]);
+      if (c) setLoad(w, c.say[1] + (slot[w] && RESULT ? ' · waits for its ECG file' : ''));
+      else if (!slot[w] && !kept[w]) _cardOff(w);
+    }
+  }
+  function _cardOff(/** @type {string} */ w) {
+    const st = $(w + 'Status'),
+      card = $(w + 'Load');
+    if (st) {
+      st.textContent = 'No ' + w.toUpperCase() + ' file';
+      st.classList.remove('ok');
+    }
+    if (card) card.classList.remove('loaded');
+  }
   function loadFiles(fileList) {
     const files = Array.from(fileList || []);
+    return askFiles(files, () => _takeDrop(files));
+  }
+  function _takeDrop(files) {
     const gen = _clearGen;
+    if (!_drops.size && !_loadQueue.length) $('aErr').classList.remove('show'); // it names the load before this one
+    _drops.add(files);
     const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files) : undefined));
-    const next = () => {};
+    const next = () => {
+      _drops.delete(files);
+    };
     _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
     return turn;
   }
@@ -3643,17 +3779,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
     const drop = { runs: [], seams: [], ready: false };
-    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, stampMs: ING.stampMs(parts[0].name) }));
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, with: [], stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
     const joinParts = (parts, loader, job) => {
       const free = _hold(job);
+      const ends = _reads(...parts);
       mergeFileParts(parts).then(
         (file) => {
+          ends();
           if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
           free();
         },
         (err) => {
+          ends();
           free();
           throw err;
         }
@@ -3668,6 +3807,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ].forEach(([kind, loader]) => {
       plan.companionLanes[kind].forEach((parts) => {
         const job = jobOf(parts[0].name);
+        if (job) job.with.push(...parts);
         if (parts.length === 1)
           loader(parts[0], job); // unchanged single-file path
         else joinParts(parts, loader, job);
@@ -3677,6 +3817,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
     if (_replaceMode && activeKey) {
+      _replaced = { key: activeKey, r: allRecordings[activeKey], edf: edfSources[activeKey] };
       delete allRecordings[activeKey];
       delete edfSources[activeKey];
       activeKey = null;
@@ -3691,6 +3832,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        (byte-identical). */
     const _runsGroups = (plan.companionLanes && plan.companionLanes.runs) || [];
     const _seamsGroups = (plan.companionLanes && plan.companionLanes.seams) || [];
+    for (const parts of [..._runsGroups, ..._seamsGroups]) jobOf(parts[0].name).with.push(...parts);
     if (!_runsGroups.length && !_seamsGroups.length) {
       drop.ready = true;
       _processQueue();
@@ -4128,6 +4270,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // each good recording clears the alerts when it starts, so the files that failed are named again
     if (_queueFails.length) showErr(_queueFails.join(' '));
     _loadQueue.shift();
+    if (!failMsg || !_loadQueue.length) _replaced = null;
     if (failMsg) _handBack(job);
     _leaveFiles();
     if (_loadQueue.length) setTimeout(_processQueue, 40);
@@ -4367,28 +4510,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
   }
 
-  function resetAll() {
+  /* The page shows no recording: each card, the switcher and the sidebar are empty. */
+  function _blank() {
     document.body.classList.remove('has-data');
-    RESULT = null;
-    /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
-       so a late answer of the old night finds no card to write. */
-    DEVICE_RR = null;
-    DEVICE_HR = null;
-    DEVICE_ACC = null;
-    ACC_FS = null;
-    allRecordings = {};
-    edfSources = {};
-    activeKey = null;
-    _known.clear();
-    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
-    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
-    _loadQueue = [];
-    _queueFails = [];
-    _clearGen++;
-    _laneStop();
-    _running = null;
-    $('prog').classList.remove('show');
-    _replaceMode = false;
     {
       const w = $('recSwitcher');
       if (w) {
@@ -4430,18 +4554,35 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('exportBar').classList.remove('show');
     $('sidebarDataCard').style.display = 'none';
     $('ecgChip').classList.remove('show');
-    ['rr', 'hr', 'acc'].forEach((w) => {
-      const st = $(w + 'Status'),
-        card = $(w + 'Load');
-      if (st) {
-        st.textContent = 'No ' + w.toUpperCase() + ' file';
-        st.classList.remove('ok');
-      }
-      if (card) {
-        card.classList.remove('loaded');
-      }
-    });
     if (window.ECGProfile) window.ECGProfile.hide();
+  }
+  function resetAll() {
+    RESULT = null;
+    /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
+       so a late answer of the old night finds no card to write. */
+    DEVICE_RR = null;
+    DEVICE_HR = null;
+    DEVICE_ACC = null;
+    ACC_FS = null;
+    allRecordings = {};
+    edfSources = {};
+    activeKey = null;
+    _known.clear();
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
+    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
+    _loadQueue = [];
+    _queueFails = [];
+    _clearGen++;
+    _laneStop();
+    _running = null;
+    $('prog').classList.remove('show');
+    _replaceMode = false;
+    _replaced = null;
+    _drops.clear();
+    _reading.clear();
+    if (UI.endAsk) UI.endAsk(); // a question about files goes with the page
+    _blank();
+    ['rr', 'hr', 'acc'].forEach(_cardOff);
     $('aInfo').classList.add('show');
     clearAlertsExceptInfo();
   }
@@ -4522,6 +4663,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
 
     // ecg input
+    if (UI.onLoadStop) UI.onLoadStop(stopLoad);
     const zone = $('ecgZone'),
       input = $('ecgInput');
     // skip clicks on interactive children (the Choose-File button is now data-act="clickEl";
@@ -4579,7 +4721,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const fs = Array.from(e.target.files || []);
       const isRuns = (f) => /_ACCRUNS\b|_ACCRUNS\./i.test(f.name);
       const f = fs.find((x) => !isRuns(x));
-      if (f) loadDeviceACC(f, fs.find(isRuns) || null);
+      if (f) askFiles(fs, () => loadDeviceACC(f, fs.find(isRuns) || null));
     });
 
     // scope controls
