@@ -3612,10 +3612,14 @@ function oxyStageNetSection(n, idx) {
   if (!window.OxyDexStager.netPeek(n)) {
     window.OxyDexStager.netQueue(n, function () {
       var el = typeof document !== 'undefined' ? document.getElementById(slot) : null;
-      if (el && el.getAttribute('data-night') === key) el.innerHTML = oxyStageNetInner(n);
+      if (!el || el.getAttribute('data-night') !== key) return;
+      el.removeAttribute('data-late');
+      el.innerHTML = oxyStageNetInner(n);
     });
   }
-  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '">' + oxyStageNetInner(n) + '</div>';
+  /* `data-late`: the ring of dex-load.css turns here while the stages of the shown night are awaited. */
+  var late = window.OxyDexStager.netPeek(n) ? '' : ' data-late=""';
+  return '<div class="sec-section" data-tier="secondary" id="' + slot + '" data-night="' + escHTML(key) + '"' + late + '>' + oxyStageNetInner(n) + '</div>';
 }
 function nightTraces(n) {
   var sp = n.spo2Series,

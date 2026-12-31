@@ -87,6 +87,12 @@
     },
     ageGiven: function () {
       return null;
+    },
+    /* A batch of files starts, before anything of the batch before it is dropped. */
+    batchStart: function (_files) {},
+    /* How one file is read. The page reads them one after the other, so that its ring moves and Stop works. */
+    readFile: function (f) {
+      return readFile(f);
     }
   });
   function setHooks(h) {
@@ -597,6 +603,7 @@
   }
 
   function handleFiles(files) {
+    _ui.batchStart(files);
     safeStyle('errorMsg', 'display', 'none');
     // SELF-INGEST: a fresh load starts NON-review; readFile re-sets window._oxyReview only when an
     // envelope is among the dropped files (renderAll honors it only if every loaded night is from it).
@@ -606,7 +613,9 @@
     // N2 (PRIVACY-SECURITY-AUDIT-2026-07-13): removed a console.log dumping every dropped filename.
     var _rEl = safeEl('results');
     if (!_rEl) return;
-    _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + files.length + ' file' + (files.length > 1 ? 's' : '') + '…</div>';
+    // The nights that are open stay on the page until the new ones are ready.
+    var _count = files.length + ' file' + (files.length > 1 ? 's' : '');
+    if (!Object.keys(allNights).length) _rEl.innerHTML = '<div class="results-loading">⏳ Reading ' + escHTML(_count) + '…</div>';
     safeStyle('results', 'display', 'block');
     _ui.setProgress(3);
 
@@ -622,7 +631,7 @@
     }
 
     var promises = files.map(function (f) {
-      return readFile(f).then(function (r) {
+      return _ui.readFile(f).then(function (r) {
         onFileComplete();
         return r;
       });
@@ -788,6 +797,7 @@
         }, 30);
       })
       .catch(function (e) {
+        _ui.setProgress(0);
         var errEl = document.getElementById('results');
         if (errEl) {
           errEl.innerHTML =

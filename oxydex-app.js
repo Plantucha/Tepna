@@ -31,16 +31,18 @@ Object.defineProperty(window, 'allNights', {
 // ═══════════════════════════════════════════
 // UI helpers
 // ═══════════════════════════════════════════
+/* The DSP names its place in a load: 0 is a stop, 95 the drawing, 100 the end. The panel of dex-load-render.js
+   shows it, and the reader below counts the files. A batch that ends while another one still reads ends nothing. */
 function setProgress(pct) {
-  var pw = document.getElementById('progressWrap'),
-    pb = document.getElementById('progressBar');
-  if (!pw || !pb) return;
-  pw.style.display = 'block';
-  pb.style.width = pct + '%';
-  if (pct >= 100)
-    setTimeout(function () {
-      pw.style.display = 'none';
-    }, 600);
+  if (!READ || READ.done < READ.total) return;
+  if (pct > 0 && pct < 95) return;
+  if (pct >= 95 && pct < 100) {
+    window.DexLoad.step(READ.total + 1, 'drawing the pages');
+    return;
+  }
+  READ = null;
+  if (pct >= 100) window.DexLoad.done();
+  else window.DexLoad.stop();
 }
 function setStatus(msg) {
   var el = document.getElementById('procStatus');
@@ -79,6 +81,9 @@ function addMoreFiles() {
 }
 function clearAll() {
   allNights = {};
+  READ = null;
+  stagePump();
+  window.DexLoad.stop();
   // SECURITY-REMEDIATION-2026-07-11 F5: "Clear" also drops the persisted raw-recording cache keys
   // (F4 stopped writing them, but old entries can linger from a prior version). removeItem is a no-op
   // on absent keys. A suite-wide "erase all data on this device" lives in dex-forget.js (profile panel).
@@ -98,12 +103,266 @@ function clearAll() {
   setIfPresent('results', 'innerHTML', '');
   safeStyle('results', 'display', 'none');
   safeStyle('errorMsg', 'display', 'none');
-  safeStyle('progressWrap', 'display', 'none');
-  safeStyle('progressBar', 'width', '0%');
   if (window.OxyLook) window.OxyLook.clear();
   setStatus('');
   reset();
 }
+
+// ═══════════════════════════════════════════
+// THE LOAD — one file after the other, with a ring and a stop button
+// ═══════════════════════════════════════════
+/* The page reads the files itself. One night of 1 Hz needs a part of a second, so a pause between two files keeps
+   the ring and the buttons alive. The slow part is the sleep stages, and those have a worker (below).
+   STOP drops the whole batch: the reads that wait never end, so `handleFiles` adds nothing, and what the read
+   files left in the bags of the page goes back to its state before the batch. */
+let READ = null; // { total, done, mb, doneMb, asks, keep, chain, t0, from }
+const ASK_MB = 50;
+const READ_BAGS = ['_csvParseErrors', '_oxyRtcSidecarEmpty', '_oxyRtcLog', '_oxyAcqEvidence', '_oxyReview', '_oxyW2R', '_oxyW2', '_oxyW2S'];
+const never = () => new Promise(() => {});
+const sizeMb = (f) => f.size / 1e6;
+
+function bagsKeep() {
+  return READ_BAGS.map((k) => {
+    const v = window[k];
+    return Array.isArray(v) ? v.slice() : v && typeof v === 'object' ? Object.assign({}, v) : v;
+  });
+}
+function readPanel() {
+  stageRing = null;
+  READ.asks = false;
+  READ.t0 = performance.now();
+  READ.from = READ.doneMb;
+  window.DexLoad.start({ title: 'Reading the files, then drawing the pages', steps: READ.total + 1, key: 'read', size: READ.mb - READ.doneMb, stop: readStop });
+}
+function batchStart(files) {
+  const mb = files.reduce((a, f) => a + sizeMb(f), 0);
+  if (READ) {
+    READ.total += files.length;
+    READ.mb += mb;
+    if (!READ.asks) readPanel();
+    return;
+  }
+  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), chain: Promise.resolve(), t0: 0, from: 0 };
+  if (!READ.asks) {
+    readPanel();
+    return;
+  }
+  const run = READ;
+  run.chain = new Promise((go) => {
+    window.DexLoad.ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(mb)} MB. The page reads one file after the other and does not answer while it works on a large one. You can stop between two files.`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: () => {
+        if (READ !== run) return;
+        readPanel();
+        go();
+      },
+      stop: readStop
+    });
+  });
+}
+function readFileInTurn(f) {
+  const run = READ;
+  const out = run.chain.then(() => (READ === run ? readOne(run, f) : never()));
+  run.chain = out;
+  return out;
+}
+function readOne(run, f) {
+  /* Seconds for the whole load, from the files of this load that are ready. */
+  const got = run.doneMb - run.from,
+    gone = (performance.now() - run.t0) / 1000;
+  window.DexLoad.step(run.done + 1, `reading file ${run.done + 1} of ${run.total}`, got > 0 ? (gone / got) * (run.mb - run.from) : null);
+  const limit = Math.round(60 + 20 * sizeMb(f));
+  window.DexLoad.watch(limit, () => {
+    readStop();
+    showError(`${f.name}: no answer from the file in ${limit} s. The page kept nothing of this load.`);
+  });
+  return new Promise((go) => setTimeout(go, 20)) // the ring moves before the page works
+    .then(() => (READ === run ? window.OxyDex._bare.readFile(f) : never()))
+    .then(
+      (night) => {
+        if (READ !== run) return never();
+        run.done++;
+        run.doneMb += sizeMb(f);
+        return night;
+      },
+      (why) => {
+        run.done = run.total; // the batch is over: `handleFiles` shows the reason, and that ends the ring
+        throw why;
+      }
+    );
+}
+function readStop() {
+  if (!READ) return;
+  READ_BAGS.forEach((k, i) => {
+    window[k] = READ.keep[i];
+  });
+  READ = null;
+  window.DexLoad.stop();
+  setStatus('');
+  setIfPresent('fileInput', 'value', '');
+  if (!Object.keys(allNights).length) {
+    setIfPresent('results', 'innerHTML', '');
+    safeStyle('results', 'display', 'none');
+  }
+  stagePump();
+}
+
+// ═══════════════════════════════════════════
+// THE STAGE WORKER — the page stays usable while the network scores a night
+// ═══════════════════════════════════════════
+/* The worker runs three inline scripts of this page, read out of this document, so there is one stager and no
+   copy of it. In a browser with no worker, and in the unbuilt page whose script elements hold no text, the
+   stager's own queue does the work on the page.
+   The night on the page goes first. An answer belongs to one series and never to a place on the page, so a night
+   that left the page cannot write into the night after it. No export holds a stage, so none waits for one. */
+const STAGE_SCRIPTS = ['tools/stage-lab-core.mjs', 'tools/seqnet-infer.mjs', 'oxydex-stager.js'];
+const stager = window.OxyDexStager;
+const pageQueue = stager && stager.netQueue;
+const stageOf = new WeakMap(); // the SpO₂ series of a night → its answer
+let stageJobs = []; // { night, key, done, t0 }
+let stageBusy = null; // the job that runs
+let stageRing = null; // the job that the ring waits for
+let stageLane = null; // { w, ready }
+let stageUrl = null; // '' = this page has no worker
+let stageRate = null; // seconds for one epoch, measured on this page
+
+/* The body of the worker. Its text travels, so it reads nothing of this file. */
+function stageBody(w) {
+  let S = null,
+    net = null;
+  try {
+    S = w.__dexEsm.require('oxydex-stager.js');
+  } catch {}
+  w.onmessage = (e) => {
+    const d = e.data;
+    if (d.net !== undefined) {
+      net = S.readBuiltinNet({ getElementById: () => (d.net === null ? null : { textContent: d.net }) });
+      return;
+    }
+    const t = w.performance.now();
+    w.postMessage({ out: net.net ? S.oxyNetStages(net.net, d.spo2, d.hr) : { err: net.why }, sec: (w.performance.now() - t) / 1000 });
+  };
+  w.postMessage({ ready: !!(S && S.readBuiltinNet && S.oxyNetStages) });
+}
+function stageWorkerUrl() {
+  if (stageUrl !== null) return stageUrl;
+  const src = STAGE_SCRIPTS.map((n) => {
+    const el = document.querySelector(`script[data-inline-src="${n}"]`);
+    return el ? el.textContent : '';
+  });
+  const whole = typeof Worker === 'function' && src.every((t) => t.trim());
+  stageUrl = whole ? URL.createObjectURL(new Blob([src.join('\n;\n') + '\n;(' + stageBody + ')(self);'], { type: 'application/javascript' })) : '';
+  return stageUrl;
+}
+const stageAlive = (job) => Object.values(allNights).some((n) => n.spo2Series === job.key);
+const stageEpochs = (job) => job.key.length / 30;
+function stageShown() {
+  const slot = document.querySelector('.ox-net > [data-night]');
+  return slot ? stageJobs.find((j) => String(j.night.key) === slot.getAttribute('data-night')) : undefined;
+}
+
+function stageQueue(night, done) {
+  if (!night) return;
+  const key = night.spo2Series;
+  if (key && !night._stageNet && stageOf.has(key)) night._stageNet = stageOf.get(key);
+  if (night._stageNet || !key) {
+    pageQueue(night, done);
+    return;
+  }
+  const have = stageJobs.find((j) => j.key === key);
+  // the latest drawing owns the slot: the element of an older one is gone
+  if (have) Object.assign(have, { night, done });
+  else stageJobs.push({ night, key, done, t0: 0 });
+  setTimeout(stagePump, 0); // after the drawing, when the page knows its night
+}
+function stagePump() {
+  stageJobs = stageJobs.filter(stageAlive);
+  if (!stageBusy && stageJobs.length) stageSend(stageShown() || stageJobs[0]);
+  stageTurn();
+}
+/** Turns the ring for the night on the page. During a read the panel of the read stands there. */
+function stageTurn() {
+  if (READ) return;
+  const job = stageShown() || null;
+  if (job === stageRing) return;
+  stageRing = job;
+  if (!job) {
+    window.DexLoad.stop();
+    return;
+  }
+  const need = (j) => stageEpochs(j) * stageRate - (j === stageBusy ? (performance.now() - j.t0) / 1000 : 0);
+  window.DexLoad.late({ text: 'Sleep stages', sec: stageRate === null ? null : need(job) + (stageBusy && stageBusy !== job ? Math.max(0, need(stageBusy)) : 0) });
+  stageWatch();
+}
+/* A worker can die with no word, so silence has a limit. It is far above the slowest night that was measured. */
+function stageWatch() {
+  if (!stageRing || !stageLane || !stageBusy) return;
+  const sec = Math.round(60 + stageEpochs(stageBusy) / 4);
+  window.DexLoad.watch(sec, () => stageDies(`no answer in ${sec} s`));
+}
+function stageSend(job) {
+  stageBusy = job;
+  job.t0 = performance.now();
+  if (!stageLane && stageWorkerUrl()) {
+    try {
+      const lane = { w: new Worker(stageUrl), ready: false };
+      lane.w.onmessage = (e) => stageLane === lane && stageTakes(e.data);
+      lane.w.onmessageerror = () => stageLane === lane && stageDies('its answer could not be read');
+      lane.w.onerror = (e) => {
+        if (e.preventDefault) e.preventDefault();
+        if (stageLane === lane) stageDies(e.message || 'no reason given');
+      };
+      stageLane = lane;
+      const net = document.getElementById('oxBuiltinNet');
+      lane.w.postMessage({ net: net ? net.textContent : null });
+    } catch {
+      stageLane = null;
+      stageUrl = '';
+    }
+  }
+  if (stageLane) {
+    stageLane.w.postMessage({ spo2: job.key, hr: job.night.hrSeries });
+    stageWatch();
+  } else pageQueue(job.night, () => stageSettle(job, job.night._stageNet));
+}
+function stageTakes(d) {
+  if (d.ready === undefined) {
+    stageRate = d.sec / stageEpochs(stageBusy);
+    stageSettle(stageBusy, d.out);
+  } else if (d.ready) stageLane.ready = true;
+  else stageDies('');
+}
+/* A worker that never started gives its work to the page. One that stopped later leaves its reason in the place
+   of the stages, and the next night gets a new worker. */
+function stageDies(why) {
+  const lane = stageLane,
+    job = stageBusy;
+  lane.w.terminate();
+  stageLane = null;
+  if (lane.ready) {
+    if (job) stageSettle(job, { err: `the calculation stopped (${why}). Load the night again.` });
+    return;
+  }
+  stageUrl = '';
+  stageBusy = null;
+  stagePump();
+}
+function stageSettle(job, out) {
+  stageOf.set(job.key, out);
+  job.night._stageNet = out;
+  stageBusy = null;
+  stageJobs = stageJobs.filter((j) => j !== job);
+  if (stageRing === job) {
+    stageRing = null;
+    window.DexLoad.done();
+  }
+  if (job.done && stageAlive(job)) job.done();
+  stagePump();
+}
+if (stager) stager.netQueue = stageQueue;
 
 // ═══════════════════════════════════════════
 // EXPORTS
@@ -770,9 +1029,6 @@ function genSyntheticPatient() {
     return;
   }
   try {
-    setProgress && setProgress(3);
-  } catch (_) {}
-  try {
     var files = r.tls.map(function (tl, i) {
       return new File([SYNTH.renderOxy(tl)], 'O2Ring_synthetic_' + r.profile + '_day' + (i + 1) + '.csv', { type: 'text/csv' });
     });
@@ -982,3 +1238,4 @@ window.oxyRenderSpo2w = function (res, stem) {
 
 // FOLLOWUPS-II item 3: inject app's UI hooks into the DSP (it no longer reaches them as bare globals).
 if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks(Object.assign({ setStatus, setProgress, showError }, window.oxyProfileHooks || {}));
+if (window.OxyDex && window.OxyDex.setHooks) window.OxyDex.setHooks({ batchStart, readFile: readFileInTurn });
