@@ -1023,6 +1023,7 @@ function readSources() {
        until the walker builds it. So the guard skipped these files on a fresh tree. */
     'dex-ui-render.js',
     'dex-parts-render.js',
+    'dex-load-render.js',
     'dex-timeline-render.js',
     'dex-doctor-render.js',
     'dex-forms-render.js',
@@ -3321,6 +3322,7 @@ function readDocs() {
     'dex-badges.css',
     'eegdex-workstation.css',
     'dex-ui.css',
+    'dex-load.css',
     'dex-forms.css',
     'ecgdex-workstation.css',
     'glucodex-workstation.css',

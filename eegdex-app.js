@@ -238,6 +238,10 @@ import { EEGUI } from './eegdex-render.js';
      line is the whole answer. */
   function rescore() {
     if (!FRAME) return;
+    if (LANE) {
+      laneStages();
+      return;
+    }
     RESULT = EEGDSP.compute(FRAME, { model: activeModel() });
     EEGUI.renderSummary(RESULT, FRAME.truth || null);
     renderSqTable(RESULT);
@@ -324,6 +328,7 @@ import { EEGUI } from './eegdex-render.js';
             return;
           }
           NIGHT_SEQ = seq;
+          laneEnd();
           FRAME = null;
           RESULT = null;
           NIGHT_NOTE = '';
@@ -370,9 +375,12 @@ import { EEGUI } from './eegdex-render.js';
     var ignored = ignoredNote(files.slice(1));
     if (ignored) setStatus('Reading ' + files[0].name + ' only' + ignored + '.');
     var file = files[0];
+    laneEnd();
     loading(true);
+    loadPanel('edf', file.size / 1e6);
     readBuffer(file).then(function (buf) {
       if (seq < NIGHT_SEQ) return;
+      if (buf && away('edf', buf, file.size / 1e6, seq, shownEdf)) return;
       loading(false);
       if (!buf) {
         /* A failed read keeps no night: the previous export must not stay armed over a surface that no
@@ -397,6 +405,10 @@ import { EEGUI } from './eegdex-render.js';
       }
       showFrame(frame, file.name, 'edf-unreadable', edfNote(frame), ignored);
     });
+    /* The words of this night, for the frame that the worker read. */
+    function shownEdf(frame) {
+      return { label: file.name, why: 'edf-unreadable', note: edfNote(frame), ignored: ignored };
+    }
   }
 
   /* THE STATUS NOTE NAMES ONLY A POSITION THE READER MEASURED (Tern batch 190 F1). A payload that
@@ -437,7 +449,12 @@ import { EEGUI } from './eegdex-render.js';
       return;
     }
     FRAME = frame;
-    RESULT = EEGDSP.compute(frame, { model: activeModel() });
+    showNight(frame, EEGDSP.compute(frame, { model: activeModel() }), label, note, ignored);
+  }
+
+  /* The final result of a night, its line and the export. */
+  function showNight(frame, result, label, note, ignored) {
+    RESULT = result;
     EEGUI.renderSummary(RESULT);
     renderSqTable(RESULT);
     if (RESULT && RESULT.err) {
@@ -445,26 +462,30 @@ import { EEGUI } from './eegdex-render.js';
       nightStatus(label + ' — ' + RESULT.err + (RESULT.reason ? ' (' + RESULT.reason + ')' : '') + (ignored || ''));
       return;
     }
-    /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
-       is a fact the reader needs beside the one this node staged. */
+    nightStatus(channelLine(frame, label, note, ignored));
+    setExportReady(true);
+  }
+
+  /* The pick rule on success too, not only on a refusal: a second EEG derivation in the same file
+     is a fact the reader needs beside the one this node staged. */
+  function channelLine(frame, label, note, ignored) {
     var others = (frame.channelCandidates || []).filter(function (l) {
       return l !== frame.channel;
     });
-    nightStatus(
+    return (
       label +
-        ' · channel ' +
-        (frame.channel || 'label absent') +
-        (others.length
-          ? ' (' +
-            (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
-            '; also in the file: ' +
-            others.join(', ') +
-            ')'
-          : '') +
-        note +
-        (ignored || '')
+      ' · channel ' +
+      (frame.channel || 'label absent') +
+      (others.length
+        ? ' (' +
+          (frame.channelRule === 'named' ? 'named' : frame.channelRule === 'eeg-word-before-electrode-name' ? 'the first label with the word EEG' : 'the first EEG label') +
+          '; also in the file: ' +
+          others.join(', ') +
+          ')'
+        : '') +
+      note +
+      (ignored || '')
     );
-    setExportReady(true);
   }
 
   /* The Muse frame files of one night, read one after another and handed to the ingest as one array.
@@ -479,30 +500,28 @@ import { EEGUI } from './eegdex-render.js';
      neither a failed read nor a copy of another empty part. */
   function ingestMuseFiles(raws, seq, ignored) {
     var label = raws.length === 1 ? raws[0].name : raws[0].name + ' + ' + (raws.length - 1) + ' more';
+    var mb = raws.reduce(function (n, f) {
+      return n + f.size / 1e6;
+    }, 0);
     setStatus('Reading ' + label + '…');
+    laneEnd();
     loading(true);
+    loadPanel('muse', mb);
     var texts = [],
       copies = [],
       empties = [],
       k = 0;
     function next() {
       if (k === raws.length) {
+        if (away('muse', texts, mb, seq, shownMuse)) {
+          texts = null;
+          return;
+        }
         loading(false);
         var frame = EEGDSP.ingestMuseRaw(texts);
         texts = null;
-        var fr = frame && frame.frames,
-          seams = (fr && fr.clockSeams) || [],
-          holes = seams.filter(function (s) {
-            return s.cause === 'hole-over-12h';
-          }).length,
-          /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
-          lossText = EEGUI.streamLossText(fr),
-          note = lossText ? ' · ' + lossText : '';
-        if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
-        if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
-        var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
-        if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
-        showFrame(frame, label, 'muse-unreadable', note, left + ignored);
+        var m = shownMuse(frame);
+        showFrame(frame, m.label, m.why, m.note, m.ignored);
         return;
       }
       var file = raws[k++];
@@ -519,11 +538,30 @@ import { EEGUI } from './eegdex-render.js';
         next();
       });
     }
+    /* The words of this night, from the frame and from the parts that stayed out. */
+    function shownMuse(frame) {
+      var fr = frame && frame.frames,
+        seams = (fr && fr.clockSeams) || [],
+        holes = seams.filter(function (s) {
+          return s.cause === 'hole-over-12h';
+        }).length,
+        /* X2: a refused row and an unreadable packet are named too, not only a counted gap. */
+        lossText = EEGUI.streamLossText(fr),
+        note = lossText ? ' · ' + lossText : '';
+      if (seams.length > holes) note += ' · ' + (seams.length - holes) + ' clock seam(s): the host clock steps backward there, so the parts can overlap';
+      if (holes) note += ' · ' + holes + ' clock seam(s): a hole of more than 12 h, which is not filled';
+      var left = empties.length ? ' · ' + empties.length + ' part(s) left out, zero bytes: ' + fileNames(empties) : '';
+      if (copies.length) left += ' · ' + copies.length + ' part(s) left out, same text as an earlier part: ' + fileNames(copies);
+      return { label: label, why: 'muse-unreadable', note: note, ignored: left + ignored };
+    }
     next();
   }
 
   function runDemo() {
     NIGHT_SEQ = ++SEQ;
+    laneEnd();
+    MODEL_NOTE = null;
+    NIGHT_NOTE = '';
     loading(false);
     /* THE OVERNIGHT SIMULATOR (owner order 2026-11-14, board #6256), not a recording. Eight hours of
        authored arithmetic: about 90 min per cycle, one spectrum per segment, spindles and
@@ -537,7 +575,14 @@ import { EEGUI } from './eegdex-render.js';
 
        `genSynthetic` stays the five-block fixture for the render-coverage rig and for the
        known-answer band test, which pin its numbers. */
-    var frame = EEGDSP.genOvernight({ durSec: 8 * 3600, scenario: 'artefactual', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) });
+    var plan = { durSec: 8 * 3600, scenario: 'artefactual', t0Ms: Date.UTC(2026, 0, 1, 23, 0, 0) };
+    if (hasLane()) {
+      loading(true);
+      loadPanel('demo', 8);
+      if (away('demo', plan, 8, NIGHT_SEQ, null)) return;
+      loading(false);
+    }
+    var frame = EEGDSP.genOvernight(plan);
     RESULT = EEGDSP.compute(frame, { model: activeModel() });
     /* The render reads `summary.source`, which `compute` carries from the frame, so the label needs
        no second argument and an EDF run cannot accidentally claim it.
@@ -549,14 +594,289 @@ import { EEGUI } from './eegdex-render.js';
     FRAME = frame;
     EEGUI.renderSummary(RESULT, frame.truth);
     renderSqTable(RESULT);
+    demoStatus();
+    setExportReady(true);
+  }
+
+  var DEMO_LINE = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
+  function demoStatus() {
     /* X4: THE DEMO OWNS THE STATUS LINE. A model that arrives later writes `NIGHT_NOTE` again, so the
        note holds the demo's line and never that of the night before it. The sentence about an absent
        model stays out of the note, because that model can still arrive. */
-    var demoLine = 'Demo — synthetic, not a recording: an 8 h simulated night, authored arithmetic.';
-    MODEL_NOTE = null;
-    nightStatus(demoLine);
-    if (!activeModel()) setStatus(demoLine + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
-    setExportReady(true);
+    nightStatus(DEMO_LINE);
+    if (!activeModel()) setStatus(DEMO_LINE + ' No model reached this page, so no epoch carries a class: ' + (activeWhy() || 'no reason given') + '.');
+  }
+
+  /* ════════════════════════════════════════════════════════════════════════
+     THE ANALYSIS WORKER — the page stays usable while a night is computed
+     ────────────────────────────────────────────────────────────────────────
+     The worker runs the inline scripts of this page, read out of this document, so there is one analysis
+     and no copy of it. It names each global that it needs before it takes a night. When one is absent, the
+     page runs the same calls on its own thread, as it does in a browser with no worker and in the unbuilt
+     page, whose script elements hold no text.
+
+     TWO RUNS OF THE ONE `compute`. The first has no stage model and needs a small part of the time. The page
+     shows it, and each part that needs the stages (`data-late` in the page source) turns a ring. The second run
+     has the model, and its result is the one that the page holds: no export exists before it.
+
+     THE FRAME STAYS IN THE WORKER. It holds a function, which cannot travel, and it is the whole signal. The
+     page gets the facts that its words need. A model file that arrives later is a new second run over it.
+     ════════════════════════════════════════════════════════════════════════ */
+  var LANE = null; // { w, seq, kind, data, size, words, meta, runs, firstSec }
+  var LANE_URL = null;
+  var LANE_SCRIPTS = [
+    'kernel-constants.js',
+    'signal-frame.js',
+    'export-schema.js',
+    'dex-export.js',
+    'metric-registry.js',
+    'codegen/generated/eegdex-registry.js',
+    'cpapdex-edf.js',
+    'clock.js',
+    'muse-frame.js',
+    'eegdex-stage-features.js',
+    'stage-formula.js',
+    'eegdex-stage-model.js',
+    'eegdex-stage-net.js',
+    'sq-table.js',
+    'eegdex-dsp.js'
+  ];
+  var LANE_NEEDS = ['DexKernel', 'CpapEdf', 'DexClock', 'MuseFrame', 'EEGFEAT', 'EEGNET', 'EEGDSP'];
+  /* The facts of a frame that the page reads. */
+  var FRAME_FACTS = ['ok', 'reason', 'channel', 'channelRule', 'channelCandidates', 'channels', 'truncated', 'lossPosition', 'numRecords', 'recordsRead', 'recordTime', 'frames', 'truth'];
+  /* THE STAGES AGAINST THE REST, on made-up nights of 6 and 8 h: the second run needs this many times the
+     seconds of the first. It serves the first load of a page only, because its own pace replaces it. */
+  var STAGE_TIMES = 11;
+
+  /* The body of the worker. Its text travels, so it reads nothing of this file. */
+  function laneBody(w, needs, facts) {
+    var frame = null;
+    if (w.__dexEsm) w.__dexEsm.require('eegdex-dsp.js');
+    var absent = needs.filter(function (n) {
+      return w[n] == null;
+    });
+    w.onmessage = function (e) {
+      var d = e.data,
+        DSP = w.EEGDSP;
+      try {
+        if (d.type === 'stages') {
+          w.postMessage({ type: 'done', run: d.run, r: DSP.compute(frame, { model: d.model }) });
+          return;
+        }
+        if (d.kind === 'muse') frame = DSP.ingestMuseRaw(d.data);
+        else if (d.kind === 'demo') frame = Object.assign({ ok: true }, DSP.genOvernight(d.data));
+        else {
+          try {
+            frame = DSP.ingestEDF(d.data);
+          } catch (err) {
+            frame = { ok: false, reason: 'edf-header-refused — ' + ((err && err.message) || String(err)) };
+          }
+        }
+        var meta = {};
+        facts.forEach(function (k) {
+          if (frame && frame[k] !== undefined) meta[k] = frame[k];
+        });
+        w.postMessage({ type: 'frame', frame: meta });
+        if (!meta.ok) return;
+        var t = w.performance.now(),
+          first = DSP.compute(frame, {});
+        w.postMessage({ type: 'first', r: first, sec: (w.performance.now() - t) / 1000 });
+      } catch (err) {
+        w.postMessage({ type: 'error', run: d.run, message: (err && err.message) || String(err) });
+      }
+    };
+    w.postMessage(absent.length ? { type: 'cannot', message: absent.join(', ') } : { type: 'ready' });
+  }
+
+  function hasLane() {
+    return typeof Worker === 'function' && typeof window !== 'undefined' && !!window.DexLoad && laneUrl() !== '';
+  }
+  function laneUrl() {
+    if (LANE_URL !== null) return LANE_URL;
+    var src = LANE_SCRIPTS.map(function (n) {
+      var el = document.querySelector('script[data-inline-src="' + n + '"]');
+      return el ? el.textContent : '';
+    });
+    var whole = src.every(function (t) {
+      return t.trim();
+    });
+    LANE_URL = whole
+      ? URL.createObjectURL(
+          new Blob(['self.window = self;\n' + src.join('\n;\n') + '\n;(' + laneBody + ')(self, ' + JSON.stringify(LANE_NEEDS) + ', ' + JSON.stringify(FRAME_FACTS) + ');'], {
+            type: 'application/javascript'
+          })
+        )
+      : '';
+    return LANE_URL;
+  }
+
+  /* The worker of the night before goes, with each answer that it still owes. */
+  function laneEnd() {
+    if (!LANE) return;
+    var lane = LANE;
+    lane.w.terminate();
+    LANE = null;
+    if (FRAME === lane.meta) FRAME = null;
+    window.DexLoad.stop();
+    /* A night with no stages yet leaves the page, because its rings go too. */
+    if (lane.firstSec !== null && !RESULT) EEGUI.clearSummary();
+  }
+
+  var LOAD_TITLE = {
+    edf: 'Reading the recording, then its signal and its sleep stages',
+    muse: 'Reading the recording, then its signal and its sleep stages',
+    demo: 'Making an example night, then its analysis'
+  };
+  var LOAD_STEPS = 4;
+  function loadPanel(kind, size) {
+    if (!hasLane()) return;
+    window.DexLoad.start({ title: LOAD_TITLE[kind], steps: LOAD_STEPS, key: kind, size: size });
+    window.DexLoad.step(1, kind === 'demo' ? 'the start' : 'reading the file');
+  }
+
+  /* Gives a night to the worker. false: there is none, and the page computes the night itself.
+     `words(frame)` gives the texts of the status line; the example night has its own. */
+  function away(kind, data, size, seq, words) {
+    if (!hasLane()) return false;
+    laneEnd();
+    var w;
+    try {
+      w = new Worker(LANE_URL);
+    } catch (_e) {
+      return false;
+    }
+    var lane = { w: w, seq: seq, kind: kind, data: data, size: size, words: words, meta: null, runs: 0, firstSec: null };
+    LANE = lane;
+    setExportReady(false);
+    /* An answer of a worker that the page left is never shown: `laneEnd` ends the worker, and this test
+       stops a message that was on its way (Tern #32091, case 2). */
+    w.onmessage = function (e) {
+      if (LANE === lane && seq >= NIGHT_SEQ) laneTakes(lane, e.data);
+    };
+    w.onerror = function (e) {
+      if (e.preventDefault) e.preventDefault();
+      if (LANE !== lane) return;
+      if (lane.data) lanePage(lane);
+      else laneFails(e.message || 'the worker stopped, with no reason given');
+    };
+    w.onmessageerror = function () {
+      if (LANE === lane) laneFails('an answer of the worker could not be read');
+    };
+    laneWatch(60);
+    return true;
+  }
+  /* A WORKER CAN DIE WITH NO WORD, so silence has a limit too. It is far above the slowest run that was
+     measured, and it grows with the size of the file and with the pace of this computer. */
+  function laneWatch(sec) {
+    window.DexLoad.watch(sec, function () {
+      laneFails('no answer from the calculation in ' + Math.round(sec) + ' s');
+    });
+  }
+
+  /* The worker cannot take a night, so the page computes it, as in a browser with no worker. */
+  function lanePage(lane) {
+    var kind = lane.kind,
+      data = lane.data,
+      words = lane.words;
+    laneEnd();
+    LANE_URL = '';
+    loading(false);
+    if (kind === 'demo') {
+      runDemo();
+      return;
+    }
+    var frame;
+    try {
+      frame = kind === 'muse' ? EEGDSP.ingestMuseRaw(data) : EEGDSP.ingestEDF(data);
+    } catch (e) {
+      frame = { ok: false, reason: 'edf-header-refused — ' + ((e && e.message) || String(e)) };
+    }
+    var m = words(frame);
+    showFrame(frame, m.label, m.why, m.note, m.ignored);
+  }
+
+  function laneTakes(lane, d) {
+    var L = window.DexLoad;
+    if (d.type === 'cannot') lanePage(lane);
+    else if (d.type === 'error') {
+      if (d.run === undefined || d.run === lane.runs) laneFails(d.message);
+    } else if (d.type === 'ready') {
+      L.step(2, lane.kind === 'demo' ? 'making the night' : 'reading the signal');
+      laneWatch(60 + 3 * lane.size);
+      lane.w.postMessage({ type: 'night', kind: lane.kind, data: lane.data });
+      lane.data = null;
+    } else if (d.type === 'frame') {
+      if (!d.frame.ok) {
+        var no = lane.words(d.frame);
+        laneEnd();
+        loading(false);
+        showFrame(d.frame, no.label, no.why, no.note, no.ignored);
+        return;
+      }
+      FRAME = lane.meta = d.frame;
+      RESULT = null;
+      L.step(3, 'bands, spectrum and signal quality');
+      laneWatch(300);
+    } else if (d.type === 'first') {
+      lane.firstSec = d.sec;
+      /* A refused night has no first figures: the second run names its reason on the page. */
+      if (!d.r.err) {
+        EEGUI.renderSummary(d.r, lane.meta.truth || null);
+        renderSqTable(d.r);
+        setStatus(laneLine(lane) + ' The sleep stages are not ready yet.');
+      }
+      laneStages();
+    } else if (d.type === 'done' && d.run === lane.runs) {
+      L.done();
+      if (lane.words) {
+        var m = lane.words(lane.meta);
+        showNight(lane.meta, d.r, m.label, m.note, m.ignored);
+        return;
+      }
+      RESULT = d.r;
+      EEGUI.renderSummary(RESULT, lane.meta.truth);
+      renderSqTable(RESULT);
+      demoStatus();
+      setExportReady(true);
+    }
+  }
+  /* The line of the night before its stages. A sentence of the page can follow it. */
+  function laneLine(lane) {
+    if (!lane.words) return DEMO_LINE;
+    var m = lane.words(lane.meta);
+    return channelLine(lane.meta, m.label, m.note, m.ignored) + '.';
+  }
+
+  /* The second run, with the model of this moment. An older run of the same night then counts for nothing. */
+  function laneStages() {
+    var lane = LANE;
+    /* Before the first figures the model waits, and no model changes a refused night. */
+    if (lane.firstSec === null || (RESULT && RESULT.err)) return;
+    lane.runs++;
+    RESULT = null;
+    setExportReady(false);
+    window.DexLoad.late({ text: 'Sleep stages', key: lane.kind + ' stages', size: lane.size, sec: activeModel() ? lane.firstSec * STAGE_TIMES : lane.firstSec });
+    laneWatch(120 + 20 * STAGE_TIMES * lane.firstSec);
+    lane.w.postMessage({ type: 'stages', run: lane.runs, model: activeModel() });
+  }
+
+  /* A STEP THAT FAILED GIVES ITS REASON, in the place of each ring or, before the first figures, on the line
+     of the night. The figures that need no stage stay. The page holds no result then, so nothing exports. */
+  function laneFails(why) {
+    var lane = LANE;
+    lane.w.terminate();
+    LANE = null;
+    FRAME = null;
+    RESULT = null;
+    setExportReady(false);
+    if (lane.firstSec === null) {
+      loading(false);
+      EEGUI.renderSummary(null);
+      nightStatus((lane.words ? lane.words(lane.meta || {}).label : 'Example night') + ' — no EEG analyzed: the calculation stopped (' + why + ')');
+      return;
+    }
+    window.DexLoad.fail('No sleep stages: the calculation stopped (' + why + '). Load the night again.');
+    nightStatus(laneLine(lane) + ' No sleep stages and no export: the calculation stopped (' + why + '). Load the night again.');
   }
 
   /* Enabling the button and revealing its bar are ONE act: `ans-design.css` ships
@@ -647,6 +967,7 @@ import { EEGUI } from './eegdex-render.js';
   function loading(on) {
     var b = typeof document === 'undefined' ? null : document.body;
     if (b && b.classList) b.classList.toggle('is-loading', on);
+    if (!on && typeof window !== 'undefined' && window.DexLoad) window.DexLoad.stop();
   }
 
   function wire() {
@@ -685,6 +1006,7 @@ import { EEGUI } from './eegdex-render.js';
     if ($('egClear'))
       $('egClear').addEventListener('click', function () {
         CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
+        laneEnd();
         loading(false);
         RESULT = null;
         FRAME = null;
