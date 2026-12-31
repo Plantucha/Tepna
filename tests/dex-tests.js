@@ -5036,6 +5036,7 @@
         'setTimeout',
         'removeAt',
         'clearAll',
+        'DexExport',
         'var FUSION = null;\n' +
           /* IR-2 (A6) — `recompute` now syncs the Export buttons, and the three export paths read
              `_hasRecs`, so both helpers join the slice. Without them the sliced `recompute` throws
@@ -5086,7 +5087,8 @@
         },
         noop,
         noop,
-        noop
+        noop,
+        env.DexExport
       );
       function banner(cs, nodes) {
         fusion = { window: { startMs: 1000, endMs: 1000 + 86400000 * 3 }, clockSkew: cs, findings: [], nodes: nodes };
@@ -5392,6 +5394,7 @@
               return env;
             }
           },
+          DexExport: env.DexExport,
           exportName: function (o) {
             st.named.push(o);
             return 'series.json';
@@ -5540,7 +5543,7 @@
       s6b.F.ingest([{ name: 'a_ACC.csv' }]);
       s6b.F.ingest([{ name: 'a_ACC.csv' }]);
       s6b.F.exportJSON();
-      T.ok('A6 control · two sessions build the series wrapper with a 2-day span', s6b.series === 2 && s6b.named[0].spanDays === 2, JSON.stringify([s6b.series, s6b.named]));
+      T.ok('A6 control · two sessions that start 2 days apart name a 3-day span', s6b.series === 2 && s6b.named[0].spanDays === 3, JSON.stringify([s6b.series, s6b.named]));
 
       /* A7 · :229 — a NaN first/last stamp gives a null span, not a NaN-day one. */
       var s7 = mk({ 'a_ACC.csv': 'x' }, [NaN, NaN]);
@@ -25055,6 +25058,141 @@
       T.ok('a 10-digit epoch string parses', !!C.parseTimestamp('1785561709', {}));
       T.eq('a 9-digit string is NOT an epoch — too short to be plausible', C.parseTimestamp('178556170', {}), null);
       T.eq('a 14-digit string is NOT an epoch either (it is a YYYYMMDDHHMMSS stamp)', C.parseTimestamp('17855617099250', {}), null);
+    });
+
+    group('hostAxis · a drawn counter whose period is no whole nanosecond', 'clock · host-axis · drawn', function (T) {
+      var C = env.DexClock;
+      if (!C || typeof C.hostAxis !== 'function') {
+        T.skip('DexClock.hostAxis available', 'clock.js not loaded');
+        return;
+      }
+      var seed = 7;
+      var rnd = function () {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647 - 0.5;
+      };
+      /* One anchor per row, as a node builds them: whole nanoseconds from the first row, then `/1e6`.
+         The host column is jittered by ±40 ms, thus it IS a second clock and only the device is judged. */
+      var axisOf = function (nsAt, n) {
+        var a = [];
+        for (var i = 0; i < n; i++) {
+          var ms = nsAt(i) / 1e6;
+          a.push({ devMs: ms, hostMs: ms * (1 + 30e-6) + 40 * rnd() });
+        }
+        return C.hostAxis(a, {});
+      };
+      [125, 130, 176].forEach(function (fs) {
+        var ax = axisOf(function (i) {
+          return Math.round((i * 1e9) / fs);
+        }, 4000);
+        T.ok('a pure counter at ' + fs + ' Hz reads as drawn', ax.ok === true && ax.deviceDrawn === true, 'float ' + ax.drawnShare + ' grid ' + ax.drawnGridShare);
+        T.ok('…with a grid share of at least 0.99', ax.drawnGridShare >= 0.99, String(ax.drawnGridShare));
+      });
+      var ax130 = axisOf(function (i) {
+        return Math.round((i * 1e9) / 130);
+      }, 4000);
+      T.ok('ANTI-VACUITY · the first share alone reads the 130 Hz counter as a clock', ax130.drawnShare < 0.67, String(ax130.drawnShare));
+      T.ok(
+        'the reason quotes the share that fired, with its own limit',
+        /1 ns neighbour \(≥ 85 %\)/.test(String(ax130.drawnReason)) && String(ax130.drawnReason).indexOf((ax130.drawnGridShare * 100).toFixed(2) + ' %') >= 0,
+        String(ax130.drawnReason)
+      );
+      var ax125 = axisOf(function (i) {
+        return i * 8e6;
+      }, 4000);
+      T.ok('…and an axis that the first share proves keeps the first text', /share one value \(≥ 67 %\)/.test(String(ax125.drawnReason)), String(ax125.drawnReason));
+
+      /* A REAL CLOCK MUST STAY A CLOCK. The grid joins values that the float key keeps apart, so each
+         arm sits beside the limit: 80 % on one value-pair is above 0.67 and below 0.85. */
+      var acc = 0;
+      var near = axisOf(function (i) {
+        if (i) acc += rnd() + 0.5 < 0.8 ? 7692307 + (i % 2) : 7692307 + 1000 * (1 + Math.floor((rnd() + 0.5) * 900));
+        return acc;
+      }, 4000);
+      T.ok('a pair share between the two limits is NOT drawn', near.deviceDrawn === false && near.drawnGridShare > 0.7 && near.drawnGridShare < 0.85, 'grid ' + near.drawnGridShare);
+      T.eq('…and it carries no reason', near.drawnReason, null);
+      var wide = 0;
+      var three = axisOf(function (i) {
+        if (i) wide += 7692306 + (i % 3);
+        return wide;
+      }, 4000);
+      T.ok('three adjacent values in equal parts count as two, not as three', three.drawnGridShare > 0.6 && three.drawnGridShare < 0.7 && three.deviceDrawn === false, 'grid ' + three.drawnGridShare);
+      var far = 0;
+      var apart = axisOf(function (i) {
+        if (i) far += i % 2 ? 7692307 : 7692309;
+        return far;
+      }, 4000);
+      T.ok('two values 2 ns apart are not neighbours', apart.drawnGridShare < 0.51 && apart.deviceDrawn === false, 'grid ' + apart.drawnGridShare);
+
+      /* THE LIMIT ITSELF, on 20 deltas: 17 on the pair is 0.85 and drawn, 16 is 0.80 and a clock. */
+      var onPair = function (k) {
+        var at = 0;
+        return axisOf(function (i) {
+          if (i) at += i <= k ? 1e9 + (i % 2) : 1e9 + 50000 * i;
+          return at;
+        }, 21);
+      };
+      T.eq('17 of 20 deltas on the pair is drawn', JSON.stringify([onPair(17).drawnGridShare, onPair(17).deviceDrawn]), '[0.85,true]');
+      T.eq('16 of 20 deltas on the pair is not', JSON.stringify([onPair(16).drawnGridShare, onPair(16).deviceDrawn]), '[0.8,false]');
+
+      /* THE LENGTH: the measured table holds axes with 20 deltas or more. The first share has no such floor. */
+      var pure130 = function (n, rowsApart, originNs) {
+        return axisOf(function (i) {
+          return (originNs || 0) + Math.round((i * rowsApart * 1e9) / 130);
+        }, n);
+      };
+      // One anchor for each 10,000 rows, so 20 anchors span enough time for a rate.
+      var short = pure130(20, 1e4),
+        long = pure130(21, 1e4);
+      T.eq('a counter with 19 deltas is not judged on the grid', JSON.stringify([short.ok, short.drawnGridShare, short.deviceDrawn, short.drawnReason]), '[true,1,false,null]');
+      T.eq('…and with 20 it is drawn', JSON.stringify([long.drawnGridShare, long.deviceDrawn]), '[1,true]');
+      var even = axisOf(function (i) {
+        return i * 8e10;
+      }, 6);
+      T.eq('…while the first share still finds a counter with 5 deltas', JSON.stringify([even.drawnShare, even.deviceDrawn]), '[1,true]');
+
+      /* THE ORIGIN: at 8.5e11 ms a float step is 122 ns, so the 1 ns grid cannot join the deltas. The
+         limit is stated at the constant. These legs hold it, so a wider grid must change both. */
+      var late = pure130(4000, 1, 8.5e17);
+      T.ok('LIMIT · the same counter from an origin of 8.5e11 ms is not found', late.ok === true && late.deviceDrawn === false && late.drawnGridShare < 0.7, 'grid ' + late.drawnGridShare);
+      var early = pure130(4000, 1, 1e15);
+      T.ok('…and from 1e9 ms it is', early.deviceDrawn === true, 'grid ' + early.drawnGridShare);
+    });
+
+    group('parseTimestamp · a run of 11 or 12 digits is no epoch', 'clock · parser · absence', function (T) {
+      var arms = [
+        ['clock.js', env.DexClock && env.DexClock.parseTimestamp],
+        ['ppgdex-dsp.js', env.PPGDSP && env.PPGDSP.parseTimestamp]
+      ];
+      T.ok('ANTI-VACUITY · the spine parser is loaded', typeof arms[0][1] === 'function');
+      arms.forEach(function (a) {
+        if (typeof a[1] !== 'function') {
+          T.skip(a[0] + ' parser available', 'the module exports no parseTimestamp here');
+          return;
+        }
+        /* `202603010730` is 2026-03-01 07:30 without the seconds. As milliseconds it is 1976. */
+        T.eq(a[0] + ' · `YYYYMMDDHHMM` gives null, not a date in 1976', a[1]('202603010730', {}), null);
+        T.eq(a[0] + ' · 11 digits give null', a[1]('20260301073', {}), null);
+        T.ok(a[0] + ' · CONTROL 10 digits are still seconds', !!a[1]('1785561709', {}));
+        T.ok(a[0] + ' · CONTROL 13 digits are still milliseconds', !!a[1]('1785561709925', {}));
+      });
+      /* GlucoDex keeps its parser private, and its reader finds the time column by its separators. So the
+         arm is one digit-only stamp in a column of ISO stamps: the row counts only when the stamp parses. */
+      if (!env.GlucoDex || typeof env.GlucoDex.parseCSV !== 'function') {
+        T.skip('GlucoDex.parseCSV available', 'glucodex-dsp.js not loaded');
+        return;
+      }
+      var dropped = function (stamp) {
+        var rows = ['Timestamp,Glucose (mg/dL)'];
+        for (var i = 0; i < 24; i++) rows.push(new Date(Date.UTC(2026, 6, 31, 2, 5 * i)).toISOString().slice(0, 19) + ',' + (100 + ((i * 7) % 11)));
+        if (stamp) rows.push(stamp + ',150');
+        var p = env.GlucoDex.parseCSV(rows.join('\n'));
+        return p && p.rowsDropped ? p.rowsDropped.stamp : 'no rowsDropped';
+      };
+      T.eq('glucodex-dsp.js · CONTROL the ISO rows alone drop no stamp', dropped(''), 0);
+      T.eq('glucodex-dsp.js · CONTROL a 13-digit row is read', dropped('1785561600000'), 0);
+      T.eq('glucodex-dsp.js · a 12-digit row is a dropped stamp, not a reading in 1976', dropped('202603010730'), 1);
+      T.eq('glucodex-dsp.js · an 11-digit row is a dropped stamp', dropped('20260301073'), 1);
     });
 
     group('hostAxis · correctionAt — the guards a mutant can actually reach', 'clock · host-axis · mutation-pinned', function (T) {
@@ -61237,6 +61375,29 @@
         return U(2026, 4, k);
       };
       var Z = { n: 3, zLatest: 3.0, baselineMean: 1, baselineSd: 0.5, mean: 2, sd: 1, cv: 50, trendLabel: 'stable' };
+
+      /* The default floor and an explicit one. The flag is strict: a coverage AT the floor is not low. */
+      var lowAt = function (extra) {
+        var o = {
+          weightOf: function (it) {
+            return it.w;
+          }
+        };
+        Object.keys(extra || {}).forEach(function (k) {
+          o[k] = extra[k];
+        });
+        var items = [0.49, 0.499, 0.5, 0.51].map(function (w, i) {
+          return { t0Ms: d(i + 1), v: 1, w: w };
+        });
+        return B(items, Z, o)
+          .series.map(function (r) {
+            return r.lowQuality;
+          })
+          .join(' ');
+      };
+      T.eq('floor · with no option, a coverage under 50 % is low and 50 % is not', lowAt(), 'true true false false');
+      T.eq('floor · CONTROL · an explicit floor of 51 moves the flag', lowAt({ qualityFloorPct: 51 }), 'true true true false');
+      T.eq('floor · CONTROL · an explicit floor of 0 flags no item', lowAt({ qualityFloorPct: 0 }), 'false false false false');
 
       /* A1 · the newest item holds no value, so the z describes item 2, not item 3. */
       var a1 = B(
@@ -102862,17 +103023,17 @@
         if (ha >= 0 && hb > ha) {
           var span = null;
           try {
-            span = new Function(appSrc.slice(ha, hb + 5) + '\nreturn _cpSpanDays;')();
+            span = new Function('DexExport', appSrc.slice(ha, hb + 5) + '\nreturn _cpSpanDays;')(env.DexExport);
           } catch (_e2) {
             span = null;
           }
           T.ok('the span helper evaluates on its own', typeof span === 'function', 'keep it pure');
           if (typeof span === 'function') {
             var D0 = 1764000000000;
-            T.eq('the span reads between the first and the last DATED night', span([{ t0Ms: D0 }, { t0Ms: D0 + 4 * 864e5 }, { t0Ms: null }]), 4);
+            T.eq('the span counts the first and the last DATED night', span([{ t0Ms: D0 }, { t0Ms: D0 + 4 * 864e5 }, { t0Ms: null }]), 5);
             T.eq('one dated night gives no span, never a 20,417-day one', span([{ t0Ms: D0 }, { t0Ms: null }]), null);
             T.eq('an all-undated list gives no span', span([{ t0Ms: null }, {}]), null);
-            T.eq('a measured stamp of 0 is a stamp and bounds the span', span([{ t0Ms: 0 }, { t0Ms: 864e5 }]), 1);
+            T.eq('a measured stamp of 0 is a stamp and bounds the span', span([{ t0Ms: 0 }, { t0Ms: 864e5 }]), 2);
           }
         }
       }
@@ -111036,12 +111197,13 @@
          `clock.js`'s own discriminator (>= 67 % of inter-anchor deltas sharing one value) — which is
          true of this generator and of every synthetic fixture, and it moves `timingSource` to `host`.
          The legs that mean to exercise a REAL crystal plant a deterministic per-sample wobble so the
-         deltas scatter the way a real one's do. */
+         deltas scatter the way a real one's do. The wobble is QUADRATIC in the row. A linear one gives
+         anchors that are 100 rows apart the same step nine times in ten, and that is a drawn counter. */
       function accText(o) {
         o = o || {};
         var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
         for (var i = 0; i < N; i++) {
-          var jit = o.jitNs ? ((i * 2654435761) % 1000) * (o.jitNs / 1000) : 0;
+          var jit = o.jitNs ? ((i * i * 7919) % 1009) * (o.jitNs / 1000) : 0;
           var devNs = NS0 + i * STEP_NS + jit + (o.stepAt != null && i >= o.stepAt ? o.stepNs : 0);
           var hostMs = T0 + Math.round(((i * STEP_NS) / 1e6) * (1 + (o.ppm || 0) / 1e6));
           out.push((o.noStamp ? 'n/a' : iso(hostMs)) + ';' + String(devNs) + ';257;12;964');
@@ -111238,7 +111400,7 @@
         var n = o.n || 3000;
         var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
         for (var i = 0; i < n; i++) {
-          var jit = o.jitNs ? ((i * 2654435761) % 1000) * (o.jitNs / 1000) : 0;
+          var jit = o.jitNs ? ((i * i * 7919) % 1009) * (o.jitNs / 1000) : 0;
           var devNs = o.flat ? NS0 : NS0 + i * STEP_NS + jit;
           var hostMs = T0 + Math.round(((i * STEP_NS) / 1e6) * (1 + (o.ppm || 0) / 1e6));
           out.push(iso(hostMs) + ';' + String(devNs) + ';257;12;964');
@@ -118509,6 +118671,16 @@
       T.ok('ANTI-VACUITY · the contact twins read a perfusion index far over the band', alt.perfusionIndex > 0.4 && phys.perfusionIndex > 0.4, alt.perfusionIndex + ' / ' + phys.perfusionIndex);
       T.ok('ANTI-VACUITY · the finger-off twin reads a perfusion index under the band, not null', off.perfusionIndex != null && off.perfusionIndex < 0.4, String(off.perfusionIndex));
       T.eq('the finger-off twin REFUSES with a named reason', off.hrvRefusal, 'no-pulse-contact');
+      T.eq('…and nobody judged the shape of its noise', off.hrvShapeViolation, null);
+      T.eq('CONTROL · the two contact twins have a judged shape', [alt.hrvShapeViolation, phys.hrvShapeViolation].join(' '), 'true false');
+      var shapeKey = function (r) {
+        var t = (P.buildNodeExport(r, { rich: true }).hrv || {}).time || {};
+        return Object.prototype.hasOwnProperty.call(t, 'shapeViolation') ? String(t.shapeViolation) : 'no key';
+      };
+      T.eq('the export says null, true and no key for the three twins', [off, alt, phys].map(shapeKey).join(' · '), 'null · true · no key');
+      /* The noise of a refused record can also break the shape limit. The flag of that record stays null. */
+      var offBad = Object.assign({}, off, { hrvShapeViolation: true });
+      T.eq('a refused record exports null and not true', shapeKey(offBad), 'null');
       T.ok(
         '…every whole-record HRV and rate field is null, never a number over noise (§∅)',
         [off.hr, off.dispHr, off.dispRm, off.dispSd, off.dispPn, off.rmssd, off.sdnn, off.pnn50, off.meanRR, off.sd1, off.sd2].every(function (v) {
@@ -133211,6 +133383,7 @@
       win.DexKernel = env.DexKernel || env.KERNEL;
       win.MetricRegistry = env.MetricRegistry;
       win.OxyRegistry = env.OxyRegistry;
+      win.DexExport = env.DexExport;
       win.DexProfile = P;
       var scope = new Proxy(win, {
         has: (o, k) => typeof k === 'string' && k in o && !(k in Object.prototype)
@@ -178981,6 +179154,7 @@
           'global',
           'setStatus',
           'exportName',
+          'DexExport',
           'Blob',
           'URL',
           'document',
@@ -178996,6 +179170,7 @@
             asked = o;
             return 'made-up.json';
           },
+          env.DexExport,
           function (parts) {
             out.push(parts.join(''));
           },
@@ -179017,7 +179192,7 @@
         starts.slice(0, 2)
       );
       T.eq('two nights have no trend', [two.json.nightCount, two.json.crossNight], [2, null]);
-      T.eq('the file name says series and one day', [two.asked.kind, two.asked.spanDays], ['series', 1]);
+      T.eq('the file name says series and two days', [two.asked.kind, two.asked.spanDays], ['series', 2]);
       var again = F.cpapLoadOwnExport(two.json);
       T.eq('the file loads again with both nights', [again.ok, again.elements && again.elements.length, again.multiNight], [true, 2, true]);
       T.eq('the loaded events are the events of the two nights', again.events.length, save([nights[0]]).json.ganglior_events.length + save([nights[1]]).json.ganglior_events.length);
@@ -208558,6 +208733,51 @@
     });
 
     /* ════ EXPORT-HYGIENE §2 — shared recording-anchored export filename ════ */
+    group('exportName · seven nights read 7d, not 6d — one count of days for each caller', 'dex-export · filename · callers', function (T) {
+      var X = env.DexExport;
+      T.ok('the two counters are published', !!X && typeof X.seriesDays === 'function' && typeof X.windowDays === 'function');
+      if (!X || typeof X.seriesDays !== 'function' || typeof X.windowDays !== 'function') return;
+      var at = function (d, h, m) {
+        return Date.UTC(2026, 5, d, h, m || 0);
+      };
+      var nights = [1, 2, 3, 4, 5, 6, 7].map(function (d) {
+        return at(d, 22);
+      });
+      T.eq('seven nights are 7 days', X.seriesDays(nights), 7);
+      T.eq('…in any order', X.seriesDays(nights.slice().reverse()), 7);
+      T.eq('…and the name says so', X.exportName({ node: 'ECGDex', t0Ms: nights[0], kind: 'series', spanDays: X.seriesDays(nights) }), 'ECGDex_2026-06-01_7d_series.json');
+      T.eq('a start at 23:50 and one at 00:10 six nights later are 7 nights, on 8 dates', X.seriesDays([at(1, 23, 50), at(8, 0, 10)]), 7);
+      T.eq('two nights are 2 days', X.seriesDays([at(1, 22), at(2, 23)]), 2);
+      T.eq('a series with a hole counts the days it covers from end to end', X.seriesDays([at(1, 22), at(10, 22)]), 10);
+      T.eq('two starts in one day give 0, so the name keeps its HHMM', X.seriesDays([at(1, 7), at(1, 9)]), 0);
+      T.eq('one dated start gives null', X.seriesDays([at(1, 7), null, undefined, NaN]), null);
+      T.eq('no list gives null', X.seriesDays(null), null);
+      T.eq('two nights of a fusion window are 2 days', X.windowDays(at(1, 22), at(3, 6)), 2);
+      T.eq('seven nights of a fusion window are 7 days', X.windowDays(at(1, 22), at(8, 6)), 7);
+      T.eq('one night of a fusion window keeps 0', X.windowDays(at(1, 22), at(2, 6)), 0);
+      T.eq('a window of exactly one day is 1', X.windowDays(at(1, 0), at(2, 0)), 1);
+      T.eq('a window that ends before it starts is 0, never a negative count', X.windowDays(at(9, 0), at(2, 0)), 0);
+      T.eq('a window with no end gives null', X.windowDays(at(1, 22), null), null);
+      T.eq('a window with no start gives null', X.windowDays(NaN, at(1, 22)), null);
+      var src = env.sources || {};
+      /* THE CALLERS. HRVDex keeps its own count of calendar days (`_calendarSpanDays`), because its rows
+         are short readings and not nights. Its own group holds that count, so it is not in this list. */
+      [
+        ['ecgdex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['oxydex-app.js', /DexExport\.seriesDays\(/g, 2],
+        ['ppgdex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['pulsedex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['cpapdex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['integrator-app.js', /DexExport\.windowDays\(/g, 2],
+        ['motiondex-app.js', /DexExport\.seriesDays\(/g, 1],
+        ['overdex-app.js', /DexExport\.windowDays\(/g, 1]
+      ].forEach(function (c) {
+        var text = src[c[0]] || '';
+        T.eq(c[0] + ' · each multi-day name takes the count from the helper', (text.match(c[1]) || []).length, c[2]);
+        T.ok(c[0] + ' · no span is hand-rolled', text.length > 0 && !/[sS]pan\w* = [^\n]*Math\.round\([^\n]*\/ (?:864e5|86400000)\)/.test(text));
+      });
+    });
+
     group('EXPORT-HYGIENE — exportName (recording-anchored, TZ-independent)', 'dex-export', function (T) {
       var DX = env.DexExport || (env.exportName ? { exportName: env.exportName, EXPORT_KINDS: env.EXPORT_KINDS } : null);
       if (!DX || typeof DX.exportName !== 'function') {
@@ -227887,13 +228107,8 @@
         x = x.map(function (v) {
           return v - mu;
         });
-        var vr =
-          x.reduce(function (a, b) {
-            return a + b * b;
-          }, 0) / x.length;
-        var tot = 0,
-          low = 0;
-        for (var k = 1; k / span <= 1 / 120; k++) {
+        var low = 0;
+        for (var k = 1; k / span <= 0.003; k++) {
           var w = (2 * Math.PI * k) / span,
             s2 = 0,
             c2 = 0,
@@ -227915,11 +228130,9 @@
             aa += c * c;
             bb += sn * sn;
           }
-          var p = (a * a) / aa + (b * b) / bb;
-          tot += p;
-          if (k / span <= 0.003) low += p;
+          low += (a * a) / aa + (b * b) / bb;
         }
-        return { ulf: Math.round((low / tot) * vr), bins: x.length };
+        return { ulf: Math.round((low * 60) / span), bins: x.length }; // the scale of Parseval, not the sum of the grid
       };
       if (E && P && typeof E.ulfPower === 'function' && typeof P.ulfPower === 'function') {
         var d = mk(25, 40, 7200, 30);
@@ -227981,6 +228194,38 @@
           ft.push(q * 0.9);
         }
         T.eq('ECGDex · a flat 25 h record reads a measured 0, not a null', [E.ulfPower(fr, ft).ulf, E.ulfPower(fr, ft).reason].join('|'), '0|');
+        // a 50 ms cycle of exactly 120 s sits at the Nyquist of the 60 s bins, past the last grid point
+        var ny = function (base, ph, aU, gap) {
+          var rr = [],
+            t = [],
+            s = 0;
+          while (s < 26 * 3600) {
+            var v = base + 50 * Math.sin((2 * Math.PI * s) / 120 + ph) + aU * Math.sin((2 * Math.PI * s) / 3600);
+            s += v / 1000;
+            if (gap && s > gap[0] && s < gap[1]) continue;
+            rr.push(v);
+            t.push(s);
+          }
+          return { rr: rr, t: t };
+        };
+        [
+          [1000, 0, 0, null, 0],
+          [870, 0, 0, null, 0],
+          [1000, 2.36, 0, null, 0],
+          [1000, 0, 50, null, 1250],
+          [1000, 0, 50, [30000, 58800], 1250]
+        ].forEach(function (q) {
+          var z = ny(q[0], q[1], q[2], q[3]),
+            what = ' · a 120 s cycle on a base of ' + q[0] + ' ms, phase ' + q[1] + (q[2] ? ', with a 3600 s cycle' : '') + (q[3] ? ' and an 8 h dropout' : '') + ': ULF is within 15 ms² of ' + q[4],
+            ze = E.ulfPower(z.rr, z.t).ulf,
+            zp = P.ulfPower(z.rr, z.t).ulf;
+          T.ok('ECGDex' + what, ze !== null && Math.abs(ze - q[4]) <= 15, ze);
+          T.ok('PulseDex' + what, zp !== null && Math.abs(zp - q[4]) <= 15, zp);
+        });
+        // a record whose intervals are all non-finite measured nothing
+        var nf = [E.ulfPower([NaN, NaN], [0, 90000]), P.ulfPower([NaN, NaN], [0, 90000])];
+        T.eq('ECGDex · no finite interval in 25 h: null with a reason, never 0', [nf[0].ulf, nf[0].bins, nf[0].reason].join('|'), '|0|fewer than 2 bins of 60 s hold a finite interval');
+        T.eq('PulseDex · no finite interval in 25 h: null with a reason, never 0', [nf[1].ulf, nf[1].bins, nf[1].reason].join('|'), '|0|fewer than 2 bins of 60 s hold a finite interval');
       }
 
       if (E && typeof E.analyze === 'function' && typeof E.genSynthetic === 'function') {
@@ -234750,6 +234995,27 @@
         return r.device === 'Wellue O2Ring-S';
       })[0];
       T.ok('…refused by PROVENANCE, naming the delta concentration', !!why && /DRAWN/.test(why.reason) && /99\.3 %/.test(why.reason), why && why.reason);
+      /* The spine proves an axis drawn by either of two shares. `drawnShare` alone can read 24 % on one
+         that the nanosecond grid proves, so the refusal quotes the reason of the spine when it is there. */
+      var grid = {
+        device: 'Grid counter',
+        ok: true,
+        independent: true,
+        plausibleCrystal: true,
+        deviceDrawn: true,
+        drawnShare: 0.2366,
+        drawnReason: 'device axis is DRAWN — 100.00 % of inter-sample deltas share one value or its 1 ns neighbour (≥ 85 %)',
+        ppm: -3,
+        offsetMs: 1
+      };
+      var gWhy = ((I.arrivalPairOffsets([real('Polar H10', -20.1, 100), grid]) || {}).refused || []).filter(function (r) {
+        return r.device === 'Grid counter';
+      })[0];
+      T.ok(
+        '…and an axis proved by the grid quotes that share, not the 24 % of the other one',
+        !!gWhy && /1 ns neighbour/.test(gWhy.reason) && !/23\.7 %/.test(gWhy.reason) && gWhy.reason.split('DRAWN').length === 2,
+        gWhy && gWhy.reason
+      );
       T.ok('…not by the magnitude proxy, which would have admitted it', Math.abs(drawn.ppm) <= 200 && drawn.plausibleCrystal === true);
 
       /* LOCK-OUT: this must fail if the provenance clause is removed. With `deviceDrawn` ignored the
@@ -243382,8 +243648,8 @@
           all: function (f) {
             return fns.length >= 1 && fns.every(f);
           },
-          one: function (a, b, c) {
-            return fns.length >= 1 ? fns[0](a, b, c) : undefined;
+          one: function (a, b, c, d) {
+            return fns.length >= 1 ? fns[0](a, b, c, d) : undefined;
           }
         };
       };
@@ -243751,29 +244017,30 @@
         'the filter still keeps the list to measured shares'
       );
 
-      /* A7 :912 — the export window span. Mutant: the two `!= null` guards weakened to truthiness,
-         so a window with no end yields a NaN `spanDays` in the filename instead of "undated". */
-      var a7 = site('A7', /var span = (ws != null && we != null \? Math\.round\(\(we - ws\) \/ 864e5\) : null);/, 'ws,we');
+      /* A7 :912 — the export window span. The count comes from the shared helper, so the site must hand
+         it both ends as they are: a window with no end is then "undated", never a NaN span. */
+      var XD = env.DexExport;
+      var a7 = site('A7', /var span = (DexExport\.windowDays\(ws, we\));/, 'ws,we,DexExport');
       T.ok(
         '🔴 A7 · a window with no END is undated — never a NaN span',
         a7.all(function (f) {
-          return f(17e11, null) === null && f(null, 17e11) === null;
+          return f(17e11, null, XD) === null && f(null, 17e11, XD) === null;
         }),
-        JSON.stringify({ lo: a7.one(17e11, null), hi: a7.one(null, 17e11) })
+        JSON.stringify({ lo: a7.one(17e11, null, XD), hi: a7.one(null, 17e11, XD) })
       );
       T.ok(
         '🔴 A7 · ...and a window that STARTS at the epoch still measures its span',
         a7.all(function (f) {
-          return f(0, 2 * 864e5) === 2;
+          return f(0, 2 * 864e5, XD) === 2;
         }),
-        JSON.stringify({ got: a7.one(0, 2 * 864e5) })
+        JSON.stringify({ got: a7.one(0, 2 * 864e5, XD) })
       );
       T.ok(
         'A7 · CONTROL · an ordinary window rounds to whole days',
         a7.all(function (f) {
-          return f(17e11, 17e11 + 3 * 864e5) === 3;
+          return f(17e11, 17e11 + 3 * 864e5, XD) === 3;
         }),
-        JSON.stringify({ got: a7.one(17e11, 17e11 + 3 * 864e5) })
+        JSON.stringify({ got: a7.one(17e11, 17e11 + 3 * 864e5, XD) })
       );
 
       /* A8 :252 — the seal/unseal replay guard. Mutant: `>` → `>=`, which re-applies the SAME
@@ -244205,29 +244472,29 @@
          the expression is duplicated at the JSON exporter (:139) and the CSV one (:241), and the
          same file already uses `> 1` for its single-night `kind`, so a plant at one copy alone
          makes the two exports disagree about one night. */
-      var a1 = site('A1', /var _aSpan = (nights\.length > 1 && _aF && _aL && _aF\.t0Ms != null && _aL\.t0Ms != null \? Math\.round\(\(_aL\.t0Ms - _aF\.t0Ms\) \/ 864e5\) : null);/, 'nights,_aF,_aL');
+      var a1 = site('A1', /var _aSpan = (nights\.length > 1 \? DexExport\.seriesDays\(\[_aF && _aF\.t0Ms, _aL && _aL\.t0Ms\]\) : null);/, 'nights,_aF,_aL,DexExport');
       T.eq('A1 · the span expression is duplicated across the JSON and CSV exporters', a1.n, 2);
       var one = { t0Ms: Date.UTC(2026, 5, 10, 22, 0) };
       T.ok(
         '🔴 A1 · a ONE-night export is UNDATED, never a measured 0-day series — at every copy of the site',
         a1.all(function (f) {
-          return f([one], one, one) === null;
+          return f([one], one, one, env.DexExport) === null;
         }),
-        JSON.stringify({ got: a1.one([one], one, one) })
+        JSON.stringify({ got: a1.one([one], one, one, env.DexExport) })
       );
       var lo = { t0Ms: Date.UTC(2026, 5, 10, 22, 0) },
         hi = { t0Ms: Date.UTC(2026, 5, 13, 22, 0) };
       T.ok(
-        'A1 · CONTROL · a real three-night series still measures its span',
+        'A1 · CONTROL · a series from the 10th to the 13th counts four nights',
         a1.all(function (f) {
-          return f([lo, {}, hi], lo, hi) === 3;
+          return f([lo, {}, hi], lo, hi, env.DexExport) === 4;
         }),
-        JSON.stringify({ got: a1.one([lo, {}, hi], lo, hi) })
+        JSON.stringify({ got: a1.one([lo, {}, hi], lo, hi, env.DexExport) })
       );
       T.ok(
         'A1 · CONTROL · a series whose anchor carries no stamp is undated',
         a1.all(function (f) {
-          return f([lo, hi], { t0Ms: null }, hi) === null;
+          return f([lo, hi], { t0Ms: null }, hi, env.DexExport) === null;
         }),
         'the stamp guards still hold'
       );

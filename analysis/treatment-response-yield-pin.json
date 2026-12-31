@@ -21,7 +21,7 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "5ae2a61834be",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
@@ -32,9 +32,9 @@
       "synth-gen.js": "fe16031df86b",
       "cohort-gen.js": "097d53a57de1",
       "kernel-constants.js": "a76d3b2e9397",
-      "clock.js": "14cfe2fde372",
+      "clock.js": "5e63a1ee8d7c",
       "clock-seam.js": "5ae2a61834be",
-      "pulsedex-dsp.js": "9c1dea1403e8"
+      "pulsedex-dsp.js": "9c240ddf97fa"
     }
   },
   "yield": {
@@ -1298,11 +1298,25 @@
       "old": "45c1a307f386",
       "new": "639ce3ca926f",
       "reason": "A load reads one file after the other and runs the stage network in a worker, and the VO2max class has one source. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-31",
+      "file": "clock.js",
+      "old": "14cfe2fde372",
+      "new": "5e63a1ee8d7c",
+      "reason": "The host axis also judges a drawn stream by the share of its steps that lie on one nanosecond grid, over 20 deltas or more, and a numeric stamp has 10 or 13 digits. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count (233 / 239)."
+    },
+    {
+      "date": "2026-12-31",
+      "file": "pulsedex-dsp.js",
+      "old": "9c1dea1403e8",
+      "new": "9c240ddf97fa",
+      "reason": "The ULF power has an absolute scale. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count (233 / 239)."
     }
   ],
-  "measuredAt": "2026-12-31T04:18:13.377Z",
+  "measuredAt": "2026-12-31T18:29:35.284Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "7e287334e1"
+    "commit": "1d3654504c"
   }
 }
