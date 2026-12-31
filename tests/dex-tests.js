@@ -89388,6 +89388,98 @@
         / \+0\.\d\d r correlation over 3 nights, from −1 to \+1$/.test(gcard()) && /data-g=/.test(one('night', 'Heart rhythm and glucose')),
         gcard()
       );
+      /* An oximeter file and a heart file, and one of them does not say when it ends. "They share no time" is a
+         measurement, so the page cannot say it. Each reason for an absent index is read here. */
+      var oxNoEnd = rec('OxyDex', t0, null),
+        htNoEnd = rec('ECGDex', t0 + H, null),
+        oxDip = Object.assign(rec('OxyDex', t0, t0 + 8 * H), { events: [{ impulse: 'desat_event', tMs: t0 + 2 * H }] }),
+        pairCards = [
+          ['night', 'Confirmed breathing events'],
+          ['night', 'Oxygen dips with a heart answer'],
+          ['events', 'Confirmed breathing events'],
+          ['events', 'Dips with an answer'],
+          ['events', 'Heart surges with a dip'],
+          ['events', 'Expected by chance'],
+          ['events', 'Shared time, oximeter and heart'],
+          ['events', 'Back against other'],
+          ['time', 'Shared part of the time']
+        ],
+        breath = () =>
+          plain(
+            (el('ixSum')
+              .innerHTML.split('<div class="ix-sum">')
+              .filter((q) => /^<b>Breathing</.test(q)) || [])[0]
+          ),
+        reasons = () => pairCards.map((c) => plain(one(c[0], c[1])).replace(/^.* — /, '')),
+        noOver = {
+          findings: [],
+          confirmedAHI: null,
+          confirmedAHIReason: 'no-overlap',
+          confirmedAHIReportable: false,
+          overlapHours: 0,
+          matched: { desat: 0, surge: 0 },
+          total: { desat: 0, surge: 0 },
+          nullModel: {}
+        };
+      [
+        ['the heart file', [oxDip, htNoEnd], null, 'ECGDex does not say when it ends'],
+        ['the oximeter file', [oxNoEnd, two[0]], null, 'OxyDex does not say when it ends'],
+        ['the pulse file', [oxDip, rec('PpgDex', t0, null)], null, 'PpgDex does not say when it ends'],
+        ['each file', [oxNoEnd, htNoEnd], null, 'OxyDex and ECGDex do not say when they end'],
+        ['the heart file, and the fusion says no-overlap', [oxDip, htNoEnd], noOver, 'ECGDex does not say when it ends']
+      ].forEach(function (c) {
+        draw({ apnea: c[2] }, c[1]);
+        T.eq('🔴 no end in ' + c[0] + ': each card says "not known" and the reason', [...new Set(reasons())].join(' | '), 'not known, ' + c[3]);
+        T.eq('🔴 no end in ' + c[0] + ': so does the row "Breathing"', breath(), 'Breathing It is not known if an oximeter and a heart recording share time: ' + c[3] + '. Not enough data');
+        T.ok(
+          '🔴 no end in ' + c[0] + ': so do the chart and the time line',
+          ['perh', 'near'].some((k) => el(k).innerHTML.indexOf('not known, ' + c[3]) >= 0) && !/no oximeter and heart pair/.test(el('perh').innerHTML + el('near').innerHTML),
+          plain(el('perh').innerHTML)
+        );
+      });
+      [
+        ['no heart file', [oxNoEnd, rec('MotionDex', t0, null)]],
+        ['each end known, and seven days between them', [oxDip, rec('ECGDex', t0 + 168 * H, t0 + 176 * H)]],
+        ['no end, but a start after the end of the other file', [oxDip, rec('ECGDex', t0 + 9 * H, null)]],
+        ['no end of the oximeter, but a start after the end of the heart file', [rec('OxyDex', t0 + 9 * H, null), two[0]]]
+      ].forEach(function (c) {
+        draw({ apnea: null }, c[1]);
+        T.ok('CONTROL: ' + c[0] + ' keeps "no pair"', !/not known,/.test(reasons().join()) && /^Breathing No oximeter and heart recording share time, /.test(breath()), breath());
+      });
+      draw({ apnea: null, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: 480 } }] });
+      T.ok('🔴 a pair with shared time and no dip does not read as a pair with none', /^Breathing The oximeter file holds no oxygen dip, /.test(breath()), breath());
+      draw({ apnea: noOver, pairs: [{ a: 'ECGDex', b: 'OxyDex', overlap: { overlapMin: null } }] }, [two[0], oxDip]);
+      T.ok(
+        '🔴 a shared time of unknown length does not read as none',
+        /share time, but the length of that time is not known\./.test(breath()) && reasons()[0] === 'the length of the shared time is not known',
+        breath()
+      );
+      draw({ apnea: noOver }, [oxDip, rec('ECGDex', t0 + 168 * H, t0 + 176 * H)]);
+      T.ok('CONTROL: a measured "no overlap" keeps the reason of the fusion', /No rate of confirmed events: no recorded overlap to score\./.test(breath()), breath());
+
+      draw({
+        apnea: {
+          findings: [{ type: 'confirmed_apnea_event', tMs: t0 + 2 * H, durSec: 36, conf: 0.9, meta: { latencySec: 5, desatDepth: 4 } }],
+          confirmedAHI: 0.1,
+          confirmedAHIReportable: true,
+          overlapHours: 8,
+          matched: { desat: 1, surge: 1 },
+          total: { desat: 1, surge: 1 },
+          nullModel: {}
+        }
+      });
+      T.eq('🔴 a value of the selected event and its unit stay on one line', ['eL', 'eD', 'eA'].map((k) => el(k).textContent).join(), '36\u00a0s,4\u00a0%,5\u00a0s');
+
+      /* The export button on the Files page is outside #exportBar, so only the rule of this page reaches it. */
+      var lum = (c) => c.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4))).reduce((q, v, k) => q + v * [0.2126, 0.7152, 0.0722][k], 0),
+        green = (/body\.light main \.eb-csv \{ color: #([0-9a-f]{6}); \}/.exec((env.srcHtml || {})['Integrator.src.html'] || '') || [])[1],
+        ground = [57, 217, 138].map((v) => v * 0.14 + 238 * 0.86);
+      T.ok(
+        '🔴 the CSV button of the light theme has a contrast of 4.5 or more',
+        !!green && (lum(ground) + 0.05) / (lum([0, 2, 4].map((k) => parseInt(green.slice(k, k + 2), 16))) + 0.05) >= 4.5,
+        green
+      );
+
       draw({ positional: { available: false, note: 'positional analysis unavailable.' } });
       T.ok('🔴 a reason that ends with a full stop gets no second one', /analysis unavailable\.</.test(el('ixSum').innerHTML), plain(el('ixSum').innerHTML));
 

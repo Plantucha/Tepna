@@ -291,6 +291,8 @@ body.dx-paper main .hbar { flex-wrap: wrap; }
 body.dx-paper main .hbar > span { flex-basis: 100%; }
 body.dx-paper main :is(#s-files .card:has(.drop-zone), #s-files .ix-g:empty, #longStoreBar button) { display: none !important; }
 main #dexForgetSlot { margin: 12px 0 0 !important; max-width: none !important; }
+/* The Files page holds this button outside #exportBar, so the darker green of dex-ui.css does not reach it. */
+body.light main .eb-csv { color: #0b5f2d; }
 main .dxl.dxl-ribbon { max-width: none !important; margin: 24px 0 0 !important; }
 .topbar .topbar-actions #themeToggle { position: static; }
 body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
