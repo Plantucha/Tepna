@@ -8,7 +8,8 @@
  * reason. `dex-timeline-render.js` draws the lanes and moves the one time line. This file gives it the lanes
  * of the light pulse, and it moves the pulse wave to the same time.
  *
- * All times here are recorded seconds from the start of the recording, before the two ends are left out.
+ * All times here are seconds on the clock from the start of the recording, before the two ends are left out.
+ * A hole or a step of the clock adds time and no samples. `recordedSec` is the only length in samples.
  */
 (() => {
   'use strict';
@@ -41,7 +42,15 @@
   const PROF = () => window.PPGProfile;
 
   // ── the parts of the recording that have no value ────────────────────────
-  const totalSec = (r) => (r.settle && r.settle.applied && r.settle.recordedDurSec > 0 ? r.settle.recordedDurSec : r.durSec);
+  /** The recorded length: the samples divided by the rate. It does not say when the recording ends. */
+  const recordedSec = (r) => (r.settle && r.settle.applied && r.settle.recordedDurSec > 0 ? r.settle.recordedDurSec : r.durSec);
+  /** The time from the first sample to the last one. The axis, the end time and the two ends read it. */
+  function totalSec(r) {
+    const s = r.settle;
+    if (s && s.applied) return fin(s.endSec) && fin(s.endFloorSec) ? s.endSec + s.endFloorSec : recordedSec(r);
+    const last = r.relSec && r.relSec.length ? r.relSec[r.relSec.length - 1] : null;
+    return fin(last) && last > 0 ? last : recordedSec(r);
+  }
   /** The two ends that the analysis leaves out. */
   function ends(r, total) {
     const s = r.settle;
@@ -382,7 +391,7 @@
       'ppId',
       [
         ['Recording', `<b>Light pulse, ${esc(siteText(r))}</b>`],
-        ['Recorded', `<b>${hours(total)}</b>`],
+        ['Recorded', `<b>${hours(recordedSec(r))}</b>`],
         ['Analysed', `<b>${mins(r.durSec)}</b>${gap ? `, ${gap} included` : ''}`],
         ['Left out', out ? `<b>${mins(out)}</b> at ${cut.length === 2 ? 'the two ends' : 'one end'}` : '<b>None</b>'],
         ['Calculated', '<b>On this device</b>']
@@ -798,6 +807,7 @@
     time: TL.time,
     holes,
     totalSec,
+    recordedSec,
     ends,
     outside,
     epochLane,
