@@ -212,7 +212,7 @@
       if (isObject && (_noted.has(file) || turn < _back.get(file))) return;
       var generated = !!opts && opts.origin === 'generated';
       var e = {
-        key: (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0), // RAW name — internal dedupe only, never exported
+        key: (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0), // RAW name — internal dedupe only, never exported. absence-ok: a key part, not a value
         kind: typeof content === 'string' ? 'text' : 'bytes',
         hash: null,
         rec: {
