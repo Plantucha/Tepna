@@ -103,18 +103,33 @@ export function fingerprint(parts) {
    was not necessary costs only time. No folder ⇒ a throw, never a constant that two trees share. */
 export function suiteHash(root) {
   const h = createHash('sha256');
-  const walk = (rel) => {
-    const entries = readdirSync(join(root, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const e of entries) {
-      const p = rel + '/' + e.name;
-      if (e.isDirectory()) walk(p);
-      else if (e.isFile()) {
-        const bytes = readFileSync(join(root, p));
-        h.update(p + '\0' + bytes.length + '\0').update(bytes);
-      }
-    }
-  };
-  walk('tests');
+  hashFolder(h, root, 'tests');
+  return h.digest('hex').slice(0, 16);
+}
+
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+function hashFile(h, root, p) {
+  const bytes = readFileSync(join(root, p));
+  h.update(p + '\0' + bytes.length + '\0').update(bytes);
+}
+function hashFolder(h, root, rel) {
+  for (const e of readdirSync(join(root, rel), { withFileTypes: true }).sort(byName)) {
+    const p = rel + '/' + e.name;
+    if (e.isDirectory()) hashFolder(h, root, p);
+    else if (e.isFile()) hashFile(h, root, p);
+  }
+}
+
+/* The CODE that the tests can load: each module in the root, and each file under `tools/`. A mutation
+   verdict depends on all of it, because the module under test calls others (`clock.js`), and a test can
+   import a tool. The root counts modules only: a run can write its ledger or its report beside them, and
+   that file must not refuse the next resume. A root with no module, or no `tools/` ⇒ a throw. */
+export function codeHash(root) {
+  const h = createHash('sha256');
+  const modules = readdirSync(root, { withFileTypes: true }).filter((e) => e.isFile() && /\.[cm]?js$/.test(e.name));
+  if (!modules.length) throw new Error('codeHash: no module in ' + root);
+  for (const e of modules.sort(byName)) hashFile(h, root, e.name);
+  hashFolder(h, root, 'tools');
   return h.digest('hex').slice(0, 16);
 }
 
@@ -287,6 +302,33 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     threw = true;
   }
   ok('a root with no tests/ throws, it does not give a hash', threw);
+
+  const refuses = (root) => {
+    try {
+      codeHash(root);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  ok('a root with no tools/ throws, it does not give a code hash', refuses(join(dir, 'root')));
+  md(join(dir, 'root', 'tools', 'lib'), { recursive: true });
+  t('tools/lib/t.mjs', 'one');
+  const c0 = codeHash(join(dir, 'root'));
+  t('run.jsonl', 'a ledger that the run writes');
+  t('out.json', '{}');
+  t('tests/a.js', 'three');
+  ok('CONTROL: a ledger, a report and a test do not move the code hash', codeHash(join(dir, 'root')) === c0);
+  t('src.js', 'y');
+  const c1 = codeHash(join(dir, 'root'));
+  ok('a changed root module moves the code hash', c1 !== c0);
+  t('tools/lib/t.mjs', 'two');
+  const c2 = codeHash(join(dir, 'root'));
+  ok('a changed tool in a subfolder moves it', c2 !== c1);
+  t('new.cjs', '');
+  ok('a new empty root module moves it', codeHash(join(dir, 'root')) !== c2);
+  md(join(dir, 'bare', 'tools'), { recursive: true });
+  ok('a root with no module throws', refuses(join(dir, 'bare')));
 
   const e = new ResumeLedger(join(dir, 'absent.jsonl'), 'FP1').load();
   ok('an absent ledger is empty and NOT stale — a first run is not a refusal', e.size === 0 && e.stale === false);
