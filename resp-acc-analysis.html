@@ -3080,8 +3080,8 @@ function _motionEffortSeries(json, t0Ms) {
 /* MotionDex body-position track → the SAME { tMs, pos } series shape ECGDex/PpgDex publish
    (MULTI-SENSOR-DERIVATIONS §1.2). MotionDex emits posture as `posture_change` ganglior_events — a
    RUN-LENGTH encoding (a position holds until the next change), which is why it must be expanded here
-   rather than exported densely: the step form is compact on the bus, and `posAt()` downstream matches on
-   NEAREST-sample-within-10-min, which would miss a position that legitimately held for hours.
+   rather than exported densely. `labelPositionalApnea` reads this series only to choose the source of the
+   positions; the position of an event comes from the measured spans (`_postureGrid`).
    Hold-last-value from each change up to a bounded MAX-HOLD horizon (NOT to the recording end).
 
    TRI-STATE PARITY (audit B·3a — a sensor-off gap must not fabricate a posture). MotionDex exports
@@ -3089,10 +3089,10 @@ function _motionEffortSeries(json, t0Ms) {
    the bus carries NO gap marker — a position that genuinely held for hours and a sensor-off gap AFTER
    that position are INDISTINGUISHABLE here (both are just "no further posture_change"). The old code
    hold-last-value-expanded the final transition all the way to t0Ms+durSec*1000, so a single early
-   snapshot fabricated a whole night's posture; posAt() (nearest-within-10-min) then always found that
+   snapshot fabricated a whole night's posture; a nearest-label lookup then always found that
    fabricated value and positionalApnea() counted the apnea as supine/nonsupine — a MANUFACTURED clinical
    finding. Cap the hold at _MOTION_POS_MAX_HOLD_MS and emit NO sample beyond it, so during an un-held span
-   posAt() finds nothing within its window → positionalApnea() takes its unknown++ path (leaving the
+   the lookup found nothing and the count took its unknown++ path (leaving the
    supine/nonsupine DENOMINATOR), matching how _motionEffortSeries.present / _motionActivitySeries.moving
    drop a null gap epoch from their consumers' denominators. This is the Integrator-side stopgap; the real
    fix (MotionDex emitting an explicit gap/'unknown' marker on the bus) lives in motiondex-dsp.js.
@@ -3105,7 +3105,7 @@ function _motionEffortSeries(json, t0Ms) {
    distribution: within it we still hold-last-value (as MotionDex's run-length encoding intends); beyond it
    the leg abstains rather than invent a posture. _ecgPostureSeries (chest strap, higher §1.2 priority) is
    unaffected — it pushes only REAL samples and so already returns null during gaps. */
-var _MOTION_POS_CAD_MS = 60000; // expansion cadence — well inside posAt()'s 10-min match window
+var _MOTION_POS_CAD_MS = 60000; // expansion cadence
 var _MOTION_POS_MAX = 5000; // hard cap so a pathological export can't blow up memory
 var _MOTION_POS_MAX_HOLD_MS = 3600000; // 60 min — max span a single posture snapshot is trusted without a refresh
 /* A `mount-unknown` epoch is a measurement: the body is neither supine nor prone, and the node cannot name
@@ -3202,8 +3202,8 @@ function _ecgPostureSeries(json, t0Ms) {
   return out;
 }
 
-/* THE TIME IN EACH POSITION (#29778). `summary.posture` holds points for a nearest-point lookup and holds
-   a label for up to 60 minutes, so no hours can come from it. This list holds only the spans that the node
+/* THE TIME IN EACH POSITION (#29778). `summary.posture` holds points, and it holds
+   a label for up to 60 minutes, so no hours and no position of an event can come from it. This list holds only the spans that the node
    measured: the 5-minute epochs of ECGDex and PpgDex, and `motion.postureRuns` of MotionDex. A span with no
    label counts as no position. `mount` is what the node wrote, and null when it wrote nothing. `oldAxis` is
    true for a chest or motion export with no axis rule 2; PpgDex has its own rule and never had that fault. */
@@ -3830,7 +3830,8 @@ function _normalizeFile(json, filename) {
   // ── R2 GUARD: every recognized node must resolve to a registered color + a
   //    summary adapter, or it silently becomes grey "Unknown" and drops out of
   //    fusion (the PpgDex bug). Surface it loudly instead of failing quietly. ──
-  var KNOWN_NODES = ['ECGDex', 'OxyDex', 'GlucoDex', 'PulseDex', 'PpgDex', 'HRVDex', 'CPAPDex', 'MotionDex'];
+  // EEGDex has no summary adapter: it gives its sleep stages through `series.stage`, and two pages use them.
+  var KNOWN_NODES = ['ECGDex', 'OxyDex', 'GlucoDex', 'PulseDex', 'PpgDex', 'HRVDex', 'CPAPDex', 'MotionDex', 'EEGDex'];
   if (node !== 'Unknown' && KNOWN_NODES.indexOf(node) < 0) {
     warnings.push('Node "' + node + '" is not registered in the Integrator (no color / summary adapter) — ' + 'it will load but be excluded from fusion. Add it to NODE_COLORS + the summary branch.');
   }
@@ -5396,7 +5397,7 @@ function _poissonSf(k, lam) {
 }
 
 /* §∅ — AN UNMEASURED POSTURE IS NOT A NON-SUPINE POSTURE ────────────────────────
-   `posAt` answers with the node's own posture LABEL, and that vocabulary carries `unknown` for an
+   A posture part carries the node's own posture LABEL, and that vocabulary carries `unknown` for an
    epoch the node LOOKED AT and would not name: MotionDex writes it when gravity magnitude falls
    outside 0.4–2.0 g (moving or off-body), ECGDex when the ACC window is blanked or too thin. The
    old test `/supine|back/.test(p)` sent every one of those to `nonsupine`, so nine refused epochs
@@ -5500,6 +5501,43 @@ function _posRateGroup(pos, oldAxis) {
   if (oldAxis) return 'notNamed';
   return /upright|sitting|standing/.test(s) ? 'upright' : 'other';
 }
+/* The measured parts of the night, cut to the intervals of `covered`. `spans` have a position and do not
+   overlap: each measured minute counts one time, also when two records of one source hold it. */
+function _positionSpans(grids, covered) {
+  var cut = [];
+  (grids || []).forEach(function (g) {
+    if (!g) return;
+    g.spans.forEach(function (sp) {
+      covered.forEach(function (iv) {
+        var a = Math.max(sp.startMs, iv[0]),
+          b = Math.min(sp.endMs, iv[1]);
+        if (b > a) cut.push({ a: a, b: b, grp: _posRateGroup(sp.pos, g.oldAxis), pos: sp.pos, grid: g });
+      });
+    });
+  });
+  var spans = [],
+    end = -Infinity;
+  cut
+    .filter(function (c) {
+      return c.grp != null;
+    })
+    .sort(function (x, y) {
+      return x.a - y.a || x.b - y.b;
+    })
+    .forEach(function (c) {
+      var a = Math.max(c.a, end);
+      if (c.b > a) spans.push({ a: a, b: c.b, grp: c.grp, pos: c.pos, grid: c.grid });
+      end = Math.max(end, c.b);
+    });
+  return { cut: cut, spans: spans };
+}
+function _spanAt(spans, tMs) {
+  return (
+    spans.filter(function (s) {
+      return tMs >= s.a && tMs < s.b;
+    })[0] || null
+  );
+}
 /* `events` = confirmed events (tMs) · `grids` = the `postureGrid` of each record of ONE source ·
    `covered` = the merged intervals that the events come from. */
 function positionalRates(events, grids, covered) {
@@ -5523,34 +5561,10 @@ function positionalRates(events, grids, covered) {
     return out;
   }
   if (!covered || !covered.length) return refuse('no-shared-hours', 'the oxygen record and the heart record share no time');
-  // Each measured minute counts one time, also when two records of one source hold it.
-  var cut = [];
-  (grids || []).forEach(function (g) {
-    if (!g) return;
-    g.spans.forEach(function (sp) {
-      covered.forEach(function (iv) {
-        var a = Math.max(sp.startMs, iv[0]),
-          b = Math.min(sp.endMs, iv[1]),
-          grp = _posRateGroup(sp.pos, g.oldAxis);
-        if (b > a) cut.push({ a: a, b: b, grp: grp, grid: g });
-      });
-    });
-  });
+  var parts = _positionSpans(grids, covered),
+    cut = parts.cut,
+    spans = parts.spans;
   if (!cut.length) return refuse('no-position-hours', 'the file holds no list of the time in each position');
-  var known = cut
-    .filter(function (c) {
-      return c.grp != null;
-    })
-    .sort(function (x, y) {
-      return x.a - y.a || x.b - y.b;
-    });
-  var spans = [],
-    end = -Infinity;
-  known.forEach(function (c) {
-    var a = Math.max(c.a, end);
-    if (c.b > a) spans.push({ a: a, b: c.b, grp: c.grp, grid: c.grid });
-    end = Math.max(end, c.b);
-  });
   var ms = { supine: 0, other: 0, upright: 0, notNamed: 0 },
     n = { supine: 0, other: 0, upright: 0, notNamed: 0 },
     nNone = 0,
@@ -5568,9 +5582,7 @@ function positionalRates(events, grids, covered) {
     }
   });
   events.forEach(function (e) {
-    var hit = spans.filter(function (s) {
-      return e.tMs >= s.a && e.tMs < s.b;
-    })[0];
+    var hit = _spanAt(spans, e.tMs);
     if (!hit) {
       nNone++;
       return;
@@ -5673,73 +5685,59 @@ function _gridInFrameOf(r, ref) {
 function labelPositionalApnea(recs, apneaResult) {
   if (!apneaResult || !apneaResult.findings.length) return null;
   var ecg = _byNode(recs, 'ECGDex');
-  var posture = [];
-  ecg.forEach(function (g) {
-    if (g.summary && g.summary.posture) posture = posture.concat(g.summary.posture);
-  });
-  posture = posture
-    .filter(function (p) {
-      return p.tMs != null;
-    })
-    .sort(function (a, b) {
-      return a.tMs - b.tMs;
+  var has = function (node) {
+    return _byNode(recs, node).some(function (g) {
+      return g.summary && g.summary.posture && g.summary.posture.length;
     });
+  };
   // Posture-source precedence (§1.2): ECGDex chest strap → MotionDex IMU → PpgDex limb ACC.
   // MotionDex is a purpose-built IMU node and outranks a limb-worn optical device, but sits BELOW the
   // chest strap because its body frame is UNCALIBRATED (the posture label is experimental-tier in
   // motiondex-registry.js — Rocha'26 reaches its F1 only after a calibration step MotionDex doesn't do).
-  var src = 'chest-acc';
-  if (!posture.length) {
-    var motion = _byNode(recs, 'MotionDex');
-    motion.forEach(function (g) {
-      if (g.summary && g.summary.posture) posture = posture.concat(g.summary.posture);
-    });
-    posture = posture
-      .filter(function (p) {
-        return p.tMs != null;
-      })
-      .sort(function (a, b) {
-        return a.tMs - b.tMs;
-      });
-    if (posture.length) src = 'motion-acc';
-  }
-  if (!posture.length) {
-    var ppg = _byNode(recs, 'PpgDex');
-    ppg.forEach(function (g) {
-      if (g.summary && g.summary.posture) posture = posture.concat(g.summary.posture);
-    });
-    posture = posture
-      .filter(function (p) {
-        return p.tMs != null;
-      })
-      .sort(function (a, b) {
-        return a.tMs - b.tMs;
-      });
-    if (posture.length) src = 'limb-acc';
-  }
-  if (!posture.length) return { available: false, note: 'No ACC / body-position series in any node export — positional analysis unavailable.' };
-  function posAt(tMs) {
-    var best = null,
-      bd = 1e12;
-    posture.forEach(function (p) {
-      var d = Math.abs(p.tMs - tMs);
-      if (d < bd) {
-        bd = d;
-        best = p;
-      }
-    });
-    return best && bd <= 10 * 60000 ? /** @type {any} */ (best).pos : null;
-  }
+  var src = has('ECGDex') ? 'chest-acc' : has('MotionDex') ? 'motion-acc' : has('PpgDex') ? 'limb-acc' : null;
+  if (!src) return { available: false, note: 'No ACC / body-position series in any node export — positional analysis unavailable.' };
   var supine = 0,
     nonsupine = 0,
     unknownNoSample = 0,
     unknownRefused = 0,
     unknownUnrecognised = 0;
+  /* THE FINDING IS A COMPARISON OF RATES (`positionalRates`). The share below stays in the export under its
+     old name, and it decides nothing. The grids come from the ONE source that has the positions. */
+  var srcNode = src === 'chest-acc' ? 'ECGDex' : src === 'motion-acc' ? 'MotionDex' : 'PpgDex';
+  var desatRecs = recs.filter(function (r) {
+    return r && !r.dateUnknown && Array.isArray(r.events) && _eventsOfType(r, APNEA_DESAT_TYPES).length;
+  });
+  var cardiac = ecg.concat(_byNode(recs, 'PpgDex')),
+    observer = desatRecs.length && cardiac.length ? pickDesatObserver(desatRecs, cardiac) : null,
+    observerRecs = observer ? observer.recs : desatRecs;
+  var grids = _byNode(recs, srcNode).map(function (r) {
+      return _gridInFrameOf(r, observerRecs[0]);
+    }),
+    covered = _desatUnion(observerRecs, cardiac).merged,
+    rates = positionalRates(apneaResult.findings, grids, covered);
+  /* THE POSITION OF ONE EVENT (Tern #31863, point 4) comes from the measured part that holds it, and from the
+     same parts as the rates, so the two counts agree. The nearest START of a 5-minute part gave an event in the
+     second half of a part the position of the next part. No part there means null and a reason. A label that the
+     rates cannot trust (`notNamed`: no known mount, or the old axis rule) says "not on the back" and no more, with the reason beside it. */
+  var parts = _positionSpans(grids, covered && covered.length ? covered : [[-Infinity, Infinity]]);
   apneaResult.findings.forEach(function (f) {
-    var p = posAt(f.tMs);
+    var hit = _spanAt(parts.spans, f.tMs) || _spanAt(parts.cut, f.tMs),
+      cls = _postureClass(hit && hit.pos),
+      known = cls === 'supine' || cls === 'nonsupine',
+      wide = known && hit.grp === 'notNamed';
     f.meta = f.meta || {};
-    f.meta.position = p;
-    var cls = _postureClass(p);
+    f.meta.position = !known ? null : wide ? _POS_NOT_NAMED : hit.pos;
+    f.meta.positionReason = wide
+      ? hit.pos === _POS_NOT_NAMED
+        ? 'mount-unknown'
+        : 'old-axis-rule'
+      : known
+        ? null
+        : cls === 'refused'
+          ? 'position-refused'
+          : cls === 'unrecognised'
+            ? 'position-unrecognised'
+            : 'no-position-sample';
     if (cls === 'supine') supine++;
     else if (cls === 'nonsupine') nonsupine++;
     else if (cls === 'refused') unknownRefused++;
@@ -5749,22 +5747,6 @@ function labelPositionalApnea(recs, apneaResult) {
   var unknown = unknownNoSample + unknownRefused + unknownUnrecognised;
   var measured = supine + nonsupine;
   var rate = measured > 0 ? supine / measured : null;
-  /* THE FINDING IS A COMPARISON OF RATES (`positionalRates`). The share below stays in the export under its
-     old name, and it decides nothing. The grids come from the ONE source that placed the events. */
-  var srcNode = src === 'chest-acc' ? 'ECGDex' : src === 'motion-acc' ? 'MotionDex' : 'PpgDex';
-  var desatRecs = recs.filter(function (r) {
-    return r && !r.dateUnknown && Array.isArray(r.events) && _eventsOfType(r, APNEA_DESAT_TYPES).length;
-  });
-  var cardiac = ecg.concat(_byNode(recs, 'PpgDex')),
-    observer = desatRecs.length && cardiac.length ? pickDesatObserver(desatRecs, cardiac) : null,
-    observerRecs = observer ? observer.recs : desatRecs;
-  var rates = positionalRates(
-    apneaResult.findings,
-    _byNode(recs, srcNode).map(function (r) {
-      return _gridInFrameOf(r, observerRecs[0]);
-    }),
-    _desatUnion(observerRecs, cardiac).merged
-  );
   var onBody = rates.mount === POSRATE_MOUNT;
   var positional = rates.positional,
     positionalReason = rates.reason;
@@ -5997,7 +5979,8 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
   var ecg = _byNode(recs, 'ECGDex'),
     glu = _byNode(recs, 'GlucoDex');
   if (!ecg.length || !glu.length) return null;
-  var pairs = [];
+  var pairs = [],
+    nights = {}; // noon-to-noon day → its longest pair that carries both values
   ecg.forEach(function (g) {
     glu.forEach(function (c) {
       var win = overlapInterval(g, c);
@@ -6021,34 +6004,35 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
         cv = c.summary && c.summary.glucoseCV;
         dawn = c.summary && c.summary.dawnSurge;
       }
-      pairs.push({ ecg: g.label, glu: c.label, overlapMin: win.overlapMin, slope: slope, glucoseCV: cv, dawnSurge: dawn, coverage: coverage, windowed: windowed });
+      var day = Math.floor((win.startMs - 43200000) / 86400000),
+        ms = win.endMs - win.startMs,
+        best = nights[day];
+      if (slope != null && cv != null && (!best || ms > best.ms || (ms === best.ms && win.startMs < best.startMs))) nights[day] = { ms: ms, startMs: win.startMs, slope: slope, cv: cv };
+      pairs.push({ ecg: g.label, glu: c.label, startMs: win.startMs, overlapMin: win.overlapMin, slope: slope, glucoseCV: cv, dawnSurge: dawn, coverage: coverage, windowed: windowed });
     });
   });
   if (!pairs.length) return null;
-  // r from paired (slope, CV) across overlapping nights when ≥3 pairs; else directional single-pair note
+  // r from paired (slope, CV), and only with three nights or more
   var xs = [],
     ys = [];
-  pairs.forEach(function (p) {
-    if (p.slope != null && p.glucoseCV != null) {
-      xs.push(p.slope);
-      ys.push(p.glucoseCV);
-    }
-  });
-  var r = xs.length >= 3 ? pearson(xs, ys) : null;
-  /* Single-pair directional estimate: positive slope + elevated CV ⇒ positive coupling.
-     DEEP-AUDIT-2026-07-11 §13: this used to fall back to `p0.slope` ALONE. With glucoseCV absent (which
-     it ALWAYS was on a ganglior export — see the read-chain fix above) it still published a confident
-     glucose⟷autonomic coupling of 0.44 with n=0, computed entirely from the ECG side. A coupling between
-     two signals cannot be estimated from one of them: it now requires the pair to actually CARRY a
-     glucose value, and is null (with a reason) otherwise. */
-  var directional = null;
-  if (r == null && pairs.length) {
-    var p0 = pairs.find(function (p) {
-      return p.slope != null && p.glucoseCV != null;
+  Object.keys(nights)
+    .sort(function (a, b) {
+      return Number(a) - Number(b);
+    })
+    .forEach(function (k) {
+      xs.push(nights[k].slope);
+      ys.push(nights[k].cv);
     });
-    if (p0) directional = clamp(0.5 + clamp(p0.slope, -0.5, 0.5), 0, 1);
-  }
-  var value = r != null ? r : directional != null ? +directional.toFixed(2) : null;
+  /* FEWER THAN THREE NIGHTS GIVE NO VALUE (Tern #31849 §5). This arm once gave `0.5 + slope` for one
+     night. No glucose value changed that number, so it was not a coupling. Now the value is null, and
+     `reason` and `nNights` say why. Files are not nights: one long glucose file meets each ECG file of a
+     night, so the nights are counted by the noon-to-noon day in which the shared time starts. */
+  var nNights = Object.keys(nights).length;
+  // equal values have no spread; the rounding of their mean can leave a tiny one, so compare the values
+  var changes = function (v) {
+    return v !== this[0];
+  };
+  var r = nNights >= 3 && xs.some(changes, xs) && ys.some(changes, ys) ? pearson(xs, ys) : null;
   var nGlucose = 0,
     nSlope = 0;
   pairs.forEach(function (p) {
@@ -6060,29 +6044,32 @@ function fuseAutonomicGlycemic(recs, dtMs, opts2) {
      nothing told a reader WHICH of the three absences it had met or over what population. The prose
      `note` carried the distinction, and prose is not machine-readable: a consumer of the export, and
      the KPI strip beside the card, both read the dash as one state. The token below names the state,
-     and the three counts name the populations the arms ran over. `n` stays the count of pairs that
-     carried BOTH values, because that is the Pearson denominator. */
-  var reason = r != null ? 'pearson' : directional != null ? 'single-pair-directional' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : 'no-paired-slope-and-cv';
+     and the counts name the populations. `n` is the Pearson denominator: one pair for each
+     night that carried BOTH values, so it equals `nNights`. `nPairs` keeps the count of all pairs. */
+  var reason = r != null ? 'pearson' : !anyGlucose ? 'no-glucose-cv' : nSlope === 0 ? 'no-autonomic-slope' : !xs.length ? 'no-paired-slope-and-cv' : nNights < 3 ? 'too-few-nights' : 'no-spread'; // three nights, and one of the two values never changes
   return {
     pairs: pairs,
     r: r,
-    directional: directional != null ? +directional.toFixed(2) : null,
-    glucoseAutonomicCorrelation: value,
+    directional: null, // no night count gives a direction; the key stays for a reader of an older export
+    glucoseAutonomicCorrelation: r,
     n: xs.length,
+    nNights: nNights,
     nPairs: pairs.length,
     nSlope: nSlope,
     nGlucose: nGlucose,
     reason: reason,
     note:
       r != null
-        ? 'Pearson r over ' + xs.length + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Directional, small n.'
-        : reason === 'single-pair-directional'
-          ? 'Single overlapping night — directional estimate only (need ≥3 nights for a correlation). Rising autonomic instability co-travels with glycemic variability.'
+        ? 'Pearson r over ' + nNights + ' overlapping nights between ECG autonomic-instability slope and CGM glucose variability. Small n.'
+        : reason === 'too-few-nights'
+          ? nNights + (nNights === 1 ? ' night has' : ' nights have') + ' both values. A correlation needs 3.'
           : reason === 'no-glucose-cv'
             ? 'No glucose variability reached the fusion (the CGM export carried no CV on the overlapping window), so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
             : reason === 'no-autonomic-slope'
               ? 'No overlapping night carried an autonomic-instability slope, so an autonomic⟷glycemic coupling CANNOT be estimated — a coupling needs both signals. Reported as unknown, not zero.'
-              : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so neither arm could run on a pair. Reported as unknown, not zero.'
+              : reason === 'no-spread'
+                ? nNights + ' nights have both values, but one of the two values is the same on each night. A correlation needs values that change.'
+                : 'No single overlapping night carried BOTH an autonomic slope and a glucose CV, so no pair has the two values. Reported as unknown, not zero.'
   };
 }
 
@@ -12515,6 +12502,18 @@ function _shiftRec(r, shift, keepHeartRate) {
       copy.summary[k7] = _movedRows(copy.summary[k7], 'tMs');
     });
   }
+  /* The spans of the positions ride the clock of their labels (Tern #31863, point 5). Left behind, they placed
+     moved events in the position of another minute. */
+  var grid = copy.summary && copy.summary.postureGrid;
+  if (grid && Array.isArray(grid.spans)) {
+    copy.summary = Object.assign({}, copy.summary, {
+      postureGrid: Object.assign({}, grid, {
+        spans: grid.spans.map(function (sp) {
+          return _moved(sp, ['startMs', 'endMs']);
+        })
+      })
+    });
+  }
   if (copy.beats && copy.beats.tMs && typeof copy.beats.tMs.map === 'function') {
     copy.beats = Object.assign({}, copy.beats, {
       tMs: copy.beats.tMs.map(function (b) {
@@ -13308,19 +13307,12 @@ function runFusion(recs, opts) {
     findings.push({
       tMs: startMs ?? null,
       type: 'glucose_autonomic_correlation',
-      /* ── ∅ ONE CONFIDENCE CANNOT STAND FOR TWO ARMS ───────────────────────────────
-         `glucoseAutonomicCorrelation` carries a Pearson r over >=3 overlapping nights, or, with
-         fewer, the single-pair directional estimate `0.5 + clamp(slope)`. The two arms published
-         one hard-coded conf of 0.6, so a correlation over seven nights and a one-night direction
-         read equally trustworthy. Nothing measures a confidence for the directional arm, so it
-         reports null, which `integrator-render.js` already draws as an em dash. `meta.basis` names
-         the arm, so a reader no longer has to parse `note` to learn which one answered.
-         PROVENANCE: the 0.6 is a heuristic constant which predates this change, and no paper sets
-         it. This change narrows what it covers to the pearson arm alone. */
-      conf: autoGly.r != null ? 0.6 : null,
+      /* The finding exists only with a Pearson r over three nights or more. PROVENANCE: the 0.6 is a
+         heuristic constant, and no paper sets it. `meta.basis` names the method. */
+      conf: 0.6,
       nodes: ['ECGDex', 'GlucoDex'],
       sources: [],
-      meta: { r: autoGly.r, directional: autoGly.directional, n: autoGly.n, basis: autoGly.r != null ? 'pearson' : 'directional' },
+      meta: { r: autoGly.r, directional: null, n: autoGly.n, nNights: autoGly.nNights, basis: 'pearson' },
       note: autoGly.note
     });
   }

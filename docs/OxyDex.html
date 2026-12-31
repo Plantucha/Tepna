@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bfc0e7edd362" data-compute-hash="ca8a84e4717e">
+<html lang="en" data-manifest-hash="57bf2efff2ea" data-compute-hash="ca8a84e4717e">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-N2dpkARKFuf5r/5kwNidYDx1OKdI49cH51XDrWS1uzA=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-UYpiRhMwblZW7iIrgGGAYaSBDKxN71ibWmMnJE9jvtY=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-16bZ41wUoQcJHmKxQUNrHo/RT0Dkq+iYmv3Jkoql4h8=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5L61qba5GFHzPjETjT7F2F8aFgea1dPrLEg/gOxVzJI=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-Fh4kwf51YkUu8fmgsGtdVvt5GtD5/EdkJkhu0IiyKTo=' 'sha256-Hc4yOZ8WGKyLpru6JvaqRP+5BVzI6s67w8edqhhHAMA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NAPcPi5qAzsnnswYB07Zu6JPXxoPNeJOe3IJuIPtP14=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-T3MIH/6/6Nn+pux/qA2MTzptYM9q9IFtSWBOBMUoCnU=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dmBa0+WPX+xlwh5DJuBN6GD0wctS4i2BmX7A0EZqU+4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-jmJk6OWyrNG19hsp4MqB4ppAUXmEoWFPcCJz2KvB7Qk=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-zmSRhz1gHChbxpNTi2/sLoPufyr9Sh7vrY5vM8aeCbw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v5.1.0</title>
@@ -6837,6 +6837,7 @@ body[data-mode="advanced"] .ox-sec[data-tier="secondary"], body[data-mode="resea
 .ox-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--text); }
 .ox-fold[open] > summary { margin-bottom: 12px; }
 .ox-sec .smart-summary, .ox-fold .smart-summary { margin: 0; padding: 0; border: 0; background: none; }
+.ox-net .chart-wrap + .cite-note { margin-top: 8px; }
 .ox-sec .chart-svg { background: none; border: 0; border-radius: 0; padding: 0; }
 .ox-sec .chart-svg text { fill: var(--text3); }
 .ox-sec .chart-title .ev, .ox-line .ev { margin: 0 4px; }
@@ -6981,8 +6982,6 @@ body.dx-paper main .chart-grid.chart-grid { grid-template-columns: minmax(0, 1fr
   .proj-range { background: var(--surface2) !important; }
   body.oxy-review .dx-foot { display: none !important; }
 }
-/* The stage names of the strip are white in the drawing, and a light card hides white words. */
-body.light .ox-net svg.hypnogram text { fill: var(--text); opacity: 1; }
 /* Two controls had a fixed dark ground, so they were dark grey on the light page. */
 body.light main :is(.gc-btn-group, .proj-range) { background: var(--surface2); }
 body.light main .global-controls { background: var(--surface); }
@@ -36887,17 +36886,42 @@ function nightTraceSvg(arr, t0Ms, opts) {
   }
   return makeSVG(W, H, g);
 }
+/** The time axis that Asleep / Awake and Sleep Stages share: one left edge, one right edge and one row of labels, so a
+    reader can compare the two charts. A night with no start time shows the hours from the start of the file. */
+function _ntAxis(t0Ms, nSec, H) {
+  var W = _ntPhone() ? 360 : 680,
+    l = 62,
+    r = 10;
+  var sx = function (sec) {
+    return l + (Math.min(sec, nSec) / nSec) * (W - l - r);
+  };
+  var ticks = '';
+  for (var k = 0; k <= 4; k++) {
+    var xs = (nSec * k) / 4;
+    ticks +=
+      '<text x="' +
+      sx(xs).toFixed(1) +
+      '" y="' +
+      (H - 6) +
+      '" fill="' +
+      C.text +
+      '" font-size="9" text-anchor="' +
+      (k === 0 ? 'start' : k === 4 ? 'end' : 'middle') +
+      '">' +
+      (t0Ms == null ? (xs / 3600).toFixed(1) + ' h' : _ntClock(t0Ms, xs)) +
+      '</text>';
+  }
+  return { W: W, l: l, r: r, sx: sx, ticks: ticks };
+}
 /** Asleep/Awake strip on the traces' time axis: two lanes, one bar per run, a null run left blank. */
 function sleepWakeSvg(sw, t0Ms, nSec) {
-  var W = _ntPhone() ? 360 : 680,
-    H = _ntPhone() ? 90 : 70,
-    P = { l: 62, r: 10, t: 6, b: 20 },
-    pw = W - P.l - P.r,
+  var H = _ntPhone() ? 90 : 70,
+    ax = _ntAxis(t0Ms, nSec, H),
+    W = ax.W,
+    sx = ax.sx,
+    P = { l: ax.l, r: ax.r, t: 6, b: 20 },
     lane = (H - P.t - P.b) / 2,
     g = '';
-  var sx = function (sec) {
-    return P.l + (Math.min(sec, nSec) / nSec) * pw;
-  };
   var endSec = sw.nEpochs * sw.epochSec;
   [
     ['Awake', 0],
@@ -36925,22 +36949,7 @@ function sleepWakeSvg(sw, t0Ms, nSec) {
       (wake ? C.amber : C.purple) +
       '" opacity=".85"/>';
   });
-  for (var k = 0; k <= 4; k++) {
-    var xs = (nSec * k) / 4;
-    g +=
-      '<text x="' +
-      sx(xs).toFixed(1) +
-      '" y="' +
-      (H - 6) +
-      '" fill="' +
-      C.text +
-      '" font-size="9" text-anchor="' +
-      (k === 0 ? 'start' : k === 4 ? 'end' : 'middle') +
-      '">' +
-      _ntClock(t0Ms, xs) +
-      '</text>';
-  }
-  return makeSVG(W, H, g);
+  return makeSVG(W, H, g + ax.ticks);
 }
 /** Minutes at each whole SpO₂ percent, lo..100. An absent second counts in no bin. */
 function spo2HistSvg(sp, lo) {
@@ -37013,13 +37022,64 @@ function _oxyBadgeById(id) {
   var d = window.MetricRegistry.entry(window.OXY_REGISTRY, id);
   return window.MetricRegistry.badge(d.evidence, d.cite);
 }
-/** The stager writes the stage names on the first epochs of the strip. This moves them into a column at the left, so a reader sees both. */
-function oxyStripNames(svg) {
-  return svg
-    .replace(/viewBox="0 0 (\d+) /, function (_m, w) {
-      return 'viewBox="-46 0 ' + (+w + 46) + ' ';
-    })
-    .replace(/<text x="2"/g, '<text x="-44"');
+/** The words for the reasons that the stager gives with an epoch of no stage. */
+var OXY_NO_STAGE = { 'spo2-unmeasured': 'too few oxygen values', 'no-spo2-block': 'no oxygen signal', 'no-pulse-block': 'no pulse signal' };
+function oxyNoStage(reason) {
+  return OXY_NO_STAGE[reason] || (reason ? String(reason) : 'no reason given');
+}
+/** The stages of the night as a step chart: the rows, the colors, the height and the line of the chart in ECGDex. Epochs
+    of one stage that follow each other are one bar, so no thin line stands between them.
+    §∅ — an epoch with no stage draws no bar. Its time is hatched with its reason, and the line stops there. */
+function oxyStageSvg(out, t0Ms) {
+  var H = _ntPhone() ? 200 : 230,
+    nSec = out.nEpochs * out.epochSec + out.droppedSec,
+    ax = _ntAxis(t0Ms, nSec, H),
+    top = 24, // the room for the line about the hatching
+    foot = H - 32,
+    rows = { wake: ['Wake', C.amber], rem: ['REM', C.purple], light: ['Light', C.teal], deep: ['Deep', C.blue] },
+    names = Object.keys(rows),
+    parts = window.DexParts,
+    gid = 'ox' + Math.random().toString(36).slice(2, 7),
+    runs = [],
+    why = [],
+    g = '',
+    bars = '',
+    line = '',
+    hatch = '',
+    down = false;
+  var yOf = function (name) {
+    return top + (names.indexOf(name) / 3) * (foot - top);
+  };
+  names.forEach(function (name) {
+    var y = yOf(name);
+    g += '<text x="' + (ax.l - 5) + '" y="' + (y + 3).toFixed(1) + '" fill="' + C.text + '" font-size="9" text-anchor="end">' + rows[name][0] + '</text>';
+    g += '<line x1="' + ax.l + '" y1="' + y.toFixed(1) + '" x2="' + (ax.W - ax.r) + '" y2="' + y.toFixed(1) + '" stroke="' + C.grid + '"/>';
+  });
+  out.epochs.forEach(function (e, i) {
+    var name = e.stage == null ? null : String(e.stage).toLowerCase(),
+      ok = name != null && !!rows[name],
+      reason = ok ? null : oxyNoStage(name == null ? e.reason : 'unknown stage name'),
+      last = runs[runs.length - 1];
+    if (last && last.name === (ok ? name : null) && last.reason === reason) last.b = i + 1;
+    else runs.push({ name: ok ? name : null, reason: reason, a: i, b: i + 1 });
+    if (reason && why.indexOf(reason) < 0) why.push(reason);
+  });
+  runs.forEach(function (r) {
+    var x0 = ax.sx(r.a * out.epochSec),
+      x1 = ax.sx(r.b * out.epochSec);
+    if (r.name == null) {
+      hatch += parts.hatchRect(gid, x0, x1, top, foot, 'no stage: ' + escHTML(r.reason));
+      down = false;
+      return;
+    }
+    var y = yOf(r.name);
+    bars += '<rect x="' + x0.toFixed(1) + '" y="' + (y - 3).toFixed(1) + '" width="' + Math.max(0.6, x1 - x0).toFixed(1) + '" height="6" fill="' + rows[r.name][1] + '" opacity=".85"/>';
+    line += (down ? 'L' : 'M') + x0.toFixed(1) + ' ' + y.toFixed(1) + ' L' + x1.toFixed(1) + ' ' + y.toFixed(1) + ' ';
+    down = true;
+  });
+  if (hatch) hatch = '<defs>' + parts.hatchDef(gid) + '</defs>' + hatch + parts.hatchNote(ax.W - ax.r, 'no stage' + (why.length === 1 ? ', ' + escHTML(why[0]) : ''));
+  g += hatch + '<path d="' + line + '" fill="none" stroke="' + C.text + '" stroke-opacity=".45" stroke-width="1"/>' + bars + ax.ticks;
+  return makeSVG(ax.W, H, g).replace('<svg ', '<svg role="img" aria-label="Sleep stages of the night, ' + out.nEpochs + ' epochs" ');
 }
 /* THE BUILT-IN NETWORK'S SECTION — the node's one stage source
    (`briefs/KLIMBAT-STAGERS-2026-12-05-BRIEF.md`, units KL-1 and KL-4a). The stager scores a night in
@@ -37031,11 +37091,14 @@ function oxyStripNames(svg) {
    counts EPOCHS. */
 function oxyStageNetInner(n) {
   var out = window.OxyDexStager.netPeek(n);
-  var h = '<div class="sec-label">Sleep Stages — built-in network ' + '<span class="cite-note">(30 s epochs · scored after the night · research aid)</span></div>';
-  if (!out) return h + '<div class="cite-note">scoring this night…</div>';
-  if (out.err) return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div>';
   /* §🎫 — THE BADGE SITS ON THE SERIES, through the registry id `stageNet`. */
-  h +=
+  var h =
+    '<div class="chart-wrap"><div class="chart-title">Sleep Stages · 30-s epochs ' + _oxyBadgeById('stageNet') + '<span class="cite-note">scored after the night by a built-in network</span></div>';
+  if (!out) return h + '<div class="cite-note">scoring this night…</div></div>';
+  if (out.err) return h + '<div class="cite-note">not scored — ' + escHTML(out.err) + '</div></div>';
+  h += oxyStageSvg(out, n.t0Ms) + '</div>';
+  /* The model line, the counts and the longer limits stand in a fold-out, which the shell opens on paper. */
+  var more =
     '<div class="cite-note">' +
     _oxyBadgeById('stageNet') +
     'model <code>' +
@@ -37044,11 +37107,10 @@ function oxyStageNetInner(n) {
     (out.release ? ' · ' + escHTML(String(out.release)) : '') +
     (out.licence ? ' · weights ' + escHTML(String(out.licence)) : '') +
     '</div>';
-  h += oxyStripNames(window.OxyDexStager.stageStripSvg(out.epochs, out.classes, _ntPhone() ? 340 : 640, _ntPhone() ? 80 : 56, 'built-in stage network strip'));
   var firstReason = null;
   for (var i = 0; i < out.epochs.length && firstReason == null; i++) if (out.epochs[i].reason) firstReason = out.epochs[i].reason;
   /* §🎫 — the tally counts epochs of the same series, so it carries the series badge (Shrike 927). */
-  h +=
+  more +=
     '<div class="cite-note">' +
     _oxyBadgeById('stageNet') +
     escHTML(out.scored) +
@@ -37057,13 +37119,13 @@ function oxyStageNetInner(n) {
     ' epochs scored · ' +
     escHTML(out.refused) +
     ' refused' +
-    (firstReason ? ' (' + escHTML(String(firstReason)) + ')' : '') +
+    (firstReason ? ' (' + escHTML(oxyNoStage(firstReason)) + ')' : '') +
     '</div>';
   /* ∅ — a feature window is longer than an epoch, so an epoch inside a dropout can keep a stage. The
      owner's rule keeps the value and asks for the covered span beside it (Tern #26883). */
   var bare = out.scoredWithoutSeconds;
   if (out.scored > 0 && bare)
-    h +=
+    more +=
       '<div class="cite-note">' +
       _oxyBadgeById('stageNet') +
       'scored epochs with no measured second of their own: SpO₂ ' +
@@ -37073,9 +37135,8 @@ function oxyStageNetInner(n) {
       ' (of ' +
       out.scored +
       '; the network reads the signal around them)</div>';
-  if (out.droppedSec > 0) h += '<div class="cite-note">' + _oxyBadgeById('stageNet') + 'the last ' + out.droppedSec + ' s are shorter than one epoch and have no stage</div>';
-  /* What the reader must know beside the strip stays in view: the agreement, the deep amount and the use. The other
-     limits stand in a fold-out, which the shell opens on paper. */
+  if (out.droppedSec > 0) more += '<div class="cite-note">' + _oxyBadgeById('stageNet') + 'the last ' + out.droppedSec + ' s are shorter than one epoch and have no stage</div>';
+  /* What the reader must know beside the chart stays in view: the agreement, the deep amount and the use. */
   var lim = (out.limits || []).map(escHTML);
   var keep = function (t) {
     return /kappa|^Deep amount|not a diagnosis/.test(t);
@@ -37084,8 +37145,8 @@ function oxyStageNetInner(n) {
     return !keep(t);
   });
   h += '<div class="cite-note">' + lim.filter(keep).join(' ') + '</div>';
-  if (rest.length) h += '<details class="acc-details"><summary class="cite-note">More about this network</summary><div class="cite-note">' + rest.join(' ') + '</div></details>';
-  return h;
+  if (rest.length) more += '<div class="cite-note">' + rest.join(' ') + '</div>';
+  return h + '<details class="acc-details"><summary class="cite-note">Model, scored epochs and more limits</summary>' + more + '</details>';
 }
 function oxyStageNetSection(n, idx) {
   if (typeof window === 'undefined' || !window.OxyDexStager || !window.OxyDexStager.netPeek) return '';
@@ -37703,7 +37764,7 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('Sleep Eff', ms2.sleepEff + '%', 'motion=0 time', '') +
-      metric('WASO %', ms2.wasoPct + '%', 'post-onset awake', '') +
+      metric('WASO %', ms2.wasoPct + '%', 'share of 5-minute windows with more than 5 % movement', '') +
       metric('WASO Win', ms2.wasoWindows, '5-min windows', '') +
       metric('Pos Shifts', ms2.posShifts, 'position changes', ms2.posShifts <= 2 ? 'good' : ms2.posShifts <= 4 ? 'warn' : 'bad') +
       '</div>';
@@ -37716,7 +37777,7 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Sleep Architecture <span class="cite-note">(HR-valley ultradian proxy)</span></div>';
     html +=
       '<div class="grid">' +
-      metric('WASO', sla.wasoMin != null ? sla.wasoMin : '—', 'min awake post-onset', '') +
+      metric('WASO', sla.wasoMin != null ? sla.wasoMin : '—', 'minutes with movement after the first sleep', '') +
       metric('SOL', sla.solMin != null ? sla.solMin : '—', 'min to sleep onset', sla.solMin == null ? '' : sla.solMin < 15 ? 'good' : sla.solMin < 30 ? 'warn' : 'bad') +
       metric(
         'Ultradian Cycles',
@@ -44960,8 +45021,9 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
   // ── the cards at the top of each page ───────────────────────────────────
   const hm = (sec) => Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
   const group = (q) => (q && /^Q[1-5]/.test(q) ? `group ${String(q)[1]} of 5 in the SHHS study, 5 is the highest` : null);
-  /* [page, icon, name on the card, name of the tile, unit, text below]. The number, its color, its evidence word and an
+  /* [page, icon, name on the card, name of the tile, unit, text below, tip]. The number, its color, its evidence word and an
      absent value with its reason come from the tile that `nightDetail` wrote. The tile then leaves the page. */
+  const FROM30 = 'The windows start 30 minutes into the file.';
   const CARDS = [
     ['Night', 'bars', 'Oxygen dips of 4 % (ODI-4)', 'ODI-4', '/h', (n, u) => u.replace(/^evt\/hr · /, '').replace(' total', ' dips') + tierText(u)],
     ['Night', 'wave', 'Mean oxygen', 'Mean SpO₂', '%', (_n, u) => u.replace(/^std /, 'standard deviation ')],
@@ -45025,9 +45087,9 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
     ['Pulse', 'bars', 'Coupling', 'Coupling', '%', () => 'dips with a pulse rise'],
     ['Pulse', 'wave', 'CRC index', 'CRC Index', '', () => 'oxygen and pulse together'],
     ['Sleep', 'moon', 'Sleep Eff', 'Sleep Eff', '%', () => 'time with no movement'],
-    ['Sleep', 'clock', 'WASO', 'WASO', 'min', () => 'awake after the first sleep'],
-    ['Sleep', 'clock', 'WASO %', 'WASO %', '%', () => 'awake after the first sleep'],
-    ['Sleep', 'bars', 'WASO windows', 'WASO Win', '', () => 'windows of 5 minutes'],
+    ['Sleep', 'clock', 'WASO', 'WASO', 'min', () => 'minutes with movement after the first sleep'],
+    ['Sleep', 'clock', 'WASO %', 'WASO %', '%', () => 'share of 5-minute windows with more than 5 % movement', FROM30],
+    ['Sleep', 'bars', 'WASO windows', 'WASO Win', '', () => '5-minute windows with more than 5 % movement', FROM30],
     ['Sleep', 'clock', 'SOL', 'SOL', 'min', () => 'time to sleep onset'],
     ['Sleep', 'wave', 'Ultradian cycles', 'Ultradian Cycles', '', () => 'cycles of about 90 minutes'],
     ['Sleep', 'heart', 'HR valleys', 'HR Valleys', '', () => 'low points of the pulse'],
@@ -45070,7 +45132,7 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
       if (grid && grid.matches('.grid') && !grid.children.length) grid.remove();
       if (sec && ![...sec.children].some((x) => !x.matches('.sec-label'))) sec.remove();
     };
-    for (const [page, icon, name, old, unit, below] of CARDS) {
+    for (const [page, icon, name, old, unit, below, tip] of CARDS) {
       const m = tiles.find((x) => x.isConnected && label(x) === old);
       if (!m) continue;
       const u = (m.querySelector('.m-unit') ? m.querySelector('.m-unit').textContent : '').trim(),
@@ -45083,7 +45145,7 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
         ev = m.querySelector('.m-label .ev'),
         note = m.querySelector('.m-label').textContent.trim().slice(old.length).trim();
       out[page] +=
-        `<div class="ov-tile ox-${cls && cls !== 'good' ? TILE[cls] : 'ok'}" data-old="${esc(old)}"><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb">` +
+        `<div class="ov-tile ox-${cls && cls !== 'good' ? TILE[cls] : 'ok'}" data-old="${esc(old)}"${tip ? ` title="${esc(tip)}"` : ''}><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb">` +
         `<div class="ov-tl">${name}${ev ? ev.outerHTML : badge(old)}</div><div class="ov-tv">${esc(minus(v))}${absent || !unit ? '' : `<small>${unit}</small>`}</div>` +
         `<div class="ov-ts">${esc([sub, sub.includes(note) ? '' : note].filter(Boolean).join(' · '))}</div></div></div>`;
       kill(m);
