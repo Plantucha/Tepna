@@ -1803,6 +1803,7 @@ import './glucodex-profile.js';
     dropReads();
     ui('stop');
     emptyPage();
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
   }
   function dropReads() {
     OPEN.clear();
