@@ -21,6 +21,7 @@
 .ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
 .ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
 .ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
 .ld-ask { max-width: 46ch; line-height: 1.5; }
 .ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .ld-main .dx-btn { margin-top: 12px; }
@@ -70,6 +71,7 @@ body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
 }
 @media print {
   #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
 }
