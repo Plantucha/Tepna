@@ -503,11 +503,10 @@
      MOTION_REGISTRY and reds on a drift, with the registry winning.
      WHAT IS IN THIS TABLE, AND WHY FIVE OF THE TEN GRADED IDS ARE NOT. A metric qualifies only if it
      is (a) graded in `motiondex-registry.js` and (b) carried by the `motion` block of the per-session
-     node-export, which is the item this file folds. `activityCounts` fails (b) and the registry says
-     so in its own comment — `totalCounts` is rendered but reaches no committed export. `uprightFrac`,
-     `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
-     and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
-     Adding any of them is a change to `buildNodeExport` first and to this table second. */
+     node-export, which is the item this file folds. `uprightFrac`, `lateralFrac` and `effortPresent`
+     fail (b). `activityCounts` and `effortAmp` met (b) with Tern #32588 (`activityTotalCounts`,
+     `effortAmplitudeG`), and no one has judged a night series of them, so they are not here.
+     Adding one of the other three is a change to `buildNodeExport` first and to this table second. */
   /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
      (unmeasured), never 1 and never the floor. */
   const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);

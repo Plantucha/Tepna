@@ -1700,6 +1700,7 @@
     if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
     return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
   }
+  var MD_POSTURE_EPOCH_SEC = 30; // s: one posture for each epoch, in the engine and in a loaded export
   function postureRuns(position) {
     var track = position && position.hasData ? position.track : null;
     if (!track || !track.length || track[0].tStartMs == null) return null;
@@ -1733,7 +1734,7 @@
     var stuckP = axisStuckRefusal(accRows, unit);
     if (stuckP) return { hasData: false, reason: stuckP.reason, stuckAxes: stuckP.stuckAxes, medianG: stuckP.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
-    var epoch = 30; // s
+    var epoch = MD_POSTURE_EPOCH_SEC;
     var nE = Math.max(1, Math.ceil(durSec / epoch));
     // bucket gravity (slow-averaged XYZ) per epoch via component medians
     var bx = [],
@@ -3957,11 +3958,13 @@
      as it re-cuts its own fixtures, which is why PpgDex did it inside PpgDex and this does it here.
      The shared block needs no edit: it reads `ppm` off the object passed to it, so a disciplined
      view reaches `recording.timing` through the spine unchanged.
-     A REFUSED AXIS PASSES THROUGH UNTOUCHED. Its `ppm` is already absent, so a `drawnColumn` of two
-     nulls would be an empty container standing in for an absence — the very shape §∅ forbids. */
+     A REFUSED AXIS PUBLISHES NO RATE (Tern #32588, 1). `clock.js` refuses a pair of columns over its
+     bound and leaves the rejected figure in `ppm`, so the page and the export quoted a rate that the
+     node had refused. Both figures are null here, and the `reason` of the axis states the cause. There
+     is no `drawnColumn`: this column was not drawn, and an empty container would stand for an absence. */
   function _mdPubRate(ax) {
     var raw = { ppm: ax && ax.ppm != null ? ax.ppm : null, spanPpm: ax && ax.spanPpm != null ? ax.spanPpm : null };
-    if (!(ax && ax.ok === true)) return raw;
+    if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
     if (drawn === false) return raw;
@@ -4650,13 +4653,16 @@
       motion: {
         streams: summary.streams,
         ingest: summary.ingest,
-        supineFrac: summary.position ? summary.position.supineFrac : null,
+        /* A BLOCK THAT REFUSED WHOLE holds a `reason` and none of the values below, and JSON drops an
+           undefined key (Tern #32588, 6). `motionKeep` writes each one as null, and the reason of the
+           block goes into the reason beside it. */
+        supineFrac: summary.position ? motionKeep(summary.position.supineFrac) : null,
         // present only on a refused share, so a measured night keeps its bytes
         ...(summary.position && summary.position.supineFracReason ? { supineFracReason: summary.position.supineFracReason } : {}),
-        dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        dwellFrac: summary.position ? motionKeep(summary.position.dwellFrac) : null,
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
-        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellCoveredEpochs: summary.position ? motionKeep(summary.position.coveredEpochs) : null,
         /* INTEGRATOR-COMPARATORS A4 — THE POSTURE TRACK WITH ITS GAPS. The `posture_change` events drop an
            epoch that holds no posture, so a reader of the events cannot tell a held posture from a sensor
            that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
@@ -4664,7 +4670,7 @@
         postureStream: summary.positionStream || null,
         // Present only when the rule read an epoch.
         ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule, postureMount: summary.position.mount || null } : {}),
-        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? motionKeep(summary.position.lowCoverageEpochs) : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
            `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
@@ -4675,12 +4681,12 @@
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
            had no wrist ACC". The stream arrived; no epoch of it carried a readable stamp. The
            `immobileFracReason` discipline five keys up: unconditional, and null on a measured night. */
-        dwellFracReason: summary.position ? summary.position.dwellFracReason || null : null,
+        dwellFracReason: summary.position ? summary.position.dwellFracReason || summary.position.reason || null : null,
         /* MX-3 (Tern batch 175 F2) — the share of the night's 30 s epochs the actigraphy floor kept, so
            the cross-session fold can weight a night by what it measured. Null when no epoch grid
            exists (no activity block, or a refused duration): an absent grid is not a covered 0. */
         coveredFrac: summary.activity && summary.activity.epochs && summary.activity.epochs.length ? summary.activity.coveredEpochs / summary.activity.epochs.length : null,
-        immobileFrac: summary.activity ? summary.activity.immobileFrac : null,
+        immobileFrac: summary.activity ? motionKeep(summary.activity.immobileFrac) : null,
         /* THE REASON BESIDE THE REFUSAL (row
            `2026-11-08-the-motiondex-clock-seam-reason-is-lost-in-the-export`). `:1089` nulls
            `immobileFrac` on a device-clock seam and writes `immobileFracReason: 'clock-seam'` beside
@@ -4695,8 +4701,11 @@
            separate those two absences. The render note above it tells the seam story in prose, so a
            second token needs its own sentence there. I state that in the PR body rather than borrow
            the seam's words for it. */
-        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || null : null,
-        movementIndex: summary.activity ? summary.activity.movementIndex : null,
+        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || summary.activity.reason || null : null,
+        movementIndex: summary.activity ? motionKeep(summary.activity.movementIndex) : null,
+        /* The night total of the counts (Tern #32588, 4). It is null only when no epoch was covered, or
+           when the block refused, and `accelStatsReason` below names the cause of both. */
+        activityTotalCounts: summary.activity ? motionKeep(summary.activity.totalCounts) : null,
         /* MET-3 · ENMO, MAD and the mean vector magnitude, in g, over the covered epochs that
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
@@ -4763,7 +4772,11 @@
         ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
         constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
-        respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
+        respRateBrpm: summary.effort ? motionKeep(summary.effort.rateBrpm) : null,
+        /* The breath count and the effort RMS of the whole chest recording (Tern #32588, 5). The count is
+           null with the rate, and `respRateReason` names the cause. */
+        respBreathCount: summary.effort ? motionKeep(summary.effort.nBreaths) : null,
+        effortAmplitudeG: summary.effort ? motionKeep(summary.effort.amplitudeG) : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
            it never left the node and the Integrator hardcoded a string over it. A rate whose estimator
@@ -4787,8 +4800,8 @@
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
-        effortCadenceSec: summary.effort ? summary.effort.cadenceSec : null,
-        effortFloorG: summary.effort ? summary.effort.floorG : null,
+        effortCadenceSec: summary.effort ? motionKeep(summary.effort.cadenceSec) : null,
+        effortFloorG: summary.effort ? motionKeep(summary.effort.floorG) : null,
         /* INTEGRATOR-COMPARATORS A1 — the chest rate over the night. `tMs` is the START of a window of
            `respRateWindowSec`, one window each `respRateEpochSec`. A null `brpm` beside a `conf` is a
            recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
@@ -4797,7 +4810,7 @@
               return { tMs: e.tMs, brpm: e.brpm, conf: e.conf, ...(e.reason ? { reason: e.reason } : {}) };
             })
           : null,
-        respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,
+        respRateEpochSec: summary.effort ? motionKeep(summary.effort.rateEpochSec) : null,
         respRateWindowSec: summary.effort ? RR_WIN_SEC : null,
         sqi: sqiPos.value,
         // the reason beside the value, UNCONDITIONALLY and `null` on a measured night (§∅, see sqiExportPair)
@@ -4901,12 +4914,13 @@
 
      PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
      above: it puts each stored value back under the key the renderer reads, and it computes
-     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
-     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
-     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no covered-epoch
+     count for the activity grid and no SQI flag list, so the review names each as absent. The posture
+     track comes back from `postureRuns`. An export from before those runs, the night total of the
+     counts, the breath count or the effort RMS lacks the key, and the review keeps its dash.
 
-     `hasData` states whether the export STORES an answer for the block. A block the node refused
-     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+     `hasData` states whether the export STORES an answer for the block. A block that the node refused
+     has a reason and a null series, so the review keeps it without data and with that reason.
 
      THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
      and `raw` is the reader's own JSON as parsed. */
@@ -4914,14 +4928,30 @@
     return v == null ? null : v;
   }
 
+  /* The epoch track that `postureRuns` folded. A run with no position gives epochs with no position,
+     and each one keeps the reason of its run. Null when the export holds no run. */
+  function motionTrackOf(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var step = MD_POSTURE_EPOCH_SEC * 1000,
+      out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r.startMs !== 'number' || typeof r.endMs !== 'number' || !isFinite(r.startMs) || !isFinite(r.endMs)) return;
+      var n = Math.round((r.endMs - r.startMs) / step);
+      for (var i = 0; i < n; i++) out.push(r.pos == null ? { tStartMs: r.startMs + i * step, pos: 'unknown', reason: motionKeep(r.reason) } : { tStartMs: r.startMs + i * step, pos: r.pos });
+    });
+    return out.length ? out : null;
+  }
+
   function motionReviewSummary(el) {
     var rec = (el && el.recording) || {},
       m = (el && el.motion) || {},
       val = rec.validity || null,
       tim = rec.timing || null;
-    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
-    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
-    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    /* A reason alone proves a stored answer only in an export that lacks the key beside it. A key that is
+       there and null, with a reason, is a block that the node refused whole. */
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellCoveredEpochs != null || (m.dwellFracReason != null && m.dwellCoveredEpochs === undefined);
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || (m.immobileFracReason != null && m.activitySeries === undefined);
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || (m.respRateReason != null && m.effortSeries === undefined);
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -4932,6 +4962,7 @@
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        ...(!hasPos && m.dwellFracReason != null ? { reason: m.dwellFracReason } : {}),
         mount: motionKeep(m.postureMount),
         postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
@@ -4942,10 +4973,12 @@
         coveredEpochs: motionKeep(m.dwellCoveredEpochs),
         lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
         coveredFrac: motionKeep(m.dwellCoveredFrac),
-        track: null
+        epochSec: hasPos ? MD_POSTURE_EPOCH_SEC : null,
+        track: motionTrackOf(m.postureRuns)
       },
       activity: {
         hasData: hasAct,
+        ...(!hasAct && m.immobileFracReason != null ? { reason: m.immobileFracReason } : {}),
         immobileFrac: motionKeep(m.immobileFrac),
         immobileFracReason: motionKeep(m.immobileFracReason),
         movementIndex: motionKeep(m.movementIndex),
@@ -4978,7 +5011,9 @@
         epochSec: motionKeep(m.activityCadenceSec),
         coveredFrac: motionKeep(m.coveredFrac),
         coveredEpochs: null,
-        totalCounts: null,
+        totalCounts: motionKeep(m.activityTotalCounts),
+        // a stored null has a cause, and an absent key has none
+        totalCountsReason: m.activityTotalCounts === null ? motionKeep(m.accelStatsReason) : null,
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
@@ -4988,6 +5023,7 @@
       },
       effort: {
         hasData: hasEff,
+        ...(!hasEff && m.respRateReason != null ? { reason: m.respRateReason } : {}),
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
@@ -4999,8 +5035,8 @@
         floorG: motionKeep(m.effortFloorG),
         rateSeries: Array.isArray(m.respRateSeries) ? m.respRateSeries : null,
         rateEpochSec: motionKeep(m.respRateEpochSec),
-        nBreaths: null,
-        amplitudeG: null
+        nBreaths: motionKeep(m.respBreathCount),
+        amplitudeG: motionKeep(m.effortAmplitudeG)
       },
       sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
       sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
