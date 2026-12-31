@@ -4289,6 +4289,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     allRecordings = {};
     edfSources = {};
     activeKey = null;
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
     _loadQueue = [];
     _queueFails = [];

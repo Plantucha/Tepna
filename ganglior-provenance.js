@@ -32,12 +32,16 @@
        gated separately by Dex-Test-Suite.html. See GENERATOR-FOLLOWUPS-BRIEF §1.
      • inputs[] — { name, bytes, lastModifiedMs(floating), sha256[0:16] } for
        every file FileReader touched this session, captured via a passive hook
-       that does NOT change read behaviour. Dedupes by name|size|mtime.
+       that does NOT change read behaviour. Dedupes by name|size|mtime. An app takes
+       a file back at Stop or Clear, so an export names no file that it did not use.
        ⚠️ `name` is PHI-SCRUBBED (EXPORT-IDENTITY-FOLLOWUPS-2026-06-29 §2): only
        the diagnostic vendor family + lane tag + ext survive (e.g.
        "Jane_Smith_2026-06-12_RR.txt" → "RR.txt", "Polar_H10_AAAAAAAA_…_RR.txt"
        → "polar_RR.txt"). The raw name never reaches an export; the dedupe KEY
        still uses it (internal only). bytes/mtime/sha256 were already identity-free.
+     • inputsNotCompared — how many Files have the name, size and mtime of an input
+       above, and no comparison of content says whether they are a further input. The
+       key is absent when there is none.
      • generated — export wall-clock ISO (a real instant; fine for provenance).
 
    Clock Contract note: lastModifiedMs is converted to FLOATING wall-clock ms
@@ -47,9 +51,11 @@
 (function () {
   if (window.GangliorProvenance) return;
   var enc = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
-  var _inputs = {}; // key → { name, bytes, lastModifiedMs, sha256 }
-  var _noted = new WeakSet(); // the File objects already recorded
-  var _hashes = {}; // key → [{ kind, p }], one per content read under that key
+  var _log = []; // one entry per File: { key, kind, hash, rec }
+  var _noted = new WeakMap(); // File → its entry
+  var _back = new WeakMap(); // File → the turn in which an app took it back
+  var _turn = 0, // counts the calls that take files back
+    _allBack = 0; // the turn of the last Clear
   var _buildHash = null,
     _buildPromise = null;
 
@@ -188,78 +194,101 @@
     return ext ? stem + '.' + ext : stem;
   }
 
-  // content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
-  // time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
-  // written as null beside `origin` (Tern batch 85 L1, I3).
-  function _hashOf(key, content) {
-    var h = { kind: typeof content === 'string' ? 'text' : 'bytes', p: sha256(content) };
-    (_hashes[key] = _hashes[key] || []).push(h);
-    return h.p;
-  }
-  /* A second File object under a known key. It is a second input only when its content hash differs from
-     every hash read before it. A text read and a byte read of one file can hash apart (a byte-order mark),
-     so only reads of one kind are compared. An absent hash proves nothing and adds no record. */
-  function _noteTwin(key, content) {
-    if (content == null) return;
-    var prior = (_hashes[key] || []).slice();
-    var first = _inputs[key];
-    var own = _hashOf(key, content);
-    var kind = typeof content === 'string' ? 'text' : 'bytes';
-    if (!prior.length || prior[0].kind !== kind) return;
-    var same = prior.filter(function (x) {
-      return x.kind === kind;
-    });
-    own.then(function (h) {
-      var i = 0;
-      var next = function () {
-        if (i < same.length) {
-          same[i++].p.then(function (q) {
-            if (h && q && q !== h) next();
-          });
-          return;
-        }
-        var twin = Object.assign({}, first, { sha256: h.slice(0, 16) });
-        delete twin.sha256Reason;
-        _inputs[key + '|' + twin.sha256] = twin;
-      };
-      next();
-    });
-  }
+  /* One entry of `_log` is one File. `stamp` makes the list from the entries, so an app can take a File back
+     and the others stay as they are. An entry holds no File: `_noted` leads from the File to its entry.
+     content absent → the record says WHY the digest is null (`not-hashed`; the File is not read a second
+     time). opts.origin 'generated' marks a File the app built itself: its mtime is the build time, so it is
+     written as null beside `origin` (Tern batch 85 L1, I3). */
   function noteInput(file, content, opts) {
+    _note(file, content, opts, _turn);
+  }
+  /* `turn` is the turn in which the read began. A read that began before its File was taken back adds nothing. */
+  function _note(file, content, opts, turn) {
     try {
-      if (!file) return;
-      var key = (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0); // RAW name — internal dedupe only, never exported
+      if (!file || turn < _allBack) return;
       /* One File is read more than once, by FileReader and by Blob.text(), and stays one input. Two File
          objects with one name, size and modified time can be two files: a copy tool writes such pairs. */
-      if (typeof file === 'object') {
-        if (_noted.has(file)) return;
-        _noted.add(file);
-      }
-      if (_inputs[key]) {
-        _noteTwin(key, content);
-        return;
-      }
+      var isObject = typeof file === 'object';
+      if (isObject && (_noted.has(file) || turn < _back.get(file))) return;
       var generated = !!opts && opts.origin === 'generated';
-      var rec = {
-        name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
-        bytes: file.size != null ? file.size : null,
-        lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
-        sha256: null
+      var e = {
+        key: (file.name || '?') + '|' + (file.size || 0) + '|' + (file.lastModified || 0), // RAW name — internal dedupe only, never exported. absence-ok: a key part, not a value
+        kind: typeof content === 'string' ? 'text' : 'bytes',
+        hash: null,
+        rec: {
+          name: scrubFilename(file.name), // §2: PHI-scrubbed before it can reach an export
+          bytes: file.size != null ? file.size : null,
+          lastModifiedMs: !generated && file.lastModified ? floatMs(file.lastModified) : null,
+          sha256: null
+        }
       };
-      if (generated) rec.origin = 'generated';
-      _inputs[key] = rec;
-      if (content == null) {
-        rec.sha256Reason = 'not-hashed';
-        return;
-      }
-      rec.sha256Reason = 'pending';
-      _hashOf(key, content).then(function (h) {
+      if (generated) e.rec.origin = 'generated';
+      e.rec.sha256Reason = content == null ? 'not-hashed' : 'pending';
+      _log.push(e);
+      if (isObject) _noted.set(file, e);
+      if (content == null) return;
+      sha256(content).then(function (h) {
+        e.hash = h;
         if (h) {
-          rec.sha256 = h.slice(0, 16);
-          delete rec.sha256Reason;
-        } else rec.sha256Reason = 'unavailable';
+          e.rec.sha256 = h.slice(0, 16);
+          delete e.rec.sha256Reason;
+        } else e.rec.sha256Reason = 'unavailable';
       });
     } catch {}
+  }
+  /* The files that gave nothing to the page, after Stop. The same File can come in again with a new read. */
+  function takeBack(files) {
+    _turn++;
+    Array.prototype.forEach.call(files || [], function (f) {
+      var e = _noted.get(f);
+      _noted.delete(f);
+      _back.set(f, _turn);
+      if (e) _log.splice(_log.indexOf(e), 1);
+    });
+  }
+  /* Clear: the page holds nothing, so no file is behind an export. */
+  function takeBackAll() {
+    _allBack = ++_turn;
+    _log = [];
+    _noted = new WeakMap();
+  }
+  /* Is this File one that the record holds already? An equal hash of any kind says yes. A different hash
+     says no only against a read of the SAME kind: a text read and a byte read of one file can hash apart
+     (a byte-order mark). So the files of one key are at least as many as the different hashes of one
+     kind. A File gets an entry only when that number passes the entries of the key. Each File with no
+     answer is counted in `open`, and `stamp` gives the total as `inputsNotCompared`. The files are judged
+     in the order they came, whatever digest landed first. */
+  function _inputs() {
+    var known = {},
+      first = [],
+      twins = [],
+      open = 0;
+    _log.forEach(function (e) {
+      var k = known[e.key],
+        h = e.hash;
+      if (!k) {
+        k = known[e.key] = { rec: e.rec, text: {}, bytes: {}, entries: 1 };
+        first.push(Object.assign({}, e.rec));
+        if (h) k[e.kind][h] = true;
+        return;
+      }
+      if (!h) {
+        open++;
+        return;
+      }
+      var held = k.text[h] || k.bytes[h];
+      k[e.kind][h] = true;
+      if (held) return;
+      if (Object.keys(k[e.kind]).length <= k.entries) {
+        open++;
+        return;
+      }
+      k.entries++;
+      var twin = Object.assign({}, k.rec, { sha256: h.slice(0, 16) });
+      delete twin.sha256Reason;
+      twins.push(twin);
+    });
+    return { list: first.concat(twins), open: open };
   }
 
   // Passive FileReader hook — records the File + its decoded result as a side
@@ -270,12 +299,13 @@
       if (!orig || orig._gpWrapped) return;
       var wrapped = function (file) {
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           self.addEventListener(
             'load',
             function () {
               try {
-                noteInput(file, self.result);
+                _note(file, self.result, null, turn);
               } catch {}
             },
             { once: true }
@@ -298,12 +328,13 @@
       var wrapped = function () {
         var p = orig.apply(this, arguments);
         try {
-          var self = this;
+          var self = this,
+            turn = _turn;
           if (self instanceof File && self.name)
             p.then(
               function (res) {
                 try {
-                  noteInput(self, res);
+                  _note(self, res, null, turn);
                 } catch {}
               },
               function () {}
@@ -323,12 +354,14 @@
     stamp: function () {
       // COPIES: a record still being digested must not change under an export that already holds it, and a
       // digest in flight reads `sha256Reason: 'pending'`, never a bare null (Tern batch 85 L2).
-      var ins = Object.keys(_inputs).map(function (k) {
-        return Object.assign({}, _inputs[k]);
-      });
-      return { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins };
+      var ins = _inputs();
+      var out = { buildHash: _buildHash, generated: new Date().toISOString(), inputs: ins.list };
+      if (ins.open) out.inputsNotCompared = ins.open;
+      return out;
     },
     buildHash: buildHash, // async → resolves to the hash (for tests/CI)
-    noteInput: noteInput // manual hook if an app ingests outside FileReader
+    noteInput: noteInput, // manual hook if an app ingests outside FileReader
+    takeBack: takeBack, // Stop: the files that gave nothing to the page
+    takeBackAll: takeBackAll // Clear: each file
   };
 })();

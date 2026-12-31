@@ -89,7 +89,7 @@ import { CpapRender } from './cpapdex-render.js';
     ASK_MB = 200,
     MB_PER_SEC = 15; // measured with thirty and with sixty made-up nights of eight hours
   var FIRST_NIGHTS = 7;
-  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0, first: 0 }; // first: 1 the newest night loads, 2 the others load
+  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0, first: 0, files: [] }; // first: 1 the newest night loads, 2 the others load
   var WAITS = 0;
   function ui(name) {
     var L = global.DexLoad;
@@ -131,7 +131,9 @@ import { CpapRender } from './cpapdex-render.js';
       LOAD.mb = 0;
       LOAD.t0 = Date.now();
       LOAD.first = 0;
+      LOAD.files = [];
     }
+    LOAD.files.push(f);
     LOAD.mb += (f.size || 0) / 1e6; // absence-ok: a demo file states no size, and the size serves the ring alone
     LOAD.open.push(o);
     return function () {
@@ -140,7 +142,8 @@ import { CpapRender } from './cpapdex-render.js';
       return i >= 0;
     };
   }
-  /* `job` is a generator function. It calculates between two `yield`s and it writes the status line at its end. */
+  /* `job` is a generator function. It calculates between two `yield`s and it writes the status line at its end.
+     `job.took` names the files that the page holds when the job is done. */
   function runLoad(job) {
     if (!global.DexLoad) return drain(job());
     LOAD.jobs.push(job);
@@ -172,7 +175,10 @@ import { CpapRender } from './cpapdex-render.js';
   /* The last load ends the ring, and its line does not hide the reason of a load before it. */
   function loadEnds() {
     var el = $('status');
-    LOAD.jobs.shift();
+    var took = (LOAD.jobs.shift().took || Array)();
+    LOAD.files = LOAD.files.filter(function (f) {
+      return took.indexOf(f) < 0;
+    });
     LOAD.before = null;
     var bad = /\berror\b/.test(el.className);
     if (bad) LOAD.bad.push(el.textContent);
@@ -201,6 +207,8 @@ import { CpapRender } from './cpapdex-render.js';
     LOAD.before = null;
     LOAD.open = [];
     LOAD.jobs = [];
+    // the other files of this load gave nothing to the page, so no export names them
+    if (global.GangliorProvenance) global.GangliorProvenance.takeBack(LOAD.files.splice(0));
     var bad = LOAD.bad.splice(0);
     ui('stop');
     return bad;
@@ -563,6 +571,7 @@ import { CpapRender } from './cpapdex-render.js';
   var SESSION_CACHE = []; // [{ files: [decoded, …], session }] of the last build
   function clearLoaded() {
     dropLoads();
+    if (global.GangliorProvenance) global.GangliorProvenance.takeBackAll();
     EDF_FILES = {};
     ACQ_EVIDENCE = {};
     CLOCK_COMPANIONS = [];
@@ -935,6 +944,7 @@ import { CpapRender } from './cpapdex-render.js';
       texts = [],
       unread = [],
       early = null, // the newest night, when it comes first
+      firstFiles = [], // its files, which `early` no longer holds when the first load ends
       first = null; // what became of its files
     /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
        handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
@@ -942,10 +952,17 @@ import { CpapRender } from './cpapdex-render.js';
     function done() {
       if (--pending === 0) runLoad(early ? landFirst : land);
     }
+    landFirst.took = function () {
+      return first ? firstFiles.concat(jsons) : jsons;
+    };
+    land.took = function () {
+      return all;
+    };
     function* landFirst() {
       yield true;
       var mine = entries;
       takeTexts();
+      firstFiles = early.files;
       first = yield* showNewest(mine, early.others);
       entries = first ? [] : mine;
       if (first) setStatus(waitsText(), 'busy');

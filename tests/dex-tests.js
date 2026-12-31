@@ -72402,6 +72402,7 @@
         });
         var win = (st.win = {
           DexLoad: load,
+          GangliorProvenance: (st.back = _backSpy()),
           OxyDexStager: {
             netQueue: function (n, done) {
               st.page.push(n.key);
@@ -72587,6 +72588,7 @@
       T.eq('…the nights of before stay', Object.keys(s.nights), ['kept']);
       T.eq('…and what the read files left behind is gone', [s.win._oxyRtcLog, s.win._oxyW2, s.win._oxyReview], [['old'], { old: 1 }, undefined]);
       T.eq('…with no ring', s.last(), 'stop');
+      T.eq('…and the file that was read leaves the record of inputs', s.back.log, ['a']);
       s.drop(['c']);
       s.reads[1].go('C');
       s.turn();
@@ -72595,6 +72597,23 @@
         return t.replace('if (READ !== run) return never();\n        run.done++;', 'run.done++;');
       });
       T.eq('PLANT · with no test of the batch the stopped file still gives its night', s.got, ['A']);
+      var joined = function (change) {
+        var q = mk(change);
+        q.drop(['a']);
+        q.drop(['b']);
+        q.reads[0].go('A');
+        q.turn();
+        q.panel.stop();
+        return [q.names(), q.back.log];
+      };
+      T.eq('a second drop joins the first, and Stop takes only its file out of the record', joined(), [['a', 'b'], ['b']]);
+      T.eq(
+        'PLANT · with one list for both drops, the file of the first one leaves too',
+        joined(function (t) {
+          return t.replace('run.files = [];', '');
+        })[1],
+        ['a,b']
+      );
 
       /* Each bag that a read writes is in the list of Stop. */
       var dsp = (env.sources || {})['oxydex-dsp.js'] || '',
@@ -73805,6 +73824,42 @@
       };
       return L;
     }
+    /* A stand-in for `window.GangliorProvenance`: which files does an app take out of the record of inputs? */
+    function _backSpy() {
+      var spy = {
+        log: [],
+        takeBack: function (files) {
+          spy.log.push(
+            Array.prototype.map
+              .call(files, function (f) {
+                return f.name;
+              })
+              .sort()
+              .join()
+          );
+        },
+        takeBackAll: function () {
+          spy.log.push('ALL');
+        },
+        stamp: function () {
+          return null;
+        }
+      };
+      return spy;
+    }
+    /* The parts of one recording become one entry, under the name that the real `mergeMultipart` gives it. */
+    function _mergeStub(partKey) {
+      return function (list) {
+        var seen = {};
+        return list.filter(function (p) {
+          var pk = partKey(p.name);
+          if (!pk) return true;
+          if (seen[pk.base]) return false;
+          p.name = pk.base;
+          return (seen[pk.base] = true);
+        });
+      };
+    }
     function _dropRig() {
       var held = [],
         timers = [];
@@ -74002,6 +74057,385 @@
         }
       };
     }
+
+    group('provenance inputs · two files with one name, size and time are compared or counted (residue row)', 'ganglior-provenance · absence · known-answer', function (T) {
+      var src = (env.sources || {})['ganglior-provenance.js'] || '';
+      if (!src) {
+        T.ok('ganglior-provenance.js source available (env.sources)', false, 'add it to both runners');
+        return;
+      }
+      /* The page runs with a promise that settles at once. The digest here is the content itself, so two
+         contents hash apart exactly when they differ. `hold` keeps each digest until the leg lets it go. */
+      var SP = _dropRig().SP;
+      var boot = function (hold) {
+        var held = [];
+        var win = {
+          crypto: {
+            subtle: {
+              digest: function (alg, buf) {
+                var out = new Uint8Array(32);
+                out.set(new Uint8Array(buf).slice(0, 32));
+                return new SP(function (ok, no) {
+                  if (hold)
+                    held.push({
+                      ok: function () {
+                        ok(out.buffer);
+                      },
+                      no: no
+                    });
+                  else ok(out.buffer);
+                });
+              }
+            }
+          }
+        };
+        var none = function () {};
+        none.prototype = {};
+        var doc = {
+          readyState: 'complete',
+          addEventListener: function () {},
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          documentElement: { outerHTML: '<html>x</html>' }
+        };
+        var TE = function () {
+          this.encode = function (s) {
+            return Uint8Array.from(String(s), function (c) {
+              return c.charCodeAt(0);
+            });
+          };
+        };
+        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', 'Promise', src)(win, win.crypto, doc, none, none, none, TE, SP);
+        held.splice(0).forEach(function (h) {
+          h.ok();
+        });
+        win.GangliorProvenance.held = held;
+        return win.GangliorProvenance;
+      };
+      var file = function () {
+        return { name: 'RR.txt', size: 4, lastModified: 1781390000777 };
+      };
+      var buf = function (s) {
+        return Uint8Array.from(s, function (c) {
+          return c.charCodeAt(0);
+        }).buffer;
+      };
+      /* [the first letter of each listed hash, the count] after the reads, one File object for each read */
+      var after = function (reads) {
+        var gp = boot(false);
+        reads.forEach(function (c) {
+          gp.noteInput(file(), c);
+        });
+        var s = gp.stamp();
+        return [
+          s.inputs
+            .map(function (i) {
+              return i.sha256 ? String.fromCharCode(parseInt(i.sha256.slice(0, 2), 16)) : i.sha256Reason;
+            })
+            .join(' '),
+          'inputsNotCompared' in s ? s.inputsNotCompared : 'no key'
+        ];
+      };
+      T.eq('CONTROL · one file is one input, and the stamp has no count key', after(['aaaa']), ['a', 'no key']);
+      T.eq('CONTROL · the same text from a second File object is one input', after(['aaaa', 'aaaa']), ['a', 'no key']);
+      T.eq('CONTROL · two different texts are two inputs', after(['aaaa', 'bbbb']), ['a b', 'no key']);
+      T.eq('🔴 (1) after a text read, two different byte reads give a second input, and one File has no answer', after(['aaaa', buf('bbbb'), buf('cccc')]), ['a c', 1]);
+      T.eq('🔴 (1) one text read and one different byte read stay one input, and the File is counted', after(['aaaa', buf('bbbb')]), ['a', 1]);
+      T.eq('a text read and a byte read with one hash are one file, with no count', after(['aaaa', buf('aaaa')]), ['a', 'no key']);
+      T.eq('...and a byte read that differs from it is then a second input', after(['aaaa', buf('aaaa'), buf('bbbb')]), ['a b', 'no key']);
+      T.eq('two texts and two byte reads that all hash apart can be two files, so no third input appears', after(['aaaa', 'bbbb', buf('cccc'), buf('dddd')]), ['a b', 2]);
+      T.eq('🔴 (3) two Files with no content give one input and a count of one', after([null, null]), ['not-hashed', 1]);
+      T.eq('(3) a File with no content after a read one is counted too', after(['aaaa', null]), ['a', 1]);
+      T.eq('(3) a read after a File with no content has nothing to compare with', after([null, 'aaaa']), ['not-hashed', 1]);
+      T.eq('...and a second, different read then proves two files', after([null, 'aaaa', 'bbbb']), ['not-hashed b', 1]);
+
+      var gp = boot(true);
+      gp.noteInput(file(), 'aaaa');
+      gp.noteInput(file(), 'bbbb');
+      T.eq('🔴 (2) while the digests are in flight, the second File is counted', [gp.stamp().inputs.length, gp.stamp().inputsNotCompared], [1, 1]);
+      gp.held[1].ok();
+      T.eq('(2) ...also when only the later digest is ready', [gp.stamp().inputs.length, gp.stamp().inputsNotCompared], [1, 1]);
+      gp.held[0].ok();
+      T.eq(
+        '(2) ...and when both are ready the count goes, and each input has its own hash, whatever digest came first',
+        [
+          gp.stamp().inputs.map(function (i) {
+            return i.sha256.slice(0, 2);
+          }),
+          'inputsNotCompared' in gp.stamp()
+        ],
+        [['61', '62'], false]
+      );
+
+      var gn = boot(true);
+      gn.noteInput(file(), 'aaaa');
+      gn.noteInput(file(), 'bbbb');
+      gn.held[0].ok();
+      gn.held[1].no(new Error('no digest'));
+      T.eq('a File whose digest fails has no answer, so it stays in the count', [gn.stamp().inputs.length, gn.stamp().inputsNotCompared], [1, 1]);
+
+      var one = file(),
+        g1 = boot(false);
+      g1.noteInput(one, 'aaaa');
+      g1.noteInput(one, buf('bbbb'));
+      T.eq('CONTROL · two reads of one File object are one input with no count', [g1.stamp().inputs.length, 'inputsNotCompared' in g1.stamp()], [1, false]);
+    });
+
+    group('Stop and Clear — a file that the page does not hold leaves the record of inputs (#32212)', 'ganglior-provenance · every app · provenance', function (T) {
+      var S = env.sources || {},
+        src = S['ganglior-provenance.js'] || '';
+      if (!src) return T.skip('ganglior-provenance.js readable', 'env.sources entry missing in this lane');
+      var SP = _dropRig().SP;
+      var boot = function (change) {
+        var text = change ? change(src) : src;
+        if (change) T.ok('the plant changed the source', text !== src, 'the planted text is gone');
+        function Reader() {}
+        Reader.prototype = {
+          readAsText: function (f) {
+            this.f = f;
+          },
+          readAsArrayBuffer: function () {},
+          addEventListener: function (_k, fn) {
+            this.on = fn;
+          },
+          end: function () {
+            this.result = this.f.text;
+            this.on();
+          }
+        };
+        function Blobs() {}
+        ['text', 'arrayBuffer'].forEach(function (k) {
+          Blobs.prototype[k] = function () {
+            var me = this;
+            return new SP(function (ok) {
+              me.end = function () {
+                ok(k === 'text' ? me.text0 : Uint8Array.from([me.text0.charCodeAt(0)]).buffer);
+              };
+            });
+          };
+        });
+        var win = {
+          crypto: {
+            subtle: {
+              digest: function (_a, b) {
+                var out = new Uint8Array(32);
+                out.set(new Uint8Array(b).slice(0, 32));
+                return new SP(function (ok) {
+                  ok(out.buffer);
+                });
+              }
+            }
+          }
+        };
+        var doc = {
+          readyState: 'complete',
+          querySelector: function () {
+            return null;
+          },
+          querySelectorAll: function () {
+            return [];
+          },
+          documentElement: { outerHTML: '<html>x</html>' }
+        };
+        var TE = function () {
+          this.encode = function (t) {
+            return Uint8Array.from(String(t), function (c) {
+              return c.charCodeAt(0);
+            });
+          };
+        };
+        new Function('window', 'crypto', 'document', 'FileReader', 'Blob', 'File', 'TextEncoder', 'Promise', text)(win, win.crypto, doc, Reader, Blobs, Blobs, TE, SP);
+        var gp = win.GangliorProvenance;
+        gp.File = Blobs;
+        gp.read = function (f) {
+          var rd = new Reader();
+          rd.readAsText(f);
+          return rd;
+        };
+        gp.has = function () {
+          var o = gp.stamp();
+          return o.inputs
+            .map(function (i) {
+              return i.bytes + (i.sha256 ? ':' + String.fromCharCode(parseInt(i.sha256.slice(0, 2), 16)) : '');
+            })
+            .concat(o.inputsNotCompared ? 'open ' + o.inputsNotCompared : [])
+            .join();
+        };
+        return gp;
+      };
+      var file = function (size, text) {
+        return { name: 'Night_RR.txt', size: size, lastModified: 1e12, text: text };
+      };
+
+      var a = file(1, 'a'),
+        b = file(2, 'b'),
+        gp = boot();
+      gp.read(a).end();
+      gp.read(b).end();
+      T.eq('CONTROL · two files that were read are two inputs', gp.has(), '1:a,2:b');
+      gp.takeBack([b]);
+      T.eq('a file that Stop takes back is gone, and the other one stays', gp.has(), '1:a');
+      gp.read(b).end();
+      T.eq('…and the same file comes in again with a new read', gp.has(), '1:a,2:b');
+      gp.takeBackAll();
+      T.eq('Clear leaves no input', gp.has(), '');
+      gp.read(a).end();
+      T.eq('…and the same file comes in again after it', gp.has(), '1:a');
+
+      /* A read that is open while the reader presses Stop or Clear. */
+      var late = function (how, change) {
+        var g = boot(change),
+          f = file(3, 'c'),
+          open = g.read(f),
+          other = g.read(file(4, 'd'));
+        if (how === 'stop') g.takeBack([f]);
+        else g.takeBackAll();
+        open.end();
+        other.end();
+        return g.has();
+      };
+      T.eq('a read that ends after Stop adds nothing, and a file of another load does', late('stop'), '4:d');
+      T.eq('a read that ends after Clear adds nothing', late('clear'), '');
+      T.eq(
+        'PLANT · with no turn of Stop, the late file comes back',
+        late('stop', function (t) {
+          return t.replace(' || turn < _back.get(file)', '');
+        }),
+        '3:c,4:d'
+      );
+      T.eq(
+        'PLANT · with no turn of Clear, both come back',
+        late('clear', function (t) {
+          return t.replace(' || turn < _allBack', '');
+        }),
+        '3:c,4:d'
+      );
+
+      /* The same for a page that reads with `text()` or `arrayBuffer()`. */
+      var lateBlob = function (road, how, change) {
+        var g = boot(change),
+          f = Object.assign(new g.File(), { name: 'Night_RR.txt', size: 3, lastModified: 1e12, text0: 'c' });
+        f[road]();
+        if (how === 'stop') g.takeBack([f]);
+        if (how === 'clear') g.takeBackAll();
+        f.end();
+        return g.has();
+      };
+      ['text', 'arrayBuffer'].forEach(function (road) {
+        T.eq(road + '() · a read that ends late adds nothing after Stop or Clear, and else it does', [lateBlob(road, 'stop'), lateBlob(road, 'clear'), lateBlob(road, '')], ['', '', '3:c']);
+        T.eq(
+          'PLANT · ' + road + '() with the turn of its end comes back',
+          lateBlob(road, 'stop', function (t) {
+            return t.replace('_note(self, res, null, turn)', '_note(self, res, null, _turn)');
+          }),
+          '3:c'
+        );
+      });
+
+      /* Two files with one name, one size and one time. */
+      var x = file(5, 'x'),
+        y = file(5, 'y');
+      gp = boot();
+      gp.read(x).end();
+      gp.read(y).end();
+      T.eq('CONTROL · twins are two inputs', gp.has(), '5:x,5:y');
+      gp.takeBack([x]);
+      T.eq('the first twin goes, and the second one stays with its own hash', gp.has(), '5:y');
+      gp = boot();
+      gp.read(x).end();
+      gp.noteInput(file(5, ''));
+      T.eq('CONTROL · a twin with no content is counted', gp.has(), '5:x,open 1');
+      gp.takeBack([x]);
+      T.eq('…and with the first one gone it is an input with no count', gp.has(), '5');
+
+      /* Clear in each app that has one. Each name that the function reads is a stand-in that takes any call. */
+      var any = function () {
+        var p = new Proxy(function () {}, {
+          get: function (_t, k) {
+            if (k === Symbol.toPrimitive)
+              return function () {
+                return 0;
+              };
+            if (k === Symbol.iterator)
+              return function () {
+                return [][Symbol.iterator]();
+              };
+            return p;
+          },
+          set: function () {
+            return true;
+          },
+          deleteProperty: function () {
+            return true;
+          },
+          apply: function () {
+            return p;
+          },
+          construct: function () {
+            return p;
+          }
+        });
+        return p;
+      };
+      var clears = {
+        'cpapdex-app.js': 'function clearLoaded() {',
+        'ecgdex-app.js': 'function resetAll() {',
+        'glucodex-app.js': 'function resetAll() {',
+        'hrvdex-app.js': 'function clearAll() {',
+        'integrator-app.js': 'function clearAll() {',
+        'motiondex-app.js': "$('mxClear').addEventListener('click', function () {",
+        'oxydex-app.js': 'function clearAll() {',
+        'ppgdex-app.js': 'function clearAll() {',
+        'pulsedex-app.js': 'function resetAll() {'
+      };
+      Object.keys(clears).forEach(function (name) {
+        var app = S[name] || '',
+          at = app.indexOf(clears[name]);
+        if (!app) return T.skip(name, 'env.sources entry missing in this lane');
+        if (at < 0) return T.ok(name + ' · its Clear was found', false, clears[name]);
+        var open = at + clears[name].length,
+          pad = app.slice(app.lastIndexOf('\n', at) + 1, at).match(/^ */)[0],
+          body = app.slice(open, app.indexOf('\n' + pad + '}', open));
+        var run = function (text) {
+          var spy = _backSpy(),
+            stand = any(),
+            page = new Proxy(
+              { GangliorProvenance: spy },
+              {
+                get: function (t, k) {
+                  return k in t ? t[k] : stand;
+                },
+                set: function () {
+                  return true;
+                }
+              }
+            );
+          new Function('scope', 'with (scope) {' + text + '\n}')(
+            new Proxy(
+              { window: page, global: page },
+              {
+                has: function (_t, k) {
+                  return typeof k === 'string';
+                },
+                get: function (t, k) {
+                  return k === Symbol.unscopables ? undefined : k in t ? t[k] : stand;
+                },
+                set: function () {
+                  return true;
+                }
+              }
+            )
+          );
+          return spy.log;
+        };
+        T.eq(name + ' · Clear takes each file out of the record', run(body), ['ALL']);
+        T.eq('PLANT · ' + name + ' with no such call', run(body.replace(/^.*takeBackAll.*$/m, '')), []);
+      });
+    });
 
     group('Data Unifier app — the newest drop owns the result list', 'data-unifier-app · drop-order', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '';
@@ -74437,7 +74871,7 @@
           'var allSessions = {}, edfSources = {}, activeKey = null, SCOPE = null, SEQ = 0, VIEW_SEQ = 0, CLEAR_SEQ = 0;\n' +
             'var keptSeq = {}, MUSE_RAW_RE = /_RAW\\.txt$/i, MUSE_REASON = {}, MUSE_SIGN = 1, MUSE_FOOT_HI_HZ = 1;\n' +
             'function classify() { return "ppg"; }\nfunction fnameStampMs() { return null; }\nfunction isMuse() { return false; }\n' +
-            'function ringTwinOf() { return null; }\nfunction progressBar() {}\n' +
+            'function ringTwinOf(n, d) { return d[0] || null; } function ringRawRefusalOf(n, e) { return { file: n, message: e.message }; }\nfunction progressBar() {}\n' +
             'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
             'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
@@ -74455,22 +74889,42 @@
         )(
           {
             pickRingWave: function (a) {
-              return { kept: a, dropped: [] };
+              var second = function (f) {
+                return /_WAVE/.test(f.name);
+              };
+              return {
+                kept: a.filter(function (f) {
+                  return !second(f);
+                }),
+                dropped: a.filter(second)
+              };
             },
             sniffFirstLine: function () {
               return 'ppg';
             },
+            // the sidecars of `x_PPG.txt` are `x_PPGRUNS.txt` and `x_MARKER.txt`
             planIngestPpg: function (p) {
-              return { skipped: [], hr: [], ppgPrimaries: p, eligibleByPrimary: {} };
+              var side = /_(PPGRUNS|MARKER)\.txt$/,
+                plan = { skipped: [], hr: [], ppgPrimaries: [], eligibleByPrimary: {} };
+              p.forEach(function (x) {
+                if (side.test(x.name)) return;
+                plan.ppgPrimaries.push(x);
+                var own = function (kind) {
+                  return p.filter(function (y) {
+                    return y.name === x.name.replace('_PPG.txt', '_' + kind + '.txt') && y !== x;
+                  });
+                };
+                plan.eligibleByPrimary[x.name] = { runs: own('PPGRUNS'), marker: own('MARKER') };
+              });
+              return plan;
             },
-            pickNearestByStamp: function () {
-              return null;
+            pickNearestByStamp: function (list) {
+              return list[0] || null;
             }
           },
           {
-            mergeMultipart: function (p) {
-              return p;
-            },
+            partKey: env.PPGDSP.partKey,
+            mergeMultipart: _mergeStub(env.PPGDSP.partKey),
             partsAbsentText: _absentStub,
             partsRefusedText: function () {
               return '';
@@ -74493,6 +74947,7 @@
           rig.el,
           {
             DexLoad: st.L,
+            GangliorProvenance: (st.back = _backSpy()),
             PpgDex: {
               loadOwnExport: function () {
                 return { ok: true };
@@ -74614,10 +75069,69 @@
         [s.api.keys(), s.ok, s.refused],
         ['11', 'The load was stopped. Analyzed 1 session · 1 loaded total.', null]
       );
+      T.eq('…and only the second file leaves the record of inputs', s.back.log, ['two.txt']);
       inSecond(function (v) {
         return v.split('if (stopped) break;').join('');
       });
       T.eq('PLANT · with no test of Stop, the second recording comes too', s.api.keys(), '2,11');
+      inSecond(function (v) {
+        return v.replace(/for \(const n of \[pf\.name[^\n]*took\.add\(n\);/, '');
+      });
+      T.eq('PLANT · with no note of what the first session took, its file leaves too', s.back.log, ['one.txt,two.txt']);
+
+      /* A session that stays holds more files than its own. `analyze` gives a result with no `companions`, as the
+         real one does (Tern #32412). */
+      var stopSecond = function (names, change) {
+        s = mk(change);
+        r = s.rig;
+        s.hook = function (step, d) {
+          if (step === 'parse' && d.text === '2') s.stop();
+        };
+        s.drop.apply(
+          null,
+          names.map(function (n) {
+            return r.file(n, /^b/.test(n) ? '2' : /raw/.test(n) ? 'bad' : '11');
+          })
+        );
+        names.forEach(function (n) {
+          if (!/_WAVE/.test(n)) r.end(n);
+        });
+        return s;
+      };
+      var sides = ['a_PPG.txt', 'a_PPGRUNS.txt', 'a_MARKER.txt', 'b_PPG.txt', 'b_MARKER.txt'];
+      T.eq('Stop leaves the sidecars of a session that stays in the record', stopSecond(sides).back.log, ['b_MARKER.txt,b_PPG.txt']);
+      T.eq('CONTROL · that session is on the page', s.api.keys(), '11');
+      T.eq(
+        'PLANT · with the names read from the result, the sidecars leave too',
+        stopSecond(sides, function (v) {
+          return v.replace('Object.values(rec.companions)', 'Object.values(r.companions || {})');
+        }).back.log,
+        ['a_MARKER.txt,a_PPGRUNS.txt,b_MARKER.txt,b_PPG.txt']
+      );
+      var split = ['a_PPG_part01of02.txt', 'a_PPG_part02of02.txt', 'b_PPG.txt'];
+      T.eq('…and each part of a split recording', stopSecond(split).back.log, ['b_PPG.txt']);
+      T.eq(
+        'PLANT · with no name of the whole recording, its parts leave',
+        stopSecond(split, function (v) {
+          return v.replace(' || took.has((DSP.partKey(f.name) || {}).base)', '');
+        }).back.log,
+        [split.join()]
+      );
+      /* The second file of a ring is read only when the first one refuses. */
+      var ringStop = function (change) {
+        stopSecond(['raw_PPG.txt', 'raw_WAVE.txt'], change);
+        s.stop();
+        r.end('raw_WAVE.txt');
+        return s.back.log;
+      };
+      T.eq('Stop during the read of the second ring file takes both files out', ringStop(), ['raw_PPG.txt,raw_WAVE.txt']);
+      T.eq(
+        'PLANT · without the files that were set aside, the second one stays',
+        ringStop(function (v) {
+          return v.replace('files.concat(picked.dropped).filter((f) => !holds(f))', 'files.filter((f) => !holds(f))');
+        }),
+        ['raw_PPG.txt']
+      );
       s = mk();
       r = s.rig;
       s.L.asks = true;
@@ -74683,7 +75197,7 @@
           'partsAbsentText',
           'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, _curFileParts = null, _curKey = null, _rawSeen = null, cmpData = null, welltoryData = null;\n' +
             'const _recInputs = new Map();\nfunction partsRefusedText() { return ""; }\n' +
-            'var _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nfunction mergeMultipart(l) { return l; }\n' +
+            'var partKey = window.partKey, _PD_SEAM_NAME = /SEAMS/;\nfunction _pdPickSeams() { return null; }\nvar mergeMultipart = window.merge;\n' +
             'function showChip(n) { st.chip = n; }\nfunction showErr(m) { st.err = m; st.errOn = true; document.getElementById("aErrmsg").textContent = m; }\n' +
             'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
             'function pulseLoadOwnExport() { return { ok: true }; }\n' +
@@ -74714,7 +75228,7 @@
               return [];
             }
           },
-          { DexLoad: L, _pulseReview: null },
+          { DexLoad: L, _pulseReview: null, GangliorProvenance: (st.back = _backSpy()), partKey: env.PulseDex._bare.partKey, merge: _mergeStub(env.PulseDex._bare.partKey) },
           rig.SP,
           function (f, ms) {
             if (ms === 6000) return; // the note goes off by itself, after the test
@@ -74919,6 +75433,46 @@
       T.eq('Stop keeps the recordings that are complete', [s.api.all(), s.shown, s.ok, s.api.box(), s.chip], ['a', 'a', 'Stopped. Complete recordings of this load: 1 of 3.', true, '3 files']);
       all(s);
       T.eq('…and nothing comes in after it', s.api.all(), 'a');
+      T.eq('…and the files of the others leave the record of inputs', s.back.log, ['b.txt,c.txt']);
+      s = road(function (t) {
+        return t.replace('job.took.push(it.name);', '');
+      });
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 5);
+      s.stop();
+      T.eq('PLANT · with no note of the first recording, its file leaves too', s.back.log, ['a.txt,b.txt,c.txt']);
+      var parts = function (change) {
+        s = mk({ hold: true, change: change });
+        var names = ['a_part01of02.txt', 'a_part02of02.txt', 'b.txt'];
+        s.drop(s.rig.file(names[0], '1:a'), s.rig.file(names[1], '1:a'), s.rig.file(names[2], '2:b'));
+        names.forEach(s.rig.end);
+        turn(s, 5);
+        s.stop();
+        return [s.api.all(), s.back.log];
+      };
+      T.eq('Stop leaves both parts of a complete recording in the record', parts(), ['a', ['b.txt']]);
+      T.eq(
+        'PLANT · with a compare of names alone, the parts leave too',
+        parts(function (t) {
+          return t.replace('!_loadHolds(j, f.name)', 'j.took.indexOf(f.name) < 0');
+        }),
+        ['a', ['a_part01of02.txt,a_part02of02.txt,b.txt']]
+      );
+      var both = function (change) {
+        s = mk({ hold: true, change: change });
+        s.drop(s.rig.file('one.txt', '1:one'));
+        s.drop(s.rig.file('two.txt', '2:two'));
+        s.stop();
+        return s.back.log;
+      };
+      T.eq('Stop with two loads open takes the files of both out', both(), ['one.txt', 'two.txt']);
+      T.eq(
+        'PLANT · with the first load alone, the second one stays',
+        both(function (t) {
+          return t.replace('_loads.forEach((j) => window.GangliorProvenance', '_loads.slice(0, 1).forEach((j) => window.GangliorProvenance');
+        }),
+        ['one.txt']
+      );
       s = mk({ hold: true });
       s.drop(s.rig.file('old.txt', '9:old'));
       s.rig.end('old.txt');
@@ -74940,6 +75494,31 @@
       s.rig.end('slow.txt');
       all(s);
       T.eq('Stop during the read lets no late file in', s.api.all(), 'old');
+
+      /* A recording can hold more files than its own: its parts, and the sidecar of its clock seams. */
+      var piece = function (from, to) {
+        var i = src.indexOf(from);
+        return i < 0 ? '' : src.slice(i, src.indexOf(to, i) + to.length);
+      };
+      var holdSrc = [piece('const _PD_SEAM_NAME', ';\n'), piece('function _pdSeamBase', '\n}\n'), piece('function _loadHolds', '\n}\n')].join('');
+      T.ok('ANTI-VACUITY · the three pieces were cut', /_PD_SEAM_NAME[^]*_pdSeamBase[^]*_loadHolds/.test(holdSrc), String(holdSrc.length));
+      var holds = new Function('partKey', holdSrc + 'return function (took, name) { return _loadHolds({ took: took }, name); };')(env.PulseDex._bare.partKey);
+      var whole = env.PulseDex._bare.partKey('H10_1_20260101_HR_part01of02.txt').base;
+      T.eq(
+        'a stored recording holds its own file, each of its parts and its seam sidecar',
+        [holds(['H10_1_20260101_HR.txt'], 'H10_1_20260101_HR.txt'), holds([whole], 'H10_1_20260101_HR_part02of02.txt'), holds(['H10_1_20260101_HR.txt'], 'H10_1_20260101_HRSEAMS.txt')],
+        [true, true, true]
+      );
+      T.eq(
+        '…and no file of another recording',
+        [
+          holds(['H10_1_20260101_HR.txt'], 'H10_1_20260102_HR.txt'),
+          holds(['H10_1_20260101_HR.txt'], 'H10_1_20260102_HRSEAMS.txt'),
+          holds(['H10_1_20260101_HR.txt'], 'H10_1_20260101_RR.txt'),
+          holds([], 'H10_1_20260101_HR.txt')
+        ],
+        [false, false, false, false]
+      );
       s = mk({ hold: true });
       s.drop(s.rig.file('own.json', '{"schema":{"name":"ganglior.node-export"}}'));
       s.rig.end('own.json');
@@ -74957,6 +75536,7 @@
       turn(s, 5);
       s.api.clear();
       T.eq('Clear all takes the ring away', s.open, false);
+      T.eq('…and each file out of the record of inputs', s.back.log, ['ALL']);
       all(s);
       T.eq('…and no recording comes in after it', s.api.all(), '');
       s = mk({ hold: true });
@@ -76091,6 +76671,7 @@
           },
           {
             DexLoad: L,
+            GangliorProvenance: (st.back = _backSpy()),
             MotionDex: {
               scrubExport: function (env) {
                 return env;
@@ -76206,6 +76787,7 @@
       T.ok('…and the line says so', /^Stopped\. Nothing of this load is on the page\. · Export writes the 1 held session$/.test(s.line()), s.line());
       w.say({ type: 'done', r: s.r('b', 2) });
       T.eq('…and a late answer adds nothing', s.held(), 'a');
+      T.eq('…and its file leaves the record of inputs, and the held one stays', s.back.log, ['b_ACC.txt']);
       s.drop(r.file('c_ACC.txt', '3'));
       s.stop();
       r.end('c_ACC.txt');
@@ -76214,6 +76796,7 @@
       r.end('d_ACC.txt');
       r.el('mxClear').on.click();
       s.workers[2].say({ type: 'done', r: s.r('d', 4) });
+      T.eq('…and each file leaves the record', s.back.log, ['b_ACC.txt', 'c_ACC.txt', 'ALL']);
       T.eq('Clear all during a load ends it too', [s.workers[2].gone, s.shown, s.held(), s.line(), s.open], [true, null, '', 'Cleared.', false]);
 
       /* CASE 4 · a worker that fails, dies or says nothing. */
@@ -118386,7 +118969,7 @@
             (src || whole) +
             '\nreturn { drop: handleFileList, pick: newestNight, stop: stopLoad, clear: clearLoaded, may: mayExport, held: function () { return LOADED_NIGHTS.length; }, files: function () { return Object.keys(EDF_FILES).length; }, waits: function () { return WAITS; }, nights: function () { return LOADED_NIGHTS; } };'
         )(
-          { DexLoad: L, CpapEdf: opt || env.CpapEdf },
+          { DexLoad: L, CpapEdf: opt || env.CpapEdf, GangliorProvenance: (st.back = _backSpy()) },
           st.win,
           { hidden: false, body: { classList: { toggle: function () {} } } },
           {
@@ -118499,7 +119082,35 @@
       s.api.stop();
       s.end(rest);
       T.eq('Stop keeps the night that is on the page', [s.api.held(), s.api.files(), s.api.waits(), s.drawn.slice(-1)], [1, 3, 0, ['2026-04-09 1/0']]);
+      T.eq('…and only its files stay in the record of inputs', s.back.log, [rest.slice().sort().join()]);
       T.eq('…and names it', s.el.textContent, 'Stopped. The page holds the night of 2026-04-09. The other nights of that load are not on the page.');
+      s = mk();
+      s.drop(all);
+      s.api.stop();
+      s.end(head);
+      T.eq('Stop before the first night takes each file that it opened out of the record', s.back.log, [head.slice().sort().join()]);
+      s = mk();
+      s.drop(all, newest);
+      s.end(head);
+      s.api.stop();
+      T.eq('Stop after a newest night that the page cannot decode takes each file of the load out', [s.api.held(), s.back.log.join().split(',').length], [0, all.length]);
+      s = mk(whole.replace('return first ? firstFiles.concat(jsons) : jsons;', 'return firstFiles.concat(jsons);'));
+      s.drop(all, newest);
+      s.end(head);
+      s.api.stop();
+      T.ok('PLANT · with no question whether that night decoded, its files stay', s.back.log.join().split(',').length < all.length);
+      var two = function (src) {
+        s = mk(src);
+        s.drop(['20260401_223000_PLD.edf']);
+        s.drop(['20260402_223000_PLD.edf']);
+        s.end(['20260401_223000_PLD.edf']);
+        s.api.stop();
+        return s.back.log;
+      };
+      T.eq('Stop in the second of two drops takes only its file out', two(), ['20260402_223000_PLD.edf']);
+      T.eq('PLANT · with no answer of what the first drop took, its file leaves too', two(whole.replace(/land\.took = function \(\) \{\s*return all;/, 'land.took = function () { return [];')), [
+        '20260401_223000_PLD.edf,20260402_223000_PLD.edf'
+      ]);
       s = mk();
       s.drop(all);
       s.api.stop();
@@ -118510,6 +119121,7 @@
       s.end(head);
       s.api.clear();
       s.end(rest);
+      T.eq('…and Clear takes each file out of the record', s.back.log.slice(-1), ['ALL']);
       T.eq('Clear takes the first night away, and no late file comes', [s.api.held(), s.api.files(), s.api.waits(), s.drawn.length], [0, 0, 0, 1]);
 
       s = mk();
@@ -207539,7 +208151,7 @@
       T.ok('noteInput stamps scrubFilename(file.name) into the exported record', /name:\s*scrubFilename\(file\.name\)/.test(gp));
       T.ok('the raw `name: file.name||null` capture is GONE (no PHI pipe left)', !/name:\s*file\.name\s*\|\|\s*null/.test(gp));
       // (b) the dedupe KEY still uses the raw name — internal only, never exported (precision preserved).
-      T.ok('dedupe key still uses raw file.name (internal, not exported)', /key\s*=\s*\(file\.name\s*\|\|\s*'\?'\)/.test(gp));
+      T.ok('dedupe key still uses raw file.name (internal, not exported)', /key:\s*\(file\.name\s*\|\|\s*'\?'\)/.test(gp));
       // (c) the scrub is a byte-faithful MIRROR of SignalFrame.scrubFilename — pin them so neither drifts.
       if (sf) {
         var clip = function (s) {

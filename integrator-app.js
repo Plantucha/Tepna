@@ -552,6 +552,7 @@
     ui('stop');
     RECS = [];
     WARN = [];
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     recompute();
   }
 

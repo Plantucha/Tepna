@@ -662,6 +662,11 @@ import { MOTIONUI } from './motiondex-render.js';
     if (window.DexLoad) window.DexLoad.stop();
   }
   function loadStop() {
+    // the files of a load that did not end gave nothing to the page, so no export names them
+    if (window.GangliorProvenance)
+      JOBS.forEach(function (j) {
+        window.GangliorProvenance.takeBack(j.files);
+      });
     jobsDrop();
     setStatus('Stopped. Nothing of this load is on the page.' + heldNote());
     failsSay();
@@ -840,6 +845,7 @@ import { MOTIONUI } from './motiondex-render.js';
       $('mxClear').addEventListener('click', function () {
         CLEAR_SEQ = NIGHT_SEQ = ++SEQ;
         jobsDrop();
+        if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
         RESULT = null;
         SESSIONS = {};
         FAILS = [];

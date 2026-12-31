@@ -425,6 +425,7 @@ import { PPGUI } from './ppgdex-render.js';
     const lane = openLane(Math.round(60 + 3 * mb));
     const rawBytes = files.filter((f) => MUSE_RAW_RE.test(f.name)).reduce((a, f) => a + f.size, 0);
     const allBytes = files.reduce((a, f) => a + f.size, 0);
+    const took = new Set(); // the names of the files behind the sessions that this drop added
     let stopped = false; // a person pressed Stop: the sessions that are ready stay, and the rest is not read
     const barOff = () => {
       $('prog').classList.remove('show');
@@ -437,6 +438,9 @@ import { PPGUI } from './ppgdex-render.js';
         stopped = true;
         lane.end();
         barOff();
+        // the other files gave nothing to the page, so no export names them
+        const holds = (f) => took.has(f.name) || took.has((DSP.partKey(f.name) || {}).base);
+        if (window.GangliorProvenance) window.GangliorProvenance.takeBack(files.concat(picked.dropped).filter((f) => !holds(f)));
         showErr('The load was stopped. No session was added.');
       }
     });
@@ -672,6 +676,7 @@ import { PPGUI } from './ppgdex-render.js';
           edfSources[key] = { ch: recWhole.ch, amb: recWhole.amb, relSec: recWhole.relSec, relSecFilledRows: recWhole.relSecFilledRows, fs: recWhole.fs, t0Ms: recWhole.t0Ms };
           lastKey = key;
           addedKeys.push(key);
+          for (const n of [pf.name, ...Object.values(rec.companions), ...((seamsF && seamsF.names) || [])]) took.add(n);
           if (ringRawRefusal) rawRefused.push(ringRawRefusal);
           added++;
           /* The first session that is ready opens the page, and the others follow behind it. A headband
@@ -2552,6 +2557,7 @@ import { PPGUI } from './ppgdex-render.js';
   function clearAll() {
     clearRefusal();
     CLEAR_SEQ = VIEW_SEQ = ++SEQ;
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     _drawn++;
     UI.load.end(null);
     allSessions = {};
