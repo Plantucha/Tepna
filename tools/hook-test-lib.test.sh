@@ -68,17 +68,17 @@ HOOKS="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.claude/hooks" && pwd)"
 # Reads stdin, prints each piped quiet grep. The pipe can end one line and the grep can start the next.
 piped_quiet_grep() { sed -E '/^[[:space:]]*#/d; s/\|\|/ OR /g' | tr '\n' ' ' | grep -oE '\|[[:space:]\\]*([A-Z_]+=[^[:space:]]*[[:space:]]+)*grep[[:space:]]+(-[A-Za-z]+[[:space:]]+)*(-[A-Za-z]*q|--quiet)'; }
 found="$(printf '%s\n' "printf x | grep -qE y" | piped_quiet_grep)"
-test -n "$found"; expect 0 $? 'the search finds a planted pipe'
+grep -q . <<<"$found"; expect 0 $? 'the search finds a planted pipe'
 found="$(printf '%s\n' "printf x \\" "  | LC_ALL=C grep -F -q y" | piped_quiet_grep)"
-test -n "$found"; expect 0 $? '…and one that starts on a new line'
-found="$(printf '%s\n' '# printf x | grep -q y' 'a || grep -q y <<<"$x"' 'printf x | grep -c y' | piped_quiet_grep)"
-test -z "$found"; expect 0 $? 'CONTROL: a comment, an OR and a grep that reads to the end are not found'
+grep -q . <<<"$found"; expect 0 $? '…and one that starts on a new line'
+found="$(printf '%s\n' '# printf x | grep -q y' 'a || grep -q y <<<text' 'printf x | grep -c y' | piped_quiet_grep)"
+grep -q . <<<"$found"; expect 1 $? 'CONTROL: a comment, an OR and a grep that reads to the end are not found'
 n=0; bad=''
 for f in "$HOOKS"/*.sh; do
   n=$((n+1)); [ -z "$(piped_quiet_grep < "$f")" ] || bad="$bad ${f##*/}"
 done
 test "$n" -ge 20; expect 0 $? "the search read the hooks ($n files)"
-test -z "$bad"; expect 0 $? "no file under .claude/hooks has the form${bad:+ — found in:$bad}"
+grep -q . <<<"$bad"; expect 1 $? "no file under .claude/hooks has the form${bad:+ — found in:$bad}"
 
 if [ "$fail" = 0 ]; then echo "✓ hook-test-lib: every leg passes"; exit 0; fi
 printf '✗ hook-test-lib: %s leg(s) FAILED\n' "$fail"; exit 1
