@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
-import { parseHea, readAtr } from './ecg-physionet-differential.mjs';
+import { BEAT_CODES, parseHea, readAtr } from './ecg-physionet-differential.mjs';
 import { makeVerdict, printVerdict } from './verdict-emit.mjs';
 
 const TOOL = 'tools/oracle-beat-statistics.mjs';
@@ -54,7 +54,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DexBuild = createRequire(import.meta.url)('./build-core.js');
 
 const NORMAL = 1; // WFDB annotation code N
-const BEAT_CODES = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 25, 30, 34, 35, 38, 41]);
 const RR_MS = [300, 2000]; // an interval outside this range is a fault of the annotation, not a beat pair
 const MIN_STRETCH = 4; // the nodes give no fragmentation below four beats
 const WINDOW = 3000; // beats of one sample-entropy comparison, far under the 20 000-beat cap
@@ -395,6 +394,18 @@ function selftest() {
   ]);
   ok('a cut between two stretches is no inflection', f.pip === 0 && near(f.ials, 1 / 3) && f.pss === 0, f);
   ok('a stretch under four beats leaves the count', referenceFragmentation([[10, 11, 10]]) === null);
+  // Code 31 (`!`, a ventricular flutter wave) is a beat of the shared list. With no such beat, the two normal
+  // beats on its sides read as one interval of 800 ms, and the two stretches join over the flutter.
+  const flutter = normalStretches(
+    [1, 1, 1, 1, 1, 31, 1, 1, 1, 1, 1].map((code, i) => ({ code, sample: 100 * i })),
+    250
+  );
+  ok('a flutter wave cuts the stretch of normal beats', JSON.stringify(flutter) === '[[100,100,100,100],[100,100,100,100]]', flutter);
+  const rhythm = normalStretches(
+    [1, 1, 1, 28, 1, 1].map((code, i) => ({ code, sample: 100 * i })),
+    250
+  );
+  ok('a change of rhythm is no beat, so it cuts nothing', JSON.stringify(rhythm) === '[[100,100,200,100]]', rhythm);
   // x = 1 2 1 2 1 2 at r = 0: templates (1,2)(2,1)(1,2)(2,1); B = 2, A = 2.
   ok('a periodic series has zero entropy', referenceSampEn([1, 2, 1, 2, 1, 2], 0) === 0);
   // x = 1 2 1 2 3 at r = 0: templates (1,2,1)(2,1,2)(1,2,3); B = 1, A = 0.
