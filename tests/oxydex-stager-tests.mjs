@@ -367,13 +367,19 @@ const ok = (cond, what) => {
     };
     const inner = (() => {
       const r = readFileSync(new URL('../oxydex-render.js', import.meta.url), 'utf8');
-      const src = r.slice(r.indexOf('function oxyStripNames('), r.indexOf('function oxyStageNetSection('));
-      const w = { OxyDexStager: { netPeek: (n) => n._stageNet, stageStripSvg } };
-      return new Function('window', 'escHTML', '_oxyBadgeById', '_ntPhone', src + '\nreturn oxyStageNetInner;')(
+      const src = r.slice(r.indexOf('function _ntAxis('), r.indexOf('/** Asleep/Awake strip')) + r.slice(r.indexOf('var OXY_NO_STAGE = '), r.indexOf('function oxyStageNetSection('));
+      const w = {
+        OxyDexStager: { netPeek: (n) => n._stageNet },
+        DexParts: { hatchDef: () => '<hatch/>', hatchRect: (_id, _a, _b, _c, _d, why) => `<gap>${why}</gap>`, hatchNote: (_x, why) => `<note>${why}</note>` }
+      };
+      return new Function('window', 'escHTML', '_oxyBadgeById', '_ntPhone', 'C', '_ntClock', 'makeSVG', src + '\nreturn oxyStageNetInner;')(
         w,
         String,
         (id) => `<b data-badge="${id}"></b>`,
-        () => false
+        () => false,
+        {},
+        String,
+        (_w, _h, g) => `<svg >${g}</svg>`
       );
     })();
     const page = (r) => inner({ _stageNet: r });
