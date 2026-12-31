@@ -801,15 +801,10 @@
     text('ovCover', N.total ? `${span(N.total - gap - absent)} with signal · ${gap + absent ? span(gap + absent) + ' without' : 'no gap'}` : '');
     const sim = s.source === 'synthetic';
     text('egSideName', sim ? 'Simulated night' : N.review ? 'Stored export' : 'Night loaded');
+    const usable = s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable');
     put(
       'egSideInfo',
-      [
-        sim ? 'Not a recording' : '',
-        esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`),
-        '<span data-late="quiet">' +
-          (s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable')) +
-          '</span>'
-      ]
+      [sim ? 'Not a recording' : '', esc(`Channel ${s.channel || 'not named'} · ${s.fs == null ? 'rate absent' : num(s.fs, 0) + ' Hz'}`), `<span data-late="quiet">${usable}</span>`]
         .filter(Boolean)
         .join('<br>')
     );
