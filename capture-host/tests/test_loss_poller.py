@@ -232,9 +232,13 @@ def test_the_solid_night_verdict_follows_the_audit_and_only_the_audit(tmp_path, 
     assert composed == ["2026-09-18"] and (d / capture.solid_night.VERDICT_NAME).exists()
     s = capture.STATUS["solid"]
     assert s["night"] == "2026-09-18" and s["status"] == "UNKNOWN" and s["run"].startswith("0 solid of")
+    # The test sets both file times. `_audit_writer` takes the audit time from the program clock, and the kernel
+    # gives the verdict its time, so the verdict could read as older than its audit (CI, 2026-12-29).
+    v = os.path.getmtime(str(d / capture.loss_audit.VERDICT_NAME)) - 1
+    os.utime(str(d / capture.loss_audit.VERDICT_NAME), (v - 1, v - 1))
+    os.utime(str(d / capture.solid_night.VERDICT_NAME), (v, v))
     _poll_once(monkeypatch, tmp_path)
     assert composed == ["2026-09-18"], "the audit did not move, so neither does the verdict"
-    v = os.path.getmtime(str(d / capture.solid_night.VERDICT_NAME))
     os.utime(str(d / capture.loss_audit.VERDICT_NAME), (v + 5, v + 5))  # the audit is newer than the verdict
     _poll_once(monkeypatch, tmp_path)
     assert composed == ["2026-09-18", "2026-09-18"]
