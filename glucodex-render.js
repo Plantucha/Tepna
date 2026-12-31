@@ -40,6 +40,8 @@ window.evBadge = evBadge;
   /* The trace explorer on a white page: the same zones in darker ink, so the line and its axis can be read.
      Screen colors only, and a fill keeps the consensus color. */
   const INK = { ...C, teal: '#0B6B60', dim: '#4A5B70', grid: 'rgba(20,40,60,.10)' };
+  /* The paper takes darker inks than the light screen. The app sets `paper` for the time of a print. */
+  const PAPER = { ...INK, teal: '#06443f', blue: '#123a7a', dim: '#000000', grid: 'rgba(0,0,0,.22)' };
   const INK_BAND = { ...BAND, vlow: '#8E1F2B', low: '#C22F3E', high: '#965A00', vhigh: '#7A3E00' };
   const CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 };
 
@@ -402,7 +404,7 @@ window.evBadge = evBadge;
     }
     draw() {
       if (!this.data && !this.gV) return;
-      const ink = this.light ? INK : C,
+      const ink = this.paper ? PAPER : this.light ? INK : C,
         line = this.light ? INK_BAND : BAND;
       const ctx = this.ctx,
         W = this.canvas.width,
@@ -614,7 +616,7 @@ window.evBadge = evBadge;
       // tir band
       ctx.fillStyle = 'rgba(57,217,138,.10)';
       ctx.fillRect(0, sy(CUT.high), W, sy(CUT.low) - sy(CUT.high));
-      ctx.strokeStyle = 'rgba(61,224,208,.5)';
+      ctx.strokeStyle = this.paper ? PAPER.teal : 'rgba(61,224,208,.5)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       let pen = false;
@@ -668,7 +670,7 @@ window.evBadge = evBadge;
         x1 = ((this.view.start + this.view.span) / this.N) * W;
       ctx.fillStyle = 'rgba(88,166,255,.18)';
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.strokeStyle = C.blue;
+      ctx.strokeStyle = this.paper ? PAPER.blue : C.blue;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x0, 0.5, Math.max(2, x1 - x0), H - 1);
     }

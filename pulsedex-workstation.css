@@ -124,3 +124,5 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
   #tblBody tr[hidden] { display: table-row !important; }
   .px-g2 > .card, .px-g3 > .card { break-inside: avoid; }
 }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad: 'far outside the range'; }

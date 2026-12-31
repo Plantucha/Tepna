@@ -435,7 +435,11 @@
     const show = (d) => (g.plus ? signed(d.y[at], d.dp) : nf(d.y[at], d.dp));
     const one = s.data.length === 1;
     html(now, one ? `<b>${show(s.data[0])}</b>${when}` : when);
-    let h = one ? '' : s.data.map((d) => `<span><i class="sw ${d.ink}${d.dash ? ' dash' : ''}"></i>${d.name} <b>${show(d)}</b></span>`).join('');
+    let h = one
+      ? ''
+      : s.data
+          .map((d) => `<span><svg class="swl" width="32" height="8" aria-hidden="true"><path class="ln ${d.ink}${d.dash ? ' dash' : ''}" d="M0 4H32"/></svg>${d.name} <b>${show(d)}</b></span>`)
+          .join('');
     if (g.lim && s.lines.length) {
       const v = [...new Set(s.lines.map((l) => l.v))].sort((a, b) => a - b).map((x) => minus(x));
       const said = /±|baseline|^\d/.test(g.lim)
@@ -938,6 +942,9 @@
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export has no recording behind it, so the blocks of a recording do not show.
     body.classList.toggle('hx-review', open);
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    const rows = (window.HRVDex && window.HRVDex.allRows) || [];
+    body.dataset.source = rows.some((r) => r._synthetic === true) ? 'synthetic' : '';
   }
   /* Core: the first six graphs of a page. Advanced: all graphs. Research: the method text stands open. */
   function method() {

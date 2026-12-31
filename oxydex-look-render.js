@@ -1077,6 +1077,8 @@
     LIST = nights;
     for (const id of PARTS) put(id, '');
     body.classList.toggle('has-data', nights.length > 0);
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    body.dataset.source = nights.some((n) => /^O2Ring_synthetic_/.test(n.fname || '')) ? 'synthetic' : '';
     if (!nights.length) {
       N = null;
       return;
@@ -1131,6 +1133,7 @@
     for (const id of ['ovNight', 'ovRange', 'ovNights', 'ovCover', 'sidebarInfo']) if ($(id)) $(id).textContent = '';
     if ($('sidebarDataCard')) $('sidebarDataCard').style.display = 'none';
     body.classList.remove('has-data');
+    delete body.dataset.source;
   }
 
   /* SEARCH IN ALL NUMBERS. */

@@ -132,6 +132,8 @@ main .page-sub:empty { display: none; }
 .cx-fp > b.c-red { background-color: var(--red); }
 .cx-fp > b.c-purple { background-color: var(--purple); }
 .cx-fp > b.c-gray { background-color: var(--text3); }
+/* On paper this gray is black, and a full bar has a grade. So a bar with no grade is an outline. */
+body.dx-paper .cx-fp > b.c-gray { background: none; box-shadow: inset 0 0 0 1.5px #000; }
 .cx-fx { grid-column: 2; position: relative; height: 18px; }
 .cx-fx span { position: absolute; top: 3px; transform: translateX(-50%); color: var(--text3); font-size: 11px; white-space: nowrap; }
 .cx-fn { margin: 8px 0 0; color: var(--text3); font-size: 12px; line-height: 1.5; }
@@ -203,3 +205,8 @@ main .ev-legend .ev::after { content: none; }
   .cx-t.cx-t th { color: var(--text); }
   main table.cx-t.cx-t tbody th { white-space: nowrap !important; } /* a date stays on one line */
 }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'watch'; --say-bad: 'out of range'; }
+body.dx-paper main .readiness-zone-chip.ok::after { content: ' \00b7  ' var(--say-ok); }
+body.dx-paper main .readiness-zone-chip.warn::after { content: ' \00b7  ' var(--say-warn); }
+body.dx-paper main .readiness-zone-chip.bad::after { content: ' \00b7  ' var(--say-bad); }
