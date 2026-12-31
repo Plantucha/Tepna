@@ -1282,8 +1282,8 @@ function oxyMnsOverview(nights) {
   h += '<div class="mns-row-label">Stability overview</div>';
   h +=
     '<div class="grid">' +
-    (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good') : '') +
-    (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad') : '') +
+    (bestNight ? metric('Best Night', bestNight.date, 'score ' + bestNight.stab.score + mnsOne, 'good said') : '') +
+    (worstNight ? metric('Worst Night', worstNight.date, 'score ' + worstNight.stab.score + mnsOne, 'bad said') : '') +
     (lr ? metric('Stability R²', lr.r2, 'regression fit' + mnsFitN, '') + metric('Trend', oxySignedNum(lr.slope), 'pts/day' + mnsFitN, '') : '') +
     '</div>';
   if (lr) {
