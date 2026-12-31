@@ -1082,9 +1082,12 @@ window.evBadge = evBadge;
       },
       /* `id` null ends every load: the page was cleared. Only a good load says something about the pace. */
       end(id, good) {
-        const mine = id === null || id === top();
-        if (id === null) jobs.clear();
-        else if (!jobs.delete(id)) return;
+        const mine = id === top();
+        if (id === null) {
+          jobs.clear();
+          return window.DexLoad.stop(); // a question goes too
+        }
+        if (!jobs.delete(id)) return;
         if (!mine) return;
         window.DexLoad.over(!!good);
         draw(top());

@@ -547,6 +547,9 @@
     recompute();
   }
   function clearAll() {
+    READS = []; // a file that is still open writes nothing after this
+    READ_MB = READ_GOOD = 0;
+    ui('stop');
     RECS = [];
     WARN = [];
     recompute();
