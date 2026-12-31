@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0718da704047" data-compute-hash="df2e4458f02b"><head>
+<html lang="en" data-manifest-hash="2511c4428574" data-compute-hash="df2e4458f02b"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-CpJHUycPNI2KRgvaMSC2Bste/re6ZILLLhEAfHLWfqc=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GkN89sf8g+DpJoDf/xgYYygkOJ1Uz0AgsKXKpKIcMxU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UG6aeXlVQE/VETdDKf5NUdGZR9teX9M02aufoWPEsNw=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EGcfUBh2Ivgr9EQKYkZh7VUGJP2r9BWWz8gMGTPXPgk=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-FM/i/eNyr9DNcX4IL5A5K7QYnKdhWtDsQq+/bR6b5RE=' 'sha256-GkN89sf8g+DpJoDf/xgYYygkOJ1Uz0AgsKXKpKIcMxU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-UG6aeXlVQE/VETdDKf5NUdGZR9teX9M02aufoWPEsNw=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-er66rVDzkBwVDOdAOAJdrEzP39y+k6fR43nAhMywjHQ=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v6.0.0</title>
@@ -33459,8 +33459,29 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       } catch {}
     }
   }
+  /* The files that gave records. When the page holds no record of a file, that file is behind no export, so it
+     leaves the record of inputs. */
+  var FROM = []; // { file, recs }
+  function leaveFiles() {
+    var gone = FROM.filter(function (x) {
+      return !x.recs.some(function (r) {
+        return RECS.indexOf(r) >= 0;
+      });
+    });
+    if (!gone.length) return;
+    FROM = FROM.filter(function (x) {
+      return gone.indexOf(x) < 0;
+    });
+    if (window.GangliorProvenance)
+      window.GangliorProvenance.takeBack(
+        gone.map(function (x) {
+          return x.file;
+        })
+      );
+  }
   function removeAt(i) {
     RECS.splice(i, 1);
+    leaveFiles();
     recompute();
   }
   function clearAll() {
@@ -33468,12 +33489,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     READ_MB = READ_GOOD = 0;
     ui('stop');
     RECS = [];
+    FROM = [];
     WARN = [];
     if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
     recompute();
   }
 
-  function ingestJSON(json, filename) {
+  function ingestJSON(json, filename, file) {
     // A FUSION export (this page's own Export, or OverDex's "download fused" button) holds findings
     // already fused from node exports; it carries no ganglior_events of its own. normalizeFile reads
     // it as an Unknown node and says "unrecognized format", which tells the user nothing about what
@@ -33530,6 +33552,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       dd.kept.forEach(function (r) {
         RECS.push(r);
       });
+      if (file) FROM.push({ file: file, recs: res.recs });
+      leaveFiles();
     }
     // ── cross-node longitudinal: absorb any ganglior.crossnight envelope ──
     // Orthogonal to fusion — a multi-session node export carries BOTH an event
@@ -33664,7 +33688,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         if (!ends(file)) return;
         try {
           var json = JSON.parse(reader.result);
-          ingestJSON(json, file.name);
+          ingestJSON(json, file.name, file);
           READ_GOOD++;
         } catch (err) {
           WARN.push('"' + file.name + '" — not valid JSON, skipped (' + err.message + ')');
@@ -34183,6 +34207,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       crossNight: env('PulseDex', hrvDefs, pulseRows)
     };
     RECS = [];
+    leaveFiles();
     WARN = []; // fresh fusion view for the freshly generated night
     ingestJSON(oxyExport, 'OxyDex_synthetic_' + r.profile + '_' + r.days + 'd.json');
     ingestJSON(ecgExport, 'ECGDex_synthetic_' + r.profile + '_' + r.days + 'd.json');
