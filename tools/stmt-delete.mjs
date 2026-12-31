@@ -82,7 +82,7 @@
  * ══════════════════════════════════════════════════════════════════════════════════════════ */
 import vm from 'node:vm';
 import { stripNonCode } from './probe-equivalence.mjs';
-import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine, suiteHash } from './run-progress.mjs';
+import { ResumeLedger, etaSeconds, fingerprint, fmtDuration, progressLine, suiteHash, codeHash } from './run-progress.mjs';
 import { createRequire } from 'node:module';
 import { gitShort } from './verdict-emit.mjs';
 import { isCliEntry } from './argv-guard.mjs';
@@ -481,8 +481,8 @@ export function classifyStatementVerdict(ran, suitePassed) {
    BASELINE FIRST, ALWAYS. If the suite is already red, every mutant "fails" and every statement
    reads KILLED — a green report built on a broken harness. Level A refuses in that state and so does
    this. */
-/** The resume identity: the subject, the group, and the tests that give each verdict. */
-export const resumeKeyB = ({ root, file, group, src, subjects }) => fingerprint({ tool: 'stmt-delete@3', file, group, src, subjects, suite: suiteHash(root) });
+/** The resume identity: the subject, the group, the tests that give each verdict, and the code they load. */
+export const resumeKeyB = ({ root, file, group, src, subjects }) => fingerprint({ tool: 'stmt-delete@4', file, group, src, subjects, suite: suiteHash(root), code: codeHash(root) });
 
 async function runLevelB(file, group, jobs, covPath, resumePath) {
   const { execFileSync, execFile } = await import('node:child_process');
@@ -645,14 +645,14 @@ async function runLevelB(file, group, jobs, covPath, resumePath) {
      again at 102/179 — discarding every verdict it had computed. The verdicts are independent
      per subject, so there was never a reason to lose them.
 
-     The fingerprint covers the SUBJECT SOURCE, the group and the TESTS, so a ledger written against other
-     code or an older suite is refused rather than merged: a resumed run that mixes two codebases reports a score
+     The fingerprint covers the SUBJECT SOURCE, the group, the TESTS and the modules they can load, so a
+     ledger written against other code or an older suite is refused rather than merged: a resumed run that mixes two codebases reports a score
      for neither. A refusal costs a restart; the alternative costs the truth. */
   const keyOf = (x) => x.line + '|' + x.kind + '|' + x.text;
   const fp = resumeKeyB({ root: ROOT, file, group, src, subjects: subjects.length });
   const ledger = new ResumeLedger(resumePath || null, fp).load();
   if (resumePath && ledger.stale) {
-    process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs (source, group or tests changed) — starting from zero\n');
+    process.stderr.write('  ⚠ resume ledger describes DIFFERENT inputs (source, group, tests, tools or a root module changed) — starting from zero\n');
   }
   ledger.begin();
   const pending = subjects.filter((x) => !ledger.has(keyOf(x)));
@@ -842,13 +842,18 @@ if (IS_MAIN && process.argv.includes('--selftest')) {
     const { join } = await import('node:path');
     const root = mkdtempSync(join(tmpdir(), 'sd-key-'));
     mkdirSync(join(root, 'tests'));
+    mkdirSync(join(root, 'tools'));
     writeFileSync(join(root, 'tests', 'a.js'), 'one');
+    writeFileSync(join(root, 'clock.js'), 'one');
     const key = (over) => resumeKeyB({ root, file: 'f.js', group: 'g', src: 's', subjects: 2, ...over });
     const k0 = key();
     ok('CONTROL: the same inputs give the same resume identity', key() === k0);
     ok('a changed source moves the resume identity', key({ src: 't' }) !== k0);
     writeFileSync(join(root, 'tests', 'a.js'), 'two');
-    ok('a changed test moves the resume identity', key() !== k0);
+    const k1 = key();
+    ok('a changed test moves the resume identity', k1 !== k0);
+    writeFileSync(join(root, 'clock.js'), 'two');
+    ok('a changed second module moves the resume identity', key() !== k1);
     rmSync(root, { recursive: true, force: true });
   }
 
