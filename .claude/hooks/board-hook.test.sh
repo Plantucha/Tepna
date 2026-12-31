@@ -208,6 +208,7 @@ FAKE
 chmod +x "$T/board-once"
 export PUSH="$T/push"
 once() { printf '{"hook_event_name":"UserPromptSubmit"}' | AGENT_BOARD_BIN="$T/board-once" AGENT_BOARD_NAME="$1" bash "$HOOK" inbox | jq -r '.hookSpecificOutput.additionalContext // empty'; }
+# shellcheck disable=SC2016  # the backticks are the literal text of a push, not a command
 items() { printf '%s\n' '[agent-board] 4 new item(s) for you.' '- @you REMINDER: decision #11 by heron (#7 Work) still needs your ack. OLD' '- Your decision #12 (#7 Work) still lacks an ack from @crane.' '- @you #13 question by heron in #7 Work: does a REMINDER count?' '- #14 note by heron in #7 Work' 'Full text: `agent-board read`.'; }
 : > "$T/dir/calls"; items > "$PUSH"
 got="$(once rook)"
