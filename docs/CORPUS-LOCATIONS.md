@@ -27,6 +27,12 @@ which is why this file exists.
 > (`corpusSearch` in `tools/regen-goldens-core.mjs`: `$DEX_UPLOADS` → the **primary checkout**'s
 > `uploads/` → this checkout's), and print the search when they refuse. You should not need
 > `DEX_UPLOADS` by hand for the primary-checkout case.
+>
+> **`DEX_UPLOADS` does not keep `tests/run-tests.mjs` off the network.** An input that is absent there
+> comes from the next folder, and the links of the primary checkout lead to the TrueNAS. For a run that
+> stays in one folder, use a worktree, leave `DEX_UPLOADS` unset and add `--first-folder-only`. The run
+> then reads the committed inputs of that worktree. It prints how many inputs were absent, and it is not
+> the full gate. An empty `DEX_UPLOADS` hides the committed inputs too, so some checks fail.
 
 ## 🟢 CONSOLIDATED 2026-08-28 — `/srv/data/tepna-corpus/` is THE canonical corpus (owner-ordered)
 
