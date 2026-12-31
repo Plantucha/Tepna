@@ -220187,7 +220187,7 @@
       T.eq('M2 · one epoch is "1 epoch"', MU.actNote({ hasData: true, sensorOffEpochs: 1 }, 0.12, null, cap), cap + ' · 1 epoch refused as sensor off');
       T.eq('M2 · four epochs are "4 epochs"', MU.actNote({ hasData: true, sensorOffEpochs: 4 }, 0.12, null, cap), cap + ' · 4 epochs refused as sensor off');
       T.eq('M2 · a count that is no number prints nothing', MU.actNote({ hasData: true, sensorOffEpochs: '3' }, 0.12, null, cap), cap);
-      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'counter-lost-time');
+      T.eq('M2 · a block that did not run gives its own reason', MU.actNote({ hasData: false, reason: 'counter-lost-time' }, undefined, undefined, cap), 'the counter of the sensor lost time');
       T.eq('chest data, a null rate and no token: no reason stated', MU.respAbsenceWhy({ hasData: true, rateBrpm: null }), 'no reason stated');
       T.eq('…and no effort block still says that there is no chest stream', JSON.stringify([MU.respAbsenceWhy(null), MU.respAbsenceWhy({ hasData: false })]), '["no chest ACC","no chest ACC"]');
       T.eq('…and a token keeps its words', MU.respAbsenceWhy({ hasData: true, rateBrpm: null, respRateReason: 'no-periodicity' }), 'no periodic breathing in the measured band');
