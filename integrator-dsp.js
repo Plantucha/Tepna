@@ -4032,6 +4032,16 @@ function positionalRates(events, grids, covered) {
     .filter(function (g, i, all) {
       return all.indexOf(g) === i;
     });
+  /* ∅ The old axis rule can exchange upright and side, so files with only that rule measure no time in a
+     named direction. Their time stays under `notNamed`. */
+  if (
+    used.every(function (g) {
+      return g.oldAxis;
+    })
+  )
+    ['supine', 'other', 'upright'].forEach(function (k) {
+      out.groups[k] = { events: null, hours: null, perHour: null };
+    });
   var strap = used.every(function (g) {
     return g.mount === POSRATE_MOUNT;
   });
@@ -11525,7 +11535,20 @@ function runFusion(recs, opts) {
   var pairsLengthUnknown = crossPairs.filter(function (p) {
     return p.overlap && p.overlap.overlapMin == null;
   }).length;
-  var overlapLengthUnknown = !ivs.length && pairsLengthUnknown > 0;
+  /* ∅ The totals are minutes that two different NODES share. With fewer than two nodes that have a date no
+     pair was compared, and beside a dated record with no end a total of 0 is not measured. Both are null.
+     Two dated nodes whose windows are known and do not meet keep their measured 0. */
+  var datedNodes = {};
+  dated.forEach(function (r) {
+    datedNodes[r.node] = 1;
+  });
+  var overlapUnknown =
+    Object.keys(datedNodes).length < 2 ||
+    (!ivs.length &&
+      (pairsLengthUnknown > 0 ||
+        dated.some(function (r) {
+          return !recWindow(r);
+        })));
   var overlapUnionMs = _mergeMs(ivs);
   var pairwiseSumMin = crossPairs.reduce(function (s, p) {
     return s + (p.overlap && p.overlap.overlapMin != null ? p.overlap.overlapMin : 0);
@@ -11829,11 +11852,11 @@ function runFusion(recs, opts) {
       nEventsInWindow: nEventsInWindow,
       spanMin: startMs != null && endMs != null ? +(/** @type {any} */ ((endMs - /** @type {any} */ (startMs)) / 60000).toFixed(1)) : null,
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
-      overlapMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
-      overlapUnionMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
+      overlapMin: overlapUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
+      overlapUnionMin: overlapUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
       intersectionMin: intersectionMin == null ? null : +intersectionMin.toFixed(1),
       intersectionSegments: intersectionSegments,
-      pairwiseSumMin: overlapLengthUnknown ? null : +pairwiseSumMin.toFixed(1),
+      pairwiseSumMin: overlapUnknown ? null : +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
       ...(pairsLengthUnknown > 0 ? { pairsLengthUnknown: pairsLengthUnknown } : {}),
       nodesExcluded: nodesExcluded,
@@ -11918,6 +11941,11 @@ function runFusion(recs, opts) {
       /* ∅ ID-2 A3 — a card whose `nEvents` is null says which channel it lacked. Conditional, so
          every card from an envelope that carried a channel stays byte-identical. */
       if (r.nEvents == null) card.eventsReason = 'no-event-channel';
+      /* ∅ The events that `nEvents` does not hold, each count with its reason. A card with 0 events and 8
+         unstamped rows is not a card with no events. Conditional, so a count of 0 adds no key. */
+      if (r.nEventsDropped && r.nEventsDropped.total > 0) card.nEventsDropped = r.nEventsDropped;
+      if (r.nEventsUndated && r.nEventsUndated.total > 0) card.nEventsUndated = r.nEventsUndated;
+      if (r.nEventsNoNight && r.nEventsNoNight.total > 0) card.nEventsNoNight = r.nEventsNoNight;
       /* §8/§4 — the consumed measurements' REFS ride forward on the node card (value + identity + join +
          provenance verdict), never the block's payload. Conditional: a node that emitted no blocks adds no key. */
       if (r.measurements) card.measurements = r.measurements;
@@ -11986,6 +12014,8 @@ function buildFusionExport(recs, fusion) {
     matchWindow: fusion.matchWindow,
     nodes: fusion.nodes,
     confirmedApneaIndex: fusion.apnea ? fusion.apnea.confirmedAHI : null,
+    // The shared hours that the index divides by. ∅ null when the index has no hours, never 0.
+    confirmedApneaIndexHours: fusion.apnea && fusion.apnea.overlapHours > 0 ? fusion.apnea.overlapHours : null,
     confirmedApneaIndexReportable: fusion.apnea ? !!fusion.apnea.confirmedAHIReportable : false,
     /* VERDICT-CONTRIBUTIONS §1 — which node moved the index, by leave-one-out over the nodes the
        index reads. `null` on a two-node bus, where no reduced bus can produce the figure. */

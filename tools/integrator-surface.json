@@ -37,6 +37,7 @@
   "clockAlignment": "card",
   "clockSkew": "card",
   "confirmedApneaIndex": "export-only",
+  "confirmedApneaIndexHours": "export-only",
   "confirmedApneaIndexContributions": "export-only",
   "confirmedApneaIndexReportable": "export-only",
   "cvhrCorroboration": "export-only",
@@ -74,6 +75,8 @@
   "kernel": "integrator-render.js names a kernel stamp in two comments and reads `r.kernelHash` per node — never this export key.",
   "schema": "the method-description block; absent from integrator-render.js in every form.",
   "confirmedApneaIndex": "forwards `fusion.apnea.confirmedAHI`, which the reader meets as `a.confirmedAHI` (integrator-render.js:478, :480, :988) through the fusion object and not through this key.",
+  "confirmedApneaIndexHours": "forwards `fusion.apnea.overlapHours`, the shared hours that the index divides by, and null when the index has no hours. The reader meets the value as `a.overlapHours` through the fusion object and not through this key.",
+  "nodes": "one card for each recording. Three keys are conditional and stand on a card only above 0: `nEventsDropped` (rows with no stamp), `nEventsUndated` (rows with a clock time and no date) and `nEventsNoNight` (rows before each night of the file). Each one holds `total`, `reason` and, for a count of the whole file, `perFile`. No realm reads the three off a card: the chips of integrator-render.js read the same objects off the recording.",
   "confirmedApneaIndexReportable": "forwards `fusion.apnea.confirmedAHIReportable`, which integrator-render.js:478 reads as `a.confirmedAHIReportable` to decide whether the index may be shown.",
   "confirmedApneaIndexContributions": "forwards `fusion.apnea.contributions`; no Integrator surface reads either name.",
   "apneaNullModel": "forwards `fusion.apnea.nullModel`, which integrator-render.js:477 and :479 read as `a.nullModel` for the below-chance subtitle.",
@@ -997,7 +1000,7 @@
     "eventSpread": "How much the counts of the 30-minute blocks vary against chance, 1 or more. It makes the range wider. The finding card prints it."
    },
    "nullWhen": "`fusion.positional` is null when the apnea pass produced no result, or when it produced no findings: `integrator-dsp.js:7815` writes `apnea ? labelPositionalApnea(recs, apnea) : null` and the builder returns null at :2611 on an empty finding list. Both render sites guard the subtree before they read it.",
-   "depthNote": "`byBodyPosition` and `bySensorDirection` hold one object for each position group, with `events`, `hours` and `perHour`. The builder names them by reference (`rates.groups`) and not by a literal, so there is no inner literal for this gate to read."
+   "depthNote": "`byBodyPosition` and `bySensorDirection` hold one object for each position group, with `events`, `hours` and `perHour`. The builder names them by reference (`rates.groups`) and not by a literal, so there is no inner literal for this gate to read. When every file has the old axis rule, `events`, `hours` and `perHour` of `supine`, `other` and `upright` are null, and `notNamed` keeps its values."
   },
   "matchWindow": {
    "inline": true,
@@ -1219,11 +1222,11 @@
     "start": "export-only — the projection computes it with `fmtDateTime`, so it has no counterpart on the internal fusion object and no realm read can credit it. It is export-only by construction and not by the absence of a read.",
     "end": "export-only — the same, computed from `endMs`.",
     "spanMin": "export-only — the hero prints OVERLAP minutes, not the wall span, and no realm reads this key. It is carried so a node-export consumer can state the recording length without re-deriving it.",
-    "overlapMin": "card — integrator-render.js:416 binds it as `ov` and the hero headline prints it as the minutes of overlap.",
-    "overlapUnionMin": "card — overdex-app.js:774 prints it as the `overlap, ≥2 nodes` stat. The Integrator hero reads `overlapMin`, which now holds the same merged-union figure, so the two realms read different keys for one number by design.",
+    "overlapMin": "card — integrator-render.js:416 binds it as `ov` and the hero headline prints it as the minutes of overlap. Null when fewer than two different nodes have a date, and when no pair has a known shared time beside a dated file with no end. Two dated nodes that share no time keep 0.",
+    "overlapUnionMin": "card — overdex-app.js:774 prints it as the `overlap, ≥2 nodes` stat. The Integrator hero reads `overlapMin`, which now holds the same merged-union figure, so the two realms read different keys for one number by design. Null in the same cases as `overlapMin`.",
     "intersectionMin": "card — integrator-render.js:426 gates on it and :427 prints the all-node minutes.",
     "intersectionSegments": "card — integrator-render.js:427 prints the number of stretches beside those minutes. The publish-site comment states why: 301 minutes either side of a gap is not 301 continuous minutes.",
-    "pairwiseSumMin": "export-only — the pre-merge sum, kept beside the union so an offline reader can see how much double counting the merge removed. No realm draws it.",
+    "pairwiseSumMin": "export-only — the pre-merge sum, kept beside the union so an offline reader can see how much double counting the merge removed. Null in the same cases as `overlapMin`. No realm draws it.",
     "samePairsExcluded": "export-only — the count of same-node pairs the overlap arithmetic dropped. It qualifies the number for an auditor and reaches no surface.",
     "nodesExcluded": "card — integrator-render.js:430 and overdex-app.js:826 both name the excluded nodes, so a node with no temporal overlap is reported and not silently dropped. ID-1: a record whose only cross-node partner has an unknown window is no longer listed here, because nobody measured that overlap either.",
     "nodesEndUnknown": "card — ID-1. Each dated record whose end is undeclared, as `{ node, reason }` with reason `end-unknown`. integrator-render.js reads `w.nodesEndUnknown` in both hero arms, so the reader states the unknown window instead of calling it a measured absence of overlap. Empty array when every dated record has a window, and such a record never appears in `nodesExcluded`.",
