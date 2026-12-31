@@ -74363,13 +74363,38 @@
         T.ok('the slice marker is present · ' + name, i >= 0 && j > i, from);
         return i < 0 || j < 0 ? '' : src.slice(i, j + 3);
       };
-      var mk = function () {
-        var rig = _dropRig(),
-          st = { shown: null, chip: null, ok: '', err: '', review: null, rig: rig };
+      var mk = function (o) {
+        var opt = o || {},
+          rig = _dropRig(),
+          st = { shown: null, chip: null, ok: '', err: '', review: null, rig: rig, parts: 0, views: [], load: [], turns: [], t: 0, watch: null, open: false };
+        /* The panel of the page: what the app asked it to show. As in the real one, each of these calls ends the
+           limit of silence. */
+        var L = {};
+        ['ask', 'start', 'step', 'facts', 'done', 'stop', 'watch'].forEach(function (k) {
+          L[k] = function (a, b, c) {
+            st.load.push(k);
+            if (k !== 'step' && k !== 'facts') st.watch = null;
+            if (k === 'ask') st.ask = a;
+            if (k === 'start') {
+              st.ask = null;
+              st.stop = a.stop;
+            }
+            if (k === 'step') st.step = [a, b, c];
+            if (k === 'facts') st.facts = a;
+            if (k === 'watch') st.watch = b;
+            st.open = k === 'done' || k === 'stop' ? false : k === 'ask' || k === 'start' ? true : st.open;
+          };
+        });
+        var text = function (a, b) {
+          var v = cut(a, b);
+          return opt.change ? opt.change(v) : v;
+        };
         var api = new Function(
           'document',
           'window',
           'Promise',
+          'setTimeout',
+          'performance',
           'st',
           'partsAbsentText',
           'var allRecordings = {}, activeKey = null, lastResult = null, _recSeq = 0, _curFname = null, _curSeamsText = null, _curFileParts = null, _curKey = null, _rawSeen = null, cmpData = null, welltoryData = null;\n' +
@@ -74378,18 +74403,24 @@
             'function showChip(n) { st.chip = n; }\nfunction showOK(m) { st.ok = m; }\nfunction showErr(m) { st.err = m; }\n' +
             'function pulseClearReview() { st.review = null; }\nfunction pulseRenderReview() { st.review = "shown"; }\n' +
             'function pulseLoadOwnExport() { return { ok: true }; }\n' +
-            'function calculate() { var raw = document.getElementById("rawPaste").value, p = raw.split(":"); st.err = ""; _rawSeen = raw;\n' +
-            '  if (p[0] === "bad") { showErr("no RR"); return "no RR"; }\n' +
-            '  allRecordings[p[0]] = { id: p[1], durMin: 9, fname: _curFname }; activeKey = p[0]; st.shown = p[1];\n' +
-            '  _recInputs.set(p[0], { raw: raw, fname: _curFname, seamsText: null, fileParts: null }); return null; }\n' +
-            'function selectRecordingPx(k) { activeKey = k; st.shown = allRecordings[k].id; }\n' +
+            'function* calcSteps(quiet) { var raw = document.getElementById("rawPaste").value, p = raw.split(":"), f = _curFname; st.err = ""; _rawSeen = raw;\n' +
+            '  if (p[0] === "bad") { showErr("no RR"); return { why: "no RR" }; }\n' +
+            '  if (p[0] === "throws") throw new Error("a fault");\n' +
+            '  yield [2, "a", 1]; st.parts++; yield [3, "b"]; st.parts++;\n' +
+            '  allRecordings[p[0]] = { id: p[1], durMin: +p[2] || 9, fname: f, t0Ms: null, N: 1 }; _recInputs.set(p[0], { raw: raw, fname: f, seamsText: null, fileParts: null });\n' +
+            '  if (quiet) return { key: p[0] };\n' +
+            '  activeKey = p[0]; st.shown = p[1]; st.views.push(p[1]); return { key: p[0] }; }\n' +
+            'function calculate() { var g = calcSteps(false), x; do x = g.next(); while (!x.done); return x.value.why || null; }\n' +
+            'function fmtDateTime(t) { return String(t); }\n' +
+            'function selectRecordingPx(k) { activeKey = k; st.shown = allRecordings[k].id; st.views.push(st.shown); }\n' +
             'function clearAlerts() {}\nfunction renderComparison() {}\n' +
-            cut('let _dropSeq = 0', 'loadRawFiles') +
-            cut('function resetAll() {', 'resetAll') +
+            text('let _dropSeq = 0', 'loadRawFiles') +
+            text('function _whenReady(run) {', '_whenReady') +
+            text('function resetAll() {', 'resetAll') +
             cut('function recalculateActive() {', 'recalculateActive') +
             cut('function partGapText() {', 'partGapText') +
             cut('function showPartGap(msg) {', 'showPartGap') +
-            '\nreturn { mode: recalculateActive, name: function () { return allRecordings[activeKey].fname; }, load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
+            '\nreturn { pick: selectRecordingPx, ready: _whenReady, box: function () { return document.getElementById("rawPaste").value === _rawSeen; }, mode: recalculateActive, name: function () { return allRecordings[activeKey].fname; }, load: loadRawFiles, clear: resetAll, all: function () { return Object.keys(allRecordings).map(function (k) { return allRecordings[k].id; }).join(","); } };'
         )(
           {
             getElementById: rig.el,
@@ -74398,8 +74429,17 @@
               return [];
             }
           },
-          {},
+          { DexLoad: L, _pulseReview: null },
           rig.SP,
+          function (f) {
+            if (opt.hold) st.turns.push(f);
+            else f();
+          },
+          {
+            now: function () {
+              return (st.t += opt.hold ? 100 : 0); // with `hold`, each part of the work uses a whole turn
+            }
+          },
           st,
           _absentStub
         );
@@ -74500,8 +74540,210 @@
       r.end('slow.txt');
       r.fail('gone.txt');
       T.eq('after Clear all an older read adds nothing', s.api.all() + s.shown + s.chip + s.err, 'nullnull');
-    });
 
+      /* ── THE LOAD (board #32088 unit 2, Tern #32091 and #32204) ── */
+      var turn = function (st, n) {
+        for (var k = 0; k < n && st.turns.length; k++) st.turns.shift()();
+      };
+      var all = function (st) {
+        turn(st, 500);
+      };
+      var big = function (f) {
+        f.size = 30e6;
+        return f;
+      };
+      var road = function (change) {
+        var st = mk({ hold: true, change: change });
+        st.drop(st.rig.file('a.txt', '1:a'), st.rig.file('b.txt', '2:b:20'), st.rig.file('c.txt', '3:c'));
+        return st;
+      };
+      s = road();
+      T.eq('the ring starts before a file is read', [s.load[0], s.step[0], s.open], ['start', 1, true]);
+      s.rig.end('a.txt');
+      s.rig.end('b.txt');
+      s.rig.end('c.txt');
+      T.eq('nothing is calculated before the page can draw the ring', [s.parts, s.turns.length], [0, 1]);
+      turn(s, 1);
+      T.eq('one turn does one part, and the ring names it', [s.parts, s.step[0], s.step[1], s.shown], [0, 2, 'recording 1 of 3, a', null]);
+      T.eq('no time stands there before one recording is measured', s.step[2], undefined);
+      var wrote = 0,
+        press = s.api.ready(function () {
+          wrote++;
+        });
+      press();
+      T.eq('CASE 1 · an export during a load writes nothing, and the page says why', [wrote, s.err], [0, 'The load is not complete. Export the recordings when it ends.']);
+      turn(s, 3);
+      T.eq('the first recording shows its figures at once, with the ring still open', [s.shown, s.open, s.facts.length], ['a', true, 1]);
+      T.ok('…and the time that is left comes from it', s.step[2] > 0, String(s.step[2]));
+      turn(s, 3);
+      T.eq('the second recording is held, and the page keeps the first', [s.api.all(), s.shown, s.views.join()], ['a,b', 'a', 'a']);
+      all(s);
+      T.eq('at the end the longest one takes the view, and the ring goes', [s.shown, s.views.join(), s.open, s.load[s.load.length - 1], s.chip], ['b', 'a,b', false, 'done', '3 files']);
+      press();
+      T.eq('CONTROL · the export then writes', wrote, 1);
+
+      s = road();
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 5);
+      s.api.pick('1');
+      all(s);
+      T.eq('CONTROL · the same recording picked again is no other choice', s.shown, 'b');
+      s = mk({ hold: true });
+      s.drop(s.rig.file('old.txt', '9:old'));
+      s.rig.end('old.txt');
+      all(s);
+      s.drop(s.rig.file('a.txt', '1:a'), s.rig.file('b.txt', '2:b:20'));
+      ['a.txt', 'b.txt'].forEach(s.rig.end);
+      turn(s, 4);
+      s.api.pick('9');
+      all(s);
+      T.eq('a recording that the reader opens during the load keeps the view', s.shown, 'old');
+
+      /* Stop */
+      s = road();
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 5);
+      s.stop();
+      T.eq('Stop keeps the recordings that are complete', [s.api.all(), s.shown, s.ok, s.api.box(), s.chip], ['a', 'a', 'Stopped. Complete recordings of this load: 1 of 3.', true, '3 files']);
+      all(s);
+      T.eq('…and nothing comes in after it', s.api.all(), 'a');
+      s = mk({ hold: true });
+      s.drop(s.rig.file('old.txt', '9:old'));
+      s.rig.end('old.txt');
+      all(s);
+      s.drop(s.rig.file('new.txt', '1:new'));
+      s.rig.end('new.txt');
+      turn(s, 1);
+      s.stop();
+      all(s);
+      T.eq(
+        'Stop in a second load keeps the first one whole',
+        [s.api.all(), s.shown, s.rig.el('rawPaste').value, s.chip, s.ok],
+        ['old', 'old', '9:old', 'old.txt', 'Stopped. Nothing of this load is on the page.']
+      );
+      s.api.mode();
+      T.eq('…and the Mode control computes the first one', [s.shown, s.api.name()], ['old', 'old.txt']);
+      s.drop(s.rig.file('slow.txt', '4:slow'));
+      s.stop();
+      s.rig.end('slow.txt');
+      all(s);
+      T.eq('Stop during the read lets no late file in', s.api.all(), 'old');
+      s = mk({ hold: true });
+      s.drop(s.rig.file('own.json', '{"schema":{"name":"ganglior.node-export"}}'));
+      s.rig.end('own.json');
+      all(s);
+      s.drop(s.rig.file('new.txt', '1:new'));
+      s.rig.end('new.txt');
+      turn(s, 1);
+      T.eq('CONTROL · a recording takes the place of a stored export', s.review, null);
+      s.stop();
+      T.eq('…and Stop puts the stored export back', s.review, 'shown');
+
+      /* Clear all, and a second drop */
+      s = road();
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 5);
+      s.api.clear();
+      T.eq('Clear all takes the ring away', s.open, false);
+      all(s);
+      T.eq('…and no recording comes in after it', s.api.all(), '');
+      s = mk({ hold: true });
+      s.drop(s.rig.file('one.txt', '1:one'));
+      s.drop(s.rig.file('two.txt', '2:two'));
+      s.rig.end('one.txt');
+      turn(s, 1);
+      s.rig.end('two.txt');
+      T.ok('CASE 2 · the ring says that another load waits', /\(1 more to do\)$/.test(s.step[1]), s.step[1]);
+      all(s);
+      T.eq('CASE 2 · each load writes its own recording, and the newest has the view', [s.api.all(), s.shown, s.chip, s.open], ['one,two', 'two', 'two.txt', false]);
+
+      /* A load that fails */
+      s = mk({ hold: true });
+      s.drop(s.rig.file('bad.txt', 'throws'));
+      s.drop(s.rig.file('good.txt', '2:good'));
+      s.rig.end('bad.txt');
+      s.rig.end('good.txt');
+      all(s);
+      T.eq('CASE 4 · a load that fails ends, the next one runs, and the reason stands at the end', [s.shown, s.err, s.open], ['good', 'Could not load bad.txt: a fault.', false]);
+      s = mk({ hold: true });
+      s.drop(s.rig.file('bad.txt', 'bad'));
+      s.rig.end('bad.txt');
+      all(s);
+      T.eq('a refused file ends the ring, and nothing says that it is ready', [s.err, s.open, s.load.indexOf('done')], ['no RR', false, -1]);
+      s = mk({ hold: true });
+      s.drop(s.rig.file('never.txt', '1:never'));
+      s.watch();
+      T.eq('a read with no answer ends the ring and names the file', [s.open, s.err], [false, 'Could not load never.txt: no answer in 60 s.']);
+      s.rig.end('never.txt');
+      all(s);
+      T.eq('…and a late answer does not come in', s.api.all(), '');
+
+      /* The question before a very large load */
+      var asked = function (change) {
+        var st = mk({ hold: true, change: change });
+        st.drop(st.rig.file('small.txt', '1:small'));
+        st.rig.end('small.txt');
+        turn(st, 1);
+        st.drop(big(st.rig.file('large.txt', '2:large')));
+        return st;
+      };
+      s = asked();
+      T.ok('a very large file asks first, and it is not read', !!s.ask && /30 MB/.test(s.ask.text), JSON.stringify(s.ask));
+      all(s);
+      T.eq('the question stays while the work before it ends, and that work is on the page', [!!s.ask, s.open, s.shown], [true, true, 'small']);
+      s.ask.stop();
+      T.eq('"no" reads nothing, keeps the page and ends the panel', [s.api.all(), s.shown, s.chip, s.open, s.err], ['small', 'small', 'small.txt', false, 'The files were not read: large.txt.']);
+      s = asked();
+      s.ask.stop();
+      T.eq('"no" while the work before it runs gives that work its ring and its limit back', [s.open, !!s.watch, s.ask], [true, true, null]);
+      all(s);
+      T.eq('…and its recording has the view', [s.shown, s.open], ['small', false]);
+      s = asked();
+      s.drop(s.rig.file('third.txt', '3:third'));
+      s.rig.end('third.txt');
+      all(s);
+      s.ask.go();
+      s.rig.end('large.txt');
+      all(s);
+      T.eq('"yes" counts from the moment of the answer, so the large file has the view', [s.shown, s.chip, s.open], ['large', 'large.txt', false]);
+
+      /* A leg that cannot fail proves nothing. */
+      var plant = function (a, b) {
+        return function (t) {
+          return t.split(a).join(b);
+        };
+      };
+      s = road(plant('const quiet = activeKey != null && (late || job.stored > 0);', 'const quiet = false;'));
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      all(s);
+      T.eq('PLANT · with no quiet recording, each one takes the page in turn', s.views.join(), 'a,b,c,b');
+      s = road(plant('if (job.stopped) break;', ''));
+      ['a.txt', 'b.txt', 'c.txt'].forEach(s.rig.end);
+      turn(s, 5);
+      s.stop();
+      T.eq('PLANT · with no test of Stop, a stopped load is not put in order', s.chip, null);
+      s = asked(plant('asks.seq = ++_dropSeq;', ''));
+      s.drop(s.rig.file('third.txt', '3:third'));
+      s.rig.end('third.txt');
+      all(s);
+      s.ask.go();
+      s.rig.end('large.txt');
+      all(s);
+      T.eq('PLANT · with the count of the drop, the answer comes too late', s.shown, 'third');
+      s = mk({ hold: true, change: plant('_loadErrs.push(msg);', '') });
+      s.drop(s.rig.file('bad.txt', 'throws'));
+      s.drop(s.rig.file('good.txt', '2:good'));
+      s.rig.end('bad.txt');
+      s.rig.end('good.txt');
+      all(s);
+      T.eq('PLANT · with no list of the reasons, the next load takes the reason away', s.err, '');
+
+      /* A very long list: the dates of 200,000 recordings. */
+      var dates = new Function('arrMin', 'arrMax', cut('function _pxDates(list) {', '_pxDates') + 'return _pxDates;')(env.PulseDex._bare.arrMin, env.PulseDex._bare.arrMax);
+      var many = [];
+      for (var q = 0; q < 200000; q++) many.push({ t0Ms: Date.UTC(2026, 4, 12) + (q % 3) * 864e5 });
+      T.eq('200,000 values give a result and no error', dates(many), ' · 2026-05-12 to 2026-05-14');
+    });
     group('GlucoDex app — the newest act owns the page, and the chip names the file on it', 'glucodex-app · drop-order · clear-all · file-chip', function (T) {
       var src = (env.sources || {})['glucodex-app.js'] || '';
       if (src.length < 1000) {
@@ -90461,7 +90703,7 @@
         return j < 0 ? '' : app.slice(i, j);
       };
       var parts = {
-        lane: cut('function loadRawFiles(', '\n}\n') + '\n}\n',
+        lane: cut('let _dropSeq = 0', '\nfunction showChip('),
         state: cut('let allRecordings = {};', '\nfunction _pdPickSeams('),
         pick: cut('function _pdPickSeams(', '\n}\n') + '\n}\n',
         calc: cut('function recalculateActive(', '// ─── MULTI-DAY'),
@@ -90501,6 +90743,7 @@
         store.pxProfile = function () {
           return {};
         };
+        store.performance = { now: Date.now };
         store.DexClock = env.DexClock;
         store.showPartGap = function (m) {
           store.gapLine = m;
@@ -90515,7 +90758,9 @@
         store.welltoryData = null;
         store.cmpData = null;
         store.lastResult = null;
-        store.setTimeout = quiet;
+        store.setTimeout = function (f) {
+          f();
+        };
         /* The lane is a promise chain. This one settles at once, so the test reads the result inline. */
         var settled = function (v) {
           return {
@@ -118906,9 +119151,13 @@
       T.ok('the Welltory reader has a read-failure handler', /fr\.onerror = /.test(wt), 'no fr.onerror in the handler');
       T.ok('a parse refusal returns before the data is replaced', /if \(parsed\.reason\) \{[\s\S]*?return;[\s\S]*?welltoryData = parsed;/.test(wt), 'the refusal does not guard the assignment');
       T.ok('the success line is written only after the refusal check', !/welltoryData = parseWelltoryCSV/.test(wt), 'the unchecked assignment is back');
-      var raw = (app.match(/function loadRawFiles\(fileList\) \{[\s\S]*?\n\}/) || [''])[0];
+      var raw = (app.match(/function _loadFails\(job, err\) \{[\s\S]*?\nfunction loadRawFiles\(fileList\) \{[\s\S]*?\n\}/) || [''])[0];
       T.ok('ANTI-VACUITY · loadRawFiles was extracted', raw.length > 0, 'extracted ' + raw.length + ' chars');
-      T.ok('the raw RR load has a rejection handler that shows an error', /\.catch\(\(err\) => \{[\s\S]*?showErr\(/.test(raw), 'no catch with showErr in loadRawFiles');
+      T.ok(
+        'the raw RR load has a rejection handler that shows an error',
+        /_loadErr\('Could not load '[\s\S]*\.catch\(\(err\) => \{[\s\S]*?_loadFails\(job, err\)/.test(raw),
+        'no catch with showErr in loadRawFiles'
+      );
       var cmp = (app.match(/cmpInput\.addEventListener\('change'[\s\S]*?\n {2}\}\);/) || [''])[0];
       T.ok('ANTI-VACUITY · the compare handler was extracted', cmp.length > 0, 'extracted ' + cmp.length + ' chars');
       T.ok('the compare load has a rejection handler that names the file', /\.catch\(\(err\) => \{[\s\S]*?Could not read ' \+ f\.name/.test(cmp), 'no catch naming the file in the compare handler');
