@@ -214592,6 +214592,41 @@
           /join\(ROOT, 'uploads'\)/.test(runner) && !/inputPath\((?:fx|fix)/.test(runner),
           'a fixture is the committed reference this checkout is diffed against'
         );
+        /* `--first-folder-only` (board #32613). The real search code runs here on made-up folders. */
+        var cut = (runner.match(/const FIRST_FOLDER_ONLY = [\s\S]*?\nfunction inputPath\(name\) \{[\s\S]*?\n\}/) || [''])[0];
+        T.ok('ANTI-VACUITY · the search code of the runner was captured', cut.length > 300, 'len=' + cut.length);
+        var search = function (code, args) {
+          var asked = [],
+            there = { 'first/a.csv': 1, 'second/a.csv': 1, 'second/b.csv': 1 };
+          var made = new Function('process', 'UPLOADS', 'ROOT', 'corpusSearch', 'join', 'existsSync', code + '\nreturn { inputPath: inputPath, seen: INPUT_SEEN };')(
+            { argv: ['node', 'run-tests.mjs'].concat(args) },
+            'first',
+            'root',
+            function () {
+              return { candidates: [{ dir: 'first' }, { dir: 'second' }] };
+            },
+            function (a, b) {
+              return a + '/' + b;
+            },
+            function (p) {
+              asked.push(p);
+              return !!there[p];
+            }
+          );
+          var got = ['a.csv', 'b.csv', 'c.csv', 'b.csv'].map(made.inputPath);
+          return { got: got.join(' '), second: asked.filter((p) => p.indexOf('second/') === 0).length, seen: JSON.stringify([...made.seen]) };
+        };
+        var all = search(cut, []),
+          one = search(cut, ['--first-folder-only']);
+        T.eq('with no option the search goes through each folder, as before', all.got, 'first/a.csv second/b.csv first/c.csv second/b.csv');
+        T.eq('with the option an input comes from the first folder only', one.got, 'first/a.csv first/b.csv first/c.csv first/b.csv');
+        T.eq('with the option nothing asks a second folder', one.second, 0);
+        T.eq('each input counts once, with its own answer', one.seen, '[["a.csv",true],["b.csv",false],["c.csv",false]]');
+        T.ok(
+          'PLANT · an option that the folder list does not read is found',
+          search(cut.replace('FIRST_FOLDER_ONLY ? [] :', ''), ['--first-folder-only']).second > 0,
+          'the leg above would not see it'
+        );
       }
     });
 
