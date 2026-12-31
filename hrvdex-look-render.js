@@ -938,6 +938,9 @@
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export has no recording behind it, so the blocks of a recording do not show.
     body.classList.toggle('hx-review', open);
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    const rows = (window.HRVDex && window.HRVDex.allRows) || [];
+    body.dataset.source = rows.some((r) => r._synthetic === true) ? 'synthetic' : '';
   }
   /* Core: the first six graphs of a page. Advanced: all graphs. Research: the method text stands open. */
   function method() {

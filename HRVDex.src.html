@@ -814,6 +814,11 @@ body.dx-paper main .chart-card.gc:not(#_) { padding: 7px 12px 5px; row-gap: 0; m
 body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin: 0 auto; }
 body.dx-paper main .chart-card.gc .gr svg:is([viewBox^="0 0 6"], [viewBox^="0 0 7"], [viewBox^="0 0 8"], [viewBox^="0 0 9"]) { width: 100%; }
 body.dx-paper main .hx-none { min-height: 110px; }
+/* A gray print shows no hue: the second line of a chart has long dashes and the third has dots, in the key too. */
+body.dx-paper .bars .ln.b:not(.dash) { stroke-dasharray: 9 3; }
+body.dx-paper .bars .ln.c:not(.dash) { stroke-dasharray: 2 3; }
+body.dx-paper .sw.b { border-top-style: dashed; }
+body.dx-paper .sw.c { border-top-style: dotted; }
 body.dx-paper main .chart-card.gc .how:not([open]) { display: none; }
 body.dx-paper main .mx { min-width: 0; }
 body.dx-paper main .mx thead th:not(:first-child) { height: 200px; vertical-align: bottom; }
@@ -927,7 +932,7 @@ main #heroTop .ev { margin-right: 6px; }
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages" data-home="overview" data-files="files" data-print="Report">
+    <nav class="dx-nav" aria-label="Pages" data-home="overview" data-files="files" data-print="HRVDex · Report">
       <div class="sec-label" id="dxg-days">These Days</div>
       <ul aria-labelledby="dxg-days">
         <li><a class="dx-item" data-page="overview" href="#tab-overview"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Overview</span></a></li>
