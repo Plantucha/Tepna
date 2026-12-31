@@ -73247,6 +73247,17 @@
       s.L.over(true);
       s.press('ldNo');
       T.eq('a load that ended behind the question opens no ring', [s.classes(), s.tick], ['', null]);
+      s.L.quick(1, 'x', o2);
+      s.L.large(big(11, 'f'));
+      s.L.stop();
+      s.L.large(big(11, 'g'));
+      s.press('ldNo');
+      T.eq('a load that Clear dropped behind a question does not come back after a later "no"', [s.classes(), s.tick], ['', null]);
+      s.L.quick(1, 'x', { title: 'T', steps: 2, key: 'join', size: 1 });
+      s.L.quick(1, 'x', { title: 'T', steps: 2, key: 'join', size: 4 });
+      s.go(8);
+      s.L.over(true);
+      T.eq('a file that joins a load makes it larger, so the pace holds for each MB', s.L.need({ key: 'join', size: 1 }), 2);
       s.L.large(big(11, 'f'));
       s.L.quick(1, 'x', o2);
       s.go(3);
@@ -75189,7 +75200,7 @@
           'parseCSV',
           '_hrvProgressEnd',
           'setProgress',
-          (src || hCut) + '\nreturn { read: _hrvRead };'
+          (src || hCut) + '\nreturn { read: _hrvRead, clear: _hrvDropReads };'
         )(
           { getElementById: rig.el },
           { DexLoad: L },
@@ -75250,6 +75261,19 @@
         h.rig.end('mute.csv');
         h.L.run();
         T.eq('HRVDex · …and its late answer imports nothing', h.rows, []);
+        var clears = function (src) {
+          h = hMk(_ringRec(), src);
+          h.api.read([h.file('a.csv', 'A'), h.file('b.csv', 'B')]);
+          h.rig.end('a.csv');
+          h.api.clear();
+          h.L.run();
+          h.rig.end('b.csv');
+          h.L.run();
+          return [h.L.log.slice(-1), h.rows];
+        };
+        T.eq('HRVDex · Clear during a load ends the ring, and no day of its files comes later', clears(), [['stop'], []]);
+        T.eq('PLANT · with the files left open, the days come after Clear', clears(hCut.replace('_hrvReads.clear();', ''))[1], ['A', 'B']);
+        T.ok('HRVDex · Clear calls it after the answer to its question', /cannot be undone\.'\)\) return;\n {2}_hrvDropReads\(\);/.test(hrv), 'the call is absent');
         h = hMk(_ringRec());
         h.L.asks = true;
         h.api.read([h.file('big.csv', 'G', 21)]);
@@ -75445,6 +75469,29 @@
           fell = true;
         }
         T.ok('PLANT · with no number of the load, a stopped load runs on', fell || c.api.files() !== '', c.api.files());
+        /* The status line and a question: the page keeps its loading state until the answer. */
+        var states = function (yes) {
+          var on = null;
+          new Function('$', 'document', 'loadRuns', _appSlice(T, cp, 'setStatus') + '\nsetStatus("not read");')(
+            function (id) {
+              return id === 'status' ? {} : id === 'ldYes' ? yes : null;
+            },
+            {
+              body: {
+                classList: {
+                  toggle: function (_c, v) {
+                    on = v;
+                  }
+                }
+              }
+            },
+            function () {
+              return false;
+            }
+          );
+          return on;
+        };
+        T.eq('CPAPDex · a line of text during a question leaves the loading state', [states({}), states(null)], [true, false]);
       } else T.skip('cpapdex-app.js readable', 'env.sources entry missing in this lane');
     });
 
@@ -75474,8 +75521,8 @@
             'function glucoClearReview() { st.review = null; }\nfunction glucoRenderReview() { st.review = "shown"; }\n' +
             'function analyzeWithProfile(p) { if (p.id === "hollow") throw new Error("no reading"); return { id: p.id, nReadings: 1, events: [] }; }\n' +
             'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
-            'var ASK_MB = 40, MB_PER_SEC = 9;\n' +
-            ['ui', 'ring', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll']
+            'var ASK_MB = 40, MB_PER_SEC = 9, OPEN = new Map(), LOST = [], READ_MB = 0;\n' +
+            ['ui', 'ring', 'opens', 'ends', 'failed', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll', 'dropReads', 'emptyPage']
               .map(function (n) {
                 return _appSlice(T, src, n);
               })
@@ -75583,6 +75630,29 @@
       L.log = [];
       g.api.clear();
       T.eq('RING · Clear ends it', L.log, ['stop']);
+      /* Two drops: the ring and its limit of silence belong to the last file that is open. */
+      var two = function (first, second) {
+        L = _ringRec();
+        g = mk(L);
+        g.api.open({ name: first + '.csv', data: first, size: 1e6 });
+        g.api.open({ name: second + '.csv', data: second, size: 2e6 });
+      };
+      two('a', 'mute');
+      g.rig.end('a.csv');
+      T.eq('RING · two drops: the end of the first file leaves the ring to the second', [L.log.slice(-1), g.shown], [['1 the file'], 'a']);
+      L.quiet();
+      T.eq('RING · …and a second file with no answer is named', [L.log.slice(-1), g.err, L.sec], [['gone'], 'Could not read mute.csv: no answer in 69 s.', 69]);
+      two('a', 'bad');
+      g.rig.end('bad.csv');
+      T.eq('RING · two drops: a second file with a fault leaves the ring to the first', L.log.slice(-1), ['1 the file']);
+      var why = g.err;
+      g.rig.end('a.csv');
+      T.eq('RING · …its reason stays beside the figures of the first, and this is no "Ready"', [why.indexOf('bad.csv: '), g.err === why, g.shown, L.log.slice(-1)], [0, true, 'a', ['gone']]);
+      two('a', 'b');
+      g.rig.end('b.csv');
+      T.eq('RING · two drops: the newest record ends the older read too', [L.log.slice(-1), g.shown], [['ready'], 'b']);
+      g.rig.end('a.csv');
+      T.eq('RING · …and its late answer opens no ring', [L.log.slice(-1), g.shown], [['ready'], 'b']);
 
       var s = mk(),
         r = s.rig;
@@ -75650,7 +75720,7 @@
       r = s.rig;
       s.api.load(r.file('a.csv', 'a'));
       r.end('a.csv');
-      T.eq('a load ends with no loading state', s.load + ' ' + !!s.cls['is-loading'] + ' ' + !!s.cls['has-data'], '1 false true');
+      T.eq('the app sets no loading state of its own: the load panel does', s.load + ' ' + !!s.cls['is-loading'] + ' ' + !!s.cls['has-data'], '0 false true');
       r.el('tblBody').innerHTML = '<tr><td>a</td></tr>';
       T.eq('control · the app holds the record before the review', s.api.record() && s.api.record().id, 'a');
       s.api.load(r.file('own.json', OWN));
@@ -119866,7 +119936,11 @@
       ['loadCSV', 'loadNutrition'].forEach(function (name) {
         var src = grab(name);
         T.ok('ANTI-VACUITY · ' + name + ' was extracted', src.length > 0, 'extracted ' + src.length + ' chars');
-        T.ok(name + ' has a read-failure handler that names the file', /fr\.onerror = \(\) => \{[\s\S]*?showErr\('Could not read ' \+ file\.name/.test(src), 'no fr.onerror naming the file');
+        T.ok(
+          name + ' has a read-failure handler that names the file',
+          /fr\.onerror = \(\) => \{[\s\S]*?(showErr\(|failed\(seq, )'Could not read ' \+ file\.name/.test(src),
+          'no fr.onerror naming the file'
+        );
       });
     });
     group('∅ PulseDex file loads — a file that was not loaded says so', 'pulsedex-app · load refusal', function (T) {
@@ -121955,7 +122029,7 @@
           'confirm',
           'localStorage',
           'window',
-          'var allRows = [1], _hrvReviewing = true, _hrvBarBeforeReview = { show: true, display: "flex" }, _hrvClearPrintChain = Number;' +
+          'var allRows = [1], _hrvReviewing = true, _hrvBarBeforeReview = { show: true, display: "flex" }, _hrvClearPrintChain = Number, _hrvDropReads = Number;' +
             slice(app, 'showSynthChip') +
             slice(app, '_hrvLeaveReviewMode') +
             slice(app, 'clearAll') +
