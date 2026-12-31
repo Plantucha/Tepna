@@ -73,11 +73,41 @@ import './glucodex-profile.js';
      names a file above the figures of another. A refused file is named in its own message. */
   let SEQ = 0,
     VIEW_SEQ = 0;
+  /* The ring of a load (`dex-load-render.js`). A year of glucose is ready in less than a second, so the work is
+     done in one piece. */
+  const ASK_MB = 40,
+    MB_PER_SEC = 9; // measured with one made-up year of one reading each five minutes
+  function ui(name, ...args) {
+    const L = window.DexLoad;
+    if (L && typeof L[name] === 'function') L[name](...args);
+  }
+  function ring(at, what, mb) {
+    ui('quick', at, what, { title: 'Reading the glucose values', steps: 3, key: 'glucose', size: mb });
+  }
+  function openFile(file) {
+    const mb = file.size / 1e6,
+      go = () => loadCSV(file);
+    if (!window.DexLoad) return go();
+    ui('large', { mb, limit: ASK_MB, sec: mb / MB_PER_SEC, go, stop: () => showErr('The file was not read: ' + file.name + '.') });
+  }
   function loadCSV(file) {
     const seq = ++SEQ;
+    let gone = false; // the page said that this file gave no answer
+    const sec = Math.round(60 + 3 * (file.size / 1e6));
+    ring(1, 'the file', file.size / 1e6);
+    ui('watch', sec, () => {
+      gone = true;
+      if (seq < VIEW_SEQ) return;
+      showErr('Could not read ' + file.name + ': no answer in ' + sec + ' s.');
+      progress(0, '');
+      $('prog').classList.remove('show');
+      ui('over', false);
+    });
     progress(6, 'Reading ' + (file.size / 1e6).toFixed(2) + ' MB…');
     const fr = new FileReader();
     fr.onload = (e) => {
+      if (gone) return;
+      if (seq >= VIEW_SEQ) ring(2, 'the values');
       setTimeout(() => {
         if (seq < VIEW_SEQ) return;
         var _txt = e.target.result;
@@ -100,12 +130,14 @@ import './glucodex-profile.js';
             showOK('Loaded GlucoDex export \u2014 review mode (not recomputed).');
             progress(0, '');
             $('prog').classList.remove('show');
+            ui('over', true);
             return;
           }
           if (_res && _res.reason === 'foreign-node') {
             showErr(_res.message);
             progress(0, '');
             $('prog').classList.remove('show');
+            ui('over', false);
             return;
           }
           // not a GlucoDex envelope kind \u2014 fall through to the CSV path (which reports if unreadable).
@@ -118,6 +150,7 @@ import './glucodex-profile.js';
           showErr(file.name + ': ' + (err.message || String(err)));
           progress(0, '');
           $('prog').classList.remove('show');
+          ui('over', false);
           return;
         }
         VIEW_SEQ = seq;
@@ -126,10 +159,11 @@ import './glucodex-profile.js';
     };
     // An unreadable file names itself (Shrike report 2313 A1); the reader had no error handler.
     fr.onerror = () => {
-      if (seq < VIEW_SEQ) return;
+      if (gone || seq < VIEW_SEQ) return;
       showErr('Could not read ' + file.name + (fr.error && fr.error.message ? ': ' + fr.error.message : '') + '.');
       progress(0, '');
       $('prog').classList.remove('show');
+      ui('over', false);
     };
     fr.readAsText(file);
   }
@@ -173,6 +207,7 @@ import './glucodex-profile.js';
     clearAlerts();
     LASTPARSED = parsed;
     document.body.classList.add('is-loading');
+    ring(3, 'the numbers and the charts');
     setTimeout(() => {
       let r;
       try {
@@ -182,6 +217,7 @@ import './glucodex-profile.js';
         progress(0, '');
         $('prog').classList.remove('show');
         document.body.classList.remove('is-loading');
+        ui('over', false);
         return;
       }
       RESULT = r;
@@ -201,6 +237,7 @@ import './glucodex-profile.js';
       document.body.dataset.source = r.source === 'synthetic' ? 'synthetic' : 'file';
       renderAll(r);
       document.body.classList.remove('is-loading');
+      ui('over', true);
       $('mealCard').style.display = 'block';
       $('exportBar').classList.add('show');
       showOK(
@@ -1753,6 +1790,7 @@ import './glucodex-profile.js';
 
   function resetAll() {
     VIEW_SEQ = ++SEQ;
+    ui('stop');
     document.body.classList.remove('has-data');
     delete document.body.dataset.source;
     if (window.GluPages) window.GluPages.clear();
@@ -2004,7 +2042,7 @@ import './glucodex-profile.js';
     });
     input.addEventListener('change', (e) => {
       const f = e.target.files[0];
-      if (f) loadCSV(f);
+      if (f) openFile(f);
     });
     zone.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -2015,7 +2053,7 @@ import './glucodex-profile.js';
       e.preventDefault();
       zone.classList.remove('drag');
       const f = e.dataTransfer.files[0];
-      if (f) loadCSV(f);
+      if (f) openFile(f);
     });
     $('genBtn').addEventListener('click', genSynthetic);
     $('replaceBtn').addEventListener('click', () => input.click());
