@@ -72795,6 +72795,33 @@
         ['a,b']
       );
 
+      /* A night that the page has already is left out, so its file is behind no export (#32405). */
+      var doubles = function (kept, change) {
+        var q = mk(change);
+        q.drop(['a', 'b']);
+        var n = [{ date: '1' }, { date: '1' }, { date: '2' }];
+        q.reads[0].go(n[0]);
+        q.turn();
+        q.reads[1].go([n[1], n[2]]);
+        q.turn();
+        kept.forEach(function (i) {
+          q.nights[i] = n[i];
+        });
+        q.app.setProgress(95);
+        q.app.setProgress(100);
+        return q.back.log;
+      };
+      T.eq('CONTROL · two files with their nights on the page stay in the record', doubles([0, 1, 2]), []);
+      T.eq('a file whose nights are all left out leaves the record', doubles([0]), ['b']);
+      T.eq('…and a file with one of its nights on the page stays', doubles([0, 2]), []);
+      T.eq(
+        'PLANT · with no look at the end of the load, the second copy stays',
+        doubles([0], function (t) {
+          return t.replace('  leaveDoubles();\n  READ = null;', '  READ = null;');
+        }),
+        []
+      );
+
       /* Each bag that a read writes is in the list of Stop. */
       var dsp = (env.sources || {})['oxydex-dsp.js'] || '',
         i = dsp.indexOf('function readFile('),
@@ -74008,6 +74035,10 @@
     function _backSpy() {
       var spy = {
         log: [],
+        noted: [],
+        noteInput: function (f) {
+          spy.noted.push(f.name);
+        },
         takeBack: function (files) {
           spy.log.push(
             Array.prototype.map
@@ -75055,9 +75086,9 @@
             'function showErr(m) { st.err = m; }\nfunction showOK(m) { st.ok = m; }\n' +
             'function showRefusal(n) { st.refused = n.join(","); }\nfunction clearRefusal() { st.refused = null; }\n' +
             'function renderSession(r) { st.shown = r.fname + "@" + Object.keys(allSessions).length; }\n' +
-            'var renderInTurns = renderSession, _drawn = 0;\nfunction renderSwitcher() {}\nfunction renderCrossNight() {}\nfunction joinMuseNight(a) { return a; }\n' +
+            'var renderInTurns = renderSession, _drawn = 0;\nfunction renderSwitcher() {}\nfunction renderCrossNight() {}\nfunction joinMuseNight(a) { return a; }\nfunction museLossNote() { return null; }\nfunction museJoinNote() { return null; }\n' +
             'var none = function () {}, UI = { load: { begin: function (_i, o) { st.stop = o.stop; st.mb = o.mb; }, read: none, part: none, step: none, end: none } };\n' +
-            'function openLane() { var steps = _ppgSteps({ PPGDSP: DSP }); return { run: function (step, d, say) { if (st.hook) st.hook(step, d); return steps[step](d, say); }, end: function () { st.ended++; } }; }\n' +
+            'function openLane() { var steps = _ppgSteps({ PPGDSP: DSP }); return { run: function (step, d, say) { if (st.hook) st.hook(step, d); if (step === "optics") return st.optics(d); return steps[step](d, say); }, end: function () { st.ended++; } }; }\n' +
             rig.gen(_appSlice(T, src, '_ppgSteps')) +
             src.slice(src.indexOf('  const ASK_MB = '), src.indexOf('  function loadFiles(')) +
             _appSlice(T, src, 'loadFiles') +
@@ -75255,7 +75286,7 @@
       });
       T.eq('PLANT · with no test of Stop, the second recording comes too', s.api.keys(), '2,11');
       inSecond(function (v) {
-        return v.replace(/for \(const n of \[pf\.name[^\n]*took\.add\(n\);/, '');
+        return v.replace('filesOf.set(key, behind);', '');
       });
       T.eq('PLANT · with no note of what the first session took, its file leaves too', s.back.log, ['one.txt,two.txt']);
 
@@ -75293,7 +75324,7 @@
       T.eq(
         'PLANT · with no name of the whole recording, its parts leave',
         stopSecond(split, function (v) {
-          return v.replace(' || took.has((DSP.partKey(f.name) || {}).base)', '');
+          return v.replace(' || names.has((DSP.partKey(f.name) || {}).base)', '');
         }).back.log,
         [split.join()]
       );
@@ -75308,7 +75339,7 @@
       T.eq(
         'PLANT · without the files that were set aside, the second one stays',
         ringStop(function (v) {
-          return v.replace('files.concat(picked.dropped).filter((f) => !holds(f))', 'files.filter((f) => !holds(f))');
+          return v.replace('leaveFiles(files.concat(picked.dropped));', 'leaveFiles(files);');
         }),
         ['raw_PPG.txt']
       );
@@ -75327,6 +75358,67 @@
       late.go();
       r.end('large.txt');
       T.eq('an answer after a newer drop still counts as the newest act', s.shown, 'large.txt@2');
+
+      /* One night, two copies (#32405): the page keeps one, so an export names the files of that one alone. */
+      var copies = function (first, second, change) {
+        s = mk(change);
+        r = s.rig;
+        [first, second].forEach(function (names) {
+          s.drop.apply(
+            null,
+            names.map(function (n) {
+              return r.file(n, '1');
+            })
+          );
+          names.forEach(r.end);
+        });
+        return s.back.log;
+      };
+      var noSweep = function (v) {
+        return v.replace('leaveFiles(loose);', '');
+      };
+      T.eq('a second copy of a night takes the first one and its sidecar out of the record', copies(['a_PPG.txt', 'a_MARKER.txt'], ['b_PPG.txt']), ['a_MARKER.txt,a_PPG.txt']);
+      T.eq('CONTROL · the page holds one session', s.api.keys(), '1');
+      T.eq('PLANT · with no sweep, the first copy stays in the record', copies(['a_PPG.txt'], ['b_PPG.txt'], noSweep), []);
+      var slowCopy = function (change) {
+        s = mk(change);
+        r = s.rig;
+        s.drop(r.file('slow.txt', '1'));
+        s.drop(r.file('fast.txt', '1'));
+        r.end('fast.txt');
+        r.end('slow.txt');
+        return s.back.log;
+      };
+      T.eq('an older copy that ends late leaves, and the newer one stays', slowCopy(), ['slow.txt']);
+      T.eq(
+        'PLANT · with no list of its files, the older copy stays in the record',
+        slowCopy(function (v) {
+          return v.replace('loose.push(...behind);', '');
+        }),
+        []
+      );
+      /* The lane reads a headband file as a stream, and the record of inputs does not see that read. */
+      var band = function (text, change) {
+        s = mk(change);
+        r = s.rig;
+        s.optics = function () {
+          return { text: text, info: null, reason: 'x' };
+        };
+        s.drop(r.file('Muse_1_RAW.txt', ''));
+        return s.back.noted;
+      };
+      T.eq('a headband file that gave a session is in the record', band('1'), ['Muse_1_RAW.txt']);
+      s.drop(r.file('b_PPG.txt', '1'));
+      r.end('b_PPG.txt');
+      T.eq('…and it leaves when another copy of the night takes its place', s.back.log, ['Muse_1_RAW.txt']);
+      T.eq('a headband file with no PPG is not in the record', band(null), []);
+      T.eq(
+        'PLANT · with no note, the record has no headband file',
+        band('1', function (v) {
+          return v.replace('window.GangliorProvenance.noteInput(f);', ';');
+        }),
+        []
+      );
     });
 
     group('PulseDex app — the newest drop keeps the view, and the chip names the file on the page', 'pulsedex-app · drop-order · clear-all · file-chip', function (T) {
@@ -75491,6 +75583,53 @@
       T.eq('an older copy of one night does not replace the newer copy', s.api.all() + ' ' + s.shown, 'fast fast');
       s.api.mode();
       T.eq('…and the Mode control computes the newer copy, not the text of the older one', s.api.all() + ' ' + s.api.name(), 'fast fast.txt');
+
+      /* One night, two copies (#32405): an export names the files of the copy that the page holds. */
+      var copies = function (first, second, change) {
+        s = mk({ change: change });
+        r = s.rig;
+        [first, second].forEach(function (names, i) {
+          s.drop.apply(
+            null,
+            names.map(function (n) {
+              return r.file(n, '1:' + i);
+            })
+          );
+          names.forEach(r.end);
+        });
+        return [s.api.all(), s.back.log];
+      };
+      T.eq('a second copy of a night takes the first one out of the record', copies(['a.txt'], ['b.txt']), ['1', ['a.txt']]);
+      T.eq('…with each part of it', copies(['a_part01of02.txt', 'a_part02of02.txt'], ['b.txt']), ['1', ['a_part01of02.txt,a_part02of02.txt']]);
+      T.eq(
+        'PLANT · with no sweep, the first copy stays in the record',
+        copies(['a.txt'], ['b.txt'], function (t) {
+          return t.replace('_leaveFiles(_loose);', '');
+        }),
+        ['1', []]
+      );
+      var slowCopy = function (change) {
+        s = mk({ change: change });
+        r = s.rig;
+        s.drop(r.file('slow.txt', '1:slow'));
+        s.drop(r.file('fast.txt', '1:fast'));
+        r.end('fast.txt');
+        r.end('slow.txt');
+        return [s.api.all(), s.back.log];
+      };
+      T.eq('an older copy that ends late leaves, and the newer one stays', slowCopy(), ['fast', ['slow.txt']]);
+      T.eq(
+        'PLANT · with no list of its files, the older copy stays in the record',
+        slowCopy(function (t) {
+          return t.replace('_loose.push(..._files);', '');
+        }),
+        ['fast', []]
+      );
+      T.ok(
+        'the Welltory table and the second signal hold one file each',
+        /welltoryData = parsed;\n\s*_leaveFiles\(_holdFiles\('welltory', \[f\]\)\);/.test(src) && /cmpData = \{[^\n]*\n\s*_leaveFiles\(_holdFiles\('compare', \[f\]\)\);/.test(src),
+        'a loader does not name its file'
+      );
 
       s = mk();
       r = s.rig;
@@ -76015,7 +76154,7 @@
           'FileReader',
           'ingestJSON',
           'drew',
-          'var WARN = [], RECS = [];\nfunction recompute() { drew(WARN); }\n' + iCut + (clear || iClear) + '\nreturn { read: readFiles, clear: clearAll };'
+          'var WARN = [], RECS = [], FROM = [];\nfunction recompute() { drew(WARN); }\n' + iCut + (clear || iClear) + '\nreturn { read: readFiles, clear: clearAll };'
         )(
           { DexLoad: L },
           rig.Reader,
@@ -76080,6 +76219,78 @@
         };
         T.eq('Integrator · Clear during a load ends the ring, and a late file adds nothing', iClears(), [['stop'], ['a']]);
         T.eq('PLANT · with the files left open, a file comes after Clear', iClears(iClear.replace('READS = [];', ''))[1], ['a', 'b']);
+        /* The files behind the records (#32405). `k` names one recording, and the larger `n` is the better export. */
+        var iFiles = ig.slice(ig.indexOf('  var FROM = [];'), ig.indexOf('  function clearAll() {')) + _appSlice(T, ig, 'ingestJSON');
+        var iPage = function (change) {
+          var spy = _backSpy(),
+            text = change ? change(iFiles) : iFiles;
+          if (change) T.ok('the plant changed the source', text !== iFiles, 'the planted text is gone');
+          var api = new Function('window', 'D', 'var WARN = [], RECS = [], L = null;\nfunction recompute() {}\n' + text + '\nreturn { load: ingestJSON, drop: removeAt };')(
+            { GangliorProvenance: spy },
+            {
+              normalizeFile: function (j) {
+                return { recs: j.recs, warnings: [] };
+              },
+              dedupeRecs: function (have, come) {
+                var out = { kept: [], replaced: [], warns: [] };
+                come.forEach(function (c) {
+                  var old = have.filter(function (h) {
+                    return h.k === c.k;
+                  })[0];
+                  if (old && old.n >= c.n) return;
+                  if (old) out.replaced.push(old);
+                  out.kept.push(c);
+                });
+                return out;
+              }
+            }
+          );
+          return {
+            log: spy.log,
+            drop: api.drop,
+            load: function (name, recs) {
+              api.load({ recs: recs }, name, { name: name });
+            }
+          };
+        };
+        var iTwo = function (change) {
+          var p = iPage(change);
+          p.load('a.json', [
+            { k: 1, n: 1 },
+            { k: 2, n: 1 }
+          ]);
+          p.load('b.json', [{ k: 3, n: 1 }]);
+          return p;
+        };
+        var ip = iTwo();
+        ip.drop(0);
+        T.eq('Integrator · a file with one record left stays in the record of inputs', ip.log, []);
+        ip.drop(0);
+        T.eq('Integrator · …and it leaves with its last record', ip.log, ['a.json']);
+        ip = iTwo(function (t) {
+          return t.replace('RECS.splice(i, 1);\n    leaveFiles();', 'RECS.splice(i, 1);');
+        });
+        ip.drop(2);
+        T.eq('PLANT · with no sweep at ✕, the file stays', ip.log, []);
+        var better = function (n, change) {
+          ip = iPage(change);
+          ip.load('old.json', [{ k: 1, n: 2 }]);
+          ip.load('new.json', [{ k: 1, n: n }]);
+          return ip.log;
+        };
+        T.eq('Integrator · a better export takes the file of the weaker one out', better(3), ['old.json']);
+        T.eq('Integrator · …and a weaker export that comes later leaves', better(1), ['new.json']);
+        T.eq(
+          'PLANT · with no sweep at a load, the weaker one stays',
+          better(3, function (t) {
+            return t.replace('recs: res.recs });\n      leaveFiles();', 'recs: res.recs });');
+          }),
+          []
+        );
+        ip = iPage();
+        ip.load('a.json', [{ k: 1, n: 1 }]);
+        ip.load('none.json', []);
+        T.eq('CONTROL · a file with no record takes nothing out', ip.log, []);
       } else T.skip('integrator-app.js readable', 'env.sources entry missing in this lane');
 
       /* ── CPAPDex: the work runs in turns ── */
@@ -76231,9 +76442,13 @@
         T.skip('glucodex-app.js readable', 'env.sources entry missing in this lane');
         return;
       }
-      var mk = function (L) {
+      var heldAt = src.indexOf('  const HELD = {'),
+        HELD = src.slice(heldAt, src.indexOf('\n', heldAt) + 1);
+      T.ok('the parts of the page that hold a file are readable', heldAt > 0 && /rec: null/.test(HELD), HELD);
+      var mk = function (L, change) {
         var rig = _dropRig(),
-          st = { shown: null, chip: null, err: '', review: null, pages: null, cls: {}, load: 0, rig: rig };
+          st = { shown: null, chip: null, err: '', review: null, pages: null, cls: {}, load: 0, rig: rig, back: _backSpy() };
+        var text = change || String;
         st.api = new Function(
           '$',
           'document',
@@ -76253,9 +76468,10 @@
             'function joinEvents(e, f) { return e.concat((f && f.events) || []); }\n' +
             'function renderAll(r) { st.shown = st.pages = r.id; }\n' +
             'var ASK_MB = 40, MB_PER_SEC = 9, OPEN = new Map(), LOST = [], READ_MB = 0;\n' +
-            ['ui', 'ring', 'opens', 'ends', 'failed', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll', 'dropReads', 'emptyPage']
+            HELD +
+            ['ui', 'ring', 'opens', 'ends', 'failed', 'openFile', 'loadCSV', 'genSynthetic', 'runPipeline', 'resetAll', 'dropReads', 'emptyPage', 'holdFile', 'leaveFiles']
               .map(function (n) {
-                return _appSlice(T, src, n);
+                return text(_appSlice(T, src, n));
               })
               .join('\n') +
             '\nreturn { load: loadCSV, open: openFile, demo: genSynthetic, clear: resetAll, record: function () { return RESULT; } };'
@@ -76281,6 +76497,7 @@
           },
           {
             DexLoad: L,
+            GangliorProvenance: st.back,
             DexPatientGen: 1,
             SYNTH: 1,
             GluPages: {
@@ -76479,6 +76696,126 @@
       r.end('h.csv');
       T.eq('a record that the analysis refuses ends the loading state too', !!s.cls['is-loading'], false);
 
+      /* The page holds one record, so an export names one glucose file (#32405). */
+      var second = function (next, change) {
+        s = mk(null, change);
+        r = s.rig;
+        s.api.load(r.file('a.csv', 'a'));
+        r.end('a.csv');
+        next();
+        return s.back.log;
+      };
+      var csvB = function () {
+        s.api.load(r.file('b.csv', 'b'));
+        r.end('b.csv');
+      };
+      T.eq('a second file takes the first one out of the record', second(csvB), ['a.csv']);
+      T.eq(
+        'PLANT · with no name of the file at the record, the first one stays',
+        second(csvB, function (t) {
+          return t.replace("holdFile(file || null, 'rec');", '');
+        }),
+        []
+      );
+      T.eq(
+        'CONTROL · a file that is refused takes nothing out',
+        second(function () {
+          s.api.load(r.file('b.csv', 'bad'));
+          r.end('b.csv');
+        }),
+        []
+      );
+      T.eq(
+        'a synthetic record takes it out too',
+        second(function () {
+          s.api.demo();
+          r.tick();
+        }),
+        ['a.csv']
+      );
+      T.eq(
+        'a stored export takes it out, and stays itself',
+        second(function () {
+          s.api.load(r.file('own.json', OWN));
+          r.end('own.json');
+        }),
+        ['a.csv']
+      );
+      var slow = function (change) {
+        s = mk(null, change);
+        r = s.rig;
+        s.api.load(r.file('slow.csv', 'slow'));
+        s.api.load(r.file('fast.csv', 'fast'));
+        r.end('fast.csv');
+        r.end('slow.csv');
+        return s.back.log;
+      };
+      T.eq('an older drop that ends late leaves the record', slow(), ['slow.csv']);
+      T.eq(
+        'PLANT · with a plain return, the older drop stays in it',
+        slow(function (t) {
+          return t.split('return leaveFiles([file]);').join('return;');
+        }),
+        []
+      );
+
+      /* The food log, the meals and the ECGDex file have a place each. A log with no meals leaves the meals of the
+         log before it, and so also its file. */
+      var place = function (change) {
+        var rg = _dropRig(),
+          back = _backSpy();
+        var api = new Function(
+          '$',
+          'FileReader',
+          'DSP',
+          'UI',
+          'window',
+          'var RESULT = null, LASTPARSED = null, ECGJSON = null, FUSION = null, NUTRITION = null, MEALS = [];\nfunction showErr() {}\nfunction showOK() {}\nfunction clearAlertsExceptInfo() {}\nfunction saveMeals() {}\nfunction renderMealList() {}\n' +
+            HELD +
+            ['holdFile', 'leaveFiles', 'loadNutrition', 'loadECGJSON']
+              .map(function (n) {
+                return (change || String)(_appSlice(T, src, n));
+              })
+              .join('\n') +
+            '\nreturn { log: loadNutrition, ecg: loadECGJSON };'
+        )(
+          rg.el,
+          rg.Reader,
+          {
+            parseNutrition: function (t) {
+              return t === 'meals' ? { shape: 'servings', mealMarkers: [{ minOfDay: 1 }] } : { shape: t };
+            },
+            nutritionStatus: function (n) {
+              return { ok: n.shape !== 'none', text: '' };
+            }
+          },
+          env.GLUUI || {
+            fmtDate: String
+          },
+          { GangliorProvenance: back }
+        );
+        return function (road, name, text) {
+          api[road](rg.file(name, text));
+          rg.end(name);
+          return back.log.slice();
+        };
+      };
+      var put = place();
+      T.eq('a first food log takes nothing out', put('log', 'n1.csv', 'meals'), []);
+      T.eq('a log with no meals keeps the file of the meals', put('log', 'n2.csv', 'daily'), []);
+      T.eq('a refused log takes nothing out', put('log', 'n3.csv', 'none'), []);
+      T.eq('a log with meals takes both out', put('log', 'n4.csv', 'meals'), ['n2.csv', 'n1.csv']);
+      if (env.GLUUI) {
+        var ecgFile = JSON.stringify({ schema: { node: 'ECGDex', version: '2.1' }, recording: { startEpochMs: Date.UTC(2026, 4, 21, 23, 0) } });
+        put('ecg', 'e1.json', ecgFile);
+        T.eq('a second ECGDex file takes the first one out', put('ecg', 'e2.json', ecgFile).slice(2), ['e1.json']);
+      }
+      put = place(function (t) {
+        return t.replace("holdFile(file, 'log');", '');
+      });
+      put('log', 'n1.csv', 'daily');
+      T.eq('PLANT · with no place for the log, the first one stays', put('log', 'n2.csv', 'daily'), []);
+
       /* The line of the ECGDex file names the year, as before the new date form (board #31289). */
       if (!env.GLUUI) {
         T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
@@ -76486,7 +76823,14 @@
       }
       var rigE = _dropRig(),
         errE = '';
-      new Function('$', 'UI', 'FileReader', 'showErr', 'showOK', 'var RESULT = null, ECGJSON = null, FUSION = null;\n' + _appSlice(T, src, 'loadECGJSON') + '\nreturn loadECGJSON;')(
+      new Function(
+        '$',
+        'UI',
+        'FileReader',
+        'showErr',
+        'showOK',
+        'var RESULT = null, ECGJSON = null, FUSION = null;\nfunction holdFile() {}\n' + _appSlice(T, src, 'loadECGJSON') + '\nreturn loadECGJSON;'
+      )(
         rigE.el,
         env.GLUUI,
         rigE.Reader,
@@ -119979,8 +120323,11 @@
         q = app.match(/_laneStop\(\);\n( {4}_running = null;\n)/);
       T.ok('the loaders, the pipeline and the clear lines are extractable', a > 0 && b > a && c > b && d > c && !!q && !!fin && !!pick, [a, b, c, d, !!q].join());
       if (!(a > 0 && b > a && c > b && d > c && q && fin && pick && ECG)) return;
-      var world = function () {
-        var w = { drew: [], readers: [], runs: [], sq: new WeakMap(), acc: new WeakMap(), errs: [], card: {}, at: null };
+      var behind = app.slice(app.indexOf('  const _filesOf = new WeakMap()'), app.indexOf('  function loadECGFile('));
+      T.ok('the files behind the page are extractable', /function _leaveFiles\(/.test(behind) && /function _holdResult\(/.test(behind), behind.length + ' chars');
+      var world = function (change) {
+        if (change) T.ok('the plant changed the source', change(behind) !== behind, 'the planted text is gone');
+        var w = { back: _backSpy(), drew: [], readers: [], runs: [], sq: new WeakMap(), acc: new WeakMap(), errs: [], card: {}, at: null };
         var F = function () {
           w.readers.push(this);
         };
@@ -120045,13 +120392,17 @@
           drawInTurns: note('page'),
           _sqReady: w.sq,
           _accReady: w.acc,
-          window: {},
+          _pickSidecarFor: function () {
+            return null;
+          },
+          window: { GangliorProvenance: w.back },
           document: {}
         };
         var keys = Object.keys(deps);
         w.api = new Function(
           keys.join(),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0, _clearGen = 0, _loadQueue = [], _queueFails = [];\n' +
+            (change || String)(behind) +
             app.slice(a, b).replace('async (e)', '(e)').replace('await readRuns', 'null').replace('await _motionAway(e.target.result, _rt)', 'null') +
             '\n' +
             app.slice(c, d) +
@@ -120068,8 +120419,9 @@
         );
         // one read, its answer in the hand of the caller; `job` is the ECG of the same drop
         w.read = function (n, job, fails) {
-          if (n === 'acc') w.api.acc({ name: 'acc.txt' }, null, job);
-          else w.api[n]({ name: n + '.txt' }, job);
+          var from = { name: (w.from || n) + '.txt' };
+          if (n === 'acc') w.api.acc(from, null, job);
+          else w.api[n](from, job);
           var fr = w.readers.pop();
           return function () {
             if (fails) fr.onerror();
@@ -120080,7 +120432,7 @@
           w.read(n, job)();
         };
         w.job = function (t0) {
-          var j = { t0Ms: t0, reads: 0 };
+          var j = { t0Ms: t0, reads: 0, parts: [{ name: 'ecg' + t0 }], drop: { runs: [], seams: [] } };
           w.api.queue.push(j);
           return j;
         };
@@ -120129,6 +120481,36 @@
         var C = { t0Ms: 2 };
         y.runs[1].done(C, 'page');
         T.eq(n + ' · Clear drops a file that waits', [f in C, y.api.slots()], [false, [null, null, null]]);
+
+        /* The files behind the page (#32405). The worker gives copies of the rows, so `copy` does that too. */
+        var swap = function (change) {
+          var p = world(change),
+            rec = { t0Ms: 1000 },
+            r = { t0Ms: 1000, deviceKey: null };
+          p.from = 'first';
+          p.file(n);
+          p.api.run(rec);
+          r[f] = rec[f].slice();
+          p.runs[0].done(r, 'worker');
+          var before = p.back.log.slice();
+          p.from = 'second';
+          p.file(n);
+          return [before, p.back.log];
+        };
+        T.eq(n + ' · the file of a recording stays in the record, until another file takes its place', swap(), [[], ['first.txt']]);
+        T.eq(
+          n + ' · PLANT · with no files for the copy of the rows, the file leaves too early',
+          swap(function (t) {
+            return t.replace(/for \(const k of _ROWS\) if \(r\[k\][^\n]*/, '');
+          })[0],
+          ['first.txt']
+        );
+        var idle = world();
+        idle.from = 'one';
+        idle.file(n);
+        idle.from = 'two';
+        idle.file(n);
+        T.eq(n + ' · a file that waits leaves when another one takes its place', idle.back.log, ['one.txt']);
 
         /* a file belongs to the ECG of its drop: before the graft, during the analysis, after the result */
         var z = world(),
@@ -120338,6 +120720,8 @@
       var clear = (parts[13].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
       T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
       if (!clear) return;
+      var behind = app.slice(app.indexOf('  const _filesOf = new WeakMap()'), app.indexOf('  function loadECGFile('));
+      T.ok('the files behind the page are extractable', /function _leaveFiles\(/.test(behind), behind.length + ' chars');
       var body = parts
         .slice(0, 13)
         .join('\n')
@@ -120417,8 +120801,9 @@
         });
       };
 
-      var page = function () {
-        var w = { grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], owners: [], err: null };
+      var page = function (change) {
+        if (change) T.ok('the plant changed the source', change(behind) !== behind, 'the planted text is gone');
+        var w = { back: _backSpy(), grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], owners: [], err: null };
         function FR() {}
         FR.prototype.readAsText = function (f) {
           this.f = f;
@@ -120450,7 +120835,7 @@
             },
             analyzeSettled: function (rec) {
               if (rec.text === 'NO BEATS') throw new Error('Too few R-peaks detected');
-              return { rec: rec, t0Ms: null, nBeats: 1 };
+              return { rec: rec, t0Ms: /^SAME/.test(rec.text) ? 5 : null, nBeats: 1 };
             }
           },
           getWorker: function () {
@@ -120469,6 +120854,7 @@
           },
           document: { body: { dataset: {}, classList: { add: function () {} } } },
           window: {
+            GangliorProvenance: w.back,
             ECGDex: {
               loadOwnExport: function () {
                 w.shown.push('review');
@@ -120550,6 +120936,7 @@
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
             '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap();\n' +
+            (change || String)(behind) +
             body +
             '\nfunction reset() {' +
             clear +
@@ -120598,6 +120985,34 @@
       c.read(N(1), 'one');
       c.read(N(2), 'two');
       T.eq('control · two good files of one drop both load, in order, with no error', [c.shown, c.err, c.api.left()], [['one', 'two'], null, 0]);
+      T.eq('control · …and both stay in the record of inputs', c.back.log, []);
+
+      /* One night, two copies (#32405): an export names the files of the copy that the page holds. */
+      var copies = function (change) {
+        var p = page(change);
+        p.drop(N(1), N(1, 'ECGRUNS'));
+        p.read(N(1, 'ECGRUNS'), 'r');
+        p.read(N(1), 'SAME 1');
+        var before = p.back.log.slice();
+        p.drop(N(2));
+        p.read(N(2), 'SAME 2');
+        return [p.shown, before, p.back.log];
+      };
+      T.eq('a second copy of a night takes the first one and its sidecar out of the record', copies(), [['SAME 1 runs=r', 'SAME 2'], [], [[N(1), N(1, 'ECGRUNS')].sort().join()]]);
+      T.eq(
+        'PLANT · with no files at the result, the file of the page leaves',
+        copies(function (t) {
+          return t.replace('_behind(r, [...job.parts, ...cars]);', 'for (const x of job.parts) _known.add(x);');
+        })[1],
+        [N(1)]
+      );
+      T.eq(
+        'PLANT · with no sweep, the first copy stays in the record',
+        copies(function (t) {
+          return t.replace('if (_loadQueue.length || _running) return;', 'return;');
+        })[2],
+        []
+      );
 
       /* CLEAR DURING A LOAD (Tern #29177). Clear ended the worker and the queue, but not a header read, a
          drop that waited for it, or an analysis with no queue entry. Each one put its recording back
@@ -120746,7 +121161,7 @@
           var rows = [1, 2, 3];
           var api = new Function(
             'FileReader,DSP,showErr,setLoad,_dropNote',
-            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\n' +
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\nfunction _behind() {}\nfunction _leaveFiles() {}\n' +
               lift('_hold') +
               lift('_companion') +
               lift('_park') +
@@ -120989,7 +121404,13 @@
       var run = function (text, failRead) {
         var errs = [],
           oks = [];
-        var mk = new Function('FileReader', 'showErr', 'showOK', '$', 'var ECGJSON = null, RESULT = null;' + ecgSrc + '\nreturn { load: loadECGJSON, got: function () { return ECGJSON; } };');
+        var mk = new Function(
+          'FileReader',
+          'showErr',
+          'showOK',
+          '$',
+          'var ECGJSON = null, RESULT = null;\nfunction holdFile() {}' + ecgSrc + '\nreturn { load: loadECGJSON, got: function () { return ECGJSON; } };'
+        );
         var el = function () {
           return { textContent: '', classList: { add: function () {}, remove: function () {} } };
         };
@@ -175276,7 +175697,7 @@
           'setTimeout',
           'queue',
           // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`
-          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\n' +
+          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\nfunction _leaveFiles() {}\n' +
             'var _loadQueue = queue.map(function (parts) { return { parts: parts, drop: { ready: true, runs: [], seams: [] }, started: false }; });\n' +
             src +
             '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'
@@ -175401,7 +175822,7 @@
         'FileReader',
         'DexIngest',
         'addPartGap',
-        'var _clearGen = 0;\n' + mergeSrc + '\n' + laneSrc + '\nreturn { merge: mergeFileParts, read: _readLane, clear: function () { _clearGen++; } };'
+        'var _clearGen = 0, _partsOf = new WeakMap();\n' + mergeSrc + '\n' + laneSrc + '\nreturn { partsOf: _partsOf, merge: mergeFileParts, read: _readLane, clear: function () { _clearGen++; } };'
       )(env.ECGDSP, Settled, FileStub, ReaderStub, undefined, function (m) {
         if (m) gaps.push(m);
       });
@@ -175427,6 +175848,7 @@
       T.eq('…but a page that was cleared during the read says nothing', gaps.length - said, 0);
       var kept = lanes.merge([side(one, 'h\n1\n'), side(one, 'h\n1\n')]).v;
       T.eq('ECGDex · …and two equal copies give the file', kept && kept.name + '|' + kept.body.trim(), 'cap_ACC.txt|h\n1');
+      T.eq('ECGDex · …and the page knows the files that it joined (#32405)', (lanes.partsOf.get(kept) || []).length, 2);
       var runs = 'cap_RUNS_part01of01.txt',
         read;
       try {
@@ -175434,7 +175856,12 @@
       } catch (e) {
         read = 'threw: ' + e.message;
       }
-      T.eq('ECGDex · a sidecar with each part refused is left out, and the next sidecar loads', JSON.stringify(read), '[{"name":"next_RUNS.txt","text":"n","stampMs":null}]');
+      T.eq(
+        'ECGDex · a sidecar with each part refused is left out, and the next sidecar loads',
+        JSON.stringify(read, ['name', 'text', 'stampMs']),
+        '[{"name":"next_RUNS.txt","text":"n","stampMs":null}]'
+      );
+      T.eq('ECGDex · …and the sidecar keeps its file (#32405)', read[0].file && read[0].file.name, 'next_RUNS.txt');
     });
 
     /* ════ 25 · EMPTY / ALL-ZERO ONBOARD STREAM → EXPLICIT NULL (INGEST-AUDIT §3) ════
