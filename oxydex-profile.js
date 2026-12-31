@@ -537,9 +537,12 @@ function profileAutoDetectUpdate(allNights) {
   // Auto-fill HR rest (p5 + 8) if user hasn't manually set it
   // Detected resting HR → shared DETECTED tier (NOT manual identity). window._upHRrest
   // (set above) still feeds the Karvonen zones; the unified panel shows it as "detected".
-  if (hrRestEst && window.DexProfile) {
+  // `_floor` lets the panel name the rate of the night beside the awake estimate. A load with no
+  // pulse clears it, so the floor of an earlier file does not stay.
+  if (window.DexProfile) {
     try {
-      window.DexProfile.prefillFrom({ hrRest: hrRestEst });
+      window.DexProfile.setDetected(hrRestEst ? { hrRest: hrRestEst, _floor: hrFloorMed } : {});
+      if (hrRestEst) window.DexProfile.prefillFrom({ hrRest: hrRestEst });
     } catch {}
   }
 
@@ -554,6 +557,9 @@ function profileAutoDetectUpdate(allNights) {
       window.DexProfile.prefillFrom({ vo2: vo2Med });
     } catch {}
   }
+
+  // The panel drew itself before the load. Without this step it keeps the typical values on the screen.
+  if (window._oxyPanel) window._oxyPanel.refresh();
 
   profileDerivedUpdate();
   // No upSave: auto-detected values live in the DETECTED tier (prefillFrom above), never
@@ -592,7 +598,6 @@ function recomputeFromProfile() {
         n.vo2est.hrRest = hrRest;
         n.vo2est.hrMax = hrMax;
         n.vo2est.hrMaxSource = _hm.source;
-        n.vo2est.label = B.oxyVo2Label(_newVo2, _age, !_given);
         n.vo2est.ageAssumed = !_given;
         n.vo2est.rmssdAdj = _rmssdAdj;
         n.vo2est.vo2est = _newVo2;
@@ -601,6 +606,7 @@ function recomputeFromProfile() {
         var _vc = upVO2category(_newVo2);
         if (_vc) {
           n.vo2est.vo2Category = _vc.label;
+          n.vo2est.label = _vc.label; // one table for both texts
           n.vo2est.vo2Pct = _vc.pct;
           n.vo2est.vo2Assumed = _vc.assumed;
         }

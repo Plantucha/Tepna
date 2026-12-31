@@ -130342,7 +130342,7 @@
           win.upLoad();
           if (age !== undefined) win.setAge(age);
           win.recompute();
-          return n.vo2est && [n.vo2est.vo2est == null, n.vo2est.hrMax, /assumed/.test(n.vo2est.hrMaxSource), /assumed/.test(n.vo2est.label), n.vo2est.ageAssumed];
+          return n.vo2est && [n.vo2est.vo2est == null, n.vo2est.hrMax, /assumed/.test(n.vo2est.hrMaxSource), /age assumed/.test(n.vo2est.label), n.vo2est.ageAssumed];
         });
       };
       T.eq('an edit makes the estimate again: with no age the maximum and the label say "assumed"', again({}).slice(2), [true, true, true]);
@@ -130443,6 +130443,92 @@
       T.eq('the CSV gives the reason of a refused rate', [lapat('a made-up reason'), lapat(null)], ['1 refused: a made-up reason', '1 refused: no reason given']);
       var stress = (answers) => /Nocturnal Stress Index,(\d*)/.exec(file('csv', answers, 1))[1];
       T.eq('the CSV shows the night as the page does: the spike index is empty under atrial fibrillation', [stress({}) !== '', stress({ afib: 'yes' })], [true, '']);
+      // FIVE TEXTS OF THE PAGE AND ITS FILES (residue rows of 2026-12-30)
+      /* One VO2max value has one class. 43 is over the fixed limit of 42 that left the code, and the table by age
+         and sex puts it in three classes. Each resting rate here gives 43 at that age. */
+      var classOf = function (answers, rest) {
+        return under(answers, function () {
+          var n = JSON.parse(made);
+          n.vo2est = { hrRest: rest, vo2est: 40 };
+          if (n.hrv) n.hrv.rmssd = null;
+          win.allNights = {};
+          win.allNights[n.date] = n;
+          win.upLoad();
+          win.recompute();
+          var card = words(M.cards(n)).replace(/&gt;/g, '>'),
+            v = n.vo2est;
+          return [v.vo2est, v.label === v.vo2Category, v.label, card.split(v.label).length - 1, /Top-25%|average/i.test(card)];
+        });
+      };
+      T.eq('one class for one VO₂max: a man of 25', classOf({ age: 25, sex: 'M' }, 68), [43, true, 'Good (25–50th)', 1, false]);
+      T.eq('…a man of 65', classOf({ age: 65, sex: 'M' }, 58), [43, true, 'Superior (75–90th)', 1, false]);
+      T.eq('…a woman of 65', classOf({ age: 65, sex: 'F' }, 58), [43, true, 'Elite (>90th)', 1, false]);
+      T.eq('…and with no profile the one text names both assumed facts', / · sex and age assumed\)$/.test(classOf({}, 64)[2]), true);
+
+      // the text of the zones agrees with the numbers beside it
+      var zoneText = under({}, function () {
+        var k = JSON.parse(made).karv;
+        return [k.lthr < k.zones.z4.high, /zone 4 top/i.test(k.lthrNote), k.lthrNote.indexOf('0.88 of the highest heart rate') > 0, Math.round(k.hrMax * 0.88) === k.lthr];
+      });
+      T.eq('the LTHR is below the top of zone 4, and the text gives it as an estimate of its own', zoneText, [true, false, true, true]);
+
+      // the pulse of a loaded night reaches the Profile page, which was drawn before the load
+      var panel = function (answers, change) {
+        return under(answers, function () {
+          var seen = [P.resolve('hrRest').origin];
+          win._oxyPanel = {
+            refresh: function () {
+              seen.push(P.resolve('hrRest').origin, P.resolve('hrRest').v, P.getDetected()._floor);
+            }
+          };
+          try {
+            page(change);
+            return seen;
+          } finally {
+            win._oxyPanel = undefined;
+            P.setDetected({});
+          }
+        });
+      };
+      var floor = JSON.parse(made).hrv.hrFloor,
+        noFloor = function (n) {
+          n.hrv.hrFloor = null;
+        };
+      T.eq('a load draws the Profile page again with the pulse of the night and its floor', panel({}), ['pop', 'detected', Math.round(floor) + 8, Math.round(floor)]);
+      T.eq('…an own value stays', panel({ hrRest: 61 }).slice(0, 3), ['you', 'you', 61]);
+      T.eq('…and a night with no pulse floor gives the page none', panel({}, noFloor), ['pop', 'pop', 70, undefined]);
+
+      // the CSV cell of a night with no oxygen value
+      var apnea = function (stats, F) {
+        return win.oxyConfirmedApneaCsv(
+          Object.assign({ desN: 0, desScored: 0, coveredDesats: 0, noOxygen: win.oxyComputeFusion({ stats: stats, desats: [] }, { startMs: 0, events: [] }).noOxygen }, F)
+        )[0];
+      };
+      T.eq(
+        'the CSV gives the reason where the file has no oxygen value, and a measured night keeps its text',
+        [apnea({ spo2MeasuredSec: 0 }), apnea({ nSpo2: 0 }), apnea({ spo2MeasuredSec: 9000, nSpo2: 9000 }), apnea({})],
+        [
+          '  Confirmed Apnea,not asserted: the file has no oxygen value',
+          '  Confirmed Apnea,not asserted: the file has no oxygen value',
+          '  Confirmed Apnea,no scored desaturations this night',
+          '  Confirmed Apnea,no scored desaturations this night'
+        ]
+      );
+
+      // the VO₂max card of a night with no estimate
+      var none3 = (n) => [/no pulse value/.test(M.cards(n)), /hour or more/.test(M.cards(n))];
+      T.eq(
+        'the VO₂max card names an absent pulse, and asks for a longer file only where a pulse exists or nothing is known',
+        [none3({ hrSeries: [null, null] }), none3({ stats: { hrColumnAbsent: true } }), none3({ hrSeries: [null, 60] }), none3({ hrSeries: [] }), none3({}), none3(null)],
+        [
+          [true, false],
+          [true, false],
+          [false, true],
+          [false, true],
+          [false, true],
+          [false, true]
+        ]
+      );
       ns.setHooks = undefined;
       var stop = ['oxydex-profile.js', 'oxydex-app.js'].map(function (f) {
         try {
@@ -219902,19 +219988,19 @@
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
       T.eq('B2 · the assumed age is 42: same estimate as an entered 42', vA && vE && vA.vo2est, vE && vE.vo2est);
-      // the label ladder at both sides of each rung (inputs found by search; vo2est asserted first so a drift reds here)
+      // at both sides of each limit of the ladder that left, the label is the class of the table and no text of its own
       var vo2At = function (hr, rmssd) {
         var rr = [];
         for (var q = 0; q < 1800; q++) rr.push({ hr: hr, motion: 0, spo2: 95 });
         var v = B.computeVO2maxEstimate(rr, { rmssd: rmssd, hrFloor: 52 }, null, null, 49);
-        return v ? v.vo2est + ' ' + v.label : 'null';
+        return v ? v.vo2est + ' ' + (v.label === v.vo2Category) + ' ' + /Top-25%|average/i.test(v.label) : 'null';
       };
-      T.eq('B2 · VO2 42.0 ⇒ the top rung (>= is inclusive)', vo2At(62, 0.5), '42 Top-25% for age 49');
-      T.eq('B2 · VO2 41.9 ⇒ Above average', vo2At(62, 0.4), '41.9 Above average');
-      T.eq('B2 · VO2 35.0 ⇒ Above average', vo2At(74, 0.4), '35 Above average');
-      T.eq('B2 · VO2 34.9 ⇒ Average', vo2At(74, 0.31), '34.9 Average');
-      T.eq('B2 · VO2 30.0 ⇒ Average', vo2At(85, 0.2), '30 Average');
-      T.eq('B2 · VO2 29.9 ⇒ Below average', vo2At(86, 0.31), '29.9 Below average');
+      T.eq('B2 · VO2 42 ⇒ one class text', vo2At(62, 0.5), '42 true false');
+      T.eq('B2 · VO2 41.9 ⇒ one class text', vo2At(62, 0.4), '41.9 true false');
+      T.eq('B2 · VO2 35 ⇒ one class text', vo2At(74, 0.4), '35 true false');
+      T.eq('B2 · VO2 34.9 ⇒ one class text', vo2At(74, 0.31), '34.9 true false');
+      T.eq('B2 · VO2 30 ⇒ one class text', vo2At(85, 0.2), '30 true false');
+      T.eq('B2 · VO2 29.9 ⇒ one class text', vo2At(86, 0.31), '29.9 true false');
       // durationMin: a 0 hint is no duration; rows win over a hint, at one row per second
       var KZ = function (rows, hint) {
         var r = B.computeKarvonenZones(rows, { rmssd: 2.3 }, { hrRest: 60 }, null, null, null, null, 49, hint);
