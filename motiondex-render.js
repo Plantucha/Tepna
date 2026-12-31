@@ -391,7 +391,7 @@
       out += mxNote('⏱ Actigraphy block refused', act.reason, 'The node published no epoch track for this recording. The absent Actigraphy card is a refusal, not a stream that never arrived.');
 
     // ── a refused FIGURE beside the figures that stand ──
-    if (act.immobileFracReason)
+    if (act.hasData !== false && act.immobileFracReason)
       out += mxNote(
         '⏱ Immobile time refused',
         act.immobileFracReason,
@@ -656,7 +656,11 @@
       // the block's own reason left the node as `accelStatsReason` (Tern #26425 R4)
       noAct = act.accelStatsReason ? absentWhyWords(act.accelStatsReason) : 'no actigraphy answer in this export',
       k = '';
-    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : 'no posture answer in this export');
+    k += kpi(
+      'Supine time',
+      pct(pos.supineFrac),
+      pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : pos.reason ? absentWhyWords(pos.reason) : 'no posture answer in this export'
+    );
     k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : noAct);
     k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : noAct);
     k += kpi(
@@ -692,13 +696,15 @@
           eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
           eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptNote(eff, eff.respRateMethod || '')
         ) +
-        mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
+        (eff.amplitudeG == null ? mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) : row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band')) +
         effortPresentRow(eff.series);
     }
     if (act.hasData) {
       out.activity =
         activitySpark(act.epochs) +
-        mxNote('Activity counts', null, 'night total ' + NOT_STORED) +
+        (act.totalCounts == null && !act.totalCountsReason
+          ? mxNote('Activity counts', null, 'night total ' + NOT_STORED)
+          : row('Activity counts', num(act.totalCounts, 1), act.totalCountsReason || 'Σ dynamic g')) +
         row('Movement index', num(act.movementIndex, 2), 'per ' + (act.epochSec == null ? '—' : act.epochSec) + ' s epoch') +
         row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
     }

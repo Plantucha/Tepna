@@ -134,11 +134,12 @@
        — the exact Σ this cite claims, computed and SURFACED, bound to `totalCounts`. I had searched for
        a night-level sum, found only the MEAN (`movementIndex`), and concluded absence: #1455's error
        reproduced by me, in the file that carries the warning. The `dormant` flag was removed again.
-       The binding is a NAME mismatch (`activityCounts` ↔ `totalCounts`) and `totalCounts` reaches no
-       committed export, so `emittedAt` cannot be validated against one either — see the brief; the id
-       stays in the resolvability baseline with THIS reason rather than a flag that is false. */
+       The binding is a NAME mismatch (`activityCounts` ↔ `totalCounts`). The export carries the total as
+       `motion.activityTotalCounts` since Tern #32588, so the id has a declared path and left the
+       resolvability baseline. */
     activityCounts: {
       label: 'Activity counts',
+      emittedAt: 'motion.activityTotalCounts',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
@@ -498,6 +499,7 @@
     },
     effortAmp: {
       label: 'Effort amplitude',
+      emittedAt: 'motion.effortAmplitudeG',
       unit: 'g',
       goodDirection: 'up',
       depth: 'research',
