@@ -118,6 +118,8 @@ export const SLACK_US = 5 * 60 * 1e6;
 export const NEVER_GRACE_US = 24 * 3600 * 1e6;
 export const PARKED_AFTER_MS = 2 * 3600 * 1e3;
 const BOARD_THREAD = '7';
+/** The post is the timer's own, so it carries the timer's name and never the name of a bird (board #32474). */
+export const postArgv = () => ['--as', 'unit-health', 'post', BOARD_THREAD, '--kind', 'finding', '-'];
 
 /** One timer row (systemctl list-timers --output=json) plus its states → zero or one finding. Pure.
  *  `t` = { unit, activates, last, next } in µs (0 or null = absent); `s` = { serviceState, enabled,
@@ -443,6 +445,7 @@ export function selftest() {
     updateHosts({}).includes('vigil') && updateHosts({ TEPNA_UPDATE_HOSTS: 'off' }).length === 0 && updateHosts({ TEPNA_UPDATE_HOSTS: 'x,y' }).length === 2,
     'the host list comes from the environment'
   );
+  ok(postArgv().join(' ') === '--as unit-health post 7 --kind finding -', 'the timer posts under its own name');
   const line = fail.length ? `unit-health selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ok: fail.length === 0, ran, fail, line };
 }
@@ -605,7 +608,7 @@ function post(added, cleared, findings, prov, unread = []) {
   if (unread.length) lines.push('Unread, so this run looked at less than the whole estate:', ...unread.map((u) => `- ${u}`), '');
   lines.push(`Now: ${findings.length} finding(s). Read the journal with \`journalctl --user -u <unit> -n 20\`, on the box named by the prefix.`, '', prov.note);
   const bin = process.env.AGENT_BOARD_BIN || join(process.env.HOME || '', '.local/bin/agent-board');
-  const r = spawnSync(bin, ['--as', 'kestrel', 'post', BOARD_THREAD, '--kind', 'finding', '-'], { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
+  const r = spawnSync(bin, postArgv(), { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
   return r.status === 0;
 }
 

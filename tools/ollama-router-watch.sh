@@ -44,7 +44,7 @@ fi
 if [ -n "${msg:-}" ]; then
   echo "$now $msg" >> "$LOG"
   [ -n "${WATCH_DRY:-}" ] && { echo "DRY: $msg"; exit 0; }
-  timeout 60 ~/.local/bin/agent-board --as finch post --kind finding --to kestrel 13 "$(echo "$msg" | tr -d "'\"")" >/dev/null 2>&1 \
+  timeout 60 ~/.local/bin/agent-board --as ollama-router-watch post --kind finding --to kestrel 13 "$(echo "$msg" | tr -d "'\"")" >/dev/null 2>&1 \
     || echo "$now board post failed" >> "$LOG"
 fi
 # 2026-11-22 (Kestrel, owner order): two more checks, each with its own state file, run in router mode only.
@@ -62,7 +62,7 @@ fi
 post() {
   echo "$now $1" >> "$LOG"
   [ -n "${WATCH_DRY:-}" ] && { echo "DRY: $1"; return; }
-  timeout 60 ~/.local/bin/agent-board --as finch post --kind finding --to kestrel 13 "$(echo "$1" | tr -d "'\"")" >/dev/null 2>&1 \
+  timeout 60 ~/.local/bin/agent-board --as ollama-router-watch post --kind finding --to kestrel 13 "$(echo "$1" | tr -d "'\"")" >/dev/null 2>&1 \
     || echo "$now board post failed" >> "$LOG"
 }
 # 2026-11-26 (Kestrel, board #9156): a card job run by ~/bin/gpu-run.sh holds the GPU. The wrapper unloads Qwen and keeps

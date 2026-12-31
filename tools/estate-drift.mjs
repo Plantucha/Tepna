@@ -82,6 +82,8 @@ import { resolveStatePath } from './mutation-map.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const Verdict = createRequire(import.meta.url)(join(ROOT, 'verdict.js'));
 const BOARD_THREAD = '7';
+/** The post is the timer's own, so it carries the timer's name and never the name of a bird (board #32474). */
+export const postArgv = () => ['--as', 'estate-drift', 'post', BOARD_THREAD, '--kind', 'finding', '-'];
 const ARGV_SPEC = { valued: [], boolean: ['--json', '--post', '--selftest'] };
 export const UNIT_SUFFIXES = ['.service', '.timer', '.path'];
 
@@ -489,6 +491,7 @@ export async function selftest() {
   t('the remote walk keeps every file it hashed', rw.map.size === 2 && rw.map.get('b.timer') === 'h2');
   t('…and names the path it could not read, never as a file', rw.unreadable.length === 1 && rw.unreadable[0] === '/etc/systemd/system/x: Permission denied' && !rw.map.has('!'));
   t('the remote walker reports a walk error and an open error', /onerror=refused/.test(REMOTE_WALKER) && /except OSError/.test(REMOTE_WALKER));
+  t('the timer posts under its own name', postArgv().join(' ') === '--as estate-drift post 7 --kind finding -');
   const line = fail.length ? `estate-drift selftest · ${fail.length} of ${ran} FAILED` : `all ${ran} selftests passed`;
   return { ran, fail, line };
 }
@@ -679,7 +682,7 @@ function post(added, cleared, findings, scriptNote) {
   if (scriptNote) lines.push(scriptNote, '');
   lines.push(`Now: ${findings.length} finding(s). The checker reports only; it converges nothing.`);
   const bin = process.env.AGENT_BOARD_BIN || join(process.env.HOME || '', '.local/bin/agent-board');
-  const r = spawnSync(bin, ['--as', 'muse', 'post', BOARD_THREAD, '--kind', 'finding', '-'], { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
+  const r = spawnSync(bin, postArgv(), { input: `${lines.join('\n')}\n`, encoding: 'utf8' });
   return r.status === 0;
 }
 
