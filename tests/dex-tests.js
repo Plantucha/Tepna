@@ -72642,6 +72642,86 @@
       s.turn();
       T.eq('…the no reads nothing, now and later', [s.last(), s.names(), s.got], ['stop', [], []]);
 
+      /* A question that comes while the stages of an open night run (Tern #32204). */
+      function asked(change) {
+        var q = mk(change);
+        q.night('n1');
+        ready(q.workers[0]);
+        q.drop(['a'], 60);
+        return q;
+      }
+      s = asked();
+      answer(s.workers[0], { ok: 1 });
+      s.turn();
+      T.eq('the stages that end during the question do not remove it', [s.last(), s.nights.n1._stageNet], ['ask', { ok: 1 }]);
+      s.ask.go();
+      s.turn();
+      s.reads[0].go('A');
+      s.turn();
+      T.eq('…and its answer still counts', s.got, ['A']);
+      s = asked(function (t) {
+        return t.replace('  stageRing = null; // the panel belongs to the read now, and to its question\n', '');
+      });
+      answer(s.workers[0], { ok: 1 });
+      T.eq('PLANT · a ring that stays with the stages removes the question', s.last(), 'done');
+      s = asked();
+      s.ask.stop();
+      T.eq('after the no, the stages that still run have their ring and their limit of silence', [s.last(), typeof s.quiet], ['late', 'function']);
+
+      /* The same after a file with a fault. */
+      function faulty(change) {
+        var q = mk(change);
+        q.night('n1');
+        ready(q.workers[0]);
+        q.drop(['a']);
+        q.reads[0].bad('WHY');
+        q.turn();
+        q.app.setProgress(0);
+        q.turn();
+        return q;
+      }
+      s = faulty();
+      T.eq('a file with a fault gives the ring back to the stages', [s.last(), typeof s.quiet], ['late', 'function']);
+      s = faulty(function (t) {
+        return t.replace('  stagePump(); // stages that still run get their ring back\n', '');
+      });
+      T.eq('PLANT · without that call the stages run with no ring', [s.last(), s.quiet], ['stop', null]);
+
+      /* Stop during a second load: the first one is complete, so what it left stays (Tern #32204). */
+      function twoLoads(change, early) {
+        var q = mk(change);
+        q.drop(['export']);
+        q.drop(['b', 'c']);
+        q.win._oxyReview = { x: 1 };
+        q.reads[0].go('E');
+        if (early) {
+          q.panel.stop();
+          return q;
+        }
+        q.turn();
+        q.win._oxyRtcLog = ['b'];
+        q.panel.stop();
+        return q;
+      }
+      s = twoLoads();
+      T.eq('Stop in the second load keeps the mark of the first, and drops what the second read', [s.win._oxyReview, s.win._oxyRtcLog], [{ x: 1 }, undefined]);
+      s = twoLoads(null, true);
+      T.eq('…also before the second load reads its first file', s.win._oxyReview, { x: 1 });
+      s = twoLoads(function (t) {
+        return t.replace('    READ.ends.add(READ.total);\n', '');
+      });
+      T.eq('PLANT · without the end of the first load its mark is lost', s.win._oxyReview, undefined);
+      s = mk();
+      s.drop(['export']);
+      s.win._oxyReview = { x: 1 };
+      s.reads[0].go('E');
+      s.turn();
+      s.drop(['b']); // the first load still draws its pages
+      s.win._oxyReview = null; // `handleFiles` does this at each load
+      s.turn();
+      s.panel.stop();
+      T.eq('a load that comes during the drawing keeps the mark too', s.win._oxyReview, { x: 1 });
+
       /* 4 · The limit of silence of a file. */
       function silent(change) {
         var q = mk(change);

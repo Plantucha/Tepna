@@ -43,6 +43,7 @@ function setProgress(pct) {
   READ = null;
   if (pct >= 100) window.DexLoad.done();
   else window.DexLoad.stop();
+  stagePump(); // stages that still run get their ring back
 }
 function setStatus(msg) {
   var el = document.getElementById('procStatus');
@@ -114,8 +115,9 @@ function clearAll() {
 /* The page reads the files itself. One night of 1 Hz needs a part of a second, so a pause between two files keeps
    the ring and the buttons alive. The slow part is the sleep stages, and those have a worker (below).
    STOP drops the whole batch: the reads that wait never end, so `handleFiles` adds nothing, and what the read
-   files left in the bags of the page goes back to its state before the batch. */
-let READ = null; // { total, done, mb, doneMb, asks, keep, chain, t0, from }
+   files left in the bags of the page goes back to its state before the batch. Files that come during a load
+   join its batch, and a load whose files are all read is complete: `ends` holds the counts where one is. */
+let READ = null; // { total, done, mb, doneMb, asks, keep, ends, chain, t0, from }
 const ASK_MB = 50;
 const READ_BAGS = ['_csvParseErrors', '_oxyRtcSidecarEmpty', '_oxyRtcLog', '_oxyAcqEvidence', '_oxyReview', '_oxyW2R', '_oxyW2', '_oxyW2S'];
 const never = () => new Promise(() => {});
@@ -127,8 +129,11 @@ function bagsKeep() {
     return Array.isArray(v) ? v.slice() : v && typeof v === 'object' ? Object.assign({}, v) : v;
   });
 }
+function bagsRenew(run) {
+  if (!run.ends.delete(run.done)) return;
+  run.keep = bagsKeep();
+}
 function readPanel() {
-  stageRing = null;
   READ.asks = false;
   READ.t0 = performance.now();
   READ.from = READ.doneMb;
@@ -136,13 +141,16 @@ function readPanel() {
 }
 function batchStart(files) {
   const mb = files.reduce((a, f) => a + sizeMb(f), 0);
+  stageRing = null; // the panel belongs to the read now, and to its question
   if (READ) {
+    READ.ends.add(READ.total);
+    if (READ.done === READ.total) bagsRenew(READ);
     READ.total += files.length;
     READ.mb += mb;
     if (!READ.asks) readPanel();
     return;
   }
-  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), chain: Promise.resolve(), t0: 0, from: 0 };
+  READ = { total: files.length, done: 0, mb, doneMb: 0, asks: mb > ASK_MB, keep: bagsKeep(), ends: new Set(), chain: Promise.resolve(), t0: 0, from: 0 };
   if (!READ.asks) {
     readPanel();
     return;
@@ -180,7 +188,11 @@ function readOne(run, f) {
     showError(`${f.name}: no answer from the file in ${limit} s. The page kept nothing of this load.`);
   });
   return new Promise((go) => setTimeout(go, 20)) // the ring moves before the page works
-    .then(() => (READ === run ? window.OxyDex._bare.readFile(f) : never()))
+    .then(() => {
+      if (READ !== run) return never();
+      bagsRenew(run); // the nights of the load before this one are on the page
+      return window.OxyDex._bare.readFile(f);
+    })
     .then(
       (night) => {
         if (READ !== run) return never();
@@ -196,6 +208,7 @@ function readOne(run, f) {
 }
 function readStop() {
   if (!READ) return;
+  bagsRenew(READ);
   READ_BAGS.forEach((k, i) => {
     window[k] = READ.keep[i];
   });
