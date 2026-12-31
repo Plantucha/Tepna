@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0ad178f0379e" data-compute-hash="72d03bb248b6">
+<html lang="en" data-manifest-hash="b0dc7cfe21f6" data-compute-hash="4d522a52d773">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7NQ8iDF6hCXDOELk/Wuect8eXiAuerEs3nWWagRpEC8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PfME3fLSgia5DbsbEjW11g1FqGtM86UB0aZwB3Vieqc=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jqfYGn0k8CmcBpMseaR/E2EzjLm0i0TCsryC8wowTcA=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7NQ8iDF6hCXDOELk/Wuect8eXiAuerEs3nWWagRpEC8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PfME3fLSgia5DbsbEjW11g1FqGtM86UB0aZwB3Vieqc=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -6990,7 +6990,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
  *              hand, so a bad kind must red in CI and never on the reader's click.
  *   ext      : format extension — json | csv | jsonl | html (the format lives in the
  *              EXTENSION, never duplicated into the kind segment).
- *   spanDays : for a multi-night window export (HRVDex), the span in days; single-
+ *   spanDays : for a multi-night export, the count of days from `seriesDays` or `windowDays`; single-
  *              recording nodes pass null/omit. (brief §2.4 span-aware names.)
  *   contentId: OPTIONAL short content digest from EXPORT-IDENTITY's recording.contentId
  *              (identity-free, deterministic). When a non-empty string it is appended AFTER
@@ -7046,6 +7046,34 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     var d = new Date(ms);
     return _p2(d.getUTCHours()) + _p2(d.getUTCMinutes());
   } // HHMM, no colon (filename-safe)
+
+  /* THE NUMBER OF DAYS IN A FILE NAME — one rule for the callers. Each one took the time between the
+     first and the last start, so seven nights read `6d`.
+     `seriesDays` counts the days of a list of start stamps, first and last included. It rounds the time
+     between them and does not count calendar dates: a night that starts at 23:50 and one that starts at
+     00:10 are neighbours, and their dates can be 0 or 2 apart. All starts in one day give 0, and
+     `exportName` then keeps the HHMM stamp, which tells two exports of one day apart. */
+  function seriesDays(stamps) {
+    var v = (stamps || []).filter(function (t) {
+      return typeof t === 'number' && isFinite(t);
+    });
+    if (v.length < 2) return null;
+    var lo = v[0],
+      hi = v[0];
+    for (var i = 1; i < v.length; i++) {
+      if (v[i] < lo) lo = v[i];
+      if (v[i] > hi) hi = v[i];
+    }
+    var gap = Math.round((hi - lo) / 864e5);
+    return gap > 0 ? gap + 1 : 0;
+  }
+  /* `windowDays` counts the days that a window with a start and an END touches: two nights from 22:00 to
+     06:00 last 1.33 days and are 2. A window of one day or less keeps its rounded value, 0 or 1. */
+  function windowDays(startMs, endMs) {
+    if (typeof startMs !== 'number' || typeof endMs !== 'number' || !isFinite(startMs) || !isFinite(endMs)) return null;
+    var d = (endMs - startMs) / 864e5;
+    return d > 1 ? Math.ceil(d) : Math.max(0, Math.round(d));
+  }
 
   function exportName(opts) {
     opts = opts || {};
@@ -7673,6 +7701,8 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
 
   var DexExport = {
     exportName: exportName,
+    seriesDays: seriesDays,
+    windowDays: windowDays,
     EXPORT_KINDS: EXPORT_KINDS,
     scrubExport: scrubExport,
     _scrubWith: _scrubWith,
@@ -10854,6 +10884,10 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
   /* The weight a MEASURED near-zero coverage takes through the clamp below, and the weight the math
      takes for an UNMEASURED one. One absence, one number, and the row states which it took. */
   const W_FLOOR = 0.05;
+  /* The default coverage, in percent, below which `build` flags an item `lowQuality`. The item keeps
+     its values and its coverage weight. `K.QFLOOR` (kernel-constants.js) is also 50 and is a second
+     rule: it refuses one HRV source. A change of one does not move the other. */
+  const QUALITY_FLOOR_PCT = 50;
   /* The smallest n at which the Mann–Kendall test can reach significance at all (Tern batch 58
      IN-6). The local engines test `p < SIGNIF_P` (0.1) with the continuity-corrected normal
      approximation. At n = 3 the most extreme ordering gives S = 3, var S = 3.67, z = 1.04,
@@ -10889,7 +10923,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
      t0Of(item)        → floating tMs | null,
      weightOf(item)    → 0..1 | null   (coverage weight; `null` = UNMEASURED — see §∅ below.
                                         Omit the function entirely to declare uniform weighting),
-     qualityFloorPct,                    // default 50 — below ⇒ lowQuality flag
+     qualityFloorPct,                    // default QUALITY_FLOOR_PCT — below ⇒ lowQuality flag
      coverageWeighted,                   // default true (informational flag in window{})
      metrics: [ { id, label, unit, goodDirection:'up'|'down', get(item)→number|null,
                   reason(item)→string|null   (OPTIONAL — see `refused` in _shapeMetric),
@@ -10908,7 +10942,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
        aggregates were coverage-weighted while every item weighed 1. The default now reads whether
        the caller passed a weight function. An explicit `coverageWeighted` still wins. */
     const coverageWeighted = opts.coverageWeighted != null ? opts.coverageWeighted !== false : typeof opts.weightOf === 'function';
-    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : 50;
+    const floor = opts.qualityFloorPct != null ? opts.qualityFloorPct : QUALITY_FLOOR_PCT;
     const metricsDef = opts.metrics || [];
 
     // sort items ascending by floating t0Ms (items with no t0 sort last, stable)
@@ -16559,7 +16593,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
       .replace(/^["']|["']$/g, '');
     if (!s) return null;
     var m;
-    if (/^\d{10,13}$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
+    if (/^(?:\d{10}|\d{13})$/.test(s)) return _ckNumEpoch(parseInt(s, 10));
     m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3})\d*)?)?\s*(Z|[+-]\d{2}:?\d{2})$/);
     if (m) {
       var of = m[8] === 'Z' ? 0 : _ckZoneMin(m[8]);
