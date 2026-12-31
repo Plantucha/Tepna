@@ -93857,7 +93857,11 @@
         el('depthNote').textContent
       );
       T.eq('CONTROL: of two new files, the lane and the strip take ECGDex', placesOf([knows('ecg-posture', 'ECGDex', ['supine', 'supine', 'prone', 'prone']), moved]), 'back,front 0 0 4');
-      T.ok('CONTROL: and the note names no source, because both are one', / The strip below shows the position in the forms of the key\.$/.test(el('depthNote').textContent), el('depthNote').textContent);
+      T.ok(
+        'CONTROL: and the note names no source, because both are one',
+        / The strip below shows the position in the forms of the key\.$/.test(el('depthNote').textContent),
+        el('depthNote').textContent
+      );
       w.DexTimeline.create = plainTl;
       draw(posOf('not-decided', { events: 3, hours: 1, perHour: 3 }));
       T.ok('CONTROL: another reason keeps its own words', /the events do not decide it/.test(posText()[1]) && !/old axis/.test(posText().join()), posText().join(' | '));
