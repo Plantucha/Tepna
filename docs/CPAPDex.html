@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2402df27e451" data-compute-hash="6cf1903c4e16">
+<html lang="en" data-manifest-hash="f410abee5636" data-compute-hash="6cf1903c4e16">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-//Ilw/QLmzvWZygnF+OL48EWWxWLATBgMhc3TN8c2+E=' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hV7kALngOQYr6G1E2GQdV9i0ymWiQCcZtMLpDqou9U=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9JFb0HEI4Aq6GzNK4Ax/Wmw/jv41RzC0rBF7e8PIVfI=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-Etn1DtgEds2KjLM0TQsFEKPYxMTOBlA6Sh+pIg9GMpM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-GCCGefeLmc4Vv42tWTFCU5PwuvMmBDm5jJ4SsMkpepM=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-0BhaPa3XtNWpl80IL17NYEmWTmIEXp9J9vtxkismvss=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-80wK7R0AOQLq+9Le7FIU6e8bLDBFnaQpgOHCk2W6kwc=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8wxa7UbMoWpAip5g1dMcAUP2dzAwu6IubASicMxfSkA=' 'sha256-9JFb0HEI4Aq6GzNK4Ax/Wmw/jv41RzC0rBF7e8PIVfI=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-Etn1DtgEds2KjLM0TQsFEKPYxMTOBlA6Sh+pIg9GMpM=' 'sha256-FJys0ABkSpMBTxn7MKsQUj64ny3fXGBOKBUDRknpMJc=' 'sha256-GCCGefeLmc4Vv42tWTFCU5PwuvMmBDm5jJ4SsMkpepM=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iMxLVTRujkR/cJ9RNV9fep7KDSGBU7J/pJUZYjsMX5o=' 'sha256-keKJNNnZCEdzYjqspitpBR5Zpa6DLzslUQm74ffQy+U=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-rI5EIux7tE38RzxFYlXPsLSfFat2dWlDH+GpWo3cvZk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>CPAPDex — PAP Therapy Analyzer · v5.1.0</title>
@@ -3771,6 +3771,84 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
+   SPDX-License-Identifier: Apache-2.0
+   DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
+
+@keyframes ld-turn { to { transform: rotate(360deg); } }
+@keyframes ld-sweep { to { transform: translateX(100%); } }
+
+/* ── The outline of the page, before its first figure ── */
+#dxLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
+#dxLoad .ld-tile { display: grid; gap: 9px; min-height: 92px; align-content: center; }
+#dxLoad .ld-tile u:nth-child(1) { width: 52%; }
+#dxLoad .ld-tile u:nth-child(2) { width: 38%; height: 20px; }
+#dxLoad .ld-tile u:nth-child(3) { width: 70%; }
+#dxLoad .ld-c { min-height: 190px; display: grid; place-items: center; }
+#dxLoad .ld-tile, #dxLoad .ld-c { position: relative; overflow: hidden; }
+#dxLoad .ld-tile::after, #dxLoad .ld-c::after {
+  content: ''; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--teal) 8%, transparent), transparent); animation: ld-sweep 1.8s ease-in-out infinite;
+}
+.ld-main { min-height: 340px; margin: 14px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; }
+.ld-t { color: var(--text); font-size: 14px; font-weight: 650; margin-top: 14px; }
+.ld-s { color: var(--text2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ld-s:empty { display: none; }
+.ld-facts { color: var(--text); font-size: 13px; line-height: 1.6; margin: 4px 0; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { #dxLoad:has(#ldStop) .ov-tiles { display: none !important; } }
+.ld-ring { position: relative; width: 132px; height: 132px; border-radius: 50%; display: grid; place-items: center; }
+.ld-ring::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--teal) calc(var(--ld-p, 0) * 1%), var(--surface3) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 8px), #000 calc(100% - 7px));
+}
+.ld-ring b { color: var(--text); font-size: 23px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ld-spin { position: absolute; inset: 15px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: ld-turn 1.4s linear infinite; }
+.ld-wait { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite; }
+/* An earlier night stays on the page during a load, so only the ring floats over a corner. */
+body.has-data #dxLoad { position: fixed; z-index: 70; right: 28px; bottom: 70px; width: 330px; max-width: calc(100vw - 32px); }
+body.has-data #dxLoad .ld-sk { display: none; }
+body.has-data #dxLoad .ld-main { min-height: 0; margin: 0; padding: 18px; box-shadow: 0 16px 44px rgba(0, 0, 0, .38); }
+
+/* ── A part that still waits, after the first figures ── */
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) { position: relative; min-height: 96px; }
+body:is(.is-late, .is-late-off) :is(.card[data-late=""], [data-late="each"] .card) { min-height: 190px; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item) > * { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) [data-late="quiet"] { visibility: hidden !important; }
+body:is(.is-late, .is-late-off) :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after {
+  content: var(--ld-say); position: absolute; inset: 0; display: grid; place-items: center; align-content: center; padding: 8px; text-align: center;
+  background: none; border: 0; color: var(--text2); font-size: 12px; line-height: 1.35; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden;
+}
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { padding-top: 40px; }
+body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before {
+  content: ''; position: absolute; inset: auto; left: calc(50% - 13px); top: calc(50% - 28px); width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  background: none; border: 3px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+/* A page of the menu with no part that is ready turns a small ring. */
+body.is-loading:not(.has-data) .dx-item[data-page]:not([data-always])::after,
+body.is-late .dx-item[data-late]::after {
+  content: ''; width: 12px; height: 12px; margin-left: auto; flex: none; border-radius: 50%; border: 2px solid var(--surface3); border-top-color: var(--teal); animation: ld-turn 1.1s linear infinite;
+}
+body:has(#ldYes) .dx-item::after { display: none !important; } /* a question waits, and nothing runs */
+/* The foot of the page says that work goes on. */
+body.is-late #dxReady { font-size: 0; }
+body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
+
+.ld-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ld-spin, .ld-wait, #dxLoad *::after, body [data-late]::before, body [data-late] *::before, .dx-item::after { animation: none !important; }
+}
+@media print {
+  #dxLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
+  body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
 <style data-inline-src="dex-forms.css">/* dex-forms.css: the look of the two chart forms of `dex-forms-render.js`
  * Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0
  */
@@ -4204,6 +4282,7 @@ main .ev-legend .ev::after { content: none; }
     <!-- STATUS: outside the upload card and the pages. A message about the files must stay visible on each page. -->
     <div class="status" id="status"></div>
     <div class="dx-empty" id="dxEmpty" hidden></div>
+    <div id="dxLoad" hidden></div>
     <template data-dx-empty="start"><p>No night is open. Open the files of the machine, or make an example night.</p><button type="button" class="dx-btn" data-act="clickEl" data-target="fileInput">Open files</button><button type="button" class="dx-btn" data-act="clickEl" data-target="demoBtn">Example night</button></template>
     <template data-dx-empty="other"><p>This recording gives no result for this page. A stored export holds the numbers of a night and no curve, and the Whole Night page shows them.</p></template>
 
@@ -11322,6 +11401,316 @@ main .ev-legend .ev::after { content: none; }
 })(typeof self !== 'undefined' ? self : globalThis);
 </script>
 <!-- The look (DOM only): shared drawing parts and time line, the pages of this app, then the menu. -->
+<script data-inline-src="dex-load-render.js">/* Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ * DEX LOAD — window.DexLoad, one for all apps, and it names none of them. Its style is `dex-load.css`.
+ *
+ * A load has two parts. In the first one no figure is ready, and the page shows an outline with a ring. In the
+ * second one the first figures stand on the page, and each part that still waits turns a ring of its own.
+ *
+ *   ask({ title, text, yes, no, go, stop })   a question before a very large load: two buttons, and nothing runs
+ *   start({ title, steps, key, size, stop, since })  the outline, the ring and `body.is-loading`. `since` is the
+ *                                        moment the work began, for a panel that is drawn again. With `stop`, a button
+ *                                        ends the load: the panel goes first, then the app is called
+ *   step(at, text, sec)                  the step that runs now, and the seconds of the whole load if the app knows
+ *   facts(lines)                         what is known already, as lines of text under the ring
+ *   late({ text, key, size, sec })       the first figures are ready: `body.is-late` and a ring on each `[data-late]`
+ *   done()                               all of it is ready
+ *   fail(text)                           the reason stands in the place of each ring, until the next load
+ *   stop()                               the load is gone: a refused file, or Clear. A question goes with it
+ *   watch(sec, then)                     calls `then` one time after `sec` seconds with no new call of `watch`
+ *
+ * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
+ *   large({ mb, limit, sec, go, stop })  calls `go`, and asks first when `mb` is above `limit`. `sec` is what the app
+ *                                        measured for this amount. `more` takes the place of the last sentence
+ *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open,
+ *                                        and `o.steps` can grow during the load
+ *   soon(then)                           calls `then` when the panel stands on the screen
+ *   over(good)                           `done` or `stop`. A question that waits stays through these three calls
+ *
+ * A TIME STANDS HERE ONLY WHEN THIS PAGE MEASURED ONE. `key` names a kind of work and `size` its amount. A part
+ * that ends gives seconds for each unit, and the next part of the same key reads that pace. `sec` is an estimate
+ * that the app made from a measured part of the same load. Without the two, the ring shows its step. The pace
+ * lives as long as the page: nothing about a load is stored.
+ *
+ * The page source holds one empty `<div id="dxLoad" hidden></div>` in its main block, and it writes `data-late` on:
+ *   a card                      data-late            a ring over the card
+ *   a group of cards            data-late="each"     a ring over each card in it
+ *   a line of text              data-late="quiet"    no ring: the line stays empty
+ *   an item of the menu         data-late            a small ring, for a page with no part that is ready
+ */
+(function () {
+  'use strict';
+  const doc = document,
+    body = doc.body;
+  const TICK_MS = 500;
+  const pace = {};
+  let part = null; // the part that runs: { late, t0, key, size, sec, text }
+  let timer = 0;
+  let quiet = null; // { sec, gone, last, then }
+
+  const now = () => performance.now();
+  const node = (cls, ...kids) => {
+    const n = doc.createElement('div');
+    n.className = cls;
+    n.append(...kids);
+    return n;
+  };
+  const box = () => doc.getElementById('dxLoad');
+  const text = (id, v) => {
+    const n = doc.getElementById(id);
+    if (n && n.textContent !== v) n.textContent = v;
+  };
+
+  /** Seconds that this part needs, or null: this page measured nothing like it. */
+  function need(p) {
+    if (Number.isFinite(pace[p.key]) && p.size > 0) return pace[p.key] * p.size;
+    return p.sec > 0 ? p.sec : null;
+  }
+  /** Seconds left, or null: no estimate, or the part is slower than the estimate. */
+  function left(p, goneSec) {
+    const all = need(p);
+    return all != null && all > goneSec ? Math.ceil(all - goneSec) : null;
+  }
+  const leftText = (sec) => (sec == null ? '' : `About ${sec} s left`);
+
+  /** The words of each waiting part, as a string of CSS. */
+  function say(v) {
+    const flat = String(v).replace(/\s+/g, ' ').replace(/["\\]/g, '\\$&');
+    body.style.setProperty('--ld-say', `"${flat}"`);
+  }
+  /** One line for a screen reader. It changes with the step and not with the seconds. */
+  function tell(v) {
+    let n = doc.getElementById('dxLoadSay');
+    if (!n) {
+      n = node('ld-sr');
+      n.id = 'dxLoadSay';
+      n.setAttribute('role', 'status');
+      body.append(n);
+    }
+    n.textContent = v;
+  }
+
+  /** How full the ring is. With a pace it follows the time and stops short of full; without one it follows the steps. */
+  function fill(p, goneSec) {
+    const all = need(p);
+    return Math.round(all == null ? (100 * (p.at - 0.5)) / steps : Math.min(97, (100 * goneSec) / all));
+  }
+  function paint() {
+    if (!part) return;
+    const gone = (now() - part.t0) / 1000,
+      t = leftText(left(part, gone));
+    if (part.late) {
+      say(t || part.text);
+      return;
+    }
+    text('ldLeft', t);
+    const ring = doc.getElementById('ldRing');
+    if (ring && part.at) ring.style.setProperty('--ld-p', String(fill(part, gone)));
+  }
+  function tick() {
+    paint();
+    if (!quiet) return;
+    // a tab in the background or a computer that sleeps does not count as silence
+    const t = now();
+    quiet.gone += Math.min(t - quiet.last, 4 * TICK_MS) / 1000;
+    quiet.last = t;
+    if (quiet.gone < quiet.sec) return;
+    const then = quiet.then;
+    quiet = null;
+    then();
+  }
+  function run(p) {
+    part = Object.assign({ late: false, t0: now(), key: '', size: 0, sec: null, text: '' }, p);
+    clearInterval(timer);
+    timer = setInterval(tick, TICK_MS);
+  }
+  /** Ends the part that runs. Only a finished part says something about the pace. */
+  function end(finished) {
+    if (part && finished && part.key && part.size > 0) pace[part.key] = (now() - part.t0) / 1000 / part.size;
+    part = null;
+    quiet = null;
+    clearInterval(timer);
+    const b = box();
+    if (b) {
+      b.hidden = true;
+      b.replaceChildren();
+    }
+    body.classList.remove('is-loading', 'is-late', 'is-late-off');
+  }
+
+  const line = (id, cls, v) => {
+    const n = node(cls, v);
+    if (id) n.id = id;
+    return n;
+  };
+  /** A button of the panel. The panel goes first, so the app finds a page with no load. */
+  function button(id, what, then) {
+    const n = doc.createElement('button');
+    n.id = id;
+    n.type = 'button';
+    n.className = 'dx-btn';
+    n.textContent = what;
+    n.addEventListener('click', () => {
+      stop();
+      then();
+    });
+    return n;
+  }
+
+  function ask(o) {
+    end(false);
+    const b = box();
+    if (!b) return o.go(); // a page with no panel cannot ask
+    const yes = button('ldYes', o.yes, o.go);
+    b.replaceChildren(node('card ld-main', line('', 'ld-t', o.title), line('', 'ld-s ld-ask', o.text), node('ld-two', yes, button('ldNo', o.no, o.stop))));
+    b.hidden = false;
+    body.classList.add('is-loading');
+    tell(o.title + '. ' + o.text);
+    yes.focus();
+  }
+
+  function outline(o) {
+    const b = box();
+    if (!b) return;
+    const bar = () => node('ov-tile ld-tile', doc.createElement('u'), doc.createElement('u'), doc.createElement('u'));
+    const card = () => node('card ld-c', node('ld-wait'));
+    const ring = node('ld-ring', node('ld-spin'), doc.createElement('b'));
+    ring.id = 'ldRing';
+    ring.setAttribute('aria-hidden', 'true');
+    ring.lastChild.id = 'ldAt';
+    const main = node(
+      'card ld-main',
+      ring,
+      line('', 'ld-t', o.title),
+      line('ldStep', 'ld-s', ''),
+      line('ldLeft', 'ld-s', ''),
+      line('ldFacts', 'ld-s ld-facts', ''),
+      line('', 'ld-s', 'All of it runs on this device.')
+    );
+    if (o.stop) main.append(button('ldStop', 'Stop', o.stop));
+    b.replaceChildren(node('ov-tiles ld-sk', bar(), bar(), bar(), bar(), bar()), main, node('ov-panels ld-sk', card(), card(), card()));
+    b.hidden = false;
+  }
+
+  let steps = 0;
+  function start(o) {
+    end(false);
+    steps = o.steps;
+    outline(o);
+    body.classList.add('is-loading');
+    if (!body.classList.contains('has-data')) window.scrollTo(0, 0);
+    run(Object.assign({ key: o.key, size: o.size }, o.since > 0 ? { t0: o.since } : null));
+    tell(o.title);
+  }
+  function step(at, what, sec) {
+    if (!part || part.late) return;
+    if (sec > 0) part.sec = sec;
+    part.at = at;
+    text('ldAt', `${at} / ${steps}`);
+    text('ldStep', `Step ${at} of ${steps}: ${what}`);
+    paint();
+  }
+  function facts(lines) {
+    const n = doc.getElementById('ldFacts');
+    if (n) n.replaceChildren(...lines.map((v) => line('', '', v)));
+  }
+  function late(o) {
+    end(!(part && part.late)); // a waiting part that starts again did not finish
+    run(Object.assign({}, o, { late: true }));
+    body.classList.add('is-late');
+    paint();
+    tell(o.text);
+  }
+  function done() {
+    end(true);
+    tell('Ready');
+  }
+  function fail(why) {
+    const was = part && part.late;
+    end(false);
+    tell(why);
+    if (!was) return;
+    say(why);
+    body.classList.add('is-late-off');
+  }
+  function stop() {
+    end(false);
+    tell('');
+  }
+  function watch(sec, then) {
+    const q = { sec, gone: 0, last: now(), then };
+    if (under) under.quiet = q;
+    else quiet = q;
+  }
+
+  let asks = null; // the large files that wait for an answer
+  let under = null; // the load that runs behind the question: { at, what, o, sec, quiet }
+  let shown = null; // the last step of `quick`, in the same form
+  function large(o) {
+    if (!(o.mb > o.limit)) return o.go();
+    const was = asks;
+    if (part && shown) under = Object.assign(shown, { quiet, since: part.t0 });
+    const end = (then) => () => {
+      const u = under;
+      asks = under = null;
+      then();
+      if (!u || part || waits()) return;
+      // the load behind the question gets its ring and its limit of silence back
+      quick(u.at, u.what, Object.assign({}, u.o, { since: u.since }), u.sec);
+      if (u.quiet) watch(u.quiet.sec, u.quiet.then);
+    };
+    asks = o;
+    ask({
+      title: 'These files are very large',
+      text: `They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. ${o.more || 'The page gives no answer while it works.'}`,
+      yes: 'Read the files',
+      no: 'Do not read them',
+      go: end(o.go),
+      stop: end(o.stop)
+    });
+    if (was) was.stop(); // the second question takes the place of the first, and the first files are named
+  }
+  const waits = () => !!doc.getElementById('ldYes');
+  function quick(at, what, o, sec) {
+    if (waits()) {
+      // a load that began behind the question waits for its ring too
+      if (!under) under = { quiet: null, since: o.since > 0 ? o.since : now() };
+      Object.assign(under, { at, what, o, sec });
+      return;
+    }
+    if (!part) start(o);
+    steps = o.steps;
+    if (o.size > 0) part.size = o.size; // a file that joins makes the load larger
+    shown = { at, what, o, sec };
+    step(at, what, sec);
+  }
+  /** The app drops all of its work. The load behind a question goes too, so no answer brings its ring back. */
+  function clear() {
+    under = asks = shown = null;
+    stop();
+  }
+  function over(good) {
+    under = null;
+    if (waits()) return;
+    if (good) done();
+    else stop();
+  }
+  /* Work in one piece stops the page, so a panel that is not painted before it never shows. A hidden page paints
+     nothing, and the second timer then does the call. */
+  function soon(then) {
+    let went = false;
+    const go = () => {
+      if (!went) then();
+      went = true;
+    };
+    requestAnimationFrame(() => setTimeout(go, 0));
+    setTimeout(go, 200);
+  }
+
+  window.DexLoad = { large, quick, soon, over, ask, start, step, facts, late, done, fail, stop: clear, watch, left, need };
+})();
+</script>
 <script data-inline-src="dex-parts-render.js">/*
  * dex-parts-render.js: the display parts that each Dex app draws with (icon, number card, small trend, line chart)
  * Copyright 2026 Michal Planicka
@@ -12420,6 +12809,7 @@ main .ev-legend .ev::after { content: none; }
   };
 
   // ── the night as lists in seconds ────────────────────────────────────────
+  let waits = 0; // the nights that still load, while the page holds one night of them
   let now = null;
   const joined = (list) => {
     const out = [];
@@ -13056,7 +13446,7 @@ main .ev-legend .ev::after { content: none; }
   function trendCard(nights, id, last, word) {
     const [, name, ic, get, d, unit, col] = TREND.find((q) => q[0] === id);
     const list = byDate(nights).slice(last ? -14 : 0);
-    if (list.length < 2) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, 'needs two nights');
+    if (list.length < 2) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, waits ? 'the other nights still load' : 'needs two nights');
     if (!list.some((x) => fin(get(x)))) return noCard(ic, name + (last ? ' of the Last Nights' : ''), id, 'no night has a value');
     const b = REG().BANDS[id],
       limit = b && fin(b.good) ? b.good : null;
@@ -13367,7 +13757,11 @@ main .ev-legend .ev::after { content: none; }
     const D = window.CpapDsp,
       list = byDate(nights);
     if (nights.length < 2 || !D.buildLongitudinal)
-      return { nyTiles: '', nyCards: '', nyMore: '<div class="card"><p class="cx-none">— <small>Trends need two nights. One night is open. Add nights to see this page.</small></p></div>' };
+      return {
+        nyTiles: '',
+        nyCards: '',
+        nyMore: `<div class="card"><p class="cx-none">— <small>${waits ? `Trends need all nights of the load. ${waits} other night${waits === 1 ? ' still loads' : 's still load'}.` : 'Trends need two nights. One night is open. Add nights to see this page.'}</small></p></div>`
+      };
     const L = D.buildLongitudinal(nights, nowMs),
       a = L.ahiTrend30d,
       word = (id) => {
@@ -13582,11 +13976,16 @@ main .ev-legend .ev::after { content: none; }
     say('ovRange', n.total ? `${clock(n.t0, 0)} – ${clock(n.t0, n.total)} (${spanText(n.total)})` : '');
     say('ovCover', off >= 1 ? `${spanText(off)} between the sessions` : '');
     say('cxSideName', count > 1 ? `${count} nights open` : 'Night open');
-    say('cxSideInfo', `${count > 1 ? 'This is the latest night. ' : ''}The times come from the clock of the machine.`);
+    say(
+      'cxSideInfo',
+      `${count > 1 ? 'This is the latest night. ' : waits ? `${waits} other night${waits === 1 ? ' still loads' : 's still load'}. ` : ''}The times come from the clock of the machine.`
+    );
   }
-  function render(night, nights, nowMs) {
+  /** `wait` is the number of nights that still load. The page then holds one night of them. */
+  function render(night, nights, nowMs, wait) {
     clear();
     if (!night || !$('homeTiles')) return;
+    waits = wait > 0 ? wait : 0;
     now = nightOf(night);
     const all = nights && nights.length ? nights : [night];
     document.body.classList.add('has-data');
@@ -13599,16 +13998,18 @@ main .ev-legend .ev::after { content: none; }
     }
     if (!(now.total > 0)) return;
     const mid = now.events.length ? now.events[Math.floor(now.events.length / 2)].a : now.total / 2;
-    for (const t of TLS) t.tl.open({ key: [now.t0, now.total, all.length].join('|'), total: now.total, t0Ms: now.t0, sec: mid });
+    for (const t of TLS) t.tl.open({ key: [now.t0, now.total].join('|'), total: now.total, t0Ms: now.t0, sec: mid });
   }
   function clear() {
     now = null;
+    waits = 0;
     document.body.classList.remove('has-data');
     for (const id of PLACES.concat(
       TLS.map((t) => t.el),
-      ['ovNight', 'ovRange', 'ovCover']
+      ['ovNight', 'ovRange', 'ovCover', 'cxSideInfo']
     ))
       say(id, '');
+    say('cxSideName', 'Night open');
   }
 
   /* Paper has no click, so the closed parts open for the print and close again after it. Paper is white, so the print uses the light colors. */
@@ -25968,15 +26369,177 @@ const { CpapRender } = __require('cpapdex-render.js');
     if (!el) return;
     el.textContent = msg || '';
     el.className = 'status' + (kind ? ' ' + kind : '');
-    document.body.classList.toggle('is-loading', kind === 'busy'); // the page shell shows that the app works
+    document.body.classList.toggle('is-loading', kind === 'busy' || loadRuns() || !!$('ldYes')); // the page shell shows that the app works or asks
   }
+  /* ── THE LOAD ─────────────────────────────────────────────────────────────────────────────────────
+     Thirty nights took more than three seconds in one piece, and the page gave no answer in that time. Each load
+     is now a generator that runs in short turns, one load after the other. The nights reach the page at the end of
+     a load and not before, so the page and its exports always hold one complete state. A page with no
+     `dex-load-render.js` runs each load at once.
+     A load of `FIRST_NIGHTS` or more on an empty page has two parts. The newest night comes first, because the page
+     shows it at the end too. `WAITS` counts the nights that still load. Until it is 0, no figure over all nights
+     shows, the page names the night it holds, and an export waits. */
+  var LOAD_TURN_MS = 80,
+    LOAD_STEPS = 4,
+    ASK_MB = 200,
+    MB_PER_SEC = 15; // measured with thirty and with sixty made-up nights of eight hours
+  var FIRST_NIGHTS = 7;
+  var LOAD = { open: [], jobs: [], bad: [], before: null, turn: 0, mb: 0, t0: 0, first: 0 }; // first: 1 the newest night loads, 2 the others load
+  var WAITS = 0;
+  function ui(name) {
+    var L = global.DexLoad;
+    if (L && typeof L[name] === 'function') L[name].apply(L, Array.prototype.slice.call(arguments, 1));
+  }
+  function loadRuns() {
+    return LOAD.open.length > 0 || LOAD.jobs.length > 0;
+  }
+  function drain(gen) {
+    var r;
+    do r = gen.next();
+    while (!r.done);
+    return r.value;
+  }
+  /* The step on the ring. Each call is a sign of life, and the silence of a minute and more ends the load. */
+  function loadStep(at, what, sec) {
+    if (!global.DexLoad) return;
+    var limit = Math.round(60 + 3 * LOAD.mb),
+      turn = LOAD.turn;
+    // the newest night is one step more, and it is the first one
+    if (LOAD.first === 1) {
+      at = 1;
+      what = 'show the newest night';
+      sec = null;
+    } else if (LOAD.first === 2) at++;
+    ui('quick', at, what, { title: 'Reading the therapy files', steps: LOAD_STEPS + (LOAD.first ? 1 : 0), stop: stopLoad, key: 'cpap', size: LOAD.mb }, sec);
+    ui('watch', limit, function () {
+      if (turn !== LOAD.turn) return;
+      LOAD.open.slice().forEach(function (o) {
+        o.lost(o.name + ' (no answer in ' + limit + ' s)');
+      });
+    });
+  }
+  /* A file that the browser reads. `lost(name)` runs when it gives no answer. The function that comes back ends it,
+     and it answers false for a file that ended before. */
+  function openFile(f, lost) {
+    var o = { name: f.name, lost: lost };
+    if (!loadRuns()) {
+      LOAD.mb = 0;
+      LOAD.t0 = Date.now();
+      LOAD.first = 0;
+    }
+    LOAD.mb += (f.size || 0) / 1e6; // absence-ok: a demo file states no size, and the size serves the ring alone
+    LOAD.open.push(o);
+    return function () {
+      var i = LOAD.open.indexOf(o);
+      if (i >= 0) LOAD.open.splice(i, 1);
+      return i >= 0;
+    };
+  }
+  /* `job` is a generator function. It calculates between two `yield`s and it writes the status line at its end. */
+  function runLoad(job) {
+    if (!global.DexLoad) return drain(job());
+    LOAD.jobs.push(job);
+    if (LOAD.jobs.length === 1) nextLoad();
+  }
+  function nextLoad() {
+    var gen = LOAD.jobs[0](),
+      turn = LOAD.turn;
+    LOAD.before = loadState();
+    var go = function () {
+      if (turn !== LOAD.turn) return;
+      var until = performance.now() + (document.hidden ? 1000 : LOAD_TURN_MS), // a hidden page gets few turns
+        r;
+      try {
+        do r = gen.next();
+        while (!r.done && !r.value && performance.now() < until);
+      } catch (err) {
+        loadState(LOAD.before);
+        setStatus((err && err.message) || String(err), 'error');
+        console.error(err);
+        r = { done: true };
+      }
+      if (r.done) loadEnds();
+      else if (r.value) global.DexLoad.soon(go);
+      else setTimeout(go, 0);
+    };
+    global.DexLoad.soon(go);
+  }
+  /* The last load ends the ring, and its line does not hide the reason of a load before it. */
+  function loadEnds() {
+    var el = $('status');
+    LOAD.jobs.shift();
+    LOAD.before = null;
+    var bad = /\berror\b/.test(el.className);
+    if (bad) LOAD.bad.push(el.textContent);
+    if (LOAD.jobs.length) return nextLoad();
+    if (LOAD.open.length) return;
+    waitsEnd();
+    var all = LOAD.bad.splice(0);
+    if (all.length > (bad ? 1 : 0)) setStatus(all.join(' ') + (bad || !el.textContent ? '' : ' ' + el.textContent), 'error');
+    ui('over', !all.length);
+    document.body.classList.toggle('is-loading', !!$('ldYes')); // a question can still wait
+  }
+  /* The stores that a load writes. With an argument, they get that state back. */
+  function loadState(s) {
+    if (s) {
+      EDF_FILES = s.files;
+      ACQ_EVIDENCE = s.evidence;
+      CLOCK_COMPANIONS = s.clocks;
+      SESSION_CACHE = s.cache;
+      return s;
+    }
+    return { files: Object.assign({}, EDF_FILES), evidence: Object.assign({}, ACQ_EVIDENCE), clocks: CLOCK_COMPANIONS.slice(), cache: SESSION_CACHE };
+  }
+  function dropLoads() {
+    if (LOAD.before) loadState(LOAD.before);
+    LOAD.turn++;
+    LOAD.before = null;
+    LOAD.open = [];
+    LOAD.jobs = [];
+    var bad = LOAD.bad.splice(0);
+    ui('stop');
+    return bad;
+  }
+  function stopLoad() {
+    var bad = dropLoads(),
+      held = WAITS > 0;
+    waitsEnd();
+    setStatus(
+      [held ? 'Stopped. ' + holdsText() + '. The other nights of that load are not on the page.' : 'Stopped. Nothing of the load that ran is on the page.'].concat(bad).join(' '),
+      bad.length ? 'error' : ''
+    );
+  }
+  function nightName() {
+    return (CURRENT && CpapDsp.fmtDate(CURRENT.t0Ms)) || 'no date';
+  }
+  /* What the page holds now. A second drop can add nights during the load, and an own export can cover them. */
+  function holdsText() {
+    if (window._cpapReview) return 'The page shows the loaded export';
+    var n = LOADED_NIGHTS.length;
+    return n > 1 ? 'The page holds ' + n + ' nights, and the latest is ' + nightName() : 'The page holds the night of ' + nightName();
+  }
+  function waitsText() {
+    return holdsText() + '. ' + WAITS + ' other night' + (WAITS === 1 ? '' : 's') + ' still load' + (WAITS === 1 ? 's' : '') + '.';
+  }
+  /* The load ended and not each night came in, so the page stops saying that they still load. */
+  function waitsEnd() {
+    if (!WAITS) return;
+    WAITS = 0;
+    if (!window._cpapReview) renderResults();
+  }
+  function mayExport() {
+    if (!WAITS) return true;
+    setStatus('The load is not complete. Export the nights when it ends. ' + waitsText(), 'busy');
+    return false;
+  }
+  /* end of THE LOAD */
   /* The pages of the new look. They draw from the same night object as the older cards, and a fault in
      them leaves the older cards on the page and names itself. */
   function drawPages(nowMs) {
     var N = window.CpapNight;
     if (!N) return;
     try {
-      N.render(CURRENT, LOADED_NIGHTS, nowMs);
+      N.render(CURRENT, shownNights(), nowMs, WAITS);
     } catch (e) {
       document.body.classList.add('has-data');
       setStatus('The charts of this night could not be drawn: ' + ((e && e.message) || e), 'error');
@@ -25986,7 +26549,11 @@ const { CpapRender } = __require('cpapdex-render.js');
   function drawOlderCharts(host) {
     if (!CURRENT || window._cpapReview) return;
     CpapRender.hydrate(host, CURRENT);
-    if (LOADED_NIGHTS.length >= 2 && CpapRender.hydrateHistory) CpapRender.hydrateHistory(host, LOADED_NIGHTS, wallNow());
+    if (shownNights().length >= 2 && CpapRender.hydrateHistory) CpapRender.hydrateHistory(host, LOADED_NIGHTS, wallNow());
+  }
+  /* The nights that the page can show together. While some of them still load, this is the one night in view. */
+  function shownNights() {
+    return WAITS ? [CURRENT] : LOADED_NIGHTS;
   }
   // The computer time as floating wall-clock ms (Clock Contract §1): a night dated after it leaves the 30-day tiles.
   function wallNow() {
@@ -26158,24 +26725,26 @@ const { CpapRender } = __require('cpapdex-render.js');
     if (!CURRENT) CURRENT = LOADED_NIGHTS[LOADED_NIGHTS.length - 1] || null; // no night is dated
     if (!CURRENT) return;
     var nowMs = wallNow();
-    var history = LOADED_NIGHTS.length >= 2 && R.renderHistory ? R.renderHistory(LOADED_NIGHTS, nowMs) : '';
+    var shown = shownNights();
+    var history = shown.length >= 2 && R.renderHistory ? R.renderHistory(shown, nowMs) : '';
     // Phase C: the acquisition envelope for THIS night, when one was paired. Empty string when absent,
     // so a drop with no sidecar renders byte-identically to before (contract §19).
     var acq = R.acqEvidencePanel ? R.acqEvidencePanel(CURRENT.acquisitionEvidence) : '';
     host.innerHTML = R.pagePart('nights', history) + R.pagePart('quality', acq, true) + R.renderNight(CURRENT);
     R.hydrate(host, CURRENT);
-    if (history && R.hydrateHistory) R.hydrateHistory(host, LOADED_NIGHTS, nowMs);
+    if (history && R.hydrateHistory) R.hydrateHistory(host, shown, nowMs);
     if (global.MetricRegistry)
       try {
         global.MetricRegistry.applyTier(global.MetricRegistry.getTier());
       } catch {}
     var hdr = $('nightHeader');
     if (hdr) {
-      var multi = LOADED_NIGHTS.length > 1;
+      var multi = shown.length > 1,
+        side = WAITS ? 'the other nights still load' : multi ? 'latest of ' + LOADED_NIGHTS.length + ' nights' : '';
       hdr.innerHTML =
         '<div class="nh-date">' +
         (D ? D.fmtDate(CURRENT.t0Ms) : '') +
-        (multi ? ' <span style="color:var(--text3);font-size:.6em;font-weight:600">latest of ' + LOADED_NIGHTS.length + ' nights</span>' : '') +
+        (side ? ' <span style="color:var(--text3);font-size:.6em;font-weight:600">' + side + '</span>' : '') +
         '</div>' +
         '<div class="nh-meta">' +
         (D ? D.fmtClock(CURRENT.t0Ms) : '') +
@@ -26242,6 +26811,7 @@ const { CpapRender } = __require('cpapdex-render.js');
     } catch (_r) {}
     host.innerHTML = R && R.renderReviewView ? R.pagePart('home', '<div data-dx-result>' + R.renderReviewView(review) + '</div>', true) : '';
     if (window.CpapNight) window.CpapNight.clear(); // a stored export has no curve to draw
+    if ($('cxSideName')) $('cxSideName').textContent = 'Export open';
     document.body.classList.add('has-data');
     if (global.MetricRegistry)
       try {
@@ -26287,12 +26857,14 @@ const { CpapRender } = __require('cpapdex-render.js');
   var ACQ_EVIDENCE = {}; // session_id → acquisition-evidence envelope
   var SESSION_CACHE = []; // [{ files: [decoded, …], session }] of the last build
   function clearLoaded() {
+    dropLoads();
     EDF_FILES = {};
     ACQ_EVIDENCE = {};
     CLOCK_COMPANIONS = [];
     SESSION_CACHE = [];
     LOADED_NIGHTS = [];
     CURRENT = null;
+    WAITS = 0;
   }
   /* Two files with one name are two copies of one recording. The copy with more data records is the
      more complete one. Two copies of one length differ only in when they were written, so the newer
@@ -26309,23 +26881,24 @@ const { CpapRender } = __require('cpapdex-render.js');
   }
   /* Decode the EDF files of one drop into the store. The result names each file with its fate. A file
      that does not decode is not kept, so an earlier good copy of it stays. */
-  function keepFiles(entries) {
+  function* keepFiles(entries) {
     var out = { added: [], replaced: [], kept: [], failed: [], unknown: [] };
-    entries.forEach(function (e) {
+    for (var e of entries) {
+      yield;
       var base = e.name.replace(/^.*[\\/]/, '');
       if (!parseEdfName(base).type && !/^STR\.edf$/i.test(base)) {
         out.unknown.push(base);
-        return;
+        continue;
       }
       var edf;
       try {
         edf = global.CpapEdf.readEDF(e.buf);
       } catch (err) {
         out.failed.push(base + ' (' + (err && err.message ? err.message : String(err)) + ')');
-        return;
+        continue;
       }
       out[keepFile(EDF_FILES, { name: base, edf: edf, records: edf.recordsRead, modifiedMs: e.modifiedMs })].push(base);
-    });
+    }
     return out;
   }
   /* What the page did with the files that it did not simply add, or ''. */
@@ -26341,20 +26914,78 @@ const { CpapRender } = __require('cpapdex-render.js');
     return parts.join(' \u00b7 ');
   }
 
-  function handleEntries(entries) {
-    setStatus('Decoding ' + entries.length + ' file' + (entries.length === 1 ? '' : 's') + '\u2026', 'busy');
+  /* The files of the newest night of a drop, when the drop brings `FIRST_NIGHTS` or more to an empty page, or null.
+     A night here is the noon-to-noon key of the file names. It needs a therapy file. `STR.edf` goes with it, because
+     it states the daily summary of that night too. */
+  function newestNight(files) {
+    if (!global.DexLoad || LOADED_NIGHTS.length || Object.keys(EDF_FILES).length || window._cpapReview || loadRuns()) return null;
+    var keys = {},
+      best = null,
+      keyOf = function (f) {
+        var p = parseEdfName(f.name.replace(/^.*[\\/]/, ''));
+        return p.type ? { k: CpapDsp.nightKey(p.prefixMs), type: p.type } : null;
+      };
+    files.forEach(function (f) {
+      var q = keyOf(f);
+      if (!q || q.k == null || (q.type !== 'PLD' && q.type !== 'BRP')) return;
+      keys[q.k] = true;
+      if (best == null || q.k > best) best = q.k;
+    });
+    var n = Object.keys(keys).length;
+    if (n < FIRST_NIGHTS) return null;
+    return {
+      others: n - 1,
+      files: files.filter(function (f) {
+        var q = keyOf(f);
+        return q ? q.k === best : /(^|[\\/])STR\.edf$/i.test(f.name);
+      })
+    };
+  }
+  /* Shows the newest night alone. It answers what became of its files, or null when they do not make exactly one
+     night. The store is then as before, and the load of all files gives the reason. */
+  function* showNewest(entries, others) {
+    var before = loadState(),
+      kept = yield* keepFiles(entries),
+      nights = [];
     try {
-      var kept = keepFiles(entries),
-        note = keepNote(kept);
+      nights = (yield* buildNights()).nights;
+    } catch (err) {
+      console.warn('CPAPDex: the newest night did not load first', err);
+    }
+    if (nights.length !== 1) {
+      loadState(before);
+      return null;
+    }
+    LOADED_NIGHTS = nights;
+    WAITS = others;
+    renderResults();
+    return kept;
+  }
+  function* handleEntries(entries, first) {
+    var many = entries.length + ' file' + (entries.length === 1 ? '' : 's');
+    setStatus(first ? waitsText() : 'Decoding ' + many + '\u2026', 'busy');
+    loadStep(2, 'decode ' + many);
+    yield true;
+    try {
+      var kept = yield* keepFiles(entries);
+      // one answer for the two parts of one drop
+      if (first)
+        Object.keys(kept).forEach(function (k) {
+          kept[k] = first[k].concat(kept[k]);
+        });
+      var note = keepNote(kept);
       var res;
       try {
-        res = buildNights();
+        res = yield* buildNights();
       } catch (err) {
         throw new Error((err.message || String(err)) + (note ? ' \u00b7 ' + note : ''));
       }
+      loadStep(4, 'draw the charts');
+      yield true;
       LOADED_NIGHTS = res.nights;
+      if (first) WAITS = 0;
       renderResults();
-      var lead = res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
+      var lead = WAITS ? waitsText() : res.nights.length > 1 ? 'Loaded ' + res.nights.length + ' nights' : '';
       if (res.strError) note += (note ? ' \u00b7 ' : '') + 'could not read the daily summary in STR.edf (' + res.strError + ')';
       var lost = res.eventOnlyUnplaced;
       if (lost && lost.sets > 0) note += (note ? ' \u00b7 ' : '') + lost.events + ' scored event' + (lost.events === 1 ? '' : 's') + ' in no night: an event file with no therapy file for its night';
@@ -26365,8 +26996,8 @@ const { CpapRender } = __require('cpapdex-render.js');
     }
   }
   /* A drop with only sidecars changes what the nights carry, so it builds them again too. */
-  function rebuildLoaded() {
-    if (Object.keys(EDF_FILES).length) LOADED_NIGHTS = buildNights().nights;
+  function* rebuildLoaded() {
+    if (Object.keys(EDF_FILES).length) LOADED_NIGHTS = (yield* buildNights()).nights;
   }
 
   /* one cluster of decoded files → its session, or null */
@@ -26391,7 +27022,7 @@ const { CpapRender } = __require('cpapdex-render.js');
 
   /* every kept file → sessions → nights, with each sidecar attached. This is the one place that builds
      a night, so no drop can leave a night without its clock companion or its evidence. */
-  function buildNights() {
+  function* buildNights() {
     if (!global.CpapEdf || !CpapDsp) throw new Error('modules not loaded');
     var files = Object.keys(EDF_FILES)
       .sort()
@@ -26403,8 +27034,19 @@ const { CpapRender } = __require('cpapdex-render.js');
     var sessions = [],
       allSets = [],
       badClock = [],
-      cache = [];
-    clusters.forEach(function (c) {
+      cache = [],
+      from = Date.now(),
+      known = []; // the sessions that are ready, as lines under the ring
+    for (var c of clusters) {
+      var at = cache.length,
+        gone = Date.now();
+      // the time comes from the sessions of this load, so it stands from the second one
+      loadStep(3, 'build session ' + (at + 1) + ' of ' + clusters.length, at ? (gone - LOAD.t0 + ((gone - from) / at) * (clusters.length - at)) / 1000 : null);
+      ui('facts', known.slice(-4));
+      yield;
+      buildOne(c);
+    }
+    function buildOne(c) {
       var set = {},
         used = [];
       FILE_TYPES.forEach(function (t) {
@@ -26435,7 +27077,9 @@ const { CpapRender } = __require('cpapdex-render.js');
       var _ther = set.PLD || set.BRP || set.SA2;
       sess.clockAlignment = CpapDsp.clockAlignment(CLOCK_COMPANIONS, _ther && _ther.clock ? _ther.clock.t0Ms : null);
       sessions.push(sess);
-    });
+      if (_cpFin(sess.t0Ms) && global.DexLoad) known.push(CpapDsp.fmtDateTime(sess.t0Ms) + (_cpFin(sess.durMin) ? ' \u00b7 ' + (sess.durMin / 60).toFixed(1) + ' h' : ''));
+    }
+    yield;
     SESSION_CACHE = cache;
     if (!sessions.length)
       throw new Error(
@@ -26583,23 +27227,52 @@ const { CpapRender } = __require('cpapdex-render.js');
       entries = [],
       peerMsgs = [],
       reviewPending = null,
-      unread = [];
+      texts = [],
+      unread = [],
+      early = null, // the newest night, when it comes first
+      first = null; // what became of its files
     /* A FILE THAT COULD NOT BE READ IS NAMED (Shrike report 2312 A1, A2). Both readers' error
        handlers called `done()` and nothing else, and `done()` had no arm for a drop that loaded
        nothing, so the status stayed on "Reading N files…". */
     function done() {
-      if (--pending > 0) return;
-      finish();
+      if (--pending === 0) runLoad(early ? landFirst : land);
+    }
+    function* landFirst() {
+      yield true;
+      var mine = entries;
+      takeTexts();
+      first = yield* showNewest(mine, early.others);
+      entries = first ? [] : mine;
+      if (first) setStatus(waitsText(), 'busy');
+      // the page shows this night before it reads the other files
+      yield true;
+      LOAD.first = 2;
+      read(
+        edfs.filter(function (f) {
+          return early.files.indexOf(f) < 0;
+        }),
+        []
+      );
+      early = null;
+    }
+    function takeTexts() {
+      texts.splice(0).forEach(function (x) {
+        takeJson(x.f, x.text);
+      });
+    }
+    function* land() {
+      takeTexts();
+      yield* finish();
       if (unread.length && $('status')) {
-        var _any = entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
+        var _any = !!first || entries.length > 0 || !!reviewPending || peerMsgs.length > 0;
         var _was = _any ? $('status').textContent : '';
         var _lead = !_any ? 'Nothing loaded \u00b7 ' : _was ? _was + ' \u00b7 ' : '';
         setStatus(_lead + 'could not read ' + unread.join(', ') + '.', 'error');
       }
     }
-    function finish() {
-      if (entries.length) {
-        handleEntries(entries); // EDF wins → normal (non-review) dashboard
+    function* finish() {
+      if (entries.length || first) {
+        yield* handleEntries(entries, first); // EDF wins → normal (non-review) dashboard
         /* The other files of the drop have their own answer. A clock file that the page refused was
            not named when the same drop carried an EDF file. */
         var _st = $('status');
@@ -26615,7 +27288,7 @@ const { CpapRender } = __require('cpapdex-render.js');
           setStatus('Loaded ' + peerMsgs.join(' + ') + '. Now drop the AirSense .edf set to pair it.'); // no 'busy': this load has ended
           return;
         }
-        rebuildLoaded();
+        yield* rebuildLoaded();
         renderResults();
         setStatus('Paired ' + peerMsgs.join(' + ') + ' to ' + LOADED_NIGHTS.length + ' night' + (LOADED_NIGHTS.length === 1 ? '' : 's') + '.');
       } else if (!unread.length) setStatus('Nothing in this drop could be loaded.', 'error');
@@ -26624,100 +27297,139 @@ const { CpapRender } = __require('cpapdex-render.js');
       setStatus('No readable files.', 'error');
       return;
     }
-    setStatus('Reading ' + pending + ' file' + (pending === 1 ? '' : 's') + '…', 'busy');
+    var mb =
+      all.reduce(function (sum, f) {
+        return sum + (f.size || 0); // absence-ok: the size serves the question alone
+      }, 0) / 1e6;
+    if (!global.DexLoad) return readAll();
+    global.DexLoad.large({
+      mb: mb,
+      limit: ASK_MB,
+      sec: mb / MB_PER_SEC,
+      more: 'You can stop it at any time.',
+      go: readAll,
+      stop: function () {
+        setStatus('The files were not read: you answered no.', loadRuns() ? 'busy' : 'error');
+      }
+    });
 
-    edfs.forEach(function (f) {
-      var rd = new FileReader();
+    /* Each file ends one time: an answer that comes after the limit of silence changes nothing. */
+    function reader(f, take) {
+      var rd = new FileReader(),
+        lost = function (name) {
+          if (!ends()) return;
+          unread.push(name);
+          done();
+        },
+        ends = openFile(f, lost);
       rd.onload = function () {
-        entries.push({ name: f.name, buf: rd.result, modifiedMs: f.lastModified });
+        if (!ends()) return;
+        take(rd.result);
         done();
       };
       rd.onerror = function () {
-        unread.push(f.name);
-        done();
+        lost(f.name);
       };
-      rd.readAsArrayBuffer(f);
-    });
-    jsons.forEach(function (f) {
-      var rd = new FileReader();
-      rd.onload = function () {
-        var parsed = null;
-        try {
-          parsed = JSON.parse(rd.result);
-        } catch {
-          peerMsgs.push(f.name + ' (invalid JSON)');
-          done();
-          return;
+      return rd;
+    }
+    function readAll() {
+      early = newestNight(edfs);
+      read(early ? early.files : edfs, jsons);
+      if (early) {
+        LOAD.first = 1;
+        loadStep(1);
+      }
+    }
+    function read(edfs, jsons) {
+      pending = edfs.length + jsons.length;
+      var what = pending + ' file' + (pending === 1 ? '' : 's');
+      if (!first) setStatus('Reading ' + what + '\u2026', 'busy');
+      var edfReaders = edfs.map(function (f) {
+          return reader(f, function (buf) {
+            entries.push({ name: f.name, buf: buf, modifiedMs: f.lastModified });
+          });
+        }),
+        jsonReaders = jsons.map(function (f) {
+          return reader(f, function (text) {
+            texts.push({ f: f, text: text });
+          });
+        });
+      if (LOAD.jobs.length === 0 || LOAD.first === 2) loadStep(1, 'read ' + what);
+      edfReaders.forEach(function (rd, i) {
+        rd.readAsArrayBuffer(edfs[i]);
+      });
+      jsonReaders.forEach(function (rd, i) {
+        rd.readAsText(jsons[i]);
+      });
+    }
+
+    function takeJson(f, text) {
+      var parsed = null;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        peerMsgs.push(f.name + ' (invalid JSON)');
+        return;
+      }
+      // CPAP-CLOCK-CONSUMER §4 — the measured CPAP clock companion, read BEFORE the peer path (which
+      // would report it as an unrecognized export). A malformed one is ignored with a word, never guessed.
+      if ((parsed && parsed.schema === CpapDsp.CPAP_CLOCK_SCHEMA) || /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(f.name)) {
+        var _cc = CpapDsp.parseClockCompanion(parsed, f.name);
+        if (_cc) {
+          addClockCompanion(_cc);
+          peerMsgs.push('CPAP clock' + (_cc.night ? ' ' + _cc.night : ''));
+        } else peerMsgs.push(f.name + ' (malformed CPAP clock file, ignored)');
+        return;
+      }
+      // SELF-INGEST: CPAPDex's OWN node-export → review-mode clinical view (NOT co-import). A foreign
+      // OxyDex/ECGDex export falls through to CpapCoimport below (borrowed corroboration).
+      if (
+        parsed &&
+        parsed.schema &&
+        parsed.schema.name === 'ganglior.node-export' &&
+        parsed.schema.node === 'CPAPDex' &&
+        global.CpapFusion &&
+        typeof global.CpapFusion.cpapLoadOwnExport === 'function'
+      ) {
+        var r = global.CpapFusion.cpapLoadOwnExport(parsed);
+        if (r && r.ok) {
+          reviewPending = {
+            provenance: r.provenance,
+            generated: r.generated,
+            derivedFrom: r.derivedFrom,
+            kernel: r.kernel,
+            events: r.events,
+            elements: r.elements,
+            crossNight: r.crossNight,
+            node: r.node,
+            scrubbed: r.scrubbed,
+            multiNight: r.multiNight,
+            raw: r.raw
+          };
+        } else {
+          peerMsgs.push(f.name + ' (' + ((r && r.message) || 'not loadable') + ')');
         }
-        // CPAP-CLOCK-CONSUMER §4 — the measured CPAP clock companion, read BEFORE the peer path (which
-        // would report it as an unrecognized export). A malformed one is ignored with a word, never guessed.
-        if ((parsed && parsed.schema === CpapDsp.CPAP_CLOCK_SCHEMA) || /(^|[\\/])Tepna_CPAPCLOCK\.json$/i.test(f.name)) {
-          var _cc = CpapDsp.parseClockCompanion(parsed, f.name);
-          if (_cc) {
-            addClockCompanion(_cc);
-            peerMsgs.push('CPAP clock' + (_cc.night ? ' ' + _cc.night : ''));
-          } else peerMsgs.push(f.name + ' (malformed CPAP clock file, ignored)');
-          done();
-          return;
-        }
-        // SELF-INGEST: CPAPDex's OWN node-export → review-mode clinical view (NOT co-import). A foreign
-        // OxyDex/ECGDex export falls through to CpapCoimport below (borrowed corroboration).
-        if (
-          parsed &&
-          parsed.schema &&
-          parsed.schema.name === 'ganglior.node-export' &&
-          parsed.schema.node === 'CPAPDex' &&
-          global.CpapFusion &&
-          typeof global.CpapFusion.cpapLoadOwnExport === 'function'
-        ) {
-          var r = global.CpapFusion.cpapLoadOwnExport(parsed);
-          if (r && r.ok) {
-            reviewPending = {
-              provenance: r.provenance,
-              generated: r.generated,
-              derivedFrom: r.derivedFrom,
-              kernel: r.kernel,
-              events: r.events,
-              elements: r.elements,
-              crossNight: r.crossNight,
-              node: r.node,
-              scrubbed: r.scrubbed,
-              multiNight: r.multiNight,
-              raw: r.raw
-            };
-          } else {
-            peerMsgs.push(f.name + ' (' + ((r && r.message) || 'not loadable') + ')');
-          }
-          done();
-          return;
-        }
-        // ACQUISITION EVIDENCE sidecar (ACQ-EVIDENCE-CONTRACT Phase C, CPAP half). Stash by
-        // session_id; the pairing with each night runs after every file resolves, so drop order does
-        // not matter. READ-ONLY — it never gates or modifies any science (contract §4), and a drop
-        // with no sidecar behaves exactly as before (§19). Checked BEFORE the co-import fallthrough,
-        // which would otherwise report a perfectly good sidecar as "unrecognized".
-        if (parsed && parsed.acquisition_evidence && parsed.acquisition_evidence.session_id) {
-          var _ev = parsed.acquisition_evidence;
-          ACQ_EVIDENCE[_ev.session_id] = _ev;
-          peerMsgs.push('acquisition evidence');
-          done();
-          return;
-        }
-        try {
-          var res = global.CpapCoimport ? global.CpapCoimport.ingest(parsed, f.name) : null;
-          if (res && res.count) peerMsgs.push(res.node + (res.count > 1 ? ' ×' + res.count : ''));
-          else peerMsgs.push(f.name + ' (unrecognized — need an OxyDex/ECGDex node-export)');
-        } catch {
-          peerMsgs.push(f.name + ' (invalid JSON)');
-        }
-        done();
-      };
-      rd.onerror = function () {
-        unread.push(f.name);
-        done();
-      };
-      rd.readAsText(f);
-    });
+        return;
+      }
+      // ACQUISITION EVIDENCE sidecar (ACQ-EVIDENCE-CONTRACT Phase C, CPAP half). Stash by
+      // session_id; the pairing with each night runs after every file resolves, so drop order does
+      // not matter. READ-ONLY — it never gates or modifies any science (contract §4), and a drop
+      // with no sidecar behaves exactly as before (§19). Checked BEFORE the co-import fallthrough,
+      // which would otherwise report a perfectly good sidecar as "unrecognized".
+      if (parsed && parsed.acquisition_evidence && parsed.acquisition_evidence.session_id) {
+        var _ev = parsed.acquisition_evidence;
+        ACQ_EVIDENCE[_ev.session_id] = _ev;
+        peerMsgs.push('acquisition evidence');
+        return;
+      }
+      try {
+        var res = global.CpapCoimport ? global.CpapCoimport.ingest(parsed, f.name) : null;
+        if (res && res.count) peerMsgs.push(res.node + (res.count > 1 ? ' ×' + res.count : ''));
+        else peerMsgs.push(f.name + ' (unrecognized — need an OxyDex/ECGDex node-export)');
+      } catch {
+        peerMsgs.push(f.name + ' (invalid JSON)');
+      }
+    }
   }
 
   /* ── demo loader ───────────────────────────────────────────────────────────────────────────
@@ -26793,12 +27505,14 @@ const { CpapRender } = __require('cpapdex-render.js');
                 } catch (_) {}
               }
             });
-            handleEntries(entries);
-            // a decode failure keeps its own message; the demo note never paints over it
-            var st = $('status');
-            if (st && /\berror\b/.test(st.className || '')) return;
-            var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
-            if (note) setStatus(note);
+            runLoad(function* () {
+              yield* handleEntries(entries);
+              // a decode failure keeps its own message; the demo note never paints over it
+              var st = $('status');
+              if (st && /\berror\b/.test(st.className || '')) return;
+              var note = demoStatus(simulated, aligned, failed, DEMO_FILES.length);
+              if (note) setStatus(note);
+            });
           }
         });
     });
@@ -26996,7 +27710,7 @@ const { CpapRender } = __require('cpapdex-render.js');
       }, 1000);
       return;
     }
-    if (!LOADED_NIGHTS.length || !global.CpapFusion) return;
+    if (!LOADED_NIGHTS.length || !global.CpapFusion || !mayExport()) return;
     var payload, fname;
     if (LOADED_NIGHTS.length >= 2) {
       var chrono = LOADED_NIGHTS.slice().sort(_cpByStamp('t0Ms'));
@@ -27182,6 +27896,7 @@ const { CpapRender } = __require('cpapdex-render.js');
   /* CTH-1 END */
   function exportCSV() {
     if (window._cpapReview) return; // the loaded export is on the page, not these nights
+    if (!mayExport()) return;
     var nights = (LOADED_NIGHTS || []).slice().sort(_cpByStamp('t0Ms'));
     if (!nights.length) return;
     var D = CpapDsp;
