@@ -229112,6 +229112,66 @@
         T.ok('2 · PLANT · ' + q[0] + ' is found', bad !== ownPrint && [theme(bad, 'dark', true), theme(bad, 'light', true)].join() !== [DARK, LIGHT].join());
       });
 
+      /* 2p · The doctor print. The paper holds black text and darker colors than the light screen, and the note
+         stands below the header of page 1. The note is made from the source of the page file and runs here. */
+      var tokens = (sel) => {
+        var at = ui.indexOf('\n' + sel + ' {'),
+          out = {};
+        if (at >= 0) ui.slice(at, ui.indexOf('\n}', at)).replace(/(--[\w-]+): (#[0-9a-f]{3,6});/g, (_m, k, v) => (out[k] = v));
+        return out;
+      };
+      var lum = (hex) => {
+        var h = hex.length === 4 ? hex.replace(/[0-9a-f]/g, '$&$&') : hex;
+        var c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      var onScreen = tokens('body.light'),
+        onPaper = tokens('body.light.dx-paper');
+      var hues = ['--teal', '--cyan', '--blue', '--green', '--amber', '--yellow', '--orange', '--red', '--purple'];
+      T.ok(
+        '2p · CONTROL · the light theme gives each color',
+        hues.every((k) => onScreen[k])
+      );
+      T.eq(
+        '2p · the printed text is black',
+        ['--text', '--text2', '--text3', '--text4', '--dim', '--ev-ink'].map((k) => onPaper[k]),
+        ['#000', '#000', '#000', '#000', '#000', '#000']
+      );
+      T.eq(
+        '2p · each printed color is darker than on the screen',
+        hues.filter((k) => !onPaper[k] || !(lum(onPaper[k]) < lum(onScreen[k]))),
+        []
+      );
+      var noteSrc = (/ {2}const paperNote = [\s\S]*?\n {2}\};/.exec(js) || [])[0] || 'const paperNote = () => null;';
+      var noteOf = (source) => new Function('body', noteSrc + ' return paperNote();')({ dataset: source === undefined ? {} : { source: source } });
+      T.ok(
+        '2p · the note says that the report is no medical device',
+        /^Not a medical device · does not diagnose or treat · not FDA\/CE cleared · research & personal use only$/.test(String(noteOf('file')))
+      );
+      T.ok('2p · made-up data prints its mark first', /^Made-up data, not a recording\. Not a medical device ·/.test(String(noteOf('synthetic'))));
+      T.eq(
+        '2p · a real file and a page with no source print no such mark',
+        ['file', '', undefined].map((x) => /made-up/i.test(String(noteOf(x)))),
+        [false, false, false]
+      );
+      T.ok('2p · the note comes with the paper and goes after it', /classList\.add\('dx-paper'\)[\s\S]{0,400}\.after\(note\)/.test(js) && /'afterprint'[\s\S]{0,300}note\.remove\(\)/.test(js));
+      var at = (text) => js.indexOf(text);
+      T.eq('2p · the charts hear about the paper colors one time before the print and one time after it', js.split("new Event('dx-ink')").length - 1, 2);
+      T.ok('2p · CONTROL · the first of the two comes after the paper class', at("classList.add('dx-paper')") > 0 && at("new Event('dx-ink')") > at("classList.add('dx-paper')"));
+      [
+        ['cpapdex-app.js', /addEventListener\('dx-ink'[\s\S]{0,80}drawOlderCharts\(document\.body\)/],
+        ['glucodex-app.js', /addEventListener\('dx-ink'[\s\S]{0,260}SCOPE\.draw\(\);\s*SCOPE\.drawMini\(\)/]
+      ].forEach((q) => T.ok('2p · ' + q[0] + ' draws its canvas again in the paper colors', q[1].test(env.sources[q[0]] || '')));
+      T.ok('2p · a closed list of findings opens for the print', /:is\(\.acc-details, \.adv-trends, \.sq-sc-more\):not\(\[open\]\)/.test(js));
+      /* The app that makes example data names it. Each mark comes from the file name or the flag of the generator. */
+      [
+        ['oxydex-look-render.js', /dataset\.source = nights\.some\(\(n\) => \/\^O2Ring_synthetic_\//],
+        ['pulsedex-look-render.js', /dataset\.source = madeUp \? 'synthetic' : ''/],
+        ['hrvdex-look-render.js', /dataset\.source = rows\.some\(\(r\) => r\._synthetic === true\)/],
+        ['integrator-look-render.js', /RECS\.some\(\(r\) => \/\(\^\|_\)synthetic_\//],
+        ['cpapdex-app.js', /EDF_FILES\[k\]\.madeUp/]
+      ].forEach((q) => T.ok('2p · ' + q[0] + ' marks a page while one made-up file is in it', q[1].test(env.sources[q[0]] || '')));
+
       /* 2a · The pages of the blocks that stand on more than one page. The rules above accept a block that
          left a page, because its key is still a known one, so the sets are pinned here. */
       var rnd = (env.sources || {})['ecgdex-render.js'] || '';
