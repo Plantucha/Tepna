@@ -148734,6 +148734,7 @@
           new Function(
             'window',
             'document',
+            'escapeHTML',
             'ECGDSP',
             'ECGUI',
             'DexIngest',
@@ -148758,6 +148759,7 @@
           )(
             win,
             docStub,
+            (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
             EP,
             EU,
             Ing,
@@ -224799,7 +224801,8 @@
         /\bst\(\s*'([^']+)'/g,
         /\bf\(\s*'([^']+)'/g,
         /\{\s*l:\s*'([^']+)'/g,
-        /\blabel:\s*'([^']+)'/g,
+        /* The `label` of a line chart is its name for a screen reader. It stands after the height, and no badge reads it. */
+        /(?<!\bH: \d+,\s*)\blabel:\s*'([^']+)'/g,
         /\[\s*'([^']+)',[\s\S]{0,600}?'(?:ok|warn|bad|neutral)',/g
       ];
       var seen = {},
@@ -227909,7 +227912,51 @@
            that is absent from the page would hide the limits from a printed copy and from a reader
            with no pointer. */
         T.ok('3 · the model line, the tally and the limits sit in one block of the strip', /'<div class="hx-pop">' \+\s+head \+\s+tally \+\s+limits \+/.test(bodyTxt), bodyTxt.slice(-420));
-        T.ok('3 · …and the strip itself comes first', /return UI\.hypnogram\(series, mins, nightX\(r, null\)\) \+ about;/.test(bodyTxt));
+        T.ok('3 · …and the chart itself comes first', /return UI\.hypnogram\(series, mins, nightX\(r, null\)\) \+ compares \+ about;/.test(bodyTxt));
+
+        /* ── 3b · WHAT THE STAGES COMPARE WITH (Kestrel #32413). The function runs here on a made-up answer. ── */
+        var stripFrom = app.indexOf('function _stageStrip('),
+          stripTo = app.indexOf('function renderSleep('),
+          stageCase = app.slice(app.indexOf('function _stageCase('), stripFrom),
+          drawn = null;
+        stageCase = stageCase.slice(0, stageCase.indexOf('\n  }') + 4);
+        var drawStrip = new Function('UI', 'nightX', 'evBadge', 'escapeHTML', stageCase + '\n' + app.slice(stripFrom, stripTo) + '\nreturn _stageStrip;')(
+          { hypnogram: () => '<svg></svg>' },
+          () => null,
+          () => '',
+          (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        );
+        var madeUp = { epochSec: 30, epochs: [{ stage: 'light' }], members: 5, scored: 1, nEpochs: 1, refused: 0, limits: ['A limit.', 'Same <words>.'] };
+        drawn = drawStrip(Object.assign({ compares: 'Same <words>.' }, madeUp), {});
+        var inView = drawn.slice(0, drawn.indexOf('hx-info'));
+        T.ok('3b · the text about the comparison is in view, between the chart and the block that opens', /<\/svg><div class="q-note"[^>]*>Same &lt;words>\.<\/div>/.test(inView), inView);
+        T.ok('3b · …and it is in the limits too', drawn.slice(drawn.indexOf('hx-pop')).indexOf('Same &lt;words>.') > 0);
+        T.ok('3b · an answer with no such text prints no empty line', /<\/svg><div class="hx-info"/.test(drawStrip(madeUp, {})) && !/undefined/.test(drawStrip(madeUp, {})));
+
+        /* ── 3c · EACH LINE CHART SAYS WHAT IT DRAWS. With no `label`, a screen reader hears "Line chart". ── */
+        var chartCalls = function (code) {
+          return Array.from(code.matchAll(/\.lineChart\(/g)).map(function (m) {
+            var depth = 0;
+            for (var k = m.index + m[0].length - 1; k < code.length; k++) {
+              if (code[k] === '(') depth++;
+              else if (code[k] === ')' && --depth === 0) return code.slice(m.index, k + 1);
+            }
+            return '';
+          });
+        };
+        var inApp = chartCalls(app),
+          inHrv = chartCalls(String((env.sources || {})['ecgdex-hrv-render.js'] || ''));
+        T.eq('3c · ANTI-VACUITY · the calls of the two files', inApp.length + ' ' + inHrv.length, '11 1');
+        T.eq(
+          '3c · no line chart is without a name',
+          inApp
+            .concat(inHrv)
+            .filter((c) => !/\blabel: \S/.test(c))
+            .join(' | '),
+          ''
+        );
+        var fixedNames = inApp.map((c) => (/\blabel: '([^']+)',/.exec(c) || [])[1]).filter(Boolean);
+        T.eq('3c · no two of them have the same name', new Set(fixedNames).size + ' of ' + fixedNames.length, '10 of 10');
         T.ok('3 · the heading of that block takes the keyboard focus and holds the badge', /class="hx-info" tabindex="0"/.test(bodyTxt) && /hx-info-h">' \+\s+evBadge\('stageNet'\)/.test(bodyTxt));
         T.ok('3 · the page closes the block by default', /\.hx-pop \{ display:none;/.test(html));
         T.ok('3 · …opens it for the pointer and for the focus', /\.hx-info:hover \.hx-pop, \.hx-info:focus \.hx-pop, \.hx-info:focus-within \.hx-pop \{ display:block; \}/.test(html));
@@ -231952,7 +231999,7 @@
       T.eq('3 · the first label stands at its own minute', place(app), 29);
       T.ok('3 · PLANT · a start that moved by ten minutes is found', place(app.replace('clockTicks(r.t0Ms,', 'clockTicks(r.t0Ms + 6e5,')) !== 29);
       /* The heart rate over the breathing phase has natural stops. The leg takes the options of the page itself. */
-      var phaseOpts = /UI\.lineChart\(pts, ratioCol, (\{ W: 680, H: 150, xt: [^\n]*\})\)/.exec(app);
+      var phaseOpts = /UI\.lineChart\(pts, ratioCol, (\{\s*W: 680,\s*H: 150,[^{}]*\bxt: [^{}]*\})\)/.exec(app);
       var degrees = (o) => {
         var svg = env.ECGUI.lineChart(
           [0, 180, 360, 540, 720].map((x) => ({ x: x, y: 60 + (x % 360) / 90 })),
