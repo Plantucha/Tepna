@@ -17,7 +17,8 @@
  *   1. The branch is not main, and no tracked file is modified: a PR carries commits only.
  *      The branch suffix is in `SUFFIX_BIRDS` of `tools/fleet-names.mjs`, and its bird is the `--as`
  *      bird. `--relay` is the one exception: `--as` then names the bird that pushes for the bird of
- *      the suffix, and the note names the two birds.
+ *      the suffix, and the note names the two birds. `--as` is also compared with the name of the herdr
+ *      pane (`tools/pane-name.mjs`): a difference is a warning or a refusal, as the setting there says.
  *   2. No open PR has this branch already. The open PRs of this BIRD, over each suffix it owns, stay
  *      under the cap in `tools/pr-caps.mjs` (an adult bird and a junior bird have different caps, and
  *      that file holds both numbers). `--second` passes over the cap, for the RESIDUE-only PR that
@@ -39,6 +40,7 @@ import path from 'node:path';
 import { isCliEntry } from './argv-guard.mjs';
 import { lintNote, parseArgs as parseNoteArgs, postNote } from './board-note.mjs';
 import { SESSION_BIRDS, SUFFIX_BIRDS, birdOfSuffix } from './fleet-names.mjs';
+import { asFinding, paneName, settingOf } from './pane-name.mjs';
 import { capForSuffix } from './pr-caps.mjs';
 import { branchSuffix } from './unit-start.mjs';
 
@@ -102,8 +104,9 @@ export const noteText = (o, pr, noteBody) =>
 /**
  * The whole sequence over injected effects, so the selftest reads the order and what never ran.
  * `run(cmd, args, env)` → `{status, stdout, stderr}`; `lint(text)` → `{ok, report}`; `post(text)` → `{ok, out}`.
+ * `pane` is the name of the herdr pane, or `null` for a terminal with no name; `nameCheck` is off, warn or refuse.
  */
-export function openPr(o, { run, lint, post, body, noteBody = null, log = () => {} }) {
+export function openPr(o, { run, lint, post, body, noteBody = null, pane = null, nameCheck = 'warn', log = () => {} }) {
   const stop = (code, why) => ({ code, why });
   const out = (r) => `${r.stdout || ''}${r.stderr || ''}`.trim();
   const git = (...a) => run('git', a);
@@ -116,6 +119,9 @@ export function openPr(o, { run, lint, post, body, noteBody = null, log = () => 
   if (String(st.stdout).trim()) return stop(2, `tracked files are modified and not committed:\n${String(st.stdout).trimEnd()}`);
   const refusal = suffixRefusal(o, branch);
   if (refusal) return stop(2, refusal);
+  const other = nameCheck === 'off' ? null : asFinding(o.as, pane);
+  if (other && nameCheck === 'refuse') return stop(2, other);
+  if (other) log(`pr-open: name check (a warning, the work goes on): ${other}`);
   o = { ...o, for: birdOfBranch(branch) };
   /* The list is read with `--second` too: the PR of this same branch is not a question of the cap. */
   const ls = run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,headRefName']);
@@ -189,6 +195,8 @@ function main(argv) {
         post: (t) => (fs.writeFileSync(file, t), postNote({ as: o.as, thread: o.thread, kind: 'note', file })),
         body: fs.readFileSync(body, 'utf8'),
         noteBody: o.note ? fs.readFileSync(o.note, 'utf8') : null,
+        pane: paneName(),
+        nameCheck: settingOf(),
         log: (t) => console.log(t)
       }
     );
@@ -269,6 +277,7 @@ export function selftest() {
     };
     let env = null;
     let posted = null;
+    const logs = [];
     const r = openPr(
       { as: 'kestrel', title: 'T', body: '/b.md', thread: '7', second: false, dry: false, ...opts },
       {
@@ -283,10 +292,13 @@ export function selftest() {
           posted = t;
           return over.post ?? { ok: true, out: 'Posted entry #9' };
         },
-        body: 'BODY'
+        body: 'BODY',
+        pane: over.pane ?? null,
+        ...(over.nameCheck ? { nameCheck: over.nameCheck } : {}),
+        log: (t) => logs.push(t)
       }
     );
-    return { r, ran: ran2, env, posted, sent: ran2.some((k) => /^(git push|gh pr create)/.test(k)) || posted !== null };
+    return { r, ran: ran2, env, posted, warned: logs.some((t) => /name check/.test(t)), sent: ran2.some((k) => /^(git push|gh pr create)/.test(k)) || posted !== null };
   };
   const good = drive();
   ok(good.r.code === 0 && good.r.url.endsWith('/77') && good.posted === 'Opened #77: T.\n', 'CONTROL: every step passes, the PR opens and the note names its number');
@@ -340,6 +352,20 @@ export function selftest() {
     ok(two.r.code === 2 && !two.sent && /cap for heron/.test(two.r.why), 'the cap counts the two suffixes of one bird together');
     const relay = drive({ 'git rev-parse': { status: 0, stdout: 'claude/x-wrn\n' } }, { relay: true });
     ok(relay.r.code === 0 && relay.posted === 'Relay: kestrel pushes this PR for wren.\n\nOpened #77: T.\n', 'a relay opens the PR, and its post names the two birds');
+  }
+  {
+    /* THE NAME CHECK (board #32485): `--as` against the name of the herdr pane. */
+    const same = drive({ pane: 'kestrel', nameCheck: 'refuse' });
+    ok(same.r.code === 0 && !same.warned, 'CONTROL: --as with the name of the pane opens the PR and warns of nothing');
+    const warn = drive({ pane: 'heron' });
+    ok(warn.r.code === 0 && warn.sent && warn.warned, 'the default setting warns about another name, and the PR opens');
+    const refuse = drive({ pane: 'heron', nameCheck: 'refuse' });
+    ok(refuse.r.code === 2 && !refuse.sent && /pane is heron/.test(refuse.r.why), 'refuse stops another name before the push');
+    const off = drive({ pane: 'heron', nameCheck: 'off' });
+    ok(off.r.code === 0 && !off.warned, 'off compares nothing');
+    ok(drive({ nameCheck: 'refuse' }).r.code === 0, 'a terminal with no pane name behaves as before, also under refuse');
+    const rel = { 'git rev-parse': { status: 0, stdout: 'claude/x-wrn\n' }, nameCheck: 'refuse' };
+    ok(drive({ ...rel, pane: 'kestrel' }, { relay: true }).r.code === 0 && drive({ ...rel, pane: 'wren' }, { relay: true }).r.code === 2, 'in a relay the pane is the bird that pushes');
   }
   const dry = drive({}, { dry: true });
   ok(dry.r.code === 0 && !dry.sent && dry.ran.includes('compliance'), '--dry-run runs every check and sends nothing');

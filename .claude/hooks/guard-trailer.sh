@@ -17,9 +17,10 @@
 # CLAUDE.md §👥.0 says the trailer is "a convention, not a mechanism — self-declared,
 # unverified; never infer 'X did it'". Both halves of that survive this hook:
 #
-#   · SELF-DECLARED is untouched. This checks that a trailer is PRESENT. It cannot
-#     check that the name is the session's own — nothing can, which is exactly why the
-#     line says never infer authorship from it. A session may still write any name.
+#   · SELF-DECLARED stays true. This checks that a trailer is PRESENT. Since 2026-12-31 it
+#     also compares the name with the name of the herdr pane (`tools/pane-name.mjs`, board
+#     #32474), and it warns when they differ. A terminal with no pane gets no comparison, and
+#     anybody can type into a pane, so still never infer authorship from the line.
 #   · NOT A MECHANISM holds outside Claude Code, which is most of the surface. This is
 #     a `.claude/settings.json` PreToolUse hook, so it runs for a Claude Code session in
 #     a checkout that has PULLED it — and for nothing else. A terminal commit, the GitHub
@@ -146,10 +147,27 @@ fi
 # ── THE CHECK ───────────────────────────────────────────────────────────────────
 # A line beginning `Fleet-Session:` followed by at least one letter. The NAME is not
 # validated against the roster: CLAUDE.md keeps identities stable but also says the
-# trailer is self-declared, and a hook that policed the name would be asserting an
-# authorship claim this repo deliberately does not make. An empty `Fleet-Session:` is
-# not a declaration, for the same reason `timeout-minutes: 0` is not a cap.
-<<<"$msg" grep -qE '(^|[[:space:]])Fleet-Session:[[:space:]]*[A-Za-z]' && exit 0
+# trailer is self-declared. An empty `Fleet-Session:` is not a declaration, for the same
+# reason `timeout-minutes: 0` is not a cap.
+#
+# THEN THE NAME AGAINST THE PANE. `tools/pane-name.mjs` holds the comparison and its setting
+# (off, warn, refuse). Its exit 3 is a refusal; a finding with exit 0 is a warning, which goes
+# to the session as `additionalContext` and stops nothing. Every other result (no node, no
+# herdr, no pane name) is "nothing to compare", and the commit goes on as before.
+if <<<"$msg" grep -qE '(^|[[:space:]])Fleet-Session:[[:space:]]*[A-Za-z]'; then
+  [ -n "${HERDR_PANE_ID:-}" ] || exit 0
+  tool="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)/tools/pane-name.mjs"
+  why="$(<<<"$msg" timeout 10 node "$tool" --trailer 2>/dev/null)"
+  rc=$?
+  [ -n "$why" ] || exit 0
+  if [ "$rc" = 3 ]; then
+    printf 'BLOCKED: %s\n\nThrowaway or rescue commit? CLAUDE_ALLOW_NO_TRAILER=1\n' "$why" >&2
+    exit 2
+  fi
+  [ "$rc" = 0 ] && jq -nc --arg w "Name check (a warning, the commit goes on): $why" \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", additionalContext: $w}}'
+  exit 0
+fi
 
 cat >&2 <<EOF
 BLOCKED: this commit message carries no \`Fleet-Session: <Name>\` trailer.
@@ -165,8 +183,8 @@ Add it as the last line (keep any Co-Authored-By / Claude-Session lines after it
 
     Fleet-Session: <YourName>
 
-⚠ The trailer is SELF-DECLARED and unverified — this guard checks only that one is
-  present, never that the name is yours. Never infer "X did it" from it.
+⚠ The trailer is SELF-DECLARED — this guard checks that one is present, and compares it
+  with the name of a herdr pane when there is one. Never infer "X did it" from it.
 
 Throwaway or rescue commit? CLAUDE_ALLOW_NO_TRAILER=1
 EOF
