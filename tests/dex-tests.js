@@ -5860,6 +5860,7 @@
       var html = function (i) {
         return String((st.cards[i] || {}).innerHTML || '');
       };
+      st.rows = [];
       var click = function (i) {
         var note = { textContent: '' };
         var btn = {
@@ -5869,6 +5870,11 @@
           parentElement: {
             querySelector: function () {
               return note;
+            },
+            parentElement: {
+              querySelector: function (q) {
+                return q === '.du-rows' ? { insertAdjacentHTML: (at, h) => st.rows.push({ i: i, at: at, html: h }) } : null;
+              }
             }
           }
         };
@@ -5910,9 +5916,10 @@
           /value="skip"/.test(html(0)),
         html(0).slice(-500)
       );
-      T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /pick the adapter below; no adapter read it/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the card says that no adapter read the file, and prints no payload row', /not read yet — pick the file type below/.test(txt(0)) && !/intervals/.test(txt(0)), txt(0));
+      T.ok('DU-1 · the line of the claims has one mark for its match values', (html(0).match(/ev ev-heuristic/g) || []).length === 1 && /Two file types fit: .* or .*Pick one\./.test(txt(0)), txt(0));
       T.ok('DU-1 · the card is amber, not a failure', /\bwarn\b/.test(st.cards[0].className) && !/unknown|bad/.test(st.cards[0].className), st.cards[0].className);
-      T.eq('DU-1 · the status counts the file that waits', last().text, '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter');
+      T.eq('DU-1 · the status counts the file that waits', last().text, 'Usable and valid: 1 of 2 files · 1 waits: pick the file type');
       T.eq('DU-1 · and the status is amber', last().cls, 'pill warn');
       click(0);
       T.eq('DU-1 · a click aimed at the waiting card exports nothing', st.downloads.length, 0);
@@ -5935,7 +5942,7 @@
         html(0).slice(0, 400)
       );
       T.ok('DU-1 · the control stays, with the pick selected', new RegExp('<option value="0" selected>').test(html(0)) && !/<option value="1" selected>/.test(html(0)), html(0).slice(-500));
-      T.eq('DU-1 · the status no longer counts it as waiting', last().text, '2/2 → usable and valid SignalFrame');
+      T.eq('DU-1 · the status no longer counts it as waiting', last().text, 'Usable and valid: 2 of 2 files');
       T.eq('DU-1 · and the status is green', last().cls, 'pill done');
       click(0);
       T.ok(
@@ -5962,9 +5969,9 @@
         !/button class="emit"/.test(html(0)) && /set aside by the reader/.test(txt(0)) && /<option value="skip" selected>/.test(html(0)),
         txt(0)
       );
-      T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, '1/2 → usable and valid SignalFrame · 1 set aside by the reader');
+      T.eq('DU-1 · a skipped file does not wait: the status counts it as set aside', last().text, 'Usable and valid: 1 of 2 files · 1 set aside by the reader');
       pick(0, '');
-      T.ok('DU-1 · an empty pick waits again', /pick the adapter below/.test(txt(0)) && last().text === '1/2 → usable and valid SignalFrame · 1 ambiguous: pick the adapter', last().text);
+      T.ok('DU-1 · an empty pick waits again', /pick the file type below/.test(txt(0)) && last().text === 'Usable and valid: 1 of 2 files · 1 waits: pick the file type', last().text);
       T.eq('DU-1 · neither a skip nor an empty pick ran an adapter', st.ran.length, ranBefore);
       click(0);
       T.eq('DU-1 · and no export left the page after them', st.downloads.length, 2);
@@ -6014,7 +6021,21 @@
       T.eq('DU-1 N5 fixture · the one file waits, and the status is amber', last().cls, 'pill warn');
       pick(0, 'skip');
       T.eq('DU-1 N5 · a drop that the reader set aside is not red', last().cls, 'pill idle');
-      T.eq('DU-1 N5 · and the status says who set it aside', last().text, '0/1 → usable and valid SignalFrame · 1 set aside by the reader');
+      T.eq('DU-1 N5 · and the status says who set it aside', last().text, 'Usable and valid: 0 of 1 file · 1 set aside by the reader');
+
+      /* ── The click draws the results of the export on the card (Petrel #31987) ─────────────── */
+      var emitPlain = win.SignalOrchestrate.emitNodeExport;
+      win.SignalOrchestrate.emitNodeExport = () => ({ schema: { node: 'PulseDex', ingest: {} }, ganglior_events: [], hrv: { time: { rmssd: 31.4 } } });
+      DU.handleFiles([mk('made_up_RR.txt', rrText(300, POLAR)), mk('made_up_PPI_RR.txt', rrText(300, POLAR))]);
+      st.rows = [];
+      click(0);
+      click(1);
+      T.eq('a click adds the results at the end of the rows of its own card', st.rows.map((r) => r.i + ' ' + r.at).join(), '0 beforeend,1 beforeend');
+      T.ok('the added rows show the rMSSD of the export', st.rows.length === 2 && st.rows.every((r) => /rMSSD/.test(r.html) && /31\.4/.test(r.html)), JSON.stringify(st.rows).slice(0, 500));
+      T.eq('the click gives the file name: only the pulse file has the warning', st.rows.map((r) => /pulse sensor/.test(r.html)).join(), 'false,true');
+      click(0);
+      T.eq('a second click adds no second copy', st.rows.length, 2);
+      win.SignalOrchestrate.emitNodeExport = emitPlain;
 
       /* ── DU-3 · the count stands alone; the unit has its own row ──────────────────────────── */
       DU.handleFiles([mk('made_up_one_RR.txt', rrText(300, POLAR))]);
@@ -6043,7 +6064,7 @@
         /<span>usable<\/span><b class="bad">false<\/b>/.test(html(0)) && /<span>validateFrame<\/span><b class="good">ok<\/b>/.test(html(0)),
         txt(0)
       );
-      T.eq('DU-4 · the status counts usable and valid, and says so', last().text, '0/1 → usable and valid SignalFrame');
+      T.eq('DU-4 · the status counts usable and valid, and says so', last().text, 'Usable and valid: 0 of 1 file');
       T.eq('DU-4 · none of one is red', last().cls, 'pill bad');
     });
 
@@ -6133,8 +6154,24 @@
         'readText',
         'ORCH',
         '_hostFail',
-        'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-          ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+        'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
+          [
+            'head',
+            'processOne',
+            'pillClass',
+            'esc',
+            'fmtClock',
+            'signalName',
+            'verdictWord',
+            'numTile',
+            'claimLine',
+            'renderResult',
+            'ambiguousControl',
+            'isWaiting',
+            'statusLine',
+            'rerender',
+            'setStatus'
+          ]
             .map(function (n) {
               return sl(n);
             })
@@ -6158,7 +6195,8 @@
 
       /* A3 · :99 — a usable frame the validator REJECTS is not 'ok'. */
       T.eq('A3 · usable + invalid is bad', F.pill({ frame: { usable: true }, valid: { ok: false } }), 'bad');
-      T.eq('A3 control · usable + valid is ok', F.pill({ frame: { usable: true }, valid: { ok: true } }), 'ok');
+      T.eq('A3 control · usable + valid is ok', F.pill({ frame: { usable: true, t0Ms: 0 }, valid: { ok: true } }), 'ok');
+      T.eq('a usable file with no start time has the color of a warning', F.pill({ frame: { usable: true, t0Ms: null }, valid: { ok: true } }), 'warn');
       T.eq('A3 control · unusable + valid is warn', F.pill({ frame: { usable: false }, valid: { ok: true } }), 'warn');
       T.eq('A3 control · no frame is unknown', F.pill({ frame: null }), 'unknown');
 
@@ -6200,10 +6238,214 @@
         { name: 'a.csv', size: 1 },
         { name: 'b.csv', size: 1 }
       ]);
-      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], '1/2 → usable and valid SignalFrame');
+      T.eq('A7 · one valid frame of two reads 1/2', st.statuses[st.statuses.length - 1], 'Usable and valid: 1 of 2 files');
       /* A1 :117, A4 :201 and A5 :69 are not pinned: no input reaches them (an epoch-0 stamp the adapters
          refuse; a File always carries `size`; `route` reports `unknown` whenever nothing wins). */
     });
+    group('Data Unifier look — three pages, a word on each card, and a mark on each number', 'data-unifier-app · look · evidence · absence', function (T) {
+      var S = env.sources || {},
+        src = S['data-unifier-app.js'] || '',
+        page = (env.srcHtml || {})['Data Unifier.src.html'] || '';
+      if (!src || !page) {
+        T.skip('data-unifier-app.js and its page readable', 'not loaded in this lane');
+        return;
+      }
+      var from = src.indexOf('  var SIGNAL_NAME = {'),
+        to = src.indexOf('  function renderResult(', from),
+        make = function (code) {
+          return new Function('isWaiting', code + '\nreturn { name: signalName, word: verdictWord, tile: numTile };')(function (r) {
+            return !!r.waits;
+          });
+        },
+        L = make(src.slice(from, to));
+      var ok = { ok: true },
+        words = [
+          [{ waits: true }, false],
+          [{ skipped: true }, false],
+          [{ frame: null }, false],
+          [{ frame: { usable: false }, valid: ok }, false],
+          [{ frame: { usable: true }, valid: { ok: false } }, false],
+          [{ frame: { usable: true, t0Ms: 0 }, valid: ok }, true],
+          [{ frame: { usable: true, t0Ms: null }, valid: ok }, true],
+          [{ frame: { usable: true }, valid: ok }, false]
+        ].map(function (c) {
+          return L.word(c[0], c[1]);
+        });
+      T.eq(
+        'each state of a card has its own word',
+        words.join(' | '),
+        'Pick the file type | Set aside | Not read | Read, but not usable | Read, but a check failed | Ready for the Integrator | Ready, but with no start time | Read, with no export here'
+      );
+      T.ok(
+        'a number has its evidence mark',
+        L.tile('Usable', 'measured', '0', 'x').indexOf('<span class="ev ev-measured"></span></div><div class="ov-tv">0<') > 0,
+        L.tile('Usable', 'measured', '0', 'x')
+      );
+      var absent = L.tile('Usable', 'measured', null, 'the adapter gives no count');
+      T.ok(
+        'an absent number is a dash with its reason, and the name keeps its mark',
+        absent.indexOf('class="ov-tv">—<') > 0 && absent.indexOf('ev ev-measured') > 0 && absent.indexOf('the adapter gives no count') > 0,
+        absent
+      );
+      T.eq('a signal with no plain name shows its code', [L.name('rr'), L.name('new-type')], ['beat intervals', 'new-type']);
+      var types = env.SignalAdapters
+        ? env.SignalAdapters.list().map(function (a) {
+            return a.signalType;
+          })
+        : [];
+      T.eq(
+        'each signal of an adapter has a plain name',
+        types
+          .filter(function (t) {
+            return src.slice(from, to).indexOf('    ' + t + ": '") < 0;
+          })
+          .join(),
+        ''
+      );
+      var keys = function (re) {
+        return (page.match(re) || [])
+          .map(function (m) {
+            return m.replace(/.*="/, '').replace('"', '');
+          })
+          .sort()
+          .join();
+      };
+      T.eq('each page has an entry in the side menu and in the phone menu', keys(/data-page="\w+"/g), 'files,files,how,how,reads,reads');
+      T.eq('… and one section', keys(/<section class="dx-page" id="s-\w+" data-view="\w+"/g), 'files,how,reads');
+      T.ok(
+        'the page takes the shared sheets and the shell script',
+        ['ans-design.css', 'dex-badges.css', 'dex-ui.css', 'dex-ui-render.js'].every((f) => page.indexOf('="' + f + '"') > 0)
+      );
+    });
+
+    group('Data Unifier look — a drawn card, and the results of a saved export with their grades', 'data-unifier-app · look · evidence · absence · escape', function (T) {
+      var src = (env.sources || {})['data-unifier-app.js'] || '',
+        SO = env.SignalOrchestrate;
+      var from = src.indexOf('  function pillClass('),
+        to = src.indexOf('  /* TWO FILES OF ONE VENDOR');
+      if (from < 0 || to < from || !SO) {
+        T.skip('data-unifier-app.js and SignalOrchestrate readable', 'not loaded in this lane');
+        return;
+      }
+      var D = new Function('window', 'document', 'escapeHTML', '_hostFail', src.slice(from, to) + '\nreturn { card: renderResult, rows: savedRows };')(
+        {
+          SignalSpec: { unitOf: () => 'ms' },
+          SignalOrchestrate: { canEmit: () => true }
+        },
+        { createElement: () => ({ className: '', innerHTML: '' }) },
+        (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'),
+        {}
+      );
+      var draw = function (frame, more) {
+        return D.card(
+          Object.assign(
+            {
+              file: { name: '<img src=x>.txt' },
+              route: { best: { vendor: 'v', signalType: 'rr', confidence: 0.9 } },
+              frame: Object.assign({ signalType: 'rr', kind: 'intervals', intervals: [800], usable: true, offsetMin: null, provenance: { adapter: 'ad' } }, frame),
+              valid: { ok: true }
+            },
+            more
+          ),
+          0
+        );
+      };
+      var tile = function (card, name) {
+        var at = card.innerHTML.indexOf('<div class="ov-tl">' + name + ' ');
+        return at < 0 ? '' : card.innerHTML.slice(at, card.innerHTML.indexOf('</div></div></div>', at));
+      };
+      var bare = draw({ t0Ms: null, counts: { nRaw: null, nUsable: null, nBlocked: null } }),
+        full = draw({ t0Ms: Date.UTC(2026, 4, 12, 22), counts: { nRaw: 9, nUsable: 0, nBlocked: 0 } });
+      T.ok('an absent usable count is a dash, and a counted 0 stays 0', /ov-tv">—</.test(tile(bare, 'Usable')) && /ov-tv">0</.test(tile(full, 'Usable')), tile(bare, 'Usable') + tile(full, 'Usable'));
+      T.ok(
+        'an absent start is a dash, and a start is its date',
+        /ov-tv">—</.test(tile(bare, 'Starts')) && /ov-tv">2026-05-12 22:00</.test(tile(full, 'Starts')),
+        tile(bare, 'Starts') + tile(full, 'Starts')
+      );
+      T.eq(
+        'the mark of each tile',
+        ['Intervals', 'Usable', 'Starts', 'Match'].map((k) => (/ev ev-(\w+)/.exec(tile(full, k)) || [])[1]),
+        ['measured', 'measured', 'measured', 'heuristic']
+      );
+      T.ok('the name of the file is text', full.innerHTML.indexOf('&lt;img src=x&gt;.txt') > 0 && full.innerHTML.indexOf('<img') < 0, full.innerHTML.slice(0, 200));
+      T.eq(
+        'only the card with no start says that the Integrator cannot place it',
+        [bare, full].map((c) => c.innerHTML.indexOf('cannot place it beside other recordings') > 0),
+        [true, false]
+      );
+      T.eq('a file that the reader set aside is not red', draw({}, { frame: null, valid: null, skipped: true, note: 'x' }).className, 'rescard aside');
+
+      /* The saved results: the numbers of the shared line, each with the grade of its registry entry. */
+      var ev = [{}, {}, {}],
+        docs = [
+          { schema: { node: 'PulseDex' }, ganglior_events: ev, hrv: { time: { rmssd: 22.08 } } },
+          { schema: { node: 'OxyDex' }, nights: [{ odi4: { rate: 6.4 }, stats: { minSpo2: 81 } }, {}] },
+          { schema: { node: 'HRVDex' }, ganglior_events: ev, recording: { measurements: 17 } },
+          { schema: { node: 'GlucoDex' }, ganglior_events: ev, glucose: { nMeasured: 288 } },
+          { schema: { node: 'PpgDex' }, ganglior_events: ev, hrv: { time: { rmssd: 29.7 } } },
+          { schema: { node: 'ECGDex' }, ganglior_events: ev, hrv: { time: { rmssd: 29.9 } }, sleep: { stagesReason: 'no-network' } },
+          { schema: { node: 'MotionDex' }, ganglior_events: ev },
+          { schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 2.5 }, recording: { sessionCount: 4 } },
+          { schema: { node: 'CPAPDex' }, nights: [{ schema: { node: 'CPAPDex' }, ganglior_events: ev, metrics: { residualAHI: 7.5 }, recording: { sessionCount: 2 } }, {}] }
+        ];
+      var nums = (t) => (t.replace(/SpO₂|night 1 of/g, '').match(/\d+(\.\d+)?/g) || []).sort().join();
+      docs.forEach(function (doc, i) {
+        var rows = D.rows(doc, 'a_RR.txt');
+        T.eq('the rows hold each number of the shared line · ' + doc.schema.node + ' ' + i, nums(rows.map((r) => String(r.value).replace('1 of ', '')).join(' ')), nums(SO.nodeExportSummary(doc)));
+        T.eq(
+          'each number has a grade · ' + doc.schema.node + ' ' + i,
+          rows.filter((r) => !r.grade && !/^(night shown|sleep stages)$/.test(r.label)).map((r) => r.label),
+          []
+        );
+      });
+      var REG = { PulseDex: env.PULSE_REGISTRY, OxyDex: env.OXY_REGISTRY, ECGDex: env.ECG_REGISTRY, PpgDex: env.PPG_REGISTRY, CPAPDex: env.CPAP_REGISTRY, MotionDex: env.MOTION_REGISTRY },
+        keyed = [].concat
+          .apply(
+            [],
+            docs.map((d) => D.rows(d, 'a_RR.txt'))
+          )
+          .filter((r) => r.key);
+      T.eq(
+        'seven kinds of result name their registry entry',
+        Array.from(new Set(keyed.map((r) => r.key)))
+          .sort()
+          .join(),
+        'CPAPDex.residualAHI,ECGDex.rmssd,MotionDex.events,OxyDex.minSpo2,OxyDex.odi4,PpgDex.rmssd,PulseDex.rmssd'
+      );
+      keyed.forEach(function (r) {
+        var k = r.key.split('.'),
+          entry = (REG[k[0]] || {})[k[1]];
+        T.eq('the grade is that of the registry · ' + r.key, r.grade, entry ? entry.evidence : 'no entry');
+      });
+      var ppi = D.rows(docs[0], 'Verity_PPI.txt'),
+        rr = D.rows(docs[0], 'H10_RR.txt'),
+        words = /RMSSD_PULSE_NOTE = '([^']+)'/.exec((env.sources || {})['ppgdex-profile.js'] || '');
+      T.eq('the rMSSD of a pulse file carries the warning of PpgDex, and that of a strap does not', [ppi[1].note, rr[1].note], [words && words[1], '']);
+      var warns = (doc, file) =>
+        D.rows(doc, file)
+          .filter((r) => /rmssd$/.test(r.key))
+          .map((r) => !!r.note)
+          .join();
+      T.eq(
+        'only a file with PPI as a word of its own is a pulse file',
+        ['Verity_PPI.txt', 'PPI.txt', 'sense-ppi_2.csv', 'Mississippi_RR.txt', 'Mississippi.txt', ''].map((f) => warns(docs[0], f)).join(' '),
+        'true true true false false false'
+      );
+      var byNode = (n) => docs.filter((d) => d.schema.node === n)[0];
+      T.eq('PpgDex warns for each file name, and ECGDex for none of a strap', [warns(byNode('PpgDex'), 'a.txt'), warns(byNode('ECGDex'), 'a.txt')], ['true', 'false']);
+      T.eq(
+        'an absent result is null, not 0',
+        D.rows({ schema: { node: 'PulseDex' } }, 'a').map((r) => r.value),
+        [null, null]
+      );
+      var kept = draw({}, { saved: D.rows({ schema: { node: 'PulseDex' }, ganglior_events: [] }, 'a') }).innerHTML;
+      T.ok(
+        'a saved card draws the rows with marks, and an absent one has a dash',
+        /events <span class="ev ev-heuristic"><\/span><\/span><b>0</.test(kept) && /rMSSD, ms <span class="ev ev-validated"><\/span><\/span><b><i class="muted">— not in the export/.test(kept),
+        kept.slice(-900)
+      );
+    });
+
     group('Data Unifier emit — a click with no export says which of its causes it has', 'data-unifier-app · signal-orchestrate · §∅ · absence · known-answer', function (T) {
       var src = (env.sources || {})['data-unifier-app.js'] || '',
         SO = env.SignalOrchestrate,
@@ -6215,7 +6457,7 @@
       }
       var body = _appSlice(T, src, 'emitOutcome');
       var click = function (emit, why, down) {
-        return new Function('window', 'emitNodeExport', '_emitNote', '_hostFail', body + 'return emitOutcome;')(
+        return new Function('window', 'emitNodeExport', '_hostFail', body + 'return emitOutcome;')(
           {
             SignalOrchestrate: {
               exportRefusal: function () {
@@ -6224,9 +6466,6 @@
             }
           },
           emit,
-          function () {
-            return 'the summary';
-          },
           down || {}
         )({ signalType: 'spo2' });
       };
@@ -6240,7 +6479,7 @@
       };
       var doc = { schema: {} };
       var good = click(gives(doc), null);
-      T.ok('CONTROL · an export reaches the download with its summary', good.exp === doc && good.note === 'the summary · drop into Integrator', good.note);
+      T.ok('CONTROL · an export reaches the download, and the line has no result', good.exp === doc && good.note === 'Saved. Open the file in the Integrator.', good.note);
       var said = click(gives(null), { reason: 'cadence-too-coarse', detail: 'one reading each 5 s' });
       T.eq('a refusal by the node prints its own words', said.note, 'no export: the spo2 analysis refused this file: one reading each 5 s');
       T.eq('…and no download', said.exp, null);
@@ -6594,8 +6833,24 @@
           'readText',
           'ORCH',
           '_hostFail',
-          'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\n' +
-            ['head', 'processOne', 'pillClass', 'esc', 'fmtClock', 'renderResult', 'ambiguousControl', 'isWaiting', 'statusLine', 'rerender', 'setStatus']
+          'var resultsEl = { innerHTML: "", appendChild: function () {} }, emptyEl = { style: {} }, _lastExports = [];\nvar SIGNAL_NAME = {};\n' +
+            [
+              'head',
+              'processOne',
+              'pillClass',
+              'esc',
+              'fmtClock',
+              'signalName',
+              'verdictWord',
+              'numTile',
+              'claimLine',
+              'renderResult',
+              'ambiguousControl',
+              'isWaiting',
+              'statusLine',
+              'rerender',
+              'setStatus'
+            ]
               .map(function (n) {
                 return sl(n);
               })
@@ -6625,7 +6880,7 @@
         };
         T.ok('🔴 a JSON file names the pages that read a node-export', /JSON text/.test(noteOf('json-text')) && /Integrator or in OverDex/.test(noteOf('json-text')), noteOf('json-text'));
         T.ok('🔴 a summary table of a node says that it holds results', /summary table that a Tepna node wrote/.test(noteOf('tepna-summary-table')), noteOf('tepna-summary-table'));
-        T.ok('…and a file that no adapter knows keeps its own note', /no adapter recognized this file/.test(noteOf(undefined)), noteOf(undefined));
+        T.ok('…and a file that no adapter knows keeps its own note', /no file type fits this file/.test(noteOf(undefined)), noteOf(undefined));
         var draw = function (fr, valid) {
           return F.render({ frame: fr, valid: valid || { ok: true }, route: route(fr.signalType), file: { name: 'a.csv' } }, 0).innerHTML;
         };
@@ -6724,7 +6979,7 @@
           }).length,
           0
         );
-        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === '1/2 → usable and valid SignalFrame', JSON.stringify(st.statuses));
+        T.ok('L2 · …and the failed file still gets its own card with its read error', st.statuses[st.statuses.length - 1] === 'Usable and valid: 1 of 2 files', JSON.stringify(st.statuses));
         st.paired = null;
         F.handle([
           { name: 'ecg.txt', size: 1 },
@@ -41797,9 +42052,10 @@
         });
         T.eq(tag + ': every source page either links the sheet or mirrors it', bad.join('; '), '');
         /* ANTI-VACUITY — both branches must be populated, or this block proves nothing. The mirror
-           floor is 3 because index.html is the node lane's fourth. */
+           floor was 3 until 2026-12-30, when Data Unifier took the shared look and began to link the sheet.
+           OverDex and PulseDex are the two that stay; index.html is one more in the node lane. */
         T.ok(tag + ': the sheet-linking branch is populated', inherits.length >= 9, inherits.length + ' page(s) inherit it (' + popSource + '): ' + inherits.join(' '));
-        T.ok(tag + ': the mirror branch is populated', mirrors.length >= 3, mirrors.length + ' page(s) mirror it: ' + mirrors.join(' '));
+        T.ok(tag + ': the mirror branch is populated', mirrors.length >= 2, mirrors.length + ' page(s) mirror it: ' + mirrors.join(' '));
         if (!fs) return;
         T.ok(
           tag + ': the node lane also examines the served landing page',

@@ -882,12 +882,13 @@ const MOBILE_PAGES = [...ManifestGate.MANIFEST_BUNDLES, ...MOBILE_ORCHESTRATORS,
 const MOBILE_OVERFLOW_BASELINE = [];
 /* THE POPULATED STATE. Every assertion above reads an EMPTY shell, which draws few controls and
    no results, so the leg loads the example night of each app and `shellCensus` opens each page of its
-   menu and its export menu. All ten apps have that menu, and the floor says so: a page that loses its
-   menu reds here. The two orchestrators and `index.html` have no example night and no menu.
+   menu and its export menu. All ten apps and Data Unifier have that menu, and the floor says so: a page that
+   loses its menu reds here. Data Unifier draws no night, so its pages open with no data. OverDex and
+   `index.html` have no example night and no menu.
    Until 2026-12-30 this leg also measured a bar of export buttons that stood at the bottom of a phone
    (row `2026-11-08-the-export-bar-takes-a-fifth-of-a-phone-screen`). The Integrator was the last page
    with that bar, so the check had no page to read and is gone. */
-const MOBILE_SHELL_SEEN_FLOOR = 10;
+const MOBILE_SHELL_SEEN_FLOOR = 11;
 const MOBILE_SHELL_INK_FLOOR = 500;
 const MOBILE_LATE_CANVASES = ['gluCanvas', 'gluMini'];
 let lateCanvases = 0;
@@ -1044,9 +1045,27 @@ async function printCensus(page, reducedMotion = null) {
   return faults;
 }
 
+/* A broken escape in the address names no section. The menu must still start. The context is new, because
+   HRVDex keeps its rows in the browser and would open its first page on them. */
+async function brokenAddressPage(page) {
+  const fresh = await page.context().browser().newContext();
+  const broken = await fresh.newPage();
+  await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
+  await broken.waitForTimeout(MOBILE_SETTLE_MS);
+  const start = await broken.evaluate(() => document.body.dataset.dx || null);
+  await fresh.close();
+  return start;
+}
+
 async function shellCensus(page) {
   const faults = [];
-  let ready = false;
+  /* A menu whose entries all have `data-always` needs no data, so there is no night to wait for. Such a page
+     must hold no chart: the chart, print and export checks below have nothing to read on it. */
+  const always = await page.evaluate(() => {
+    const a = [...document.querySelectorAll('.mobile-nav a[data-page]')];
+    return a.length > 0 && a.every((e) => e.hasAttribute('data-always'));
+  });
+  let ready = always;
   for (const t0 = Date.now(); !ready && Date.now() - t0 < MOBILE_DRAW_MS; ) {
     ready = await page.evaluate(() => document.body.classList.contains('has-data') && !document.body.classList.contains('is-loading'));
     if (!ready) await page.waitForTimeout(MOBILE_POLL_MS);
@@ -1070,6 +1089,13 @@ async function shellCensus(page) {
     if (!r.title || r.current !== 'page') faults.push(`the entry ${key} is not marked as the open page`);
     if (!r.drawn) faults.push(`the entry ${key} is hidden`);
     if (iw !== MOBILE_W) faults.push(`the page ${key} needs ${iw} px`);
+  }
+  if (always) {
+    const drawn = await page.evaluate(() => document.querySelectorAll('.dx-page svg:not(.ic), .dx-page canvas').length);
+    if (drawn) faults.push(`each menu entry opens with no data, but the pages hold ${drawn} chart(s) that this leg does not check`);
+    const start = await brokenAddressPage(page);
+    if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
+    return { pages: keys.length, faults };
   }
   /* The data came while another page was open. The canvas charts of GlucoDex must draw when their page opens,
      with no size change. This stands before the size change below, which would draw them. */
@@ -1123,14 +1149,7 @@ async function shellCensus(page) {
   });
   if (canvas && !(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
   for (const motion of [null, 'reduce']) for (const f of await printCensus(page, motion)) faults.push(`print${motion ? ' with reduced motion' : ''}: ${f}`);
-  /* A broken escape in the address names no section. The menu must still start. The context is new, because
-     HRVDex keeps its rows in the browser and would open its first page on them. */
-  const fresh = await page.context().browser().newContext();
-  const broken = await fresh.newPage();
-  await broken.goto(`${page.url().split('#')[0]}#%`, { waitUntil: 'load', timeout: 60000 });
-  await broken.waitForTimeout(MOBILE_SETTLE_MS);
-  const start = await broken.evaluate(() => document.body.dataset.dx || null);
-  await fresh.close();
+  const start = await brokenAddressPage(page);
   if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
   const box = await page.evaluate(() => {
     document.getElementById('dxExportBtn').click();

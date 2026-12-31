@@ -67,10 +67,10 @@
       ORCH = window.SignalOrchestrate;
     var r = REG.route({ name: file.name }, head(text));
     if (r.reason === 'json-text')
-      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and each adapter reads a sensor file — open a node-export in the Integrator or in OverDex' };
+      return { file: file, route: r, frame: null, valid: null, note: 'this is JSON text, and this page reads the files of sensors — open a node-export in the Integrator or in OverDex' };
     if (r.reason === 'tepna-summary-table') return { file: file, route: r, frame: null, valid: null, note: 'this is a summary table that a Tepna node wrote — it holds results, not sensor samples' };
     if (r.unknown || !r.best) {
-      return { file: file, route: r, frame: null, valid: null, note: 'no adapter recognized this file — set aside, never guessed' };
+      return { file: file, route: r, frame: null, valid: null, note: 'no file type fits this file — set aside, never guessed' };
     }
     wins = wins || {};
     /* AN AMBIGUOUS FILE IS READ BY THE ADAPTER THE READER PICKS, OR BY NONE. The router names a
@@ -88,7 +88,7 @@
         wins: wins,
         src: held,
         picked: null,
-        note: 'more than one adapter claims this file — pick the adapter below; no adapter read it'
+        note: 'this file is not read yet — pick the file type below'
       };
     var use = held ? pick : r.best;
     var ctx = { files: [file.name] };
@@ -129,7 +129,7 @@
     } catch (e) {
       return { exp: null, note: 'no export: ' + (_hostFail[st] ? 'the ' + st + ' parser host did not boot: ' + _hostFail[st] : 'the ' + st + ' analysis stopped: ' + ((e && e.message) || e)) };
     }
-    if (exp && exp.refused !== true) return { exp: exp, note: _emitNote(exp) + ' · drop into Integrator' };
+    if (exp && exp.refused !== true) return { exp: exp, note: 'Saved. Open the file in the Integrator.' };
     var why = exp || window.SignalOrchestrate.exportRefusal(frame);
     return {
       exp: null,
@@ -149,9 +149,10 @@
   var _hostFail = {};
 
   function pillClass(res) {
+    if (res.skipped) return 'aside'; // the choice of the reader is not a failure
     if (isWaiting(res)) return 'warn'; // it waits for the reader; it did not fail
     if (!res.frame) return 'unknown';
-    if (res.frame.usable && res.valid.ok) return 'ok';
+    if (res.frame.usable && res.valid.ok) return res.frame.t0Ms == null ? 'warn' : 'ok';
     return res.valid.ok ? 'warn' : 'bad';
   }
 
@@ -162,11 +163,82 @@
   function esc(s) {
     return escapeHTML(s);
   }
-  // Node-agnostic emit note — delegates to the ONE shared summarizer in
-  // signal-orchestrate.js (SIGNAL-ADAPTER-FOLLOWUPS-II §5 / -III §3), so the per-node
-  // one-liner is no longer copy-branched here AND in OverDex.
-  function _emitNote(exp) {
-    return window.SignalOrchestrate && window.SignalOrchestrate.nodeExportSummary ? window.SignalOrchestrate.nodeExportSummary(exp) : 'computed';
+  /* The results of a saved export, for the details of its card. They are the numbers of the shared
+     `nodeExportSummary`, which gives one line of text and has no place for an evidence mark. This page
+     does not carry the registries, so `key` names the entry that gives each grade and a test compares
+     the two. A count of events with no entry of its own is a rule of thumb: a rule of the node finds
+     each event. */
+  function savedRows(exp, fileName) {
+    var node = exp.schema && exp.schema.node,
+      rec = exp.recording || {},
+      nights = Array.isArray(exp.nights) ? exp.nights : [],
+      rows = [],
+      add = function (label, value, grade, key, note) {
+        rows.push({ label: label, value: value == null ? null : value, grade: grade, key: key || null, note: note || '' });
+      },
+      events = function (label, grade, key) {
+        add(label, Array.isArray(exp.ganglior_events) ? exp.ganglior_events.length : null, grade || 'heuristic', key);
+      };
+    if (nights.length > 1) add('night shown', '1 of ' + nights.length, null);
+    if (node === 'CPAPDex' && nights[0])
+      return rows.concat(savedRows({ schema: exp.schema, ganglior_events: nights[0].ganglior_events, recording: nights[0].recording, metrics: nights[0].metrics }, fileName));
+    var time = exp.hrv && exp.hrv.time;
+    /* PulseDex, ECGDex and PpgDex. The registries of the three give the rMSSD one grade each. */
+    var beats = function () {
+      /* A PPI file holds the intervals of a pulse sensor. PPI must be a word of its own in the name:
+         "Mississippi_RR.txt" is no pulse file. The warning has the words of PpgDex. */
+      var pulse = node === 'PpgDex' || /(^|[^a-z])PPI([^a-z]|$)/i.test(fileName || '');
+      add(
+        'rMSSD, ms',
+        time && time.rmssd,
+        'validated',
+        node + '.rmssd',
+        pulse ? 'A pulse sensor can read rMSSD too high, most of all when the true value is low. For a reliable value, use a chest strap.' : ''
+      );
+    };
+    if (node === 'PulseDex') {
+      events('events');
+      beats();
+    } else if (node === 'OxyDex') {
+      var n = nights[0] || {};
+      add('ODI 4 %, per hour', n.odi4 && n.odi4.rate, 'validated', 'OxyDex.odi4');
+      add('lowest SpO₂, %', n.stats && n.stats.minSpo2, 'measured', 'OxyDex.minSpo2');
+    } else if (node === 'HRVDex') {
+      events('events');
+      add('measurements', rec.measurements, 'measured');
+    } else if (node === 'GlucoDex') {
+      events('glucose events');
+      add('readings', exp.glucose && exp.glucose.nMeasured, 'measured');
+    } else if (node === 'MotionDex') {
+      events('posture changes', 'experimental', 'MotionDex.events');
+    } else if (node === 'CPAPDex') {
+      events('events');
+      add('residual AHI, per hour', exp.metrics && exp.metrics.residualAHI, 'measured', 'CPAPDex.residualAHI');
+      add('sessions', rec.sessionCount != null ? rec.sessionCount : Array.isArray(rec.sessions) ? rec.sessions.length : null, 'measured');
+    } else {
+      events('events');
+      if (time) beats();
+      if (exp.sleep && !exp.sleep.suppressed && exp.sleep.stagesReason) add('sleep stages', 'not scored: ' + exp.sleep.stagesReason, null);
+    }
+    return rows;
+  }
+  function savedHTML(rows) {
+    return (
+      '<div class="prov du-saved">Results in the saved file</div>' +
+      rows
+        .map(function (r) {
+          return (
+            '<div class="kv"><span>' +
+            r.label +
+            (r.grade ? ' <span class="ev ev-' + r.grade + '"></span>' : '') +
+            '</span><b>' +
+            (r.value == null ? '<i class="muted">— not in the export</i>' : esc(String(r.value))) +
+            '</b></div>' +
+            (r.note ? '<div class="prov">' + r.note + '</div>' : '')
+          );
+        })
+        .join('')
+    );
   }
   function fmtClock(ms) {
     if (ms == null) return '—';
@@ -175,6 +247,66 @@
         return (n < 10 ? '0' : '') + n;
       };
     return d.getUTCFullYear() + '-' + p(d.getUTCMonth() + 1) + '-' + p(d.getUTCDate()) + ' ' + p(d.getUTCHours()) + ':' + p(d.getUTCMinutes());
+  }
+
+  /* The plain name of a signal. A type with no name here shows its own code. */
+  var SIGNAL_NAME = {
+    rr: 'beat intervals',
+    hr: 'heart rate',
+    hrv: 'heart rate variability',
+    ecg: 'ECG',
+    ppg: 'pulse wave',
+    spo2: 'blood oxygen',
+    cgm: 'glucose',
+    cpap: 'CPAP',
+    acc: 'movement',
+    sleepstage: 'sleep stages'
+  };
+  function signalName(type) {
+    return SIGNAL_NAME[type] || type;
+  }
+
+  /* The word at the top of a card. It says the same as the color of the card. */
+  function verdictWord(res, canEmit) {
+    if (isWaiting(res)) return 'Pick the file type';
+    if (res.skipped) return 'Set aside';
+    if (!res.frame) return 'Not read';
+    if (!res.frame.usable) return 'Read, but not usable';
+    if (!res.valid.ok) return 'Read, but a check failed';
+    if (!canEmit) return 'Read, with no export here';
+    /* The export of such a file has no start, and the Integrator cannot place it on a clock. */
+    return res.frame.t0Ms == null ? 'Ready, but with no start time' : 'Ready for the Integrator';
+  }
+
+  /* The claims on one file, best first, with one mark for the match values. The pick list shows the same four. */
+  function claimLine(all) {
+    var shown = all.slice(0, 4).map(function (c) {
+      return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
+    });
+    var last = shown.pop();
+    return (
+      (all.length > 4 ? 'More than four file types fit. The best four: ' : ['One file type fits: ', 'Two file types fit: ', 'Three file types fit: ', 'Four file types fit: '][shown.length]) +
+      (shown.length ? shown.join(', ') + ' or ' : '') +
+      last +
+      ' <span class="ev ev-heuristic"></span>.'
+    );
+  }
+
+  /* One number of a card, with its evidence mark. An absent value is a dash and its
+     reason. The mark stays, because it grades the metric and not the value (#11508). */
+  function numTile(name, grade, value, sub) {
+    return (
+      '<div class="ov-tile"><div class="ov-tb"><div class="ov-tl">' +
+      name +
+      ' <span class="ev ev-' +
+      grade +
+      '"></span>' +
+      '</div><div class="ov-tv">' +
+      (value == null ? '—' : value) +
+      '</div><div class="ov-ts">' +
+      sub +
+      '</div></div></div>'
+    );
   }
 
   function renderResult(res, idx) {
@@ -191,25 +323,16 @@
         esc(best.vendor || 'maker not stated') +
         '</span> <span class="muted">·</span> ' +
         '<span class="sig">' +
-        esc(best.signalType) +
-        '</span> ' +
-        '<span class="conf">detect ' +
-        best.confidence.toFixed(2) +
+        esc(signalName(best.signalType)) +
         '</span>' +
         (r.ambiguous ? ' <span class="amb">picked by the reader</span>' : '')
       : r.ambiguous
-        ? '<span class="amb">⚠ ambiguous: ' +
-          r.candidates
-            .slice(0, 4)
-            .map(function (c) {
-              return esc(c.vendor || 'maker not stated') + ' (' + c.confidence.toFixed(2) + ')';
-            })
-            .join(' vs ') +
-          (res.skipped ? ' — set aside' : ' — pick the adapter') +
-          '</span>'
+        ? '<span class="amb">⚠ ' + (res.skipped ? 'Set aside. ' : '') + claimLine(r.candidates) + (res.skipped ? '' : ' Pick one.') + '</span>'
         : '<span class="amb">unrecognized</span>';
 
-    var body = '';
+    var body = '',
+      nums = '',
+      reasons = '';
     if (f) {
       /* ∅ Tern batch 157 S4 — AN ABSENT PAYLOAD IS NOT A COUNT OF ZERO. `toSignalFrame` stores
          `null` whenever the adapter sent no array at all (SF-1 F1 stores null for any other shape
@@ -221,6 +344,17 @@
       var payload = f.kind === 'intervals' ? f.intervals : f.samples;
       var n = payload ? payload.length : null;
       var unit = window.SignalSpec.unitOf(f.signalType);
+      var kept = f.counts ? f.counts.nUsable : null,
+        count = function (v) {
+          return v == null ? 'an unknown number of' : v.toLocaleString('en-US');
+        };
+      nums =
+        '<div class="du-nums">' +
+        numTile(f.kind === 'intervals' ? 'Intervals' : 'Samples', 'measured', n == null ? null : n.toLocaleString('en-US'), n == null ? 'the file gave no list of values' : 'in this file') +
+        numTile('Usable', 'measured', kept == null ? null : count(kept), kept == null ? 'this file type gives no count' : 'of ' + count(f.counts.nRaw) + ' values in the file') +
+        numTile('Starts', 'measured', f.t0Ms == null ? null : fmtClock(f.t0Ms), f.t0Ms == null ? 'no readable time stamp in the file' : 'clock of the recording') +
+        numTile('Match', 'heuristic', best ? best.confidence.toFixed(2) : null, 'how well the name and the first lines fit this file type, 0 to 1') +
+        '</div>';
       body += '<div class="kv"><span>signal</span><b>' + esc(f.signalType) + ' / ' + esc(f.kind) + '</b></div>';
       body += '<div class="kv"><span>' + (f.kind === 'intervals' ? 'intervals' : 'samples') + '</span><b>' + (n == null ? '<i class="muted">— no payload</i>' : n) + '</b></div>';
       /* THE UNIT IS THE UNIT OF ONE VALUE, NOT OF THE COUNT. The row above printed `300 ms` for 300
@@ -246,15 +380,16 @@
       body += '<div class="kv"><span>t0Ms (floating)</span><b>' + (f.t0Ms == null ? '<i class="muted">null — no stamp</i>' : fmtClock(f.t0Ms)) + '</b></div>';
       body += '<div class="kv"><span>offsetMin</span><b>' + (f.offsetMin == null ? 'null' : f.offsetMin) + '</b></div>';
       body += '<div class="kv"><span>usable</span><b class="' + (f.usable ? 'good' : 'bad') + '">' + f.usable + '</b></div>';
-      if (!f.usable && f.reason) body += '<div class="reason">' + esc(f.reason) + '</div>';
+      if (!f.usable && f.reason) reasons += '<div class="reason">' + esc(f.reason) + '</div>';
       body += '<div class="kv"><span>validateFrame</span><b class="' + (res.valid.ok ? 'good' : 'bad') + '">' + (res.valid.ok ? 'ok' : res.valid.errors.join('; ')) + '</b></div>';
-      if (f.provenance.warnings && f.provenance.warnings.length) body += '<div class="reason">' + esc(f.provenance.warnings.join(' · ')) + '</div>';
+      if (f.provenance.warnings && f.provenance.warnings.length) reasons += '<div class="reason">' + esc(f.provenance.warnings.join(' · ')) + '</div>';
       body += '<div class="prov">adapter <code>' + esc(f.provenance.adapter) + '</code> · kernel <code>' + esc(f.provenance.kernelHash || '—') + '</code></div>';
     } else {
-      body += '<div class="reason">' + esc(res.note || 'unrecognized file') + '</div>';
+      reasons += '<div class="reason">' + esc(res.note || 'unrecognized file') + '</div>';
     }
 
     var canEmit = f && f.usable && res.valid.ok && !!(window.SignalOrchestrate && window.SignalOrchestrate.canEmit(f.signalType));
+    if (canEmit && f.t0Ms == null) reasons += '<div class="reason">The Integrator reads it, but cannot place it beside other recordings.</div>';
     /* Tern batch 88 L3 — A CARD WITH NO FOOT EXPLAINS NOTHING. Three adapters route a file the
        orchestrator cannot emit, so the frame reads usable and valid and the export button simply
        never appears. The reader cannot tell that card from a page that failed to draw its button.
@@ -265,18 +400,25 @@
        for it, so the two causes now read apart. */
     var hostWhy = f && noComputePath ? _hostFail[f.signalType] : null;
     card.innerHTML =
-      '<div class="reshead"><span class="dot"></span><span class="fname">' +
+      '<div class="reshead"><span class="fname">' +
       esc(res.file.name) +
-      '</span>' +
-      '<span class="route">' +
+      '</span><span class="verdict">' +
+      verdictWord(res, canEmit) +
+      '</span><span class="route">' +
       routeLine +
       '</span></div>' +
       '<div class="resbody">' +
-      body +
+      nums +
+      reasons +
+      (body ? '<details class="acc-details du-more"><summary>All details of the file</summary><div class="du-rows">' + body + (res.saved ? savedHTML(res.saved) : '') + '</div></details>' : '') +
       '</div>' +
       (r.ambiguous ? '<div class="resfoot">' + ambiguousControl(res, idx) + '</div>' : '') +
       (canEmit
-        ? '<div class="resfoot"><button class="emit" data-idx="' + idx + '">emit ganglior.node-export →</button><span class="emitnote"></span></div>'
+        ? '<div class="resfoot"><button class="emit" data-idx="' +
+          idx +
+          '">Save for the Integrator</button><span class="emitnote">' +
+          (res.saved ? 'Saved. Open the file in the Integrator.' : '') +
+          '</span></div>'
         : noComputePath
           ? '<div class="resfoot"><span class="emitnote">' +
             (hostWhy ? 'the ' + esc(f.signalType) + ' parser host did not boot: ' + esc(String(hostWhy)) : 'no compute path for signalType ' + esc(f.signalType)) +
@@ -288,7 +430,7 @@
   /* The same control as the OverDex manifest: each claim with its confidence, and a way out. */
   function ambiguousControl(res, idx) {
     var opts =
-      '<option value="">— pick the adapter —</option>' +
+      '<option value="">— pick the file type —</option>' +
       res.route.candidates
         .slice(0, 4)
         .map(function (c, ci) {
@@ -334,11 +476,12 @@
     }).length;
     return {
       text:
+        'Usable and valid: ' +
         ok +
-        '/' +
+        ' of ' +
         results.length +
-        ' → usable and valid SignalFrame' +
-        (waiting ? ' · ' + waiting + ' ambiguous: pick the adapter' : '') +
+        (results.length === 1 ? ' file' : ' files') +
+        (waiting ? ' · ' + waiting + (waiting === 1 ? ' waits' : ' wait') + ': pick the file type' : '') +
         (aside ? ' · ' + aside + ' set aside by the reader' : '') +
         (failedHosts.length ? ' · host(s) that did not boot: ' + failedHosts.join(', ') : ''),
       cls: failedHosts.length ? 'bad' : waiting ? 'warn' : ok ? 'done' : aside === results.length ? 'idle' : 'bad'
@@ -502,7 +645,14 @@
       if (!res || !res.frame) return;
       var out = emitOutcome(res.frame);
       var note = btn.parentElement.querySelector('.emitnote');
-      if (out.exp) download(exportName(res), out.exp);
+      if (out.exp) {
+        download(exportName(res), out.exp);
+        var first = !res.saved,
+          cardEl = btn.parentElement.parentElement,
+          rowsEl = cardEl && cardEl.querySelector('.du-rows');
+        res.saved = savedRows(out.exp, res.file.name);
+        if (first && rowsEl) rowsEl.insertAdjacentHTML('beforeend', savedHTML(res.saved));
+      }
       if (note) note.textContent = out.note;
     });
 
@@ -524,7 +674,7 @@
       }
       if (v === 'skip') {
         next.skipped = true;
-        next.note = 'set aside by the reader — no adapter read this file';
+        next.note = 'set aside by the reader — this file is not read';
       }
       _lastExports[i] = next;
       rerender(_lastExports);
@@ -537,10 +687,16 @@
     if (inv && window.SignalAdapters) {
       inv.innerHTML = window.SignalAdapters.list()
         .map(function (a) {
-          return '<span class="adp"><b>' + esc(a.id) + '</b> <span class="muted">' + esc(a.signalType) + '</span> ' + esc(a.vendor) + '</span>';
+          return '<span class="adp"><b>' + esc(a.vendor) + '</b> ' + esc(signalName(a.signalType)) + ' <span class="muted">' + esc(a.id) + '</span></span>';
         })
         .join('');
     }
+
+    var theme = document.getElementById('themeToggle');
+    if (theme)
+      theme.addEventListener('click', function () {
+        document.body.classList.toggle('light');
+      });
 
     // expose for the verifier / programmatic checks
     window.DataUnifier = { handleFiles: handleFiles, processOne: processOne, emitNodeExport: emitNodeExport, pulseHost: pulseHost };
