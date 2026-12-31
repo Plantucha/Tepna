@@ -290,8 +290,9 @@
   // ── the cards at the top of each page ───────────────────────────────────
   const hm = (sec) => Math.floor(sec / 3600) + ' h ' + String(Math.floor((sec % 3600) / 60)).padStart(2, '0') + ' min';
   const group = (q) => (q && /^Q[1-5]/.test(q) ? `group ${String(q)[1]} of 5 in the SHHS study, 5 is the highest` : null);
-  /* [page, icon, name on the card, name of the tile, unit, text below]. The number, its color, its evidence word and an
+  /* [page, icon, name on the card, name of the tile, unit, text below, tip]. The number, its color, its evidence word and an
      absent value with its reason come from the tile that `nightDetail` wrote. The tile then leaves the page. */
+  const FROM30 = 'The windows start 30 minutes into the file.';
   const CARDS = [
     ['Night', 'bars', 'Oxygen dips of 4 % (ODI-4)', 'ODI-4', '/h', (n, u) => u.replace(/^evt\/hr · /, '').replace(' total', ' dips') + tierText(u)],
     ['Night', 'wave', 'Mean oxygen', 'Mean SpO₂', '%', (_n, u) => u.replace(/^std /, 'standard deviation ')],
@@ -355,9 +356,9 @@
     ['Pulse', 'bars', 'Coupling', 'Coupling', '%', () => 'dips with a pulse rise'],
     ['Pulse', 'wave', 'CRC index', 'CRC Index', '', () => 'oxygen and pulse together'],
     ['Sleep', 'moon', 'Sleep Eff', 'Sleep Eff', '%', () => 'time with no movement'],
-    ['Sleep', 'clock', 'WASO', 'WASO', 'min', () => 'awake after the first sleep'],
-    ['Sleep', 'clock', 'WASO %', 'WASO %', '%', () => 'awake after the first sleep'],
-    ['Sleep', 'bars', 'WASO windows', 'WASO Win', '', () => 'windows of 5 minutes'],
+    ['Sleep', 'clock', 'WASO', 'WASO', 'min', () => 'minutes with movement after the first sleep'],
+    ['Sleep', 'clock', 'WASO %', 'WASO %', '%', () => 'share of 5-minute windows with more than 5 % movement', FROM30],
+    ['Sleep', 'bars', 'WASO windows', 'WASO Win', '', () => '5-minute windows with more than 5 % movement', FROM30],
     ['Sleep', 'clock', 'SOL', 'SOL', 'min', () => 'time to sleep onset'],
     ['Sleep', 'wave', 'Ultradian cycles', 'Ultradian Cycles', '', () => 'cycles of about 90 minutes'],
     ['Sleep', 'heart', 'HR valleys', 'HR Valleys', '', () => 'low points of the pulse'],
@@ -400,7 +401,7 @@
       if (grid && grid.matches('.grid') && !grid.children.length) grid.remove();
       if (sec && ![...sec.children].some((x) => !x.matches('.sec-label'))) sec.remove();
     };
-    for (const [page, icon, name, old, unit, below] of CARDS) {
+    for (const [page, icon, name, old, unit, below, tip] of CARDS) {
       const m = tiles.find((x) => x.isConnected && label(x) === old);
       if (!m) continue;
       const u = (m.querySelector('.m-unit') ? m.querySelector('.m-unit').textContent : '').trim(),
@@ -413,7 +414,7 @@
         ev = m.querySelector('.m-label .ev'),
         note = m.querySelector('.m-label').textContent.trim().slice(old.length).trim();
       out[page] +=
-        `<div class="ov-tile ox-${cls && cls !== 'good' ? TILE[cls] : 'ok'}" data-old="${esc(old)}"><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb">` +
+        `<div class="ov-tile ox-${cls && cls !== 'good' ? TILE[cls] : 'ok'}" data-old="${esc(old)}"${tip ? ` title="${esc(tip)}"` : ''}><div class="ov-ti">${P.icon(icon)}</div><div class="ov-tb">` +
         `<div class="ov-tl">${name}${ev ? ev.outerHTML : badge(old)}</div><div class="ov-tv">${esc(minus(v))}${absent || !unit ? '' : `<small>${unit}</small>`}</div>` +
         `<div class="ov-ts">${esc([sub, sub.includes(note) ? '' : note].filter(Boolean).join(' · '))}</div></div></div>`;
       kill(m);
