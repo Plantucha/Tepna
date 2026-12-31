@@ -235,6 +235,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 @media(max-width:768px){#ppgCanvas{height:230px}.cn-spark{width:120px}}
 </style>
 <link rel="stylesheet" href="dex-ui.css">
+<link rel="stylesheet" href="dex-load.css">
 <link rel="stylesheet" href="ppgdex-workstation.css">
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Optical pulse → PPI → HRV + pulse-wave morphology. PpgDex is the local Wrist PPG analyzer for Polar Verity Sense · O2Ring: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -380,8 +381,8 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 
     <!-- ALERTS -->
     <div class="alert" id="alert"></div>
-    <!-- The page outline and the ring that stand here while a recording is read (`load`, ppgdex-render.js). -->
-    <div id="ovLoad" role="status" hidden></div>
+    <!-- The page outline and the ring that stand here while a recording is read (`dex-load-render.js`). -->
+    <div id="dxLoad" hidden></div>
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv pulse quality" hidden>Selected time <b></b> <span>back to the timeline</span></a>
 
     <!-- The box states why a page is empty. `dex-ui-render.js` puts the template of the cause into it. -->
@@ -633,6 +634,7 @@ body.light #exportBar{background:rgba(255,255,255,.92)}
 <script src="crossnight-envelope.js"></script>
 <script src="ppgdex-cross.js"></script>
 <script src="dex-parts-render.js"></script>
+<script src="dex-load-render.js"></script>
 <script type="module" src="ppgdex-render.js"></script>
 <script src="ppgdex-profile.js"></script>
 <script src="synth-gen.js"></script>

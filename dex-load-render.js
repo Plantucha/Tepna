@@ -20,7 +20,8 @@
  * FOR AN APP THAT DOES ITS WORK IN ONE PIECE, in less than a second for a usual file:
  *   large({ mb, limit, sec, go, stop })  calls `go`, and asks first when `mb` is above `limit`. `sec` is what the app
  *                                        measured for this amount. `more` takes the place of the last sentence
- *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open
+ *   quick(at, text, o, sec)              the step that runs now. It opens the panel with `start(o)` when none is open,
+ *                                        and `o.steps` can grow during the load
  *   soon(then)                           calls `then` when the panel stands on the screen
  *   over(good)                           `done` or `stop`. A question that waits stays through these three calls
  *
@@ -270,10 +271,13 @@
   const waits = () => !!doc.getElementById('ldYes');
   function quick(at, what, o, sec) {
     if (waits()) {
-      if (under) Object.assign(under, { at, what, sec });
+      // a load that began behind the question waits for its ring too
+      if (!under) under = { quiet: null, since: o.since > 0 ? o.since : now() };
+      Object.assign(under, { at, what, o, sec });
       return;
     }
     if (!part) start(o);
+    steps = o.steps;
     shown = { at, what, o, sec };
     step(at, what, sec);
   }
