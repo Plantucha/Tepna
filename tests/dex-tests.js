@@ -5169,7 +5169,7 @@
         return _appSlice(T, src, n);
       };
       var body =
-        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, JOBS = [], location = { hash: "" };\n' +
+        'var RESULT = null, SESSIONS = {}, _mxSeq = 0, SEQ = 0, NIGHT_SEQ = 0, CLEAR_SEQ = 0, KEPT_SEQ = {}, JOBS = [], FAILS = [], location = { hash: "" };\n' +
         (/var STREAM_SLOTS = [^\n]*/.exec(src) || [''])[0] +
         '\n' +
         [
@@ -5187,6 +5187,8 @@
           'asideNote',
           'showDrop',
           'jobEnd',
+          'failNote',
+          'failsSay',
           'jobsDrop',
           'hasRows',
           'runDemo',
@@ -75263,7 +75265,7 @@
       T.eq('PLANT · without the test of the worker, the stopped night comes in', after(plant('if (LANE === lane) laneTakes(lane, e.data);', 'laneTakes(lane, e.data);')), 'a,b');
       T.eq('CASE 4 · the limit of silence is on while the worker runs', !!during().watch, true);
       T.eq('PLANT · a new panel with no new limit leaves the silence without an end', during(plant('if (LANE && LANE.w) laneWatch(LANE);', '')).watch, null);
-      s = during(plant('if (!JOBS.length) window.DexLoad.done();', ''));
+      s = during(plant('else window.DexLoad.stop();', ''));
       s.workers[1].onerror({ message: 'gone' });
       T.eq('PLANT · without the end of the panel, the ring turns on after a dead worker', s.open, true);
 
@@ -75332,6 +75334,126 @@
         q.workers[0].say({ type: 'done', r: q.r('a', 1) });
         T.eq('…a run that ends does not remove the question · ' + k[0], [!!q.ask, q.load[q.load.length - 1]], [true, 'ask']);
       });
+
+      /* THREE REPAIRS OF TERN #32226, each with the old rule planted back. */
+      /* 1 · "No" to the question leaves the page to the night before it. */
+      var no = function (change, early) {
+        var o = { change: change },
+          q = mk(o);
+        q.drop(q.rig.file('a_ACC.txt', '1'));
+        q.rig.end('a_ACC.txt');
+        q.workers[0].say({ type: 'ready' });
+        o.size = 4e8;
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        q.lineAtAsk = q.line();
+        if (early) q.ask.stop();
+        q.workers[0].say({ type: 'done', r: q.r('a', 1) });
+        if (!early) q.ask.stop();
+        return q;
+      };
+      T.eq('"No" before the first night ends: that night is shown', [no(null, true).shown, no(null, true).off()], ['a', false]);
+      T.eq('"No" after the first night ends: that night is shown', [no().shown, no().open, no().off()], ['a', false, false]);
+      T.eq('while the question waits, the line does not say that its files are read', no().lineAtAsk, 'Reading 1 file(s)…');
+      T.eq(
+        'PLANT · with the page taken at the drop, "No" hides the good night',
+        no(plant('    var read = function () {\n', '    if (hasStream) NIGHT_SEQ = seq;\n    var read = function () {\n')).shown,
+        null
+      );
+      var yes = function (change) {
+        var o = { change: change, size: 4e8 },
+          q = mk(o);
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        o.size = 0;
+        q.drop(q.rig.file('a_ACC.txt', '1'));
+        q.rig.end('a_ACC.txt');
+        q.workers[0].say({ type: 'ready' });
+        q.workers[0].say({ type: 'done', r: q.r('a', 1) });
+        q.ask.go();
+        q.rig.end('b_ACC.txt');
+        q.workers[1].say({ type: 'ready' });
+        q.workers[1].say({ type: 'done', r: q.r('b', 2) });
+        return q;
+      };
+      T.eq('"Yes" is the newest act, so the large night takes the page from a drop that came between', [yes().shown, yes().held()], ['b', 'a,b']);
+      T.eq(
+        'PLANT · with the count of the drop, the drop that came between keeps its number',
+        yes(plant('if (hasStream) NIGHT_SEQ = seq;', '')).shown === 'b' && yes(plant('job.seq = seq = ++SEQ;', '')).held(),
+        'a,b'
+      );
+
+      /* 2 · Export comes back when a load ends with nothing, and a night is held. */
+      var back = function (change, how) {
+        var q = mk({ change: change });
+        q.whole('a_ACC.txt', 1);
+        q.drop(q.rig.file('b_ACC.txt', how === 'empty' ? '' : '2'));
+        q.rig.el('mxDemo').on.click();
+        q.rig.end('b_ACC.txt');
+        if (how === 'empty') return q;
+        q.workers[1].say({ type: 'ready' });
+        q.workers[1].say(how === 'fault' ? { type: 'error', message: 'planted' } : { type: 'done', r: { id: 'b', streams: {} } });
+        return q;
+      };
+      ['no row', 'fault', 'empty'].forEach(function (how) {
+        var q = back(null, how);
+        T.eq('the demo during a load that ends with nothing (' + how + '): Export writes the held night', [q.off(), q.held(), q.open], [false, 'a', false]);
+        T.eq(
+          'PLANT · with no such step at the end of a load, Export stays off (' + how + ')',
+          back(plant('      else window.DexLoad.stop();\n    }\n    setExportReady(Object.keys(SESSIONS).length > 0);', '      else window.DexLoad.stop();\n    }'), how).off(),
+          true
+        );
+      });
+
+      /* 3 · The reason of a load that failed stands in the last line, and nothing says "Ready" for it. */
+      var two = function (change, how) {
+        var q = mk({ change: change });
+        q.drop(q.rig.file('a_ACC.txt', how === 'empty' ? '' : '1'));
+        q.drop(q.rig.file('b_ACC.txt', '2'));
+        q.rig.end('a_ACC.txt');
+        if (how !== 'empty') {
+          q.workers[0].say({ type: 'ready' });
+          q.workers[0].say(how === 'fault' ? { type: 'error', message: 'planted' } : { type: 'done', r: { id: 'a', streams: {} } });
+        }
+        q.rig.end('b_ACC.txt');
+        var b = q.workers[q.workers.length - 1];
+        b.say({ type: 'ready' });
+        if (how === 'stop') q.stop();
+        else b.say({ type: 'done', r: q.r('b', 2) });
+        return q;
+      };
+      T.eq('a first load that fails keeps its reason in the last line', [two(null, 'fault').line(), two(null, 'fault').shown], ['1 of 1 file(s): b_ACC.txt · Not read: a_ACC.txt (planted)', 'b']);
+      T.eq('…and so does a file with no row', two(null, 'no row').line(), '1 of 1 file(s): b_ACC.txt · Not read: a_ACC.txt (no row parsed)');
+      T.eq('…and a file with no bytes', two(null, 'empty').line(), '1 of 1 file(s): b_ACC.txt · Not read: a_ACC.txt (the file holds no bytes)');
+      T.eq('…and it stands after Stop', two(null, 'stop').line(), 'Stopped. Nothing of this load is on the page. · Not read: a_ACC.txt (no row parsed)');
+      T.eq('PLANT · with no list of the reasons, the last line names the second night only', two(plant('if (JOBS.length) FAILS.push(text);', ''), 'fault').line(), '1 of 1 file(s): b_ACC.txt');
+      s = two(null, 'fault');
+      s.whole('c_ACC.txt', 3);
+      T.ok('the next load does not say it again', !/Not read/.test(s.line()), s.line());
+      s = mk();
+      s.drop(s.rig.file('a_ACC.txt', '1'), s.rig.file('b_ACC.txt', '1'));
+      s.drop(s.rig.file('c_ACC.txt', '1'));
+      s.rig.el('mxClear').on.click();
+      s.whole('d_ACC.txt', 3);
+      T.eq('Clear all leaves no reason behind', s.line(), '1 of 1 file(s): d_ACC.txt');
+      var last = function (change, how) {
+        var q = mk({ change: change, size: how === 'no' ? 4e8 : 1e6 });
+        q.drop(q.rig.file('a_ACC.txt', '1'));
+        if (how === 'no') {
+          q.ask.stop();
+          return q.load.pop();
+        }
+        q.rig.end('a_ACC.txt');
+        q.workers[0].say({ type: 'ready' });
+        q.workers[0].say(how === 'fault' ? { type: 'error', message: 'planted' } : { type: 'done', r: how === 'no row' ? { id: 'a', streams: {} } : q.r('a', 1) });
+        return q.load.pop();
+      };
+      T.eq(
+        'a screen reader hears "Ready" after a result only',
+        ['good', 'fault', 'no row', 'no'].map(function (how) {
+          return last(null, how);
+        }),
+        ['done', 'stop', 'stop', 'stop']
+      );
+      T.eq('PLANT · with one end for each load, a failure says "Ready"', last(plant('if (good) window.DexLoad.done();', 'if (true) window.DexLoad.done();'), 'fault'), 'done');
 
       /* The pace of this page replaces the estimate. */
       s = mk();
