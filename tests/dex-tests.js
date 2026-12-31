@@ -78132,6 +78132,20 @@
         [wake.absence.latencySleepMin, wake.absence.latencyRemMin, wake.absence.wasoMin, wake.absence.awakenings].join(','),
         'no-sleep-onset,no-sleep-onset,no-sleep-onset,no-sleep-onset'
       );
+      /* THE SLOW-WAVE TREND. With no stage nobody knows if sleep began; with wake only it did not begin. */
+      var trend = function (st) {
+        return D.swaTrend(
+          st.map(function () {
+            return null;
+          }),
+          st
+        ).reason;
+      };
+      T.eq('a record with no stage gives no-staged-epoch for the slow-wave trend', trend([null, null, null]), 'no-staged-epoch');
+      T.eq('a record of wake keeps no-sleep-onset', trend(['wake', 'wake', 'wake']), 'no-sleep-onset');
+      T.eq('one scored epoch of wake among absent stages is a stage', trend([null, 'wake', null]), 'no-sleep-onset');
+      var bare = D.compute({ ok: true, samples: new Float32Array(9000).map((x, i) => 20 * Math.sin(i / 5)), fs: 100, t0Ms: null }, {});
+      T.eq('the export carries that reason', D.buildNodeExport(bare, { kernel: env.DexKernel || null }).sleep.swaReason, 'no-staged-epoch');
       T.eq('one scored epoch holds no transition to count', one.absence.stageShifts, 'under-two-scored-epochs');
       T.eq('a night without REM names REM, never onset, as the absent thing', [norem.absence.latencyRemMin, norem.absence.remPeriods].join(','), 'no-rem-epoch,no-rem-epoch');
     });
@@ -230212,11 +230226,69 @@
       };
       T.eq('4 · a refused record names the absent stages at each place, and not a night with no sleep', REF(js), 'no-stage-at-all · true · false · true');
       T.eq('4 · a night with stages and no sleep keeps the reason of the engine', env.EEGUI.swaReason({ hypnogram: [{ stage: 'wake' }], swa: { reason: 'no-sleep-onset' } }), 'no-sleep-onset');
+      T.eq(
+        '4 · the new reason of the engine has the same words, and an older export keeps its correction',
+        ['no-staged-epoch', 'no-sleep-onset'].map((r) => {
+          var n = refusedNight();
+          n.swa.reason = r;
+          return env.EEGUI.RESULT_WHY[env.EEGUI.swaReason(n)];
+        }),
+        ['no epoch has a stage', 'no epoch has a stage']
+      );
       T.ok('4 · the earlier slow-wave card says the same', /no epoch has a stage/.test(env.EEGUI.swaHtml(refusedNight())) && !/sleep never began/.test(env.EEGUI.swaHtml(refusedNight())));
       T.ok('4 · a scored night names no refusal', !/refused this record/.test(all(p)));
       T.ok('4 · the limit of the sleep numbers stands open on All Numbers', /497 laboratory nights/.test(p.els.egAll.innerHTML));
       T.ok('4 · each of the two times says where it starts', /5\.0 min SOL · from the start of the recording/.test(stages), stages);
       T.eq('4 · the title of the spectrogram has its evidence mark', p.els.egSpectroEv.innerHTML, '[Total Power]');
+
+      /* Before the stages are ready: the lanes that stand at once are the lanes that no stage can change. */
+      var MOVES = (src) => {
+        var early = made();
+        early.hypnogram.forEach((e) => {
+          if (e.stage != null) e.absentReason = 'no-stage-model';
+          e.stage = e.conf = e.deepScore = null;
+        });
+        early.swa = { periods: [], reason: 'no-staged-epoch' };
+        early.spindles = { spindles: [], density: null, reason: 'no-staged-epoch' };
+        var a = facts(src, made()).made.nightTl.lanes,
+          z = facts(src, early).made.nightTl.lanes; // `make` reads the night that is open, so this one stands last
+        var draw = (l) => JSON.stringify(l.make());
+        var late = z.map(draw);
+        facts(src, made());
+        return z.filter((l, i) => draw(a[i]) !== late[i]).map((l) => l.id);
+      };
+      var RINGS = (css) => {
+        var at = css.indexOf('body.is-late #nightTl .tl-row:is('),
+          list = css.slice(at, css.indexOf(') .tl-plot', at));
+        return at < 0 ? [] : (list.match(/data-lane="[a-z]+"/g) || []).map((x) => x.slice(11, -1));
+      };
+      var early = (env.docs || {})['eegdex-workstation.css'] || '';
+      if (!early) T.skip('5 · the rings of Whole Night', 'the style file is not in this runner');
+      else T.eq('5 · on Whole Night a ring stands on each lane that the stages move, and on no other lane', RINGS(early).sort(), MOVES(js).sort());
+      /* The two rules that let a ready lane stand: the time line itself does not wait, and a waiting lane shows
+         no chart below its ring. */
+      var WAITS = (html) => (html.match(/<div id="nightTl"[^>]*>/) || ['data-late: no time line'])[0].indexOf('data-late') >= 0;
+      var homeSrc = (env.srcHtml || {})['EEGDex.src.html'] || '';
+      if (!homeSrc) T.skip('5 · the time line of Whole Night does not wait', 'the page source is not in this runner');
+      else {
+        T.eq('5 · the time line of Whole Night does not wait as a whole', WAITS(homeSrc), false);
+        T.eq('5 · PLANT · a time line that waits as a whole is found', WAITS(homeSrc.replace('<div id="nightTl"', '<div id="nightTl" data-late')), true);
+      }
+      var HIDES = (css) => {
+        var rule = css.split('\n').filter((l) => l.indexOf('#nightTl .tl-row:is(') > 0 && /\.tl-plot > \*/.test(l) && /visibility: hidden/.test(l))[0] || '';
+        return /:is\(\.is-late, \.is-late-off\)/.test(rule) ? (rule.match(/data-lane="[a-z]+"/g) || []).map((x) => x.slice(11, -1)) : [];
+      };
+      if (early) {
+        T.eq('5 · each lane with a ring hides its chart and its value, also after the stages fail', HIDES(early).sort(), RINGS(early).sort());
+        T.eq('5 · PLANT · a lane that shows its chart below the ring is found', HIDES(early.replace(/^.*\.tl-plot > \*.*$/m, '')), []);
+      }
+
+      /* The gap comes from the shared rule `aside .side-val > .ev`, so the mark is a direct child of that part. */
+      T.ok(
+        '5 · the side column has the shared gap between the evidence word and the number',
+        /<span class="side-val"[^>]*>\[% Analyzable\][\d.]+ % analyzable<\/span>/.test(p.els.egSideInfo.innerHTML),
+        p.els.egSideInfo.innerHTML
+      );
 
       /* The channel label comes from the file. */
       var bad = facts(js, made({ channel: '<img src=x onerror=1>', unit: '<b>u' }));
