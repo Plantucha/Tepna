@@ -25,8 +25,8 @@
       "clock-seam.js": "5ae2a61834be",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
-      "oxydex-profile.js": "40a7c6d6ab3d",
-      "oxydex-dsp.js": "45c1a307f386"
+      "oxydex-profile.js": "71d20b24306b",
+      "oxydex-dsp.js": "639ce3ca926f"
     },
     "pulse": {
       "synth-gen.js": "fe16031df86b",
@@ -1284,11 +1284,25 @@
       "old": "1db96f89a680",
       "new": "9c1dea1403e8",
       "reason": "The text about the recording gives the minute of its first beat. No calculation changed. The paper-scale rerun of 2026-12-30 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-31",
+      "file": "oxydex-profile.js",
+      "old": "40a7c6d6ab3d",
+      "new": "71d20b24306b",
+      "reason": "The profile page shows the measured pulse of the open night, and the zone text gives the LTHR as its own estimate. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count."
+    },
+    {
+      "date": "2026-12-31",
+      "file": "oxydex-dsp.js",
+      "old": "45c1a307f386",
+      "new": "639ce3ca926f",
+      "reason": "A load reads one file after the other and runs the stage network in a worker, and the VO2max class has one source. The paper-scale rerun of 2026-12-31 on the synthetic cohort moved no count."
     }
   ],
-  "measuredAt": "2026-12-30T03:20:14.019Z",
+  "measuredAt": "2026-12-31T04:18:13.377Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "b0d2341c61"
+    "commit": "7e287334e1"
   }
 }

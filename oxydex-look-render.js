@@ -1157,10 +1157,6 @@
   };
   legend();
   if ($('dexProfilePanel') && typeof MutationObserver === 'function') new MutationObserver(legend).observe($('dexProfilePanel'), { childList: true, subtree: true });
-  /* The progress bar of the app stands open while a file loads, and the shell reads a class on <body>. */
-  const prog = $('progressWrap');
-  const busy = () => body.classList.toggle('is-loading', !!prog && prog.style.display !== 'none' && prog.style.display !== '');
-  if (prog) new MutationObserver(busy).observe(prog, { attributes: true, attributeFilter: ['style', 'class'] });
   new MutationObserver(() => {
     if (!N) return;
     pair();

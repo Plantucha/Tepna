@@ -72298,6 +72298,676 @@
       T.ok('the page holds the empty box of the load panel, hidden', html.indexOf('<div id="dxLoad" hidden></div>') > 0, 'dxLoad');
     });
 
+    /* THE LOAD OF OxyDex (board #32088, unit 2; the four cases are Tern #32091). The two sections of the app run
+       over a stub page, a stub worker and a clock that the leg turns. Only the stages have a worker. */
+    group('OxyDex app — the load: one file after the other, a stop button, and stages in a worker', 'oxydex-app · oxydex-dsp · worker · loading · stop', function (T) {
+      var src = (env.sources || {})['oxydex-app.js'] || '';
+      var a = src.indexOf('let READ = null;'),
+        endMark = 'if (stager) stager.netQueue = stageQueue;',
+        b = src.indexOf(endMark),
+        p = src.indexOf('function setProgress(pct) {');
+      if (src.length < 1000) {
+        T.skip('oxydex-app.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      T.ok('ANTI-VACUITY · the load, the worker and the progress call were cut from oxydex-app.js', a > 0 && b > a && p > 0, [a, b, p].join(' '));
+      var part = src.slice(p, src.indexOf('\n}\n', p) + 3) + src.slice(a, b + endMark.length);
+
+      /* A promise that settles at once, so the leg reads each state with no wait. */
+      function P(run) {
+        var me = this;
+        me.s = 0;
+        me.q = [];
+        function end(s, v) {
+          if (me.s) return;
+          if (s === 1 && v && v.then) {
+            v.then(
+              function (x) {
+                end(1, x);
+              },
+              function (x) {
+                end(2, x);
+              }
+            );
+            return;
+          }
+          me.s = s;
+          me.v = v;
+          me.q.forEach(function (f) {
+            f();
+          });
+        }
+        run(
+          function (v) {
+            end(1, v);
+          },
+          function (v) {
+            end(2, v);
+          }
+        );
+      }
+      P.prototype.then = function (yes, no) {
+        var me = this;
+        return new P(function (go, bad) {
+          function f() {
+            var h = me.s === 1 ? yes : no;
+            if (!h) {
+              (me.s === 1 ? go : bad)(me.v);
+              return;
+            }
+            var r;
+            try {
+              r = h(me.v);
+            } catch (e) {
+              bad(e);
+              return;
+            }
+            go(r);
+          }
+          if (me.s) f();
+          else me.q.push(f);
+        });
+      };
+      P.resolve = function (v) {
+        return new P(function (go) {
+          go(v);
+        });
+      };
+
+      function mk(change, o) {
+        var opt = o || {},
+          st = { t: 0, load: [], quiet: null, workers: [], page: [], reads: [], err: '', nights: {}, slot: null, wait: [], panel: null, ask: null };
+        var body = part;
+        if (change) {
+          body = change(part);
+          T.ok('the plant changed the source', body !== part, 'the planted text is gone from the app');
+        }
+        function W() {
+          if (opt.noStart) throw new Error('no worker');
+          this.sent = [];
+          this.ended = false;
+          st.workers.push(this);
+        }
+        W.prototype.postMessage = function (d) {
+          this.sent.push(d);
+        };
+        W.prototype.terminate = function () {
+          this.ended = true;
+        };
+        var load = {
+          step: function (at, what, sec) {
+            st.load.push('step ' + at + ' ' + what);
+            st.sec = sec;
+          },
+          ask: function (q) {
+            st.load.push('ask');
+            st.ask = q;
+          },
+          watch: function (sec, then) {
+            st.quiet = then;
+          }
+        };
+        /* The real panel ends its watch in each of these, so the app starts a new one (Tern #32124). */
+        ['start', 'late', 'done', 'fail', 'stop'].forEach(function (k) {
+          load[k] = function (v) {
+            st.load.push(k);
+            st.quiet = null;
+            if (k === 'start') st.panel = v;
+            if (k === 'late') st.lateSec = v.sec;
+          };
+        });
+        var win = (st.win = {
+          DexLoad: load,
+          OxyDexStager: {
+            netQueue: function (n, done) {
+              st.page.push(n.key);
+              st.wait.push(function () {
+                if (!n._stageNet) n._stageNet = { from: 'page' };
+                done();
+              });
+            }
+          },
+          OxyDex: {
+            _bare: {
+              readFile: function (f) {
+                return new P(function (go, bad) {
+                  st.reads.push({ name: f.name, go: go, bad: bad });
+                });
+              }
+            }
+          }
+        });
+        st.app = new Function(
+          'window',
+          'document',
+          'allNights',
+          'Promise',
+          'setTimeout',
+          'performance',
+          'Worker',
+          'URL',
+          'Blob',
+          'setStatus',
+          'showError',
+          'setIfPresent',
+          'safeStyle',
+          body + '\nreturn { setProgress, batchStart, readFileInTurn, stageQueue, READ_BAGS, bodyOf: String(stageBody) };'
+        )(
+          win,
+          {
+            querySelector: function (q) {
+              if (q.indexOf('data-inline-src') > 0) return { textContent: opt.noText ? ' ' : 'inline' };
+              return st.slot === null
+                ? null
+                : {
+                    getAttribute: function () {
+                      return st.slot;
+                    }
+                  };
+            },
+            getElementById: function () {
+              return { textContent: 'NET' };
+            }
+          },
+          st.nights,
+          P,
+          function (f) {
+            st.wait.push(f);
+          },
+          {
+            now: function () {
+              return st.t * 1000;
+            }
+          },
+          W,
+          {
+            createObjectURL: function () {
+              return 'blob:x';
+            }
+          },
+          function () {},
+          function () {},
+          function (m) {
+            st.err = m;
+            st.app.setProgress(0);
+          },
+          function () {},
+          function () {}
+        );
+        st.turn = function () {
+          while (st.wait.length) st.wait.shift()();
+        };
+        st.drop = function (names, mb) {
+          var fs = names.map(function (n) {
+            return { name: n, size: (mb || 1) * 1e6 };
+          });
+          st.got = [];
+          st.bad = [];
+          st.app.batchStart(fs);
+          fs.forEach(function (f) {
+            st.app.readFileInTurn(f).then(
+              function (v) {
+                st.got.push(v);
+              },
+              function (e) {
+                st.bad.push(String(e));
+              }
+            );
+          });
+          st.turn();
+        };
+        st.names = function () {
+          return st.reads.map(function (r) {
+            return r.name;
+          });
+        };
+        st.last = function () {
+          return st.load[st.load.length - 1];
+        };
+        /* One night on the page, with its slot, and the call that the drawing makes. */
+        st.night = function (id, shown) {
+          var n = { key: id, spo2Series: new Array(3000).fill(95), hrSeries: [id], drawn: 0 };
+          st.nights[id] = n;
+          if (shown !== false) st.slot = id;
+          st.app.stageQueue(n, function () {
+            n.drawn++;
+          });
+          st.turn();
+          return n;
+        };
+        return st;
+      }
+      var ready = function (w) {
+        w.onmessage({ data: { ready: true } });
+      };
+      var answer = function (w, v, sec) {
+        w.onmessage({ data: { out: v, sec: sec || 1 } });
+      };
+
+      /* 1 · The files, one after the other. */
+      var s = mk();
+      s.drop(['a', 'b', 'c']);
+      T.eq('the ring starts with one step for each file and one for the drawing', [s.load[0], s.panel.steps, typeof s.panel.stop], ['start', 4, 'function']);
+      T.eq('the first file alone is read', s.names(), ['a']);
+      T.eq('…with no time, because no file is ready yet', s.sec, null);
+      s.t = 2;
+      s.reads[0].go('A');
+      s.turn();
+      T.eq('the second file starts when the first is ready', s.names(), ['a', 'b']);
+      T.eq('…and the first gives the seconds of the whole load: 2 s for one of three', [s.sec, s.last()], [6, 'step 2 reading file 2 of 3']);
+      s.app.setProgress(30);
+      T.eq('a progress call between two files does not end the ring', s.last(), 'step 2 reading file 2 of 3');
+      s.reads[1].go('B');
+      s.turn();
+      s.reads[2].go('C');
+      s.turn();
+      T.eq('each file gives its own night, in the order of the files', s.got, ['A', 'B', 'C']);
+      s.app.setProgress(95);
+      T.eq('the drawing is the last step', s.last(), 'step 4 drawing the pages');
+      s.app.setProgress(100);
+      T.eq('…and the ring ends', s.last(), 'done');
+
+      /* A file that cannot be read ends the ring too. */
+      function broken(change) {
+        var q = mk(change);
+        q.drop(['a', 'b']);
+        q.reads[0].bad('WHY');
+        q.turn();
+        q.app.setProgress(0); // the call of `handleFiles` in its own catch
+        return q;
+      }
+      s = broken();
+      T.eq('a file that throws ends the batch with its reason, and no later file is read', [s.bad, s.names(), s.last()], [['WHY', 'WHY'], ['a'], 'stop']);
+      s = broken(function (t) {
+        return t.replace('run.done = run.total;', '');
+      });
+      T.ok('PLANT · without the end of the batch the ring turns on', s.last() !== 'stop', s.last());
+
+      /* 2 · Stop. */
+      function stopped(change) {
+        var q = mk(change);
+        q.win._oxyRtcLog = ['old'];
+        q.win._oxyW2 = { old: 1 };
+        q.nights.kept = { key: 'kept' };
+        q.drop(['a', 'b']);
+        q.win._oxyRtcLog.push('new');
+        q.win._oxyW2.neu = 2;
+        q.win._oxyReview = { x: 1 };
+        q.panel.stop();
+        q.reads[0].go('A');
+        q.turn();
+        return q;
+      }
+      s = stopped();
+      T.eq('Stop during a file: no night comes out, and the next file is not read', [s.got, s.bad, s.names()], [[], [], ['a']]);
+      T.eq('…the nights of before stay', Object.keys(s.nights), ['kept']);
+      T.eq('…and what the read files left behind is gone', [s.win._oxyRtcLog, s.win._oxyW2, s.win._oxyReview], [['old'], { old: 1 }, undefined]);
+      T.eq('…with no ring', s.last(), 'stop');
+      s.drop(['c']);
+      s.reads[1].go('C');
+      s.turn();
+      T.eq('a load after Stop works', s.got, ['C']);
+      s = stopped(function (t) {
+        return t.replace('if (READ !== run) return never();\n        run.done++;', 'run.done++;');
+      });
+      T.eq('PLANT · with no test of the batch the stopped file still gives its night', s.got, ['A']);
+
+      /* Each bag that a read writes is in the list of Stop. */
+      var dsp = (env.sources || {})['oxydex-dsp.js'] || '',
+        i = dsp.indexOf('function readFile('),
+        bags = {};
+      (dsp.slice(i, dsp.indexOf('\n  }\n', i)).match(/window\.(_\w+)(?= *= *[^=])/g) || []).forEach(function (k) {
+        bags[k.slice(7)] = 1;
+      });
+      T.ok('ANTI-VACUITY · the reader writes page bags', Object.keys(bags).length > 4, Object.keys(bags).join(' '));
+      T.eq(
+        'Stop puts back each page bag that the reader writes',
+        Object.keys(bags).filter(function (k) {
+          return s.app.READ_BAGS.indexOf(k) < 0;
+        }),
+        []
+      );
+
+      /* 3 · The question before a very large load. */
+      s = mk();
+      s.drop(['a', 'b'], 20);
+      T.eq('40 MB asks nothing', s.ask, null);
+      s = mk();
+      s.drop(['a', 'b'], 26);
+      T.eq('52 MB asks first, and no file is read', [s.load, s.names()], [['ask'], []]);
+      T.ok('…with the size in its text', /52 MB/.test(s.ask.text), s.ask.text);
+      s.ask.go();
+      s.turn();
+      T.eq('…the yes starts the ring and the first file', [s.load[1], s.names()], ['start', ['a']]);
+      s = mk();
+      s.drop(['a'], 60);
+      s.ask.stop();
+      s.ask.go();
+      s.turn();
+      T.eq('…the no reads nothing, now and later', [s.last(), s.names(), s.got], ['stop', [], []]);
+
+      /* A question that comes while the stages of an open night run (Tern #32204). */
+      function asked(change) {
+        var q = mk(change);
+        q.night('n1');
+        ready(q.workers[0]);
+        q.drop(['a'], 60);
+        return q;
+      }
+      s = asked();
+      answer(s.workers[0], { ok: 1 });
+      s.turn();
+      T.eq('the stages that end during the question do not remove it', [s.last(), s.nights.n1._stageNet], ['ask', { ok: 1 }]);
+      s.ask.go();
+      s.turn();
+      s.reads[0].go('A');
+      s.turn();
+      T.eq('…and its answer still counts', s.got, ['A']);
+      s = asked(function (t) {
+        return t.replace('  stageRing = null; // the panel belongs to the read now, and to its question\n', '');
+      });
+      answer(s.workers[0], { ok: 1 });
+      T.eq('PLANT · a ring that stays with the stages removes the question', s.last(), 'done');
+      s = asked();
+      s.ask.stop();
+      T.eq('after the no, the stages that still run have their ring and their limit of silence', [s.last(), typeof s.quiet], ['late', 'function']);
+
+      /* The same after a file with a fault. */
+      function faulty(change) {
+        var q = mk(change);
+        q.night('n1');
+        ready(q.workers[0]);
+        q.drop(['a']);
+        q.reads[0].bad('WHY');
+        q.turn();
+        q.app.setProgress(0);
+        q.turn();
+        return q;
+      }
+      s = faulty();
+      T.eq('a file with a fault gives the ring back to the stages', [s.last(), typeof s.quiet], ['late', 'function']);
+      s = faulty(function (t) {
+        return t.replace('  stagePump(); // stages that still run get their ring back\n', '');
+      });
+      T.eq('PLANT · without that call the stages run with no ring', [s.last(), s.quiet], ['stop', null]);
+
+      /* Stop during a second load: the first one is complete, so what it left stays (Tern #32204). */
+      function twoLoads(change, early) {
+        var q = mk(change);
+        q.drop(['export']);
+        q.drop(['b', 'c']);
+        q.win._oxyReview = { x: 1 };
+        q.reads[0].go('E');
+        if (early) {
+          q.panel.stop();
+          return q;
+        }
+        q.turn();
+        q.win._oxyRtcLog = ['b'];
+        q.panel.stop();
+        return q;
+      }
+      s = twoLoads();
+      T.eq('Stop in the second load keeps the mark of the first, and drops what the second read', [s.win._oxyReview, s.win._oxyRtcLog], [{ x: 1 }, undefined]);
+      s = twoLoads(null, true);
+      T.eq('…also before the second load reads its first file', s.win._oxyReview, { x: 1 });
+      s = twoLoads(function (t) {
+        return t.replace('    READ.ends.add(READ.total);\n', '');
+      });
+      T.eq('PLANT · without the end of the first load its mark is lost', s.win._oxyReview, undefined);
+      s = mk();
+      s.drop(['export']);
+      s.win._oxyReview = { x: 1 };
+      s.reads[0].go('E');
+      s.turn();
+      s.drop(['b']); // the first load still draws its pages
+      s.win._oxyReview = null; // `handleFiles` does this at each load
+      s.turn();
+      s.panel.stop();
+      T.eq('a load that comes during the drawing keeps the mark too', s.win._oxyReview, { x: 1 });
+
+      /* 4 · The limit of silence of a file. */
+      function silent(change) {
+        var q = mk(change);
+        q.drop(['a', 'b']);
+        if (q.quiet) q.quiet();
+        return q;
+      }
+      s = silent();
+      T.ok('a file with no answer gives its name and the reason', /^a: no answer from the file in 80 s/.test(s.err), s.err);
+      T.eq('…and ends the ring', s.last(), 'stop');
+      s = silent(function (t) {
+        return t.replace('window.DexLoad.watch(limit,', 'void (limit,');
+      });
+      T.ok('PLANT · without the limit nothing ends the ring', s.err === '' && s.last() !== 'stop', s.err);
+
+      /* 5 · The stages, in a worker. */
+      s = mk();
+      var n = s.night('n1'),
+        w = s.workers[0];
+      T.eq('the worker gets the network, then the two series', [w.sent[0].net, w.sent[1].spo2 === n.spo2Series, w.sent[1].hr], ['NET', true, ['n1']]);
+      T.eq('the ring turns with no time: this page scored nothing yet', [s.last(), s.lateSec], ['late', null]);
+      ready(w);
+      answer(w, { ok: 1 }, 5);
+      T.eq('the answer is the night, drawn one time, and the ring ends', [n._stageNet, n.drawn, s.last()], [{ ok: 1 }, 1, 'done']);
+      T.eq('the page itself scored nothing', s.page, []);
+      s.night('n2');
+      T.eq('the second night reads the measured pace: 5 s for the same length', [s.lateSec, s.workers.length], [5, 1]);
+
+      /* Case 1: no export holds a stage, so none can hold a first result. */
+      var ex = src.slice(src.indexOf('function exportJSON() {'), src.indexOf('\nfunction ', src.indexOf('function exportCSV()') + 20));
+      T.ok('case 1 · the two exports of the app read no stage', ex.length > 2000 && !/_stageNet|OxyDexStager|stageOf/.test(ex), String(ex.length));
+      T.ok('…and the reader and the exports of the DSP read none', dsp.length > 1000 && !/_stageNet|OxyDexStager/.test(dsp), 'oxydex-dsp.js names the stager');
+
+      /* Case 2: an answer belongs to its own series. */
+      function replaced(change) {
+        var q = mk(change),
+          old = q.night('n');
+        ready(q.workers[0]);
+        var on = q.night('n'); // the same date, another file
+        answer(q.workers[0], { of: 'old' });
+        return { q: q, old: old, on: on };
+      }
+      s = replaced();
+      T.eq('case 2 · the answer of the night before does not reach the new night', [s.on._stageNet, s.on.drawn, s.old.drawn], [undefined, 0, 0]);
+      answer(s.q.workers[0], { of: 'new' });
+      T.eq('…and the new night gets its own', [s.on._stageNet, s.on.drawn], [{ of: 'new' }, 1]);
+      s = replaced(function (t) {
+        return t.replace('if (job.done && stageAlive(job)) job.done();', 'job.done();');
+      });
+      T.eq('PLANT · with no test of the night, the old one draws', s.old.drawn, 1);
+
+      /* Case 4: a worker that dies, says nothing or cannot start. */
+      [
+        [
+          'a dead worker',
+          function (_q, x) {
+            x.onerror({ message: 'WHY' });
+          },
+          'WHY'
+        ],
+        [
+          'an answer that cannot be read',
+          function (_q, x) {
+            x.onmessageerror();
+          },
+          'could not be read'
+        ],
+        [
+          'silence',
+          function (q) {
+            q.quiet();
+          },
+          'no answer in'
+        ]
+      ].forEach(function (k) {
+        var q = mk(),
+          v = q.night('n1'),
+          x = q.workers[0];
+        ready(x);
+        k[1](q, x);
+        T.ok('case 4 · ' + k[0] + ' leaves its reason with the night', /the calculation stopped/.test(v._stageNet.err) && v._stageNet.err.indexOf(k[2]) > 0, v._stageNet.err);
+        T.eq('…the night is drawn again, the worker is ended and no ring is left', [v.drawn, x.ended, q.last()], [1, true, 'done']);
+        answer(x, { of: 'late' });
+        T.ok('…a late word of the ended worker changes nothing', !!v._stageNet.err, 'the ended worker wrote');
+        q.night('n2');
+        T.eq('…and the next night gets a new worker', q.workers.length, 2);
+        q = mk();
+        v = q.night('n1');
+        k[1](q, q.workers[0]);
+        q.turn();
+        T.eq('…a worker that never started leaves the night to the page', [q.page, v._stageNet, v.drawn], [['n1'], { from: 'page' }, 1]);
+      });
+      s = mk(function (t) {
+        return t.replace(/window\.DexLoad\.watch\(sec,/, 'void (sec,');
+      });
+      s.night('n1');
+      T.eq('PLANT · without its limit the silence of the worker ends never', s.quiet, null);
+      s = mk();
+      s.night('n1');
+      T.ok('…and with it the limit stands after the ring starts', typeof s.quiet === 'function', String(s.quiet));
+      [{ noStart: true }, { noText: true }].forEach(function (o) {
+        var q = mk(null, o),
+          v = q.night('n1');
+        T.eq('with ' + Object.keys(o)[0] + ' the page scores the night', [q.workers.length, v._stageNet, q.last()], [0, { from: 'page' }, 'done']);
+      });
+      s = mk();
+      n = s.night('n1');
+      s.workers[0].onmessage({ data: { ready: false } });
+      s.turn();
+      T.eq('a worker with an absent part leaves the night to the page', [s.workers[0].ended, n._stageNet], [true, { from: 'page' }]);
+
+      /* The night on the page goes first, and Clear leaves nothing. */
+      s = mk();
+      s.night('n1', false);
+      s.night('n2', false);
+      s.night('n3');
+      w = s.workers[0];
+      ready(w);
+      answer(w, { of: 1 });
+      T.eq('the shown night goes before an older one that waits', w.sent[2].hr, ['n3']);
+      delete s.nights.n3;
+      delete s.nights.n2;
+      s.slot = null;
+      answer(w, { of: 3 });
+      T.eq('a night that left the page is not scored', w.sent.length, 3);
+
+      /* The body of the worker. */
+      var out = [],
+        self = {
+          performance: {
+            now: function () {
+              return 0;
+            }
+          },
+          postMessage: function (d) {
+            out.push(d);
+          },
+          __dexEsm: {
+            require: function () {
+              return {
+                readBuiltinNet: function (doc) {
+                  var e = doc.getElementById('x');
+                  return e ? { net: e.textContent } : { net: null, why: 'ABSENT' };
+                },
+                oxyNetStages: function (net, spo2, hr) {
+                  return [net, spo2, hr];
+                }
+              };
+            }
+          }
+        };
+      var bodyFn = new Function('return ' + s.app.bodyOf)();
+      bodyFn(self);
+      self.onmessage({ data: { net: 'N' } });
+      self.onmessage({ data: { spo2: 1, hr: 2 } });
+      self.onmessage({ data: { net: null } });
+      self.onmessage({ data: { spo2: 1, hr: 2 } });
+      T.eq('the worker scores with the network of the page, or gives the reason of the reader', out, [{ ready: true }, { out: ['N', 1, 2], sec: 0 }, { out: { err: 'ABSENT' }, sec: 0 }]);
+      out = [];
+      bodyFn({
+        postMessage: function (d) {
+          out.push(d);
+        }
+      });
+      T.eq('a worker with no stager says so', out, [{ ready: false }]);
+
+      /* The page source. */
+      var html = (env.srcHtml || {})['OxyDex.src.html'] || '';
+      if (!html) {
+        T.skip('the page source of OxyDex', 'OxyDex.src.html is not in this lane');
+        return;
+      }
+      var last = 0;
+      (/const STAGE_SCRIPTS = \[([^\]]*)\]/.exec(src)[1].match(/[^' ,]+\.m?js/g) || []).forEach(function (f) {
+        var k = html.indexOf('src="' + f + '"');
+        T.ok('the page carries ' + f + ', in the order of the worker', k > last, String(k));
+        last = k;
+      });
+      T.ok('the page holds the empty box of the load panel, hidden', html.indexOf('<div id="dxLoad" hidden></div>') > 0, 'dxLoad');
+      T.ok('…and no older progress bar', !/progressWrap/.test(html + src), 'progressWrap');
+    });
+
+    /* Case 3 of Tern #32091: no reason for absence while the stages are still awaited. */
+    group('OxyDex render — a stage slot that waits is marked, and the mark goes with the answer', 'oxydex-render · loading · absence', function (T) {
+      var src = (env.sources || {})['oxydex-render.js'] || '';
+      if (src.length < 1000) {
+        T.skip('oxydex-render.js readable', 'env.sources entry missing in this lane');
+        return;
+      }
+      var from = src.indexOf('function oxyStageNetSection('),
+        cut = src.slice(from, src.indexOf('\n}\n', from) + 3);
+      T.ok('ANTI-VACUITY · the slot function was cut from oxydex-render.js', from > 0 && cut.length > 300, String(from));
+      function mk(net) {
+        var el = {
+          at: { 'data-late': '' },
+          innerHTML: '',
+          getAttribute: function (k) {
+            return this.at[k];
+          },
+          removeAttribute: function (k) {
+            delete this.at[k];
+          }
+        };
+        var st = { el: el };
+        var night = { date: '2026-05-12', _stageNet: net };
+        st.html = new Function('window', 'document', 'escHTML', 'oxyStageNetInner', cut + '\nreturn oxyStageNetSection;')(
+          {
+            OxyDexStager: {
+              netPeek: function (n) {
+                return n._stageNet || null;
+              },
+              netQueue: function (_n, done) {
+                st.done = done;
+              }
+            }
+          },
+          {
+            getElementById: function () {
+              return el;
+            }
+          },
+          String,
+          function (n) {
+            return n._stageNet ? 'STAGES' : 'WAIT';
+          }
+        )(night, 0);
+        el.at['data-night'] = (/data-night="([^"]*)"/.exec(st.html) || [])[1];
+        st.night = night;
+        return st;
+      }
+      var s = mk(null);
+      T.ok('a night that waits has the mark of the ring', / data-late=""/.test(s.html), s.html);
+      s.night._stageNet = { ok: 1 };
+      s.done();
+      T.eq('its answer takes the mark away and draws', ['data-late' in s.el.at, s.el.innerHTML], [false, 'STAGES']);
+      T.ok('a night that is ready has no mark', !/data-late/.test(mk({ ok: 1 }).html), 'data-late');
+      s = mk(null);
+      s.el.at['data-night'] = 'another';
+      s.done();
+      T.eq('a slot of another night stays as it is', ['data-late' in s.el.at, s.el.innerHTML], [true, '']);
+    });
+
     group('Shared load panel — a time stands only on a measured pace, and a ring always ends', 'dex-load · shared · loading', function (T) {
       var src = (env.sources || {})['dex-load-render.js'] || '';
       if (!src) {
@@ -72318,6 +72988,12 @@
               }
             },
             setAttribute: function () {},
+            addEventListener: function (_k, f) {
+              n.click = f;
+            },
+            focus: function () {
+              st.focus = n.id;
+            },
             append: function () {
               for (var i = 0; i < arguments.length; i++)
                 if (typeof arguments[i] === 'string') n.textContent += arguments[i];
@@ -72393,6 +73069,9 @@
           return n && n.textContent;
         };
         st.box = box;
+        st.press = function (id) {
+          find(body, id).click();
+        };
         st.classes = function () {
           return Object.keys(st.cls).sort().join(' ');
         };
@@ -72455,6 +73134,37 @@
       s.L.stop();
       s.go(200);
       T.eq('a load that stopped calls nothing', [n, s.classes()], [0, '']);
+
+      /* The question before a very large load, and the stop button. */
+      s = mk();
+      var said = [];
+      var at = function (k) {
+        return function () {
+          said.push(k + ' · ' + s.classes() + ' · ' + s.box.hidden);
+        };
+      };
+      var q = { title: 'Large', text: 'Long', yes: 'Y', no: 'N', go: at('go'), stop: at('no') };
+      s.L.ask(q);
+      T.eq('a question opens the panel, runs no clock and calls nothing', [s.box.hidden, s.classes(), s.tick, said.length, s.focus], [false, 'is-loading', null, 0, 'ldYes']);
+      s.press('ldYes');
+      s.L.ask(q);
+      s.press('ldNo');
+      T.eq('each button closes the panel first, then calls its own part of the app', said, ['go ·  · true', 'no ·  · true']);
+      s.L.start({ title: 'T', steps: 2, key: 'w', size: 1 });
+      T.eq('a load with no stop call has no stop button', s.txt('ldStop'), null);
+      said = [];
+      s.L.start({ title: 'T', steps: 2, key: 'w', size: 1, stop: at('stop') });
+      s.L.step(1, 'x', 30);
+      T.eq('a step can bring an estimate that the app measured', s.txt('ldLeft'), 'About 30 s left');
+      s.press('ldStop');
+      T.eq('the stop button ends the load, then calls the app', [said, s.tick], [['stop ·  · true'], null]);
+      s.L.start({ title: 'T', steps: 2, key: 'w', size: 1 });
+      s.L.step(1, 'x');
+      T.eq('…and a stopped load gives no pace', s.txt('ldLeft'), '');
+      said = [];
+      s.box.id = 'gone';
+      s.L.ask({ title: 'Large', text: 'Long', yes: 'Y', no: 'N', go: at('go'), stop: at('no') });
+      T.eq('a page with no panel cannot ask, so it loads', said.length === 1 && /^go/.test(said[0]), true);
       T.ok('the panel stores nothing and names no app', !/localStorage|sessionStorage|indexedDB|EEG|ECG|innerHTML/.test(src), 'a store, an app name or innerHTML');
 
       var css = (env.docs || {})['dex-load.css'] || '';
@@ -72463,6 +73173,7 @@
         return;
       }
       T.ok('a print says which part was not ready', /@media print \{[\s\S]*Not ready when this page was printed/.test(css), 'the print rule');
+      T.ok('on a phone the outline of the tiles leaves its place to the Stop button', /max-width: 900px\) \{ #dxLoad:has\(#ldStop\) \.ov-tiles \{ display: none/.test(css), 'the phone rule');
       T.ok('a reader who asks for less motion gets a ring that stands still', /prefers-reduced-motion/.test(css), 'reduced motion');
     });
 
@@ -129635,7 +130346,7 @@
           win.upLoad();
           if (age !== undefined) win.setAge(age);
           win.recompute();
-          return n.vo2est && [n.vo2est.vo2est == null, n.vo2est.hrMax, /assumed/.test(n.vo2est.hrMaxSource), /assumed/.test(n.vo2est.label), n.vo2est.ageAssumed];
+          return n.vo2est && [n.vo2est.vo2est == null, n.vo2est.hrMax, /assumed/.test(n.vo2est.hrMaxSource), /age assumed/.test(n.vo2est.label), n.vo2est.ageAssumed];
         });
       };
       T.eq('an edit makes the estimate again: with no age the maximum and the label say "assumed"', again({}).slice(2), [true, true, true]);
@@ -129736,6 +130447,92 @@
       T.eq('the CSV gives the reason of a refused rate', [lapat('a made-up reason'), lapat(null)], ['1 refused: a made-up reason', '1 refused: no reason given']);
       var stress = (answers) => /Nocturnal Stress Index,(\d*)/.exec(file('csv', answers, 1))[1];
       T.eq('the CSV shows the night as the page does: the spike index is empty under atrial fibrillation', [stress({}) !== '', stress({ afib: 'yes' })], [true, '']);
+      // FIVE TEXTS OF THE PAGE AND ITS FILES (residue rows of 2026-12-30)
+      /* One VO2max value has one class. 43 is over the fixed limit of 42 that left the code, and the table by age
+         and sex puts it in three classes. Each resting rate here gives 43 at that age. */
+      var classOf = function (answers, rest) {
+        return under(answers, function () {
+          var n = JSON.parse(made);
+          n.vo2est = { hrRest: rest, vo2est: 40 };
+          if (n.hrv) n.hrv.rmssd = null;
+          win.allNights = {};
+          win.allNights[n.date] = n;
+          win.upLoad();
+          win.recompute();
+          var card = words(M.cards(n)).replace(/&gt;/g, '>'),
+            v = n.vo2est;
+          return [v.vo2est, v.label === v.vo2Category, v.label, card.split(v.label).length - 1, /Top-25%|average/i.test(card)];
+        });
+      };
+      T.eq('one class for one VO₂max: a man of 25', classOf({ age: 25, sex: 'M' }, 68), [43, true, 'Good (25–50th)', 1, false]);
+      T.eq('…a man of 65', classOf({ age: 65, sex: 'M' }, 58), [43, true, 'Superior (75–90th)', 1, false]);
+      T.eq('…a woman of 65', classOf({ age: 65, sex: 'F' }, 58), [43, true, 'Elite (>90th)', 1, false]);
+      T.eq('…and with no profile the one text names both assumed facts', / · sex and age assumed\)$/.test(classOf({}, 64)[2]), true);
+
+      // the text of the zones agrees with the numbers beside it
+      var zoneText = under({}, function () {
+        var k = JSON.parse(made).karv;
+        return [k.lthr < k.zones.z4.high, /zone 4 top/i.test(k.lthrNote), k.lthrNote.indexOf('0.88 of the highest heart rate') > 0, Math.round(k.hrMax * 0.88) === k.lthr];
+      });
+      T.eq('the LTHR is below the top of zone 4, and the text gives it as an estimate of its own', zoneText, [true, false, true, true]);
+
+      // the pulse of a loaded night reaches the Profile page, which was drawn before the load
+      var panel = function (answers, change) {
+        return under(answers, function () {
+          var seen = [P.resolve('hrRest').origin];
+          win._oxyPanel = {
+            refresh: function () {
+              seen.push(P.resolve('hrRest').origin, P.resolve('hrRest').v, P.getDetected()._floor);
+            }
+          };
+          try {
+            page(change);
+            return seen;
+          } finally {
+            win._oxyPanel = undefined;
+            P.setDetected({});
+          }
+        });
+      };
+      var floor = JSON.parse(made).hrv.hrFloor,
+        noFloor = function (n) {
+          n.hrv.hrFloor = null;
+        };
+      T.eq('a load draws the Profile page again with the pulse of the night and its floor', panel({}), ['pop', 'detected', Math.round(floor) + 8, Math.round(floor)]);
+      T.eq('…an own value stays', panel({ hrRest: 61 }).slice(0, 3), ['you', 'you', 61]);
+      T.eq('…and a night with no pulse floor gives the page none', panel({}, noFloor), ['pop', 'pop', 70, undefined]);
+
+      // the CSV cell of a night with no oxygen value
+      var apnea = function (stats, F) {
+        return win.oxyConfirmedApneaCsv(
+          Object.assign({ desN: 0, desScored: 0, coveredDesats: 0, noOxygen: win.oxyComputeFusion({ stats: stats, desats: [] }, { startMs: 0, events: [] }).noOxygen }, F)
+        )[0];
+      };
+      T.eq(
+        'the CSV gives the reason where the file has no oxygen value, and a measured night keeps its text',
+        [apnea({ spo2MeasuredSec: 0 }), apnea({ nSpo2: 0 }), apnea({ spo2MeasuredSec: 9000, nSpo2: 9000 }), apnea({})],
+        [
+          '  Confirmed Apnea,not asserted: the file has no oxygen value',
+          '  Confirmed Apnea,not asserted: the file has no oxygen value',
+          '  Confirmed Apnea,no scored desaturations this night',
+          '  Confirmed Apnea,no scored desaturations this night'
+        ]
+      );
+
+      // the VO₂max card of a night with no estimate
+      var none3 = (n) => [/no pulse value/.test(M.cards(n)), /hour or more/.test(M.cards(n))];
+      T.eq(
+        'the VO₂max card names an absent pulse, and asks for a longer file only where a pulse exists or nothing is known',
+        [none3({ hrSeries: [null, null] }), none3({ stats: { hrColumnAbsent: true } }), none3({ hrSeries: [null, 60] }), none3({ hrSeries: [] }), none3({}), none3(null)],
+        [
+          [true, false],
+          [true, false],
+          [false, true],
+          [false, true],
+          [false, true],
+          [false, true]
+        ]
+      );
       ns.setHooks = undefined;
       var stop = ['oxydex-profile.js', 'oxydex-app.js'].map(function (f) {
         try {
@@ -219195,19 +219992,19 @@
       var v0 = B.computeVO2maxEstimate(rows0, { rmssd: 2, hrFloor: 52 }, null, null, 0);
       T.eq('B2 · an age of 0 is not an age ⇒ assumed', v0 && v0.ageAssumed, true);
       T.eq('B2 · the assumed age is 42: same estimate as an entered 42', vA && vE && vA.vo2est, vE && vE.vo2est);
-      // the label ladder at both sides of each rung (inputs found by search; vo2est asserted first so a drift reds here)
+      // at both sides of each limit of the ladder that left, the label is the class of the table and no text of its own
       var vo2At = function (hr, rmssd) {
         var rr = [];
         for (var q = 0; q < 1800; q++) rr.push({ hr: hr, motion: 0, spo2: 95 });
         var v = B.computeVO2maxEstimate(rr, { rmssd: rmssd, hrFloor: 52 }, null, null, 49);
-        return v ? v.vo2est + ' ' + v.label : 'null';
+        return v ? v.vo2est + ' ' + (v.label === v.vo2Category) + ' ' + /Top-25%|average/i.test(v.label) : 'null';
       };
-      T.eq('B2 · VO2 42.0 ⇒ the top rung (>= is inclusive)', vo2At(62, 0.5), '42 Top-25% for age 49');
-      T.eq('B2 · VO2 41.9 ⇒ Above average', vo2At(62, 0.4), '41.9 Above average');
-      T.eq('B2 · VO2 35.0 ⇒ Above average', vo2At(74, 0.4), '35 Above average');
-      T.eq('B2 · VO2 34.9 ⇒ Average', vo2At(74, 0.31), '34.9 Average');
-      T.eq('B2 · VO2 30.0 ⇒ Average', vo2At(85, 0.2), '30 Average');
-      T.eq('B2 · VO2 29.9 ⇒ Below average', vo2At(86, 0.31), '29.9 Below average');
+      T.eq('B2 · VO2 42 ⇒ one class text', vo2At(62, 0.5), '42 true false');
+      T.eq('B2 · VO2 41.9 ⇒ one class text', vo2At(62, 0.4), '41.9 true false');
+      T.eq('B2 · VO2 35 ⇒ one class text', vo2At(74, 0.4), '35 true false');
+      T.eq('B2 · VO2 34.9 ⇒ one class text', vo2At(74, 0.31), '34.9 true false');
+      T.eq('B2 · VO2 30 ⇒ one class text', vo2At(85, 0.2), '30 true false');
+      T.eq('B2 · VO2 29.9 ⇒ one class text', vo2At(86, 0.31), '29.9 true false');
       // durationMin: a 0 hint is no duration; rows win over a hint, at one row per second
       var KZ = function (rows, hint) {
         var r = B.computeKarvonenZones(rows, { rmssd: 2.3 }, { hrRest: 60 }, null, null, null, null, 49, hint);
@@ -224271,7 +225068,7 @@
       T.ok('2 · the section reads no switch and no loaded file', secTxt.indexOf('_oxyStageFormulaOn') < 0 && bodyTxt.indexOf('_oxyStageFormulaOn') < 0 && secTxt.indexOf('n.stager') < 0);
       T.ok('2 · the night detail draws it', /html \+= oxyStageNetSection\(n, idx\);/.test(rend));
       T.ok('2 · the section QUEUES the score and never computes it in the render', secTxt.indexOf('netQueue(') > 0 && secTxt.indexOf('oxyNetStages(') < 0 && bodyTxt.indexOf('oxyNetStages(') < 0);
-      T.ok('2 · a late answer is written only into the slot of the SAME night', /getAttribute\('data-night'\) === key/.test(secTxt));
+      T.ok('2 · a late answer is written only into the slot of the SAME night', /getAttribute\('data-night'\) !== key\) return;[\s\S]*innerHTML = /.test(secTxt));
       T.ok('2 · a night with no answer yet says so, and a refusal is drawn as a refusal', bodyTxt.indexOf('scoring this night') > 0 && bodyTxt.indexOf('not scored — ') > 0);
       /* ONE STAGER (unit KL-4a). The page carried a fitted formula behind a switch and a control net a
          reader loaded. Each left with its control, its data block and its section, and a leg that only
