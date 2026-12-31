@@ -1322,6 +1322,18 @@
    },
    "note": "the analysis-tool ARTIFACT gate (residue 2026-09-28-generator-compared-to-itself-examines-no-artifact): `--check` re-bundles and byte-compares, which decides only that this generator reproduces the tree \u2014 the splice that shipped four pages with an unclosed `var __WSRC` string literal passed exactly that test, because a re-bundle of the same source reproduces the same broken bytes. `--json` now prints ONE tepna.verdict/1 over three pre-stated legs read off the artifact itself: no inlined block carries the page's own first 200 bytes (by the page's own signature, never value membership \u2014 a legitimate '<!DOCTYPE html>' literal flags 6 blocks in this tree), every block whose data-inline-src names a file sits inside a 0.5-1.02 size ratio of that file (measured 0.9999-1.0013 over 69 sourced blocks), and the injected worker map parses as JSON with a non-empty entry for every __mkWorker name on the page. Population = pages; a page missing from the tree is excluded. The negative control is in --selftest, and the writer now refuses to write a page that fails its own audit"
   },
+  "tools/built-page-age.mjs": {
+   "bin": "decides",
+   "status": "adopted",
+   "emits": {
+    "cmd": [
+     "node",
+     "tools/built-page-age.mjs",
+     "--json"
+    ]
+   },
+   "note": "BUILT-PAGE AGE (board #32138): --json prints ONE tepna.verdict/1 over the pages that tools/build.mjs owns, read from git objects at origin/main. Criterion pages_over_limit lte 0, where the limit is 6 h since the merge of the oldest source change that a page does not hold. PASS = no page over it; FAIL names each; SHORTFALL or UNKNOWN (exit 2) names each page that it could not read, which a shallow clone gives; NOT_RUN (exit 2) where origin/main does not resolve."
+  },
   "tools/bus-conf-provenance.mjs": {
    "bin": "decides",
    "status": "adopted",

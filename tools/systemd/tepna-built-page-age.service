@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Copyright 2026 Michal Planicka
+# SPDX-License-Identifier: Apache-2.0
+#
+# Tepna — the alarm for built pages that stay older than their source (primary dev machine only).
+#
+# WHY (board #32138). The walker rebuilds the pages in a PR of its own, and it writes a late or failed
+# build to its log only. This unit runs `tools/built-page-age.mjs --post`: one note on board thread 8
+# when a page passes 6 hours, and one when that case ends.
+#
+# Exit 1 is a page over the limit. The note carries it, so the unit counts it as a good run. Exit 2 is
+# "it could not look". The unit fails on it, and `tepna-unit-health.timer` posts a failed unit.
+#
+# Install (the OWNER does this; a session must not):
+#   cp tools/systemd/tepna-built-page-age.service tools/systemd/tepna-built-page-age.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now tepna-built-page-age.timer
+[Unit]
+Description=Tepna — report built pages that stay older than their source to the board
+
+[Service]
+Type=oneshot
+Nice=15
+ExecStart=/bin/sh -c 'T=%h/Tepna/tools/built-page-age.mjs; [ -f "$T" ] || { echo "built-page-age.mjs not on main yet"; exit 0; }; node "$T" --post; r=$?; [ "$r" -le 1 ] && exit 0; exit "$r"'
+TimeoutStartSec=5min

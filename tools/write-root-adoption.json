@@ -294,6 +294,7 @@
     "tools/beat-error-recovery.mjs",
     "tools/board-note.mjs",
     "tools/board.mjs",
+    "tools/built-page-age.mjs",
     "tools/ci-tree-reuse.mjs",
     "tools/cohort-runner-headless.mjs",
     "tools/combinator.mjs",
