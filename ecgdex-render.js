@@ -116,10 +116,14 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   /* A canvas does not resolve `var()`, so its inks are read from the tokens at draw time. With no page
      (the headless harness) each ink takes its dark value. */
+  /* On paper the place of a bar in its lane gives the class: [top, height] in parts of the lane. PVC fills it, PAC is
+     the upper part, a beat that nobody could assess is the lower part, and a normal beat is a thin line. */
+  const CLASS_FORM = { N: [0.46, 0.08], V: [0.12, 0.76], S: [0.12, 0.3], U: [0.58, 0.3] };
   function canvasInks() {
     const cs = typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.body ? getComputedStyle(document.body) : null;
     const v = (name, dark) => (cs && typeof cs.getPropertyValue === 'function' ? String(cs.getPropertyValue(name) || '').trim() : '') || dark;
     return {
+      paper: !!cs && document.body.classList.contains('dx-paper'), // the forms tell the classes apart there, for a gray print
       teal: v('--teal', '#3DE0D0'),
       blue: v('--blue', '#58A6FF'),
       amber: v('--amber', '#FFB84D'),
@@ -553,7 +557,11 @@ window.evBadge = evBadge;
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(x, yTop, (typ === 'N' ? 3.4 : 4) * dpr, 0, 2 * Math.PI);
-          ctx.fill();
+          if (K.paper && !good) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.5 * dpr;
+            ctx.stroke(); // an open dot: a peak of low quality
+          } else ctx.fill();
           /* ∅ S3 (Tern batch 156) — "NOT NORMAL" IS NOT A DIAGNOSIS. The classifier owns four
              labels, and 'U' is the one it writes for a beat it could not assess at all — low SQI, no
              plausible width, or a template it cannot match. The test here was `typ !== 'N'`, and the
@@ -626,7 +634,8 @@ window.evBadge = evBadge;
       for (const k of vis) {
         ctx.fillStyle = low(k) ? K.red : K.amber;
         const tip = span < 40 * this.fs ? peakTip(this.data.int16, P[k], this.fs) : null;
-        ctx.fillRect(x(tip == null ? P[k] : tip) - dpr, rowH * 0.22, 2 * dpr, rowH * 0.56);
+        const half = K.paper && low(k); // a short mark: a peak of low quality
+        ctx.fillRect(x(tip == null ? P[k] : tip) - dpr, rowH * (half ? 0.5 : 0.22), 2 * dpr, rowH * (half ? 0.28 : 0.56));
       }
       // rare classes last, and never under 2 px, so a wide window does not paint over them
       if (this.types)
@@ -635,7 +644,8 @@ window.evBadge = evBadge;
             if (this.types[k] !== cls) continue;
             const [a, b] = seg(k);
             ctx.fillStyle = col[cls];
-            ctx.fillRect(a, rowH * 1.24, Math.max(b - a - gap, (cls === 'N' ? 0.5 : 2) * dpr), rowH * 0.52);
+            const [top, tall] = K.paper ? CLASS_FORM[cls] : [0.24, 0.52];
+            ctx.fillRect(a, rowH * (1 + top), Math.max(b - a - gap, (cls === 'N' ? 0.5 : 2) * dpr), rowH * tall);
           }
       if (this.sqi.length)
         for (const pass of [false, true])

@@ -221,6 +221,13 @@ main svg.bars[viewBox] { padding: 0; background: none; border: 0; }
 .keys:empty { display: none; }
 .keys .sw { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 2.5px solid var(--teal); vertical-align: middle; }
 .keys .sw.box { height: 10px; border: 0; background: var(--teal); }
+main .keys svg.swl[width] { display: inline-block; width: 40px; height: 8px; margin: 0 6px 0 0; padding: 0; background: none; border: 0; vertical-align: middle; }
+.keys .swl .ln { fill: none; stroke-width: 2; }
+body.dx-paper .keys .sw.box:is(.p-other, .p-none) { width: 11px; height: 11px; border: 2px solid var(--blue); background: #c9d6ea !important; }
+body.dx-paper .keys .sw.box.p-none { border: 2px dotted #000; background: #fff !important; }
+body.dx-paper main circle.p-other { fill: #c9d6ea !important; stroke: var(--blue); stroke-width: 2; }
+body.dx-paper main circle.p-none { fill: #fff !important; stroke: #000; stroke-width: 1.5; stroke-dasharray: 2 2; }
+body.dx-paper main rect.p-other { fill: #c9d6ea !important; opacity: 1 !important; }
 .row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
 .row b { color: var(--text); text-align: right; }
 .hbar { align-items: center; }

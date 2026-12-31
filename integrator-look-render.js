@@ -52,7 +52,8 @@
   /* ── Names and colours of the sources ───────────────────────────────────────────────────────── */
   const NAME = { ECGDex: 'Chest ECG', PpgDex: 'Optical', OxyDex: 'Ring', MotionDex: 'Movement', EEGDex: 'EEG', GlucoDex: 'Glucose', CPAPDex: 'PAP device' };
   const COLOR = { ECGDex: 'var(--teal)', PpgDex: 'var(--blue)', OxyDex: 'var(--purple)', MotionDex: 'var(--text2)', HRVDex: 'var(--blue)', PulseDex: 'var(--purple)', CPAPDex: 'var(--text2)' };
-  const DASH = { PpgDex: '7 4', HRVDex: '7 4', MotionDex: '2 3', CPAPDex: '2 3' };
+  // Each app has its own dashes: two apps can share a colour, and a gray print shows none.
+  const DASH = { PpgDex: '7 4', HRVDex: '7 3 2 3 2 3', OxyDex: '14 3', PulseDex: '12 3 2 3', MotionDex: '2 3', CPAPDex: '2 6' };
   const nameOf = (n) => NAME[n] || n || 'unknown';
   const colorOf = (n) => COLOR[n] || 'var(--teal)';
   const CLS = { 'ecg-network': 'ECG', 'eeg-network': 'EEG', ring: 'Ring', 'chest-motion': 'Chest movement', 'ecg-posture': 'ECGDex', 'motion-posture': 'MotionDex' };
@@ -871,6 +872,8 @@
       B = far ? F.window.endMs : N.b,
       // An event with no known position gets a colour of its own, so it never looks like a measured one.
       placed = (f) => (posOf(f) === 'not known' ? 'var(--text3)' : posOf(f) === 'back' ? 'var(--teal)' : 'var(--blue)'),
+      // On paper the form tells the position too: full, pale with an edge, or an open ring of dashes.
+      form = (c) => (c === 'var(--teal)' ? 'p-back' : c === 'var(--blue)' ? 'p-other' : 'p-none'),
       placeKey = (list) =>
         [
           ['var(--teal)', 'on the back'],
@@ -878,12 +881,12 @@
           ['var(--text3)', 'position not known']
         ]
           .filter(([c]) => list.some((e) => placed(e) === c))
-          .map(([c, n]) => `<span><i class="sw box" style="background:${c}"></i>${n}</span>`)
+          .map(([c, n]) => `<span><i class="sw box ${form(c)}" style="background:${c}"></i>${n}</span>`)
           .join(''),
       spots = (f, r) => (X, Y) =>
         ev
           .filter((e) => fin(f(e)))
-          .map((e) => `<circle r="${r}" style="fill:${placed(e)}" cx="${X(e.tMs).toFixed(1)}" cy="${Y(f(e)).toFixed(1)}"><title>${clock(e.tMs, 1)}</title></circle>`)
+          .map((e) => `<circle class="${form(placed(e))}" r="${r}" style="fill:${placed(e)}" cx="${X(e.tMs).toFixed(1)}" cy="${Y(f(e)).toFixed(1)}"><title>${clock(e.tMs, 1)}</title></circle>`)
           .join('');
     const depth = ev.map((e) => (e.meta || {}).desatDepth).filter(fin);
     html('depthKey', placeKey(ev.filter((e) => fin((e.meta || {}).desatDepth))));
@@ -903,7 +906,7 @@
                 .map((c) =>
                   !POS[c.cls]
                     ? P.hatchRect(hid, X(c.tMs), X(Math.min(B, c.tMs + cell)), 3, 13, 'position not known')
-                    : `<rect x="${X(c.tMs).toFixed(1)}" width="${(X(Math.min(B, c.tMs + cell)) - X(c.tMs) + 0.3).toFixed(1)}" y="3" height="10" style="fill:${POS[c.cls] === 'back' ? 'var(--teal)' : 'var(--blue)'};opacity:.75"><title>${clock(c.tMs)} ${POS[c.cls]}</title></rect>`
+                    : `<rect class="${POS[c.cls] === 'back' ? 'p-back' : 'p-other'}" x="${X(c.tMs).toFixed(1)}" width="${(X(Math.min(B, c.tMs + cell)) - X(c.tMs) + 0.3).toFixed(1)}" y="3" height="10" style="fill:${POS[c.cls] === 'back' ? 'var(--teal)' : 'var(--blue)'};opacity:.75"><title>${clock(c.tMs)} ${POS[c.cls]}</title></rect>`
                 )
                 .join('')
           )
@@ -914,7 +917,7 @@
       );
       text(
         'depthNote',
-        'One dot for each event, in percent of oxygen.' + (po ? ' The strip below shows the position in the same colors.' : '') + (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
+        'One dot for each event, in percent of oxygen.' + (po ? ' The strip below shows the position in the forms of the key.' : '') + (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {
       html('depth', none(why));
@@ -1112,7 +1115,10 @@
   const goneText = (b) => ((b && b.absentSources) || []).map((q) => clsName(q.id) + ': ' + R.why.cls(q.reason) + (/[.]$/.test(R.why.cls(q.reason)) ? '' : '.')).join(' ');
   const lineKey = (list, pre) =>
     list
-      .map((q) => `<span><i class="sw" style="border-top-color:${q.col}${q.dash ? ';border-top-style:dashed' : ''}"></i>${esc(q.name)} ${pre ? mark(q.ev || pre + q.node) : mark(q.ev)}</span>`)
+      .map(
+        (q) =>
+          `<span><svg class="swl" width="40" height="8" aria-hidden="true"><path class="ln" style="stroke:${q.col}${q.dash ? ';stroke-dasharray:' + q.dash : ''}" d="M0 4H40"/></svg>${esc(q.name)} ${pre ? mark(q.ev || pre + q.node) : mark(q.ev)}</span>`
+      )
       .join('');
   function night3(id, sers, cell, w, h, least, pre, why, label, unit) {
     const m = rangeMarks(sers, least),

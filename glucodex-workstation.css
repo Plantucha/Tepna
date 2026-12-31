@@ -65,6 +65,8 @@ body.light .unit-btn.on { color: #fff; }
 .gl-about p { margin: 0; color: var(--text3); font-size: 12px; line-height: 1.6; }
 .gl-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 .gl-sw.round { border-radius: 50%; }
+body.dx-paper .gl-sw.k-open { box-sizing: border-box; border: 2px solid var(--blue); background: #fff !important; }
+body.dx-paper main circle.k-open { fill: #fff !important; stroke: var(--blue); stroke-width: 2; }
 .gl-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; color: var(--text2); font-size: 12px; }
 .gl-key b { margin-left: 4px; color: var(--text); }
 .gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -165,22 +167,3 @@ body.dx-paper { --say-ok: 'Good'; --say-warn: 'Watch'; --say-bad: 'Concern'; }
 body.dx-paper main td.mono.ok::after { content: ' ' var(--say-ok); }
 body.dx-paper main td.mono.warn::after { content: ' ' var(--say-warn); }
 body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
-/* The earlier charts hold the inks of the dark page as attributes. The paper gives them the darker colors. */
-body.dx-paper main svg [stroke="#3DE0D0"] { stroke: var(--teal); }
-body.dx-paper main svg [fill="#3DE0D0"] { fill: var(--teal); }
-body.dx-paper main svg [stroke="#58A6FF"] { stroke: var(--blue); }
-body.dx-paper main svg [fill="#58A6FF"] { fill: var(--blue); }
-body.dx-paper main svg [stroke="#39D98A"] { stroke: var(--green); }
-body.dx-paper main svg [fill="#39D98A"] { fill: var(--green); }
-body.dx-paper main svg [stroke="#FFB84D"] { stroke: var(--amber); }
-body.dx-paper main svg [fill="#FFB84D"] { fill: var(--amber); }
-body.dx-paper main svg [stroke="#FF6B7A"] { stroke: var(--red); }
-body.dx-paper main svg [fill="#FF6B7A"] { fill: var(--red); }
-body.dx-paper main svg [stroke="#a78bfa"] { stroke: var(--purple); }
-body.dx-paper main svg [fill="#a78bfa"] { fill: var(--purple); }
-body.dx-paper main svg [stroke="#6F8096"] { stroke: var(--text); }
-body.dx-paper main svg [fill="#6F8096"] { fill: var(--text); }
-body.dx-paper main svg [stroke="#B0454E"] { stroke: var(--red); }
-body.dx-paper main svg [fill="#B0454E"] { fill: var(--red); }
-body.dx-paper main svg [stroke="#E08A3C"] { stroke: var(--orange); }
-body.dx-paper main svg [fill="#E08A3C"] { fill: var(--orange); }

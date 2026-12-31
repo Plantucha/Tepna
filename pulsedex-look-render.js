@@ -16,6 +16,15 @@
      on <body>. This part copies the first into the second, so the app file stays as it is. */
   let N = null; // the finished result that the pages show
   let madeUp = false; // a recording of the example generator is open. Only Clear all removes a recording.
+  /* A drop of many files shows one recording and holds the others, and no draw names those. So the mark also reads the
+     names of the files that the reader gives. */
+  const MADE = /^RR_synthetic_/;
+  const given = (files) => {
+    if ([...(files || [])].some((f) => MADE.test(f.name || ''))) madeUp = true;
+    state();
+  };
+  doc.addEventListener('change', (e) => e.target && e.target.id === 'rawInput' && given(e.target.files), true);
+  doc.addEventListener('drop', (e) => e.target && e.target.closest && e.target.closest('#rawZone') && given(e.dataTransfer && e.dataTransfer.files), true);
   const prog = $('prog'),
     bar = $('exportBar');
   function state() {
@@ -588,7 +597,7 @@
   }
   function draw(r) {
     N = read(r);
-    if (/^RR_synthetic_/.test((r && r.fname) || '')) madeUp = true;
+    if (MADE.test((r && r.fname) || '')) madeUp = true;
     head();
     nightPage();
     hrvPage();

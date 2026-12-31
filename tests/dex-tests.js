@@ -94986,7 +94986,7 @@
           };
         };
         var doc = {
-          body: node('body'),
+          body: Object.assign(node('body'), { dataset: {} }),
           getElementById: (id) => (els[id] = els[id] || node(id)),
           querySelector: () => null,
           querySelectorAll: () => [],
@@ -119879,7 +119879,7 @@
       var nr = (env.sources || {})['cpapdex-night-render.js'] || '',
         side = function (src) {
           var said = {};
-          new Function('document', 'PLACES', 'TLS', 'say', 'var now, waits;\n' + src + '\nclear();')({ body: { classList: { remove: function () {} } } }, [], [], function (id, t) {
+          new Function('document', 'PLACES', 'TLS', 'say', 'var now, waits;\n' + src + '\nclear();')({ body: { classList: { remove: function () {} }, dataset: {} } }, [], [], function (id, t) {
             said[id] = t;
           });
           return [said.cxSideInfo, said.cxSideName];
@@ -229171,6 +229171,47 @@
         ['integrator-look-render.js', /RECS\.some\(\(r\) => \/\(\^\|_\)synthetic_\//],
         ['cpapdex-app.js', /EDF_FILES\[k\]\.madeUp/]
       ].forEach((q) => T.ok('2p · ' + q[0] + ' marks a page while one made-up file is in it', q[1].test(env.sources[q[0]] || '')));
+
+      T.ok(
+        '2p · PpgDex marks the page when a held session is made up, not only the shown one',
+        /dataset\.source = \[r, \.\.\.Object\.values\(allSessions\)\]\.some\(/.test(env.sources['ppgdex-app.js'] || '')
+      );
+      {
+        /* The reader gives three files and the page draws the first one, a real one. The mark follows the held file. */
+        const px = env.sources['pulsedex-look-render.js'] || '';
+        const body = /const given = (\(files\) => \{[\s\S]*?\n {2}\});/.exec(px);
+        const run = (names) =>
+          new Function(
+            'names',
+            'let madeUp = false; const MADE = /^RR_synthetic_/, state = () => {}; const given = ' + (body ? body[1] : '() => {}') + '; given(names.map((name) => ({ name }))); return madeUp;'
+          )(names);
+        T.eq('2p · PulseDex marks the page for a made-up file that it holds and does not show', run(['a_RR.txt', 'b_RR.txt', 'RR_synthetic_x.txt']), true);
+        T.eq('2p · CONTROL · PulseDex gives no mark for real files alone', run(['a_RR.txt', 'b_RR.txt']), false);
+        T.ok('2p · PulseDex reads the names at the file button and at a drop', /'change', \(e\) =>[^\n]*given\(e\.target\.files\)/.test(px) && /'drop', \(e\) =>[^\n]*given\(/.test(px));
+      }
+
+      /* Each app color that an earlier chart writes into the page has a darker ink on paper. */
+      const css2 = (env.docs || {})['dex-ui.css'] || '';
+      ['3DE0D0', '58A6FF', '39D98A', 'FFB84D', 'F0A860', 'FF6B7A', 'A78BFA', 'B98AFF', '5EC8B0', '14B8A6'].forEach((c) =>
+        T.eq('2p · the paper has a darker ink for #' + c + ' in each of its five places', css2.split('#' + c + '" i]').length - 1, 6)
+      );
+
+      /* A gray print shows no hue, so two series of one chart differ in form. */
+      const ig = env.sources['integrator-look-render.js'] || '';
+      const dash = /const DASH = (\{[^}]*\});/.exec(ig);
+      const vals = dash ? Object.values(new Function('return ' + dash[1])()) : [];
+      T.ok('2p · Integrator gives each app its own dashes', vals.length === 6 && new Set(vals).size === 6);
+      T.ok('2p · Integrator draws a position as a form and not as a color alone', /'p-back' : c === 'var\(--blue\)' \? 'p-other' : 'p-none'/.test(ig));
+      const gl = env.sources['glucodex-pages-render.js'] || '';
+      T.ok(
+        '2p · GlucoDex gives each kind of event its own form',
+        ['k-dot', 'k-open', 'k-sq'].every((k) => gl.includes("', '" + k + "']"))
+      );
+      const forms = /const CLASS_FORM = (\{[^}]*\});/.exec(env.sources['ecgdex-render.js'] || '');
+      const lane = forms ? Object.values(new Function('return ' + forms[1])()).map(String) : [];
+      T.ok('2p · ECGDex gives each beat class its own place in the lane', lane.length === 4 && new Set(lane).size === 4);
+      T.ok('2p · CPAPDex names the outline of an hour with no grade', /dx-screen">Gray<\/span><span class="dx-on-paper">Outline</.test(env.sources['cpapdex-night-render.js'] || ''));
+      T.ok('2p · HRVDex says which dashes are the difference', /Short dashes: Energy less Stress\./.test(env.srcHtml['HRVDex.src.html'] || ''));
 
       /* A word needs a limit. A heart-rate zone has none, and a flagged value has its word in the heading. */
       var ox = env.sources['oxydex-render.js'] || '';
