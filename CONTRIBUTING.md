@@ -452,7 +452,7 @@ Thank you. You do not need an invitation: make a fork and open a pull request ag
 2. In the text of the pull request: `Fleet-Session: outside`. Our own sessions write their name there.
 3. In a new file `changes/<date>-<name>.md`, when you change code: one line that says what changes for the user. `changes/README.md` shows the form.
 
-The same check wants short, plain sentences. If a line is absent or the check finds a long sentence, we help you. It does not stop your change.
+The same check wants short, plain sentences. Your change waits until the check is green, and we help you with the text.
 
 **What you do not need to do.** Change the `.js` and `.src.html` files only. Do not commit the built pages (`OxyDex.html` and the others), the files in `provenance/` or the expected outputs in `uploads/`. We regenerate the fixtures and the built pages. A change below `.github/` does not go in from a fork: we make it again in a pull request of our own. Until we do that, some checks on your pull request can fail for this reason alone.
 

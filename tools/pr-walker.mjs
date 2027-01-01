@@ -175,6 +175,8 @@ export const OUTSIDE_WHY = 'outside, needs a reader';
 export function isOutside(p) {
   return !p || p.isCrossRepository !== false;
 }
+/** Our own merges. Only the body of our own PR closes a row or wakes a bird. */
+export const ownMerges = (merges) => (merges || []).filter((x) => !isOutside(x));
 /* true or false from the combined status of a commit; null when nobody could read it. */
 export function outsideRead(read) {
   try {
@@ -586,8 +588,7 @@ export function snapshot() {
     const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName,isCrossRepository']));
     mainMovedAtMs = newestMergeMs(all);
     const row = (x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) });
-    /* Only the body of our own PR closes a row or wakes a bird. */
-    const own = all.filter((x) => !isOutside(x));
+    const own = ownMerges(all);
     merged = newestMerges(own, MERGED_WINDOW).map(row);
     older = newestMerges(own, MERGED_SCAN).slice(MERGED_WINDOW).map(row); // for `mergesToClose` only: no wake may read an old merge
   } catch {
@@ -2267,6 +2268,14 @@ function selftest() {
     eq(src.split('title,body,' + "isCrossRepository'").length, 2, 'outside: the open list asks GitHub for the field');
     eq(src.split('outside: ' + 'isOutside(p),').length, 2, 'outside: the snapshot passes the field on');
     eq(src.split('mergedAt,headRefName,' + "isCrossRepository'").length, 2, 'outside: the merged list asks for the field');
+    eq(
+      ownMerges([{ number: 1, isCrossRepository: true }, { number: 2, isCrossRepository: false }, { number: 3 }])
+        .map((x) => x.number)
+        .join(','),
+      '2',
+      'outside: a merged fork PR closes no row and wakes no bird'
+    );
+    eq(src.split('const own = ' + 'ownMerges(all);').length, 2, 'outside: the snapshot filters the merged list');
     eq(src.split('newestMerges(' + 'own, ').length, 3, 'outside: both merge windows read our own merges only');
     for (const call of ['const inFlight = ' + 'ownPrs.find(', 'residuePrInFlight(' + 'ownPrs, ', 'const regenOpen = ' + 'ownPrs.find('])
       eq(src.split(call).length, 2, `outside: ${call} reads our own PRs only`);
