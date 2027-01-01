@@ -136296,6 +136296,37 @@
           ),
           /rs-val ([a-z]*)"/
         );
+      /* The word above hides the class itself, and the style sheets color one class name in each place. `.rs-val.good`
+         has no rule, so a good value at the top of the page needs `ok` (Tern #33060). */
+      var rawClass = (part, re) => ((part || '').match(re) || [])[1];
+      T.eq(
+        'a good value has the class that the style sheet colors: at the top of the page, in the row, the tile, the page of the night and the bench',
+        [
+          rawClass(
+            partOf(
+              page((n) => Object.assign(n.stats, { meanSpo2: 96 })),
+              '<div class="readiness-subscore">',
+              'SpO₂'
+            ),
+            /rs-val ([a-z]*)"/
+          ),
+          kpi(M.row(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), 'SpO₂'),
+          rawClass(partOf(M.summary(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), '<div class="ss-kpi ', 'Mean SpO₂'), /^([a-z]*)"/),
+          rawClass(
+            partOf(
+              M.detail(
+                night((n) => Object.assign(n.stats, { meanSpo2: 96 })),
+                0
+              ),
+              '<div class="metric ',
+              'Mean SpO₂'
+            ),
+            /^metric-primary ([a-z]*)"/
+          ),
+          rawClass(partOf(win.oxyHeroBenchCard(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), '<div class="opc-kpi ', 'Mean SpO₂'), /^opc-([a-z]*)"/)
+        ],
+        ['ok', 'ok', 'good', 'good', 'good']
+      );
       var at = function (metres, fn) {
         var was = win.altitude();
         win.setAltitude(metres);
