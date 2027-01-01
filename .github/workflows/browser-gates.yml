@@ -292,7 +292,8 @@ jobs:
   page-export:
     needs: [page-export-list, page-export-app]
     # A failed list job gives an empty list, and this job then runs and exits 2.
-    if: always() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/merge-queue/') && needs.page-export-list.outputs.apps != '[]'
+    # A push that stops this run stops this job too, so an old head gets no late red mark.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'mergify/merge-queue/') && needs.page-export-list.outputs.apps != '[]' }}
     runs-on: ubuntu-latest
     # One download of small files and one Node program. The cap is that of `changes`.
     timeout-minutes: 7

@@ -2,43 +2,76 @@
  "differences": [
   {
    "name": "absence differs | page | Shared time, two sources or more | j:window.overlapMin",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "single": 1
+   }
   },
   {
    "name": "page only | page | #mat.ix-g>.bars>.v | j:#mat|#",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 2
+   }
   },
   {
    "name": "page only | page | Confirmed breathing events | j:#ovh",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 2
+   }
   },
   {
    "name": "page only | page | Confirmed events | j:#ovh",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 1
+   }
   },
   {
    "name": "page only | page | ECGDex · Jun # | j:#pov|ECGDex · Jun #|OxyDex · Jun #",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 1
+   }
   },
   {
    "name": "page only | page | Nights with both values | j:#gn",
-   "why": "The export holds the correlation of glucose and heart rhythm from three nights on. With fewer nights the page shows the count of nights, and the export holds no such finding."
+   "why": "The export holds the correlation of glucose and heart rhythm from three nights on. With fewer nights the page shows the count of nights, and the export holds no such finding.",
+   "states": {
+    "night": 1,
+    "night-report": 1,
+    "made-7": 1,
+    "made-cpap": 1
+   }
   },
   {
    "name": "page only | page | Overlap coverage | j:#ovh",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 2
+   }
   },
   {
    "name": "page only | page | Overlap coverage | j:#shp",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 1
+   }
   },
   {
    "name": "page only | page | Shared part of the time | j:#shp",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 1
+   }
   },
   {
    "name": "page only | page | Shared time, oximeter and heart | j:#ovh",
-   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs"
+   "residue": "2026-12-27-the-fusion-export-drops-the-staging-the-alignment-and-the-pairs",
+   "states": {
+    "gaps": 1
+   }
   }
  ],
  "texts": {

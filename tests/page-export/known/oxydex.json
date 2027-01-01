@@ -2,27 +2,91 @@
  "differences": [
   {
    "name": "absence differs | page | Deep ~est | j:n#newMetrics.stageProxy.nremDeepMin",
-   "why": "No page shows an amount of deep sleep. The export keeps the field."
+   "why": "No page shows an amount of deep sleep. The export keeps the field.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-alone": 1,
+    "back-after-a-file": 2,
+    "back-many": 3
+   }
   },
   {
    "name": "absence differs | page | Nrem Deep Min | j:n#newMetrics.stageProxy.nremDeepMin",
-   "why": "No page shows an amount of deep sleep. The export keeps the field."
+   "why": "No page shows an amount of deep sleep. The export keeps the field.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-alone": 1,
+    "back-after-a-file": 2,
+    "back-many": 3
+   }
   },
   {
    "name": "absence differs | page | Nrem Deep Pct | j:n#newMetrics.stageProxy.nremDeepPct",
-   "why": "No page shows an amount of deep sleep. The export keeps the field."
+   "why": "No page shows an amount of deep sleep. The export keeps the field.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-alone": 1,
+    "back-after-a-file": 2,
+    "back-many": 3
+   }
   },
   {
    "name": "absence differs | page | Nrem Deep Sec | j:n#newMetrics.stageProxy.nremDeepSec",
-   "why": "No page shows an amount of deep sleep. The export keeps the field."
+   "why": "No page shows an amount of deep sleep. The export keeps the field.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-alone": 1,
+    "back-after-a-file": 2,
+    "back-many": 3
+   }
   },
   {
    "name": "page only | page | Asleep / Awake · #-s epochs | j:n#newMetrics.sleepWake.unscoredMin",
-   "residue": "2026-12-29-the-oxydex-export-has-no-count-of-unscored-epochs-and-no-sample-rate"
+   "residue": "2026-12-29-the-oxydex-export-has-no-count-of-unscored-epochs-and-no-sample-rate",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-after-a-file": 1
+   }
   },
   {
    "name": "page only | page | Sample rate | j:n#stats.sampleRateHz",
-   "residue": "2026-12-29-the-oxydex-export-has-no-count-of-unscored-epochs-and-no-sample-rate"
+   "residue": "2026-12-29-the-oxydex-export-has-no-count-of-unscored-epochs-and-no-sample-rate",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many": 3,
+    "absent-gap": 1,
+    "absent-lossy": 1,
+    "setting-profile": 1,
+    "back-alone": 1,
+    "back-after-a-file": 2,
+    "back-many": 3
+   }
   }
  ],
  "texts": {

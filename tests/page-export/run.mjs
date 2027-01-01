@@ -169,7 +169,7 @@ async function runApp(app) {
     for (const b of bad) console.log('  FAULT ' + b.filter(Boolean).join(' :: '));
     for (const k of old) console.log('  note: a listed text did not come: ' + k);
     suggest.known = {
-      differences: [...a.faults.values()].filter((f) => f.word !== 'unmatched').map((f) => ({ name: f.name, seen: f.seen, states: [...f.states] })),
+      differences: [...a.faults.values()].filter((f) => f.word !== 'unmatched').map((f) => ({ name: f.name, seen: f.seen, states: Object.fromEntries(f.states) })),
       texts: [...a.texts.keys()].sort()
     };
     save();

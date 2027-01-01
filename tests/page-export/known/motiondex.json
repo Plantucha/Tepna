@@ -2,35 +2,81 @@
  "differences": [
   {
    "name": "absence differs | page | # | j:recording.timing.ppm",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "seam": 1
+   }
   },
   {
    "name": "absence differs | page | Activity counts | j:#total",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "back-one": 1,
+    "back-many": 1,
+    "back-seam": 1,
+    "back-hole": 1,
+    "back-still": 1,
+    "back-wrist": 1,
+    "back-short": 1,
+    "back-long": 1
+   }
   },
   {
    "name": "absence differs | page | Arm acceleration | j:recording.timing.ppm",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "seam": 1
+   }
   },
   {
    "name": "different | page | #btv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "back-one": 1,
+    "back-many": 1,
+    "back-seam": 1,
+    "back-hole": 1,
+    "back-still": 1,
+    "back-short": 1
+   }
   },
   {
    "name": "different | page | #rtv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "back-one": 1,
+    "back-many": 1,
+    "back-seam": 1,
+    "back-hole": 1,
+    "back-still": 1,
+    "back-short": 1
+   }
   },
   {
    "name": "different | page | #tlv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "back-one": 1,
+    "back-many": 1,
+    "back-seam": 1,
+    "back-hole": 1,
+    "back-still": 1,
+    "back-short": 1
+   }
   },
   {
    "name": "page only | page | # | j:#axis|chestAcc",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "seam": 1
+   }
   },
   {
    "name": "page only | page | Chest acceleration | j:#axis|chestAcc",
-   "why": "A repair of this difference is in its own pull request."
+   "why": "A repair of this difference is in its own pull request.",
+   "states": {
+    "seam": 1
+   }
   }
  ],
  "texts": {

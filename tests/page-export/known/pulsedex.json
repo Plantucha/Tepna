@@ -2,79 +2,224 @@
  "differences": [
   {
    "name": "absence differs | exports | l:AMo# | c:AMo#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "flat-window": 1,
+    "seam": 1
+   }
   },
   {
    "name": "absence differs | exports | l:MxDMn | c:MxDMn",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "flat-window": 1,
+    "seam": 1
+   }
   },
   {
    "name": "absence differs | exports | l:SD# | c:SD#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "ectopic": 2
+   }
   },
   {
    "name": "absence differs | exports | l:pNN# | c:pNN#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "ectopic": 1
+   }
   },
   {
    "name": "absence differs | exports | l:rMSSD | c:rMSSD",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "ectopic": 1
+   }
   },
   {
    "name": "different | page | Banner.ctx-banner>.ctx-main>div>.ctx-why | s:#spanMin",
-   "residue": "2026-12-29-pulsedex-shows-two-lengths-for-one-short-recording"
+   "residue": "2026-12-29-pulsedex-shows-two-lengths-for-one-short-recording",
+   "states": {
+    "no-stamp": 1
+   }
   },
   {
    "name": "different | page | HF power | s:specWindows",
-   "residue": "2026-12-31-two-pulsedex-power-cards-count-windows-with-no-frequency-result"
+   "residue": "2026-12-31-two-pulsedex-power-cards-count-windows-with-no-frequency-result",
+   "states": {
+    "flat-window": 1
+   }
   },
   {
    "name": "different | page | LF power | s:specWindows",
-   "residue": "2026-12-31-two-pulsedex-power-cards-count-windows-with-no-frequency-result"
+   "residue": "2026-12-31-two-pulsedex-power-cards-count-windows-with-no-frequency-result",
+   "states": {
+    "flat-window": 1
+   }
   },
   {
    "name": "different | page | Recording | s:#spanMin",
-   "residue": "2026-12-29-pulsedex-shows-two-lengths-for-one-short-recording"
+   "residue": "2026-12-29-pulsedex-shows-two-lengths-for-one-short-recording",
+   "states": {
+    "no-stamp": 1
+   }
   },
   {
    "name": "name differs | exports | l:AMo# | c:AMo#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:CV | c:CV",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "flat-window": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:Mean RR | c:Mean RR",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "flat-window": 1,
+    "seam": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:Measurement HR | c:HR",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "flat-window": 1,
+    "seam": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:Mode | c:Mode",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "seam": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:MxDMn | c:MxDMn",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:SD# | c:SD#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 2,
+    "one-night-print": 2,
+    "nights": 2,
+    "few-nights": 2,
+    "gap": 2,
+    "flat-window": 2,
+    "profile": 2,
+    "compare": 2,
+    "welltory": 2
+   }
   },
   {
    "name": "name differs | exports | l:SDNN | c:SDNN",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "ectopic": 1,
+    "flat-window": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:pNN# | c:pNN#",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "flat-window": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   },
   {
    "name": "name differs | exports | l:rMSSD | c:rMSSD",
-   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own."
+   "why": "The daily line reads the 5-minute windows and the CSV reads the whole recording. The daily line names its basis in a column of its own.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "nights": 1,
+    "few-nights": 1,
+    "gap": 1,
+    "flat-window": 1,
+    "profile": 1,
+    "compare": 1,
+    "welltory": 1
+   }
   }
  ],
  "texts": {

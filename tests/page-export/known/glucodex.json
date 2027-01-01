@@ -2,27 +2,75 @@
  "differences": [
   {
    "name": "different | page | Left: the value at the blue line. Drag t | j:#at|#hex",
-   "residue": "2026-12-31-glucodex-shows-four-decimals-for-a-file-in-mmol"
+   "residue": "2026-12-31-glucodex-shows-four-decimals-for-a-file-in-mmol",
+   "states": {
+    "mmol-file": 1,
+    "switches": 1
+   }
   },
   {
    "name": "different | page | Lows at night | c:Nocturnal hypos|Value",
-   "why": "The page shows a dash and the CSV says 'no night covered'. Both say that no value exists."
+   "why": "The page shows a dash and the CSV says 'no night covered'. Both say that no value exists.",
+   "states": {
+    "three-hours": 1
+   }
   },
   {
    "name": "different | page | One row for each day. Left: the glucose | j:#at|#hex",
-   "residue": "2026-12-31-glucodex-shows-four-decimals-for-a-file-in-mmol"
+   "residue": "2026-12-31-glucodex-shows-four-decimals-for-a-file-in-mmol",
+   "states": {
+    "mmol-file": 13,
+    "switches": 13
+   }
   },
   {
    "name": "page only | page | GVP | ",
-   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field"
+   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field",
+   "states": {
+    "one": 1,
+    "one-print": 1,
+    "all": 1,
+    "all-print": 1,
+    "sixty-days": 1,
+    "one-day": 1,
+    "food-days": 1,
+    "gaps": 1,
+    "three-hours": 1,
+    "mmol-file": 1,
+    "mmol-shown": 1,
+    "lab-shift": 1,
+    "switches": 1
+   }
   },
   {
    "name": "page only | page | Path length | ",
-   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field"
+   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field",
+   "states": {
+    "one": 1,
+    "one-print": 1,
+    "all": 1,
+    "all-print": 1,
+    "sixty-days": 1,
+    "one-day": 1,
+    "food-days": 1,
+    "gaps": 1,
+    "three-hours": 1,
+    "mmol-file": 1,
+    "mmol-shown": 1,
+    "lab-shift": 1,
+    "switches": 1
+   }
   },
   {
    "name": "page only | page | — Fusion (ECGDex) — | c:Fusion (ECGDex)|Notes##",
-   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field"
+   "residue": "2026-12-29-three-groups-of-glucodex-numbers-have-no-export-field",
+   "states": {
+    "all": 4,
+    "all-print": 4,
+    "food-days": 2,
+    "mmol-shown": 4,
+    "lab-shift": 4
+   }
   }
  ],
  "texts": {

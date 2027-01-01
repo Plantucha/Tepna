@@ -104,19 +104,26 @@ const legs = {
   'the known list': (ok) => {
     const s = two([T('.rate', '5.0 per hour')]),
       name = [...audit(E, s).faults.keys()][0],
-      row = (o) => ({ ...LIST, differences: [{ name, ...o }] });
+      row = (o) => ({ ...LIST, differences: [{ name, states: { a: 1 }, ...o }] });
     ok(!faults(s, row({ why: 'a reason' })).length, 'a listed difference passes');
     ok(has(faults(s, row({})), 'no residue key and no reason'), 'a row needs its reason');
     ok(has(faults(two(), row({ why: 'a reason' })), 'known difference that is gone'), 'a gone difference fails');
+    ok(has(faults(s, row({ why: 'a reason', states: undefined })), 'names no state'), 'a row needs its states');
+    /* A listed fault hides nothing in another state, and no second one in its own state. */
+    const both = [s[0], state('b', B, [T('.rate', '5.0 per hour')])];
+    ok(has(faults(both, row({ why: 'a reason' })), 'b 1, listed 0'), 'a listed fault in another state is a new fault');
+    ok(!faults(both, row({ why: 'a reason', states: { a: 1, b: 1 } })).length, 'a row can name two states');
+    ok(has(faults(s, row({ why: 'a reason', states: { a: 1, b: 1 } })), 'b: 0 now, 1 listed'), 'a fault that left one state is gone there');
+    ok(has(faults(two([T('.rate', '5.0 per hour'), T('.rate', '6.0 per hour')]), row({ why: 'a reason' })), 'a 2, listed 1'), 'a second fault in the same state is a new fault');
     const u = two([T('.new', '17 beats')]),
       un = [...audit(E, u).faults.keys()][0];
-    ok(has(faults(u, { ...LIST, differences: [{ name: un, why: 'a reason' }] }), 'unmatched'), 'no row can hold an unmatched number');
+    ok(has(faults(u, { ...LIST, differences: [{ name: un, why: 'a reason', states: { a: 1 } }] }), 'unmatched'), 'no row can hold an unmatched number');
   },
   'five plants': (ok) => {
     const got = plants(E, two(), LIST);
     for (const k of ['page', 'export', 'lost', 'zero', 'other']) ok(got[k], 'plant ' + k);
     /* A plant that only repeats a fault of the known list is no plant. */
-    const every = ['.rate', '.count', '.mean'].flatMap((at) => ['j:rate', 'j:n', 'j:of', 'j:mean'].map((r) => ({ name: `different | page | ${at} | ${r}`, why: 'a reason' })));
+    const every = ['.rate', '.count', '.mean'].flatMap((at) => ['j:rate', 'j:n', 'j:of', 'j:mean'].map((r) => ({ name: `different | page | ${at} | ${r}`, why: 'a reason', states: { a: 9, b: 9 } })));
     ok(!plants(E, two(), { ...LIST, differences: every }).page, 'a fault of the known list does not count as a plant');
   },
   'one changed digit': (ok) => {

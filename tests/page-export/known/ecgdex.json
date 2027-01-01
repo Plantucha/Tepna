@@ -2,87 +2,238 @@
  "differences": [
   {
    "name": "absence differs | exports | c:Expected rMSSD | j:personalization.expectedRMSSDForAge",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | exports | c:VO₂max adj | j:personalization.vo#maxAdjusted",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | exports | c:VO₂max base | j:personalization.vo#maxBase",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | exports | j:sleep.stageMinutes.Deep | y:Deep",
-   "why": "Light and Deep hold no value in the JSON, and stageMinutesNote gives the reason. The CSV holds the minutes that the staging counted."
+   "why": "Light and Deep hold no value in the JSON, and stageMinutesNote gives the reason. The CSV holds the minutes that the staging counted.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "absence differs | exports | j:sleep.stageMinutes.Light | y:Light",
-   "why": "Light and Deep hold no value in the JSON, and stageMinutesNote gives the reason. The CSV holds the minutes that the staging counted."
+   "why": "Light and Deep hold no value in the JSON, and stageMinutesNote gives the reason. The CSV holds the minutes that the staging counted.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "absence differs | page | Expected rMSSD | j:personalization.expectedRMSSDForAge",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | page | VO₂max Est | j:personalization.vo#maxAdjusted",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | page | VO₂max adj | j:personalization.vo#maxAdjusted",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "absence differs | page | VO₂max base | j:personalization.vo#maxBase",
-   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it."
+   "why": "The value of the JSON comes from an assumed profile, and personalization.assumedDefaults names each assumed field. The page and the CSV show no value for it.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1
+   }
   },
   {
    "name": "different | exports | c:Beats (NN) | r:n",
-   "why": "The file of intervals leaves out each interval across a gap, a removed beat or a clock step. The page names that count in the text of the button."
+   "why": "The file of intervals leaves out each interval across a gap, a removed beat or a clock step. The page names that count in the text of the button.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "absent-gap": 1,
+    "absent-short": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "different | page | #aOKmsg.alert-body | j:recording.beats",
-   "why": "The message is about the file that the user loaded last. The numbers below it are about the selected recording."
+   "why": "The message is about the file that the user loaded last. The numbers below it are about the selected recording.",
+   "states": {
+    "many-1": 1
+   }
   },
   {
    "name": "different | page | #aOKmsg.alert-body | j:recording.durationMin",
-   "why": "The message is about the file that the user loaded last. The numbers below it are about the selected recording."
+   "why": "The message is about the file that the user loaded last. The numbers below it are about the selected recording.",
+   "states": {
+    "many-1": 1
+   }
   },
   {
    "name": "different | page | #ecgChipNamespan | j:quality.fileSpanMin",
-   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so."
+   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "different | page | #ovRange.dx-when | j:#clock|end|#",
-   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so."
+   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "different | page | #ovRange.dx-when | j:quality.fileSpanMin",
-   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so."
+   "why": "The page gives the length and the end of the file. The JSON leaves out the cut edges, and quality.coverageNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "name differs | exports | c:Mean HR | j:hrv.time.hr",
-   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so."
+   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-2": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "name differs | exports | c:SDNN | j:hrv.time.sdnn",
-   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so."
+   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "name differs | exports | c:pNN# | j:hrv.time.pnn#",
-   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so."
+   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "name differs | exports | c:rMSSD | j:hrv.time.rmssd",
-   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so."
+   "why": "The CSV holds the value of the whole recording and the JSON holds the median of the five-minute windows. hrv.time.windowNote says so.",
+   "states": {
+    "one-night": 1,
+    "one-night-print": 1,
+    "many-1": 1,
+    "many-2": 1,
+    "many-3": 1,
+    "setting-profile": 1
+   }
   },
   {
    "name": "other record | exports | h:start | j:#startS",
-   "why": "The buttons save a file of the recording in the page. The loaded export stands in its own card."
+   "why": "The buttons save a file of the recording in the page. The loaded export stands in its own card.",
+   "states": {
+    "back-after-a-file": 1
+   }
   },
   {
    "name": "other record | page | a number of an earlier recording beside the loaded export",
-   "why": "The page keeps the earlier recording below the card of the loaded export."
+   "why": "The page keeps the earlier recording below the card of the loaded export.",
+   "states": {
+    "back-after-a-file": 45
+   }
   }
  ],
  "texts": {

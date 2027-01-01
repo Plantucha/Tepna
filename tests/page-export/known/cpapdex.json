@@ -2,63 +2,108 @@
  "differences": [
   {
    "name": "absence differs | page | # | j:crossNight.metrics.residualAHI.central.sd",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | # | j:crossNight.metrics.usageHours.trend.slopePerDay",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | AHI, # Nights | j:crossNight.metrics.residualAHI.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | AHI, # Nights | j:crossNight.metrics.residualAHI.central.sd",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.centralIndex.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.largeLeakPct.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.odi.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.periodicBreathingPct.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.residualAHI.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Longitudinal | j:crossNight.metrics.usageHours.central.mean",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "absence differs | page | Usage Trend, # Days | j:crossNight.metrics.usageHours.trend.slopePerDay",
-   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights."
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
   },
   {
    "name": "page only | page | # | j:#no pooled mean in n#",
-   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both."
+   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both.",
+   "states": {
+    "two-sessions": 1
+   }
   },
   {
    "name": "page only | page | Mean SpO₂ | j:#no pooled mean in n#",
-   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both."
+   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both.",
+   "states": {
+    "two-sessions": 2
+   }
   },
   {
    "name": "page only | page | S# | j:#sessEv|#",
-   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export"
+   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export",
+   "states": {
+    "copies": 2
+   }
   },
   {
    "name": "page only | page | Sessions | j:#sessEv|#",
-   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export"
+   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export",
+   "states": {
+    "copies": 2
+   }
   }
  ],
  "texts": {

@@ -2,39 +2,66 @@
  "differences": [
   {
    "name": "different | page | #inferBannerdiv | j:crossNight.metrics.hrRest.n",
-   "why": "The page counts the made-up recording and says so in the same text. The summary of the JSON leaves it out."
+   "why": "The page counts the made-up recording and says so in the same text. The summary of the JSON leaves it out.",
+   "states": {
+    "kinds": 1
+   }
   },
   {
    "name": "different | page | #inferBannerdiv>strong | j:crossNight.metrics.hrRest.central.max",
-   "why": "The page counts the made-up recording and says so in the same text. The summary of the JSON leaves it out."
+   "why": "The page counts the made-up recording and says so in the same text. The summary of the JSON leaves it out.",
+   "states": {
+    "kinds": 2
+   }
   },
   {
    "name": "different | page | 📐 | j:#noMx",
-   "residue": "2026-12-29-the-hrvdex-json-gives-an-mxdmn-value-that-the-page-refuses"
+   "residue": "2026-12-29-the-hrvdex-json-gives-an-mxdmn-value-that-the-page-refuses",
+   "states": {
+    "no-unit": 1
+   }
   },
   {
    "name": "page only | page | 📉 | c:@new|Recov Index",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   },
   {
    "name": "page only | page | 📉 | c:@new|Recov Index n",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   },
   {
    "name": "page only | page | 📉 | s:@new|d_ari",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   },
   {
    "name": "page only | page | 📉 | s:@new|d_ari_n",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   },
   {
    "name": "page only | page | 📊 | c:@new|SDNN Z",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   },
   {
    "name": "page only | page | 📊 | s:@new|d_sdnn_z",
-   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view."
+   "why": "The alert reads the newest recording of the log and prints its time. The files hold only the recordings of the chosen view.",
+   "states": {
+    "scope-morning": 1
+   }
   }
  ],
  "texts": {

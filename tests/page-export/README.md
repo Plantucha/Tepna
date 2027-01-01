@@ -31,7 +31,7 @@ The exit code is 0 for a pass, 1 for a fault and 2 when the test could not look.
 | `unmatched` | No rule takes this number. No list can hold it. |
 | a text that is no result and is not listed | A new limit, name or axis text needs a row in `known/`. |
 | a rule with no text | The page lost a text, or the rule is old. Delete the rule, or give it an `idle` reason. |
-| a known difference that is gone | Your change repaired it. Delete its row in `known/`. |
+| a known difference that is gone | Your change repaired it, in one state or in all. Delete that state, or delete the row. |
 | a scene with no compared number | The page showed nothing to compare. |
 
 ## A new number on a page
@@ -42,7 +42,7 @@ The exit code is 0 for a pass, 1 for a fault and 2 when the test could not look.
 4. If the text is no result, the rule says `skip: '<reason>'`, and `known/<app>.json` lists the text. Take the line from `out.json`.
 5. Run the app again.
 
-A real difference that you do not repair goes into `differences` in `known/<app>.json`. The row needs the key of its row in `briefs/RESIDUE.md`, or a `why` with the reason. **Never add a row to make a red run green without that reason.**
+A real difference that you do not repair goes into `differences` in `known/<app>.json`. The row needs the key of its row in `briefs/RESIDUE.md`, or a `why` with the reason. It also names each state and the count of the fault there (`states`). `--suggest` prints both. The same fault in another state is a new fault. **Never add a row to make a red run green without that reason.**
 
 ## In CI
 

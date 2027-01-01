@@ -71,9 +71,9 @@ export function audit(E, states) {
     reviewHits = (E.reviewRules || []).map(() => 0);
   const n = { all: 0, compared: 0, noExport: 0, unmatched: 0, notAResult: 0, pairs: 0 };
   const add = (f, s) => {
-    const o = faults.get(f.name) || { ...f, n: 0, states: new Set() };
+    const o = faults.get(f.name) || { ...f, n: 0, states: new Map() };
     o.n++;
-    o.states.add(s.label);
+    o.states.set(s.label, (o.states.get(s.label) || 0) + 1);
     faults.set(f.name, o);
   };
   for (const s of states) {
@@ -100,20 +100,38 @@ export function audit(E, states) {
   };
 }
 
+/* A listed row holds its fault in the states that it names only, and no more often than it says. */
+const held = (d, state) => (d?.states && Object.hasOwn(d.states, state) ? d.states[state] : 0);
 /** The result against the list of known differences. `whole` says that each scene ran, so a known difference that is absent is gone. */
 export function judge(a, known, whole = true) {
   const list = new Map(known.differences.map((d) => [d.name, d])),
     allowed = new Set(Object.entries(known.texts).flatMap(([why, l]) => l.map((t) => why + ' | ' + t)));
   const bad = [];
   for (const d of known.differences) {
+    if (!d.states || !Object.keys(d.states).length) bad.push(['known row that names no state', d.name, '']);
     if (!d.residue && !d.why) bad.push(['known row with no residue key and no reason', d.name, '']);
     if (d.name.startsWith('unmatched')) bad.push(['known row for an unmatched number', d.name, '']);
   }
-  for (const f of a.faults.values()) if (f.word === 'unmatched' || !list.has(f.name)) bad.push([f.name, [...f.states].slice(0, 4).join(', '), f.seen]);
+  for (const f of a.faults.values()) {
+    const more = [...f.states].filter(([s, n]) => f.word === 'unmatched' || n > held(list.get(f.name), s));
+    if (more.length)
+      bad.push([
+        f.name,
+        more
+          .slice(0, 4)
+          .map(([s, n]) => `${s} ${n}, listed ${held(list.get(f.name), s)}`)
+          .join('; '),
+        f.seen
+      ]);
+  }
   for (const [k, t] of a.texts) if (!allowed.has(k)) bad.push(['text that is no result and is not listed', t.state + ', ' + t.at.slice(-60), k]);
   for (const s of a.empty) bad.push(['scene with no compared number', s, '']);
   if (whole) {
-    for (const d of known.differences) if (!a.faults.has(d.name)) bad.push(['known difference that is gone', d.name, d.residue || d.why]);
+    for (const d of known.differences)
+      for (const [s, n] of Object.entries(d.states || {})) {
+        const now = a.faults.get(d.name)?.states.get(s) || 0;
+        if (now < n) bad.push(['known difference that is gone', d.name, `${s}: ${now} now, ${n} listed`, d.residue || d.why]);
+      }
     for (const r of a.idle) bad.push(['rule with no text and no reason', r, '']);
   }
   return { bad, old: whole ? [...allowed].filter((k) => !a.texts.has(k)) : [] };
@@ -141,7 +159,9 @@ function withText(s, i, q, which = LAST) {
 /* The names that a changed state adds. A name of the clean run or of the known list does not count. */
 function adds(E, s, old, word) {
   try {
-    return faultsOf(examine(E, s)).some((f) => (!word || f.word === word) && !old.has(f.name));
+    const now = new Map();
+    for (const f of faultsOf(examine(E, s))) if (!word || f.word === word) now.set(f.name, (now.get(f.name) || 0) + 1);
+    return [...now].some(([k, n]) => n > old(k, s.label));
   } catch {
     return false; // a table that cannot read the changed file shows no fault, so this place is no plant
   }
@@ -179,7 +199,9 @@ function filePlant(E, states, old, word, fits, change) {
 /** Five plants. Each must add a fault that neither the clean run nor the known list has. The result names the place of each one. */
 export function plants(E, states, known) {
   const own = states.filter((s) => !s.review && !s.noExport),
-    old = new Set([...audit(E, states).faults.keys(), ...known.differences.map((d) => d.name)]);
+    was = audit(E, states).faults,
+    list = new Map(known.differences.map((d) => [d.name, d])),
+    old = (name, state) => Math.max(was.get(name)?.states.get(state) || 0, held(list.get(name), state));
   const page = () => {
     for (const s of own)
       for (const q of examine(E, s).rows)

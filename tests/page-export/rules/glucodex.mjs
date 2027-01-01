@@ -827,7 +827,6 @@ export const rules = [
     t: R('^#N(?: %| m\\S+)?$'),
     to: (x) => dayOf(dayNo(x.row), p.replace('!', ''), p[0] === '!')
   })),
-  { at: /#glDayTables\S*q-note>b$/, before: 'the', t: R('^#N$'), to: ['j:#len|timeseries.perDay'], idle: 'the note of the days with no result has other words now' },
   // ── the days with no result: the same block stands on two pages ──
   { at: /#(glDayTables|dailyBody)\S*tbl-wrap>table>tbody>tr>td$/, col: 0, when: (x) => resOf(dayNo(x.t)) < 0, t: /^(\w{3} \d+ \w{3})(?:, \d{4})?$/, to: (x) => ['j:#dn|' + dayNo(x.t)] },
   {
