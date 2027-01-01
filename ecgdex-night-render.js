@@ -29,6 +29,7 @@
     'settling-edge': 'start of the recording while the sensor settles',
     'end-cut': 'end of the recording, left out as a precaution',
     'cvhr-exclusion-covers-most-of-span': 'more than half of the recording is too close to a stretch with no usable beat',
+    'surges-less-than-25-s-apart': 'surges come less than 25 seconds apart',
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
     'clock-seam': 'the clock jumps here',

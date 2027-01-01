@@ -88020,11 +88020,13 @@
          audit's defect exactly (the same beats, the same events, a longer span, a smaller index), and
          it is why the assertions below pin the denominator EQUAL to the base and the span LARGER. */
       if (typeof D.analyze === 'function' && typeof D.genSynthetic === 'function') {
-        var rec = D.genSynthetic({ durSec: 3 * HOUR });
+        /* Two hours hold the surges that are 28 s apart. The third hour of this record adds surges that
+           are 24 s apart, and such a night has no index (Tern #33138). */
+        var rec = D.genSynthetic({ durSec: 2 * HOUR });
         var rB = D.analyze(rec, function () {});
         /* The fold stands far from the noise of this record. That noise is a hole too, and two holes
            side by side share a part of their mirror windows. */
-        var mid = Math.floor(rec.int16.length * 0.4);
+        var mid = Math.floor(rec.int16.length * 0.7);
         var rG = D.analyze(Object.assign({}, rec, { gaps: [{ idx: mid, ms: 1.5 * HOUR * 1000 }] }), function () {});
         var spanG = rG.tt && rG.tt[rG.tt.length - 1];
         var spanB = rB.tt && rB.tt[rB.tt.length - 1];
@@ -88065,16 +88067,16 @@
           var xB = build(rB, { rich: true }) || {};
           var xG = build(rG, { rich: true }) || {};
           var xPlain = build(rG, {}) || {};
-          /* The record holds noise, and the search leaves that out (Tern #29919). The hours are 2.83 and
-             2.82 of 3 for that reason, so the floor is 2.75. */
+          /* The record holds noise, and the search leaves that out (Tern #29919). The hours are 1.92 and
+             1.89 of 2 for that reason, so the floor is 1.85. */
           T.ok(
-            'export · apnea.cvhrHours REACHES the rich export on a long night (≈ 3 observed hours)',
-            xB.apnea && xB.apnea.cvhrHours > 2.75 && xB.apnea.cvhrHours <= 3.05,
+            'export · apnea.cvhrHours REACHES the rich export on a long night (≈ 2 observed hours)',
+            xB.apnea && xB.apnea.cvhrHours > 1.85 && xB.apnea.cvhrHours <= 2.05,
             'cvhrHours ' + (xB.apnea && xB.apnea.cvhrHours)
           );
           T.ok(
-            'export · …and still reads the OBSERVED ≈ 3 h on the gap night whose span is 4.5 h',
-            xG.apnea && xG.apnea.cvhrHours > 2.75 && xG.apnea.cvhrHours <= 3.05,
+            'export · …and still reads the OBSERVED ≈ 2 h on the gap night whose span is 3.5 h',
+            xG.apnea && xG.apnea.cvhrHours > 1.85 && xG.apnea.cvhrHours <= 2.05,
             'cvhrHours ' + (xG.apnea && xG.apnea.cvhrHours)
           );
           T.ok(
@@ -256550,6 +256552,226 @@
       T.ok('…and its seconds leave the hours of the index', late.denomSec > 150 && late.denomSec < 320, late.denomSec);
     });
 
+    group('Surge search — the peak belongs to its own dip, and fast surges have no index (Tern #33061)', 'ecgdex-dsp · ppgdex-dsp · detectCVHR · cvhrFromNN · known-answer', function (T) {
+      var E = env.ECGDSP,
+        P = env.PPGDSP;
+      if (!(E && E.detectCVHR && P && P.cvhrFromNN)) {
+        T.skip('ECGDSP and PPGDSP available', 'one of the two is not in this lane');
+        return;
+      }
+      // Made-up beats with a rate that the caller gives, one hour long.
+      var beats = function (rate) {
+        var nn = [],
+          tt = [],
+          t = 0.5,
+          seed = 11,
+          rnd = function () {
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            return seed / 4294967296;
+          };
+        while (t < 3600) {
+          var d = (60 / rate(t)) * (1 + 0.02 * Math.sqrt(-2 * Math.log(rnd() + 1e-12)) * Math.cos(2 * Math.PI * rnd()));
+          t += d;
+          nn.push(d * 1000);
+          tt.push(t);
+        }
+        return { nn: nn, tt: tt, end: t };
+      };
+      var even = function (size, apart) {
+        return beats(function (t) {
+          return 70 + size * Math.sin((2 * Math.PI * t) / apart);
+        });
+      };
+      // `fast` dips 20 s apart, and then `slow` dips 60 s apart that fall for 15 s and rise in 6 s
+      var mixed = function (fast, slow) {
+        return beats(function (t) {
+          if (t >= 600 && t < 600 + 20 * fast) return 58 - 10 * Math.sin((2 * Math.PI * (t - 600)) / 20);
+          for (var i = 0; i < slow; i++) {
+            var x = t - 1500 - 60 * i;
+            if (x >= -15 && x < 0) return 58 - (12 * (x + 15)) / 15;
+            if (x >= 0 && x < 6) return 46 + (22 * x) / 6;
+            if (x >= 6 && x < 16) return 68 - (x - 6);
+          }
+          return 58;
+        });
+      };
+      var nodes = [
+        ['ECGDex', E.detectCVHR],
+        ['PpgDex', P.cvhrFromNN]
+      ];
+      nodes.forEach(function (d) {
+        var run = function (b) {
+          return d[1](b.nn, b.tt, b.end);
+        };
+        [6, 8, 10].forEach(function (size) {
+          [31, 32, 33].forEach(function (apart) {
+            T.approx(d[0] + ' · surges of ' + size + ' bpm each ' + apart + ' s: the index is near the truth', run(even(size, apart)).index, 3600 / apart, 3);
+          });
+        });
+        T.approx(d[0] + ' · CONTROL · surges each 40 s', run(even(8, 40)).index, 90, 2);
+        var fast = run(even(8, 20));
+        T.eq(d[0] + ' · surges each 20 s have no index, with a reason of their own', fast.index + ' ' + fast.reason, 'null surges-less-than-25-s-apart');
+        var flat = run(
+          beats(function () {
+            return 60;
+          })
+        );
+        T.eq(d[0] + ' · a record with no surge keeps its 0 and has no reason', flat.index + ' ' + flat.reason, '0 null');
+        // the rule from its two sides: 4 fast dips or more, and more of them than counted surges
+        [
+          [3, 0, '0 surges, 0 null'],
+          [4, 0, '0 surges, null surges-less-than-25-s-apart'],
+          [4, 4, '4 surges, 4 null'],
+          [5, 4, '4 surges, null surges-less-than-25-s-apart'],
+          [5, 5, '5 surges, 5 null']
+        ].forEach(function (c) {
+          var r = run(mixed(c[0], c[1]));
+          T.eq(d[0] + ' · ' + c[0] + ' dips each 20 s and ' + c[1] + ' surges each 60 s', r.events.length + ' surges, ' + r.index + ' ' + r.reason, c[2]);
+        });
+        // the two known limits compare with the truth, so a later repair must change the guide
+        var a = run(even(8, 18)),
+          b = run(even(5, 24));
+        T.ok(d[0] + ' · KNOWN LIMIT · surges of 8 bpm each 18 s read far below the truth of 200', a.index !== null && a.index < 100, a.index);
+        T.ok(d[0] + ' · KNOWN LIMIT · surges of 5 bpm each 24 s read far below the truth of 150', b.index !== null && b.index < 75, b.index);
+      });
+      // the same beats to both apps
+      var list = [];
+      [5, 6, 8, 10].forEach(function (size) {
+        [14, 16, 18, 20, 22, 24, 25, 26, 28, 31, 32, 33, 40, 60, 80].forEach(function (apart) {
+          list.push(even(size, apart));
+        });
+      });
+      list.push(mixed(5, 4), mixed(4, 4), mixed(12, 20));
+      var both = { same: 0, shown: 0, absent: 0 };
+      list.forEach(function (b) {
+        var x = nodes.map(function (d) {
+          var r = d[1](b.nn, b.tt, b.end);
+          return JSON.stringify([r.events, r.index, r.reason]);
+        });
+        if (x[0] === x[1]) both.same++;
+        if (/,null,"surges/.test(x[0])) both.absent++;
+        else both.shown++;
+      });
+      T.eq('CROSS-NODE · the same beats give the same surges, index and reason in both apps', both.same, list.length);
+      T.ok('CROSS-NODE · ANTI-VACUITY · the list holds records with an index and records with none', both.shown > 20 && both.absent > 5, both.shown + ' ' + both.absent);
+
+      // ── the two readers of the same surges in ECGDex (Tern #33138) ──
+      // surges each 40 s for three hours, and in `fastIn` (seconds) dips each 20 s in their place
+      var axis = [];
+      for (var q = 0; q <= 10800; q++) axis.push(q);
+      var at = function (from, to, step) {
+        var v = [];
+        for (var x = from; x < to; x += step) v.push({ sec: x });
+        return v;
+      };
+      var secs = function (v) {
+        return v.map(function (e) {
+          return e.sec;
+        });
+      };
+      var change = function (events, fast) {
+        var c = E.surgeEscalation(events, 10800, 0, axis, null, fast);
+        return c.perHourThirds.join() + ' ' + c.escalationPct + ' ' + (c.escalationReason || null);
+      };
+      var slow = at(100, 7000, 40).concat(at(7300, 7700, 40)), // the last third holds 10 counted surges
+        dips = secs(at(8000, 8200, 20)); // and 10 fast dips
+      T.eq('CHANGE · CONTROL · with no fast dip the rates fall and the change is a number', change(slow, []), '88,85,10 -89 null');
+      T.eq('CHANGE · as many fast dips as surges in a third: the change stays', change(slow, dips), '88,85,10 -89 null');
+      T.eq(
+        'CHANGE · one fast dip more than the surges of one third: no rate there and no change, and the other thirds keep their rates',
+        change(slow, dips.concat(8200)),
+        '88,85, null surges-less-than-25-s-apart'
+      );
+      T.eq(
+        'CHANGE · the same in the middle third, which the percentage does not read',
+        change(at(100, 3500, 40).concat(at(7300, 10700, 40)), secs(at(5000, 5200, 20))),
+        '85,,85 null surges-less-than-25-s-apart'
+      );
+      T.ok('CHANGE · the text of the card does not say that the surges ease', !/eases|stable|escalates/.test(E.surgeEscalation(slow, 10800, 0, axis, null, dips.concat(8200)).label));
+
+      // a real count: surges each 40 s, and dips each 20 s for 30 minutes of the last third
+      var long = { nn: [], tt: [] };
+      for (var u = 0.5; u < 10800; ) {
+        var rate = u > 8400 && u < 10200 ? 58 - 10 * Math.sin((2 * Math.PI * (u - 9000)) / 20) : 60 + 8 * Math.sin((2 * Math.PI * u) / 40);
+        u += 60 / rate;
+        long.nn.push(60000 / rate);
+        long.tt.push(u);
+      }
+      var count = E.detectCVHR(long.nn, long.tt, u),
+        esc = E.surgeEscalation(count.events, 10800, 0, long.tt, count.leftOut, count.fastDips);
+      T.ok('CHANGE · a fast train of 30 minutes leaves the index of the night', count.index > 60 && count.reason === null && count.fastDips.length > 40, count.index + ' ' + count.fastDips.length);
+      var inLast = function (v) {
+        return v.filter(function (x) {
+          return x >= 7200;
+        }).length;
+      };
+      T.ok('CHANGE · CONTROL · in the last third the fast dips outnumber the surges', inLast(count.fastDips) > inLast(secs(count.events)), inLast(count.fastDips) + ' ' + inLast(secs(count.events)));
+      T.eq('CHANGE · …so the night keeps its index and has no change', esc.escalationPct + ' ' + esc.escalationReason + ' ' + esc.perHourThirds[2], 'null surges-less-than-25-s-apart null');
+
+      var windows = [
+          { tMin: 0, plv: 0.2 },
+          { tMin: 5, plv: 0.4 },
+          { tMin: 10, plv: 0.9 }
+        ],
+        pair = function (events, fast) {
+          var c = E.couplingBySurge(windows, events, undefined, fast);
+          return c.plvDuringSurges + ' ' + c.plvBaseline;
+        };
+      T.eq('COUPLING · CONTROL · no fast dip: two windows with no surge', pair([{ sec: 10 }], []), '0.2 0.65');
+      T.eq('COUPLING · a window with a fast dip only is in neither group', pair([{ sec: 10 }], [700]), '0.2 0.4');
+      T.eq('COUPLING · the window holds its first second and not the first second of the next one', pair([{ sec: 10 }], [600]) + ' | ' + pair([{ sec: 10 }], [599]), '0.2 0.4 | 0.2 0.9');
+      T.eq('COUPLING · a window with a counted surge stays one, also with a fast dip', pair([{ sec: 10 }], [20]), '0.2 0.65');
+      T.eq('COUPLING · each window with no surge holds a fast dip: no baseline', pair([{ sec: 10 }], [400, 700]), '0.2 null');
+
+      // the demo night of ECGDex: its second group of surges is 24 s apart
+      var demo = E.analyze(E.genSynthetic({ fs: 130, seed: 1 }));
+      T.eq(
+        'DEMO · the night with surges 24 s apart has no index and no change over the night, with the reason',
+        [demo.cvhr.index, demo.cvhr.reason, demo.surgeEsc.escalationPct, demo.surgeEsc.escalationReason].map(String).join(' '),
+        'null surges-less-than-25-s-apart null surges-less-than-25-s-apart'
+      );
+      T.ok('DEMO · the night does not "ease"', !/eases/.test(demo.surgeEsc.label), demo.surgeEsc.label);
+      // by hand: the windows with no counted surge, with and without the group of 24 s (minutes 120 to 152)
+      var lostIn = function (w) {
+          var n = 0;
+          for (var x = w.tMin * 60; x < w.tMin * 60 + 300; x++)
+            if (
+              (demo.cvhr.skipped || []).some(function (h) {
+                return x >= h.from && x <= h.to;
+              })
+            )
+              n++;
+          return n;
+        },
+        still = demo.crc.epochCRC.filter(function (w) {
+          return (
+            lostIn(w) <= 150 &&
+            !demo.cvhr.events.some(function (e) {
+              return e.sec >= w.tMin * 60 && e.sec < w.tMin * 60 + 300;
+            })
+          );
+        }),
+        meanOf = function (v) {
+          return +(
+            v.reduce(function (p, w) {
+              return p + w.plv;
+            }, 0) / v.length
+          ).toFixed(3);
+        },
+        calmOnly = still.filter(function (w) {
+          return w.tMin < 120 || w.tMin >= 155;
+        });
+      T.eq('DEMO · the baseline of the coupling leaves out the windows of the fast group', demo.crc.plvBaseline, meanOf(calmOnly));
+      T.ok('DEMO · ANTI-VACUITY · with those windows the baseline is another number', meanOf(still) !== meanOf(calmOnly), meanOf(still) + ' ' + meanOf(calmOnly));
+      T.ok('DEMO · CONTROL · surges are there to count', demo.cvhr.events.length > 20, demo.cvhr.events.length);
+      var out = (E.buildNodeExport || E._build)(demo, { rich: true }).apnea;
+      T.eq(
+        'DEMO · the export states both absences by name',
+        [out.cvhrIndex, out.cvhrReason, out.surgeEscalationPct, out.surgeEscalationReason].map(String).join(' '),
+        'null surges-less-than-25-s-apart null surges-less-than-25-s-apart'
+      );
+    });
+
     group('ECGDex surge search — its holes are the stretches of more than 10 s with no KEPT beat (Tern #29919)', 'ecgdex-dsp · detectCVHR · surgeHoles · ∅', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.surgeHoles === 'function')) {
@@ -256873,7 +257095,8 @@
 
         // 6 · the coupling inside and outside the surge windows, through `analyze` on made-up ECG
         var coupled = function (noisy, flat) {
-          var rec = D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }),
+          // two hours hold the surges 28 s apart only; the third hour adds surges 24 s apart
+          var rec = D.genSynthetic({ durSec: 7200, fs: 130, seed: 5 }),
             seed = 9;
           for (var k = 0; noisy && k < rec.int16.length; k++) {
             if (!noisy(k / 130)) continue;
