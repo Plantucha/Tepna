@@ -194,6 +194,7 @@ export const STEPS = [
   'verify:fixture-currency',
   'verify:check-dex-logic',
   'verify:browser-gate-selftest',
+  'verify:page-export-legs',
   'test:hooks'
 ];
 
