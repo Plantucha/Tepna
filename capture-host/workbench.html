@@ -5,8 +5,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vigil · Overview</title>
-<link rel="stylesheet" href="workbench.css">
+<!--head--><title>Vigil · Overview</title>
+<link rel="stylesheet" href="workbench.css"><!--/head-->
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -31,7 +31,7 @@
 <div class="brand"><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M1 17h7l3-6 4 14 5-23 6 28 5-19 4 9 2-3h8"/></svg><div><b>VIGIL</b><span>Research Workbench</span></div></div>
 <a href="workbench" data-k="o" aria-current="page"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-home"/></svg>Overview<kbd>g o</kbd></a>
 <a href="./#scope" data-k="l" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Live Scope<kbd>g l</kbd></a>
-<a href="./#nights" data-k="s" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Sessions<kbd>g s</kbd></a>
+<a href="workbench-sessions" data-k="s"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Sessions<kbd>g s</kbd></a>
 <a href="./#nights" data-k="a" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bars"/></svg>Analysis<kbd>g a</kbd></a>
 <a href="./#devices" data-k="e" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>Evidence<kbd>g e</kbd></a>
 <a href="./#storage" data-k="r" title="Opens the present monitor"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-disk"/></svg>Archive<kbd>g r</kbd></a>
@@ -41,13 +41,13 @@
 </nav>
 <main>
 <div class="ctx">
-<div class="f"><i>Showing</i>now</div>
+<!--ctx--><div class="f"><i>Showing</i>now</div>
 <div class="f"><i>Host time</i><span class="mono" id="hostTime"></span></div>
-<div class="f"><i>Last answer</i><span class="mono" id="lastAnswer"></span></div>
+<div class="f"><i>Last answer</i><span class="mono" id="lastAnswer"></span></div><!--/ctx-->
 <span class="sp"></span><span id="pill"></span><button id="theme" type="button">Light / dark</button>
 </div>
 <div class="body">
-<div class="head"><h1>Overview</h1><span class="sub">The state of the box now, and the record of the last night. It says nothing about the validity of a measurement.</span></div>
+<!--body--><div class="head"><h1>Overview</h1><span class="sub">The state of the box now, and the record of the last night. It says nothing about the validity of a measurement.</span></div>
 <div id="banner" role="status"></div>
 <div id="wait" class="pane" style="padding-top:14px"><div class="skel" style="width:60%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:45%"></div></div>
 <div id="view" hidden>
@@ -55,21 +55,21 @@
 <section class="pane warn" id="attPane" hidden><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-warn"/></svg>Needs attention</h2></div><table class="att"><tbody id="att"></tbody></table></section>
 <div class="cols c11">
 <section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Acquisition health</h2><span class="sp"></span><a href="./#devices">System</a></div><table class="facts"><tbody id="health"></tbody></table><details><summary id="moreT"></summary><table class="facts"><tbody id="more"></tbody></table></details><p class="note">A good host clock does not prove the clock of a sensor.</p></section>
-<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Recent nights</h2><span class="sp"></span><a href="./#nights">View all</a></div><div class="tw" id="recent"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Recent nights</h2><span class="sp"></span><a href="workbench-sessions">View all</a></div><div class="tw" id="recent"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div></section>
 </div>
 <div class="cols c21">
-<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg><span id="lnTitle">Last night, </span><span class="mono" id="lnName">…</span></h2><span id="lnAudit"></span><span class="sp"></span><a id="lnOpen" href="./#nights" hidden>Open the night</a></div><div class="plot" id="ln"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="leg" id="leg"></div><p class="note">The coverage of each device, not its signal.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg><span id="lnTitle">Last night, </span><span class="mono" id="lnName">…</span></h2><span id="lnAudit"></span><span class="sp"></span><a id="lnOpen" href="workbench-sessions" hidden>Open the night</a></div><div class="plot" id="ln"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div><div class="leg" id="leg"></div><p class="note">The coverage of each device, not its signal.</p></section>
 <section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Recorded</h2></div><div id="recorded"><div class="skel"></div><div class="skel"></div></div><p class="note">“Complete” compares a device with the span of its own file, and not with the night. The strip shows when its data ended.</p></section>
 </div>
 <div class="cols c21">
 <section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>Analyzers for this night</h2></div><div class="apps" id="apps"><div class="skel"></div></div><p class="note">“Opens” says that the input exists. It is not a grade of the result.</p></section>
 <section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-batt"/></svg>Batteries</h2><span class="dim sm">7 days</span></div><div id="batt"><div class="skel"></div><div class="skel"></div></div></section>
 </div>
-</div>
+</div><!--/body-->
 </div>
 </main>
 </div>
-<script src="workbench-shared.js"></script>
-<script src="workbench.js"></script>
+<!--scripts--><script src="workbench-shared.js"></script>
+<script src="workbench.js"></script><!--/scripts-->
 </body>
 </html>

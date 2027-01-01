@@ -19,7 +19,9 @@ const WB = (() => {
     CPAP: ['CPAP card', 'devices'],
     'GATT table': ['Bluetooth table', 'devices']
   };
-  const MEASURED = '<span class="ev ev-measured" role="img" aria-label="Measured" title="Measured"></span>';
+  const MEASURED = '<span class="ev ev-measured" role="img" aria-label="Measured" title="Measured"></span><span class="evw">measured</span>';
+  // The nights have a page here. Each other place is still a view of the present monitor.
+  const hrefOf = (to) => (to === 'nights' ? 'workbench-sessions' : './#' + to);
   const st = (k, html) => `<span class="st ${k}">${html}</span>`;
   // "All streaming" in the monitor counts devices, and the count beside it counts streams. So each one gets its name.
   const linkedText = () => esc('devices ' + MON.linkedWhy().replace('all streaming', 'each one sends a stream'));
@@ -215,7 +217,7 @@ const WB = (() => {
     const k = f.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : u ? 'unk' : bare ? 'none' : 'ok';
     const say = n ? `${n} item${n === 1 ? '' : 's'} need${n === 1 ? 's' : ''} attention` : bare ? 'No device is set up' : 'No item needs attention';
     const tile = (to, i, b, small) =>
-      `<a class="tile" href="./#${to}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${i}"/></svg><div><b>${b}</b><small>${small}</small></div></a>`;
+      `<a class="tile" href="${hrefOf(to)}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${i}"/></svg><div><b>${b}</b><small>${small}</small></div></a>`;
     const clock = f.main.find((r) => r.name === 'Host clock');
     const linked = s.devices.filter((d) => d.connected).length;
     const free = s.storage && s.storage.free_gb != null;
@@ -237,7 +239,7 @@ const WB = (() => {
     f.att
       .map(
         (r) =>
-          `<tr><td>${st(r.k, `<b>${r.name}</b>`)}</td><td>${r.word}${r.word && r.detail ? '. ' : ''}${r.detail}</td><td>${r.since || ''}</td><td><a class="btn" href="./#${r.to}">${{ scope: 'See the channel', nights: 'Open the nights', storage: 'Open the archive', settings: 'Open the settings' }[r.to] || 'Open the devices'}</a></td></tr>`
+          `<tr><td>${st(r.k, `<b>${r.name}</b>`)}</td><td>${r.word}${r.word && r.detail ? '. ' : ''}${r.detail}</td><td>${r.since || ''}</td><td><a class="btn" href="${hrefOf(r.to)}">${{ scope: 'See the channel', nights: 'Open the nights', storage: 'Open the archive', settings: 'Open the settings' }[r.to] || 'Open the devices'}</a></td></tr>`
       )
       .join('');
 
@@ -320,16 +322,38 @@ const WB = (() => {
         const keys = Object.keys(d.streams || {});
         const key = ['ecg', 'ppg', 'spo2'].find((k) => keys.includes(k)) || keys[0];
         const x = key && d.streams[key];
-        return x && x.states && x.states.length ? { name: d.name, key, x } : null;
+        return x && x.states && x.states.length ? { name: d.name, key, x, rssi: d.rssi } : null;
       })
       .filter(Boolean);
   }
-  function stripHtml(tl, W) {
+  /** The signal strength below one lane. The scale is fixed, as in the monitor: a scale of its own would draw a
+   *  steady strong link as rough as a weak one. An absent reading breaks the line. */
+  const RSSI_LO = -100,
+    RSSI_HI = -40;
+  function rssiHtml(rssi, L, R, y, W) {
+    const v = Array.isArray(rssi) ? rssi : [];
+    let d = '',
+      pen = false;
+    v.forEach((a, i) => {
+      if (a == null) {
+        pen = false;
+        return;
+      }
+      const x = L + ((i + 0.5) / v.length) * (W - L - R),
+        q = (Math.min(RSSI_HI, Math.max(RSSI_LO, a)) - RSSI_LO) / (RSSI_HI - RSSI_LO);
+      // A reading with no neighbour is a dot, so it stays in view.
+      d += `${pen ? 'L' : 'M'}${x.toFixed(1)} ${(y + 21 * (1 - q)).toFixed(1)}${pen ? '' : 'h.1'}`;
+      pen = true;
+    });
+    return `<text x="${W}" y="${y + 7}" text-anchor="end">−40</text><text x="${W}" y="${y + 21}" text-anchor="end">−100</text><line x1="${L}" x2="${W - R}" y1="${y + 21}" y2="${y + 21}" stroke="var(--border)"/>${d ? `<path d="${d}" fill="none" stroke="var(--text2)" stroke-width="1.3" stroke-linecap="round"/>` : ''}`;
+  }
+  /** `sig` adds the signal strength of each device below its lane. */
+  function stripHtml(tl, W, sig) {
     const lanes = lanesOf(tl);
     if (!lanes.length || !(tl.t1 > tl.t0)) return '<p class="dim">No device wrote a file for this night, so there is no strip.</p>';
     const L = W < 500 ? 84 : 130,
-      R = 6,
-      lh = 26,
+      R = sig ? 38 : 6,
+      lh = sig ? 54 : 26,
       H = lanes.length * lh + 22,
       shift = shiftOf(tl),
       hm = clockOf(shift);
@@ -339,7 +363,7 @@ const WB = (() => {
     let g = '';
     if (shift != null)
       for (let t = Math.ceil((tl.t0 - shift) / step) * step + shift; t <= tl.t1; t += step)
-        g += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H - 18}" stroke="var(--border)"/><text x="${Math.min(X(t), W - 20).toFixed(1)}" y="${H - 4}" text-anchor="middle">${hm(t)}</text>`;
+        g += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="0" y2="${H - 18}" stroke="var(--border)"/><text x="${Math.min(X(t), W - R - 14).toFixed(1)}" y="${H - 4}" text-anchor="middle">${hm(t)}</text>`;
     lanes.forEach((l, i) => {
       const y = i * lh,
         n = l.x.states.length;
@@ -354,6 +378,7 @@ const WB = (() => {
         g += `<rect x="${x0.toFixed(1)}" y="${(y + 4 + 18 * (1 - h)).toFixed(1)}" width="${Math.max(1, X(at(b)) - x0).toFixed(1)}" height="${18 * h}" fill="${fill}"><title>${esc(l.name)} · ${span(at(a), at(b))}${esc((MON.TL_STATE[k] || MON.TL_STATE.idle).t)}</title></rect>`;
         a = b;
       }
+      if (sig) g += rssiHtml(l.rssi, L, R, y + 28, W);
     });
     // The end of the last part that holds data. Its step is one bucket, so the text says "about".
     const endOf = (x) => {
@@ -389,7 +414,10 @@ const WB = (() => {
   const POLL_MS = 5000,
     SLOW_MS = 300000,
     WAIT_MS = 60000;
-  function start() {
+  /** What each page of the workbench has: the poll of the short state, the banner, the pill, the foot and the keys.
+   *  `draw(s, f)` runs after each good answer, and `after(s)` after each one that the page could draw.
+   *  `own` is for a page with its own data: it stays in view when the short state is late. */
+  function shell({ draw, after = () => {}, own = false }) {
     const $ = (id) => document.getElementById(id);
     let S = null,
       F = null,
@@ -399,12 +427,6 @@ const WB = (() => {
       began = Date.now(),
       busy = false,
       tick = 0;
-    let rows = null,
-      hist = null,
-      tl = null,
-      slowAt = 0,
-      slowBusy = false,
-      pending = 0;
     // A write only when the text differs: an open list or a selection then lives through the next answer.
     const seen = {};
     const put = (id, html) => {
@@ -414,11 +436,11 @@ const WB = (() => {
       }
     };
 
-    async function get(url) {
+    async function get(url, opt) {
       const c = new AbortController(),
         t = setTimeout(() => c.abort(), 20000);
       try {
-        const r = await fetch(url, { cache: 'no-store', signal: c.signal });
+        const r = await fetch(url, { cache: 'no-store', signal: c.signal, ...opt });
         if (!r.ok) throw new Error('status ' + r.status);
         return await r.json();
       } catch (e) {
@@ -431,19 +453,23 @@ const WB = (() => {
       const now = Date.now(),
         k = stateOf(S, last, failed, now, fault);
       document.body.dataset.state = k;
-      $('wait').hidden = k !== 'loading';
-      $('view').hidden = S == null || k === 'fault' || k === 'error';
-      $('lastAnswer').textContent = last == null ? 'none yet' : ago(now - last);
+      if (!own) {
+        $('wait').hidden = k !== 'loading';
+        $('view').hidden = S == null || k === 'fault' || k === 'error';
+        $('lastAnswer').textContent = last == null ? 'none yet' : ago(now - last);
+      }
       put(
         'banner',
         k === 'loading'
-          ? `<div class="msg"><b>Waiting for the first answer</b>The page asked the box ${ago(now - began)}. It shows no figure until the answer arrives.</div>`
+          ? own
+            ? ''
+            : `<div class="msg"><b>Waiting for the first answer</b>The page asked the box ${ago(now - began)}. It shows no figure until the answer arrives.</div>`
           : k === 'error'
             ? '<div class="msg err"><b>The box does not answer</b>The page tries again each 5 s. The capture can still run, because this page does not control it. Check the power and the network of the box first.</div>'
             : k === 'fault'
               ? `<div class="msg err"><b>This page has a fault</b>The box answered, but the page cannot draw the answer (${esc(fault)}). The capture does not depend on this page. Open the <a href="./">present monitor</a>.</div>`
               : k === 'old'
-                ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>All figures below are from ${esc((S.host_time || '').slice(11))} box time. They can be wrong now.</div>`
+                ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>${own ? 'The nights below stay as the page read them. The state of the box is' : 'All figures below are'} from ${esc((S.host_time || '').slice(11))} box time${own ? ', and it can be wrong now.' : '. They can be wrong now.'}</div>`
                 : k === 'empty'
                   ? '<div class="msg"><b>No device is set up</b>The box works, but it has no remembered device. Open the <a href="./#devices">devices</a> and start a scan.</div>'
                   : ''
@@ -451,15 +477,96 @@ const WB = (() => {
       const n = F ? F.att.length : 0,
         fresh = k === 'normal' || k === 'empty';
       const pk = !fresh ? (k === 'error' || k === 'fault' ? 'low' : 'unk') : F.att.some((r) => r.k === 'low') ? 'low' : n ? 'part' : F.unknown.length ? 'unk' : k === 'empty' ? 'none' : 'ok';
-      put(
-        'pill',
-        `<span class="pill ${pk}">${st(pk, !fresh ? { loading: 'Waiting', error: 'No answer', old: 'Old data', fault: 'Page fault' }[k] : n ? `${n} need${n === 1 ? 's' : ''} attention` : F.unknown.length ? `${F.unknown.length} unknown` : k === 'empty' ? 'No device' : 'No item')}</span>`
-      );
+      const pill = `<span class="pill ${pk}">${st(pk, !fresh ? { loading: 'Waiting', error: 'No answer', old: 'Old data', fault: 'Page fault' }[k] : n ? `${n} need${n === 1 ? 's' : ''} attention` : F.unknown.length ? `${F.unknown.length} unknown` : k === 'empty' ? 'No device' : 'No item')}</span>`;
+      put('pill', own ? `<a href="workbench">${pill}</a>` : pill);
       const foot = (r) => (fresh && r ? st(r.k, r.word) : st('unk', k === 'loading' ? 'waiting' : 'unknown'));
       put('footHost', foot(F && F.main[0]));
       put('footClock', foot(F && F.main[3]));
     }
-    function drawFacts() {
+    const fail = (id, what) => (e) =>
+      put(id, `<p>${st('unk', e.net ? `${what} did not arrive (${esc(e.message)}). The page asks again.` : `This page has a fault. It cannot draw this part (${esc(e.message)}).`)}</p>`);
+
+    async function poll() {
+      if (busy) return;
+      busy = true;
+      let s = null;
+      try {
+        s = await get('/api/summary');
+        last = Date.now();
+        failed = false;
+      } catch (_) {
+        failed = true;
+      }
+      if (s) {
+        try {
+          F = facts(s);
+          S = s;
+          draw(S, F);
+          fault = '';
+        } catch (e) {
+          fault = e.message || 'no text';
+        }
+      }
+      busy = false;
+      drawState();
+      if (S) after(S);
+    }
+    // No timer runs behind a hidden tab. The first look at the tab asks again.
+    function run() {
+      clearInterval(tick);
+      if (document.hidden) return;
+      if (last == null) began = Date.now();
+      drawState();
+      poll();
+      tick = setInterval(() => {
+        drawState();
+        poll();
+      }, POLL_MS);
+    }
+    const setTheme = (l) => document.body.classList.toggle('light', l);
+    try {
+      setTheme(localStorage.getItem('vigil-theme') === 'light');
+    } catch (_) {
+      /* a browser can refuse the store; the page is then dark */
+    }
+    $('theme').onclick = () => {
+      const l = !document.body.classList.contains('light');
+      setTheme(l);
+      try {
+        localStorage.setItem('vigil-theme', l ? 'light' : 'dark');
+      } catch (_) {
+        /* the choice then holds for this page only */
+      }
+    };
+    let g = 0;
+    addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+      if (e.key === 'g') {
+        g = Date.now();
+        return;
+      }
+      const a = Date.now() - g < 1500 && [...document.querySelectorAll('[data-k]')].find((x) => x.dataset.k === e.key);
+      g = 0;
+      if (a) a.click();
+    });
+    document.addEventListener('visibilitychange', run);
+    return { $, put, get, fail, run, state: () => S };
+  }
+
+  function start() {
+    let rows = null,
+      hist = null,
+      tl = null,
+      slowAt = 0,
+      slowBusy = false,
+      pending = 0;
+    const { $, put, get, fail, run, state } = shell({
+      draw: drawFacts,
+      after: () => {
+        if (Date.now() - slowAt > (pending ? WAIT_MS : SLOW_MS)) slow();
+      }
+    });
+    function drawFacts(S, F) {
       $('hostTime').textContent = (S.host_time || '').replace('T', ' ');
       put('tiles', tilesHtml(S, F));
       $('attPane').hidden = !F.att.length;
@@ -483,9 +590,6 @@ const WB = (() => {
     const drawStrip = () => {
       if (tl) put('ln', stripHtml(tl, Math.max(300, $('ln').clientWidth - 18)));
     };
-    const fail = (id, what) => (e) =>
-      put(id, `<p>${st('unk', e.net ? `${what} did not arrive (${esc(e.message)}). The page asks again.` : `This page has a fault. It cannot draw this part (${esc(e.message)}).`)}</p>`);
-
     async function slow() {
       if (slowBusy) return;
       slowBusy = true;
@@ -494,7 +598,7 @@ const WB = (() => {
       const battery = get('/api/battery')
         .then((j) => {
           hist = j.devices || {};
-          put('batt', battHtml(S.devices, hist));
+          put('batt', battHtml(state().devices, hist));
         })
         .catch((e) => {
           pending = 1;
@@ -529,74 +633,11 @@ const WB = (() => {
       await battery;
       slowBusy = false;
     }
-    async function poll() {
-      if (busy) return;
-      busy = true;
-      let s = null;
-      try {
-        s = await get('/api/summary');
-        last = Date.now();
-        failed = false;
-      } catch (_) {
-        failed = true;
-      }
-      if (s) {
-        try {
-          F = facts(s);
-          S = s;
-          drawFacts();
-          fault = '';
-        } catch (e) {
-          fault = e.message || 'no text';
-        }
-      }
-      busy = false;
-      drawState();
-      if (S && Date.now() - slowAt > (pending ? WAIT_MS : SLOW_MS)) slow();
-    }
-    // No timer runs behind a hidden tab. The first look at the tab asks again.
-    function run() {
-      clearInterval(tick);
-      if (document.hidden) return;
-      if (last == null) began = Date.now();
-      drawState();
-      poll();
-      tick = setInterval(() => {
-        drawState();
-        poll();
-      }, POLL_MS);
-    }
-    const setTheme = (l) => document.body.classList.toggle('light', l);
-    try {
-      setTheme(localStorage.getItem('vigil-theme') === 'light');
-    } catch (_) {
-      /* a browser can refuse the store; the page is then dark */
-    }
-    $('theme').onclick = () => {
-      const l = !document.body.classList.contains('light');
-      setTheme(l);
-      try {
-        localStorage.setItem('vigil-theme', l ? 'light' : 'dark');
-      } catch (_) {
-        /* the choice then holds for this page only */
-      }
-    };
-    let g = 0;
-    addEventListener('keydown', (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'g') {
-        g = Date.now();
-        return;
-      }
-      const a = Date.now() - g < 1500 && [...document.querySelectorAll('[data-k]')].find((x) => x.dataset.k === e.key);
-      g = 0;
-      if (a) a.click();
-    });
     put('leg', legHtml());
     addEventListener('resize', drawStrip);
-    document.addEventListener('visibilitychange', run);
     run();
   }
-  return { boxCards, facts, stateOf, tilesHtml, attHtml, newestHtml, recentHtml, recordedHtml, appsHtml, stripHtml, battHtml, start };
+  return { boxCards, facts, stateOf, tilesHtml, attHtml, newestHtml, recentHtml, recordedHtml, appsHtml, stripHtml, legHtml, battHtml, shell, start, st, plain, MEASURED, AUDIT };
 })();
-if (document.getElementById) WB.start();
+// A page of its own names itself on the body and starts its own script.
+if (document.getElementById && !document.body.dataset.page) WB.start();
