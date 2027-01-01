@@ -49,8 +49,8 @@ STREAMS: list[dict[str, Any]] = [
     _stream("ppg", label="PPG", unit="raw", fs=55, effFs=38.1, health="weak", chans=4, device="Arm",
             labels=["LED1", "LED2", "LED3", "ambient"]),
     _stream("gyro", label="GYRO", unit="dps", fs=52, chans=3, labels=["X", "Y", "Z"], device="Arm", active=False),
-    _stream("spo2", label="SpO₂", unit="%", device="Ring"),
-    _stream("pr", label="Pulse rate", unit="bpm", device="Ring"),
+    _stream("spo2", label="SpO₂", unit="%", fs=1, device="Ring"),
+    _stream("pr", label="Pulse rate", unit="bpm", fs=1, device="Ring"),
     _stream("cpap_flow", label="Flow", unit="L/s", fs=25, effFs=24.9, device="Mask"),
     _stream("eeg", label="EEG", unit="µV", fs=256, chans=4, labels=["A", "B", "C", "D"], device="Head", health="stall"),
 ]  # fmt: skip
@@ -277,6 +277,42 @@ def test_a_late_batch_leaves_a_hole_and_a_burst_closes_it():
         assert tr["t"] == sorted(tr["t"]), "no sample goes back before an older one"
 
 
+# The frames of ten minutes with a made-up clock: `gap(k)` is the time from message k to the next one.
+_FRAMES = """
+const frames = (key, n, fs, gap) => { const tr = SCOPE.newTrace(); let t = 1000, bad = 0, all = 0, holes = 0, was = 0;
+  for (let k = 0; t < 601000; k++) { SCOPE.addLive(tr, Array(n).fill(k % 7), fs, t); holes += tr.brk.length > was; was = tr.brk.length;
+    const next = t + gap(k); for (let q = t + 16; t > 3000 && q < next; q += 97) { all++; bad += draw(key, tr, q).hatch.length > 0; } t = next; }
+  return [bad, all > 5000, holes]; };
+"""
+
+
+@pytest.mark.parametrize(
+    ("key", "n", "fs", "gap"),
+    [
+        ("spo2", 1, 1, "1000 + [0, 200, -200, 130, -130][k % 5]"),
+        ("spo2", 1, 1, "1050"),
+        ("pr", 1, 1, "1000"),
+        ("ecg", 73, 130, "1.05 * 73000 / 130"),
+        ("cpap_flow", 50, 25, "2000"),
+        ("acc_h10", 36, 200, "180 + [0, 90, -90][k % 3]"),
+    ],
+)
+def test_a_signal_that_arrives_has_no_hole(key, n, fs, gap):
+    """A message some ms after its time, and a device clock that runs slow, are no silence."""
+    assert _draw(f"(() => {{ {_FRAMES} return frames('{key}', {n}, {fs}, k => {gap}) }})()") == [0, True, 0]
+
+
+def test_the_samples_that_the_box_still_had_wait_for_the_first_message():
+    tr = "(tr => { SCOPE.addOld(tr, [96, 95, 96], 1, 5000); return tr })(SCOPE.newTrace())"
+    assert _draw(f"[6800, 7200].map(t => draw('spo2', {tr}, t).hatch.length)") == [0, 1]
+
+
+def test_a_silence_of_a_slow_signal_is_still_a_hole():
+    tr = "(tr => { [1000, 2000, 5500, 6500].forEach(t => SCOPE.addLive(tr, [96], 1, t)); return tr })(SCOPE.newTrace())"
+    got = _draw(f"(tr => [tr.brk, draw('spo2', tr, 8400).hatch.length, draw('spo2', tr, 8600).hatch.length])({tr})")
+    assert got == [[2], 1, 2], "the hole between, and then also the one at the end"
+
+
 def test_an_event_stream_has_the_time_of_each_message():
     tr = _js("(tr => { [1000, 2000, 9000].forEach(t => SCOPE.addLive(tr, [t], 0, t)); SCOPE.addLive(tr, [1, 2], 0, 10000); return tr })(SCOPE.newTrace())")  # fmt: skip
     assert tr["t"] == [1000, 2000, 9000, 9500, 10000] and tr["brk"] == [2]
@@ -400,13 +436,23 @@ def test_a_hole_is_hatched_and_no_line_goes_across_it():
     assert hole["lines"] == 2 and hole["hatch"] == [[202, 294]]
 
 
+def test_a_lane_without_trust_is_faint():
+    plant = "const alphas = []; const C2 = new Proxy(CTX, {set: (o, k, v) => { if (k === 'globalAlpha') alphas.push(v); o[k] = v; return true }});"
+    look = (
+        "['ecg', 'eeg'].map(k => { alphas.length = 0; SCOPE.drawAll(C2, 600, [S.streams.find(s => s.key === k)],"
+        " {[k]: {t: [5000, 5500, 5900], v: [1, 2, 1], brk: []}}, {now: 6000, win: 6, paused: false}, {}); return [...alphas] })"
+    )
+    full, faint = _draw(f"(() => {{ {plant} return {look} }})()")
+    assert min(faint) < 0.3 < min(full) and faint[-1] == full[-1] == 1
+
+
 def test_an_absent_sample_breaks_the_line():
     assert _draw("draw('ecg', {t: [5000, 5300, 5600, 5900], v: [1, null, 2, 3], brk: []})")["lines"] == 1
 
 
 def test_a_lane_with_no_sample_says_why():
     empty = "{t: [], v: [], brk: []}"
-    got = _draw(f"['ecg', 'spo2', 'gyro', 'eeg'].map(k => draw(k, {empty}))")
+    got = _draw(f"['ecg', 'rr', 'gyro', 'eeg'].map(k => draw(k, {empty}))")
     words = [g["text"][0] for g in got]
     assert words[:3] == ["No samples in this window", "No event in this window", "This stream is off"]
     assert words[3].startswith("No figure: ") and all(len(g["hatch"]) == 1 and not g["lines"] for g in got)
@@ -414,7 +460,7 @@ def test_a_lane_with_no_sample_says_why():
 
 def test_the_silence_at_the_end_of_a_lane_is_a_hole_only_for_a_set_rate():
     tr = "{t: [1000, 2000, 3000], v: [1, 2, 1], brk: []}"
-    a, b = _draw(f"[draw('ecg', {tr}), draw('spo2', {tr})]")
+    a, b = _draw(f"[draw('ecg', {tr}), draw('rr', {tr})]")
     assert len(a["hatch"]) == 1 and b["hatch"] == []
 
 
@@ -439,6 +485,10 @@ def test_a_hidden_page_has_no_connection():
     assert _page(look, "hide(true)", "await wait(400)") == [["OPEN /api/stream/_all", "CLOSE"], 0]
     assert _page(look, "hide(true)", "hide(false)")[1] == 1
     assert _page(look, "fire('pagehide', {})")[1] == 0
+    assert _page(look, "hide(true)", "fire('pageshow', {})", "await wait(200)") == [
+        ["OPEN /api/stream/_all", "CLOSE"],
+        0,
+    ]
 
 
 def test_a_closed_connection_says_so_and_opens_again():
@@ -461,6 +511,40 @@ def test_the_figures_come_from_the_messages():
     assert "RR" in four and "measured" in four and re.fullmatch(r"\d\.\d s ago", last)
 
 
+def test_a_snapshot_is_not_the_last_message():
+    look, old = "ELS.cLast.innerHTML", "snap('ecg', many(ecg, 130, 7), 130)"
+    assert _page(look, old, "await wait(700)") == "none yet"
+    assert _page(look, old, "send('spo2', [96])", "await wait(700)").endswith("s ago")
+
+
+def test_a_stream_without_trust_gives_no_oxygen_trend():
+    look = "[ELS.oxy.innerHTML, ELS.o4.innerHTML]"
+    steps = ("send('spo2', [93]); send('pr', [61])", "await wait(1300)")
+    good = _page(look, *steps)
+    assert "<svg" in good[0] and "93" in _text(good[1])
+    streams = [{**s, "health": "stall"} if s["key"] in ("spo2", "pr") else s for s in STREAMS]
+    got = _page(look, *steps, api__summary=_state(devices=DEVICES, streams=streams, adapter="x"))
+    assert "<svg" not in got[0] and "93" not in _text(got[1])
+
+
+def test_the_shape_forgets_its_rate_when_the_trust_goes():
+    """The rate of a beat helps to find the next one. A stream without trust has none."""
+    steps = ("snap('ecg', many(ecg, 130, 7), 130)", "await wait(1300)")
+    assert _page("Math.round(MON.OV.ecg.bpm)", *steps) == 62, "the shape keeps its rate"
+    streams = [{**s, "health": "stall"} if s["key"] == "ecg" else s for s in STREAMS]
+    bad = _state(devices=DEVICES, streams=streams, adapter="x")
+    steps = ("snap('ecg', many(ecg, 130, 7), 130)", "MON.OV.ecg.bpm = 62", "await wait(1300)")
+    assert _page("MON.OV.ecg.bpm", *steps, api__summary=bad) is None
+
+
+def test_the_pulse_shape_is_the_one_of_the_selected_channel():
+    extra = _stream("ppg_2", label="PPG second", unit="raw", fs=55, chans=4, device="Ring", labels=["A", "B", "C", "D"])
+    answers = {"api__summary": _state(devices=DEVICES, streams=[*STREAMS, extra], adapter="x")}
+    look = "[MON.isPulseKey('ppg_2'), ELS.pulseT.innerHTML]"
+    assert _page(look, "await wait(1300)", **answers) == [True, "Pulse shape, PPG"]
+    assert _page(look, "await wait(1300)", hash_="#/ppg_2", **answers) == [True, "Pulse shape, PPG second"]
+
+
 def test_the_channel_of_the_address_is_the_selected_one():
     look = '[ELS.fT.innerHTML, ELS.lab.innerHTML.match(/data-ch="(\\w+)" aria-pressed="true"/)?.[1], location.hash]'
     assert _page(look) == ["ECG, Chest", "ecg", ""]
@@ -480,7 +564,11 @@ def test_a_pause_holds_the_picture_and_not_the_figures():
 
 def test_a_reader_who_asked_for_less_motion_gets_a_still_picture():
     plant = "const st0 = setTimeout; globalThis.setTimeout = (f, ms) => st0(f, ms === 2500 ? 50 : ms);\n"
-    assert _page("ELS.pause.textContent", plant=plant, less_motion=True) == "Continue"
+    look, some = "ELS.pause.textContent", "snap('ecg', many(ecg, 130, 7), 130)"
+    assert _page(look, "await wait(200)", plant=plant, less_motion=True) != "Continue", "no samples, no picture"
+    assert _page(look, "snap('ecg', [], 130)", "await wait(200)", plant=plant, less_motion=True) != "Continue"
+    assert _page(look, some, "await wait(200)", plant=plant, less_motion=True) == "Continue"
+    assert _page(look, some, "await wait(200)", plant=plant) != "Continue"
 
 
 def test_the_strip_of_the_night_is_asked_one_time_in_a_minute():

@@ -8,6 +8,7 @@ const SCOPE = (() => {
     { st, MEASURED } = WB;
   const KEEP_MS = 12500, // the longest window, and a little more
     LATE_MS = 1000, // a batch that is later than this leaves a hole
+    SLOW = 1.1, // a device whose clock runs this much slow still makes one line
     AHEAD_MS = 250, // samples that run this far ahead of the clock were only late
     EVENT_MS = 5000, // an event stream that is quiet for longer breaks its line
     OXI_CAP = 1800; // the monitor's own limit
@@ -21,8 +22,9 @@ const SCOPE = (() => {
   const devName = (s) => (devOf(s) || {}).name || s.device || '';
 
   /* ── The samples ── */
-  /** One stream: `tr` holds the samples with their times, and a break is the index of the first sample after a hole. */
-  const newTrace = () => ({ t: [], v: [], brk: [] });
+  /** One stream: `tr` holds the samples with their times, and a break is the index of the first sample after a hole.
+   *  `span` is the time that the last live batch covers, in ms. */
+  const newTrace = () => ({ t: [], v: [], brk: [], span: 0 });
   const move = (tr, a, b, by) => {
     for (let i = a; i < b; i++) tr.t[i] -= by;
   };
@@ -49,8 +51,9 @@ const SCOPE = (() => {
     let from, step;
     if (fs > 0) {
       const one = 1000 / fs;
-      step = last == null ? one : Math.min(1.03 * one, Math.max(0.97 * one, (now - last) / n));
+      step = last == null ? one : Math.min(SLOW * one, Math.max(0.97 * one, (now - last) / n));
       from = last == null ? now - (n - 1) * one : last + step;
+      tr.span = n * one;
       if (last != null && now - (last + n * step) > LATE_MS) {
         step = one;
         from = now - (n - 1) * one;
@@ -491,7 +494,8 @@ const SCOPE = (() => {
       if (s.fs) {
         const holes = tr.brk.filter((b) => b < tr.t.length && now - tr.t[b] < win * 1000).map((b) => [tr.t[b - 1], tr.t[b]]);
         const end = tr.t[tr.t.length - 1];
-        if (now - end > LATE_MS) holes.push([end, now]);
+        // The next batch is not late before its own time span is over.
+        if (now - end > LATE_MS + Math.max(tr.span || 0, 1000 / s.fs)) holes.push([end, now]);
         for (const [p, q] of holes) {
           const x0 = Math.max(6, X(p));
           hatch(c, x0, y + 10, X(q) - x0, h - 20, C.hatch);
@@ -569,6 +573,7 @@ const SCOPE = (() => {
       shape = '',
       gen = 0,
       lastAt = null,
+      still = matchMedia('(prefers-reduced-motion:reduce)').matches,
       raf = 0,
       drawn = 0,
       ticks = 0,
@@ -589,6 +594,11 @@ const SCOPE = (() => {
           trust = !!s && stateOf(s).trust,
           old = ev.type === 'snapshot';
         take(OV, d, old, t, trust);
+        // A reader who asked for less motion gets a still picture, and the first samples start its time.
+        if (still && (d.v || []).length) {
+          still = false;
+          setTimeout(() => paused || pause(true), 2500);
+        }
         if (old) return;
         lastAt = t;
         const o = trust && { spo2: oxy.sp, pr: oxy.pr }[d.stream];
@@ -800,7 +810,7 @@ const SCOPE = (() => {
       paint();
     }
     function pause(on) {
-      paused = on ? { now: now(), traces: Object.fromEntries(Object.entries(OV).flatMap(([key, x]) => (x.tr ? [[key, { t: [...x.tr.t], v: [...x.tr.v], brk: [...x.tr.brk] }]] : []))) } : null;
+      paused = on ? { now: now(), traces: Object.fromEntries(Object.entries(OV).flatMap(([key, x]) => (x.tr ? [[key, { ...x.tr, t: [...x.tr.t], v: [...x.tr.v], brk: [...x.tr.brk] }]] : []))) } : null;
       $('pause').textContent = on ? 'Continue' : 'Pause';
       paint();
       values();
@@ -855,8 +865,6 @@ const SCOPE = (() => {
     document.addEventListener('visibilitychange', wake);
     put('am', MEASURED);
     put('leg', WB.legHtml());
-    // A reader who asked for less motion starts with a still picture.
-    if (matchMedia('(prefers-reduced-motion:reduce)').matches) setTimeout(() => pause(true), 2500);
     run();
     wake();
   }
