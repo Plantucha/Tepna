@@ -191,8 +191,8 @@ main .ev-legend .ev::after { content: none; }
 }
 /* The evidence word stands apart from the number or the name that it grades. */
 main .kpi :is(.kpi-val, .kpi-sub) > .ev { margin: 0 6px 0 0 !important; } /* `dex-ui.css` takes each margin of a mark in a card away on paper and on a phone */
-/* Six columns are too narrow inside a card of half the page, so "h/night" ran over the edge. */
-@media screen and (min-width: 721px) { main .card > .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); } }
+/* Six columns are too narrow inside a card of half the page and in the closed rows of "Whole Night", so "h/night" ran over the edge. */
+@media screen and (min-width: 721px) { main :is(.card, .cx-more) > .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); } }
 main .trend-name { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
 @media print {
   /* A dark color scheme paints the edge of the paper black. */

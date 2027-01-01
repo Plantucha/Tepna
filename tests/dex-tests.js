@@ -230973,8 +230973,8 @@
       const row = /(?:^|\n)main \.trend-name \{ display: flex; flex-wrap: wrap;[^}]*column-gap: (\d+)px; \}/.exec(css);
       T.ok('a trend row keeps a space between the name and the mark', !!row && +row[1] >= 4, row ? row[1] + ' px' : 'no rule');
       T.ok(
-        'inside a card the number cards are at least 168 px wide on a screen',
-        /@media screen and \(min-width: 721px\) \{ main \.card > \.kpi-grid \{ grid-template-columns: repeat\(auto-fill, minmax\(168px, 1fr\)\); \} \}/.test(css)
+        'inside a card and in the closed rows the number cards are at least 168 px wide on a screen',
+        /@media screen and \(min-width: 721px\) \{ main :is\(\.card, \.cx-more\) > \.kpi-grid \{ grid-template-columns: repeat\(auto-fill, minmax\(168px, 1fr\)\); \} \}/.test(css)
       );
       const paper = css.slice(css.indexOf('@media print {'));
       T.ok(
