@@ -1,0 +1,385 @@
+{
+ "differences": [
+  {
+   "name": "absence differs | page | # | j:crossNight.metrics.residualAHI.central.sd",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | # | j:crossNight.metrics.usageHours.trend.slopePerDay",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | AHI, # Nights | j:crossNight.metrics.residualAHI.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | AHI, # Nights | j:crossNight.metrics.residualAHI.central.sd",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.centralIndex.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.largeLeakPct.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.odi.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.periodicBreathingPct.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.residualAHI.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Longitudinal | j:crossNight.metrics.usageHours.central.mean",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "absence differs | page | Usage Trend, # Days | j:crossNight.metrics.usageHours.trend.slopePerDay",
+   "why": "With two nights the export writes no trend over nights, because a trend needs three. The page shows the mean of the two nights.",
+   "states": {
+    "two-nights": 1
+   }
+  },
+  {
+   "name": "page only | page | # | j:#no pooled mean in n#",
+   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both.",
+   "states": {
+    "two-sessions": 1
+   }
+  },
+  {
+   "name": "page only | page | Mean SpO₂ | j:#no pooled mean in n#",
+   "why": "With two oximeter sessions the export holds the mean of each session. The page shows the mean of both.",
+   "states": {
+    "two-sessions": 2
+   }
+  },
+  {
+   "name": "page only | page | S# | j:#sessEv|#",
+   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export",
+   "states": {
+    "copies": 2
+   }
+  },
+  {
+   "name": "page only | page | Sessions | j:#sessEv|#",
+   "residue": "2026-12-29-five-cpapdex-numbers-have-no-field-in-an-export",
+   "states": {
+    "copies": 2
+   }
+  }
+ ],
+ "texts": {
+  "axis of a chart": [
+   "# @ .cx-fr>.cx-fx>.odd Events by Length",
+   "# @ .cx-fr>.cx-fx>.odd Time at Each Breathing Rate",
+   "# @ .cx-fr>.cx-fx>.odd Time at Each Leak",
+   "# @ .cx-fr>.cx-fx>.odd Time at Each Pressure",
+   "# @ .cx-fr>.cx-fx>.odd Time at Each Tidal Volume",
+   "# @ .cx-fr>.cx-fx>span Events by Length",
+   "# @ .cx-fr>.cx-fx>span Time at Each Breathing Rate",
+   "# @ .cx-fr>.cx-fx>span Time at Each Leak",
+   "# @ .cx-fr>.cx-fx>span Time at Each Pressure",
+   "# @ .cx-fr>.cx-fx>span Time at Each Tidal Volume",
+   "# @ .cx-fr>.cx-fy>span Central Apnea Index",
+   "# @ .cx-fr>.cx-fy>span Dips in Each Hour",
+   "# @ .cx-fr>.cx-fy>span Events by Length",
+   "# @ .cx-fr>.cx-fy>span Events in Each Hour",
+   "# @ .cx-fr>.cx-fy>span Large Leak",
+   "# @ .cx-fr>.cx-fy>span Large Leak of the Last Nights",
+   "# @ .cx-fr>.cx-fy>span Mask-on Time of Each Hour",
+   "# @ .cx-fr>.cx-fy>span ODI (#%)",
+   "# @ .cx-fr>.cx-fy>span ODI (#%) of the Last Nights",
+   "# @ .cx-fr>.cx-fy>span Periodic Breathing",
+   "# @ .cx-fr>.cx-fy>span Residual AHI",
+   "# @ .cx-fr>.cx-fy>span Residual AHI of the Last Nights",
+   "# @ .cx-fr>.cx-fy>span Time at Each Breathing Rate",
+   "# @ .cx-fr>.cx-fy>span Time at Each Leak",
+   "# @ .cx-fr>.cx-fy>span Time at Each Pressure",
+   "# @ .cx-fr>.cx-fy>span Time at Each Tidal Volume",
+   "# @ .cx-fr>.cx-fy>span Usage Hours",
+   "# cmH₂O",
+   "# h @ .card>.fm-ax>span Recorded Time",
+   "# min @ .card>.fm-ax>span Recorded Time",
+   "#:# @ .cx-fr>.cx-fx>.odd Dips in Each Hour",
+   "#:# @ .cx-fr>.cx-fx>.odd Events in Each Hour",
+   "#:# @ .cx-fr>.cx-fx>.odd Mask-on Time of Each Hour",
+   "#:# @ .cx-fr>.cx-fx>span Dips in Each Hour",
+   "#:# @ .cx-fr>.cx-fx>span Events in Each Hour",
+   "#:# @ .cx-fr>.cx-fx>span Mask-on Time of Each Hour",
+   "— @ #sqCards.cx-cards>.card>.fm-say Recorded Time"
+  ],
+  "axis, step or place of a time line": [
+   "# % @ .tl-row>.tl-y>.t Left: the value at the blue line.",
+   "# @ .tl-row>.tl-y>.b Left: the value at the blue line.",
+   "# @ .tl-row>.tl-y>.t Left: the value at the blue line.",
+   "# h @ .tl-tools>.tl-g>.tl-b Left: the value at the blue line.",
+   "# min @ .tl-tools>.tl-g>.tl-b Left: the value at the blue line.",
+   "# s @ .tl-row>.tl-y>.t Left: the value at the blue line.",
+   "#:# @ #btRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #btRule.tl-plot>span Left: the value at the blue line.",
+   "#:# @ #etRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #etRule.tl-plot>span Left: the value at the blue line.",
+   "#:# @ #otRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #otRule.tl-plot>span Left: the value at the blue line.",
+   "#:# @ #ptRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #ptRule.tl-plot>span Left: the value at the blue line.",
+   "#:# @ #qtRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #qtRule.tl-plot>span Left: the value at the blue line.",
+   "#:# @ #tlRule.tl-plot>.tl-#nd Left: the value at the blue line.",
+   "#:# @ #tlRule.tl-plot>span Left: the value at the blue line.",
+   "#:#:# @ #btTagb Left: the value at the blue line.",
+   "#:#:# @ #etTagb Left: the value at the blue line.",
+   "#:#:# @ #otTagb Left: the value at the blue line.",
+   "#:#:# @ #ptTagb Left: the value at the blue line.",
+   "#:#:# @ #qtTagb Left: the value at the blue line.",
+   "#:#:# @ #tlTagb Left: the value at the blue line.",
+   "large leak limit, # L/min",
+   "machine scale, # to #"
+  ],
+  "limit of a rule": [
+   "It covers #% of this night, and the limit is #%, so none of its values is shown.",
+   "Latest night: residual AHI #/hr — no control word below # h of use.",
+   "Residual AHI reads #/hr over # h the event lane scored. The night states # h of mask-on time, below the # h adherence floor this card applies, so no control tier is scored for it.",
+   "Residual AHI reads #/hr over # h the event lane scored. The night states # h of mask-on time, below the # h adherence floor this card applies, so no control tier is scored for it. The device also scored # apnea or hypopnea event off the mask, not in the index.",
+   "The headers place the live start # s after the SD start. The best correlation inside ±# s is # The search covers ±# s and only refuses: it never aligns the files. Ground of the rule: made-up flow only.",
+   "The two flows match best at an offset of more than ±# s. Inside ±# s the card would compare different breaths, so it gives no scale, no bias and no limits.",
+   "Therapy # h mask-on — below the # h adherence threshold.",
+   "⚠ under # h",
+   "✓ ≥# h compliant"
+  ],
+  "method or limit": [
+   "# Hz flow,",
+   "# Hz pressure/leak/ventilation,",
+   "# times in each hour by # % or more.",
+   "The leak was above # L/min for",
+   "set straight off an AirSense # SD card —"
+  ],
+  "name of a channel or a method": [
+   "# of the # facts cannot exist on this channel, so they draw no card — no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel · one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate · no-walk: one clock reaches this node, so no rate can walk against another · no-reference: no second instrument measures this channel inside the files of this night · no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor · not-measured: this node computes no in-band ratio for a therapy channel · not-measured: the fastest channel holds # samples per second, so no mains line fits under half that rate",
+   "# of the # facts cannot exist on this channel, so they draw no card — no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel · one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate · no-walk: one clock reaches this node, so no rate can walk against another · no-reference: no second instrument measures this channel inside the files of this night · no-limit: an oximeter reading steps by one whole unit, and no corpus here gives the longest steady run of a worn one · no-bound: the upper bound of this channel is a legal reading, so a sample on it is no clip · not-measured: this node computes no in-band ratio for a therapy channel · not-measured: the fastest channel holds # samples per second, so no mains line fits under half that rate",
+   "# of the # facts cannot exist on this channel, so they draw no card — no-score: the one score of this node judges the seal of the mask, and it stands on the leak channel · one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate · no-walk: one clock reaches this node, so no rate can walk against another · no-reference: no second instrument measures this channel inside the files of this night · not-measured: this node computes no in-band ratio for a therapy channel · not-measured: the fastest channel holds # samples per second, so no mains line fits under half that rate",
+   "# of the # facts cannot exist on this channel, so they draw no card — one-clock: each file of the machine carries one start time and a fixed rate, and the clock companion states an offset and no rate · no-walk: one clock reaches this node, so no rate can walk against another · no-reference: no second instrument measures this channel inside the files of this night · no-limit: a constant value is a legal one on this channel, so a long run says nothing about the sensor · not-measured: this node computes no in-band ratio for a therapy channel · not-measured: the fastest channel holds # samples per second, so no mains line fits under half that rate",
+   "seal score of the mask, # to #",
+   "— @ .sq-foot>.q-note>b Sensors"
+  ],
+  "name of a row, or its method": [
+   "#th-%ile Leak",
+   "#th-%ile Pressure",
+   "% of the leak lane ># L/min (ResMed validity) over # h mask-on",
+   "% of the leak lane ># L/min (ResMed validity) · span unmeasured: no-leak-lane",
+   "% therapy with flow-limitation >#",
+   "% therapy with snore index >#",
+   "% valid SpO₂ below #%",
+   "BRP # Hz · PLD # Hz · SA# # Hz · EVE/CSL annotations",
+   "Median expiratory pressure relief (session #)",
+   "ODI (#%) @ tbody>tr>.fmt-m ODI (#%)",
+   "Zero-crossing on # Hz flow — cross-checks device RR"
+  ],
+  "name of a value": [
+   "# % of the time with a leak value. The machine can miss events in that time.",
+   "#-Day Compliance",
+   "#th-%ile EPAP",
+   "#th-%ile Leak",
+   "#th-%ile Pressure",
+   "Usage trend (#d)"
+  ],
+  "name of the machine": [
+   "ResMed AirSense # (EDF)"
+  ],
+  "name or unit of a chart": [
+   "# to # cmH₂O",
+   "ODI (#%) @ #nyCards.cx-cards>.card>.card-h ODI (#%)",
+   "ODI (#%) of the Last Nights",
+   "minutes of #"
+  ],
+  "reason, method or limit": [
+   "Green below # amber # to # red # or more, limits for adults.",
+   "Half of the mask-on time is at P# or below, and # % is at P# or below.",
+   "The first bar also holds events under # s.",
+   "limit <#",
+   "limit ≥#",
+   "— # Jun: the recording carries no SpO₂ channel",
+   "— # Jun: the recording carries no event channel, so no event was scored",
+   "— @ #brCards.cx-cards>.card>.cx-none Time at Each Breathing Rate",
+   "— @ #brCards.cx-cards>.card>.cx-none Time at Each Tidal Volume",
+   "— @ #evCards.cx-cards>.card>.cx-none Events by Length",
+   "— @ #evCards.cx-cards>.card>.cx-none Events in Each Hour",
+   "— @ #homeCards.cx-cards>.card>.cx-none Events in Each Hour",
+   "— @ #homeCards.cx-cards>.card>.cx-none Residual AHI of the Last Nights",
+   "— @ #nyMore.cx-sum>.card>.cx-none —",
+   "— @ #oxCards.cx-cards>.card>.cx-none Dips in Each Hour",
+   "— @ #oxCards.cx-cards>.card>.cx-none ODI (#%) of the Last Nights",
+   "— @ #oxCards.cx-cards>.card>.cx-none Residual AHI of the Last Nights",
+   "— @ #prCards.cx-cards>.card>.cx-none Time at Each Leak",
+   "— @ #prCards.cx-cards>.card>.cx-none Time at Each Pressure",
+   "— @ #prMore.cx-sum>.card>.cx-none Pressure on the Range of the Machine",
+   "— @ #sqCards.cx-cards>.card>.cx-none Large Leak of the Last Nights",
+   "— @ #sqCards.cx-cards>.card>.cx-none Mask-on Time of Each Hour"
+  ],
+  "unit, method or limit": [
+   "# Hz flow + # Hz detail",
+   "# of # sessions carried a leak lane · # h of leak data, shared time counted twice",
+   "#-Day Compliance",
+   "#th percentile #",
+   "#th-%ile EPAP",
+   "#th-%ile Leak",
+   "#th-%ile Pressure",
+   "ODI (#%) @ .ov-tile>.ov-tb>.ov-tl ODI (#%)",
+   "ODI-# @ .metric-grid>.metric>.m-sub #",
+   "Usage Trend, # Days",
+   "amber #–#",
+   "counted in the # Hz flow",
+   "green <#",
+   "limit #–# · from the machine",
+   "limit <#",
+   "limit <# · # of # session carried a leak lane · # h mask-on",
+   "limit <# · # of # sessions carried a leak lane · # h mask-on",
+   "limit <# · # of # sessions carried a leak lane · # h of leak data, shared time counted twice",
+   "limit <# · # stretch, # min",
+   "limit <# · # stretches, # min",
+   "limit <# · airway closed, by the machine",
+   "limit <# · airway open, by the machine",
+   "limit <# · device-scored over # h the event lane scored · limits for adults",
+   "limit <# · device-scored over # h the event lane scored · limits for adults · # apnea or hypopnea event off the mask, not in the index",
+   "limit <# · dips of # % or more, from the oximeter of the machine",
+   "limit <# · shallow breaths",
+   "limit <# · time above # L/min · # of # session carried a leak lane · # h mask-on",
+   "limit <# · time above # L/min · # of # sessions carried a leak lane · # h mask-on",
+   "limit <# · time above # L/min · # of # sessions carried a leak lane · # h of leak data, shared time counted twice",
+   "limit <# · time below # %",
+   "limit ≥# · # session,",
+   "limit ≥# · # sessions,",
+   "limit ≥# · over # sessions",
+   "limit ≥# · over the session",
+   "limit ≥# · the lowest value",
+   "limit ≥# · ≥# h on # of # scored nights · # recorded of # calendar nights",
+   "mask-on time above #",
+   "median # L/min · # of # sessions carried a leak lane · # h of leak data, shared time counted twice",
+   "middle half of the #-minute high values, without the change of each breath",
+   "red ≥# @ .card>.legend-row>span Residual Events",
+   "samples below # %",
+   "seal of the mask, # to #",
+   "≥# h on # of # scored nights · # recorded of # calendar nights"
+  ],
+  "unit, reference range or status": [
+   "# % @ tbody>tr>td Mask off",
+   "# % @ tbody>tr>td Mask on",
+   "# % @ tbody>tr>td No signal",
+   "#–# @ tbody>tr>td Breath Rate (flow-derived)",
+   "#–# @ tbody>tr>td Minute Ventilation",
+   "#–# @ tbody>tr>td Resp Rate",
+   "#–# @ tbody>tr>td Tidal Volume",
+   "<# % @ tbody>tr>td Mask off",
+   "<# @ tbody>tr>td #th-%ile Leak",
+   "<# @ tbody>tr>td Central Apnea Index",
+   "<# @ tbody>tr>td Hypopnea Index",
+   "<# @ tbody>tr>td Large Leak %",
+   "<# @ tbody>tr>td Median Leak",
+   "<# @ tbody>tr>td ODI (#%)",
+   "<# @ tbody>tr>td Obstructive Index",
+   "<# @ tbody>tr>td Periodic Breathing",
+   "<# @ tbody>tr>td Residual AHI",
+   "<# @ tbody>tr>td T#",
+   "># % @ tbody>tr>td Mask on",
+   "— @ tbody>tr>td #th-%ile Pressure",
+   "— @ tbody>tr>td Artifact desats",
+   "— @ tbody>tr>td EPR Delta",
+   "— @ tbody>tr>td Flow-Limited %",
+   "— @ tbody>tr>td I:E Ratio",
+   "— @ tbody>tr>td Leak CV",
+   "— @ tbody>tr>td Level changes",
+   "— @ tbody>tr>td Median Pressure",
+   "— @ tbody>tr>td Night start",
+   "— @ tbody>tr>td Oximeter",
+   "— @ tbody>tr>td Pressure Envelope (IQR)",
+   "— @ tbody>tr>td Pressure Range (IQR)",
+   "— @ tbody>tr>td RERA Index",
+   "— @ tbody>tr>td Recorded Hours",
+   "— @ tbody>tr>td Sessions",
+   "— @ tbody>tr>td Snore %",
+   "— @ tbody>tr>td Source",
+   "— @ tr>td>span #th-%ile Leak",
+   "— @ tr>td>span #th-%ile Pressure",
+   "— @ tr>td>span Artifact desats",
+   "— @ tr>td>span Breath Rate (flow-derived)",
+   "— @ tr>td>span Central Apnea Index",
+   "— @ tr>td>span EPR Delta",
+   "— @ tr>td>span Flow-Limited %",
+   "— @ tr>td>span Hypopnea Index",
+   "— @ tr>td>span I:E Ratio",
+   "— @ tr>td>span Large Leak %",
+   "— @ tr>td>span Leak CV",
+   "— @ tr>td>span Level changes",
+   "— @ tr>td>span Median Leak",
+   "— @ tr>td>span Median Pressure",
+   "— @ tr>td>span Minute Ventilation",
+   "— @ tr>td>span Night start",
+   "— @ tr>td>span Obstructive Index",
+   "— @ tr>td>span Oximeter",
+   "— @ tr>td>span Periodic Breathing",
+   "— @ tr>td>span Pressure Envelope (IQR)",
+   "— @ tr>td>span Pressure Range (IQR)",
+   "— @ tr>td>span RERA Index",
+   "— @ tr>td>span Recorded Hours",
+   "— @ tr>td>span Residual AHI",
+   "— @ tr>td>span Resp Rate",
+   "— @ tr>td>span Sessions",
+   "— @ tr>td>span Snore %",
+   "— @ tr>td>span Source",
+   "— @ tr>td>span Tidal Volume",
+   "— @ tr>td>span Usage Hours",
+   "≥# @ tbody>tr>td Mean SpO₂",
+   "≥# @ tbody>tr>td SpO₂ Nadir",
+   "≥# @ tbody>tr>td Usage Hours"
+  ],
+  "unit, target or name of a value": [
+   "ODI (#%) @ .ccl-kpis>.ccl-kpi>.k-lab .cpap-clinical>.ccl-kpis>.ccl-kpi>.k-lab",
+   "below #%",
+   "target < # for adults",
+   "≥ # h mask-on"
+  ],
+  "version, license or source": [
+   "#% on-device.",
+   "Apache-#",
+   "© # @ .dxl>.dxl-seg>span p-shell>.main-content>.dxl>.dxl-seg>span"
+  ]
+ }
+}
