@@ -440,6 +440,24 @@ and branch config. If a git command hangs, suspect a stale `.git` lock before su
 
 ---
 
+## 6.5 You are not part of the team? How to send a change
+
+Thank you. You do not need an invitation: make a fork and open a pull request against `main`.
+
+**What happens next.** A person of the team reads your change first. Before that, the automatic checks can wait, and no tool of ours changes your branch or merges it. When the reader agrees, they add the label `outside-reviewed`, and the pull request can enter the merge queue. If you push again after that, we read the new commits too. For the team: the reader runs `node tools/outside-read.mjs <PR> <full commit>` with the commit that they read.
+
+**Three text lines that the check `pr-compliance` wants:**
+
+1. In the text of the pull request: `Rule 0: <what you searched for in this repository> → <what you found>`. A `git grep` is enough. It shows that the thing does not exist already.
+2. In the text of the pull request: `Fleet-Session: outside`. Our own sessions write their name there.
+3. In a new file `changes/<date>-<name>.md`, when you change code: one line that says what changes for the user. `changes/README.md` shows the form.
+
+The same check wants short, plain sentences. Your change waits until the check is green, and we help you with the text.
+
+**What you do not need to do.** Change the `.js` and `.src.html` files only. Do not commit the built pages (`OxyDex.html` and the others), the files in `provenance/` or the expected outputs in `uploads/`. We regenerate the fixtures and the built pages. A change below `.github/` does not go in from a fork: we make it again in a pull request of our own. Until we do that, some checks on your pull request can fail for this reason alone.
+
+---
+
 ## 7. Where to go next
 
 - **Visual map:** [How It's Wired — Architecture](wiring/How%20It's%20Wired%20-%20Architecture.html) — the whole system on one page.
