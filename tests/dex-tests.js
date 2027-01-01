@@ -251293,6 +251293,69 @@
       }
     );
 
+    /* Plover · Starnout — the read tool for the expected rMSSD of an age. Its --selftest makes signals and
+       persons, writes two made-up sets to a temporary folder and reads them back through ECGDSP. */
+    group('Plover · Starnout — the read tool proves its reader, its lines and its refusals on made-up input', 'tools · verdict · starnout · ecgdex-dsp · expected-rmssd · known-answer', function (T) {
+      var probe = env.probeToolArgv;
+      if (!probe) {
+        T.skip('the selftest leg', 'Node-lane only (spawns the tool)');
+        return;
+      }
+      var NAMES = [
+        'gate 1: 24 made-up signals at 1000 Hz come back within 1 ms of the true rMSSD at 130 Hz',
+        'gate 3: persons at the expected value pass',
+        'gate 3: persons at 0.60 of it fail',
+        'gate 3: 32 usable of 43 in the band 60-69 is underpowered',
+        'gate 3: three good bands do not carry a band 60-69 at 0.82 to a pass',
+        'usable: a null correction rate is an exclusion',
+        'gate 4: the table has no value at 29 or 70',
+        'gate 5: the two copies of the formula agree from 18 to 92',
+        'gate 3: persons at 1.50 of the expected value fail',
+        'gate 3: medians inside with a pooled interval that goes outside are no pass',
+        'interval: a band has the width of 99 %, and the pooled median that of 95 %',
+        'marks: a beat that is not normal takes its pairs away, and the rest give 40 ms',
+        'marks: 100 pairs give a value and 99 do not',
+        'gate 7: a detector that does not load refuses and names the file',
+        'gate 7: a formula file that is absent refuses',
+        'gate 3: a band median above 1.15 is no pass',
+        'gate 3: medians inside with a pooled interval above 1.15 are no pass',
+        'gate 3: a band with its median outside and its interval partly inside is not decided',
+        'gate 3: the pooled median is the geometric mean of the four bands',
+        'gate 2: a value that is too low does not agree',
+        'gate 2: marks before the window and after it do not count',
+        'conclude: the verdict is about the formula',
+        'conclude: the proposal takes the formula first',
+        'run: a crash gives NOT_RUN with its stage, its place and no path of a person',
+        'study: the stage names the last place that the run reached',
+        'stamp: an empty code list refuses, and the real list has eight files',
+        'stamp: the list names these eight code files',
+        'report: each figure stands under its own name, and none is absent',
+        'report: a failed gate 2 prints its counts and the reason, and no figure of the second set',
+        'gate 2: marks of other beats do not agree',
+        'study: a hole at minute 2 moves the window behind it',
+        'study: the printed object holds no id of a person',
+        'study: a failed gate 2 leaves the second set shut',
+        'gate 6: a wrong count of a band refuses before a signal opens',
+        'gate 6: one changed bit in a signal file refuses',
+        'stamp: no stamped digest refuses',
+        'stamp: a changed tool refuses'
+      ];
+      var r = probe('tools/starnout.mjs', ['--selftest'], { timeoutMs: 180000 });
+      T.eq('tools/starnout.mjs --selftest exits 0', r.status, 0);
+      for (var i = 0; i < NAMES.length; i++) {
+        T.ok('prints as passed: ' + NAMES[i], r.out.indexOf('✓ ' + NAMES[i]) >= 0);
+      }
+      /* The stamp holds one commit of the code, and these folders do not exist. A run here opens nothing on
+         any commit: it refuses for the absent note, for changed code, or for the absent folder. */
+      var run = probe('tools/starnout.mjs', ['--run', '--json', '--fantasia', 'no-such-folder', '--aging', 'no-such-folder'], { timeoutMs: 180000 });
+      T.eq('a run with no set exits 2', run.status, 2);
+      T.ok('a run with no set is NOT_RUN and scores nobody', /"status": "NOT_RUN"/.test(run.out) && /"checked": 0/.test(run.out));
+      T.ok(
+        'a run with no set names its reason',
+        /"reason": "[^"]*(no stamp|the code under test differs|no SHA256SUMS\.txt in the folder|the stamped note does not name the digest of this tool)/.test(run.out)
+      );
+    });
+
     /* Ibis · Prist 2 — the scoring tool of the second spindle study. Its --selftest writes a made-up set
        of 8 nights to a temporary folder and reads it back through the EDF reader and both detectors. */
     group(
