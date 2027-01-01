@@ -588,9 +588,8 @@ export function snapshot() {
     const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName,isCrossRepository']));
     mainMovedAtMs = newestMergeMs(all);
     const row = (x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) });
-    const own = ownMerges(all);
-    merged = newestMerges(own, MERGED_WINDOW).map(row);
-    older = newestMerges(own, MERGED_SCAN).slice(MERGED_WINDOW).map(row); // for `mergesToClose` only: no wake may read an old merge
+    merged = ownMerges(newestMerges(all, MERGED_WINDOW)).map(row);
+    older = ownMerges(newestMerges(all, MERGED_SCAN).slice(MERGED_WINDOW)).map(row); // for `mergesToClose` only: no wake may read an old merge
   } catch {
     mainMovedAtMs = null;
   }
@@ -2275,8 +2274,7 @@ function selftest() {
       '2',
       'outside: a merged fork PR closes no row and wakes no bird'
     );
-    eq(src.split('const own = ' + 'ownMerges(all);').length, 2, 'outside: the snapshot filters the merged list');
-    eq(src.split('newestMerges(' + 'own, ').length, 3, 'outside: both merge windows read our own merges only');
+    eq(src.split('= ownMerges(' + 'newestMerges(all, ').length, 3, 'outside: both merge windows keep our own merges only');
     for (const call of ['const inFlight = ' + 'ownPrs.find(', 'residuePrInFlight(' + 'ownPrs, ', 'const regenOpen = ' + 'ownPrs.find('])
       eq(src.split(call).length, 2, `outside: ${call} reads our own PRs only`);
   }

@@ -21,7 +21,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { isCliEntry } from './argv-guard.mjs';
+import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { OUTSIDE_LABEL, OUTSIDE_STATUS } from './pr-walker.mjs';
 
 const USAGE = 'usage: node tools/outside-read.mjs <PR> <full commit of 40 characters> | --selftest';
@@ -182,6 +182,7 @@ function selftest() {
 
 if (isCliEntry(import.meta.url)) {
   const argv = process.argv.slice(2);
+  refuseUnknownArgvOrExit(argv, { boolean: ['--selftest'], positional: true }, { tool: 'outside-read' });
   if (argv.length === 1 && argv[0] === '--selftest') selftest();
   else {
     const args = readArgs(argv);
