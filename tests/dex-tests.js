@@ -257933,6 +257933,15 @@
       );
     });
 
+    group('ECGDex · LF/HF and its two parts name no better direction (#33351)', 'ecgdex-registry · goodDirection', function (T) {
+      const reg = env.ECG_REGISTRY;
+      T.ok('the ECGDex registry reaches this lane', !!reg);
+      if (!reg) return;
+      // LF n.u. and HF n.u. are parts of one sum, so one rises when the other falls.
+      for (const id of ['lfhf', 'lfnu', 'hfnu']) T.eq(id + ' has no better direction', reg[id].goodDirection, 'neutral');
+      T.eq('the evidence grades stay', [reg.lfhf.evidence, reg.lfnu.evidence, reg.hfnu.evidence], ['emerging', 'validated', 'validated']);
+    });
+
     group('ECGDex mean heart rate of the whole recording — it leaves out the unread seconds and names its share (#33375)', 'ecgdex-dsp · recordRate · analyze · exports · ∅', function (T) {
       var D = env.ECGDSP;
       if (!(D && typeof D.recordRate === 'function' && typeof D.analyze === 'function')) {

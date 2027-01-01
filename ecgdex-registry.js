@@ -226,7 +226,7 @@
        above re-pointed, nothing referenced this id, so the honest act is removal rather than a flag.
        #3369 had instead recorded it as "dormant" in the resolvability gate's NOT-YET-ADJUDICATED
        baseline, which is where this whole class was found. */
-    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'LF:HF power ratio — sympatho-vagal balance proxy' },
+    lfhf: { label: 'LF/HF', unit: '', goodDirection: 'neutral', depth: 'research', evidence: 'emerging', cite: 'LF:HF power ratio — sympatho-vagal balance proxy' },
 
     /* ── EMERGING — companion-accelerometer cross-checks (ACC sub-cards) ─────── */
     /* 🔓 WAS FLAGGED DORMANT — AND THE FLAG WAS FALSE (DEEP-AUDIT-VI F4, 2026-09-01). `dormant: true`
@@ -617,8 +617,8 @@
       evidence: 'validated',
       cite: 'Very-low-frequency power — resolvable overnight (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)'
     },
-    hfnu: { label: 'HF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'HF in normalized units (Task Force 1996)' },
-    lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'LF in normalized units (Task Force 1996)' },
+    hfnu: { label: 'HF nu', unit: 'nu', goodDirection: 'neutral', depth: 'research', evidence: 'validated', cite: 'HF in normalized units (Task Force 1996)' },
+    lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'neutral', depth: 'research', evidence: 'validated', cite: 'LF in normalized units (Task Force 1996)' },
     totalPower: { label: 'Total power', unit: 'ms²', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'Total spectral power — Lomb–Scargle ∫PSD (Task Force 1996)' },
     sdann: { label: 'SDANN', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'SD of 5-min mean-RR over the night (Task Force 1996)' },
     sdnnIdx: { label: 'SDNN index', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Mean of 5-min SDNNs (Task Force 1996)' },
