@@ -1281,12 +1281,15 @@
            user meets the field said the opposite — identically for a MEASURED 0 m, which is a legal
            coastal reading. Three states, three messages, which is what oxydex-profile.js:413 already
            does for its own sublabel ("0 m = sea level (measured)"). */
-        if (r.v == null) return ['est', 'not set — no altitude adjustment (an elevation above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation') + ' adjusts SpO₂ & VO₂ norms)'];
+        /* One number reads the altitude: the VO₂max estimate of ECGDex, HRVDex, PpgDex and PulseDex. (PulseDex also prints
+           a note from it.) No SpO₂ number reads it. The profile is one record for all apps, so the text names the four. */
+        if (r.v == null)
+          return ['est', 'not set — no altitude correction (above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation') + ', ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)'];
         return [
           '',
           r.v > 1500
-            ? '⛰ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' · adjusts VO₂ & SpO₂ norms'
-            : '✓ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' measured · adjusts above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation')
+            ? '⛰ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' · lowers the VO₂max estimate in ECGDex, HRVDex, PpgDex and PulseDex'
+            : '✓ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' measured · lowers the VO₂max estimate only above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation')
         ];
       case 'bodyfat':
         return r.origin === 'you' ? ['ok', '✓ ' + r.v + '% → Katch-McArdle (lean-mass) RMR'] : ['', 'optional · enables Katch-McArdle RMR'];

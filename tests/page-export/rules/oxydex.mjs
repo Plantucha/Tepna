@@ -1050,7 +1050,11 @@ export const rules = [
   { id: 'profile', at: /prof-derived-item$/, t: R('^~?#N'), none: 'derived body value' },
   { id: 'profile', at: /prof-sublabel$/, t: R('(?:default|avg|typical|norm|= |floor|detected)[^\\d]{0,14}#N'), none: 'norm or default of the profile' },
   { id: 'profile', at: /#profileWtHtHint/, t: R('age #N.*?: #N kg / #N cm .*: #N kg'), none: 'norm or default of the profile' },
-  { at: /srb-note$/, t: R('^Altitude #N m\\. .* starts at #N%, and not at #N%'), none: 'altitude of the profile and its effect on the color limits' },
+  {
+    at: /srb-note$/,
+    t: R('^Healthy persons of all ages \\(Gries #N, #N persons\\): .* was #N % on average \\(SD #N\\)\\. Above #N years it was #N % \\(SD #N\\)\\. .* was #N % on average \\(SD #N\\)'),
+    none: 'figures of healthy persons from Gries 1996, and no result of the night'
+  },
   { t: /^(Superior .*|Excellent .*|Good .*|Average .*|Elite .*|Fair .*|Poor .*)$/, at: /(proj-badge|proj-factor>.*|fmt-note)$/, box: /VO₂/, to: n1('newMetrics.vo2est.vo2Category') },
   { at: /ss-kpi-sub$/, box: /^HR Max/, t: /^(.*\d.*)$/, to: n1('newMetrics.vo2est.hrMaxSource') },
   { at: /proj-factor>span$/, t: /^HR Max \((.*)\)$/, to: n1('newMetrics.vo2est.hrMaxSource') },
