@@ -244,9 +244,10 @@ function rPeakTimesOnAxis(rec, positions, opts) {
 /* ── @port-from pat-feasibility-worker.js#ecgRpeakTimes ──────────────────────────────
    @port-sha ac6188adb84e
    RECONCILED 2026-12-29 against that source text, for the mark of a wide PVC. The worker now gives the
-   samples before the filter (`oriented.samples`) to `refinePeaks`. DELIBERATELY NOT PORTED: the
-   `refine` option of this copy calls `refinePeaks` without them, which keeps the old rule. So no
-   number that this tool published moves (Tern, board #31212).
+   samples before the filter (`oriented.samples`) to `refinePeaks`. PORTED 2027-01-01 (residue row
+   2026-12-29-the-strict-pat-tool-refines-r-peaks-by-the-old-rule): the `refine` option of this copy
+   now gives them too. A published number that used `refine` keeps the old rule until somebody runs it
+   again: the window oracle since 2026-09-21, and `pat-mode-posture.mjs`.
    RECONCILED 2026-12-28 against that source text, for an empty confidence map. The worker returns one
    more field, `artifactGateReason`, and no beat moves. NOT PORTED: this copy runs no artifact gate, so
    it has no reason to give.
@@ -336,9 +337,11 @@ function ecgRpeakTimes(text, runsTextOrOpts, optsThird) {
   /* `refine`: sub-sample R positions through `ECGDSP.refinePeaks` (exported in #2487 for
      `pat-feasibility-worker.js`, which took them the same day). Without it this leg quantises every
      R to a whole sample — 7.7 ms at 130 Hz — on an axis whose PPG side has been fractional since
-     `timeAt`. OFF by default so no published oracle number moves silently; the oracle's
-     `--ecg-refine` turns it on, and PAT-FORENSICS-AXIS-LEG-ASYMMETRY's last box is the paired run. */
-  const refined = opts && opts.refine && typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, peaks, rec.fs).refIdx : null;
+     `timeAt`. OFF by default HERE. Two callers turn it on: `pat-window-oracle.mjs` (its default since
+     2026-09-21, `--no-ecg-refine` turns it off) and `pat-mode-posture.mjs`.
+     The fourth argument is the trace that gave the peaks, as at both calls in the worker. With it, a wide
+     PVC keeps its mark on its main wave. Without it, the mark goes to the older rule's side of the beat. */
+  const refined = opts && opts.refine && typeof ECGDSP.refinePeaks === 'function' ? ECGDSP.refinePeaks(bp, peaks, rec.fs, oriented.samples).refIdx : null;
   const posAt = (k) => (refined && Number.isFinite(refined[k]) ? refined[k] : peaks[k]);
   const positions = new Float64Array(peaks.length);
   for (let i = 0; i < peaks.length; i++) positions[i] = posAt(i);

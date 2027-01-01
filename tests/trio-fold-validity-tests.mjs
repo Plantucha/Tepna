@@ -535,6 +535,59 @@ function ecgRuns(spans, { stream = 'ecg', channel = 'ecg [uV]' } = {}) {
   ok(onAxis.refined === true, 'and axisOpts output is an opts object the extractor accepts');
 }
 
+/* ── A WIDE PVC KEEPS ITS MARK ON ITS MAIN WAVE, EXECUTED ─────────────────────────
+   Row 2026-12-29-the-strict-pat-tool-refines-r-peaks-by-the-old-rule. The extractor refined with no
+   samples, and the worker refines with them. Each made-up record below has one wide PVC in ten beats.
+   Its second wave is deep, and the band-pass makes that wave the larger one. The true place of each beat
+   is known. The leg runs both directions of the lead. */
+{
+  const wide = (sign) => {
+    const truth = [];
+    let t = 3 * ECG_FS;
+    for (let k = 0; k < 120; k++) {
+      const pvc = k % 10 === 5;
+      t += (pvc ? 0.5 : k % 10 === 6 ? 1.1 : 0.8) * ECG_FS;
+      truth.push({ at: t, pvc });
+    }
+    const x = new Float64Array(Math.ceil(t + 3 * ECG_FS));
+    const bump = (c, a, ms) => {
+      const w = (ms / 1000) * ECG_FS;
+      for (let i = Math.max(0, Math.floor(c - 5 * w)); i < Math.min(x.length, c + 5 * w); i++) x[i] += sign * a * Math.exp(-(((i - c) / w) ** 2) / 2);
+    };
+    for (const { at, pvc } of truth) {
+      if (pvc) {
+        bump(at, 1500, 45);
+        bump(at + 0.09 * ECG_FS, -900, 45);
+      } else {
+        bump(at - 0.025 * ECG_FS, -100, 8);
+        bump(at, 1000, 10);
+        bump(at + 0.03 * ECG_FS, -200, 10);
+        bump(at + 0.26 * ECG_FS, 220, 55);
+      }
+    }
+    const rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+    x.forEach((v, i) => {
+      rows.push(`2026-06-17T01:06:17.723;${Math.round((i * 1e9) / ECG_FS)};${Math.round((i * 1000) / ECG_FS)};${Math.round(v)}`);
+    });
+    return { truth, text: rows.join('\n') };
+  };
+  /* The distance in ms from each true beat to the nearest mark, the largest of the PVCs and of the others. */
+  const worst = (r, truth, pvc) =>
+    Math.max(...truth.filter((b) => b.pvc === pvc).map((b) => Math.min(...Array.from(r.times, (v) => Math.abs(v - r.times[0] - ((b.at - truth[0].at) * 1000) / ECG_FS)))));
+  for (const [name, sign] of [
+    ['an upright lead', 1],
+    ['an inverted lead', -1]
+  ]) {
+    const { truth, text } = wide(sign),
+      r = ecgRpeakTimes(text, axisOpts('linear', { refine: true }));
+    const p = worst(r, truth, true),
+      n = worst(r, truth, false);
+    ok(r.refined === true && r.n >= 118, `${name}: the refined train holds the beats (n=${r.n})`);
+    ok(p <= 25, `${name}: each wide PVC has its mark within 25 ms of its main wave (worst ${p.toFixed(1)} ms)`);
+    ok(n <= 15, `${name}: each usual beat has its mark within 15 ms of its R wave (worst ${n.toFixed(1)} ms)`);
+  }
+}
+
 /* ── ∅ AN UNCONFIRMED SPAN SET STILL HAS A SIZE, EXECUTED ─────────────────────────
    Row 2026-10-28-pat-legs-refuse-only-the-spans-a-sidecar-confirmed. `parsePPG` publishes per-channel
    pinned spans on every path, and only a `_PPGRUNS.txt` companion sets `pinnedCrossCheck`. So the
