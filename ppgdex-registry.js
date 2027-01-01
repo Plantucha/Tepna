@@ -634,7 +634,7 @@
     lfhf: {
       label: 'LF/HF',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'emerging',
       cite: 'LF/HF sympatho-vagal balance (PPI) — PRV freq-domain diverges from ECG-HRV under load (Schäfer & Vagedes 2013)'
@@ -642,7 +642,7 @@
     lfnu: {
       label: 'LF n.u.',
       unit: 'n.u.',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'LF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'
@@ -650,7 +650,7 @@
     hfnu: {
       label: 'HF n.u.',
       unit: 'n.u.',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'HF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'

@@ -268,9 +268,14 @@
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
      the reason, the record publishes nothing, and the surfaces say "session mean".
-     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all.
+     A LONG RECORD NEEDS THREE WINDOWS WITH A RATE (Tern #33254), as the night floor of ECGDex does. Its
+     rate is the median of the 5-minute windows, so one window of a whole night was enough. With no
+     window at all, the rate is the mean of the whole record. */
+  const REST_MIN_WINDOWS = 3;
   function restingHold(r) {
     if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
+    if (r.longRec && (r.epochs || []).filter((e) => e && Number.isFinite(e.hr)).length < REST_MIN_WINDOWS) return `fewer than ${REST_MIN_WINDOWS} windows with a rate`;
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
@@ -345,7 +350,9 @@
     const refused = r.hrmaxRejectReason ? 'your HRmax is not used: ' + r.hrmaxRejectReason : '';
     if (!r.vo2Personal) return refused ? refused + ' · enter your age' : 'enter your age or HRmax';
     const tail = refused ? ' · ' + refused : '';
-    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason + tail;
+    /* The rate of a long record is the median of its 5-minute windows, so the line names that (Tern
+       #33323). The basis word `session-mean` of the export means "not a resting rate" in both cases. */
+    if (r.rhrBasis === 'session-mean') return (r.dispHrWindow === 'epochMedian5min' ? 'from the median of the 5 min windows · ' : 'from the session mean · ') + r.rhrHoldReason + tail;
     if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason + tail;
     return 'ml/kg/min · HR-ratio' + tail;
   }
