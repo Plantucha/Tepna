@@ -20,10 +20,14 @@
   const WHY = {
     'clock-seam': 'a step of the clock',
     'blanking-run': 'the sensor sent no real signal',
+    'non-finite-samples': 'the signal holds samples that are not numbers',
     'no-beats': 'no beat found',
     'too-few-beats': 'too few beats',
     'low-sqi': 'low signal quality'
   };
+
+  /** A window that the analysis refused for its samples. The engine reads beats, so it cannot see this. */
+  const signalRefused = (e) => e.reason === 'blanking-run' || e.reason === 'non-finite-samples';
 
   /** The signal quality of each beat of `tt`, by its time in the list of all beats. */
   function qualityOf(r) {
@@ -49,7 +53,7 @@
 
   /** The first pass must give the windows of the analysis. If not, the picture would show other windows. */
   function same(r, p) {
-    const blank = new Set((r.epochsRefused || []).filter((e) => e.reason === 'blanking-run').map((e) => e.tMin));
+    const blank = new Set((r.epochsRefused || []).filter(signalRefused).map((e) => e.tMin));
     const key = (list, f) =>
       list
         .filter((e) => !blank.has(e.tMin))
@@ -70,7 +74,7 @@
     const q = qualityOf(r),
       end = r.tt[r.tt.length - 1],
       out = [];
-    const blank = (r.epochsRefused || []).filter((e) => e.reason === 'blanking-run').map((e) => e.tMin * 60);
+    const blank = (r.epochsRefused || []).filter(signalRefused).map((e) => ({ sec: e.tMin * 60, reason: e.reason }));
     for (let shift = 0; shift < WIN; shift += STEP) {
       const p = pass(r, engine, q, shift);
       if (p.rows.length !== p.psd.length || (shift === 0 && !same(r, p))) return { reason: 'the windows of the picture do not agree with the windows of the analysis' };
@@ -82,7 +86,10 @@
       .sort((a, b) => a.sec - b.sec)
       /* The analysis tells which of its windows hold a blanked stretch, but not where in the window. Each
          window that shares time with such a window is left out. */
-      .map((c) => (blank.some((b) => b < c.sec + WIN - 0.5 && c.sec < b + WIN - 0.5) ? { sec: c.sec, reason: 'blanking-run' } : c));
+      .map((c) => {
+        const hit = blank.find((b) => b.sec < c.sec + WIN - 0.5 && c.sec < b.sec + WIN - 0.5);
+        return hit ? { sec: c.sec, reason: hit.reason } : c;
+      });
     if (!list.some((c) => c.psd)) return { reason: 'no full five-minute window of this recording has enough good beats' };
     return { list };
   }
