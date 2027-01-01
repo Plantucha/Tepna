@@ -75,20 +75,14 @@
         const n = parseFloat(v);
         return isFinite(n) ? n : 0;
       };
-      // Detected handoff into COMPUTE (PROFILE-HANDOFF-BRIEF §1): manual override wins;
-      // else a value DETECTED from a loaded recording (cascade origin==='detected', e.g.
-      // another node's resting-HR); else 0 ⇒ the node falls back to its own auto-detection.
+      // `rhr` is the entry alone. A rate that an earlier recording or another app detected travels in
+      // `rhrDetected`, and `personalize` reads it only when this recording gives no resting rate.
       // Adopt ONLY origin==='detected' — never let the flat pop default become an override.
-      const detOr0 = (field) => {
-        const mv = num(man[field]);
-        if (mv > 0) return mv;
-        const r = DP().resolve(field);
-        return r.origin === 'detected' && r.v > 0 ? r.v : 0;
-      };
+      const _rd = DP().resolve('hrRest');
       // DEEP-AUDIT §19 — carry the CASCADE ORIGIN of every field COMPUTE uses. The values below are
       // still the population priors compute needs (age 42 / 80 kg / 178 cm are what the math runs on),
       // but the export must never present a prior as something the user told us. hrRest/vo2 already
-      // honored this via detOr0; age/sex/weight/height/elevation never did. `_origins` is additive —
+      // honored this; age/sex/weight/height/elevation never did. `_origins` is additive —
       // every existing reader of this object is unaffected.
       const org = (f) => {
         try {
@@ -103,7 +97,8 @@
         weight: clamp(num(p.weight) || 80, 30, 250),
         height: clamp(num(p.height) || 178, 120, 230),
         hrmax: num(man.hrMax) > 0 ? num(man.hrMax) : 0,
-        rhr: detOr0('hrRest'),
+        rhr: num(man.hrRest) > 0 ? num(man.hrRest) : 0,
+        rhrDetected: _rd.origin === 'detected' && _rd.v > 0 ? _rd.v : 0,
         // Only an entry is a ground truth. The detected tier holds an ESTIMATE that another app made from the
         // heart rate, and the page and the export called it the entered one.
         vo2gt: num(man.vo2) > 0 ? num(man.vo2) : 0,
@@ -130,6 +125,7 @@
       height: clamp(v('ecgHeight', 178), 120, 230),
       hrmax: v('ecgHRmax', 0),
       rhr: v('ecgRHR', 0),
+      rhrDetected: 0,
       vo2gt: v('ecgVO2', 0),
       elev: _ev == null ? null : clamp(_ev, 0, 6000),
       cpap: cp ? cp.value === 'yes' : false,
@@ -291,6 +287,19 @@
      here: this suite's own corpus refutes the link. Gate: `ECGDex retires the AHI-labelled proxies`
      in tests/dex-tests.js. */
 
+  /* A MEAN RATE IS NOT A RESTING RATE (Tern #19431 PPG-2, #25706). The rule of `restingHold` in
+     ppgdex-profile.js: a record gives a resting rate only with 5 minutes or more, no low-confidence
+     flag, and a rate from 40 to 100 bpm. A walk gives none either: the 8 bpm is the step from sleep to
+     awake, and a walk has no sleep floor (#25755). `ambulatory: null` means that no motion stream
+     reported, and it does not hold the record. The answer is the reason of the refusal, or null. */
+  function restingHold(r, rate) {
+    if (!(r.durSec >= 300)) return 'record under 5 min';
+    if (r.hrvLowConfidence) return 'low-confidence record';
+    if (r.ambulatory === true) return 'record of a walk';
+    if (!(rate >= 40 && rate <= 100)) return 'rate outside 40 to 100 bpm';
+    return null;
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  PERSONALIZE — derive person-specific values and attach to result r
   // ════════════════════════════════════════════════════════════════════════
@@ -318,7 +327,12 @@
         autoRHR = hrFloor + 8;
       }
     }
-    const rhrEff = p.rhr > 0 ? p.rhr : autoRHR;
+    /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the held
+       rate of this recording. A held rate is the floor plus 8 ('floor-held') or the mean of the record
+       ('session-mean'). Neither one is a resting rate, and `rhrBasis` says so to each surface. */
+    const rhrHold = autoRHR == null ? null : restingHold(r, autoRHR);
+    const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : hrFloor != null ? 'floor-held' : autoRHR != null ? 'session-mean' : null;
+    const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
        The guard read `p.hrmax > rhrEff + 45`, and `null + 45` is 45 — so with no resting HR at all
        the margin leg tested an entry against a number nobody measured, and it waved through
@@ -361,6 +375,9 @@
       hrFloorEpochs: hrFloorN,
       autoRHR,
       rhrEff,
+      rhrBasis,
+      /* Why this recording gave no resting rate. An entry needs no reason. */
+      rhrHoldReason: rhrBasis === 'profile' ? null : rhrHold,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
       /* PFN-1 · false means no resting HR existed, so the 45 bpm margin leg never ran. */
@@ -391,12 +408,17 @@
       try {
         var _det = {
           /* An estimate over an assumed age is not a detection of this person. */
-          vo2: r.vo2Personal ? vo2a : null,
-          hrRest: autoRHR,
+          /* A held recording hands on neither value. `prefillFrom` skips a null, so the older rate stays. */
+          vo2: r.vo2Personal && !rhrHold && rhrBasis !== 'detected' ? vo2a : null,
+          hrRest: rhrHold ? null : autoRHR,
           /* PFN-1 (Shrike 345 B2) · the note names the population of the p5. */
-          _note: r.longRec ? 'ECGDex overnight · resting HR from nocturnal floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)' : 'ECGDex strip · resting HR measured awake'
+          _note: rhrHold
+            ? 'ECGDex · no resting HR from this record: ' + rhrHold
+            : hrFloor != null
+              ? 'ECGDex long record · resting HR from the HR floor (p5 of ' + hrFloorN + ' measured epoch HRs, + 8 awake)'
+              : 'ECGDex · resting HR is the mean HR of the record'
         };
-        if (hrFloor != null) _det._floor = hrFloor;
+        if (hrFloor != null && !rhrHold) _det._floor = hrFloor;
         DP().setDetected(_det);
         DP().prefillFrom(_det);
         if (_dexPanel) _dexPanel.refresh();
@@ -444,6 +466,7 @@
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
+        badge: 'Rest HR',
         label: restHrLabel(r),
         cls: () => 'neutral'
       },
@@ -464,7 +487,7 @@
       /* A cause that is a code shows in the words of the night card, which escapes them. */
       const said = s.code && window.ECGNight ? window.ECGNight.why(s.code) : escTxt(s.why);
       const why = absent ? `<div class="rs-label">${said}</div>` : '';
-      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${absent ? 'neutral' : s.cls(s.v)}">${absent ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div>${why}</div>`;
+      subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(/** @type {any} */ (s).badge || s.label) : ''}<div class="rs-val ${absent ? 'neutral' : s.cls(s.v)}">${absent ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div>${why}</div>`;
     });
 
     // trend chip from epoch rMSSD (within-night)
@@ -607,8 +630,12 @@
   }
 
   // ── handlers ─────────────────────────────────────────────────────────────────────
-  /** The name of the resting heart rate: a value from the night floor is that floor plus 8. */
+  /** The name of the resting heart rate: a value from the night floor is that floor plus 8, and a rate
+      that this recording did not give, or that is no resting rate, has a name that says so. */
   function restHrLabel(r) {
+    if (r.rhrBasis === 'detected') return 'Rest HR · earlier recording';
+    if (r.rhrBasis === 'session-mean') return 'Session mean HR';
+    if (r.rhrBasis === 'floor-held') return 'HR floor · p5 of ' + r.hrFloorEpochs + ' + 8';
     return r.hrFloor != null && !(r.profile && r.profile.rhr > 0) ? 'Rest HR, awake est. · p5 of ' + r.hrFloorEpochs + ' + 8' : 'Rest HR';
   }
   function onInput(lblId) {

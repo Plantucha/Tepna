@@ -199093,7 +199093,8 @@
       var detOf = function (age) {
         P._setStore(mk());
         if (age) P.setManual('age', age);
-        PF.personalize(fresh());
+        // 20 minutes: a record under 5 minutes hands on no estimate at all (#25706).
+        PF.personalize(Object.assign(fresh(), { durSec: 1200 }));
         return P.getDetected().vo2;
       };
       T.eq('no estimate over an assumed age is handed to the other nodes as detected', detOf(null), null);
@@ -199164,7 +199165,7 @@
       T.eq('no subscore takes a colour from an age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc), 'label guard missing');
+      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: restOwn\(r\) && r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc), 'label guard missing');
       T.eq('no Rest-HR surface compares the rate with the app estimate or with 62', (appSrc.match(/r\.rhrEff <=/g) || []).length, 0);
       T.eq('the SD1, SD2 and pNN50 rows have no limit and no colour', (appSrc.match(/\['(?:SD1|SD2|pNN50)', [^\n]*'(?:ms|%)', '—', 'neutral',/g) || []).length, 3);
       /* SDNN (#32975): the source of 50 ms is for 24-hour recordings of cardiac patients. */
@@ -199313,6 +199314,222 @@
        The legacy DOM path read an empty elevation box as 0 m through `v('ecgElev', 0)`, the same
        substitution on the headless road, so it answers null now too. The 2026-08-25 test bank
        rejected a pin on this very input with the words "something there needs investigating". */
+    group('ECGDex posture series — an epoch with no gravity vector leaves the series (Tern #25187 E1, E2)', 'ecgdex-dsp · acc · posture · unknown-is-no-position', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.accAnalyze === 'function')) {
+        T.skip('ECGDSP.accAnalyze available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* Made-up rows: three epochs of 5 min at 4 Hz. `mid` is the vector of the second epoch. */
+      var FS = 4,
+        T0 = Date.UTC(2026, 5, 10, 22, 0, 0),
+        PER = FS * 300;
+      function mk(mid) {
+        var a = [];
+        for (var i = 0; i < 3 * PER; i++) {
+          var j = Math.sin(i * 0.7) * 0.02;
+          var v = i >= PER && i < 2 * PER ? mid : [0, 0, 1];
+          var still = v[0] === 0 && v[1] === 0 && v[2] === 0;
+          a.push({ x: still ? 0 : v[0] + j, y: still ? 0 : v[1] + j * 0.5, z: still ? 0 : v[2] + j * 0.25, tsMs: T0 + (i / FS) * 1000 });
+        }
+        return a;
+      }
+      var eps = [{ tMin: 0 }, { tMin: 5 }, { tMin: 10 }];
+      var labels = function (an) {
+        return (an.postureSeries || []).map(function (p) {
+          return p.tMin + ':' + p.label;
+        });
+      };
+      var hole = D.accAnalyze(mk([0, 0, 0]), FS, T0, 900, eps);
+      var side = D.accAnalyze(mk([1, 0, 0]), FS, T0, 900, eps);
+      var first = labels(side)[0] ? labels(side)[0].slice(2) : null;
+      T.eq('CONTROL · three epochs with a vector give three rows and two changes', [labels(side).length, side.postureTransitions], [3, 2]);
+      T.ok('CONTROL · the middle epoch has a position of its own', labels(side)[1] !== '5:' + first, JSON.stringify(labels(side)));
+      T.eq('the epoch with a zero vector leaves the series', labels(hole), ['0:' + first, '10:' + first]);
+      T.eq('…so it counts no position change', hole.postureTransitions, 0);
+      T.eq('…and takes no share of the breakdown', JSON.stringify(hole.postureBreakdown), JSON.stringify([{ label: first, pct: 100 }]));
+      var flat = function (x, z) {
+        var o = [];
+        for (var q = 0; q < 25 * 240; q++) o.push({ x: x, y: 0, z: z, tsMs: null });
+        return D.accAnalyze(o, 25, null, 240);
+      };
+      var none = flat(0, 0),
+        up = flat(0, 1000),
+        sideways = flat(-1000, 0);
+      T.eq('a vector of size 0 has the label Unknown and no tilt', [none.posture, none.tiltDeg], ['Unknown', null]);
+      T.eq('CONTROL · a vector along +z is Supine at 0°', [up.posture, up.tiltDeg], ['Supine', 0]);
+      T.eq('CONTROL · a real vector along -x keeps its tilt of 90°', sideways.tiltDeg, 90);
+    });
+
+    group('ECGDex — the resting HR of a recording is its own, and only an entry reads as entered (#25706)', 'ecgdex-profile · personalize · rest-basis', function (T) {
+      var P = env.ECGProfile,
+        DPr = env.DexProfile;
+      if (!P || !DPr) {
+        T.skip('ECGProfile and DexProfile are loaded', 'not co-loaded in this runner');
+        return;
+      }
+      var rec = DPr.getRecord(),
+        keep = JSON.stringify({ manual: rec.manual, detected: rec.detected, age: rec.age, ageSet: rec.ageSet }),
+        keepRt = DPr.getDetected();
+      var eps = function (hr) {
+        return Array.from({ length: 84 }, function (_, i) {
+          return { hr: hr + (i % 3), rmssd: 40 };
+        });
+      };
+      var night = function (floor, over) {
+        return P.personalize(
+          Object.assign({ dispRm: 40, hr: floor + 5, longRec: true, ambulatory: false, tier: 'overnight', durSec: 25200, durMin: 420, hrvLowConfidence: false, epochs: eps(floor) }, over)
+        );
+      };
+      var strip = function (over) {
+        return P.personalize(Object.assign({ dispRm: 40, hr: 150, longRec: false, ambulatory: false, tier: 'short', durSec: 1200, durMin: 20, hrvLowConfidence: false }, over));
+      };
+      var clean = function () {
+        rec.manual = {};
+        rec.detected = {};
+        rec.age = 40;
+        rec.ageSet = true;
+        DPr.setDetected({});
+      };
+      try {
+        clean();
+        var alone = night(70);
+        clean();
+        var a = night(50),
+          b = night(70),
+          again = night(70);
+        T.eq('CONTROL · night A gives its floor plus 8', [a.rhrEff, a.rhrBasis], [58, 'record']);
+        T.eq('🔴 1 · night B, opened after night A, has its own rate', [b.rhrEff, b.rhrBasis], [78, 'record']);
+        T.eq('🔴 1 · its VO₂max is the one of night B alone', [b.vo2adj, again.vo2adj], [alone.vo2adj, alone.vo2adj]);
+        T.ok('CONTROL · the two nights differ in VO₂max', a.vo2adj !== b.vo2adj, a.vo2adj + ' ' + b.vo2adj);
+        T.eq('🔴 2 · an estimate of the app is no entered ground truth, also on a second draw', [b.vo2gt, again.vo2gt], [null, null]);
+        T.eq('🔴 2 · a detected rate is no entered rate', [again.profile.rhr, again.profile.rhrDetected], [0, 78]);
+
+        rec.manual = { hrRest: 52, vo2: 47 };
+        var ent = night(70);
+        T.eq('CONTROL · an entry comes first, and it is the ground truth', [ent.rhrEff, ent.rhrBasis, ent.vo2gt], [52, 'profile', 47]);
+
+        clean();
+        var ex = strip();
+        T.eq('🔴 3 · a strip at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
+        T.eq('🔴 3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        T.eq('3 · the next night has its own rate', night(50).rhrEff, 58);
+        var after = strip();
+        T.eq('3 · a held strip after a night uses the rate of that night, and says so', [after.rhrEff, after.rhrBasis], [58, 'detected']);
+        T.eq('3 · the held strip leaves the saved rate as it was', rec.detected.hrRest, 58);
+        clean();
+        T.eq(
+          '3 · each condition holds the record, and names itself',
+          [strip({ hr: 60, durSec: 299 }), strip({ hr: 60, durSec: undefined }), strip({ hr: 60, hrvLowConfidence: true }), strip({ hr: 39 }), strip({ hr: 101 })].map(function (r) {
+            return r.rhrHoldReason;
+          }),
+          ['record under 5 min', 'record under 5 min', 'low-confidence record', 'rate outside 40 to 100 bpm', 'rate outside 40 to 100 bpm']
+        );
+        clean();
+        T.eq(
+          'CONTROL · the limits themselves pass: 300 s, 40 bpm and 100 bpm',
+          [strip({ hr: 40, durSec: 300 }), strip({ hr: 100, durSec: 300 })].map(function (r) {
+            return r.rhrBasis + ':' + r.rhrEff;
+          }),
+          ['record:40', 'record:100']
+        );
+        clean();
+        T.eq('no rate at all has no basis', [strip({ hr: null }).rhrBasis, strip({ hr: null }).rhrEff], [null, null]);
+
+        /* Tern #25755 · a held long record is no session mean, and a walk gives no resting rate. */
+        var basisOf = function (r) {
+          return [r.rhrEff, r.rhrBasis, r.rhrHoldReason];
+        };
+        clean();
+        var doubted = night(50, { hrvLowConfidence: true });
+        clean();
+        var slow = night(30);
+        clean();
+        var walk = night(70, { ambulatory: true });
+        T.eq('🔴 A · a doubted night has the basis of its floor', basisOf(doubted), [58, 'floor-held', 'low-confidence record']);
+        T.eq('🔴 A · so has a night with a floor of 30', basisOf(slow), [38, 'floor-held', 'rate outside 40 to 100 bpm']);
+        T.eq('🔴 B · so has a walk', basisOf(walk), [78, 'floor-held', 'record of a walk']);
+        T.eq('🔴 B · the walk hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        clean();
+        T.eq('🔴 B · a short walk is a session mean', basisOf(strip({ hr: 90, ambulatory: true })), [90, 'session-mean', 'record of a walk']);
+        clean();
+        T.eq('CONTROL · an unknown motion state does not hold the night', basisOf(night(50, { ambulatory: null })), [58, 'record', null]);
+        T.eq('B · a walk after that night uses its rate', basisOf(night(70, { ambulatory: true })), [58, 'detected', 'record of a walk']);
+
+        var E = env.ECGDSP;
+        if (E && typeof E.buildSummaryExport === 'function') {
+          var base = E.analyze(E.genSynthetic({ durSec: 120, seed: 20261225 }));
+          var out = function (r) {
+            var j = JSON.stringify(E.buildSummaryExport(Object.assign({}, base, r, { epochs: base.epochs }), {}));
+            return ['restingHR', 'restingHRBasis', 'restingHRHoldReason'].map(function (key) {
+              var m = j.match(new RegExp('"' + key + '":("[^"]*"|[^,}]*)'));
+              return m ? JSON.parse(m[1]) : 'no such key';
+            });
+          };
+          T.eq('🔴 A · the export of the doubted night has the basis and the reason', out(doubted), [58, 'floor-held', 'low-confidence record']);
+          T.eq('🔴 B · the export of the walk has them too', out(walk), [78, 'floor-held', 'record of a walk']);
+          clean();
+          T.eq('CONTROL · the export of a good night has no reason', out(night(50)), [58, 'record', null]);
+        } else T.skip('ECGDSP.buildSummaryExport is loaded', 'not co-loaded in this runner');
+      } finally {
+        var k = JSON.parse(keep);
+        rec.manual = k.manual;
+        rec.detected = k.detected;
+        rec.age = k.age;
+        rec.ageSet = k.ageSet;
+        DPr.setDetected(keepRt);
+      }
+      var dsp = (env.sources && env.sources['ecgdex-dsp.js']) || '';
+      T.ok(
+        'the export states the basis of the rate and the reason of a refusal',
+        /restingHRBasis: r\.rhrBasis \?\? null/.test(dsp) && /restingHRHoldReason: r\.rhrHoldReason \?\? null/.test(dsp),
+        String(dsp.length)
+      );
+      var nm = P.restHrLabel;
+      T.eq(
+        'the card names each source, and the 8 that it adds',
+        ['detected', 'session-mean', 'floor-held', 'record', 'profile'].map(function (b) {
+          return nm({ rhrBasis: b, hrFloor: 50, hrFloorEpochs: 35, profile: { rhr: b === 'profile' ? 52 : 0 } });
+        }),
+        ['Rest HR · earlier recording', 'Session mean HR', 'HR floor · p5 of 35 + 8', 'Rest HR, awake est. · p5 of 35 + 8', 'Rest HR']
+      );
+      var app = String((env.sources || {})['ecgdex-app.js'] || ''),
+        src = app.match(/function restSource\(r\) \{[\s\S]*?\n  \}/),
+        own = app.match(/function restOwn\(r\) \{[\s\S]*?\n  \}/);
+      T.ok('ANTI-VACUITY · the two source helpers of the page are readable', !!src && !!own, String(app.length));
+      if (src && own) {
+        var page = new Function(src[0] + '\n' + own[0] + '\nreturn { src: restSource, own: restOwn };')();
+        T.eq(
+          'the tile and the row name the source of the rate',
+          [
+            page.src({ rhrBasis: 'record', hrFloor: 50 }),
+            page.src({ rhrBasis: 'record', hrFloor: null }),
+            page.src({ rhrBasis: 'profile' }),
+            page.src({ rhrBasis: 'detected', rhrHoldReason: 'record under 5 min' }),
+            page.src({ rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min' }),
+            page.src({ rhrBasis: 'floor-held', rhrHoldReason: 'record of a walk' }),
+            page.src({ rhrBasis: null })
+          ],
+          [
+            'nocturnal floor + 8 (awake est)',
+            'mean HR of the record',
+            'entered in the profile',
+            'a rate from an earlier recording · this one: record under 5 min',
+            'session mean, not a resting rate · record under 5 min',
+            'HR floor plus 8, not a resting rate · record of a walk',
+            'no heart rate'
+          ]
+        );
+        T.eq(
+          'only a rate of this record or an entry stands beside the age estimate',
+          ['record', 'profile', 'detected', 'session-mean', 'floor-held', null].map(function (b) {
+            return page.own({ rhrBasis: b });
+          }),
+          [true, true, false, false, false, false]
+        );
+      }
+    });
+
     group('ECGDex profile · an elevation nobody entered publishes no altitude factor', 'ecgdex-profile · ecgdex-app · absence · altitude', function (T) {
       var P = env.DexProfile;
       var ready = !!(env.ECGProfile && P && typeof P._setStore === 'function' && typeof P.setManual === 'function');
@@ -248538,7 +248755,9 @@
       T.eq('the page builds one VO₂max tile', tile.length, 1);
       T.eq('the page builds one adjusted VO₂max row', row.length, 1);
       if (tile.length !== 1 || row.length !== 1) return;
-      var mkTile = new Function('r', 'return ' + tile[0] + ';');
+      // The tile names the source of the resting rate, so it needs the two helpers of the page.
+      var help = (src.match(/\n  function rest(?:Source|Own)\(r\) \{[\s\S]*?\n  \}/g) || []).join('');
+      var mkTile = new Function('r', help + '\nreturn ' + tile[0] + ';');
       var mkRow = new Function('r', 'return ' + row[0] + ';');
       [25, 37.9, 38, 44.9, 45, 60, null].forEach(function (v) {
         var r = { vo2Personal: true, vo2adj: v };
@@ -248546,6 +248765,14 @@
         T.eq('VO₂max ' + v + ' · the tile keeps its value', mkTile(r).v, v == null ? '—' : v);
         T.eq('VO₂max ' + v + ' · the row has no target and no colour', JSON.stringify(mkRow(r).slice(3, 5)), '["—","neutral"]');
       });
+      var subOf = function (over) {
+        return mkTile(Object.assign({ vo2Personal: true, vo2adj: 45, rhrBasis: 'record' }, over)).sub;
+      };
+      T.eq(
+        'the tile names a rate that is not the resting rate of this record, and only beside a value (#25706)',
+        [subOf({}), subOf({ rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min' }), subOf({ rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min', vo2adj: null })],
+        ['ml/kg/min · HR-ratio', 'ml/kg/min · HR-ratio · rest = session mean, not a resting rate · record under 5 min', 'ml/kg/min · HR-ratio']
+      );
     });
 
     group('PulseDex VO₂max tile · no colour and no limit, for each value', 'pulsedex-overview · evidence · no-source band', function (T) {
@@ -254822,7 +255049,17 @@
       T.eq('…a host step at the bound of 60 s is no step', at([row(600, 0, 0, -60)]), [540]);
       T.eq('a step to a time before the record is in the record when at_rel_ms agrees', at([far]), [600]);
       T.eq('a forward host step does not land late', at([fwd]), [600]);
-      T.eq('…and when at_rel_ms names another stretch the row keeps its former place', at([Object.assign({}, far, { atRelMs: 9e6 })]), [0]);
+      var lost = out([Object.assign({}, far, { atRelMs: 9e6 })]);
+      T.eq('…and when at_rel_ms names another stretch the row is unplaced, not put on the first beat', [lost.seamSec, lost.placed, lost.unplaced], [[], 0, 1]);
+      var settle = { startMs: T0, fromMs: T0 + 10e3, toMs: T0 + 1400e3, endMs: T0 + 1499e3 };
+      var early = out([{ tMs: T0 - 1 }], settle);
+      T.eq('a stamp 1 ms before sample 0 is unplaced, also with a settle edge (#25055 D18)', [early.seamSec, early.placed, early.unplaced], [[], 0, 1]);
+      var zero = out([{ tMs: T0 }]);
+      T.eq('CONTROL · a stamp at sample 0 is in the record', [zero.seamSec, zero.placed, zero.unplaced], [[0], 1, 0]);
+      var inEdge = out([{ tMs: T0 + 5e3 }], settle);
+      T.eq('CONTROL · a stamp in the settle edge is placed and gives no second', [inEdge.seamSec, inEdge.placed, inEdge.unplaced], [[], 1, 0]);
+      var late = E.placeRecordedSeams([{ tMs: T0 + 2e3 }], axis, pk.slice(5), pk.slice(5), pk.length - 5);
+      T.eq('CONTROL · a seam between sample 0 and the first kept beat goes on that beat', [late.seamSec, late.placed, late.unplaced], [[5], 1, 0]);
       T.eq('a device step keeps the shift: the parser puts the axis on at the host gap', at([back, { tMs: T0 + 400e3 + 1000, deviceStepMs: 1e9, phoneDeltaMs: 1000, atRelMs: 1e9 }]), [600, 701]);
       T.eq('…a counter that jumped back is a device step too', at([{ tMs: T0 + 700e3, deviceStepMs: -100e3, phoneDeltaMs: 1000, atRelMs: 0 }]), [700]);
       T.eq(
@@ -254836,7 +255073,7 @@
       var edge = { startMs: T0 - 300e3, fromMs: T0, toMs: T0 + 1400e3, endMs: T0 + 1500e3 };
       T.eq('a cut record measures at_rel_ms from its own first sample', out([Object.assign({}, far, { atRelMs: 900e3 })], edge).seamSec, [600]);
       T.eq('a move to a time before the record is no move', at([row(-200, 0, 0, 300)]), [100]);
-      T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), [0]);
+      T.eq('an at_rel_ms that is null agrees with nothing', at([Object.assign({}, row(30, 0, 0, -300), { atRelMs: null })]), []);
     });
 
     group('ECGDex §7 — a counter that runs back gives no host correction', 'ecgdex-dsp · clock · host-axis · worker-lane', function (T) {

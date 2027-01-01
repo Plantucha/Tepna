@@ -14,7 +14,7 @@
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
      · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
-     · Ganglior event emission (conf = SQI)
+     · Ganglior event emission (conf = event strength; the SQI travels beside it)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -1572,7 +1572,7 @@
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
+  //  PER-BEAT SQI  (composite 0..1 → the `sqi` of a Ganglior event, not its conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
@@ -7616,8 +7616,11 @@
     // X is the long axis of the body and Y the side axis, the rule of MotionDex `postureOf`, which
     // names the two sources. A strap can sit upside down, so both signs of X are upright, there is no
     // head-down label, and no side is named left or right.
-    const g = Math.hypot(gx, gy, gz) || 1,
-      ux = gx / g,
+    /* ∅ A gravity vector of size 0 has no direction (Tern #24983 D12, the ECGDex twin). The old
+       `|| 1` divided by 1, so it gave a tilt of 90°. An absent median has no position too. */
+    const g = Math.hypot(gx, gy, gz);
+    if (!(g > 0)) return { label: 'Unknown', tiltDeg: null };
+    const ux = gx / g,
       uz = gz / g;
     const tiltDeg = +((Math.acos(Math.min(1, Math.abs(uz))) * 180) / Math.PI).toFixed(0);
     let label;
@@ -7867,7 +7870,9 @@
         if (seg.length > fs * 30) {
           actSeries.push({ tMin: e.tMin, act: +(/** @type {number} */ (std(seg)).toFixed(1)), resp: e.resp || null }); // seg.length > fs * 30
           const pp = _posture(median(ex), median(ey), median(ez), deviceACC._mount);
-          postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
+          /* ∅ AN EPOCH WITH NO GRAVITY VECTOR LEAVES THE SERIES (Tern #25187 E1), as an epoch with too few
+             samples does: one zero vector between two Supine epochs counted two position changes. */
+          if (pp.tiltDeg != null) postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
         }
       }
     }
@@ -9164,6 +9169,11 @@
         })(),
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier recording),
+           'floor-held' (HR floor plus 8) or 'session-mean'. The last two are not a resting rate.
+           `restingHRHoldReason` says why this record gave none. */
+        restingHRBasis: r.rhrBasis ?? null,
+        restingHRHoldReason: r.rhrHoldReason ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
         /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
@@ -11213,11 +11223,12 @@
 
      A seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp (less a host step, `_ecgSeamPos`), which is what §7's own
      `clockResyncs` loop does one block up with the device index — the same rule on the one axis a
-     seam does not break. Three states are counted, never guessed:
+     seam does not break. Four states are counted, never guessed:
        · no axis (a rec that never came from a parse) → every row unplaced
        · a non-finite stamp                          → that row unplaced
        · a stamp after the last kept beat            → unplaced, NOT clamped to `tt[N-1]`
-     The last one is the trap: clamping would refuse the final epoch over a seam that lies outside
+       · a place before sample 0 (Tern #25055 D18)   → unplaced, NOT put on the first beat
+     The last two are the trap: clamping would refuse an edge epoch over a seam that lies outside
      every window, and an over-refusal reads exactly like a correct one.
 
      `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
@@ -11239,6 +11250,11 @@
         var at = _ecgSeamPos(recordedSeams[i], st.shift, startMs);
         tMs = at.pos;
         st.shift = at.shift;
+      }
+      // The compare is with sample 0, not with the first kept beat: a seam between the two is in the record.
+      if (startMs != null && isFinite(startMs) && tMs < startMs) {
+        out.unplaced++;
+        continue;
       }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
         out.placed++;
