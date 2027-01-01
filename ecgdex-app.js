@@ -1582,7 +1582,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
       <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${_fileWord(r)}, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} replaced, as a share of all found intervals${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}${UI.correctionCause(r) ? '<br>' + UI.correctionCause(r) : ''}</div></div>
-      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
+      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">mean score of all beats</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> ${_covShortfall(r)} All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
     <div class="q-note">Each beat gets a quality score (SQI) from 0 to 1. Greyed spans on the waveform are excluded. <details class="how"><summary>Details</summary>The score reads five things: kurtosis (kSQI), the agreement of two detectors within ±50 ms (bSQI), RR plausibility (300–2000 ms), flat or railed signal, and the amplitude range. Coverage is the time with beats ÷ the raw span. The score is the <b>conf</b> of every Ganglior event. Motion does not enter it.</details></div>`;
@@ -2996,7 +2996,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="a score from a simple rule, not the signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
     <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The Integrator compares these events with oxygen desaturations from OxyDex. Neither shows sleep apnea alone.</div>`;
@@ -3091,7 +3091,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         scLo(r.correctionRate, 3, 8),
         'Share of all found intervals that the filter replaced' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')
       ],
-      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
+      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), 'mean score of all beats'],
       ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
       [
@@ -3973,6 +3973,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      shape is the fleet's, settled by PR 5162 over five sites; `hrvdex-app.js:327` is the review
      twin. `_byStamp` stays for the four recording lists, which carry an absolute `t0Ms` and have
      no date-less half to rebuild. */
+  /* 🎫 One head row carries the evidence mark for the column. `conf` is a rule on the surge amplitude or a
+     fixed value, so the mark is heuristic. The live event list gets the same mark from `ECGNumbers.marks`. */
+  function _ervConfMark() {
+    var R = window.MetricRegistry;
+    return R && typeof R.badge === 'function' ? R.badge('heuristic', 'A simple rule gives the score') : 'evidence not stated \u00b7 ';
+  }
   function ecgReviewTimeline(events, t0Ms) {
     var evs = Array.isArray(events) ? events.slice() : [];
     if (!evs.length) return '<div class="erv-none">No scored events in this export.</div>';
@@ -3987,7 +3993,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return i;
     };
     var h =
-      '<div class="erv-tl">' +
+      '<div class="erv-tl"><div class="erv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-conf">' +
+      _ervConfMark() +
+      'conf: a score from a simple rule</span></div>' +
       shown
         .map(function (e) {
           var when = e.t || '\u2014';

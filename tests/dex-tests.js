@@ -56433,6 +56433,54 @@
       T.ok('…both counters', /sentinelKept: rec\.sentinelKept != null \? rec\.sentinelKept : null/.test(dsp), 'the kept counter still reads `|| 0`');
     });
 
+    group('ECGDex — no page text calls the event confidence the signal quality, and the review timeline marks it', 'ecgdex-app · event-confidence · evidence mark · absence', function (T) {
+      /* Three page texts tied `conf` to the signal quality. `gangliorEvents` takes a rule on the surge
+         amplitude, or a fixed value. The review timeline printed `conf` with no evidence mark. */
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      var shell = String((env.srcHtml || {})['ECGDex.src.html'] || '');
+      var ready = app.length > 50000 && shell.length > 5000;
+      T.ok('ANTI-VACUITY · the app and the page source reach this group as text', ready, app.length + ' / ' + shell.length);
+      if (!ready) return;
+      var CLAIM = /→ Ganglior conf|conf\s*=\s*SQI|title="signal quality"/;
+      T.ok('CONTROL · the pattern finds each old text', CLAIM.test('→ Ganglior conf') && CLAIM.test('<span class="ge-conf" title="signal quality">'));
+      T.eq('the app and the page source do not say it', [CLAIM.test(app), CLAIM.test(shell)], [false, false]);
+      T.eq('the quality tile and the table row name the mean of all beats', (app.match(/mean score of all beats/g) || []).length, 2);
+      T.ok('the tooltip of the conf cell names the rule', app.indexOf('class="ge-conf" title="a score from a simple rule, not the signal quality"') > 0);
+
+      var src = /  function _ervConfMark\(\) \{[\s\S]*?\n  \}\n  function ecgReviewTimeline\([\s\S]*?\n  \}\n/.exec(app);
+      T.ok('the timeline and its mark were found in the app', !!src);
+      if (!src) return;
+      var asked = [];
+      var make = function (win) {
+        return new Function('window', 'DexClock', '_eesc', src[0] + 'return ecgReviewTimeline;')(
+          win,
+          {
+            sortEventsByClock: function (a) {
+              return a;
+            }
+          },
+          String
+        );
+      };
+      var engine = {
+        MetricRegistry: {
+          badge: function (tier) {
+            asked.push(tier);
+            return '<i>mark</i>';
+          }
+        }
+      };
+      var two = [
+        { t: '01:00:00', impulse: 'autonomic_surge', conf: 0.6 },
+        { t: '02:00:00', impulse: 'movement_onset', conf: null }
+      ];
+      var out = make(engine)(two, null);
+      T.eq('one heuristic mark stands on the list, not one on each row', asked, ['heuristic']);
+      T.ok('the mark stands before the first row', out.indexOf('<i>mark</i>') > 0 && out.indexOf('<i>mark</i>') < out.indexOf('01:00:00'), out.slice(0, 300));
+      T.ok('CONTROL · each row keeps its value, and an absent one is an em dash', out.indexOf('conf 0.6<') > 0 && out.indexOf('conf \u2014<') > 0, out);
+      T.ok('with no engine the head row says that the evidence is not stated', make({})(two, null).indexOf('evidence not stated') > 0);
+      T.ok('a list with no event has no head row and no mark', make(engine)([], null).indexOf('conf') < 0 && asked.length === 1);
+    });
     group('Neither cardiac node states a confidence for a surge it did not measure', 'ppgdex-dsp · ecgdex-dsp · surge-conf-absence', function (T) {
       /* ∅ Row `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`.
          `surgeConf(ampBpm)` read `Math.min(ampBpm || 0, 24)` in BOTH nodes, so an absent amplitude
