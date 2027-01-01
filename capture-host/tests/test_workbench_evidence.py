@@ -212,6 +212,19 @@ def test_the_cut_keeps_the_entries_and_drops_the_lines_of_remark(tmp_path):
     assert _run(got + "console.log(JSON.stringify(REG.OxyDex));") == {"a": {"cite": "see // this /* and this */"}}
 
 
+def test_a_registry_is_read_as_utf_8_on_each_host(tmp_path, monkeypatch):
+    seen = []
+
+    def spy(path, *a, **kw):
+        seen.append(kw.get("encoding"))
+        return open(path, *a, **kw)
+
+    root = _root(tmp_path)
+    monkeypatch.setattr(workbench, "open", spy, raising=False)
+    workbench.registries_script(root)
+    assert seen == ["utf-8"] * len(workbench.REGISTRIES)
+
+
 def test_a_registry_that_is_absent_gives_no_page_with_eight(tmp_path):
     with pytest.raises(LookupError, match="oxydex-registry.js has no registry"):
         workbench.registries_script(_root(tmp_path, OxyDex="var nothing = 1;\n"))
@@ -297,6 +310,13 @@ def test_each_sensor_clock_has_the_answer_of_the_monitor():
     assert "No device is set up" in _js("EVI.clocksHtml([])")
 
 
+@pytest.mark.parametrize("ppm, warns", [(500, False), (501, True), (-501, True)])
+def test_a_rate_above_the_limit_of_the_monitor_has_its_warning(ppm, warns):
+    html, chip = _js("[EVI.clocksHtml(D), MON.driftChip(D[0])]", D=[{**DEVICES[0], "clock_rate_ppm": ppm}])
+    cell = re.findall(r'<td class="n">(.*?)</td>', html)[0]
+    assert ("warn" in chip) is ('class="st part"' in cell) is warns and f"{abs(ppm)} ppm" in _text(cell)
+
+
 HOST = {"absolute_ok": True, "stratum": 1, "time_source": "PPS", "reference": "PPS", "jitter_us": 4,
         "last_sync_utc": "2031-03-14T22:40:00Z", "chrony_skew_ppm": 0.02, "reason": "a pulse"}  # fmt: skip
 
@@ -335,9 +355,11 @@ def test_the_rows_have_the_order_and_the_answers_of_the_monitor():
     page, mon, say = _js("[EVI.kindsHtml(T, 900), MON.nTmAnswer(T.kinds[5]), MON.nTmSay(T)]", T=TIMING)
     rows = [[_text(c) for c in re.findall(r"<td[^>]*>(.*?)</td>", r)] for r in re.findall(r"<tr>(<td.*?)</tr>", page)]
     order = ["First", "Second", "Small one", "Below chance", "The same minute (the control)", "Too few"]
-    assert [r[0] for r in rows] == order and rows[0][1] == mon and say in _text(page)
+    # Each row has the grade of the timing, as each row of the monitor has.
+    assert page.count('class="ev ev-experimental"') == len(rows) and all("experimental" in r[1] for r in rows)
+    assert [r[0] for r in rows] == order and rows[0][1].endswith(mon) and say in _text(page)
     assert rows[0][2:] == ["18.4 %", "1310", "190", "120"]
-    assert rows[3][2] == "none" and rows[5][1] == "Not judged: 4 events" and rows[5][2:5] == ["none"] * 3
+    assert rows[3][2] == "none" and rows[5][1].endswith("Not judged: 4 events") and rows[5][2:5] == ["none"] * 3
     assert "2 night folders with 20 h" in page and "needs 20 events" in page and "slowest 1 %" in page
     assert "2,000 times" in page and "weakest 10 %" in page
 
@@ -352,6 +374,14 @@ def test_the_picture_has_one_scale_and_no_bar_for_a_row_without_an_answer(width)
     assert max(ticks) < width and "NaN" not in svg
     left = 0 if width == 300 else 285
     assert (ticks.pop() - left) / bars[0] == pytest.approx(190.4 / 1310, abs=0.005)
+
+
+def test_a_chance_that_is_larger_than_each_count_stays_in_the_picture():
+    t = {**TIMING, "kinds": [_kind("One", nearLate=10, chance=40.0)]}
+    svg = _js('EVI.kindsHtml(T, 900).match(/<svg viewBox="0 0 900.*?<\\/svg>/)[0]', T=t)
+    bar, tick = re.search(r'<rect [^>]*width="([\d.]+)"', svg), re.search(r'<line x1="([\d.]+)"', svg)
+    assert bar and tick and float(tick[1]) == 900 - 56
+    assert (float(tick[1]) - 285) / float(bar[1]) == pytest.approx(4, abs=0.02)
 
 
 def test_a_run_with_no_answer_says_so():
@@ -409,6 +439,8 @@ def test_a_click_shows_a_metric_and_sets_the_address():
 def test_the_address_names_a_metric():
     look = "[ELS.one.innerHTML, ELS.mt.innerHTML]"
     one, rows = _page(look, hash_="#/OxyDex/odi4")
+    # On a phone the facts stand below the list, so the page goes to them.
+    assert _page("CALLS", hash_="#/OxyDex/odi4").count("scroll one") == 1 and "scroll one" not in _page("CALLS")
     assert "ODI-4 · OxyDex" in one and 'data-m="OxyDex/odi4" class="sel"' in rows
     for bad in ("#/OxyDex/none", "#/%E0%A4%A", "#clocks"):
         assert "· CPAPDex" in _page(look, hash_=bad)[0], bad
@@ -432,12 +464,25 @@ def test_the_arrows_move_through_the_rows():
         "document.querySelectorAll = s => s === '[data-m]' ? ROWS : [];\n"
         "const arrow = (key, i) => ELS.mt.onkeydown({key, target: {closest: () => ROWS[i]}, preventDefault(){ CALLS.push('held') }});\n"
     )
-    look = "[CALLS.filter(c => /focus|held/.test(c)), ROWS.map(r => [r.className, r.querySelector().tabIndex])]"
-    down = ["held", "focus OxyDex/odi3"]
+    look = "[CALLS.filter(c => /focus|held|address/.test(c)), ROWS.map(r => [r.className, r.querySelector().tabIndex])]"
+    down, up = (["held", f"address #/OxyDex/{m}", f"focus OxyDex/{m}"] for m in ("odi3", "odi4"))
     assert _page(look, "arrow('ArrowDown', 0)", plant=plant) == [down, [["", -1], ["sel", 0]]]
-    assert _page(look, "arrow('ArrowUp', 1)", plant=plant) == [["held", "focus OxyDex/odi4"], [["sel", 0], ["", -1]]]
+    assert _page(look, "arrow('ArrowUp', 1)", plant=plant) == [up, [["sel", 0], ["", -1]]]
     for past in ("arrow('ArrowDown', 1)", "arrow('ArrowUp', 0)", "arrow('a', 0)"):
         assert _page(look, past, plant=plant)[0] == [], past
+
+
+def test_the_list_goes_to_the_selected_row_after_a_search():
+    plant = (
+        "const mk = (m, offsetTop) => ({dataset: {m}, className: '', offsetTop, querySelector: () => ({})});\n"
+        "let ROWS = [mk('OxyDex/odi3', 100), mk('OxyDex/odi4', 900)];\n"
+        "document.querySelectorAll = s => s === '[data-m]' ? ROWS : [];\n"
+    )
+    one = "ROWS = [mk('OxyDex/odi3', 20)]; ELS.q.oninput()"
+    both = "ROWS = [mk('OxyDex/odi3', 100), mk('OxyDex/odi4', 900)]; ELS.q.oninput()"
+    assert _page("ELS.ml.scrollTop", hash_="#/OxyDex/odi4", plant=plant) == 840
+    assert _page("ELS.ml.scrollTop", one, hash_="#/OxyDex/odi4", plant=plant) == 0
+    assert _page("ELS.ml.scrollTop", one, both, hash_="#/OxyDex/odi4", plant=plant) == 840
 
 
 def test_registries_that_did_not_arrive_give_no_grade():
@@ -467,6 +512,33 @@ def test_an_answer_that_did_not_arrive_is_asked_again_but_not_an_absent_one():
     assert _page(f"{n} - before", stop, "await wait(300)", plant=plant, api__timing=500) == 0
     # A page that opens in the background asks one time.
     assert _page(n, "await wait(300)", plant=plant + "document.hidden = true;\n", api__timing=500) == 1
+
+
+def test_the_page_has_one_open_request_for_its_figures():
+    plant = (
+        "const f1 = fetch; let open_ = 0, most = 0;\n"
+        "const slow = async (u, o) => { if (u.includes('summary')) return f1(u, o); most = Math.max(most, ++open_);"
+        " await wait(80); open_--; return f1(u, o); };\n"
+    )
+    scripts = _SCRIPTS.replace("await fetch(", "await slow(")
+    back = "document.hidden = true; fire('visibilitychange', {}); document.hidden = false; fire('visibilitychange', {})"
+    look = "[most, CALLS.filter(c => c.includes('timing')).length, ELS.kd.innerHTML.includes('First')]"
+    early = plant + f"setTimeout(() => {{ {back} }}, 30);\n"
+    assert _page(look, "await wait(300)", plant=early, scripts=scripts) == [1, 1, True]
+    # The page asks again later: a finished answer leaves the way open.
+    late = "const d0 = Date.now; Date.now = () => d0() + 400000; " + back
+    assert _page(look, "await wait(200)", late, "await wait(200)", plant=plant, scripts=scripts) == [1, 2, True]
+
+
+def test_an_offset_of_the_network_clock_goes_when_a_later_answer_is_absent():
+    late = (
+        "const d0 = Date.now; Date.now = () => d0() + 400000;"
+        " document.hidden = true; fire('visibilitychange', {}); document.hidden = false; fire('visibilitychange', {})"
+    )
+    look = "ELS.hc.innerHTML"
+    assert "ntp-b" in _page(look, api__clock=[CLOCK, 500])
+    gone = _page(look, late, api__clock=[CLOCK, 500])
+    assert "ntp-b" not in gone and "not known" in gone
 
 
 def test_a_page_that_comes_back_reads_old_figures_again():

@@ -129,7 +129,7 @@ const EVI = (() => {
       )
         .map(
           (k) =>
-            `<tr><td>${esc(nameOf(k))}</td><td>${esc(MON.nTmAnswer(k))}</td><td class="n">${k.extraShare == null || k.extraShare <= 0 ? NONE : `${(100 * k.extraShare).toFixed(1)} %`}</td><td class="n">${k.standsOut == null ? NONE : k.nearLate}</td><td class="n">${k.chance == null ? NONE : Math.round(k.chance)}</td><td class="n">${k.events}</td></tr>`
+            `<tr><td>${esc(nameOf(k))}</td><td>${evOf(t.evidence)} ${esc(MON.nTmAnswer(k))}</td><td class="n">${k.extraShare == null || k.extraShare <= 0 ? NONE : `${(100 * k.extraShare).toFixed(1)} %`}</td><td class="n">${k.standsOut == null ? NONE : k.nearLate}</td><td class="n">${k.chance == null ? NONE : Math.round(k.chance)}</td><td class="n">${k.events}</td></tr>`
         )
         .join(
           ''
@@ -190,6 +190,7 @@ const EVI = (() => {
       t = null,
       net,
       age = 0,
+      busy = false,
       late = 0;
     const { $, put, get, fail, run, state } = WB.shell({ draw: drawClocks, own: 'The grades below come from the registries, and they stay.' });
     const land = WB.lander();
@@ -211,11 +212,18 @@ const EVI = (() => {
       }
       return true;
     }
+    /** The person chose a metric: the address names it too, so a copied link opens the same one. */
+    function choose(key) {
+      show(key);
+      history.replaceState(null, '', '#/' + key);
+    }
     function drawList() {
       const rows = found(all, $('q').value);
       // The keyboard needs one row to start from.
       put('mt', listHtml(rows, rows.some((e) => keyOf(e) === pick) ? pick : rows.length ? keyOf(rows[0]) : ''));
       put('mc', `${rows.length} of ${all.length} entries.`);
+      const r = rowsNow().find((x) => x.dataset.m === pick);
+      $('ml').scrollTop = r ? r.offsetTop - 60 : 0;
     }
     function drawMetrics() {
       if (typeof REG === 'undefined') {
@@ -229,13 +237,13 @@ const EVI = (() => {
       $('metrics').hidden = false;
       fromAddress() || show(keyOf(all[0]));
       drawList();
-      const r = rowsNow().find((x) => x.dataset.m === pick);
-      if (r) $('ml').scrollTop = r.offsetTop - 60;
     }
     /** `#/OxyDex/odi4` names one metric. A damaged address names none. */
     function fromAddress() {
       try {
-        return location.hash.startsWith('#/') && show(decodeURIComponent(location.hash.slice(2)));
+        if (!location.hash.startsWith('#/') || !show(decodeURIComponent(location.hash.slice(2)))) return false;
+        $('one').scrollIntoView({ block: 'nearest' });
+        return true;
       } catch {
         return false;
       }
@@ -244,6 +252,8 @@ const EVI = (() => {
       put('kd', kindsHtml(t, Math.max(300, $('kd').clientWidth - 24)));
     }
     async function load() {
+      if (busy) return;
+      busy = true;
       clearTimeout(late);
       age = Date.now();
       let again = false;
@@ -270,6 +280,7 @@ const EVI = (() => {
       }
       if (state()) drawClocks(state());
       land();
+      busy = false;
       if (again && !document.hidden) late = setTimeout(load, ERR_MS);
     }
 
@@ -282,8 +293,7 @@ const EVI = (() => {
     $('mt').onclick = (ev) => {
       const r = ev.target.closest('[data-m]');
       if (!r) return;
-      show(r.dataset.m);
-      history.replaceState(null, '', '#/' + r.dataset.m);
+      choose(r.dataset.m);
       // On a phone the facts stand below the list.
       $('one').scrollIntoView({ block: 'nearest' });
     };
@@ -293,7 +303,7 @@ const EVI = (() => {
         r = step && rows[rows.indexOf(ev.target.closest('[data-m]')) + step];
       if (!r) return;
       ev.preventDefault();
-      show(r.dataset.m);
+      choose(r.dataset.m);
       r.querySelector('button').focus();
     };
     addEventListener('hashchange', fromAddress);
