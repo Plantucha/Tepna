@@ -1843,6 +1843,45 @@ window.evBadge = evBadge;
   }
   let _partRead = (_at) => {};
   const loadPart = (/** @type {number} */ at) => _partRead(at);
+  /* The app ends the work, and it calls `onLoadStop` once to say how. */
+  let _stopWork = () => {};
+  const onLoadStop = (/** @type {() => void} */ f) => {
+    _stopWork = f;
+  };
+  /* The question before a very large load, in the words of the other apps. It stands above the ring of a load
+     that runs, and nothing of its files is read before the answer. */
+  let _asked = null;
+  function endAsk() {
+    const box = ovEl('ovAsk'),
+      was = _asked;
+    _asked = null;
+    if (box) {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
+    return was;
+  }
+  function askLoad(/** @type {{ mb: number, sec: number, go: () => void, stop: (other?: boolean) => void }} */ o) {
+    const box = ovEl('ovAsk');
+    if (!box) return o.go(); // a page with no box cannot ask
+    const was = endAsk();
+    _asked = o;
+    const askHtml =
+      '<div class="card ld-main"><div class="ld-t" id="ldAskT">These files are very large</div>' +
+      `<div class="ld-s ld-ask" id="ldAskS">They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. You can stop it at any time.</div>` +
+      '<div class="ld-two"><button class="dx-btn" type="button" id="ldYes">Read the files</button><button class="dx-btn" type="button" id="ldNo">Do not read them</button></div></div>';
+    box.innerHTML = askHtml;
+    box.hidden = false;
+    const press = (id, then) =>
+      ovEl(id).addEventListener('click', () => {
+        endAsk();
+        then();
+      });
+    press('ldYes', o.go);
+    press('ldNo', () => o.stop(false));
+    ovEl('ldYes').focus();
+    if (was) was.stop(true); // the second question takes the place of the first, and the first files are named
+  }
   function loadPanel() {
     const el = ovEl('ovLoad'),
       prog = ovEl('prog'),
@@ -1892,7 +1931,7 @@ window.evBadge = evBadge;
       const wait = '<div class="ld-wait"></div>';
       const loadHtml =
         `<div class="ov-tiles ld-sk" id="ldTiles">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
-        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div><button class="dx-btn" type="button" id="ldStop">Stop</button></div><div class="card ld-sk ld-c">${wait}</div></div>` +
         `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
       el.innerHTML = loadHtml;
       el.hidden = false;
@@ -1914,6 +1953,11 @@ window.evBadge = evBadge;
       el.innerHTML = '';
       document.body.classList.remove('is-loading');
     };
+    el.addEventListener('click', (e) => {
+      if (!e.target.closest('#ldStop')) return;
+      stop(false); // the panel goes first, so the app finds a page with no load
+      _stopWork();
+    });
     const sync = () => {
       const msg = proc.textContent,
         on = prog.classList.contains('show') && msg !== '' && msg !== 'Done';
@@ -1997,6 +2041,9 @@ window.evBadge = evBadge;
     loadMark,
     loadPart,
     loadNumbers,
+    onLoadStop,
+    askLoad,
+    endAsk,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
