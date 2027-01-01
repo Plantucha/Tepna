@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e4fd13c1a517" data-compute-hash="dd389456bfc0">
+<html lang="en" data-manifest-hash="f8977c0b8ea7" data-compute-hash="dd389456bfc0">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cDpZWfE9BvwS3Tnh8TDGC552cTlZXB2ImE1yg5q5yzk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qPzSTOoj3Dq2q5/hmrIXdI+SeFx8Q0b4IHYdxnZtr1M=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-3vyMgFiuc9Zh9y35zQgqDu+xWyT2liSCYSTkY1vTEZg=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iJTKAh9HT8r2qqO8yXtYLKUE68aH/hJaE9+cEXj3ctg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v6.0.0</title>
@@ -13477,7 +13477,7 @@ main #heroTop .ev { margin-right: 6px; }
   const NO_TEST = 'your profile has no VO₂max test';
   const CARDS = {
     hrv: ['heart', 'HRV Score', 'HRV Score', '_hrv', 1, '', (r) => file + ', ' + global.hrvHeroTier(r._hrv).tier, { delta: 1 }],
-    rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'reference range from 35 ms', { delta: 1, kind: 1 }],
+    rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'change from beat to beat', { delta: 1, kind: 1 }],
     sd: ['wave', 'SDNN', 'SDNN', '_sdnn', 1, 'ms', () => 'spread of the beat intervals', { delta: 1, kind: 1 }],
     ari: ['arrow', 'rMSSD vs baseline', 'rMSSD vs baseline', 'd_ari', 2, '', (r) => 'mean of ' + count(r.d_ari_n, 'days before') + ' = 1'],
     mom: ['arrow', 'HRV Momentum', 'HRV Momentum', 'd_hrv_momentum', 4, '/day', (r) => 'slope over 14 days, ' + count(r.d_hrv_momentum_n, 'with a value'), { plus: 1 }],
@@ -13489,7 +13489,7 @@ main #heroTop .ev { margin-right: 6px; }
     hr: ['heart', 'Resting HR', 'Resting HR', '_hr', 1, 'bpm', () => '', { delta: 1 }],
     ratio: ['wave', 'SD1/SD2', 'SD1/SD2', 'd_sd1_sd2', 3, '', () => app('0.2–0.5')],
     ln: ['pulse', 'ln(rMSSD)', 'ln rMSSD', 'd_lnrmssd', 2, '', () => 'natural logarithm'],
-    cv: ['wave', 'CV', 'CV%', 'd_cv_calc', 1, '%', () => 'SDNN ÷ mean beat interval, ' + app('7 %')],
+    cv: ['wave', 'CV', 'CV%', 'd_cv_calc', 1, '%', () => 'SDNN ÷ mean beat interval'],
     rs: ['wave', 'rMSSD ÷ SDNN', 'rMSSD/SDNN', 'd_rmssd_sdnn', 2, '', () => app('0.5–0.9')],
     sd1: ['pulse', 'SD1', 'SD1', 'd_sd1', 1, 'ms', () => 'from beat to beat'],
     sd2: ['wave', 'SD2', 'SD2', 'd_sd2', 1, 'ms', () => 'over longer times'],
@@ -14211,9 +14211,10 @@ main #heroTop .ev { margin-right: 6px; }
     );
   }
 
-  /* ── The Measurement Summary: four numbers with a published range, by fixed rules ─────────────── */
+  /* ── The Measurement Summary: three numbers with a published range, by fixed rules.
+     rMSSD stands beside them as a plain value: no published limit fits each age ─────────────── */
+  const PLAIN = ['rMSSD', 'rMSSD', '_rmssd', 1, 'ms', null, 'change from beat to beat', () => false];
   const RANGE = [
-    ['rMSSD', 'rMSSD', '_rmssd', 1, 'ms', (v) => v >= band('_rmssd').good, 'range from 35 ms', (v) => v < band('_rmssd').warn],
     ['LF/HF', 'LF/HF', 'd_lfhf', 2, '', (v) => v > band('d_lfhf').lo && v < band('d_lfhf').hi, 'range 0.4–2.5', () => false],
     ['Baevsky stress index', 'Baevsky SI', 'd_si', 0, '', (v) => v < band('d_si').good, 'range below 150', (v) => v >= band('d_si').warn],
     ['Baevsky adaptation potential', 'BAP (full)', 'd_bap', 2, '', (v) => v <= band('d_bap').good, 'range to 2.10', (v) => v > band('d_bap').warn]
@@ -14227,7 +14228,7 @@ main #heroTop .ev { margin-right: 6px; }
     const part = (a) => a.map(line).join('') || '<p>No number.</p>';
     const out = [`<p>The numbers are from the row of ${esc(global.hrvRowWhen(r))}. ${cover()}.</p>`];
     if (r.d_all_night && fin(r.d_lfhf)) out.push('<p>LF/HF is from a whole night: the morning range does not apply.</p>');
-    const gone = RANGE.filter((x) => !fin(r[x[2]]) && x[2] !== 'd_bap').map((x) => x[0]);
+    const gone = [PLAIN, ...RANGE].filter((x) => !fin(r[x[2]]) && x[2] !== 'd_bap').map((x) => x[0]);
     if (gone.length) out.push(`<p>No value in this row: ${gone.join(', ')}.</p>`);
     if (!fin(r.d_bap)) out.push(`<p>Baevsky adaptation potential has no value: ${bapWhy(r) || 'not enough data in this row'}.</p>`);
     const bare = global.hrvUnexaminedRows(D.all);
@@ -14235,7 +14236,7 @@ main #heroTop .ev { margin-right: 6px; }
     out.push('<p>The other limits on these pages are app limits, and this summary does not use them. The ranges do not use your age or sex.</p>');
     html(
       box,
-      `<div class="sumbox"><div><h4>In the reference range</h4>${part(used.filter((x) => x[5](r[x[2]])))}</div><div><h4>Outside the reference range</h4>${part(used.filter((x) => !x[5](r[x[2]])))}</div><div><h4>Limits of these days</h4>${out.join('')}</div></div>`
+      `<div class="sumbox"><div><h4>In the reference range</h4>${part(used.filter((x) => x[5](r[x[2]])))}</div><div><h4>Outside the reference range</h4>${part(used.filter((x) => !x[5](r[x[2]])))}</div><div>${fin(r._rmssd) ? '<h4>Main number</h4>' + line(PLAIN) : ''}<h4>Limits of these days</h4>${out.join('')}</div></div>`
     );
   }
   const dayOf = (r) => Math.floor(r._date.getTime() / DAY);
@@ -20111,10 +20112,16 @@ function rerender() {
    the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
    An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit.
    SDNN has no grade: its 50 ms limit is for 24-hour records of cardiac patients (Shaffer 2017,
-   doi:10.3389/fpubh.2017.00258), and no published limit fits a short record. */
+   doi:10.3389/fpubh.2017.00258), and no published limit fits a short record.
+   rMSSD has no grade: no source gives the old limits of 35 and 20 ms, and rMSSD falls with age. The median
+   of healthy men over 10 seconds is 47.6 ms at 20 to 24 years and 19.1 ms at 60 to 64 (Tegegne 2020,
+   doi:10.1177/2047487319872567), so one limit cannot fit each person.
+   CV has no grade: no source gives the old limits of 7 and 4 %, and CV falls with age too: the mean of
+   610 healthy people goes from 5.4 % at 20 to 29 years to 2.1 % from 60 years (Yamanaka 2006,
+   doi:10.1016/j.autneu.2005.12.008). */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
-  _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
+  _rmssd: { dp: 1, above: 0 },
   _sdnn: { dp: 1, above: 0 },
   _stress: { dir: 'down', dp: 1, trim: true, good: 45, warn: 65 },
   _energy: { dir: 'up', dp: 1, trim: true, good: 55, warn: 35 },
@@ -20138,7 +20145,7 @@ const HRV_BANDS = {
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dp: 1 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
-  d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
+  d_cv_calc: { dp: 1 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
   // Classes: 2.10 and below satisfactory, 2.11 to 3.20 functional stress, above 3.20 not satisfactory.
   // Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
@@ -21981,7 +21988,7 @@ const TABLE_COLS = [
     label: 'Date',
     fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) + hrvClockText(v) : '')
   },
-  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
+  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
   { key: '_energy', label: 'Energy (Welltory)', csv: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
   { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },

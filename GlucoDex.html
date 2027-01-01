@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="9e17cfa80ab3" data-compute-hash="65ca3b42c09c">
+<html lang="en" data-manifest-hash="49261b44f2d0" data-compute-hash="65ca3b42c09c">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KLsI47+6M10afUM8XSFh8pwlZUC7De0YzgGfsPCp3Vo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KLsI47+6M10afUM8XSFh8pwlZUC7De0YzgGfsPCp3Vo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TxVnG6UPt/KdnZP5SMpLE7FxiEM4H/YJbPO4KBeWke0=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -14717,13 +14717,17 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
   }
   /* A cell can also hold `words` (a reading with no number, such as "Low") and `why` (the cause of its dash). `o.dash` and
      `o.words` are the legend of the two; without them the table says "no signal" and has no cell with a word.
+     A column is an hour of the clock. With `o.head` it is another hour, and `o.head(h)` is its name. `o.time` names the
+     minutes of a cell when they are not minutes of signal, and `o.one` is the unit of the number 1.
      `o` is { cols, rows, steps, digits, unit, total }. A row is { name, now, cells, reason, total, sub }, and `cells` has one
      item for each column: null for no signal, or { v, sec }. A row with a reason draws no cell. */
   function grid(o) {
     const rate = (v) => o.steps.filter((s) => v >= s).length,
       most = o.steps.length - 1;
+    const head = o.head || two,
+      time = o.time || 'of signal';
     const cell = (r, c, i) => {
-      const at = `${r.name}, ${two(o.cols[i])}:00`;
+      const at = `${r.name}, ${o.head ? o.head(o.cols[i]) : `${two(o.cols[i])}:00`}`;
       const words = (c && c.words) || [],
         small = words.map((w) => `<small>${esc(w)}</small>`).join('');
       if (!c || !c.sec) {
@@ -14731,10 +14735,11 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
         return `<td class="da-no" title="${esc(`${at} · ${(c && c.why) || 'no signal, or not recorded'}`)}">–</td>`;
       }
       const v = c.v.toFixed(o.digits),
-        min = c.sec < 60 ? 'under 1 min' : `${Math.floor(c.sec / 60)} min`;
-      if (words.length) return `<td class="da-word" title="${esc(`${at} · ${v} ${o.unit} in ${min} of numbers; the sensor also said ${words.join(' and ')}, with no number`)}">${v}${small}</td>`;
-      if (c.sec < FULL) return `<td class="da-part" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}"><span>${v}<small>${min}</small></span></td>`;
-      return `<td class="da-q${rate(c.v)}" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}">${v}</td>`;
+        min = c.sec < 60 ? 'under 1 min' : `${Math.floor(c.sec / 60)} min`,
+        unit = (v === '1' && o.one) || o.unit;
+      if (words.length) return `<td class="da-word" title="${esc(`${at} · ${v} ${unit} in ${min} of numbers; the sensor also said ${words.join(' and ')}, with no number`)}">${v}${small}</td>`;
+      if (c.sec < FULL) return `<td class="da-part" title="${esc(`${at} · ${v} ${unit} in ${min} ${time}`)}"><span>${v}<small>${min}</small></span></td>`;
+      return `<td class="da-q${rate(c.v)}" title="${esc(`${at} · ${v} ${unit} in ${min} ${time}`)}">${v}</td>`;
     };
     const body = o.rows
       .map(
@@ -14745,9 +14750,9 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       )
       .join('');
     return (
-      `<div class="da-scroll"><table class="da-table${o.cols.length > 14 ? ' da-wide' : ''}"><thead><tr><th></th>${o.cols.map((h) => `<th scope="col">${two(h)}</th>`).join('')}<th scope="col" class="da-total">${esc(o.total)}</th></tr></thead><tbody>${body}</tbody></table></div>` +
+      `<div class="da-scroll"><table class="da-table${o.cols.length > 14 ? ' da-wide' : ''}"><thead><tr><th></th>${o.cols.map((h) => `<th scope="col">${esc(head(h))}</th>`).join('')}<th scope="col" class="da-total">${esc(o.total)}</th></tr></thead><tbody>${body}</tbody></table></div>` +
       `<p class="da-legend">${[0, ...o.steps].map((s, i) => `<span><i class="da-sq da-q${i}"></i>${i === 0 ? `under ${o.steps[0]}` : i > most ? `${s} or more` : `${s} to under ${o.steps[i]}`}</span>`).join('')}<span>${esc(o.unit)}</span></p>` +
-      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min of signal: the number and its minutes, with no color</span><span><i class="da-no">–</i>${esc(o.dash || 'no signal, or not recorded')}</span>${o.words ? `<span>${esc(o.words)}</span>` : ''}</p>`
+      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min ${esc(time)}: the number and its minutes, with no color</span><span><i class="da-no">–</i>${esc(o.dash || 'no signal, or not recorded')}</span>${o.words ? `<span>${esc(o.words)}</span>` : ''}</p>`
     );
   }
 

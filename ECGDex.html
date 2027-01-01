@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="76636c17d96e" data-compute-hash="06c1912fc1ef">
+<html lang="en" data-manifest-hash="f673922f5d50" data-compute-hash="4344561edd7e">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-2LKziECWjFiLa16ZnKb1ReuIKq5OkSflxCEPKL0LTlI=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4pzmnVfzWiS+z0BRk37RkdOZPvh9aywW8+dhor2UJ+o=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7YWR9oJ9Cfyopvkkv9w0flrSP7AtEmnQqhByALoQMUw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8SovyQoJSOMtzcEaBfBU6Ptmk43zKZ/pnrSP4f8cG3I=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-B5PcAQ+MSnjJkLWaH54ymaORi5mNq7jd+ZLexeMv+Zs=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-InC8xcosFuLKANIieTpZySTa5CGBfkjb+ncAIEmWGDM=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tyNMsIoAmJMsyanwt7OExmtT6Fipp1INRJaBHUvQQW0=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-xnVvgG8+BqeuVpwt1nz+YrS5FM7fnlCUBMrw+IpO2Tg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/asUi2epcogNK75Qfh3acob+lIlW1ySBdZGiMkYWoJc=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7YWR9oJ9Cfyopvkkv9w0flrSP7AtEmnQqhByALoQMUw=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-B5PcAQ+MSnjJkLWaH54ymaORi5mNq7jd+ZLexeMv+Zs=' 'sha256-BgwsWqJhr6yo/s9dR+BtxWHb1UbGZ/xsBZvL3h1NkEI=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-akaU5aYlNjw1C0cOxfSwGIE5cohvnsxy1mWJi5XbFF4=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iq/h5G1sk76T1eUGgv0wChvEj0X+LyU6oTbvx7E8tFM=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lGlKjdeClY1xlM2AQvBVqPluP0KWdezSbOhgeWhUU08=' 'sha256-mibPv1l5lCTXAtzoJz9FeMJaXljmHqB4IHgBfRw5xv8=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tyNMsIoAmJMsyanwt7OExmtT6Fipp1INRJaBHUvQQW0=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-xnVvgG8+BqeuVpwt1nz+YrS5FM7fnlCUBMrw+IpO2Tg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v6.0.0</title>
@@ -20922,7 +20922,60 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut) {
+  /* ── THE RATE OF A WINDOW LEAVES OUT THE SECONDS THAT THE SURGE SEARCH COULD NOT READ (#33310) ────
+     `hrAbsent` of `detectCVHR` names each second with no heart rate. In an `untrusted-beats` second most
+     of the rate came from replaced or removed beats. The mean of all beats of a window kept those beats,
+     so a short stretch of noise moved the rate of the window.
+     A beat counts here when no such second lies from 2 s before its own second to 2 s after it, also
+     across the edge of the window. The rate is 60000 / the mean interval of these beats.
+     No rate: unread seconds are 10 % or more of the seconds that have beats (`untrusted-beats`), or fewer
+     than 20 beats count (`too-few-beats`). A dropout second has no beat and is in neither number.
+     `readSec` counts the seconds behind the rate. It is null for a window that no unread second touches,
+     and such a window keeps the mean of all its beats. The limits come from made-up records only. */
+  const EP_RATE_EDGE_S = 2,
+    EP_RATE_MAX_UNREAD = 0.1,
+    EP_RATE_MIN_BEATS = 20;
+  function _epRate(seg, segT, w0, w1, M, secs) {
+    const all = { m: mean(seg), readSec: null, reason: null };
+    if (!secs) return all;
+    let withBeats = 0,
+      unread = 0,
+      readSec = 0,
+      touched = false;
+    for (let q = Math.ceil(w0); q < w1 && q < M; q++) {
+      if (secs.unread[q]) unread++;
+      if (secs.near[q]) touched = true;
+      if (secs.dropout[q]) continue;
+      withBeats++;
+      if (!secs.near[q]) readSec++;
+    }
+    const used = seg.filter((_, k) => !secs.near[Math.floor(segT[k])]);
+    if (!touched && used.length === seg.length) return all;
+    const reason = unread >= EP_RATE_MAX_UNREAD * withBeats ? 'untrusted-beats' : used.length < EP_RATE_MIN_BEATS ? 'too-few-beats' : null;
+    return { m: reason ? null : mean(used), readSec, reason };
+  }
+  /** The two fields of a partly read window, for both exports. A window that reads all its beats has neither. */
+  function epRateNote(e) {
+    return { ...(e.hrReadSec == null ? {} : { hrReadSec: e.hrReadSec }), ...(e.hrReason ? { hrReason: e.hrReason } : {}) };
+  }
+  /** The seconds of `hrAbsent`, one flag each. Null when no second is `untrusted-beats`. */
+  function _epUnreadSecs(hrAbsent, M) {
+    const spans = Array.isArray(hrAbsent) ? hrAbsent : [];
+    if (!spans.some((a) => a.reason === 'untrusted-beats')) return null;
+    const len = M + EP_RATE_EDGE_S + 1;
+    const unread = new Uint8Array(len),
+      near = new Uint8Array(len),
+      dropout = new Uint8Array(len);
+    for (const a of spans) {
+      if (a.reason === 'dropout') dropout.fill(1, a.from, a.to + 1);
+      if (a.reason !== 'untrusted-beats') continue;
+      unread.fill(1, a.from, a.to + 1);
+      near.fill(1, Math.max(0, a.from - EP_RATE_EDGE_S), a.to + EP_RATE_EDGE_S + 1);
+    }
+    return { unread, near, dropout };
+  }
+
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut, hrAbsent) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -20930,6 +20983,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
+    const _M = Number.isFinite(tEnd) ? Math.max(0, Math.floor(tEnd)) : 0;
+    const _secs = _epUnreadSecs(hrAbsent, _M);
     const epochs = [];
     const _seams = Array.isArray(seamSec) ? seamSec.filter((v) => Number.isFinite(v)) : [];
     /* §∅ — A RECORDED BLANKING RUN IS A DISCONTINUITY, SO THE WINDOW REFUSES. `blankSec` is the
@@ -20999,7 +21054,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         continue;
       }
       {
-        const m = mean(seg);
+        const rate = _epRate(seg, segT, w0, w1, _M, _secs);
         const ls = lombScargle(seg, segT, 160);
         if (psdOut && ls.psd) psdOut.push(ls.psd); // the curves stay out of the epochs, which are exported
         epochs.push({
@@ -21023,14 +21078,14 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
           sqi: epSqi,
-          hr: +(60000 / m).toFixed(1),
+          hr: rate.m == null ? null : +(60000 / rate.m).toFixed(1),
           /* WHICH STATISTIC THIS IS (R5-HR-TRIPLET-FOLLOWUPS). The three hat corners summarise an
              epoch differently — OxyDex publishes median(1 Hz rate), which sits 0.299 bpm below this
              one on real RR, and that gap is the whole of the "OxyDex under-reads by 0.36 bpm"
              finding. A consumer differencing two epochs was measuring the choice. Now it can see it.
              `rate-of-mean` = 60000 / mean(RR); the alternatives are `median-rate` and `mean-rate`. */
           hrStat: 'rate-of-mean',
-          meanRR: +m.toFixed(1),
+          meanRR: rate.m == null ? null : +rate.m.toFixed(1),
           rmssd: _rmOrNull(rmssd(seg, segSkip), 1),
           sdnn: +(/** @type {number} */ (std(seg)).toFixed(1)), // >= 20 scorable beats (refused below that)
           // vlf/tp carried too (DEEP-AUDIT §10): the exported spectrum is the 5-min epoch median, and it
@@ -21049,6 +21104,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         });
         // present only when drawn (the `anchorsDroppedPreResync` discipline): a clean epoch keeps its bytes
         if (gaps) Object.assign(epochs[epochs.length - 1], { gaps });
+        // the same discipline: only a window that an unread second touches carries the two fields
+        if (rate.readSec != null) Object.assign(epochs[epochs.length - 1], { hrReadSec: rate.readSec });
+        if (rate.reason) Object.assign(epochs[epochs.length - 1], { hrReason: rate.reason });
       }
     }
     return epochs;
@@ -23652,11 +23710,23 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     const _zs = (v) => (zeroSpan ? null : v);
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
+    /* The surge search runs before the window engine: the rate of a window reads its `hrAbsent`. */
+    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
+    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
+      corrected: nnCorr,
+      noTrust: nnNoTrust,
+      dropouts: dropoutSpans,
+      removed: nnRemoved,
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
+      edgeSec: rec.indexBaseSec
+    });
+
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
     /** @type {any[]} */
     const _epPsd = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd, cvhrRaw.hrAbsent);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -23801,10 +23871,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     // aggregate display values (long rec → per-epoch medians)
     let dispRm = _rmOrNull(rm, 1),
       dispSd = +sdnn.toFixed(1),
-      dispHr = hr,
+      dispHr = /** @type {number | null} */ (hr),
       dispPn = _rmOrNull(pn, 1),
       dispPn20 = _rmOrNull(pn20, 1),
+      dispHrReason = /** @type {string | null} */ (null),
       sdann = null,
+      sdannReason = /** @type {string | null} */ (null),
       sdnnIdx = null;
     /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
        medians, and the tiles read `longRec` to add "(med)" to the label. The two are not the same
@@ -23822,7 +23894,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       const _epRm = epochs.map((e) => e.rmssd).filter((v) => v != null);
       dispRm = _epRm.length ? +median(_epRm).toFixed(1) : null;
       dispSd = +median(epochs.map((e) => e.sdnn)).toFixed(1);
-      dispHr = +median(epochs.map((e) => e.hr)).toFixed(1);
+      /* A window with too many unread seconds has no rate, and it does not vote. With no rate in any
+         window the night has none: the mean of the whole record holds the same noise. */
+      const _epHr = epochs.map((e) => e.hr).filter((v) => v != null);
+      dispHr = _epHr.length ? +median(_epHr).toFixed(1) : null;
+      if (!_epHr.length) dispHrReason = 'untrusted-beats';
       /* The same discipline as `_epRm`: an epoch with no eligible pair reports `pnn: null`, and it
          must not vote. median() over nulls sorts them as neither high nor low, so a filter is the
          only way the night's median stays a median of what was measured. */
@@ -23830,7 +23906,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       dispPn = _epPn.length ? +median(_epPn).toFixed(1) : null;
       const _epPn20 = epochs.map((e) => e.pnn20).filter((v) => v != null);
       dispPn20 = _epPn20.length ? +median(_epPn20).toFixed(1) : null;
-      sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
+      const _epRR = epochs.map((e) => e.meanRR).filter((v) => v != null);
+      if (_epRR.length >= 3) sdann = +(/** @type {number} */ (std(_epRR)).toFixed(1));
+      else sdannReason = 'fewer-than-3-windows-with-a-rate';
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
     /* ∅ F1 — THE FAMILY THAT READS `_base` REFUSES UNDER EITHER NAME. `_zs` keeps the rows that
@@ -24064,6 +24142,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
     prog(92, 'Heart rate swings (CVHR)…', {
       dispHr: _dw(dispHr),
+      ...(dispHrReason ? { dispHrReason } : {}),
       dispRm: _zs(dispRm),
       dispSd: _dw(dispSd),
       dispBasis,
@@ -24071,16 +24150,6 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       analyzablePct: nnRes.analyzablePct,
       analyzablePctReason: nnRes.analyzablePctReason
-    });
-    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
-      corrected: nnCorr,
-      noTrust: nnNoTrust,
-      dropouts: dropoutSpans,
-      removed: nnRemoved,
-      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
-      edgeSec: rec.indexBaseSec
     });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
@@ -24482,9 +24551,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       dispEpochsScored: epochs.length,
       dispSd: _dw(dispSd),
       dispHr: _dw(dispHr),
+      dispHrReason,
       dispPn: _zs(dispPn),
       dispPn20: _zs(dispPn20),
       sdann,
+      sdannReason,
       sdnnIdx,
       // poincaré
       sd1: _zs(sd1v),
@@ -26918,6 +26989,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: r.dispHr,
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: r.meanRR,
           medianRR: r.medianRR,
           sdnn: r.dispSd,
@@ -26935,6 +27007,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
+          ...(r.sdannReason ? { sdannReason: r.sdannReason } : {}),
           sdnnIndex: r.sdnnIdx,
           lnRMSSD: r.lnrmssd,
           triangularIndex: r.triIdx,
@@ -27440,6 +27513,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          Object.assign(o, epRateNote(e));
           // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
           if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
@@ -31739,6 +31813,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: nz(r.dispHr),
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: nz(r.meanRR),
           sdnn: nz(r.dispSd),
           rmssd: nz(r.dispRm),
@@ -31888,6 +31963,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
             tMin: e.tMin,
             tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
+            ...epRateNote(e),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
             vlf: nz(e.vlf),
@@ -33992,11 +34068,14 @@ window.evBadge = evBadge;
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
     /* Without an epoch median the figure is the whole recording, and the label says so. */
-    const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
-      hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
+    /* A night with no rate in any window stays absent: the mean of the whole recording holds the same noise. */
+    const own = Number.isFinite(r.dispHr) || !!r.dispHrReason,
+      hr = own ? r.dispHr : r.hr,
+      hrBasis = own ? basis : 'whole recording',
+      hrWhy = r.dispHrReason && window.ECGNight ? window.ECGNight.why(r.dispHrReason) : r.dispHrReason;
     const an = r.analyzablePct;
     return (
-      tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
+      tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(hrWhy), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
       tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
       tile(
@@ -34350,7 +34429,17 @@ window.evBadge = evBadge;
         merged.map((p) => ({ x: p.x, y: p[k] })),
         { win: 5 }
       );
+    /* A kept window can have no rate, or a rate from a part of its seconds (`hrReadSec`, `hrReason` of the
+       engine). Both are beside the refused windows: the other values of such a window stand. */
+    const hrAbsent = {},
+      hrPart = [];
+    for (const e of ep) {
+      if (e.hr == null && e.hrReason) hrAbsent[e.hrReason] = (hrAbsent[e.hrReason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, as `byReason` above
+      if (e.hr != null && e.hrReadSec != null) hrPart.push({ x: e.tMin, sec: e.hrReadSec });
+    }
     return {
+      hrAbsent,
+      hrPart,
       rm: series('rm'),
       hr: series('hr'),
       sdnn: series('sdnn'),
@@ -38536,8 +38625,12 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
      ppgdex-profile.js: a record gives a resting rate only with 5 minutes or more, no low-confidence
      flag, and a rate from 40 to 100 bpm. A walk gives none either: the 8 bpm is the step from sleep to
      awake, and a walk has no sleep floor (#25755). `ambulatory: null` means that no motion stream
-     reported, and it does not hold the record. The answer is the reason of the refusal, or null. */
-  function restingHold(r, rate) {
+     reported, and it does not hold the record. The answer is the reason of the refusal, or null.
+     A long record takes its resting rate from its 5-minute windows. With fewer than 3 windows that have
+     a rate there is no floor, and the mean of the whole record stands in its place. That mean is no
+     resting rate, so this reason comes first (#33250, #33252). */
+  function restingHold(r, rate, windows) {
+    if (r.longRec && windows < 3) return 'fewer than 3 windows with a rate';
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (r.ambulatory === true) return 'record of a walk';
@@ -38575,7 +38668,7 @@ __exports.SCHEMA = SCHEMA; __exports.STAGE_NAMES = STAGE_NAMES; __exports.VIEWER
     /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the held
        rate of this recording. A held rate is the floor plus 8 ('floor-held') or the mean of the record
        ('session-mean'). Neither one is a resting rate, and `rhrBasis` says so to each surface. */
-    const rhrHold = autoRHR == null ? null : restingHold(r, autoRHR);
+    const rhrHold = autoRHR == null && !r.longRec ? null : restingHold(r, autoRHR, hrFloorN);
     const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : hrFloor != null ? 'floor-held' : autoRHR != null ? 'session-mean' : null;
     const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
@@ -42063,11 +42156,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : sub;
 
   /* An absent surges index states its cause at each place that shows it. The words are those of the sleep card. */
+  const codeWords = (code) => (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
   const cvhrWhy = (r, sub) => {
     if (r.cvhr && Number.isFinite(r.cvhr.index) && r.longRec) return sub;
     if (!r.longRec) return 'unmeasured · the recording is too short for the surge search';
     const code = (r.cvhr && r.cvhr.reason) || 'the analysis stated no reason';
-    return 'unmeasured · ' + (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
+    return 'unmeasured · ' + codeWords(code);
   };
 
   function renderContext(r) {
@@ -42131,7 +42225,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (r.rhrBasis === 'floor-held') return 'HR floor plus 8, not a resting rate · ' + r.rhrHoldReason;
     if (r.rhrBasis === 'session-mean') return 'session mean, not a resting rate · ' + r.rhrHoldReason;
     if (r.rhrBasis === 'profile') return 'entered in the profile';
-    if (r.rhrBasis !== 'record') return 'no heart rate';
+    if (r.rhrBasis !== 'record') return 'no heart rate' + (r.rhrHoldReason ? ' · ' + r.rhrHoldReason : '');
     return r.hrFloor != null ? 'nocturnal floor + 8 (awake est)' : 'mean HR of the record';
   }
   /* True when this recording gave the rate, or the user entered it. */
@@ -42217,14 +42311,26 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        value still rests on windows that were measured. A result that carries no refusal list states
        that, rather than letting a missing array read as a complete census. */
     const _nEpRefused = Array.isArray(r.epochsRefused) ? r.epochsRefused.length : null;
-    const _hrSub = !_epMed ? 'whole record' : _nEpScored == null || _nEpRefused == null ? 'median · windows not counted' : 'median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
+    /* A scored window can have no rate (`hrReason`), and it does not count in this median. */
+    const _nHrAbsent = (r.epochs || []).filter((e) => e && e.hrReason).length;
+    const _hrSub = !_epMed
+      ? 'whole record'
+      : _nEpScored == null || _nEpRefused == null
+        ? 'median · windows not counted'
+        : 'median of ' + (_nEpScored - _nHrAbsent) + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
     const _rmTile = rmGrade(r, r.dispRm);
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr, ' bpm'), hv: r.dispHr, sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · the analysis stated no reason', s: hrStat(r.dispHr) },
+      {
+        l: 'Mean HR',
+        v: pv(r.dispHr, ' bpm'),
+        hv: r.dispHr,
+        sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · ' + (r.dispHrReason ? codeWords(r.dispHrReason) : 'the analysis stated no reason'),
+        s: hrStat(r.dispHr)
+      },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, ' ms'),
@@ -42497,6 +42603,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             .map((k) => `${k} ${_ser.byReason[k]}`)
             .join(', ')})`
         : '';
+      /* The rate has two causes of its own, beside the refused windows: no rate, and a rate from a part of the seconds. */
+      const _noHr = Object.keys(_ser.hrAbsent)
+        .sort()
+        .map((k) => `no rate in ${_ser.hrAbsent[k]} window${_ser.hrAbsent[k] === 1 ? '' : 's'}: ${codeWords(k)}`);
+      const _hrNote = _noHr.length ? ' · ' + _noHr.join(' · ') : '';
+      const _hrPart = _ser.hrPart.length
+        ? `<details class="how"><summary>${_ser.hrPart.length} window${_ser.hrPart.length === 1 ? '' : 's'} with a rate from a part of the seconds</summary><p>The rate leaves out beats near a second where most beats are replaced or removed. Start of each window, and the seconds behind its rate: ${_ser.hrPart.map((p) => `${nightX(r, (x) => (x / 60).toFixed(1) + 'h')(p.x)}: ${p.sec} s`).join(' · ')}.</p></details>`
+        : '';
       const _medWord = r.dispBasis === 'epoch-median' ? 'median' : 'whole record';
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
@@ -42509,7 +42623,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
           yfmt: (y) => y.toFixed(0) + ' ms'
         }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}${_hrNote}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, {
           W: 680,
           H: 140,
@@ -42517,7 +42631,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           med: r.dispHr,
           xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
           yfmt: (y) => y.toFixed(0) + ' bpm'
-        });
+        }) +
+        _hrPart;
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     // CVHR
@@ -43931,7 +44046,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
-            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR'],
+            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', r.sdannReason ? 'unmeasured · ' + codeWords(r.sdannReason) : 'SD of 5-min mean-RR'],
             ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs']
           ]
         : []),
@@ -44793,12 +44908,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     var _evBadge = function (label) {
       return typeof evBadge === 'function' ? evBadge(label) + ' ' : '';
     };
+    // #33310: the file names why it has no heart rate. The text comes from a file, so `_eesc` guards it.
+    var _noHr = t.hr == null && typeof t.hrReason === 'string' ? codeWords(t.hrReason) : '';
     h +=
       '<div class="erv-imp">' +
       _evBadge('Mean HR') +
       'Mean HR ' +
-      _eesc(nv(t.hr)) +
-      ' bpm \u00b7 ' +
+      (_noHr ? 'unmeasured (' + _eesc(_noHr) + ')' : _eesc(nv(t.hr)) + ' bpm') +
+      ' \u00b7 ' +
       _evBadge('SDNN') +
       'SDNN ' +
       _eesc(nv(t.sdnn)) +
@@ -44810,7 +44927,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (q.analyzablePct != null ? ' \u00b7 ' + _evBadge('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
-      ['Mean HR', nv(t.hr), 'bpm'],
+      ['Mean HR', nv(t.hr), _noHr || 'bpm'],
       ['SDNN', nv(t.sdnn), 'ms'],
       ['rMSSD', nv(t.rmssd), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],
@@ -45067,7 +45184,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             durTxt(s.durSec) +
             ' · ' +
             // ∅ — the unit rides inside the measured arm: an absent median reads `—`, never `null bpm`.
-            pv(s.dispHr, ' bpm') +
+            (s.dispHrReason ? 'no heart rate (' + codeWords(s.dispHrReason) + ')' : pv(s.dispHr, ' bpm')) +
             ' · rMSSD ' +
             pv(s.dispRm) +
             (s.dispBasis === 'epoch-median' ? ' · medians of 5-minute windows' : '') +
@@ -46195,7 +46312,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
     'clock-seam': 'the clock jumps here',
-    'non-finite-samples': 'samples that are not numbers'
+    'non-finite-samples': 'samples that are not numbers',
+    'fewer-than-3-windows-with-a-rate': 'fewer than 3 windows of 5 minutes have a heart rate'
   };
   const why = (code) => reasonText(WORDS, code);
 
@@ -46222,7 +46340,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const ep = r.epochs || [];
     const has = ep.filter((e) => fin(e[key])).map((e) => win(e));
     /* A window with other values but not this one, and a window that the analysis refused with its reason. */
-    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, 'no value for this window'));
+    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, (key === 'hr' && e.hrReason) || 'no value for this window'));
     for (const e of r.epochsRefused || []) out.push(win(e, e.reason));
     return out.concat(gaps(has.concat(out), total, () => 'no full 5-minute window')).sort((x, y) => x.a - y.a);
   }
@@ -46524,14 +46642,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const wins = r.dispBasis === 'epoch-median',
       n = (k) => (r.epochs || []).filter((e) => fin(e[k])).length,
       from = (k) => (wins ? `the median of ${some(n(k), 'five-minute window', 'five-minute windows')}` : 'from the whole recording');
-    const own = fin(r.dispHr),
+    const own = fin(r.dispHr) || !!r.dispHrReason,
       list = [
         ['Heart rate', 'Mean HR', own ? r.dispHr : r.hr, 'bpm', own ? from('hr') : 'from the whole recording'],
         ['rMSSD', 'rMSSD', r.dispRm, 'ms', from('rmssd')]
       ];
     const has = list.filter((q) => fin(q[2])),
       same = has.length === 2 && has[0][4] === has[1][4];
-    const out = list.map(([name, , v, unit, basis]) => (fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc(r.hrvAbsentReason || NONE)}.`));
+    const out = list.map(([name, , v, unit, basis]) =>
+      fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc((name === 'Heart rate' && r.dispHrReason && why(r.dispHrReason)) || r.hrvAbsentReason || NONE)}.`
+    );
     if (same) out.push(`${wins ? 'Each one is' : 'Both are'} ${has[0][4]}.`);
     if (has.length && r.hrvLowConfidence) out.push(`Low confidence: ${esc(r.hrvLowConfidenceReason || NONE)}.`);
     return { say: out.join(' '), tag: has.length ? 'Measured' : null, ev: has.flatMap((q) => [q[0], q[1]]) };
@@ -48104,7 +48224,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const staged = (r, k) => (rested(r) && r.stageNet && r.stageMin ? (k === 'sleep' ? r.totSleep : r.stageMin[k]) : null);
   /* `label` is the name in the registry, so each chart has the evidence word of its number. */
   const CHARTS = [
-    { group: 'Heart rate and HRV', name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 1, get: (r) => r.dispHr },
+    { group: 'Heart rate and HRV', name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 1, get: (r) => r.dispHr, why: (r) => r.dispHrReason },
     { group: 'Heart rate and HRV', name: 'rMSSD', label: 'rMSSD', unit: 'ms', digits: 1, get: (r) => r.dispRm },
     { group: 'Heart rate and HRV', name: 'SDNN', label: 'SDNN', unit: 'ms', digits: 1, get: (r) => r.dispSd },
     { group: 'Heart rate and HRV', name: 'DFA α1', label: 'DFA α1', unit: '', digits: 2, get: (r) => r.dfa1 },
@@ -48317,7 +48437,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const name = r._key == null ? d : `<button type="button" class="nb-open" data-night-key="${esc(r._key)}">${d}</button>`;
       const cells = CHARTS.map((c, i) => {
         const v = valueOf(c, r);
-        return `<td>${v == null ? '<span class="nt-none">no value</span>' : v.toFixed(digits[i])}</td>`;
+        const code = v == null && c.why ? c.why(r) : null;
+        return `<td>${v == null ? `<span class="nt-none">no value${code ? ': ' + esc(window.ECGNight ? window.ECGNight.why(code) : code) : ''}</span>` : v.toFixed(digits[i])}</td>`;
       });
       return `<tr><th scope="row">${name}</th><td>${fin(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '—'}</td><td>${fin(r.durMin) ? span(r.durMin) : '<span class="nt-none">no value</span>'}</td>${cells.join('')}</tr>`;
     };

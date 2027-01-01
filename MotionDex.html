@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a7d7f3163aea" data-compute-hash="26007786bce0">
+<html lang="en" data-manifest-hash="01cf66cef090" data-compute-hash="bc32e6fcd061">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-82/x7u+oGNOpCGnNudcWv9St04xGntz2qldc9e7C+tQ=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-C8fFGVS5BuvdnGGVs7lgOrEqUbGPvvmOiOxEqdxjWjU=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UcKfQPhz5VrJc3oBci+BmbJ2gsVO5yOrXYVnt9BgJfo=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-82/x7u+oGNOpCGnNudcWv9St04xGntz2qldc9e7C+tQ=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-C8fFGVS5BuvdnGGVs7lgOrEqUbGPvvmOiOxEqdxjWjU=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc=' 'sha256-zcj1tZ8KxLFbbQqCkWFtXdBBYKKujHOPkwl0ifVu6Tw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v6.0.0</title>
@@ -17755,6 +17755,15 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
   var ACT_DISORDER_SHARE = 0.01;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
   var RR_AA_HZ = 0.8 * (RR_FS / 2); // corner of the anti-alias low-pass before the decimation
+  // Stamp jitter puts the median step of a 4 rows/s stream on either side of 250 ms by chance, so the
+  // rate limit accepts a step up to 2 % longer (255 ms). A slower stream is refused as before.
+  var RR_RATE_TOL = 0.02;
+  // A record can change its sample rate. The step is read in blocks of this length, and a block whose
+  // median step differs by this factor from the stretch before it starts a new stretch.
+  var RR_RATE_BLOCK_SEC = 30,
+    RR_RATE_BLOCK_STEPS = 16, // fewer steps in a block (a dropout) name no rate, so the stretch goes on
+    RR_RATE_CHANGE = 2,
+    RR_STRETCH_MARGIN = 400; // rows of the neighbour stretch that the filter starts and ends on
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
   var RR_F_LO = 0.1,
@@ -17948,6 +17957,35 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     }
   }
 
+  /* THE STRETCHES OF ONE RATE (row 2026-12-23-a-short-fast-part-removes-the-slower-hours-of-the-breathing-rate).
+     One step for the record removed each hour that was more than four times slower than the median row, and
+     the filter designed for the fast part removed the breath from it. → [{ a, b, step }], rows a..b-1.
+     A record with one rate gives one stretch, and its step is the median of the whole stream. */
+  function respRateStretches(tSec, d, dm) {
+    var n = tSec.length,
+      cuts = [0],
+      cur = NaN,
+      a = 1;
+    for (var i = 2; i <= n; i++) {
+      if (i < n && Math.floor((tSec[i] - tSec[0]) / RR_RATE_BLOCK_SEC) === Math.floor((tSec[a] - tSec[0]) / RR_RATE_BLOCK_SEC)) continue;
+      if (i - a >= RR_RATE_BLOCK_STEPS) {
+        var step = medianOfNight(d.subarray(a - 1, i - 1));
+        if (step > 0) {
+          if (step >= cur * RR_RATE_CHANGE || step <= cur / RR_RATE_CHANGE) {
+            cuts.push(a);
+            cur = step;
+          } else if (!isFinite(cur)) cur = step;
+        }
+      }
+      a = i;
+    }
+    if (cuts.length === 1) return [{ a: 0, b: n, step: dm }];
+    return cuts.map(function (c, j) {
+      var e = j + 1 < cuts.length ? cuts[j + 1] : n;
+      return { a: c, b: e, step: medianOfNight(d.subarray(Math.max(0, c - 1), e - 1)) };
+    });
+  }
+
   // Resample the chest stream onto a uniform RR_FS grid, anti-aliased at the NATIVE rate.
   // The native rate is MEASURED (median inter-sample interval), never assumed: the H10 ACC
   // runs ~25.3–25.4 Hz on 49/50 corpus nights but 202.9 Hz on one, and the Verity ~25.8 Hz.
@@ -17972,8 +18010,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     if (absent && n < RR_ROWS_MIN) return { reason: 'chest-stamps-absent' };
     var tSec = Float64Array.from(stamps);
     /* THE STEP IS THE MEDIAN OF THE WHOLE STREAM, not of its first 4000 rows. A slow start of 20 min refused
-       an hour that followed at 25 rows per second (board #20812). The coverage mask below leaves out the
-       windows that are slower than the median. */
+       an hour that followed at 25 rows per second (board #20812). This median decides only if the record has a
+       rate at all; the mask and the filter below take the step of each stretch. */
     var d = new Float64Array(Math.max(0, n - 1)),
       dRow = new Float64Array(d.length); // the step per ROW: the stamps left out between two stamped rows count
     for (i = 1; i < n; i++) {
@@ -17985,9 +18023,10 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     var fsNative = 1 / dm;
     /* The corner of the anti-alias filter must not pass half the native rate. Above it the filter folds the
        band: 1 or 2 rows in each second read a breath of 15 /min as 30 (board #20307). */
-    if (fsNative / 2 < RR_AA_HZ) {
+    var fsLimit = (2 * RR_AA_HZ) / (1 + RR_RATE_TOL);
+    if (fsNative < fsLimit) {
       // The absent stamps are the cause only when the rate of ALL the rows is high enough.
-      return { reason: absent && 1 / medianOfNight(dRow) / 2 >= RR_AA_HZ ? 'chest-stamps-absent' : 'chest-rate-too-low' };
+      return { reason: absent && 1 / medianOfNight(dRow) >= fsLimit ? 'chest-stamps-absent' : 'chest-rate-too-low' };
     }
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
@@ -18001,12 +18040,19 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
        samples are further apart than a few native periods as NOT covered; `respiratoryRate` then
        refuses to measure a window that leans on them. */
     var covered = new Uint8Array(nOut);
-    var gapMaxSec = RR_GAP_NATIVE_PERIODS * dm;
-    var pc = 0;
+    var stretches = respRateStretches(tSec, d, dm);
+    // A stretch under the limit of the filter has no covered point. The step from row p to row p + 1 is of
+    // the stretch that holds row p + 1.
+    var gapMax = stretches.map(function (s) {
+      return 1 / s.step < fsLimit ? 0 : RR_GAP_NATIVE_PERIODS * s.step;
+    });
+    var pc = 0,
+      sc = 0;
     for (var kc = 0; kc < nOut; kc++) {
       var tc = tSec[0] + kc / RR_FS;
       while (pc < n - 2 && tSec[pc + 1] < tc) pc++;
-      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMaxSec ? 1 : 0;
+      while (sc < stretches.length - 1 && pc + 1 >= stretches[sc].b) sc++;
+      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMax[sc] ? 1 : 0;
     }
     /* ∅ THE SAME REFUSAL, REACHED BY THE SIDECAR INSTEAD OF BY A GAP. A blanked run KEEPS its rows —
        a NaN there would delete the ROW and turn an absence of VALUE into an absence of TIME — so the
@@ -18045,13 +18091,23 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         if (_k + 1 >= 0 && _k + 1 < nOut) covered[_k + 1] = 0;
       }
     }
-    var aa = butterSOS(6, RR_AA_HZ, fsNative, 'low');
+    // Below 2 × the corner the tan() pre-warp changes sign and the filter gives a wrong rate, so a rate
+    // inside the tolerance gets the filter of a stream at exactly the limit.
+    var aa = stretches.map(function (s) {
+      return butterSOS(6, RR_AA_HZ, Math.max(1 / s.step, 2 * RR_AA_HZ), 'low');
+    });
     var axes = ['x', 'y', 'z'],
       out = [];
     for (var a = 0; a < 3; a++) {
       var raw = new Float64Array(n);
       for (i = 0; i < n; i++) raw[i] = toG(rows[i][axes[a]], unit);
-      var f = sosfiltfilt(raw, aa);
+      var f = new Float64Array(n);
+      for (var si = 0; si < stretches.length; si++) {
+        var st = stretches[si],
+          from = Math.max(0, st.a - RR_STRETCH_MARGIN),
+          part = sosfiltfilt(raw.subarray(from, Math.min(n, st.b + RR_STRETCH_MARGIN)), aa[si]);
+        f.set(part.subarray(st.a - from, st.b - from), st.a);
+      }
       var col = new Float64Array(nOut),
         p = 0;
       for (var k = 0; k < nOut; k++) {
