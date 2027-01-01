@@ -1402,6 +1402,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     };
   }
 
+  /* The source of the resting HR in words, from `rhrBasis` of `ECGProfile.personalize`. The tile, the
+     VO₂max tile and the table row print it. */
+  function restSource(r) {
+    if (r.rhrBasis === 'detected') return 'a rate from an earlier recording' + (r.rhrHoldReason ? ' · this one: ' + r.rhrHoldReason : '');
+    if (r.rhrBasis === 'floor-held') return 'HR floor plus 8, not a resting rate · ' + r.rhrHoldReason;
+    if (r.rhrBasis === 'session-mean') return 'session mean, not a resting rate · ' + r.rhrHoldReason;
+    if (r.rhrBasis === 'profile') return 'entered in the profile';
+    if (r.rhrBasis !== 'record') return 'no heart rate';
+    return r.hrFloor != null ? 'nocturnal floor + 8 (awake est)' : 'mean HR of the record';
+  }
+  /* True when this recording gave the rate, or the user entered it. */
+  function restOwn(r) {
+    return r.rhrBasis === 'record' || r.rhrBasis === 'profile';
+  }
+
   function renderKPI(r) {
     /* ANS Age KPI tile REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, external-review WP-A):
      discredited population-regression-as-age, already nulled in the node-export + deleted from the
@@ -1413,7 +1428,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-        sub: r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'awake est',
+        sub: restOwn(r) && r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : restSource(r),
         /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app with no
            source, and it rises with age. The median of the CDC report NHSR 41 does not. */
         s: 'neutral'
@@ -1421,7 +1436,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' : 'enter your age or HRmax',
+        sub: r.vo2Personal
+          ? 'ml/kg/min · HR-ratio' + (r.vo2adj == null || restOwn(r) ? '' : ' · rest = ' + restSource(r)) + (r.hrmaxRejectReason ? ' · your HRmax is not used: ' + r.hrmaxRejectReason : '')
+          : r.vo2Ask || 'enter your age or HRmax',
         // No colour: a limit for VO₂max depends on age and sex, and the old limits 45 and 38 had no source.
         s: 'neutral'
       }
@@ -3103,7 +3120,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), 'mean score of all beats'],
       ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
-      ['Resting HR', r.rhrEff || '—', 'bpm', r.ageEntered && r.expRHR ? 'app estimate ' + r.expRHR : '—', 'neutral', r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'],
+      ['Resting HR', r.rhrEff || '—', 'bpm', restOwn(r) && r.ageEntered && r.expRHR ? 'app estimate ' + r.expRHR : '—', 'neutral', restSource(r).replace(/^./, (c) => c.toUpperCase())],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
          `expRmssd` (a prior) as a target for the reader's age. Same predicate, same disclosure. */
       ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', '—', 'neutral', r.ageEntered ? 'App estimate for the age; it grades nothing' : 'no age entered'],
@@ -3113,7 +3130,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'ml/kg/min',
         '—',
         'neutral',
-        (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
+        (r.vo2Personal ? '' : (r.vo2Ask || 'enter your age or HRmax') + ' · ') +
           'Uth–Sørensen HRmax/HRrest' +
           (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
@@ -3123,7 +3140,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'ml/kg/min',
         '—', // the old target ≥40 and the colour limits 45 and 38 had no source, so the row states neither
         'neutral',
-        r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
+        r.vo2Personal ? 'HRV-adjusted estimate' : r.vo2Ask || 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),
       /* 'Apnea risk' + 'Est. AHI' rows retired 2026-07-31 (§10). The target column ('<5', 'Minimal')
