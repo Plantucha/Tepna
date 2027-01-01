@@ -230961,6 +230961,31 @@
       });
     });
 
+    group('CPAPDex on paper: the evidence word stands apart, and a unit stays beside its value (#32815)', 'cpapdex · print · style', function (T) {
+      const css = ((env.sources || {})['cpapdex-workstation.css'] || (env.docs || {})['cpapdex-workstation.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      const shared = ((env.docs || {})['dex-ui.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
+      if (!css || !shared) return T.skip('the two style files', 'their text is not in this runner');
+      /* The shared sheet takes the margin of each mark in a card away, with `!important`. So the rule of the app needs
+       `!important` and one class more, or the number card prints "measured8" again. */
+      T.ok('the shared sheet still clears the margin of a mark in a card', /main :is\(\.q-stat, \.acc-stat, \.kpi\) \.ev \{[^}]*margin: 5px 0 0 !important/.test(shared));
+      const gap = /(?:^|\n)main \.kpi :is\(\.kpi-val, \.kpi-sub\) > \.ev \{ margin: 0 (\d+)px 0 0 !important; \}/.exec(css);
+      T.ok('a mark on a number card keeps a space to the number', !!gap && +gap[1] >= 4, gap ? gap[1] + ' px' : 'no rule');
+      const row = /(?:^|\n)main \.trend-name \{ display: flex; flex-wrap: wrap;[^}]*column-gap: (\d+)px; \}/.exec(css);
+      T.ok('a trend row keeps a space between the name and the mark', !!row && +row[1] >= 4, row ? row[1] + ' px' : 'no rule');
+      T.ok(
+        'inside a card the number cards are at least 168 px wide on a screen',
+        /@media screen and \(min-width: 721px\) \{ main \.card > \.kpi-grid \{ grid-template-columns: repeat\(auto-fill, minmax\(168px, 1fr\)\); \} \}/.test(css)
+      );
+      const paper = css.slice(css.indexOf('@media print {'));
+      T.ok(
+        'on paper a cell with a mark does not wrap, and a cell with a reason does',
+        /main table\.cx-t\.cx-t td:has\(> \.ev\):not\(:has\(> small\)\) \{ white-space: nowrap !important; \}/.test(paper)
+      );
+      const js = (env.sources || {})['cpapdex-night-render.js'] || '';
+      if (!js) T.skip('the cell of The Nights', 'the source is not in this runner');
+      else T.ok('a cell of The Nights holds the mark and the value, or a reason in small', /\$\{badge\(id\)\}\$\{REG\(\)\.fmtBand\(id, q, d\)\}\$\{u\}` : `— <small>/.test(js));
+    });
+
     /* The audit of the PpgDex pages (#32574, #32581). The record is made up: 40 min of samples, and 10 min that
        a hole or a step of the clock adds. The real parser and the real page file run on it. */
     group('PpgDex pages: the end time, the names and the decimals agree with the export (#32581)', 'ppgdex · night · review · export · clock', function (T) {

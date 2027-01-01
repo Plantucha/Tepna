@@ -189,6 +189,11 @@ main .ev-legend .ev::after { content: none; }
   .tl-rule .tl-plot > span:nth-of-type(even) { visibility: hidden; }
   [data-lane="ev"] .tl-y::before, .cx-four [data-lane="ev"] .tl-y::before { content: none; }
 }
+/* The evidence word stands apart from the number or the name that it grades. */
+main .kpi :is(.kpi-val, .kpi-sub) > .ev { margin: 0 6px 0 0 !important; } /* `dex-ui.css` takes each margin of a mark in a card away on paper and on a phone */
+/* Six columns are too narrow inside a card of half the page, so "h/night" ran over the edge. */
+@media screen and (min-width: 721px) { main .card > .kpi-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); } }
+main .trend-name { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
 @media print {
   /* A dark color scheme paints the edge of the paper black. */
   :root { color-scheme: light; }
@@ -204,6 +209,7 @@ main .ev-legend .ev::after { content: none; }
   body.has-data [data-view="files"], body.has-data [data-view="compare"]:not(:has(#comparatorHost > *)), .tl-head button, .tl-head details { display: none !important; }
   .cx-t.cx-t th { color: var(--text); }
   main table.cx-t.cx-t tbody th { white-space: nowrap !important; } /* a date stays on one line */
+  main table.cx-t.cx-t td:has(> .ev):not(:has(> small)) { white-space: nowrap !important; } /* a value keeps its unit beside it */
 }
 /* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
 body.dx-paper { --say-ok: 'in range'; --say-warn: 'watch'; --say-bad: 'out of range'; }
