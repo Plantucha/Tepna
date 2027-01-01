@@ -2324,6 +2324,54 @@
     return out;
   }
 
+  /* ── THE BEATS THAT THE CONFIDENCE FILTER GIVES BACK (ledger row 2026-12-24-a-short-noise-burst-
+     removes-clean-beats-before-it-too) ──────────────────────────────────────────────────────────────
+     `beatConfidence` reads a window of 30 s, so a short noise burst also marks the clean beats beside
+     it. A marked beat (c < 0.5) comes back only when all three are true:
+       1 · it is in a run of at least `EC_BACK_RUN` beats. The second detector found each of them, and
+           `buildNN` corrected none of them. A dropout ends a run.
+       2 · the mean interval of the five beats around it, inside the run, is at least `EC_BACK_RATE` of
+           the median interval of the record. False beats at an even rate fail here.
+       3 · the filter keeps a beat within `EC_BACK_NEAR_S` of it.
+     The run of 5 and the 60 s come from made-up records, and no published source gives them. The 80 % is the
+     20 % limit that `buildNN` takes from Malik, and its use here is new.
+     WHAT IT CANNOT DO: a clean burst much faster than the record stays out, and false beats at an even
+     rate near the heart rate can come back. `beatConfidence` itself does not change.
+     → one trust value for each beat. A returned beat has 0.5, the lowest value that the filter keeps. */
+  const EC_BACK_RUN = 5,
+    EC_BACK_RATE = 0.8,
+    EC_BACK_NEAR_S = 60;
+  function beatTrust(conf, times, matchB, corrected, spansGap) {
+    const n = conf.length,
+      out = Float64Array.from(conf);
+    const iv = [];
+    for (let i = 1; i < n; i++) iv.push(times[i] - times[i - 1]);
+    if (iv.length < EC_BACK_RUN) return out;
+    const floorSec = EC_BACK_RATE * iv.sort((a, b) => a - b)[iv.length >> 1];
+    const near = new Uint8Array(n);
+    for (let i = 0, last = -Infinity; i < n; i++) {
+      if (conf[i] >= 0.5) last = times[i];
+      if (times[i] - last <= EC_BACK_NEAR_S) near[i] = 1;
+    }
+    for (let i = n - 1, next = Infinity; i >= 0; i--) {
+      if (conf[i] >= 0.5) next = times[i];
+      if (next - times[i] <= EC_BACK_NEAR_S) near[i] = 1;
+    }
+    const good = (i) => matchB[i] && !corrected[i];
+    for (let a = 0, b; a < n; a = b) {
+      b = a + 1;
+      if (!good(a)) continue;
+      while (b < n && good(b) && !(spansGap && spansGap[b])) b++;
+      if (b - a < EC_BACK_RUN) continue;
+      for (let k = a; k < b; k++) {
+        const s = Math.max(a, Math.min(k - 2, b - EC_BACK_RUN));
+        const mean = (times[s + EC_BACK_RUN - 1] - times[s]) / (EC_BACK_RUN - 1);
+        if (conf[k] < 0.5 && near[k] && mean >= floorSec) out[k] = 0.5;
+      }
+    }
+    return out;
+  }
+
   // Convenience: raw ECG (int16 + its bandpass + the A-peaks) → per-second confidence Map, running
   // detector B + per-beat SQI + beatConfidence internally. The fused-hat consumer (worker ecgHrMap)
   // calls this after detectPeaks. peaks: A-peak sample indices · t0Ms: recording start (floating).
@@ -5460,6 +5508,19 @@
        (residue 2026-11-26-ecgdex-beat-confidence-start-absent-reads-as-zero). The per-beat join
        below keeps the same base, so the keys still meet. */
     const _conf = beatConfidence(peaks, sqi, fs, rec.t0Ms);
+    /* One trust value for each beat of the UNFILTERED series. The drop loop below and the beat types
+       both read it, so the two steps can never disagree about one beat.
+       ∅ The base MIRRORS the map's: `beatConfidence` falls back to 0 for an absent start too. */
+    const _trust = beatTrust(
+      Array.from(peaks, (p) => {
+        const s = Math.floor(((rec.t0Ms || 0) + (p / fs) * 1000) / 1000);
+        return _conf.has(s) ? _conf.get(s) : 1;
+      }),
+      nnRes.tt,
+      matchB,
+      nnRes.corrected,
+      nnRes.spansGap
+    );
     const nn = [],
       tt = [],
       /* Aligned with nn/tt BY CONSTRUCTION. `nnRes.corrected` is the UNFILTERED per-beat flag, and the
@@ -5523,9 +5584,9 @@
     let artifactSec = 0,
       _pSec = null;
     for (let i = 0; i < nnRes.nn.length; i++) {
-      /* ∅ The base MIRRORS the map's — see the note at the `_t0c` reader below. */
+      /* ∅ The base MIRRORS the map's — see the note at `_trust` above. */
       const secAbs = Math.floor(((rec.t0Ms || 0) + (peaks[i] / fs) * 1000) / 1000);
-      const c = _conf.has(secAbs) ? _conf.get(secAbs) : 1;
+      const c = _trust[i];
       if (i > 0 && nnRes.spansGap && nnRes.spansGap[i]) dropoutSpans.push([nnRes.tt[i - 1], nnRes.tt[i]]);
       // C6 — no beat for more than `GAP_S` at the start. A span leaves out its `from`, so -1 keeps second 0.
       if (i === 0 && nnRes.tt[0] > GAP_S) dropoutSpans.push([-1, nnRes.tt[0]]);
@@ -6380,18 +6441,12 @@
            ectopic, and (with the 'U' state below) they leave the burden denominator instead of
            diluting it. Both halves are required — the denominator fix ALONE moves this night
            7.93 % → 11.69 %, because it shrinks the denominator while the artifact numerator stands. */
-        /* ∅ The base MIRRORS the map's. `beatConfidence` falls back to 0 for an absent start too,
-           so the two key sets meet whichever way the start reads, and the absence is marked on the
-           map as `axis: 'device-offset'` rather than here. */
-        const _t0c = rec.t0Ms || 0;
         const _sqiMorph = Array.from(sqi);
         // the type floor reads `sqiType` (see `computeSQI`), under the same confidence mask
         const _sqiTypeMorph = Array.from(sqiType);
         let _maskedBeats = 0;
         for (let k = 0; k < _sqiMorph.length && k < peaks.length; k++) {
-          const _s = Math.floor((_t0c + (peaks[k] / fs) * 1000) / 1000);
-          const _c = _conf.has(_s) ? _conf.get(_s) : 1;
-          if (_c < 0.5) {
+          if (_trust[k] < 0.5) {
             _sqiMorph[k] = 0;
             _sqiTypeMorph[k] = 0;
             _maskedBeats++;
@@ -6428,7 +6483,7 @@
         /* ∅ A MASKED COUNT OF ZERO MUST MEAN THE GATE LOOKED — the same rule the export block
            below applies to `artifactSec`, at the second site that reads the same map. `_conf`
            answers trust 1 for every second when it could not calibrate (no per-beat SQI reached it,
-           or the SQI carries no spread), so the `_c < 0.5` test above masks nothing and
+           or the SQI carries no spread), so the `_trust[k] < 0.5` test above masks nothing and
            `beatsArtifactMasked` published 0 over a record whose artifact burden nobody measured. A
            0 is the legal answer for a worn clean night, which is why the two cannot be told apart:
            CLAUDE.md §∅. The MASK itself is unchanged — trust 1 is the only safe weight for a beat
@@ -9845,6 +9900,7 @@
     buildNN,
     longShortPairs,
     beatConfidence,
+    beatTrust,
     hrConfidence,
     median,
     quant,

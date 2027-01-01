@@ -90196,6 +90196,141 @@
       T.eq('a slope inside the null band is neutral, never a watch state', hs && hs.severity, 'neutral');
     });
 
+    group('ECGDex — the beat filter gives clean beats beside a noise burst back, in both steps', 'ecgdex-dsp · beatTrust · artifact filter · known-answer', function (T) {
+      var E = env.ECGDSP || (env.ECGDex && env.ECGDex._bare);
+      if (!E || typeof E.beatTrust !== 'function' || typeof E.analyze !== 'function') {
+        T.skip('ECGDSP.beatTrust + analyze exposed', 'ECGDex not co-loaded in this runner');
+        return;
+      }
+      /* Made-up beats, one each second. Beats `from` to `to` are marked (0.2). `o` changes one input. */
+      var run = function (from, to, o) {
+        o = o || {};
+        var n = 200,
+          conf = [],
+          t = [],
+          m = [],
+          c = [],
+          g = [];
+        for (var i = 0, at = 0; i < n; i++) {
+          at += o.iv ? o.iv(i) : 1;
+          t.push(at);
+          conf.push(i >= from && i < to ? 0.2 : 0.9);
+          m.push(o.noMatch && o.noMatch(i) ? 0 : 1);
+          c.push(o.corrected && o.corrected(i) ? 1 : 0);
+          g.push(o.gap === i ? 1 : 0);
+        }
+        return Array.from(E.beatTrust(conf, t, m, c, g));
+      };
+      var back = function (v, from, to) {
+        return v.slice(from, to).filter(function (x) {
+          return x >= 0.5;
+        }).length;
+      };
+      var all = run(100, 120);
+      T.eq('a marked stretch of clean beats at the rate of the record comes back', back(all, 100, 120), 20);
+      T.ok('a returned beat has 0.5, and a beat that was not marked keeps its value', all[110] === 0.5 && all[99] === 0.9 && all[120] === 0.9, 'values ' + [all[99], all[110], all[120]].join(', '));
+      var alone = function (len) {
+        return run(100, 120, {
+          noMatch: function (i) {
+            return i >= 100 && i < 120 && !(i >= 106 && i < 106 + len);
+          }
+        });
+      };
+      T.eq('a run of 4 beats stays out', back(alone(4), 100, 120), 0);
+      T.eq('a run of 5 beats comes back', back(alone(5), 100, 120), 5);
+      T.eq(
+        'a beat that the beat repair changed does not come back, and it ends the run',
+        back(
+          run(100, 120, {
+            corrected: function (i) {
+              return i >= 100 && i < 120 && (i % 5 === 0 || i === 119);
+            }
+          }),
+          100,
+          120
+        ),
+        0
+      );
+      var evenly = function (iv) {
+        return back(
+          run(100, 120, {
+            iv: function (i) {
+              return i > 100 && i < 120 ? iv : 1;
+            }
+          }),
+          103,
+          117
+        );
+      };
+      T.eq('beats at an even rate stay out when their interval is 79 % of the record', evenly(0.79), 0);
+      T.eq('beats at an even rate come back when their interval is 81 % of the record', evenly(0.81), 14);
+      var far = run(20, 180);
+      T.eq('a beat more than 60 s from each kept beat stays out', back(far, 80, 119), 0);
+      T.eq('a beat within 60 s of a kept beat comes back', back(far, 20, 79) + back(far, 120, 180), 119);
+      T.eq(
+        'a dropout ends a run: 4 beats on each side of it stay out',
+        back(
+          run(100, 120, {
+            gap: 110,
+            noMatch: function (i) {
+              return i >= 100 && i < 120 && !(i >= 106 && i < 114);
+            }
+          }),
+          100,
+          120
+        ),
+        0
+      );
+
+      /* The two steps on one made-up record: 70 bpm for 7 minutes, with 8 s of noise from 200 s on. */
+      var fs = 130,
+        dur = 420,
+        n = fs * dur,
+        seed = 7;
+      var R = function () {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      var G = function () {
+        return Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+      };
+      var x = new Float64Array(n),
+        beats = [];
+      var W = [
+        [-0.16, 0.02, 90],
+        [-0.028, 0.009, -120],
+        [0, 0.011, 1000],
+        [0.03, 0.009, -200],
+        [0.26, 0.045, 220]
+      ];
+      for (var t = 0.5; t < dur - 1; t += (60 / 70) * (1 + 0.02 * G())) {
+        beats.push(t);
+        W.forEach(function (w) {
+          for (var i = Math.max(0, Math.floor((t + w[0] - 4 * w[1]) * fs)); i < Math.min(n, (t + w[0] + 4 * w[1]) * fs); i++) x[i] += w[2] * Math.exp(-Math.pow((i / fs - t - w[0]) / w[1], 2) / 2);
+        });
+      }
+      var y = new Int16Array(n);
+      for (var k = 0; k < n; k++) y[k] = Math.max(-32000, Math.min(32000, Math.round(x[k] + (k >= 200 * fs && k < 208 * fs ? 500 : 12) * G())));
+      var r = E.analyze({ int16: y, fs: fs, t0Ms: Date.UTC(2026, 0, 2, 22), source: 'synthetic', durSec: dur, n: n });
+      var kept = Array.from(r.tt);
+      var near = beats.filter(function (b) {
+        return (b > 170 && b < 199) || (b > 210 && b < 239);
+      });
+      var lost = near.filter(function (b) {
+        return !kept.some(function (v) {
+          return Math.abs(v - b) < 0.08;
+        });
+      }).length;
+      T.ok('the record marks some seconds as noise, so the legs below are not vacuous', r.artifactSec > 0, 'seconds ' + r.artifactSec);
+      T.ok('the heart-rate step keeps the clean beats beside the burst', near.length > 60 && lost <= 2, lost + ' of ' + near.length + ' lost');
+      var mask = r.morph && r.morph.beatMask;
+      if (!mask) {
+        T.skip('the beat types got a mask', 'ECGMorph not co-loaded in this runner');
+        return;
+      }
+      T.eq('the beat-type step masks the same beats that the heart-rate step drops', r.morph.beatsArtifactMasked, mask.length - kept.length);
+    });
+
     group('ECGDSP.beatConfidence — density×SQI artifact confidence, AF-safe (TCH-FUSED-ROBUST-HAT)', 'ecgdex-dsp · fused-hat · known-answer', function (T) {
       var D = env.ECGDSP;
       if (!D || typeof D.beatConfidence !== 'function') {
