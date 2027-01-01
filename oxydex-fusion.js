@@ -487,6 +487,29 @@ function _oxyChanceText(expected, p, reason, sep) {
 function _oxyNum(v) {
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
+/* Kestrel #33292, Tern #33291 — the ECG resting floor and, when there is none, why, for the card and the
+   export. Only the night floor of the file counts. `restingHR` is never a floor: without a night floor,
+   even a rate of this record (`restingHRBasis: 'record'`) is the mean of a short recording. The source
+   that the file names picks the reason. The reasons are fixed texts, so no word of the file is printed. */
+function _oxyEcgFloor(pz) {
+  var p = pz || {},
+    night = _oxyNum(p.restingHRNocturnalFloor),
+    rest = _oxyNum(p.restingHR),
+    why = {
+      record: 'the ECG file gives the mean rate of its recording, not a floor',
+      profile: 'the resting rate of the ECG file is a typed value',
+      detected: 'the resting rate of the ECG file comes from an earlier recording',
+      'floor-held': 'the ECG file gives its HR floor plus 8, not a resting rate',
+      'session-mean': 'the ECG file gives the mean of its session, not a resting rate'
+    };
+  if (night > 0) return { floor: night, reason: null };
+  if (!(rest > 0)) return { floor: null, reason: 'the ECG file gives no resting rate' };
+  if (p.restingHRBasis == null) return { floor: null, reason: 'the ECG file does not name the source of its resting rate' };
+  return {
+    floor: null,
+    reason: Object.prototype.hasOwnProperty.call(why, p.restingHRBasis) ? why[p.restingHRBasis] : 'OxyDex does not know the source that the ECG file names for its resting rate'
+  };
+}
 /* §∅ (Lark #26380 F1 + F2, Tern #26385) — why the confirmed count is null, as ONE text for the tile, the
    story, the CSV cell and the reader of the export. No text holds a comma (the CSV cell is one cell). */
 function _oxyConfirmReasonText(F) {
@@ -686,7 +709,8 @@ function oxyComputeFusion(n, ecg) {
     ecgMeanHr = _oxyNum(t.hr);
   var hrDelta = oxyMeanHr != null && ecgMeanHr != null ? +(oxyMeanHr - ecgMeanHr).toFixed(1) : null;
   var oxyFloor = hrv.hrFloor,
-    ecgFloor = (ecg.personalization && (_oxyNum(ecg.personalization.restingHRNocturnalFloor) || _oxyNum(ecg.personalization.restingHR))) || null;
+    ecgRest = _oxyEcgFloor(ecg.personalization),
+    ecgFloor = ecgRest.floor;
 
   // ── resp-rate instability (metric 6) ──
   var rstat = (ecg.hrv && ecg.hrv.frequency && ecg.hrv.frequency.respRateEpochStats) || (ecg.hrv && ecg.hrv.respRateEpochStats) || null;
@@ -734,6 +758,7 @@ function oxyComputeFusion(n, ecg) {
     hrDelta: hrDelta,
     oxyFloor: oxyFloor,
     ecgFloor: ecgFloor,
+    ecgFloorReason: ecgRest.reason,
     rstat: rstat
   };
 }
@@ -1084,7 +1109,7 @@ function oxyEcgFusionSection(n, ecg) {
     'mean HR ' +
     (tHr != null ? tHr : '—') +
     ' bpm' +
-    (oxyFloor != null && ecgFloor != null ? ' &nbsp;·&nbsp; resting floor: OxyDex ' + oxyFloor + ' vs ECG ' + ecgFloor + ' bpm' : '') +
+    (oxyFloor != null ? ' &nbsp;·&nbsp; resting floor: OxyDex ' + oxyFloor + ' vs ECG ' + (ecgFloor != null ? ecgFloor + ' bpm' : '— (' + F.ecgFloorReason + ')') : '') +
     '. OxyDex\u2019s own HRV (SD ' +
     (hrv.hrSdnn != null ? hrv.hrSdnn : '—') +
     ' bpm) is a 1 Hz pulse-rate proxy — use the ECG values for clinical HRV.</div>';
@@ -1667,7 +1692,7 @@ function oxyEcgFusionBlock(F) {
     }, {}),
     stageProxyContext: F.stageProxyCtx,
     crcPLV: { baseline: F.plvB, duringSurges: F.plvS, dropsDuringSurges: F.plvB != null && F.plvS != null ? F.plvS < F.plvB : null, wholeNight: F.cr ? F.cr.crcPLV : null },
-    hrCrossCheck: { oxyMeanHr: F.oxyMeanHr, ecgMeanHr: F.ecgMeanHr, deltaBpm: F.hrDelta, oxyFloor: F.oxyFloor, ecgFloor: F.ecgFloor },
+    hrCrossCheck: { oxyMeanHr: F.oxyMeanHr, ecgMeanHr: F.ecgMeanHr, deltaBpm: F.hrDelta, oxyFloor: F.oxyFloor, ecgFloor: F.ecgFloor, ecgFloorReason: F.ecgFloorReason },
     realHRV: { rmssd: F.t.rmssd, sdnn: F.t.sdnn, pnn50: F.t.pnn50, meanHr: F.t.hr },
     ecgApnea: F.ap ? _ecgApneaScreen(F.ap) : null,
     respRateInstability: F.rstat
