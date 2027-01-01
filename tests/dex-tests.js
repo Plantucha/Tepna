@@ -96245,6 +96245,19 @@
           rowOf(day, 'Sun 4 Jan')
         );
 
+        // a dip 5 s before the scored part, the next one 80 s later, and the recovery of the first between them
+        var early = {
+            at: [995, 1075, 3000],
+            ends: [1020, 1095, 3020],
+            ox: flat(9000, 96),
+            hr: Array.from({ length: 9000 }, (_x, i) => (i >= 1000 && i < 1035 ? 90 : 60)),
+            from: 1000,
+            to: 9000,
+            seams: []
+          },
+          kept = F.around(early);
+        T.eq('a dip outside the scored part has no line, and the level after it still leaves out its recovery', [kept.dips, kept.ox.length, kept.hr.length, kept.hr[0][60]].join(), '2,2,1,0');
+
         // the range of chance against a plain second calculation, with an uneven pulse that moves round the night
         var wave = {
             at: [400, 2100, 3350, 5200, 6900, 8500],

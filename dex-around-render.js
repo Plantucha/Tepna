@@ -82,7 +82,8 @@
     /* An event outside the scored part has no signal, and the move round that part would give it a false place. */
     const own = all.at.map((t, i) => i).filter((i) => all.at[i] >= all.from && all.at[i] < all.to),
       x = { ...all, at: own.map((i) => all.at[i]), ends: own.map((i) => all.ends[i]) };
-    const free = x.at.map((t, i) => (i && fin(x.ends[i - 1]) ? x.ends[i - 1] + REST - t : A));
+    /* The dip before counts here also when it is outside that part: its recovery can reach into the level. */
+    const free = own.map((i) => (i && fin(all.ends[i - 1]) ? all.ends[i - 1] + REST - all.at[i] : A));
     const ox = x.at.map((t) => cut(x, x.ox, t)).filter(Boolean);
     const pulse = (shift) => {
       const span = x.to - x.from;
