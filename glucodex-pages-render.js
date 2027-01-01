@@ -78,7 +78,7 @@
       end = s.gT[N - 1] + step * 1000,
       d0 = Math.floor(first / DAY) * DAY,
       nd = Math.max(1, Math.ceil((end - d0) / DAY)),
-      days = Array.from({ length: nd }, (_, k) => ({ k, t: d0 + k * DAY, pts: [], holes: [], edge: false }));
+      days = Array.from({ length: nd }, (_, k) => ({ k, t: d0 + k * DAY, pts: [], cens: [], holes: [], edge: false }));
     const hole = (day, a, b, reason) => {
       const last = day.holes[day.holes.length - 1];
       if (last && last.reason === reason && a - last.b <= 1) last.b = b;
@@ -91,6 +91,7 @@
         a = (s.gT[i] - days[k].t) / 1000;
       const reason = why[s.gF[i]] || (fin(s.gV[i]) ? null : 'none');
       if (reason) {
+        if (reason === 'low' || reason === 'high') days[k].cens.push({ s: a, reason });
         hole(days[k], a, Math.min(86400, a + step), reason);
         if (a + step > 86400 && days[k + 1]) hole(days[k + 1], 0, a + step - 86400, reason);
       } else {
@@ -430,6 +431,78 @@
       `Blue: the selected day.${M.nd > dayRows() ? ' The frame shows which days the rows above hold. A click here moves the rows.' : ''} Hatched: no value.`
     );
   }
+  const SAID = { low: 'Low', high: 'High' };
+  const saidIn = (list) =>
+    Object.keys(SAID)
+      .filter((k) => list.some((c) => c.reason === k))
+      .map((k) => SAID[k]);
+  /** What each hour of the clock of one day holds: the mean of its numbers, the words Low and High, or the causes of its
+      dash. A filled-in gap is no reading, so it is not in `pts`. */
+  function hourCells(d) {
+    return HOURS.map((h) => {
+      const a = h * 3600,
+        b = a + 3600,
+        inHour = (p) => p.s >= a && p.s < b,
+        ps = d.pts.filter(inHour),
+        words = saidIn(d.cens.filter(inHour));
+      if (ps.length) return { sec: Math.min(3600, ps.length * M.step), v: shownMean(ps.reduce((t, p) => t + p.v, 0) / ps.length), words };
+      const causes = [...new Set(d.holes.filter((x) => x.a < b && x.b > a).map((x) => WORDS[x.reason]))];
+      return { sec: 0, words, causes, why: causes.join('; ') };
+    });
+  }
+  /** A mean as the page prints it, so that the color and the printed value agree at each step. */
+  const shownMean = (v) => (G().isMmol() ? G().val(v) : Math.round(v));
+  const HOURS = Array.from({ length: 24 }, (_, h) => h);
+  /** Why a day has no row of cells. A day of only Low or High is not a day with no reading. */
+  function noRow(d) {
+    const said = saidIn(d.cens).join(' and '),
+      at = new Date(d.t),
+      key = `${at.getUTCFullYear()}-${at.getUTCMonth() + 1}-${at.getUTCDate()}`,
+      ref = ((R.dailyRefused && R.dailyRefused.days) || []).find((x) => x.day === key);
+    if (!d.pts.length && said) return `The sensor said ${said} on this day, and it gave no number.`;
+    if (!d.pts.length) {
+      const causes = [...new Set(d.holes.filter((h) => !EDGE[h.reason]).map((h) => WORDS[h.reason]))];
+      return `No value on this day: ${causes.join('; ')}.`;
+    }
+    return (ref ? `No result: ${global.GLUUI.refusedWhy(ref.reason)}.` : 'This day has no result.') + (said ? ` The sensor also said ${said}.` : '');
+  }
+  function hoursHtml() {
+    const shell = (body, foot) => card('Mean glucose in each hour', 'Mean glucose', `<div id="glHours">${body}</div>`, foot);
+    if (M.days.filter((d) => d.pts.length || d.cens.length).length < 2) return shell(nothing('Fewer than two days have a reading, so there is nothing to compare.'), '');
+    const dash = new Set();
+    let word = false;
+    const rows = M.days.slice(TOP, TOP + dayRows()).map((d) => {
+      const sec = d.pts.length * M.step,
+        cells = d.res ? hourCells(d) : [],
+        mean = d.res ? g(d.res.mean) : null;
+      for (const c of cells) {
+        if (c.words.length) word = true;
+        else for (const w of c.causes || []) dash.add(w);
+      }
+      return {
+        name: dayName(d.t),
+        now: d.k === SEL,
+        reason: d.res ? '' : noRow(d),
+        cells,
+        total: mean == null ? null : mean.toFixed(G().isMmol() ? 1 : 0),
+        sub: d.res && sec < 23 * 3600 ? (sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`) : ''
+      };
+    });
+    return shell(
+      '<p class="da-say">Each row is one day. A column with a strong color on many days shows what repeats at the same time of day.</p>' +
+        global.DexAround.grid({
+          cols: HOURS,
+          rows,
+          steps: [90, 108, 126, 144].map(shownMean),
+          digits: G().isMmol() ? 1 : 0,
+          unit: G().label(),
+          total: 'Day',
+          dash: dash.size ? `no value in this hour: ${[...dash].join('; ')}` : 'no value in this hour',
+          words: word ? 'Low or High: the sensor gave this word and no number. A mean beside it holds the numbers only, so it has no color.' : ''
+        }),
+      `Each cell is the mean of the readings in one hour of the clock. A dash is not a zero. The last column is the mean of the day from the result. It also counts the short gaps that the app fills in, and the cells do not. A day with under 23 hours of numbers shows its hours below its mean.${M.nd > dayRows() ? ' The table shows the same days as the rows above.' : ''} All days have the same color scale. The colors only show more or less, and they give no grade.`
+    );
+  }
   function pageDays() {
     const u = usual(true),
       refused = R.dailyRefused && R.dailyRefused.days ? R.dailyRefused.days.length : 0,
@@ -438,7 +511,7 @@
     put(
       $('glDays'),
       tiles(dayCards()) +
-        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div>` +
+        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div><div id="glHoursHost">${hoursHtml()}</div>` +
         `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
         card(
           'Time in range, each day',
@@ -715,9 +788,11 @@
   function rowsNow() {
     rowsOld = false;
     const a = $('glRowsHost'),
-      b = $('glStripHost');
+      b = $('glStripHost'),
+      c = $('glHoursHost');
     if (a) put(a, rowsHtml());
     if (b) put(b, stripHtml());
+    if (c) put(c, hoursHtml());
   }
 
   function pageDay() {

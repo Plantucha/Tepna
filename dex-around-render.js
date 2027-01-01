@@ -260,16 +260,24 @@
     }
     return Array.from({ length: 24 - most }, (_, i) => (from + i) % 24);
   }
-  /* `o` is { cols, rows, steps, digits, unit, total }. A row is { name, now, cells, reason, total, sub }, and `cells` has one
+  /* A cell can also hold `words` (a reading with no number, such as "Low") and `why` (the cause of its dash). `o.dash` and
+     `o.words` are the legend of the two; without them the table says "no signal" and has no cell with a word.
+     `o` is { cols, rows, steps, digits, unit, total }. A row is { name, now, cells, reason, total, sub }, and `cells` has one
      item for each column: null for no signal, or { v, sec }. A row with a reason draws no cell. */
   function grid(o) {
     const rate = (v) => o.steps.filter((s) => v >= s).length,
       most = o.steps.length - 1;
     const cell = (r, c, i) => {
       const at = `${r.name}, ${two(o.cols[i])}:00`;
-      if (!c || !c.sec) return `<td class="da-no" title="${esc(at)} · no signal, or not recorded">–</td>`;
+      const words = (c && c.words) || [],
+        small = words.map((w) => `<small>${esc(w)}</small>`).join('');
+      if (!c || !c.sec) {
+        if (words.length) return `<td class="da-word" title="${esc(`${at} · the sensor said ${words.join(' and ')}, with no number`)}">${words.map(esc).join('<br>')}</td>`;
+        return `<td class="da-no" title="${esc(`${at} · ${(c && c.why) || 'no signal, or not recorded'}`)}">–</td>`;
+      }
       const v = c.v.toFixed(o.digits),
         min = c.sec < 60 ? 'under 1 min' : `${Math.floor(c.sec / 60)} min`;
+      if (words.length) return `<td class="da-word" title="${esc(`${at} · ${v} ${o.unit} in ${min} of numbers; the sensor also said ${words.join(' and ')}, with no number`)}">${v}${small}</td>`;
       if (c.sec < FULL) return `<td class="da-part" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}"><span>${v}<small>${min}</small></span></td>`;
       return `<td class="da-q${rate(c.v)}" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}">${v}</td>`;
     };
@@ -284,7 +292,7 @@
     return (
       `<div class="da-scroll"><table class="da-table${o.cols.length > 14 ? ' da-wide' : ''}"><thead><tr><th></th>${o.cols.map((h) => `<th scope="col">${two(h)}</th>`).join('')}<th scope="col" class="da-total">${esc(o.total)}</th></tr></thead><tbody>${body}</tbody></table></div>` +
       `<p class="da-legend">${[0, ...o.steps].map((s, i) => `<span><i class="da-sq da-q${i}"></i>${i === 0 ? `under ${o.steps[0]}` : i > most ? `${s} or more` : `${s} to under ${o.steps[i]}`}</span>`).join('')}<span>${esc(o.unit)}</span></p>` +
-      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min of signal: the number and its minutes, with no color</span><span><i class="da-no">–</i>no signal, or not recorded</span></p>`
+      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min of signal: the number and its minutes, with no color</span><span><i class="da-no">–</i>${esc(o.dash || 'no signal, or not recorded')}</span>${o.words ? `<span>${esc(o.words)}</span>` : ''}</p>`
     );
   }
 
