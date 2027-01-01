@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The table of names of CPAPDex: which export field holds each number of the page. Page of origin/main 796900c536.
 import { csvRows, dig, look } from '../compare.mjs';
 const N = '([-−+]?\\d[\\d,]*(?:\\.\\d+)?|[—–])';

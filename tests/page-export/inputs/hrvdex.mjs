@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the HRVDex scenes: morning readings and nights from a formula.
 import { exampleBytes, rand } from './shared.mjs';
 // Made-up readings: a slow wave, a weekly wave and small noise from a fixed seed. Each reading is one row of a Welltory file.

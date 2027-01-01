@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the CPAPDex scenes: device files of the repository maker, two flow files by formula, and files changed from them.
 import { exampleBytes, repoMaker } from './shared.mjs';
 const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

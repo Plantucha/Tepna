@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the EEGDex scenes: nights that the engine of the app draws, as EDF files. A change of that engine can move these files.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';

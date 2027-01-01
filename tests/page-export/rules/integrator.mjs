@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The rules of the Integrator page: which export field each number of the page states.
 import { dig, csvRows } from '../compare.mjs';
 const N = '([-−+]?\\d[\\d,]*(?:\\.\\d+)?|[—–])';

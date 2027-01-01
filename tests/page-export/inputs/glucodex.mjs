@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the GlucoDex scenes: a glucose record and a food diary from a formula.
 import { example, onNight } from './shared.mjs';
 const H = 36e5,

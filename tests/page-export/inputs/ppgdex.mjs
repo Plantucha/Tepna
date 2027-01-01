@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the PpgDex scenes: light-pulse files of the repository generator, and files changed from them.
 import { createRequire } from 'node:module';
 import path from 'node:path';

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The states of the Integrator. Made-up input only.
 import fs from 'node:fs';
 import path from 'node:path';

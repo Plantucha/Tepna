@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Loaded before each program of the test. A read below uploads/ stops the program, because that folder can hold a recorded night.
 import cp from 'node:child_process';
 import fs from 'node:fs';

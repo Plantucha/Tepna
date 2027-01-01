@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The table of names of HRVDex: which export field holds each number of the page. Page of origin/main fe34635008.
 import { csvRows, dig } from '../compare.mjs';
 const N = '([-−+]?\\d[\\d,]*(?:\\.\\d+)?|[—–])';

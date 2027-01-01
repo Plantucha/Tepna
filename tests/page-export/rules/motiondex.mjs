@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The table of names of MotionDex: which export field holds each number of the page. Page of origin/main a80104f204.
 import { dig } from '../compare.mjs';
 const N = '([-−+]?\\d[\\d,]*(?:\\.\\d+)?|[—–])';

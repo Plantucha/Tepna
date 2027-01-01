@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Compares each number of a page with the files that the page saves, on made-up input. README.md in this folder tells how to use it.
 //   --app <name> [--work <folder>] [--verdict <file>] [--suggest <file>] [--scene a,b] [--keep]   one app
 //   --affected --base <commit> [--verdict <file>]                                                 the apps that a branch changes

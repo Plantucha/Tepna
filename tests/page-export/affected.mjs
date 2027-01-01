@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Which apps a change can move. A runtime file that no page of the list names moves all ten.
 import fs from 'node:fs';
 import { createRequire } from 'node:module';

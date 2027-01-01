@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the MotionDex scenes: movement streams by formula, with fixed seeds.
 const rnd = (a) => () => {
   a |= 0;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Drives one built page and gives back its texts and the files that it saves. Made-up input only.
 import fs from 'node:fs';
 import path from 'node:path';

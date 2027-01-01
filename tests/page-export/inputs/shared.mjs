@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Helpers of the input makers. Each input is made up: a formula with a fixed seed and a fixed date, or an example export of a made-up night.
 import fs from 'node:fs';
 import path from 'node:path';

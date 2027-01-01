@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The shared compare part: page numbers against the exports of the same page. No browser, no file, no clock.
 export const DASH = /^([—–]|no estimate)$/;
 /* A build id is no number. Each build gives a new id, so it gets one answer for each shape: "0c12…" and "c012…". */

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The legs that need no browser: `node tests/page-export/run.mjs --self-test`. A small made page stands for an app.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

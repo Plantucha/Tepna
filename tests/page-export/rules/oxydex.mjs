@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The table of names of OxyDex: which export field holds each number of the page. Page of origin/main 70f2bde3e8.
 import fs from 'node:fs';
 import { csvRows, dig, look } from '../compare.mjs';

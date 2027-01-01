@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the Integrator scenes: example exports of made-up nights, moved by whole days, and exports changed from them.
 import { example } from './shared.mjs';
 const DAY = 864e5;

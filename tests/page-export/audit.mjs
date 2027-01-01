@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // One state is one look at the page: its texts and the files that it saved. This part judges states. No browser, no file.
 import * as C from './compare.mjs';
 

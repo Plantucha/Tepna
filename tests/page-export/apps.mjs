@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The ten apps of the test. `scene` names the scenes in the order of the run: "back" loads exports of the scenes before it.
 export const APPS = {
   ecgdex: { page: 'ECGDex' },

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // The table of names of ECGDex: which export field holds each number of the page. Page of origin/main 70f2bde3e8.
 import { csvRows, dig, otherRecord } from '../compare.mjs';
 const N = '([-−+]?\\d[\\d,]*(?:\\.\\d+)?|[—–])';

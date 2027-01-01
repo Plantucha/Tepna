@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+// Copyright 2026 Michal Planicka
 // Input of the PulseDex scenes: beat intervals from a formula, and the Welltory file of the repository maker.
 import { rand, repoMaker } from './shared.mjs';
 // Made-up beats: breathing, slow waves and small noise from a fixed seed. `early` puts a premature beat in each third beat of the first 60 %, or of the share that it names.
