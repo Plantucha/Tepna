@@ -263,6 +263,11 @@ const ALLOW = [
   },
   {
     file: 'ecgdex-render.js',
+    match: 'box.innerHTML = askHtml',
+    reason: 'the question before very large files. askHtml holds literal markup and two rounded numbers: the size of the drop and the time that the app works out from it.'
+  },
+  {
+    file: 'ecgdex-render.js',
     match: 'box.innerHTML = firstTiles',
     reason:
       'the first figures of a night that still loads. firstTiles is nightTiles, the same builder as the tiles of the first screen, over three medians, a rate and a share of the analysis, with one literal empty tile behind it. No file name reaches it.'

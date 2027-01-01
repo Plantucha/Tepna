@@ -177,7 +177,17 @@ main .val-card td:first-child { color: var(--text2); font-weight: 550; }
 @keyframes ld-turn { to { transform: rotate(360deg); } }
 @keyframes ld-sweep { to { transform: translateX(100%); } }
 /* ── The load panel: page outline, ring, first figures, time left when this page measured a pace. ── */
-#ovLoad[hidden] { display: none; }
+#ovLoad[hidden], #ovAsk[hidden] { display: none; }
+#ovAsk .ld-main { min-height: 0; margin: 0 0 14px; padding: 22px 18px; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+@media print {
+  #ovAsk, #ovLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+}
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { body.is-loading:not(.has-data) #ovLoad #ldTiles { display: none; } }
 body.is-loading :is(#prog, #proc) { display: none !important; }
 body.is-loading:not(.has-data) :is(#aInfo, #sec-input, .input-row, .synth-line, .xcheck, .action-row, #ecgChip) { display: none !important; }
 #ovLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }

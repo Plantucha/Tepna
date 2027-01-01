@@ -4976,7 +4976,7 @@
         FR.prototype.readAsText = function () {
           this.onerror();
         };
-        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0, _hold = function () { return function () {}; };\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
+        var f = new Function('FileReader', 'showErr', 'DSP', 'var _clearGen = 0, _hold = function () { return function () {}; }, _reads = _hold;\n' + _appSlice(T, ec, fn) + '\nreturn ' + fn + ';')(
           FR,
           function (m) {
             errs.push(m);
@@ -70825,7 +70825,7 @@
         return;
       }
       T.ok('the page keeps the parsed recording under the key of its result', /allRecordings\[key\] = r;\s+if \(window\.DexEdf\) edfSources\[key\] = window\.DexEdf\.ecgSource\(rec\);/.test(app));
-      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[activeKey\];\s+delete edfSources\[activeKey\];/.test(app));
+      T.ok('a replaced recording takes its samples with it', /delete allRecordings\[swap\];\s+delete edfSources\[swap\];/.test(app));
       T.ok('a clear of the page empties the list', /allRecordings = \{\};\s+edfSources = \{\};\s+activeKey = null;/.test(app));
       var ppg = (env.sources && env.sources['ppgdex-app.js']) || '';
       T.ok('PpgDex keeps the count of samples with a placed clock', /edfSources\[key\] = \{[^}]*relSecFilledRows: recWhole\.relSecFilledRows/.test(ppg));
@@ -120441,7 +120441,7 @@
         };
         w.api = new Function(
           'document,URL,Blob,Worker,DSP,progress,setTimeout,$,_loadQueue',
-          app.slice(a, z) +
+          (opt.change || String)(app.slice(a, z)) +
             '\n' +
             app.slice(d0, d1).replace('drawSteps(r)', 'r.steps.slice()') +
             '\nreturn { away: analyzeAway, stop: _laneStop, cols: _accColumns, body: _laneBody, scripts: LANE_SCRIPTS, needs: LANE_NEEDS, facts: ACC_FACTS, sq: _sqReady, acc: _accReady, motion: _motionAway, draw: drawInTurns, rest: drawRest };'
@@ -120811,6 +120811,20 @@
         cl.api.stop();
         T.eq('HELPER · Clear stops both workers', [cl.workers[0].dead, cl.workers[1].dead], [true, true]);
       }
+      var motion = function (change) {
+        var q = world({ change: change });
+        q.api.motion('rows', null);
+        q.api.stop();
+        return q.workers[0].dead;
+      };
+      T.eq('STOP · the worker that reads a motion file ends too', motion(), true);
+      T.eq(
+        'PLANT · with no list of these reads, it goes on',
+        motion(function (s) {
+          return s.replace('_motions.add(end);', '');
+        }),
+        false
+      );
       T.eq('HELPER · a recording under an hour has none', helped({ net: true, durSec: 3000 }).workers.length, 1);
       T.eq('HELPER · a page without the network has none', helped({}).workers.length, 1);
       T.ok('the cards that draw early are the ones that read no sleep stage', /const \[scope, numbers, , charts, breath, , rr, hr\] = all;/.test(app));
@@ -120854,6 +120868,179 @@
         T.eq('no percent stands in the load panel, because the steps do not take the same time', /%|progBar/.test(panel), false);
       } else T.skip('the time that is left', 'ECGUI is not in this runner');
     });
+    group('ECGDex question and Stop button — nothing is read before the answer, and Stop calls the app once', 'ecgdex-render · load panel · known-answer', function (T) {
+      var rs = (env.sources || {})['ecgdex-render.js'] || '',
+        css = (env.docs || {})['ecgdex-workstation.css'] || (env.sources || {})['ecgdex-workstation.css'] || '',
+        html = (env.srcHtml || {})['ECGDex.src.html'] || '';
+      if (!rs.trim()) {
+        T.skip('the question of ECGDex', 'ecgdex-render.js is not in this runner');
+        return;
+      }
+      var a = rs.indexOf('  let _stopWork = '),
+        z = rs.indexOf('\n  }\n', rs.indexOf('  function askLoad(')) + 5,
+        p0 = rs.indexOf('  function loadPanel() {'),
+        p1 = rs.indexOf('\n  }\n', p0) + 5;
+      T.ok('the question and the panel are extractable', a > 0 && z > a && p0 > 0 && p1 > p0, [a, z, p0, p1].join());
+      if (!(a > 0 && z > a && p0 > 0 && p1 > p0)) return;
+      var world = function (change, noBox) {
+        var src = rs.slice(a, z) + rs.slice(p0, p1);
+        if (change) T.ok('the plant changed the source', change(src) !== src, 'the planted text is gone');
+        var w = { els: {}, said: [], focus: null };
+        var el = function (id) {
+          return {
+            hidden: true,
+            innerHTML: '',
+            textContent: '',
+            classList: {
+              contains: function () {
+                return false;
+              },
+              add: function () {},
+              remove: function () {}
+            },
+            style: { setProperty: function () {} },
+            on: [],
+            addEventListener: function (_n, fn) {
+              this.on.push(fn);
+            },
+            focus: function () {
+              w.focus = id;
+            }
+          };
+        };
+        var get = function (id) {
+          if (noBox && id === 'ovAsk') return null;
+          return (w.els[id] = w.els[id] || el(id));
+        };
+        w.api = new Function(
+          'ovEl,document,MutationObserver,clearTimeout,clearInterval,setInterval,setTimeout,performance,loadLeft,loadGuess,loadStep,loadMark,loadSize',
+          'var _partRead;\n' + (change || String)(src) + '\nreturn { ask: askLoad, end: endAsk, onStop: onLoadStop, panel: loadPanel };'
+        )(
+          get,
+          {
+            addEventListener: function () {},
+            body: {
+              classList: {
+                contains: function () {
+                  return false;
+                },
+                add: function () {},
+                remove: function () {}
+              }
+            }
+          },
+          function () {
+            this.observe = function () {};
+          },
+          function () {},
+          function () {},
+          function () {
+            return 1;
+          },
+          function () {
+            return 1;
+          },
+          {
+            now: function () {
+              return 0;
+            }
+          }
+        );
+        w.box = get('ovAsk');
+        w.q = function (k, mb) {
+          return {
+            mb: mb || 1234.4,
+            sec: 27.4,
+            go: function () {
+              w.said.push('go ' + k + ' ' + w.box.hidden);
+            },
+            stop: function (other) {
+              w.said.push((other ? 'other ' : 'no ') + k + ' ' + w.box.hidden);
+            }
+          };
+        };
+        // the page makes new buttons for each question
+        w.ask = function (q) {
+          delete w.els.ldYes;
+          delete w.els.ldNo;
+          w.api.ask(q);
+        };
+        w.press = function (id) {
+          w.els[id].on.forEach(function (fn) {
+            fn();
+          });
+        };
+        return w;
+      };
+      var s = world();
+      s.ask(s.q('a'));
+      T.eq('the question stands, calls nothing, and its first button has the focus', [s.box.hidden, s.said, s.focus], [false, [], 'ldYes']);
+      T.ok('…with the size and the time in it', /They hold 1234 MB\. The work can need more than 27 seconds/.test(s.box.innerHTML), s.box.innerHTML);
+      s.press('ldYes');
+      s.ask(s.q('b'));
+      s.press('ldNo');
+      T.eq('each button closes the question first, then calls its own part of the app', [s.said, s.box.innerHTML], [['go a true', 'no b true'], '']);
+      var twice = function (change) {
+        var q = world(change);
+        q.ask(q.q('first'));
+        q.ask(q.q('second'));
+        q.press('ldYes');
+        return q.said.map(function (x) {
+          return x.split(' ').slice(0, 2).join(' ');
+        });
+      };
+      T.eq('a second question ends the first, and says that other files came', twice(), ['other first', 'go second']);
+      T.eq(
+        'PLANT · with no answer to the first, its files go with no word',
+        twice(function (c) {
+          return c.replace(/if \(was\) was\.stop\(true\);/, '');
+        }),
+        ['go second']
+      );
+      var bare = world(null, true);
+      bare.box = { hidden: null };
+      bare.api.ask(bare.q('c'));
+      T.eq('a page with no box cannot ask, so it loads', bare.said, ['go c null']);
+
+      var press = function (change, other) {
+        var q = world(change),
+          calls = [];
+        q.api.onStop(function () {
+          calls.push(q.els.ovLoad.hidden);
+        });
+        q.api.panel();
+        q.els.ovLoad.hidden = false;
+        q.els.ovLoad.on.forEach(function (fn) {
+          fn({
+            target: {
+              closest: function (sel) {
+                return other ? null : sel === '#ldStop';
+              }
+            }
+          });
+        });
+        return calls;
+      };
+      T.eq('STOP · the panel closes first, then the app gets one call', press(), [true]);
+      T.eq('STOP · a click beside the button calls nothing', press(null, true), []);
+      T.eq(
+        'PLANT · with the panel left open, the app reads a page that still loads',
+        press(function (c) {
+          return c.replace(/stop\(false\); \/\/ the panel goes first[^\n]*/, '');
+        }),
+        [false]
+      );
+      T.ok('the panel holds the button', /<button class="dx-btn" type="button" id="ldStop">Stop<\/button>/.test(rs.slice(p0, p1)));
+      if (html) T.ok('the page has a box with a name for the question', /<div id="ovAsk" role="group" aria-labelledby="ldAskT" aria-describedby="ldAskS" hidden><\/div>/.test(html));
+      else T.skip('ECGDex.src.html', 'not in this lane');
+      if (css) {
+        T.ok(
+          'a print holds no question and no ring, and says when a load was not complete',
+          /@media print \{\s*#ovAsk, #ovLoad \{ display: none !important; \}\s*body\.is-loading main::before \{ content: 'The load of a file was not complete/.test(css)
+        );
+        T.ok('on a phone the outline of the tiles leaves its place to the Stop button', /max-width: 900px\) \{ body\.is-loading:not\(\.has-data\) #ovLoad #ldTiles \{ display: none; \}/.test(css));
+      } else T.skip('ecgdex-workstation.css', 'not in this lane');
+    });
     /* A companion file can arrive while a worker analyzes its recording. The page then holds no result, or
        the result of another night. The shipped loaders and the shipped `runPipeline` run here. */
     group('ECGDex companion files — one that comes during an analysis goes to that recording', 'ecgdex-app · loadDeviceRR · loadDeviceHR · loadDeviceACC', function (T) {
@@ -120870,8 +121057,12 @@
       if (!(a > 0 && b > a && c > b && d > c && q && fin && pick && ECG)) return;
       var behind = app.slice(app.indexOf('  const _filesOf = new WeakMap()'), app.indexOf('  function loadECGFile('));
       T.ok('the files behind the page are extractable', /function _leaveFiles\(/.test(behind) && /function _holdResult\(/.test(behind), behind.length + ' chars');
+      var stopSrc = app.slice(app.indexOf('  const _drops = new Set();'), app.indexOf('  function loadFiles('));
+      T.ok('the stop is extractable', /function stopLoad\(/.test(stopSrc) && /function _cardsNow\(/.test(stopSrc), stopSrc.length + ' chars');
       var world = function (change) {
-        if (change) T.ok('the plant changed the source', change(behind) !== behind, 'the planted text is gone');
+        var all = behind + app.slice(a, b) + app.slice(c, d) + stopSrc;
+        if (change) T.ok('the plant changed the source', change(all) !== all, 'the planted text is gone');
+        var ch = change || String;
         var w = { back: _backSpy(), drew: [], readers: [], runs: [], sq: new WeakMap(), acc: new WeakMap(), errs: [], card: {}, at: null };
         var F = function () {
           w.readers.push(this);
@@ -120924,9 +121115,18 @@
           renderQuality: note('table'),
           clearAlerts: function () {},
           progress: function () {},
-          $: function () {
-            return { classList: { add: function () {}, remove: function () {} } };
+          $: function (id) {
+            return {
+              classList: { add: function () {}, remove: function () {} },
+              set textContent(m) {
+                if (/^(rr|hr|acc)Status$/.test(id)) w.card[id.slice(0, -6)] = m;
+              }
+            };
           },
+          _blank: function () {},
+          _laneStop: function () {},
+          showChip: function () {},
+          UI: {},
           setTimeout: function (f) {
             f();
           },
@@ -120946,14 +121146,15 @@
         var keys = Object.keys(deps);
         w.api = new Function(
           keys.join(),
-          'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0, _clearGen = 0, _loadQueue = [], _queueFails = [];\n' +
-            (change || String)(behind) +
-            app.slice(a, b).replace('async (e)', '(e)').replace('await readRuns', 'null').replace('await _motionAway(e.target.result, _rt)', 'null') +
+          'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0, _clearGen = 0, _loadQueue = [], _queueFails = [], edfSources = {}, _replaced = null, _replaceMode = false, _draw = null;\n' +
+            ch(behind) +
+            ch(app.slice(a, b)).replace('async (e)', '(e)').replace('await readRuns', 'null').replace('await _motionAway(e.target.result, _rt)', 'null') +
             '\n' +
-            app.slice(c, d) +
+            ch(app.slice(c, d)) +
             fin +
             pick +
-            '\nreturn { select: selectRecording, queue: _loadQueue,  rr: loadDeviceRR, hr: loadDeviceHR, acc: loadDeviceACC, run: runPipeline, result: function () { return RESULT; }, slots: function () { return [DEVICE_RR, DEVICE_HR, DEVICE_ACC]; }, clear: function () { _clearGen++; RESULT = null; _loadQueue.length = 0; ' +
+            ch(stopSrc) +
+            '\nreturn { stop: stopLoad, reading: _reading, select: selectRecording, queue: _loadQueue,  rr: loadDeviceRR, hr: loadDeviceHR, acc: loadDeviceACC, run: runPipeline, result: function () { return RESULT; }, slots: function () { return [DEVICE_RR, DEVICE_HR, DEVICE_ACC]; }, clear: function () { _clearGen++; RESULT = null; _loadQueue.length = 0; ' +
             q[1] +
             ' } };'
         ).apply(
@@ -120971,13 +121172,14 @@
           return function () {
             if (fails) fr.onerror();
             else fr.onload({ target: { result: '' } });
+            if (fr.onloadend) fr.onloadend();
           };
         };
         w.file = function (n, job) {
           w.read(n, job)();
         };
         w.job = function (t0) {
-          var j = { t0Ms: t0, reads: 0, parts: [{ name: 'ecg' + t0 }], drop: { runs: [], seams: [] } };
+          var j = { t0Ms: t0, reads: 0, with: [], parts: [{ name: 'ecg' + t0 }], drop: { runs: [], seams: [] } };
           w.api.queue.push(j);
           return j;
         };
@@ -121214,6 +121416,74 @@
         hole.file(n);
         hole.api.run(late);
         T.eq(n + ' · a file after a hole, before the end of the recording, belongs to it', first(late), 1400000);
+
+        /* STOP. A file that came alone was ready, so it waits again. A file of the stopped drop goes with it. */
+        var stopped = function (change) {
+          var p = world(change);
+          p.from = 'alone';
+          p.file(n); // no recording yet, so it waits
+          var j = p.job(1000);
+          j.parts[0].name = 'night.txt';
+          p.start(j);
+          var took = p.api.slots().filter(Boolean).length;
+          p.api.stop();
+          return [took, p.api.slots().filter(Boolean).length, p.errs.pop(), / loaded$/.test(p.card[n])];
+        };
+        T.eq(n + ' · STOP · a file that came alone waits again, and only the recording is named', stopped(), [
+          0,
+          1,
+          'The load was stopped. Not read to the end: night.txt. No recording was added.',
+          true
+        ]);
+        T.eq(
+          n + ' · PLANT · with no look at what the analysis took, the file is lost',
+          stopped(function (s) {
+            return s.replace('at.took || []', '[]');
+          })[1],
+          0
+        );
+        var ofDrop = function (change) {
+          var p = world(change),
+            j = p.job(1000);
+          j.parts[0].name = 'night.txt';
+          p.from = 'beside';
+          p.file(n, j);
+          j.with = [{ name: 'beside.txt' }];
+          p.start(j);
+          p.api.stop();
+          return [p.api.slots().filter(Boolean).length, p.errs.pop(), p.card[n]];
+        };
+        T.eq(n + ' · STOP · a file of the stopped drop goes with it, is named, and its card is empty', ofDrop(), [
+          0,
+          'The load was stopped. Not read to the end: night.txt, beside.txt. No recording was added.',
+          'No ' + n.toUpperCase() + ' file'
+        ]);
+        T.eq(
+          n + ' · PLANT · with no new text, the card still says that the file is loaded',
+          / loaded$/.test(
+            ofDrop(function (s) {
+              return s.replace('else if (!slot[w] && !kept[w]) _cardOff(w);', '');
+            })[2]
+          ),
+          true
+        );
+        var reads = function (change) {
+          var p = world(change);
+          p.from = 'slow';
+          var ends = p.read(n);
+          p.api.stop();
+          var say = p.errs.pop();
+          ends();
+          return [say, p.api.slots().filter(Boolean).length];
+        };
+        T.eq(n + ' · STOP · a file that is read alone is named, and its late answer is not kept', reads(), ['The load was stopped. Not read to the end: slow.txt. No recording was added.', 0]);
+        var open = world(),
+          endOne = open.read(n),
+          during = open.api.reading.size;
+        endOne();
+        var endBad = open.read(n, null, true);
+        endBad();
+        T.eq(n + ' · a read counts as open until it ends, also when it fails', [during, open.api.reading.size], [1, 0]);
       });
     });
     /* ══ THE LOAD QUEUE MOVES ON AFTER EACH END OF A LOAD (Shrike EQ-1; board #25869, #25883) ═════════
@@ -121247,11 +121517,19 @@
         '_apart',
         '_park',
         '_handBack',
+        '_reads',
+        'askFiles',
+        '_namesOf',
+        '_putBack',
+        'stopLoad',
+        '_cardsNow',
+        '_cardOff',
+        '_takeDrop',
         'resetAll'
       ];
       var parts = names.map(lift);
       T.ok(
-        'the fourteen functions are extractable',
+        'the functions of the queue are extractable',
         parts.every(Boolean),
         'missing: ' +
           names
@@ -121261,20 +121539,18 @@
             .join(', ')
       );
       if (!parts.every(Boolean)) return;
-      // a reset is its queue lines: the rest of resetAll clears cards that this realm does not have
-      var clear = (parts[13].match(/\n {4}if \(_loadQueue\.length && [^\n]*\n {4}_loadQueue = \[\];\n {4}_queueFails = \[\];\n {4}_clearGen\+\+;/) || [null])[0];
-      T.ok('the queue lines of resetAll are extractable', !!clear, 'an anchor moved — re-read resetAll');
-      if (!clear) return;
+      var asks = (app.match(/\n {2}const ASK_MB = [^;]*;/) || [''])[0];
+      T.ok('the limit of the question is extractable', !!asks);
       var behind = app.slice(app.indexOf('  const _filesOf = new WeakMap()'), app.indexOf('  function loadECGFile('));
       T.ok('the files behind the page are extractable', /function _leaveFiles\(/.test(behind), behind.length + ' chars');
       var body = parts
-        .slice(0, 13)
         .join('\n')
         .replace('async function _loadDrop', 'function* _dropSteps')
         .replace(/\bawait /g, 'yield ');
       // the async body runs on the synchronous promise: each `yield` waits for the value it gives
       body +=
-        '\nfunction _loadDrop(files) { return new Promise(function (res, rej) { var g = _dropSteps(files);' +
+        asks +
+        '\nfunction _loadDrop(files, swap) { return new Promise(function (res, rej) { var g = _dropSteps(files, swap);' +
         ' (function step(v) { var st; try { st = g.next(v); } catch (e) { return rej(e); }' +
         ' if (st.done) return res(st.value); Promise.resolve(st.value).then(step, rej); })(); }); }';
 
@@ -121347,8 +121623,8 @@
       };
 
       var page = function (change) {
-        if (change) T.ok('the plant changed the source', change(behind) !== behind, 'the planted text is gone');
-        var w = { back: _backSpy(), grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], owners: [], err: null };
+        if (change) T.ok('the plant changed the source', change(behind + body) !== behind + body, 'the planted text is gone');
+        var w = { asks: [], runs: null, blanks: 0, lanes: 0, on: {}, chip: '', ok: false, back: _backSpy(), grafts: 0, errs: [], reads: {}, workers: [], timers: [], shown: [], owners: [], err: null };
         function FR() {}
         FR.prototype.readAsText = function (f) {
           this.f = f;
@@ -121394,8 +121670,42 @@
             w.workers.push(k);
             return k;
           },
-          $: function () {
-            return { style: {}, textContent: '', classList: { add: function () {}, remove: function () {} } };
+          $: function (id) {
+            return {
+              style: {},
+              get textContent() {
+                return id === 'ecgChipName' ? w.chip : '';
+              },
+              set textContent(_m) {},
+              classList: {
+                add: function (c) {
+                  w.on[id] = c;
+                },
+                remove: function () {
+                  delete w.on[id];
+                  if (id === 'aErr') w.err = null;
+                  if (id === 'aOK') w.ok = false;
+                }
+              }
+            };
+          },
+          UI: {
+            askLoad: function (o) {
+              w.asks.push(o);
+            },
+            endAsk: function () {
+              w.asks = [];
+            }
+          },
+          setLoad: function () {},
+          _blank: function () {
+            w.blanks++;
+          },
+          _laneStop: function () {
+            w.lanes++;
+          },
+          clearAlertsExceptInfo: function () {
+            w.err = null;
           },
           document: { body: { dataset: {}, classList: { add: function () {} } } },
           window: {
@@ -121407,9 +121717,13 @@
               }
             }
           },
-          showChip: function () {},
+          showChip: function (n) {
+            w.chip = n;
+          },
           progress: function () {},
-          showOK: function () {},
+          showOK: function () {
+            w.ok = true;
+          },
           showErr: function (m) {
             w.errs.push(m);
             w.err = m;
@@ -121455,8 +121769,23 @@
             return '';
           },
           /* the shipped form asks a worker; here the same call runs at once, on the same three guards */
-          analyzeAway: function (rec, _scan, live, onDone, onFail) {
+          analyzeAway: function (rec, _scan, live, onDone, onFail, onFirst) {
             if (!live()) return;
+            if (w.runs) {
+              // an analysis in the hand of the caller
+              w.runs.push({
+                first: function () {
+                  onFirst({ rec: rec, t0Ms: null, early: true });
+                },
+                done: function () {
+                  if (live()) onDone({ rec: rec, t0Ms: null, nBeats: 1 }, 'page');
+                },
+                fail: function () {
+                  if (live()) onFail(new Error('no beats'));
+                }
+              });
+              return;
+            }
             var r;
             try {
               r = deps.DSP.analyzeSettled(rec);
@@ -121465,8 +121794,10 @@
             }
             onDone(r, 'page');
           },
-          drawInTurns: function (r, done) {
+          drawInTurns: function (r, done, first) {
+            if (first) return;
             deps.renderAll(r);
+            if (w.slowCards) return w.api.hold(done);
             done();
           },
           renderAll: function (r) {
@@ -121480,12 +121811,10 @@
         w.api = new Function(
           keys.join(','),
           'var RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, allRecordings = {}, activeKey = null, _recSeq = 0,\n' +
-            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap();\n' +
-            (change || String)(behind) +
-            body +
-            '\nfunction reset() {' +
-            clear +
-            '\n}\nreturn { load: loadFiles, run: runPipeline, reset: reset, left: function () { return _loadQueue.length; } };'
+            '  _loadQueue = [], _dropTurn = Promise.resolve(), _queueFails = [], _clearGen = 0, _runsFiles = [], _seamsFiles = [], _replaceMode = false, _running = null, _waitSay = new WeakMap(), _fileOf = new WeakMap(), _reading = new Set(), _drops = new Set(), edfSources = {}, _draw = null;\n' +
+            'function drawRest() { var d = _draw; _draw = null; if (d) d.done(); }\n' +
+            (change || String)(behind + body) +
+            '\nreturn { stop: stopLoad, replace: function () { _replaceMode = true; }, replaces: function () { return _replaceMode; }, hold: function (done) { _draw = { done: done }; }, page: function () { return [RESULT && RESULT.rec.text, Object.keys(allRecordings), activeKey]; }, load: loadFiles, run: runPipeline, reset: resetAll, left: function () { return _loadQueue.length; } };'
         ).apply(
           null,
           keys.map(function (k) {
@@ -121706,8 +122035,9 @@
           var rows = [1, 2, 3];
           var api = new Function(
             'FileReader,DSP,showErr,setLoad,_dropNote',
-            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap();\nfunction _behind() {}\nfunction _leaveFiles() {}\n' +
+            'var _clearGen = 0, RESULT = null, DEVICE_RR = null, DEVICE_HR = null, DEVICE_ACC = null, ACC_FS = null, _loadQueue = [], _running = null, _waitSay = new WeakMap(), _fileOf = new WeakMap(), _reading = new Set();\nfunction _behind() {}\nfunction _leaveFiles() {}\n' +
               lift('_hold') +
+              lift('_reads') +
               lift('_companion') +
               lift('_park') +
               src
@@ -121930,6 +122260,268 @@
       z2.drop(N(2));
       z2.read(N(2), 'two');
       T.eq('  …and the next drop loads', z2.shown, ['two']);
+
+      /* THE QUESTION BEFORE A VERY LARGE LOAD. The size of the whole drop counts, and nothing is read before yes. */
+      var sized = function (mb, change) {
+        var p = page(change);
+        p.api.replace();
+        p.drop({ name: N(1), size: mb * 1e6 - 4e6 }, { name: N(2), size: 4e6 });
+        return p;
+      };
+      var under = sized(1000);
+      T.eq('QUESTION · 1000 MB load with no question', [under.asks.length, under.workers.length], [0, 1]);
+      var over = sized(1001);
+      T.eq('QUESTION · 1001 MB ask first, and no file is read', [over.asks.length, over.workers.length, Object.keys(over.reads)], [1, 0, []]);
+      T.eq('QUESTION · it names the size and the time of the measured pace', [over.asks[0].mb, Math.round(over.asks[0].sec)], [1001, 22]);
+      T.eq(
+        'PLANT · a higher limit does not ask',
+        sized(1001, function (s) {
+          return s.replace('ASK_MB = 1000', 'ASK_MB = 2000');
+        }).asks.length,
+        0
+      );
+      over.asks[0].stop();
+      T.eq(
+        'QUESTION · no: each file is named, nothing loads, and the next drop replaces no recording',
+        [over.err, over.workers.length, over.api.left(), over.api.replaces()],
+        ['Not read, because you answered no: ' + N(1) + ', ' + N(2) + '.', 0, 0, false]
+      );
+      T.eq(
+        'PLANT · with the replace mode left on, the next drop takes a recording away',
+        (function () {
+          var p = sized(1001, function (s) {
+            return s.replace('_replaceMode = false;\n    return askFiles', 'return askFiles');
+          });
+          p.asks[0].stop();
+          return p.api.replaces();
+        })(),
+        true
+      );
+      /* The order to replace belongs to its own drop, and to the recording of the page at that drop. */
+      var BIG = function (i) {
+        return { name: N(i), size: 1200e6 };
+      };
+      var ready = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(BIG(2));
+        return p;
+      };
+      var between = function (change) {
+        var p = ready(change);
+        p.drop(N(3));
+        p.read(N(3), 'three');
+        var small = p.api.page()[1];
+        p.asks[0].go();
+        return [small, p.api.page()[1]];
+      };
+      T.eq('REPLACE · a small file during the question replaces nothing, and the large file replaces the first one', between(), [['rec_1', 'rec_2'], ['rec_2']]);
+      T.eq(
+        'PLANT · with the order read at the join, the wrong recording goes',
+        between(function (s) {
+          return s.replace('if (swap && allRecordings[swap]) {', 'swap = swap && activeKey; if (swap && allRecordings[swap]) {');
+        })[1],
+        ['rec_1']
+      );
+      var again = function (change) {
+        var p = ready(change);
+        p.api.replace();
+        p.drop(BIG(3)); // the page ends the first question and says so
+        p.asks[0].stop(true);
+        var said = p.err;
+        p.asks[1].go();
+        return [said, p.api.page()[1]];
+      };
+      T.eq('REPLACE · a second large file still replaces, and the page says that other files came', again(), ['Not read, because you chose other files: ' + N(2) + '.', []]);
+      T.eq(
+        'PLANT · with an end of the first question that clears the order, the second replaces nothing',
+        again(function (s) {
+          return s.replace('swap = _replaceMode ? activeKey : null;', 'swap = null;');
+        })[1],
+        ['rec_1']
+      );
+      var noBeats = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(N(2));
+        p.read(N(2), null);
+        return p.api.page();
+      };
+      T.eq('REPLACE · a file with no result leaves the old recording in the list', noBeats(), ['one', ['rec_1'], 'rec_1']);
+      T.eq(
+        'PLANT · with no way back, the old recording is lost',
+        noBeats(function (s) {
+          return s.replace(/else if \(!_loadQueue\.some\([^\n]*_putBack\(job\.drop\);/, '');
+        }),
+        ['one', [], null]
+      );
+      T.ok('REPLACE · a file window that closes with no choice ends the order', /input\.addEventListener\('cancel', \(\) => \{\s*_replaceMode = false;/.test(app));
+      over.drop(N(3));
+      T.eq('QUESTION · the next drop takes the old message away', [over.err, !!over.reads[N(3)]], [null, true]);
+      var yes = sized(1001);
+      yes.asks[0].go();
+      T.eq('QUESTION · yes: the files load', [yes.workers.length, yes.err], [1, null]);
+      var gone = sized(1001);
+      gone.api.reset();
+      T.eq('QUESTION · Clear takes the question away', gone.asks, []);
+      T.ok('QUESTION · the movement button asks too', /if \(f\) askFiles\(fs, \(\) => loadDeviceACC\(f, fs\.find\(isRuns\) \|\| null\)\);/.test(app));
+
+      /* STOP. A recording that is ready stays. Each other file is named, and leaves the record of inputs. */
+      var inStop = function (a, b) {
+        return function (s) {
+          var i = s.indexOf('function stopLoad('),
+            e = s.indexOf('\n  }\n', i);
+          return s.slice(0, i) + s.slice(i, e).replace(a, b) + s.slice(e);
+        };
+      };
+      var NOT = 'The load was stopped. Not read to the end: ';
+      var early = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.api.stop();
+        var said = p.err;
+        p.read(N(1), 'late');
+        return [said, p.shown, p.api.left(), p.back.log];
+      };
+      T.eq('STOP · during the read: the file is named, and its late answer shows nothing', early(), [NOT + N(1) + '. No recording was added.', [], 0, [[N(1)].join()]]);
+      T.eq('PLANT · with the queue left as it is, the late answer shows', early(inStop('_loadQueue = [];', ''))[1], ['late']);
+      T.eq('PLANT · with no take-back, the file stays in the record', early(inStop(/if \(window\.GangliorProvenance\)[^\n]*/, ''))[3].length, 0);
+      var streams = function (change) {
+        var p = page(change);
+        p.drop({ name: N(1), size: 6e6 });
+        p.api.stop();
+        return [p.workers[0].dead, p.lanes];
+      };
+      T.eq('STOP · the worker of the read ends, and the workers of the analysis too', streams(), [true, 1]);
+      T.eq('PLANT · with no end of the worker, it goes on', streams(inStop(/if \(jobs\.length && jobs\[0\]\.worker\)[^\n]*/, ''))[0], false);
+      T.eq('PLANT · with no end of the analysis, it goes on', streams(inStop('_laneStop();', ''))[1], 0);
+
+      var head,
+        inHead = page();
+      inHead.drop({
+        name: N(1),
+        size: 10,
+        sniff: new P(function (res) {
+          head = res;
+        })
+      });
+      inHead.drop(N(2));
+      inHead.api.stop();
+      T.eq('STOP · during the look at the first lines: that drop and the one behind it are named', inHead.err, NOT + N(1) + ', ' + N(2) + '. No recording was added.');
+      head('ecg');
+      T.eq('  …and neither loads later', [inHead.api.left(), Object.keys(inHead.reads)], [0, []]);
+      inHead.drop(N(3));
+      inHead.read(N(3), 'next');
+      T.eq('  …and the next drop loads, with no old message', [inHead.shown, inHead.err], [['next'], null]);
+
+      var pairStop = function (change) {
+        var p = page(change);
+        p.drop(N(1), N(1, 'ECGRUNS'), N(2), N(2, 'ECGRUNS'));
+        p.read(N(1, 'ECGRUNS'), 'r1');
+        p.read(N(2, 'ECGRUNS'), 'r2');
+        p.read(N(1), 'one');
+        p.api.stop();
+        return [p.err, p.api.page()[0], p.chip, p.back.log, p.ok];
+      };
+      T.eq('STOP · in the second file of a drop: the first one stays, with its name at the top', pairStop(), [
+        NOT + N(2) + ', ' + N(2, 'ECGRUNS') + '. Each recording that was ready stays on the page.',
+        'one',
+        N(1),
+        [[N(2), N(2, 'ECGRUNS')].sort().join()],
+        false
+      ]);
+      T.eq('PLANT · with no name kept, the top names the stopped file', pairStop(inStop('if (RESULT && RESULT._chip) showChip(RESULT._chip);\n    else if', 'if'))[2], N(2));
+      T.eq('PLANT · the message of the load before stays', pairStop(inStop(/\$\('aOK'\)[^\n]*/, ''))[4], true);
+      var fails = page();
+      fails.drop(N(1), N(2));
+      fails.read(N(1), null);
+      fails.api.stop();
+      T.eq(
+        'STOP · a file that failed before is still named, with its reason',
+        fails.err,
+        'The load was stopped. Could not read ' + N(1) + ': no permission. Not read to the end: ' + N(2) + '. No recording was added.'
+      );
+
+      var swap = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(N(2));
+        var during = p.api.page()[1];
+        p.api.stop();
+        return [during, p.api.page()];
+      };
+      T.eq('STOP · a recording that the stopped file was to replace comes back', swap(), [[], ['one', ['rec_1'], 'rec_1']]);
+      T.eq('PLANT · with no way back, it is lost from the list', swap(inStop('for (const j of jobs) _putBack(j.drop);', ''))[1], ['one', [], null]);
+      var ended = function (change) {
+        var p = page(change);
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.replace();
+        p.drop(N(2), N(3)); // the first of the two takes its place
+        p.read(N(2), 'two');
+        p.api.stop();
+        return p.api.page();
+      };
+      T.eq('STOP · a replacement that ended stays: the old recording does not come back', ended(), ['two', ['rec_2'], 'rec_2']);
+      T.eq(
+        'PLANT · with the old recording still held, it comes back',
+        ended(function (s) {
+          return s.replace('if (!failMsg) job.drop.replaced = null;', 'if (!failMsg);');
+        })[1],
+        ['rec_2', 'rec_1']
+      );
+
+      var opened = function (end, change) {
+        var p = page(change);
+        p.runs = [];
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.runs[0].first();
+        if (end === 'stop') p.api.stop();
+        else p.runs[0].fail();
+        p.runs[0].done();
+        return [p.blanks, p.on.aInfo || null, p.api.page()[0]];
+      };
+      T.eq('STOP · on the page that opened early: no card of it stays, and the first text is back', opened('stop'), [1, 'show', null]);
+      T.eq('PLANT · with the cards left, the page shows numbers of no recording', opened('stop', inStop(/_blank\(\);[^\n]*/, ''))[0], 0);
+      T.eq('FAIL · on the page that opened early: no card of it stays', opened('fail')[0], 1);
+      T.eq(
+        'PLANT · with the cards left after a failure',
+        opened('fail', function (s) {
+          return s.replace(/if \(at\.first && !RESULT\) _blank\(\);/, '');
+        })[0],
+        0
+      );
+
+      var made = page();
+      made.runs = [];
+      made.api.run({ text: 'made up' });
+      made.turn();
+      made.api.stop();
+      made.runs[0].done();
+      T.eq('STOP · a made-up recording: no file is named, and it does not show', [made.err, made.shown], ['The load was stopped. No recording was added.', []]);
+
+      var cards = function (change) {
+        var p = page(change);
+        p.slowCards = true;
+        p.drop(N(1));
+        p.read(N(1), 'one');
+        p.api.stop();
+        return [p.ok, p.err, p.api.page()[0]];
+      };
+      T.eq('STOP · when only cards are missing: the page draws them, and says that the recording is ready', cards(), [true, null, 'one']);
+      T.eq('PLANT · with no such look, a finished recording reads as a stopped load', cards(inStop(/if \(drew && [^\n]*/, ''))[1] !== null, true);
+
+      var split = page();
+      split.drop({ name: N(1).replace('.txt', '_part01of02.txt'), size: 10 }, { name: N(1).replace('.txt', '_part02of02.txt'), size: 10 });
+      split.api.stop();
+      T.eq('STOP · the parts of one recording have one name', split.err, NOT + N(1) + ' (2 files). No recording was added.');
     });
     group('∅ GlucoDex file loads — an unreadable or foreign file says so', 'glucodex-app · load refusal', function (T) {
       /* Shrike report 2313: three FileReaders had no error handler (A1-A3), and any JSON object was
@@ -176242,8 +176834,9 @@
           'addPartGap',
           'setTimeout',
           'queue',
-          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`
-          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\nfunction _leaveFiles() {}\n' +
+          // no motion, heart rate or RR file waits here: the group "ECGDex companion files" runs the real `_handBack`,
+          // and no file here replaces a recording: the group "ECGDex load queue" runs the real `_putBack`
+          'var _queueFails = [], _runsFiles, _seamsFiles;\nfunction _handBack() {}\nfunction _putBack() {}\nfunction _leaveFiles() {}\n' +
             'var _loadQueue = queue.map(function (parts) { return { parts: parts, drop: { ready: true, runs: [], seams: [] }, started: false }; });\n' +
             src +
             '\nreturn { go: _processQueue, clear: function () { _loadQueue = []; } };'

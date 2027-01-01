@@ -503,6 +503,7 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
     <!-- THE FIRST SCREEN: five tiles, the plot with its lanes and the selected beat, three panels.
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
+    <div id="ovAsk" role="group" aria-labelledby="ldAskT" aria-describedby="ldAskS" hidden></div>
     <div id="ovLoad" role="status" hidden></div>
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
