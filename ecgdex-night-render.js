@@ -31,7 +31,8 @@
     'cvhr-exclusion-covers-most-of-span': 'more than half of the recording is too close to a stretch with no usable beat',
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
-    'clock-seam': 'the clock jumps here'
+    'clock-seam': 'the clock jumps here',
+    'non-finite-samples': 'samples that are not numbers'
   };
   const why = (code) => reasonText(WORDS, code);
 
