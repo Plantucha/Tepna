@@ -3934,6 +3934,31 @@
     for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > GAP_S) mask[k] = 1;
     return mask;
   }
+  /* The least share of a span that the surge search must read before "no surge" is an answer: for the
+     index of the whole record, and for a 5-minute window with no surge in the coupling. */
+  const CVHR_MIN_DECIDABLE_FRAC = 0.5;
+  /* The mean coupling of the 5-minute windows with a surge, and of the windows with no surge. "No surge"
+     and "not searched" are two answers (Tern #33114), so a window with no surge stays when the search
+     read at least half of its 300 seconds. A dropout, a second after the last beat and a second beside
+     noise are not read. A surge that stays still makes its window one with a surge. A group with no
+     window has no mean: null, and never 0. */
+  /** @param {{ tMin: number, plv: number }[]} epochCRC @param {{ sec: number }[]} events @param {ArrayLike<number>} [searched] */
+  function couplingBySurge(epochCRC, events, searched) {
+    /** @type {number[]} */
+    const sIn = [];
+    /** @type {number[]} */
+    const sOut = [];
+    for (const ec of epochCRC) {
+      const from = Math.round(ec.tMin * 60);
+      if (events.some((e) => e.sec / 60 >= ec.tMin && e.sec / 60 < ec.tMin + 5)) sIn.push(ec.plv);
+      else {
+        let read = 0;
+        for (let s = from; searched && s < from + 300; s++) if (searched[s]) read++;
+        if (!searched || read >= 300 * CVHR_MIN_DECIDABLE_FRAC) sOut.push(ec.plv);
+      }
+    }
+    return { plvDuringSurges: sIn.length ? +mean(sIn).toFixed(3) : null, plvBaseline: sOut.length ? +mean(sOut).toFixed(3) : null };
+  }
   /* `marks.span` holds the first and the last beat BEFORE the filter, in seconds. `activeSec` counts the
      beats between those two, so the index needs them to leave out a run of removed beats at an end. */
   /** @param {any} nn @param {any} tt @param {any} [activeSec] @param {any} [spansGap]
@@ -4185,6 +4210,9 @@
        the thirds of the night, and the coupling inside and outside the surges. */
     const leftOut = new Uint8Array(M);
     for (let s = 0; s < M; s++) leftOut[s] = nearUnread[s] || (contam[s] && covered[s]) ? 1 : 0;
+    /* 1 where the search read the second. A dropout is not read, and `leftOut` does not hold it. */
+    const searched = new Uint8Array(M);
+    for (let s = 0; s < M; s++) searched[s] = contam[s] || nearUnread[s] ? 0 : 1;
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
        wall span `tEnd` — the gap-folded end stamp — so sensor DEAD TIME sat in the denominator: a
        1.5 h strap-off in a 3 h night halved the shipped index (29.7 → 14.0, reproduced on planted
@@ -4221,7 +4249,6 @@
        3500 s. A record that short does not survive the widen, so an index over what is left would
        read as a physiological rate. The EVENTS stay: each one was decided on seconds the mask kept,
        and an empty list would state that no CVHR cycle occurred. */
-    const CVHR_MIN_DECIDABLE_FRAC = 0.5;
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
     const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
@@ -4285,7 +4312,8 @@
       hrAbsent,
       hrAbsentSec,
       skipped,
-      leftOut
+      leftOut,
+      searched
     };
   }
 
@@ -6186,19 +6214,9 @@
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
     const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
-      const surgeMin = cvhr.events.map((e) => e.sec / 60);
-      const leftOut = cvhrRaw.leftOut;
-      const sIn = [],
-        sOut = [];
-      for (const ec of crc.epochCRC) {
-        const has = surgeMin.some((m) => m >= ec.tMin && m < ec.tMin + 5);
-        /* "No surge" and "not searched" are two answers. A window with no surge that lost seconds of the
-           search goes to neither group. A surge that stays still makes its window one with a surge. */
-        if (!has && leftOut && leftOut.subarray(Math.max(0, Math.round(ec.tMin * 60)), Math.round(ec.tMin * 60) + 300).includes(1)) continue;
-        (has ? sIn : sOut).push(ec.plv);
-      }
-      crc.plvDuringSurges = /** @type {any} */ (sIn.length ? +mean(sIn).toFixed(3) : null);
-      crc.plvBaseline = /** @type {any} */ (sOut.length ? +mean(sOut).toFixed(3) : null);
+      const split = couplingBySurge(crc.epochCRC, cvhr.events, cvhrRaw.searched);
+      crc.plvDuringSurges = /** @type {any} */ (split.plvDuringSurges);
+      crc.plvBaseline = /** @type {any} */ (split.plvBaseline);
     }
     // per-epoch respiratory-rate spread (EDR) — CPAPDex can flag resp-rate instability without airflow
     const respVals = epochs.filter((e) => e.resp != null && e.resp > 0).map((e) => e.resp);
@@ -9723,6 +9741,7 @@
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    couplingBySurge,
     surgeHoles,
     beatHeights,
     mainWaveDirection,

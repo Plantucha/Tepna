@@ -255738,7 +255738,7 @@
         T.ok('THIRDS · noise across the edges of a hole: the last third keeps 90 surges in an hour', Math.abs(thirds[2] - 90) <= 5, thirds.join());
 
         // 6 · the coupling inside and outside the surge windows, through `analyze` on made-up ECG
-        var coupled = function (noisy) {
+        var coupled = function (noisy, flat) {
           var rec = D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }),
             seed = 9;
           for (var k = 0; noisy && k < rec.int16.length; k++) {
@@ -255746,21 +255746,34 @@
             seed = (seed * 1664525 + 1013904223) >>> 0;
             rec.int16[k] += Math.round(1600 * (seed / 4294967296 - 0.5));
           }
+          for (var z = 0; flat && z < rec.int16.length; z++) if (flat(z / 130)) rec.int16[z] = 0;
           var a = D.analyze(rec),
-            sums = { surge: [], none: [], all: [], both: 0, unknown: 0 };
+            sums = { surge: [], none: [], all: [], strict: [], both: 0, unknown: 0, kept: 0 };
           a.crc.epochCRC.forEach(function (w) {
             var from = w.tMin * 60,
               has = a.cvhr.events.some(function (e) {
                 return e.sec >= from && e.sec < from + 300;
               }),
-              lost = a.cvhr.skipped.some(function (s) {
-                return s.from < from + 300 && s.to >= from;
-              });
-            if (has && lost) sums.both++;
-            if (!has && lost) sums.unknown++;
-            if (!has) sums.all.push(w.plv);
-            if (has) sums.surge.push(w.plv);
-            else if (!lost) sums.none.push(w.plv);
+              lost = 0;
+            for (var q = from; q < from + 300; q++)
+              if (
+                a.cvhr.skipped.some(function (s) {
+                  return q >= s.from && q <= s.to;
+                })
+              )
+                lost++;
+            if (has) {
+              sums.surge.push(w.plv);
+              if (lost) sums.both++;
+              return;
+            }
+            sums.all.push(w.plv);
+            if (!lost) sums.strict.push(w.plv);
+            if (lost > 150) sums.unknown++;
+            else {
+              sums.none.push(w.plv);
+              if (lost) sums.kept++;
+            }
           });
           var avg = function (v) {
             return v.length
@@ -255775,6 +255788,8 @@
             got: a.crc.plvDuringSurges + ' ' + a.crc.plvBaseline,
             want: avg(sums.surge) + ' ' + avg(sums.none),
             all: avg(sums.surge) + ' ' + avg(sums.all),
+            strict: avg(sums.surge) + ' ' + avg(sums.strict),
+            kept: sums.kept,
             both: sums.both,
             unknown: sums.unknown
           };
@@ -255782,13 +255797,46 @@
         var calm = coupled(null);
         T.eq('COUPLING · CONTROL · the record with no added noise follows the same rule', calm.got, calm.want);
         var part = coupled(function (t) {
-          return t > 2400 && t < 5100 && t % 300 < 8;
+          return t > 2400 && t < 5100 && (t % 300 < 8 || t % 900 < 120);
         });
-        T.ok('COUPLING · ANTI-VACUITY · a surge stays in a window that lost seconds, and a window with no surge lost seconds', part.both > 0 && part.unknown > 0, part.both + ' ' + part.unknown);
-        T.eq('COUPLING · the first window counts as one with a surge, and the second is in no group', part.got, part.want);
-        T.ok('COUPLING · ANTI-VACUITY · with the second window in the group, the value is another one', part.all !== part.want, part.all);
+        T.ok(
+          'COUPLING · ANTI-VACUITY · a surge stays in a window that lost seconds, and windows with no surge lost more and less than half',
+          part.both > 0 && part.unknown > 0 && part.kept > 0,
+          part.both + ' ' + part.unknown + ' ' + part.kept
+        );
+        T.eq('COUPLING · a window with a surge stays one, and a window with no surge stays when half of it was read', part.got, part.want);
+        T.ok(
+          'COUPLING · ANTI-VACUITY · with each window in the group, or with no loss permitted, the value is another one',
+          part.all !== part.want && part.strict !== part.want,
+          part.all + ' ' + part.strict
+        );
+        // a flat line, so no beat and no noise: a dropout alone takes a window out
+        var hole = coupled(null, function (t) {
+          return t > 2400 && t < 7500 && t % 900 < 90;
+        });
+        T.ok('COUPLING · A DROPOUT ALONE · ANTI-VACUITY · a window with no surge lost more than half, and its value counts', hole.unknown > 0 && hole.all !== hole.want, hole.unknown + ' ' + hole.all);
+        T.eq('COUPLING · A DROPOUT ALONE · the window leaves the group with no surge', hole.got, hole.want);
+
+        // 7 · the limit of one half, by hand: windows at 0, 5 and 10 minutes, and no surge
+        var three = [
+            { tMin: 0, plv: 0.2 },
+            { tMin: 5, plv: 0.4 },
+            { tMin: 10, plv: 0.9 }
+          ],
+          readOf = function (n) {
+            var m = new Uint8Array(900);
+            for (var k = 0; k < 900; k++) m[k] = k < 300 || (k >= 300 && k < 300 + n) ? 1 : 0;
+            return D.couplingBySurge(three, [], m).plvBaseline;
+          };
+        T.eq('HALF · 150 of 300 seconds read: the window stays', readOf(150), 0.3);
+        T.eq('HALF · 149 of 300 seconds read: the window leaves', readOf(149), 0.2);
+        T.eq('HALF · a dropout of 200 s and 60 s beside it leave 40 s read: the window leaves', readOf(40), 0.2);
+        T.eq('HALF · a mask that ends early: the seconds after the last beat are not read', D.couplingBySurge(three, [], new Uint8Array(420).fill(1)).plvBaseline, 0.2);
+        T.eq('HALF · each second read: each window stays', D.couplingBySurge(three, [], new Uint8Array(900).fill(1)).plvBaseline, 0.5);
+        T.eq('HALF · a surge in a window with 40 s read makes it a surge window', D.couplingBySurge(three, [{ sec: 310 }], new Uint8Array(340).fill(1)).plvDuringSurges, 0.4);
+        T.eq('HALF · no second read: no value, and never 0', D.couplingBySurge(three, [], new Uint8Array(900)).plvBaseline, null);
         var empty = coupled(function (t) {
-          return (t < 2000 || (t > 4300 && t < 7000) || t > 9000) && t % 60 < 8;
+          return (t < 2400 || (t > 4200 && t < 7200) || t > 9000) && t % 60 < 8;
         });
         T.ok('COUPLING · an empty group has no value, and never 0', /^0\.\d+ null$/.test(empty.got), empty.got);
       }
