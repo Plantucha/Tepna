@@ -760,7 +760,14 @@
      staging DEMOTED to research depth (never hero/KPI): cardiorespiratory
      staging is not EEG-validated. See DEX-METRIC-REMOVAL-AUDIT-BRIEF.md. */
     restingHR: { label: 'Resting HR', unit: 'bpm', goodDirection: 'down', depth: 'basic', evidence: 'heuristic', cite: 'Nocturnal-floor resting-HR estimate — population-anchored' },
-    expRmssd: { label: 'Expected rMSSD', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'heuristic', cite: 'Age-typical rMSSD for comparison — population norm' },
+    expRmssd: {
+      label: 'Expected rMSSD',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'heuristic',
+      cite: 'App estimate of rMSSD for the age — a line of the app with no source; it grades nothing'
+    },
     vo2base: { label: 'VO₂max base', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'Uth–Sørensen HRmax/HRrest estimate — population proxy, not CPET' },
     vo2adj: { label: 'VO₂max adj', unit: 'ml/kg/min', goodDirection: 'up', depth: 'research', evidence: 'heuristic', cite: 'HRV-adjusted VO₂max estimate — population proxy, not CPET' },
     totSleep: {

@@ -87738,19 +87738,19 @@
       if (P && typeof P.rmssdGrade === 'function') {
         /* #20243 · the two states that hold the class, each over an entered age and a value that has a colour. */
         T.eq(
-          '#20243 · a correction rate of 20 % has a grade, 20.1 % and an unknown rate have none',
+          '#20243 · a correction rate of 20 % shows the app estimate, 20.1 % and an unknown rate show the reason',
           [20, 20.1, null, undefined].map((c) => P.rmssdGrade(58, gr(true, { correctionRate: c }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
           [
-            '58 | ok | Age reference ~40 ms',
+            '58 | neutral | App estimate ~40 ms · not graded',
             '58 | neutral | Not graded · correction rate 20.1 %, above 20 %',
             '58 | neutral | Not graded · correction rate not known',
             '58 | neutral | Not graded · correction rate not known'
           ]
         );
         T.eq(
-          '#20243 · a record too short has no grade, and the overnight tier has one',
+          '#20243 · a record too short shows the reason, and the overnight tier shows the app estimate',
           ['ultra-short', 'insufficient', 'overnight'].map((t) => P.rmssdGrade(58, gr(true, { tier: t }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
-          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | ok | Age reference ~40 ms']
+          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | neutral | App estimate ~40 ms · not graded']
         );
         T.eq(
           '#20243 · the order of the reasons: no value, short record, correction, above 250 ms, no age',
@@ -87764,11 +87764,16 @@
           ['No value for rMSSD', 'Not graded · needs ≥5 min', 'Not graded · correction rate 30 %, above 20 %', 'Not graded · rMSSD above 250 ms', 'Not graded · no age entered']
         );
         T.eq('#19924 · ECGProfile has no HRV Score to call', typeof P.hrvScore, 'undefined');
-        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdGrade(58, gr(true)), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
+        T.eq('#19924 · the hero value is the measured rMSSD, beside the app estimate', P.rmssdGrade(58, gr(true)), {
+          value: 58,
+          cls: 'neutral',
+          tier: 'App estimate ~40 ms · not graded',
+          estimate: 40
+        });
         T.eq(
-          '#19924 · the three colours at 40, 39, 29, 28 and 27 ms against 40 ms',
+          '#19924 · #32974 · no value takes a colour from the app estimate of 40 ms',
           [40, 39, 29, 28, 27].map((v) => P.rmssdGrade(v, gr(true)).cls),
-          ['ok', 'warn', 'warn', 'bad', 'bad']
+          ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
         );
         T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdGrade(58, gr(false)), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
         T.eq(
@@ -87781,7 +87786,7 @@
           ]
             .map((c) => P.rmssdGrade(c[0], gr(c[1])))
             .map((g) => g.cls + ' | ' + g.tier),
-          ['ok | Age reference ~40 ms', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
+          ['neutral | App estimate ~40 ms · not graded', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
         );
         T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdGrade(10608.5, gr(true)), {
           value: 10608.5,
@@ -88139,11 +88144,11 @@
       var good = hero({ hrvLowConfidence: false });
       var bad = hero({ hrvLowConfidence: true, hrvLowConfidenceReason: '61.22% of the intervals were replaced (limit 20%)' });
       T.ok(
-        'CONTROL · a clean record names its age reference and has a colour',
-        /Age reference ~35 ms/.test(good) && /--readiness-color:var\(--status-ok\)/.test(good) && /rs-val ok/.test(good),
+        'CONTROL · a clean record names the app estimate, and the estimate gives no colour',
+        /App estimate ~35 ms · not graded/.test(good) && /--readiness-color:var\(--text3\)/.test(good) && !/typical for age/.test(good),
         good.slice(0, 900)
       );
-      T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
+      T.ok('the doubted record has no colour and names no app estimate', /--readiness-color:var\(--text3\)/.test(bad) && !/[Aa]pp estimate/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
       var badge = function (over) {
         return (/readiness-quality-badge ?(\w*)"[^>]*>([^<]*)</.exec(hero(Object.assign({ durMin: 5 }, over))) || []).slice(1);
@@ -198507,18 +198512,25 @@
         'predicate shape moved'
       );
       /* The rMSSD subscore became the hero value (#19924), and `rmssdGrade` holds its guard. */
-      T.eq('the resting-HR subscore routes to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 1);
+      /* DELIBERATE UPDATE (#32974): the resting HR, rMSSD, SD1, SD2 and pNN50 take no colour at all. */
+      T.eq('no subscore takes a colour from an age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
-      T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);
+      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc), 'label guard missing');
+      T.eq('no Rest-HR surface compares the rate with the app estimate or with 62', (appSrc.match(/r\.rhrEff <=/g) || []).length, 0);
+      T.eq('the SD1, SD2 and pNN50 rows have no limit and no colour', (appSrc.match(/\['(?:SD1|SD2|pNN50)', [^\n]*'(?:ms|%)', '—', 'neutral',/g) || []).length, 3);
+      T.eq(
+        'no page text calls the app estimate a norm, a median or typical',
+        [appSrc, profSrc].map((s) => /'age norm|Age-typical|age-typical|Nunan trend|typical for age/.test(s)),
+        [false, false]
+      );
       /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
          156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this
          leg is about, so it reads the clause and not the property it sits on — the leg below still
          refuses the unguarded label in either position. */
       /* DELIBERATE UPDATE (#20220 §3): the guard now lives in `rmssdGrade`, which the tile and both table rows call. */
       T.ok('the rMSSD tile takes its colour and its sub-line from one grade', /sub: _basisSub \+ _rmTile\.tier,/.test(appSrc) && /s: _rmTile\.cls/.test(appSrc), 'rMSSD tile grade missing');
-      T.ok('the Rest-HR table row prints no target over an unentered age', /r\.ageEntered && r\.expRHR \? '~' \+ r\.expRHR : '—'/.test(appSrc), 'table target guard missing');
+      T.ok('the Rest-HR table row prints no target over an unentered age', /r\.ageEntered && r\.expRHR \? 'app estimate ' \+ r\.expRHR : '—'/.test(appSrc), 'table target guard missing');
       T.ok('the rMSSD table row prints no prior as a target either', /r\.ageEntered \? r\.expRmssd : '—'/.test(appSrc), 'rMSSD row guard missing');
       T.ok('no card surface reintroduces the unguarded age-norm label', !/sub: r\.expRHR \? 'age norm/.test(appSrc) && !/sub: r\.expRmssd \? 'age norm/.test(appSrc), 'unguarded label present');
       /* The export road left the app for `ecgdex-dsp.js ecgBuildSummaryExport`. The two priors are

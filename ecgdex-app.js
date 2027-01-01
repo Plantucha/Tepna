@@ -1406,8 +1406,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
-        s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
+        sub: r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'awake est',
+        /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app with no
+           source, and it rises with age. The median of the CDC report NHSR 41 does not. */
+        s: 'neutral'
       },
       {
         l: 'VO₂max Est',
@@ -3061,12 +3063,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const _stabS = r.hrvStab && r.hrvStab.severity === 'good' ? 'ok' : r.hrvStab && r.hrvStab.severity;
     const D = r.morph ? r.morph.delin : null;
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
-       takes the class of that one. Both show the age reference, or a dash when there is none. */
+       takes the class of that one. Both show the app estimate, or a dash when there is none. */
     const _rmRow = rmGrade(r, r.rmssd);
     const _lnRow = r.lnrmssd == null ? { cls: 'neutral', tier: 'no value' } : rmGrade(r, r.dispRm);
     const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
-    const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
-    const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
+    const _rmRef = _hasRef ? 'app estimate ' + r.expRmssd : '—';
+    const _lnRef = _hasRef ? 'app estimate ' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', tierText(r)],
@@ -3094,17 +3096,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), 'mean score of all beats'],
       ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
-      [
-        'Resting HR',
-        r.rhrEff || '—',
-        'bpm',
-        r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
-        !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
-        r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'
-      ],
+      ['Resting HR', r.rhrEff || '—', 'bpm', r.ageEntered && r.expRHR ? 'app estimate ' + r.expRHR : '—', 'neutral', r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
-         `expRmssd` (a prior) under the target "age norm". Same predicate, same disclosure. */
-      ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', r.ageEntered ? 'age norm' : '—', 'neutral', r.ageEntered ? 'Age-typical rMSSD for comparison' : 'no age entered'],
+         `expRmssd` (a prior) as a target for the reader's age. Same predicate, same disclosure. */
+      ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', '—', 'neutral', r.ageEntered ? 'App estimate for the age; it grades nothing' : 'no age entered'],
       [
         'VO₂max base',
         !r.vo2Personal || r.vo2base == null ? '—' : r.vo2base,
@@ -3186,7 +3181,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
       ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Whole record · parasympathetic HRV · ' + _rmRow.tier],
-      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
+      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '—', 'neutral', r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
@@ -3198,8 +3193,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Min RR', r.minRR, 'ms', '—', 'neutral', 'Shortest (post-clean)'],
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
       ...(r.nLongRR ? [['Longest interval', r.longestRR, 'ms', '—', 'neutral', r.nLongRR + ' over 2 s: a pause, a missed beat or lost contact']] : []),
-      ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
-      ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
+      ['SD1', r.sd1, 'ms', '—', 'neutral', 'Poincaré short axis'],
+      ['SD2', r.sd2, 'ms', '—', 'neutral', 'Poincaré long axis'],
       [
         'Guzik index',
         r.guzikIndex == null ? '—' : r.guzikIndex,

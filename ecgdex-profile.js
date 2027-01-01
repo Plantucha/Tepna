@@ -242,7 +242,7 @@
   /* Above this share of corrected beats the rMSSD reads replaced intervals, so a colour has no support.
      PpgDex uses the same limit (#20243). */
   const RMSSD_GRADE_MAX_CORR_PCT = 20;
-  /* The one grade of an rMSSD on this page: a class, or the named reason for no class. The hero, the
+  /* The one reading of an rMSSD on this page: the app estimate for the age, or the named reason for none. It gives no colour. The hero, the
      tile, the two table rows (rMSSD and ln rMSSD) and the bench card all call it. Pure, so a test can
      call it. No entered age means no reference, and no reference means no colour (§∅). */
   function rmssdGrade(rm, r) {
@@ -254,7 +254,9 @@
     if (r.correctionRate > RMSSD_GRADE_MAX_CORR_PCT) return none('correction rate ' + r.correctionRate + ' %, above ' + RMSSD_GRADE_MAX_CORR_PCT + ' %');
     if (rm > RMSSD_GRADE_MAX_MS) return none('rMSSD above ' + RMSSD_GRADE_MAX_MS + ' ms');
     if (!r.ageEntered || !(r.expRmssd > 0)) return none('no age entered');
-    return { value: rm, cls: rm >= r.expRmssd ? 'ok' : rm > r.expRmssd * 0.7 ? 'warn' : 'bad', tier: 'Age reference ~' + r.expRmssd + ' ms' };
+    /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25157 section 3). `expRmssd` is a line of the app with no source.
+       Voss 2015 (doi:10.1371/journal.pone.0118308) gives means by age and proposes no limit. */
+    return { value: rm, cls: 'neutral', tier: 'App estimate ~' + r.expRmssd + ' ms · not graded', estimate: r.expRmssd };
   }
   /* The one grade of an SDNN on this page: from 50 ms ok, from 30 ms warn. The hero, the bench card, the
      tile and the table row call it. The limits are display conventions with no source. An absent SDNN or a
@@ -263,7 +265,7 @@
     if (!Number.isFinite(sd) || r.tier === 'ultra-short' || r.tier === 'insufficient' || r.hrvLowConfidence) return 'neutral';
     return sd >= 50 ? 'ok' : sd >= 30 ? 'warn' : 'bad';
   }
-  // age-expected rMSSD (ms) — declines ~with age (Umetani 1998 / Nunan 2010 trend)
+  // The app estimate of rMSSD for an age (ms): a line of the app with no source. It grades nothing.
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
   }
@@ -425,11 +427,10 @@
        so, in the words the detail rows below already use. */
     let ageNote = 'No age entered, so this card shows no age-relative HRV comparison.';
     if (r.ageEntered) {
-      const ratio = r.dispRm / r.expRmssd;
-      if (hero.cls === 'neutral') ageNote = hero.tier + '.';
-      else if (ratio >= 1.15) ageNote = `rMSSD ${r.dispRm} ms is <b>above</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
-      else if (ratio >= 0.85) ageNote = `rMSSD ${r.dispRm} ms is <b>about typical</b> for age ${p.age} (~${r.expRmssd} ms expected).`;
-      else ageNote = `rMSSD ${r.dispRm} ms is <b>below</b> the ~${r.expRmssd} ms typical for age ${p.age}.`;
+      /* The measured value and the app estimate only: the note places the value neither above nor below
+         the estimate. A hold of `rmssdGrade` prints its reason. */
+      if (hero.estimate == null) ageNote = hero.tier + '.';
+      else ageNote = `rMSSD ${r.dispRm} ms. The app estimate for age ${p.age} is ~${hero.estimate} ms. It grades nothing.`;
     }
     /* The apnea clauses that stood here ("flags moderate sleep-apnea risk", "therapy isn't fully
        controlling events") were all gated on `apneaRisk.sev`, i.e. on CVHR crossing AHI's
@@ -441,14 +442,14 @@
 
     const subs = [
       { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
-      { v: r.longRec ? r.dispPn : r.pnn50, fmt: (v) => v.toFixed(1) + ' %', label: 'pNN50', cls: (v) => (v >= 15 ? 'ok' : v >= 5 ? 'warn' : 'bad') },
+      { v: r.longRec ? r.dispPn : r.pnn50, fmt: (v) => v.toFixed(1) + ' %', label: 'pNN50', cls: () => 'neutral' },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
         label: restHrLabel(r),
-        cls: r.ageEntered ? (v) => (v <= r.expRHR ? 'ok' : v <= r.expRHR + 8 ? 'warn' : 'bad') : () => 'neutral'
+        cls: () => 'neutral'
       },
       /* Label was 'Apnea/h' with a severity colour from `apneaRisk` — both asserted these events ARE
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
@@ -572,11 +573,11 @@
           di('BMR', under18 ? '— not shown' : rmr == null ? '— needs weight & height' : rmr + ' kcal', rmrF)
       ) +
       grp(
-        'Age-relative norms',
+        'Age estimates',
         // The shared engine refuses the age formula for a beta blocker or an age below 18, and gives the words.
         di('HRmax', hrmax == null ? '— not shown' : hrmax + ' bpm', hrmax == null ? hrmaxWhy : p.hrmax > 0 ? 'your entry' : 'Tanaka: 208−0.7·' + p.age) +
-          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'age ' + p.age + ' median (Nunan trend)' : 'population default, age not entered') +
-          di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'age-typical resting HR' : 'population default, age not entered')
+          di('Expected rMSSD', expectedRmssd(p.age) + ' ms', ageEntered ? 'app estimate for the age' : 'population default, age not entered') +
+          di('Expected rest HR', expectedRHR(p.age) + ' bpm', ageEntered ? 'app estimate for the age' : 'population default, age not entered')
       );
   }
 
