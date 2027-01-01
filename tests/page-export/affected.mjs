@@ -11,7 +11,8 @@ const { scanRefs } = createRequire(import.meta.url)('../../tools/build-core.js')
 const HOME = 'tests/page-export/';
 const JOB = '.github/workflows/browser-gates.yml';
 /* Folders whose files never go into a page. A new folder is not in this list, so it moves all ten apps. */
-const APART = /^(briefs|audits|changes|docs|docs-archive|handoffs|licensing|papers|capture-host|provenance|uploads|analysis|\.github|\.claude)\//;
+const APART =
+  /^(briefs|audits|changes|docs|docs-archive|handoffs|how-to-collect|licensing|papers|pre-statements|experiments|capture-host|provenance|uploads|analysis|analysis-src|codeql|\.github|\.claude)\//;
 /* The build of an app reads one HTML file, its own `.src.html`, and that file is in the list of the app. The other kinds here are no part of a page. */
 const NEVER = /\.(html|md|cff|txt|py|sh)$|^\.[\w-]+$|^\.mergify\.yml$/;
 
