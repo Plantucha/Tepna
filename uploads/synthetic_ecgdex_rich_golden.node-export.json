@@ -90,8 +90,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "66c5a68910fe",
-        "computeHash": "3985d4279146"
+        "manifestHash": "20cce36c87da",
+        "computeHash": "1ae3c1a64d7b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -120,8 +120,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "66c5a68910fe",
-        "computeHash": "3985d4279146"
+        "manifestHash": "20cce36c87da",
+        "computeHash": "1ae3c1a64d7b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -150,8 +150,8 @@
       },
       "sourceChannel": "H10:ecg",
       "code": {
-        "manifestHash": "66c5a68910fe",
-        "computeHash": "3985d4279146"
+        "manifestHash": "20cce36c87da",
+        "computeHash": "1ae3c1a64d7b"
       },
       "evidence": {
         "envelopeRef": null,
@@ -267,7 +267,7 @@
           "spanMs": 57684.615385,
           "applied": false,
           "ppmUncertainty": null,
-          "spanPpm": -10.668095745982095,
+          "spanPpm": null,
           "maxStepMs": 0.03846200000020872,
           "resyncs": 0,
           "fsRaw": 130.00000000066674,
