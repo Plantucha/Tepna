@@ -515,7 +515,8 @@ function pxKpiList(r) {
       c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)),
       why: pair
     },
-    { l: 'HF n.u.', v: r.hfnu, s: r.lfnu == null ? '' : 'LF share ' + r.lfnu + ' %', ref: 'above 35 %', c: _kc(r.hfnu, 35, 20), why: spec, u: '%' },
+    /* No source gives HF n.u. a limit, and it is the other part of LF n.u., so neither has a better side. */
+    { l: 'HF n.u.', v: r.hfnu, s: r.lfnu == null ? '' : 'LF share ' + r.lfnu + ' %', ref: '', c: 'neutral', why: spec, u: '%' },
     {
       l: 'VO₂max Est',
       v: r.vo2adj,
