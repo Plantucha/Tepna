@@ -219904,6 +219904,169 @@
       }
     });
 
+    /* SLOW BREATHING (board #32793, points of #32795). The soft high-pass of the ridge spectrum is 9.6 /min,
+       so it cut the slow side of a slow peak and the rate read too high. All input here is made up. */
+    group('MotionDex — a slow breathing rate comes from the autocorrelation peak', 'motiondex-dsp · resp · slow-rate', function (T) {
+      var MD = env.MOTIONDSP;
+      if (!MD || typeof MD.respiratoryRate !== 'function') {
+        T.skip('slow rate', 'motiondex-dsp.js is not wired in this lane');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 1, 0, 0, 0);
+      /* One breath after the other, each with its own length and depth, and white noise on each axis. `truth(s)` is
+         the count of breaths in the 60 s from `s`, so a window is held against what was drawn and not against a mean. */
+      function breathe(o) {
+        var s = o.seed,
+          at = [],
+          rows = [],
+          start = 0,
+          len = 60 / o.brpm,
+          deep = 1;
+        function u() {
+          s = (s * 16807) % 2147483647;
+          return s / 2147483647;
+        }
+        function g() {
+          return Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+        }
+        var done = 0;
+        for (var i = 0; i < o.sec * 25; i++) {
+          var t = i / 25;
+          while (t >= start + len) {
+            start += len;
+            len = (60 / o.brpm) * (1 + o.uneven * g());
+            deep = 1 + 2 * o.uneven * g();
+            done++;
+          }
+          at.push(done + (t - start) / len);
+          var b = t < (o.until || o.sec) ? 12 * deep * Math.sin((2 * Math.PI * (t - start)) / len) : 0;
+          rows.push({ relNs: i * 4e7, tMs: T0 + i * 40, x: b + o.noise * g(), y: 0.5 * b + o.noise * g(), z: 1000 + o.noise * g() });
+        }
+        return {
+          rows: rows,
+          truth: function (sec) {
+            return at[Math.min(at.length - 1, (sec + 60) * 25)] - at[sec * 25];
+          }
+        };
+      }
+      function rate(b, opts) {
+        return MD.respiratoryRate(b.rows, T0, 'mg', opts);
+      }
+      function windowsWithRate(r) {
+        var at = [];
+        r.series.forEach(function (w, k) {
+          if (w.brpm != null) at.push(k);
+        });
+        return at;
+      }
+      // the mean error over the windows with a rate, with its sign, so a push to one side is not averaged as noise
+      function meanError(b, r) {
+        var at = windowsWithRate(r);
+        return (
+          at.reduce(function (a, k) {
+            return a + r.series[k].brpm - b.truth(k * 30);
+          }, 0) / at.length
+        );
+      }
+      // the other road: with `periodMin: 0` nothing looks for a peak, so each rate is the ridge
+      var RIDGE = { periodMin: 0 };
+
+      [8, 9].forEach(function (brpm) {
+        var even = breathe({ brpm: brpm, sec: 900, seed: 3, uneven: 0, noise: 0.5 }),
+          re = rate(even);
+        T.ok(brpm + '/min · an even breath: the windows have a rate', windowsWithRate(re).length >= 25, windowsWithRate(re).length + ' of ' + re.windowsTotal);
+        T.approx(brpm + '/min · an even breath: the median is the drawn rate', re.medianBrpm, brpm, 0.1, String(re.medianBrpm));
+        var rough = breathe({ brpm: brpm, sec: 900, seed: 3, uneven: 0.08, noise: 6 }),
+          rr = rate(rough),
+          err = meanError(rough, rr),
+          old = meanError(rough, rate(rough, RIDGE));
+        T.ok(brpm + '/min · an irregular breath: the windows have a rate', windowsWithRate(rr).length >= 20, windowsWithRate(rr).length + ' of ' + rr.windowsTotal);
+        T.ok(brpm + '/min · an irregular breath: the mean error is under 0.25', Math.abs(err) < 0.25, err.toFixed(2));
+        T.ok(brpm + '/min · CONTROL · the ridge reads this breath more than 0.25 too high', old > 0.25, old.toFixed(2));
+      });
+
+      // at 15 /min nothing moves: these are the rates that main gave before this change
+      var usual = rate(breathe({ brpm: 15, sec: 900, seed: 3, uneven: 0.08, noise: 6 }));
+      T.eq(
+        '15/min · the series is the one from before the change',
+        JSON.stringify(
+          usual.series.map(function (w) {
+            return w.brpm;
+          })
+        ),
+        '[14.9,14.9,14.6,14.9,15.1,15.4,15.4,15.6,15.4,15.1,15.4,15.1,14.9,14.9,15.6,15.8,15.1,14.9,15.1,15.4,14.9,15.1,14.9,14.6,15.1,14.9,15.1,15.1,15.1]'
+      );
+      T.eq('15/min · …and so is the summary', JSON.stringify([usual.medianBrpm, usual.coverage, usual.windowsAperiodic, usual.windowsSlower, usual.windowsWithheld]), '[15.1,1,0,0,0]');
+
+      /* A night where only the first 1000 of 3600 s hold breath, at 9 /min. The run rule reads the ridge rates.
+         With the peak rates it lost six of these windows, because a step between two neighbours then ends the run. */
+      var sparse = breathe({ brpm: 9, sec: 3600, until: 1000, seed: 11, uneven: 0.15, noise: 4 }),
+        rs = rate(sparse);
+      T.eq(
+        'few good windows · the night keeps the windows that it kept before',
+        JSON.stringify([windowsWithRate(rs), rs.windowsWithheld]),
+        '[[' +
+          Array.from({ length: 31 }, function (_, k) {
+            return k;
+          }).join(',') +
+          '],0]'
+      );
+      T.ok(
+        'few good windows · …and a third of the night is not reached, so the run decides',
+        windowsWithRate(rs).length <= (windowsWithRate(rs).length + rs.windowsAperiodic + rs.windowsSlower) / 3,
+        windowsWithRate(rs).length + ' of ' + rs.windowsTotal
+      );
+
+      // the caller's bias moves each rate by the same amount, on the peak and on the ridge
+      [8, 15].forEach(function (brpm) {
+        var b = breathe({ brpm: brpm, sec: 600, seed: 3, uneven: 0, noise: 0.5 }),
+          plain = rate(b),
+          moved = rate(b, { biasBrpm: 0.6 }),
+          off = windowsWithRate(plain).filter(function (k) {
+            return moved.series[k].brpm == null || Math.abs(moved.series[k].brpm - plain.series[k].brpm - 0.6) > 0.11;
+          });
+        T.ok(brpm + '/min · the windows have a rate', windowsWithRate(plain).length >= 15, String(windowsWithRate(plain).length));
+        T.eq(brpm + '/min · a bias of the caller moves each window by that bias', off.length, 0);
+      });
+
+      var ridge = rate(breathe({ brpm: 8, sec: 600, seed: 3, uneven: 0, noise: 0.5 }), RIDGE);
+      T.ok('with `periodMin: 0` there is no peak, so the ridge stays', ridge.medianBrpm > 8.25, String(ridge.medianBrpm));
+
+      /* The limit. The soft high-pass still moves an 11 /min ridge a little, and at 12 /min and above the ridge is
+         the better of the two, so a rate there is the ridge to the last digit. */
+      var fast = breathe({ brpm: 12.6, sec: 900, seed: 3, uneven: 0, noise: 6 }),
+        rf = rate(fast),
+        rfRidge = rate(fast, RIDGE);
+      T.eq(
+        'above the limit each rate is the ridge',
+        windowsWithRate(rf).filter(function (k) {
+          return rf.series[k].brpm !== rfRidge.series[k].brpm;
+        }).length,
+        0
+      );
+      var near = breathe({ brpm: 11, sec: 900, seed: 3, uneven: 0, noise: 6 }),
+        rn = rate(near),
+        rnRidge = rate(near, RIDGE);
+      T.ok(
+        'just under the limit the rates are the peaks, not the ridge',
+        windowsWithRate(rn).some(function (k) {
+          return rn.series[k].brpm !== rnRidge.series[k].brpm;
+        }),
+        rn.medianBrpm + ' against ' + rnRidge.medianBrpm
+      );
+      // the PEAK chooses: near 12 /min some windows have a ridge at 12 or above and a slower peak
+      var edge = breathe({ brpm: 11.6, sec: 900, seed: 3, uneven: 0.08, noise: 6 }),
+        rd = rate(edge),
+        rdRidge = rate(edge, RIDGE);
+      T.ok(
+        'a window with its ridge at 12 or above and its peak under 12 takes the peak',
+        windowsWithRate(rd).some(function (k) {
+          return rd.series[k].brpm < 12 && rdRidge.series[k].brpm >= 12;
+        }),
+        rd.medianBrpm + ' against ' + rdRidge.medianBrpm
+      );
+    });
+
     /* ════ MOTIONDEX — A RATE NEEDS A SIGNAL THAT REPEATS (board #18968, F7 F8 F9) ════
      The confidence holds the zero-crossing blend, so noise with no breathing published 97 % of its windows
      at 18 /min, a 3 min pause kept a rate, and clean breathing at 9 /min read 17. The effort band was a

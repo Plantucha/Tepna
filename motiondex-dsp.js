@@ -2488,6 +2488,8 @@
      ResMed CPAP `Flow.40ms` breath-by-breath reference:
         MAE 1.10 brpm (95% CI 0.96-1.27), 90.8% within 2 brpm, at 100% coverage;
         MAE 0.63 / 97.2% at 70% coverage, i.e. AT the reference's own 0.74 brpm floor.
+     These figures used the ridge rate for each window. Since 2026-12-31 a window under RR_PEAK_UNDER_BRPM
+     has the rate of the autocorrelation peak, and no comparison with the CPAP flow covers that part.
      The null baseline (predicting the corpus median) scores MAE 1.64 on the same epochs.
 
      ⚠ RESTATED 2026-09-07, and note WHAT IS NOT RESTATED. The previous figures — 26 nights /
@@ -2565,6 +2567,11 @@
   var RR_PERIOD_MIN = 0.272,
     RR_PERIOD_AGREE_BRPM = 2,
     RR_PERIOD_SHARE = 1 / 3, // the largest share in 240 noise recordings of 30 min was under this
+    /* A SLOW RATE COMES FROM THE PEAK (board #32793). RR_TAPER_F is 9.6 /min, so the soft high-pass cuts the
+       slow side of a slow peak and moves the ridge up. Made-up irregular breathing of 8 /min with noise read 1.4 to
+       2.0 too high on the ridge, and 0.1 to 0.6 on the autocorrelation peak. From 12 /min up, the ridge stays:
+       there the two agree, and at 25 /min the peak reads 0.2 too low. */
+    RR_PEAK_UNDER_BRPM = 12,
     RR_RUN_MIN = 14; // 7.5 min of breath with no gap: 1100 red-noise nights of 8 h held one run of 13 and none longer
 
   /* The windows with a rate, in runs. A window with no rate ends a run, and so does a step between neighbours
@@ -3062,6 +3069,17 @@
     return { rr: rr, conf: conf };
   }
 
+  // the rates of the windows that have one
+  function respGiven(series) {
+    return series
+      .filter(function (w) {
+        return w.brpm != null;
+      })
+      .map(function (w) {
+        return w.brpm;
+      });
+  }
+
   /* Per-epoch respiratory rate from the chest ACC.
      → { hasData, epochSec, series:[{tMs,brpm|null,conf}], medianBrpm, coverage, method } */
   function respiratoryRate(chestRows, t0Ms, unit, opts) {
@@ -3135,6 +3153,7 @@
     var v = respViterbi(specs, grid, bias);
     var series = [],
       kept = [],
+      peaks = [], // the autocorrelation peak of each window with a rate, without the caller's bias
       nUncovered = 0,
       nAperiodic = 0,
       nSlower = 0;
@@ -3148,6 +3167,7 @@
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
       var why = null;
+      peaks.push(null);
       if (covOk && v.conf[i] >= confMin) {
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
@@ -3158,6 +3178,7 @@
         else {
           brpm = Math.round(v.rr[i] * 10) / 10;
           kept.push(brpm);
+          if (per) peaks[i] = per.brpm;
         }
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
@@ -3185,6 +3206,16 @@
       });
       nAperiodic += nWithheld;
     }
+    /* The rule above reads the ridge rates, so a slow night keeps the windows that it kept before. Only then
+       a window whose PEAK is under RR_PEAK_UNDER_BRPM takes the rate of its peak, with the caller's bias. The
+       peak chooses, because the ridge is the value with the error. With `periodMin: 0` there is no peak, so
+       that road keeps the ridge.
+       `conf` stays the share of the spectrum within 1.4 /min of the RIDGE. It says how clear the ridge is,
+       and a rate from the peak can lie outside that band. */
+    series.forEach(function (w, k) {
+      if (w.brpm != null && peaks[k] != null && peaks[k] < RR_PEAK_UNDER_BRPM) w.brpm = Math.round((peaks[k] + bias) * 10) / 10;
+    });
+    kept = respGiven(series);
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
