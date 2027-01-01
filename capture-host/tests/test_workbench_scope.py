@@ -107,7 +107,7 @@ const hide = h => { document.hidden = h; fire('visibilitychange', {}); };
 )
 
 
-def _page(look, *steps, hash_="", plant="", less_motion=False, **answers):
+def _page(look, *steps, hash_="", plant="", less_motion=False, scripts=None, **answers):
     """The value of `look` on the started page, after `steps`. Each step gets 60 ms."""
     a = {"/api/summary": _live(), "/api/timeline": TIMELINE}
     a.update({"/" + k.replace("__", "/"): v for k, v in answers.items()})
@@ -116,7 +116,7 @@ def _page(look, *steps, hash_="", plant="", less_motion=False, **answers):
         f"const ANSWERS = {json.dumps(a)}, HASH = {json.dumps(hash_)}, LESS_MOTION = {json.dumps(less_motion)};\n"
         + _LIVE_DOM
         + plant
-        + _SCRIPTS
+        + (scripts or _SCRIPTS)
         + _SIGNAL
         + f"(async () => {{ await wait(150); {body} console.log(JSON.stringify({look})); process.exit(0); }})();"
     )
@@ -466,6 +466,20 @@ def test_the_strip_of_the_night_is_asked_one_time_in_a_minute():
     assert n == 1 and "<rect" in facts and "“Recorded tonight” is the state" in note
     assert "no night yet" in _page(look, "await wait(600)", api__timeline=400)[1]
     assert "no answer" in _page(look, "await wait(600)", api__timeline=500)[1]
+
+
+def test_a_slow_strip_of_the_night_holds_back_the_next_request():
+    plant = (
+        "let skip = 0, slow = true; const t0 = performance.now.bind(performance); performance.now = () => t0() + skip;\n"
+        "const f0 = fetch; const held = []; const fetch2 = (u, o) => f0(u, o).then(r => u.includes('timeline') && slow "
+        "? new Promise(ok => held.push(() => ok(r))) : r);\n"
+    )
+    scripts = _SCRIPTS.replace("await fetch(", "await fetch2(")
+    assert scripts != _SCRIPTS
+    look = "CALLS.filter(c => c.includes('timeline')).length"
+    later = ("skip += 61000", "hide(true)", "hide(false)")
+    assert _page(look, *later, plant=plant, scripts=scripts) == 1
+    assert _page(look, "slow = false; held[0]()", *later, plant=plant, scripts=scripts) == 2
 
 
 def test_an_empty_box_has_no_channel():

@@ -710,8 +710,9 @@ const SCOPE = (() => {
       put('cLast', lastAt == null ? 'none yet' : `${esc(agoMs(t - lastAt))} ago`);
     }
     function night() {
-      if (now() - tlAt < 60000) return;
-      tlAt = now();
+      // One request at a time. The minute starts again at the answer.
+      if (tlAt == null || now() - tlAt < 60000) return;
+      tlAt = null;
       get('/api/timeline?buckets=240')
         .then((j) => {
           tl = j;
@@ -721,6 +722,9 @@ const SCOPE = (() => {
         })
         .catch((e) => {
           if (!tl) tlMsg = /status 400/.test(e.message) ? 'no night yet' : 'no answer';
+        })
+        .finally(() => {
+          tlAt = now();
         });
     }
 
