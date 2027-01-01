@@ -425,7 +425,8 @@
   function keyOf(n, ids) {
     const out = [];
     const has = (k) => ids.includes(k);
-    if (has('ev')) for (const t of TYPES) if (n.events.some((e) => e.type === t)) out.push(`<i class="cx-key" style="background:var(${EVENTS[t][2]})"></i>${t === 'RE' ? 'RERA' : EVENTS[t][0].toLowerCase()}`);
+    if (has('ev'))
+      for (const t of TYPES) if (n.events.some((e) => e.type === t)) out.push(`<i class="cx-key" style="background:var(${EVENTS[t][2]})"></i>${t === 'RE' ? 'RERA' : EVENTS[t][0].toLowerCase()}`);
     if (has('leak') && leakTop(n) != null) out.push(`<i class="cx-dash"></i>large leak limit, ${LEAK_LIMIT} L/min`);
     if (has('CA') || has('dlen')) out.push('Height of a mark: its length in seconds');
     if (has('dip')) out.push('Height of an oxygen dip: its depth in %');
