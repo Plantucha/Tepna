@@ -145,8 +145,17 @@ export function declaresSelftest(src) {
    ORDER MATTERS: the canonical form is tried first so a tool printing both is read the intended way.
    `PASS N of N legs` is the summary of three tools whose bytes a stamped pre-statement names, so the
    reader learns the form and the tools stay as they are. The two numbers must be equal.
+   `N of N legs pass` is the same case: the stamped note of `starnout.mjs` names the digest of that tool.
    `all green` stays LAST and captures no digits — readable, but no count, which is the honest result. */
-export const SUMMARY_FORMATS = [/all (\d+) selftests passed/, /(\d+) assertions passed/, /\bPASS \((\d+)\/\d+\)/, /(\d+) passed,\s*\d+ failed/, /\bPASS (\d+) of \1 legs\b/, /all green/];
+export const SUMMARY_FORMATS = [
+  /all (\d+) selftests passed/,
+  /(\d+) assertions passed/,
+  /\bPASS \((\d+)\/\d+\)/,
+  /(\d+) passed,\s*\d+ failed/,
+  /\bPASS (\d+) of \1 legs\b/,
+  /\b(\d+) of \1 legs pass\b/,
+  /all green/
+];
 
 export function declaresNearMissSelftest(src) {
   const s = String(src || '');
@@ -694,6 +703,9 @@ async function main() {
       const countOf = (text) => (SUMMARY_FORMATS.map((re) => text.match(re)).find(Boolean) || [])[1];
       eq(countOf('ok   one leg\nPASS 53 of 53 legs\n') === '53', 'spelling · `PASS 53 of 53 legs` gives 53');
       eq(countOf('PASS 52 of 53 legs') === undefined, 'spelling DECOY · two numbers that differ are no summary');
+      eq(countOf('✓ one leg\n83 of 83 legs pass\n') === '83', 'spelling · `83 of 83 legs pass` gives 83');
+      eq(countOf('82 of 83 legs pass') === undefined && countOf('the COARSE legs pass') === undefined, 'spelling DECOY · a lost leg or a line with no count is no summary');
+      eq(literalCountLines("if (argv.includes('--selftest')) {\n  console.log('83 of 83 legs pass');\n}").length === 1, 'spelling · a typed `83 of 83 legs pass` in a selftest block is a typed count');
       eq(literalCountLines("if (argv.includes('--selftest')) {\n  console.log('PASS 53 of 53 legs');\n}").length === 1, 'spelling · a typed `PASS 53 of 53 legs` in a selftest block is a typed count');
       eq(literalCountLines("if (argv.includes('--selftest')) {\n  console.log(`PASS ${n - bad} of ${n} legs`);\n}").length === 0, 'spelling · a computed one is NOT flagged');
 
