@@ -2506,7 +2506,7 @@ function renderSmartSummary(n) {
   // over-classifying, so borrowing ODI-4's ladder is a BIASED approximation, not a neutral one. Neutral,
   // per the ODRI precedent below. Restore a ladder only WITH a citation, in both sites at once.
   if (n.odi3) html += ssKPI('ODI-3 Rate', cv(n.odi3.rate, '/hr'), 'neutral');
-  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 'min'), n.t88t85.t88Min == null ? 'neutral' : n.t88t85.t88Min === 0 ? 'good' : n.t88t85.t88Min < 1 ? 'warn' : 'bad');
+  if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 'min'), 'neutral');
   if (n.hypDose) html += ssKPI('HD94/hr', cv(n.hypDose.hd94PerHr, ''), n.hypDose.hd94PerHr < 60 ? 'good' : n.hypDose.hd94PerHr < 200 ? 'warn' : 'bad');
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, ''), 'neutral');
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
@@ -2535,23 +2535,13 @@ function renderSmartSummary(n) {
         return v >= 40 ? 'good' : v >= 35 ? 'warn' : 'bad';
       })
     );
-    html += ssKPI(
-      'Max HR',
-      cv(st.maxHr, 'bpm'),
-      sev(st.maxHr, function (v) {
-        return v < 90 ? 'good' : v < 110 ? 'warn' : 'bad';
-      })
-    );
+    html += ssKPI('Max HR', cv(st.maxHr, 'bpm'), 'neutral');
     // Perfusion index (OXYDEX-PULSE-RESOURCING §4 Phase 1) — rendered ONLY when the capture carried it
     // (Health-Box OXYFRAME). A ViHealth CSV night has meanPi === null and simply omits the card, rather
     // than showing a fabricated 0 or a "—" on every night that never had a PI sensor reading. The badge
     // is auto-wired from the `meanPi` registry entry by label (measured).
     if (st.meanPi != null) html += ssKPI('Perfusion Idx', cv(st.meanPi, '%'), st.meanPi >= 1 ? 'good' : st.meanPi >= 0.4 ? 'warn' : 'bad');
-    html += ssKPI(
-      'HR Spikes',
-      cv(n.spikes && n.spikes.length != null ? n.spikes.length : null, ''),
-      !n.spikes || n.spikes.length == null ? 'neutral' : n.spikes.length < 3 ? 'good' : n.spikes.length < 10 ? 'warn' : 'bad'
-    );
+    html += ssKPI('HR Spikes', cv(n.spikes && n.spikes.length != null ? n.spikes.length : null, ''), 'neutral');
   }
   if (h) {
     html += ssKPI('RMSSD', cv(h.rmssd, 'bpm*'), 'neutral'); // *1Hz proxy, not true ms
@@ -2587,14 +2577,10 @@ function renderSmartSummary(n) {
   html += '<div class="proj-header">' + '<span class="cat-tag cat-slp">SL</span>' + '<span class="proj-title">Sleep</span>' + '</div>';
   html += '<div class="ss-kpi-grid">';
   var durStr = durH == null ? null : durH + 'h ' + (durM < 10 ? '0' : '') + durM + 'm';
-  html += ssKPI(
-    'Duration',
-    durStr == null ? '<span class="val-null">—</span>' : '<span class="cv-neutral">' + durStr + '</span>',
-    durStr == null ? 'neutral' : durH >= 7 ? 'good' : durH >= 6 ? 'warn' : 'bad'
-  );
+  html += ssKPI('Duration', durStr == null ? '<span class="val-null">—</span>' : '<span class="cv-neutral">' + durStr + '</span>', 'neutral');
   if (sa) {
     var _motPct = st ? st.motionPct : null;
-    html += ssKPI('SOL', cv(sa.solMin, 'min'), sa.solMin == null ? 'neutral' : sa.solMin < 15 ? 'good' : sa.solMin < 30 ? 'warn' : 'bad');
+    html += ssKPI('SOL', cv(sa.solMin, 'min'), 'neutral');
     html += ssKPI('WASO', cv(sa.wasoMin, 'min'), 'neutral');
     /* §∅ — `motionPct` is DELIBERATELY null when the motion column is stuck or absent (`oxydex-dsp.js`:
        "an explicit null plus the reason"), and the two `!= null` tests only guard the 'good' and 'warn'
@@ -2605,7 +2591,7 @@ function renderSmartSummary(n) {
     var ms = n.motSleep;
     if (ms.sleepEff != null) html += ssKPI('Sleep Eff', cv(ms.sleepEff, '%'), '');
     if (ms.wasoPct != null) html += ssKPI('WASO %', cv(ms.wasoPct, '%'), 'neutral');
-    if (ms.posShifts != null) html += ssKPI('Pos Shifts', cv(ms.posShifts, ''), ms.posShifts <= 2 ? 'good' : ms.posShifts <= 4 ? 'warn' : 'bad');
+    if (ms.posShifts != null) html += ssKPI('Pos Shifts', cv(ms.posShifts, ''), 'neutral');
   }
   if (n.lcsp) html += ssKPI('Longest still period', cv(n.lcsp.lcspMin, 'min'), 'neutral');
   if (n.stageProxy && n.stageProxy.remProxyMin != null) {
@@ -2629,8 +2615,7 @@ function renderSmartSummary(n) {
     html += ssKPI('REM ~est', cv(null, 'min'), 'neutral') + ssKPI('Deep ~est', cv(null, 'min'), 'neutral');
     html += '<div class="ss-note" style="grid-column:1/-1;opacity:.85;font-size:.82em;line-height:1.35">' + escHTML(n.shownLimits.hrv.text) + '</div>';
   }
-  /* §∅ — `null < 2` is TRUE, so an unexamined channel would have taken the GOOD class. */
-  if (n.osc) html += ssKPI('Osc Windows', cv(n.osc.episodeCount, ''), n.osc.episodeCount == null ? 'neutral' : n.osc.episodeCount < 2 ? 'good' : n.osc.episodeCount < 5 ? 'warn' : 'bad');
+  if (n.osc) html += ssKPI('Osc Windows', cv(n.osc.episodeCount, ''), 'neutral');
   if (n.spo2NadirT) html += ssKPI('SpO₂ Nadir', cv(n.spo2NadirT.spo2NadirValue, '%'), 'neutral');
   html += '</div>';
   html += ssIssuesBars(s.top5, 'sleep');
@@ -2927,26 +2912,10 @@ function nightRowInner(n) {
      rendered RED, with the word "null" as its value. The chip states the refusal and its reason. */
   if (n.hrAdv && n.hrAdv.rmssd != null) chipsArr.push(nrChip('RMSSD', n.hrAdv.rmssd, ''));
   else if (n.hrAdv) chipsArr.push(nrChip('RMSSD', nzv(null), '', n.hrAdv.refusedText || 'no two still, artifact-free heart-rate samples sit one cadence apart in this night'));
-  if (n.sbii)
-    chipsArr.push(
-      nrChip(
-        'SBII',
-        nzv(n.sbii.sbii),
-        sev(n.sbii.sbii, function (v) {
-          return v < 2.58 ? 'g' : v < 12.8 ? 'w' : 'r';
-        })
-      )
-    );
-  if (n.pred3p)
-    chipsArr.push(
-      nrChip(
-        'pRED',
-        nzv(n.pred3p.pred3p, '%'),
-        sev(n.pred3p.pred3p, function (v) {
-          return v < 2.78 ? 'g' : v < 10.84 ? 'w' : 'r';
-        })
-      )
-    );
+  /* A number with no published limit has no color (#32948). Its value, its unit and its evidence word stay. This
+     holds here for SBII, pRED, DFA, SSI, CDI, RecIdx and OxyCrash, and for the tiles of `nightDetail` and the summary. */
+  if (n.sbii) chipsArr.push(nrChip('SBII', nzv(n.sbii.sbii), ''));
+  if (n.pred3p) chipsArr.push(nrChip('pRED', nzv(n.pred3p.pred3p, '%'), ''));
   // DEEP-AUDIT-II §2.2 — ONE band set for DesSev: <5 good · <15 warn · else bad. This chip
   // carried {10,25} while the metric card used {5,15} and the score used {5,15,30}, so the
   // same night could read green on the chip and warn on the card beside it. {5,15,30} is
@@ -2966,22 +2935,11 @@ function nightRowInner(n) {
       )
     );
   // Research-tier chips
-  /* §∅: `null > 0.85` and `null > 0.6` are both FALSE, so a REFUSED DFA fit painted the ALARM
-     band — a graded verdict over an absence, and in the alarm direction. `computeDFA` returns
-     `alpha1: null` on a degenerate fit (fewer than two scales, or a non-finite log term), which
-     is its one null path, so the chip shows the em-dash under a neutral class and names it.
-     The producer already ships `dfaLabel: '—'` for the same absence. */
-  if (n.dfa)
-    chipsArr.push(
-      nrChip(
-        'DFA',
-        n.dfa.alpha1 != null ? n.dfa.alpha1 : '—',
-        n.dfa.alpha1 == null ? '' : n.dfa.alpha1 > 0.85 ? 'g' : n.dfa.alpha1 > 0.6 ? 'w' : 'r',
-        n.dfa.alpha1 == null ? 'refused · degenerate-fit' : ''
-      )
-    );
-  if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, n.ssi.ssi < 0.5 ? 'g' : 'w'));
-  if (n.rolling && n.rolling.cdi != null) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', n.rolling.cdi < 5 ? 'g' : n.rolling.cdi < 15 ? 'w' : 'r'));
+  /* §∅: `computeDFA` returns `alpha1: null` on a degenerate fit (fewer than two scales, or a non-finite log
+     term), which is its one null path, so the chip shows the em-dash and names it. */
+  if (n.dfa) chipsArr.push(nrChip('DFA', n.dfa.alpha1 != null ? n.dfa.alpha1 : '—', '', n.dfa.alpha1 == null ? 'refused · degenerate-fit' : ''));
+  if (n.ssi) chipsArr.push(nrChip('SSI', n.ssi.ssi, ''));
+  if (n.rolling && n.rolling.cdi != null) chipsArr.push(nrChip('CDI', n.rolling.cdi + '/h', ''));
   /* §∅ — `null < 1` is TRUE, so a REFUSED hypoxic load painted the reassuring GREEN band and
      printed the literal text `null`: the same chip a MEASURED 0 renders. `computeHypoxicLoad` nulls
      the member and keeps the object, so `if (n.hypLoad)` cannot stand in for the guard. The em-dash
@@ -2995,8 +2953,8 @@ function nightRowInner(n) {
         n.hypLoad.hypoxicLoad == null ? 'refused · ' + (n.hypLoad.hlReason || 'no reason given') : ''
       )
     );
-  if (n.recIdx) chipsArr.push(nrChip('RecIdx', n.recIdx.recoveryIndex, n.recIdx.recoveryIndex > 1.5 ? 'g' : n.recIdx.recoveryIndex > 0.8 ? 'w' : 'r'));
-  if (n.oxyCrash) chipsArr.push(nrChip('OxyCrash', n.oxyCrash.oxyCrashRate + '/h', n.oxyCrash.oxyCrashRate < 2 ? 'g' : n.oxyCrash.oxyCrashRate < 5 ? 'w' : 'r'));
+  if (n.recIdx) chipsArr.push(nrChip('RecIdx', n.recIdx.recoveryIndex, ''));
+  if (n.oxyCrash) chipsArr.push(nrChip('OxyCrash', n.oxyCrash.oxyCrashRate + '/h', ''));
   /* The chip prints the Lapat estimate (oxydex-dsp.js, `computeLapatA2a`), and never `ahiODI4`.
      §∅: `null < 5` is TRUE, so a REFUSED estimate would paint the reassuring GREEN band and print the
      literal text `null`. The container exists on every night, so `if (n.ahiEst)` cannot stand in for the
@@ -4186,9 +4144,9 @@ function nightDetail(n, idx) {
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Desaturation Profile</div>';
     html +=
       '<div class="grid">' +
-      metric('Δ-Index', _dv(d.deltaIndex), _oxyAdult('≤1.0 normal'), _dc(d.deltaIndex, 1, 2)) +
-      metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', _dc(d.spo2CoV, 1.5, 2.5)) +
-      metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', d.auc90Rate != null ? (d.auc90Rate === 0 ? 'good' : d.auc90Rate < 0.5 ? 'warn' : 'bad') : '') +
+      metric('Δ-Index', _dv(d.deltaIndex), 'mean change between 12-second averages', '') +
+      metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', '') +
+      metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', '') +
       metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
       metric('Nadir Count', d.nadir.count, 'ODI-4 events', d.nadir.count < 3 ? 'good' : d.nadir.count < 8 ? 'warn' : 'bad') +
       (hasNadir ? metric('Nadir Depth', _dv(d.nadir.meanDepth, '%'), 'mean drop', _dc(d.nadir.meanDepth, 4, 7)) : '') +
@@ -4224,7 +4182,7 @@ function nightDetail(n, idx) {
       metric('Sleep Eff', ms2.sleepEff + '%', 'motion=0 time', '') +
       metric('WASO %', ms2.wasoPct + '%', 'share of 5-minute windows with more than 5 % movement', '') +
       metric('WASO Win', ms2.wasoWindows, '5-min windows', '') +
-      metric('Pos Shifts', ms2.posShifts, 'position changes', ms2.posShifts <= 2 ? 'good' : ms2.posShifts <= 4 ? 'warn' : 'bad') +
+      metric('Pos Shifts', ms2.posShifts, 'position changes', '') +
       '</div>';
   }
 
@@ -4236,13 +4194,8 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('WASO', sla.wasoMin != null ? sla.wasoMin : '—', 'minutes with movement after the first sleep', '') +
-      metric('SOL', sla.solMin != null ? sla.solMin : '—', 'min to sleep onset', sla.solMin == null ? '' : sla.solMin < 15 ? 'good' : sla.solMin < 30 ? 'warn' : 'bad') +
-      metric(
-        'Ultradian Cycles',
-        sla.ultradianCycles != null ? sla.ultradianCycles : '—',
-        '~90-min cycles',
-        sla.ultradianCycles == null ? '' : sla.ultradianCycles >= 3 ? 'good' : sla.ultradianCycles >= 2 ? 'warn' : 'bad'
-      ) +
+      metric('SOL', sla.solMin != null ? sla.solMin : '—', 'min to sleep onset', '') +
+      metric('Ultradian Cycles', sla.ultradianCycles != null ? sla.ultradianCycles : '—', '~90-min cycles', '') +
       metric('HR Valleys', sla.ultradianValleys != null ? sla.ultradianValleys : '—', 'detected nadirs', '') +
       '</div>';
     html += '</div>'; // /.sec-section secondary
@@ -4265,19 +4218,14 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">Cross-Signal</div>';
     html +=
       '<div class="grid">' +
-      metric(
-        'AAI',
-        cx.autoArousalIdx != null ? cx.autoArousalIdx : '—',
-        '/hr (spikes+ODI4)',
-        cx.autoArousalIdx == null ? '' : cx.autoArousalIdx < 2 ? 'good' : cx.autoArousalIdx < 5 ? 'warn' : 'bad'
-      ) +
+      metric('AAI', cx.autoArousalIdx != null ? cx.autoArousalIdx : '—', '/hr (spikes+ODI4)', '') +
       metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
       metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
       metric(
         'Diverge %',
         cx.divergePct != null ? cx.divergePct + '%' : '—',
         cx.divergePct != null ? 'blunted arousal' : cx.divergePctReason === 'no pulse' ? 'no pulse value' : 'no period with regular oxygen swings',
-        cx.divergePct != null ? (cx.divergePct < 30 ? 'good' : cx.divergePct < 75 ? 'warn' : 'bad') : ''
+        ''
       ) +
       '</div>' +
       _spikeNote(n);
@@ -4310,8 +4258,8 @@ function nightDetail(n, idx) {
       html += '<div class="sec-label">SpO₂ Advanced</div>';
       html +=
         '<div class="grid">' +
-        metric('WtDSI', sa.wtdsi, 'weighted severity', sa.wtdsi < 1 ? 'good' : sa.wtdsi < 5 ? 'warn' : 'bad', 'secondary') +
-        metric('SpO₂ IQR', sa.spo2IQR != null ? sa.spo2IQR + '%' : '—', 'p75-p25 spread', sa.spo2IQR != null ? (sa.spo2IQR <= 2 ? 'good' : sa.spo2IQR <= 4 ? 'warn' : 'bad') : '', 'secondary') +
+        metric('WtDSI', sa.wtdsi, 'weighted severity', '', 'secondary') +
+        metric('SpO₂ IQR', sa.spo2IQR != null ? sa.spo2IQR + '%' : '—', 'p75-p25 spread', '', 'secondary') +
         metric('Cond Mean', sa.condMeanBelow94 ? sa.condMeanBelow94 + '%' : '—', 'SpO₂<94 only', sa.condMeanBelow94 ? (sa.condMeanBelow94 >= 91 ? 'warn' : 'bad') : 'good', 'secondary') +
         metric(
           'Cond %',
@@ -4332,8 +4280,8 @@ function nightDetail(n, idx) {
       html +=
         '<div class="grid">' +
         metric('RMSSD proxy', ha.rmssd != null ? ha.rmssd : '—', 'bpm (1Hz)', '', 'secondary') +
-        metric('HR IQR', ha.hrIQR != null ? ha.hrIQR : '—', 'bpm spread', ha.hrIQR == null ? '' : ha.hrIQR <= 8 ? 'good' : ha.hrIQR <= 15 ? 'warn' : 'bad', 'secondary') +
-        (ha.hrPbContrast !== null ? metric('PB HR Δ', ha.hrPbContrast, 'bpm vs non-PB', Math.abs(ha.hrPbContrast) > 4 ? 'warn' : 'good', 'secondary') : '') +
+        metric('HR IQR', ha.hrIQR != null ? ha.hrIQR : '—', 'bpm spread', '', 'secondary') +
+        (ha.hrPbContrast !== null ? metric('PB HR Δ', ha.hrPbContrast, 'bpm vs non-PB', '', 'secondary') : '') +
         (ha.meanHRpb ? metric('Mean HR PB', ha.meanHRpb, 'bpm in PB wins', '', 'secondary') : '') +
         (ha.meanHRnonPb ? metric('Mean HR Rest', ha.meanHRnonPb, 'bpm non-PB', '', 'secondary') : '') +
         '</div>' +
@@ -4353,30 +4301,12 @@ function nightDetail(n, idx) {
   html += '<div class="sec-label">Clinical Hypoxic Indices <span class="cite-note">(Hui 2024 Respirology · SHHS 4,485pt cohort)</span></div>';
   html += '<div class="grid">';
   if (n.sbii && n.sbii.sbiiQ) {
-    html += metric('SBII', nzv(n.sbii.sbii), '%\u00B2\u00B7min/hr', n.sbii.sbiiQ === 'Q1(low)' ? 'good' : n.sbii.sbiiQ === 'Q2' ? 'good' : n.sbii.sbiiQ === 'Q3' ? 'warn' : 'bad', 'research');
-    html += metric(
-      'SBII Quintile',
-      n.sbii.sbiiQ,
-      'CVD mortality risk',
-      n.sbii.sbiiQ.indexOf('Q1') > -1 || n.sbii.sbiiQ.indexOf('Q2') > -1 ? 'good' : n.sbii.sbiiQ === 'Q3' ? 'warn' : 'bad',
-      'research'
-    );
+    html += metric('SBII', nzv(n.sbii.sbii), '%\u00B2\u00B7min/hr', '', 'research');
+    html += metric('SBII Quintile', n.sbii.sbiiQ, 'CVD mortality risk', '', 'research');
   }
   if (n.pred3p && n.pred3p.pred3pQ) {
-    html += metric(
-      'pRED-3p',
-      nzv(n.pred3p.pred3p, '%'),
-      '% rec time w/ desat events',
-      n.pred3p.pred3pQ.indexOf('Q1') > -1 || n.pred3p.pred3pQ.indexOf('Q2') > -1 ? 'good' : n.pred3p.pred3pQ === 'Q3' ? 'warn' : 'bad',
-      'research'
-    );
-    html += metric(
-      'pRED Quintile',
-      n.pred3p.pred3pQ,
-      'CVD morbidity risk',
-      n.pred3p.pred3pQ.indexOf('Q1') > -1 || n.pred3p.pred3pQ.indexOf('Q2') > -1 ? 'good' : n.pred3p.pred3pQ === 'Q3' ? 'warn' : 'bad',
-      'research'
-    );
+    html += metric('pRED-3p', nzv(n.pred3p.pred3p, '%'), '% rec time w/ desat events', '', 'research');
+    html += metric('pRED Quintile', n.pred3p.pred3pQ, 'CVD morbidity risk', '', 'research');
   }
   /* §∅: the twin of the chip above — `null < 5` graded a refusal "good". The tile states the
      refusal where the unit would go, so the reason is on the surface and not only in the export. */
@@ -4394,27 +4324,9 @@ function nightDetail(n, idx) {
     html += '<div class="sec-label">CT Thresholds (precise seconds)</div>';
     html +=
       '<div class="grid">' +
-      metric(
-        'CT<90',
-        cp2.ct90m == null ? '—' : cp2.ct90m + 'min',
-        cp2.ct90s == null ? 'SpO₂ not measured' : '(' + cp2.ct90s + 's)',
-        cp2.ct90s == null ? 'neutral' : cp2.ct90s === 0 ? 'good' : cp2.ct90s < 60 ? 'warn' : 'bad',
-        'research'
-      ) +
-      metric(
-        'CT<89',
-        cp2.ct89m == null ? '—' : cp2.ct89m + 'min',
-        cp2.ct89s == null ? 'SpO₂ not measured' : '(' + cp2.ct89s + 's)',
-        cp2.ct89s == null ? 'neutral' : cp2.ct89s === 0 ? 'good' : 'bad',
-        'research'
-      ) +
-      metric(
-        'CT<88',
-        cp2.ct88m == null ? '—' : cp2.ct88m + 'min',
-        cp2.ct88s == null ? 'SpO₂ not measured' : '(' + cp2.ct88s + 's)',
-        cp2.ct88s == null ? 'neutral' : cp2.ct88s === 0 ? 'good' : 'bad',
-        'research'
-      ) +
+      metric('CT<90', cp2.ct90m == null ? '—' : cp2.ct90m + 'min', cp2.ct90s == null ? 'SpO₂ not measured' : '(' + cp2.ct90s + 's)', '', 'research') +
+      metric('CT<89', cp2.ct89m == null ? '—' : cp2.ct89m + 'min', cp2.ct89s == null ? 'SpO₂ not measured' : '(' + cp2.ct89s + 's)', '', 'research') +
+      metric('CT<88', cp2.ct88m == null ? '—' : cp2.ct88m + 'min', cp2.ct88s == null ? 'SpO₂ not measured' : '(' + cp2.ct88s + 's)', '', 'research') +
       metric(
         'CT<85',
         cp2.ct85m == null ? '—' : cp2.ct85m + 'min',
@@ -4559,9 +4471,7 @@ function nightDetail(n, idx) {
       'HR Range',
       s.minHr == null || s.maxHr == null ? '—' : s.minHr + '–' + s.maxHr,
       'bpm',
-      // §∅ — the class needs BOTH ends: with one end absent the value is an em dash, and a warn
-      // class on an em dash grades a range nobody measured.
-      s.minHr == null || s.maxHr == null ? '' : s.maxHr > 95 ? 'warn' : '',
+      '',
       undefined,
       undefined,
       // §🎫 — `HR Range` is a recording-fact label to the registry (`_META_DENY`), so it drew no disc
@@ -4692,7 +4602,7 @@ function nightDetail(n, idx) {
   } else {
     html +=
       '<div class="grid">' +
-      metric('Flagged Windows', n.osc.episodeCount, '5-min non-overlapping', n.osc.episodeCount >= 4 ? 'warn' : '') +
+      metric('Flagged Windows', n.osc.episodeCount, '5-min non-overlapping', '') +
       metric('Peak Crossings', n.osc.peakCrossings != null ? n.osc.peakCrossings : '—', 'worst window', n.osc.peakCrossings > 12 ? 'warn' : '') +
       '</div>';
     if (n.osc.first)
@@ -4901,6 +4811,8 @@ function renderResearchMetrics(n) {
           else if (/\b(low|normal|stable|mild|none|occasional|regular|symmetric|platykurtic)\b/i.test(v)) cls = 'good lbl';
           else if (/\b(moderate|elevated|variable|mixed|early|blunted)\b/i.test(v)) cls = 'warn lbl';
         }
+        /* The word of a number with no published limit gives no color (#32948). The word itself stays. */
+        if (oxyNoLimitKey(key)) cls = typeof v === 'string' ? 'lbl' : v === 0 ? 'zero' : '';
         if (key === 'stageProxy' && /^nremDeep/.test(f)) rows += metric(prettify(f), '—', 'not shown: this app gives no count of deep sleep', '', 'research', '');
         else rows += metric(prettify(f), vDisplay, prettify(key), cls, 'research', vTip);
         shown++;
