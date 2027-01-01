@@ -430,6 +430,52 @@
       `Blue: the selected day.${M.nd > dayRows() ? ' The frame shows which days the rows above hold. A click here moves the rows.' : ''} Hatched: no value.`
     );
   }
+  /** The mean of the readings of each hour of the clock on one day. A filled-in gap is no reading, so it is not in `pts`. */
+  function hourMeans(d) {
+    const by = new Map();
+    for (const p of d.pts) {
+      const h = Math.floor(p.s / 3600),
+        c = by.get(h) || by.set(h, { n: 0, sum: 0 }).get(h);
+      c.n++;
+      c.sum += p.v;
+    }
+    for (const c of by.values()) {
+      c.sec = Math.min(3600, c.n * M.step);
+      c.v = shownMean(c.sum / c.n);
+    }
+    return by;
+  }
+  /** A mean as the page prints it, so that the color and the printed value agree at each step. */
+  const shownMean = (v) => (G().isMmol() ? G().val(v) : Math.round(v));
+  const HOURS = Array.from({ length: 24 }, (_, h) => h);
+  function hoursHtml() {
+    const shell = (body, foot) => card('Mean glucose in each hour', 'Mean glucose', `<div id="glHours">${body}</div>`, foot);
+    if (M.days.filter((d) => d.pts.length).length < 2) return shell(nothing('Fewer than two days have a reading, so there is nothing to compare.'), '');
+    const no = (R.dailyRefused && R.dailyRefused.days) || [],
+      show = M.days.slice(TOP, TOP + dayRows());
+    const rows = show.map((d) => {
+      const at = new Date(d.t),
+        ref = no.find((x) => x.day === `${at.getUTCFullYear()}-${at.getUTCMonth() + 1}-${at.getUTCDate()}`),
+        by = hourMeans(d),
+        sec = d.pts.length * M.step,
+        why = d.res ? '' : !d.pts.length ? 'No reading on this day.' : ref ? `No result: ${global.GLUUI.refusedWhy(ref.reason)}.` : 'This day has no result.',
+        mean = d.res ? g(d.res.mean) : null;
+      return {
+        name: dayName(d.t),
+        now: d.k === SEL,
+        reason: why,
+        cells: HOURS.map((h) => by.get(h) || null),
+        total: mean == null ? null : mean.toFixed(G().isMmol() ? 1 : 0),
+        sub: d.res && sec < 23 * 3600 ? (sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`) : ''
+      };
+    });
+    const cut = show.some((d) => d.holes.some((h) => h.reason === 'low' || h.reason === 'high'));
+    return shell(
+      '<p class="da-say">Each row is one day. A column with a strong color on many days shows what repeats at the same time of day.</p>' +
+        global.DexAround.grid({ cols: HOURS, rows, steps: [90, 108, 126, 144].map(shownMean), digits: G().isMmol() ? 1 : 0, unit: G().label(), total: 'Day' }),
+      `Each cell is the mean of the readings in one hour of the clock. A dash is not a zero. The last column is the mean of the day from the result. It also counts the short gaps that the app fills in, and the cells do not.${cut ? ' A reading of Low or High has no number, so no mean holds it.' : ''} A day with under 23 hours of readings shows its hours below its mean.${M.nd > dayRows() ? ' The table shows the same days as the rows above.' : ''} All days have the same color scale. The colors only show more or less, and they give no grade.`
+    );
+  }
   function pageDays() {
     const u = usual(true),
       refused = R.dailyRefused && R.dailyRefused.days ? R.dailyRefused.days.length : 0,
@@ -438,7 +484,7 @@
     put(
       $('glDays'),
       tiles(dayCards()) +
-        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div>` +
+        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div><div id="glHoursHost">${hoursHtml()}</div>` +
         `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
         card(
           'Time in range, each day',
@@ -715,9 +761,11 @@
   function rowsNow() {
     rowsOld = false;
     const a = $('glRowsHost'),
-      b = $('glStripHost');
+      b = $('glStripHost'),
+      c = $('glHoursHost');
     if (a) put(a, rowsHtml());
     if (b) put(b, stripHtml());
+    if (c) put(c, hoursHtml());
   }
 
   function pageDay() {
