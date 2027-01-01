@@ -6995,6 +6995,10 @@
      Three conditions, all necessary — the same shape `PATAlign.findAnchors` uses and for the same
      reason: a bare threshold fires repeatedly across one long turn, and every extra hit on the SAME
      movement is a correlated vote, not an independent one. Amplitude alone is not an event. */
+  /* The movement-onset threshold (rule and lines posted before the runs, board #20220 and #21476). */
+  const ONSET_TRIM_PASSES = 3;
+  const ONSET_MEDIAN_FACTOR = 8;
+  const ONSET_FLOOR_MG = 8;
   function movementOnsets(grid, dtSec, opts) {
     opts = opts || {};
     const kSigma = opts.sigma != null ? opts.sigma : 3;
@@ -7023,26 +7027,35 @@
        a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
     const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
-    let m = 0;
+    const cells = new Float64Array(n);
     let nStat = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      m += grid[i];
-      nStat++;
+    for (let i = 0; i < n; i++) if (known(i)) cells[nStat++] = grid[i];
+    const seen = cells.subarray(0, nStat);
+    /* mean + k·SD, and never the MAD. A MAD-based threshold was tried and REJECTED: MAD tracks the
+       quiet baseline, which on a differenced (jerk) grid is almost zero, so the threshold collapses and
+       the detector fired 713 times in one night instead of 29. The tail this distribution carries is
+       the SIGNAL, and a threshold that ignores it is not robust, it is blind.
+       One strong movement must not own that tail. On made-up nights of 8 h, one get-up 20 times as
+       strong as the others lifted a single mean + 3·SD above 80 of 81 planted movements. So the sum runs
+       again with each cell cut at the last threshold. One hour of strong movement still hides the rest.
+       A still night has no tail, and noise crosses its own mean + 3·SD: 229 to 572 onsets with no
+       movement at all. Two floors stop that. One is a multiple of the median cell. The other is
+       `opts.floor` in the unit of the grid, for a still sensor whose median cell is 0. */
+    let thr = Infinity;
+    for (let pass = 0; pass <= ONSET_TRIM_PASSES; pass++) {
+      let m = 0;
+      for (const x of seen) m += Math.min(x, thr);
+      m /= nStat || 1;
+      let v = 0;
+      for (const x of seen) {
+        const d = Math.min(x, thr) - m;
+        v += d * d;
+      }
+      thr = m + kSigma * (Math.sqrt(v / (nStat || 1)) || 1);
     }
-    m = nStat ? m / nStat : 0;
-    /* mean + k·SD. A MAD-based threshold was tried and REJECTED: MAD tracks the quiet baseline, which
-       on a differenced (jerk) grid is almost zero, so the threshold collapses and the detector fired
-       713 times in one night instead of 29. The tail this distribution carries is the SIGNAL, and a
-       threshold that ignores it is not robust, it is blind. */
-    let v = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      const d = grid[i] - m;
-      v += d * d;
-    }
-    const sd = (nStat ? Math.sqrt(v / nStat) : 0) || 1;
-    const thr = m + kSigma * sd;
+    seen.sort();
+    if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
+    if (opts.floor != null) thr = Math.max(thr, opts.floor);
     const out = [];
     let last = -Infinity;
     let nRefused = 0;
@@ -10918,7 +10931,7 @@
     /* movement_onset — the AROUSAL fiducial, straight off the inertial grid.
 
        WHICH INSTANT THIS STAMPS (POOLED-CLOCK-FIT-FOLLOWUPS §6.2): a local MAXIMUM of the jerk grid
-       above mean+3·SD, i.e. the PEAK of the movement, not the moment it began. The name is
+       above its threshold, i.e. the PEAK of the movement, not the moment it began. The name is
        historical. `movementOnsets` suppresses within ±5 s and enforces a 30 s minimum gap, so the
        stamp is the strongest sample of a movement burst — which for a burst with a fast rise is
        close to its start, and for a slow roll can trail it by seconds. Any cross-channel latency
@@ -10934,7 +10947,7 @@
          published accessor rather than a new field, so `analyzeMotion`'s contract does not move. */
       const _onsCov = new Uint8Array((motion.onsetGrid || motion.grid).length);
       for (let _i = 0; _i < _onsCov.length; _i++) _onsCov[_i] = motion.motionCoveredAtSec(_i * motion.dt) ? 1 : 0;
-      const onsets = movementOnsets(motion.onsetGrid || motion.grid, motion.dt, { covered: _onsCov });
+      const onsets = movementOnsets(motion.onsetGrid || motion.grid, motion.dt, { covered: _onsCov, floor: ONSET_FLOOR_MG / ACC_FULL });
       const streams = [];
       if (motion.nAcc) streams.push('acc');
       if (motion.nGyro) streams.push('gyro');
