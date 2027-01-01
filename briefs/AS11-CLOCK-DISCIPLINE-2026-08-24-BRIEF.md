@@ -65,8 +65,8 @@ clock sidecar only.
   2026-09-01 (Heron), from the daemon sidecar itself** — the very channel increment 2 wired. Ran
   `as11_clock.analyze` over the box's full `/srv/tepna/AS11CLOCK.csv`: **n = 8,276 anchors,
   span 160.0 h (2026-08-25 → 09-01), offset −1277.95 s (−21.30 min), slope −4.71 ppm against a
-  1.74 ppm floor → `minute_is_real: false`.** The AS11 RTC ticks measurably slow: ≈ −0.41 s/day
-  (per-day medians walk −1275.94 → −1278.56 s monotonically across the week, ≈ −5 ppm — two routes,
+  1.74 ppm floor → `minute_is_real: false`.** The AS11 RTC ticks measurably fast: ≈ −0.41 s/day
+  in host − device (per-day medians walk −1275.94 → −1278.56 s monotonically across the week, ≈ −5 ppm — two routes,
   one answer). Per-night rates scatter −0.9 to −5.0 ppm on coarser intra-night floors.
   **What this settles:** a device minute is NOT exactly a real minute, but per-night the drift is
   ~0.14 s over 8 h — negligible against the −21.3 min offset, so a per-session measured OFFSET (which
