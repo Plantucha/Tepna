@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka -->
+<!-- The Evidence page. The server puts these four slots into the frame of workbench.html (workbench.page). -->
+<!--head--><title>Vigil · Evidence</title>
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="workbench-pages.css"><!--/head-->
+<!--ctx--><div class="f"><i>Showing</i>the registries, and the clocks now</div>
+<div class="f"><i>Host time</i><span class="mono" id="hostTime"></span></div><!--/ctx-->
+<!--body--><div class="head"><h1>Evidence</h1><span class="sub">What is known about each number. A field that the registry does not hold says “not recorded in the registry”. This page has no total score.</span></div>
+<div id="banner" role="status"></div>
+<div id="regMsg" role="status"></div>
+<div id="metrics" hidden>
+<div class="pair">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bars"/></svg>How strong are the metrics?</h2></div><p style="margin-bottom:12px" id="total"></p><div class="gr" id="gr"></div><p class="note">The page counts the registries each time it opens. A grade has a shape and no color, because a grade is no alarm.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grid"/></svg>The grades of each analyzer</h2></div><div class="tw"><table class="dot" id="dt"></table></div></section></div>
+<div class="pair">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Metrics</h2><span class="sp"></span><input type="search" id="q" placeholder="Find a metric or an analyzer" aria-label="Find a metric"></div><div class="ml" id="ml"><table><thead><tr><th>Metric</th><th>Analyzer</th><th>Grade</th></tr></thead><tbody id="mt"></tbody></table></div><p class="note" id="mc" role="status"></p></section>
+<section class="pane" id="one"></section></div>
+</div>
+<div class="h2r" id="clocks"><h2>Clocks</h2><span class="dim">The clock of the box and the clock of a sensor are two different things.</span></div>
+<div class="cols c21">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>How far each sensor clock moved</h2><span class="sp"></span><span id="c1"></span></div><p><span class="st none">Picture: not available yet</span> <span class="dim sm">The box does not give the points of ten minutes. It gives the rate that it calculates from them.</span></p>
+<div class="tw"><table><thead><tr><th>Clock</th><th>State</th><th class="n">Rate</th><th class="n">Points</th><th class="n">Span</th></tr></thead><tbody id="ct"><tr><td colspan="5"><div class="skel"></div><div class="skel"></div></td></tr></tbody></table></div><p class="note">Each point is the smallest delay of ten minutes. The points start again after each new link, and a rate needs six points. A rate above zero is a fast clock. The samples of the O2Ring have no clock of their own, so they have no rate.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>Clock of the box</h2></div><div id="hc"><div class="skel"></div><div class="skel"></div></div><p class="note">“Unknown” shows here when the time service gives no answer. Set the source in the <a href="./#devices">present monitor</a>.</p></section></div>
+<div class="cols c21">
+<section class="pane" id="late"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg>What happens beside late packets</h2><span class="sp"></span><span id="c2"></span></div><div id="kd"><div class="skel"></div><div class="skel"></div></div></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Weak signal and delay</h2></div><div id="pr"><div class="skel"></div><div class="skel"></div></div><p class="note">The bar is the rank correlation. The gray band is what chance gives. The strips of one night are in <a href="workbench-sessions">Sessions</a>. The clock page compares the sensors of one night, and <a href="workbench-analysis">Analysis</a> opens it.</p></section></div>
+<section class="pane" id="studies"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"/></svg>Studies of the methods</h2><span class="dim sm">Each study names its data. None of them runs by itself on your nights.</span></div><div class="tw"><table><thead><tr><th>Study</th><th>Question</th><th>Data</th></tr></thead><tbody id="sd"></tbody></table></div></section>
+<section class="pane" id="gates"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>Gates and records</h2><span class="dim sm">No gate runs on this box, and this page shows no old answer as a new one.</span></div><div class="tw"><table><thead><tr><th>Gate or record</th><th>What it checks</th><th>Answer</th></tr></thead><tbody id="gt"></tbody></table></div></section><!--/body-->
+<!--scripts--><script src="workbench-clocks.js"></script>
+<script src="workbench.js"></script>
+<script src="workbench-registries.js"></script>
+<script src="workbench-evidence.js"></script><!--/scripts-->

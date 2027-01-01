@@ -13,6 +13,7 @@ An absent field stays `null`."""
 
 from __future__ import annotations
 
+import os
 import re
 
 # The blocks of `/api/state` that the opening page draws, in the order of that body.
@@ -268,8 +269,32 @@ function shapeOf(key, st){
 function oxiOf(sp, pr){ current = 'spo2'; oxiSpo2 = sp; oxiPr = pr; analyzeOxi(); return $('#beatTable tbody').innerHTML; }
 """
 
+# What the Evidence page takes: the answers of the timing table, and the line of the host clock against the network.
+EVIDENCE_NAMES = (*SHARED_NAMES, "nTmAnswer", "nTmSay", "hostClockChip", "fmtS")
+_EVIDENCE_HOST = """
+let _clkChrony = null;
+function loadChrony(c){ _clkChrony = c || null; }
+"""
+# The registry of each analyzer, from the root of the repository. Each grade of the Evidence page comes from here.
+REGISTRIES = {
+    "CPAPDex": "cpapdex-registry.js",
+    "ECGDex": "ecgdex-registry.js",
+    "EEGDex": "codegen/generated/eegdex-registry.js",
+    "GlucoDex": "glucodex-registry.js",
+    "HRVDex": "hrvdex-registry.js",
+    "MotionDex": "motiondex-registry.js",
+    "OxyDex": "oxydex-registry.js",
+    "PpgDex": "ppgdex-registry.js",
+    "PulseDex": "pulsedex-registry.js",
+}
+
 # The pages with an address of their own, and the name that each one puts on its body.
-PAGES = {"workbench-scope": "scope", "workbench-sessions": "sessions", "workbench-analysis": "analysis"}
+PAGES = {
+    "workbench-scope": "scope",
+    "workbench-sessions": "sessions",
+    "workbench-analysis": "analysis",
+    "workbench-evidence": "evidence",
+}
 # Each name that the server gives, below `/` and below `/monitor/`.
 FILES = (
     "workbench",
@@ -279,6 +304,8 @@ FILES = (
     "workbench-nights.js",
     "workbench-live.js",
     "workbench-fused.js",
+    "workbench-clocks.js",
+    "workbench-registries.js",
     "workbench-pages.css",
     *PAGES,
     *(f"{p}.js" for p in PAGES),
@@ -349,6 +376,26 @@ def scope_script(html: str) -> str:
 def analysis_script(html: str) -> str:
     """`MON` with the rules of the fused tab and the trends. The Analysis page loads it."""
     return shared_script(html, ANALYSIS_NAMES)
+
+
+def evidence_script(html: str) -> str:
+    """`MON` with the answers of the timing table and the line of the host clock. The Evidence page loads it."""
+    return shared_script(html, EVIDENCE_NAMES, _EVIDENCE_HOST)
+
+
+def registries_script(root: str) -> str:
+    """`REG`: the entries of each registry, as the registry has them. The page counts them, and this does not.
+
+    A registry that is not there raises. A page with eight analyzers would show a total that looks complete."""
+    out = []
+    for name, file in REGISTRIES.items():
+        with open(os.path.join(root, file), encoding="utf-8") as fh:
+            m = re.search(r"^( *)var (\w+_REGISTRY) *= *(\{\n.*?^\1\});", fh.read(), re.M | re.S)
+        if not m:
+            raise LookupError(f"{file} has no registry")
+        # The reasons beside the entries are for a person who edits the file.
+        out.append(f"{name}: " + re.sub(r"(?m)^\s*(?://.*|/\*(?s:.*?)\*/[ \t]*)\n", "", m.group(3)))
+    return "/* Cut from the registries at the time of this request. */\nconst REG = {\n" + ",\n".join(out) + "\n};\n"
 
 
 def page(shell: str, part: str, name: str) -> str:

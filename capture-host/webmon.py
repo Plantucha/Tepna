@@ -12,6 +12,7 @@
 #   GET  /workbench-scope      -> what each stream sends now, in the frame of the opening page
 #   GET  /workbench-sessions   -> the nights and their recordings, in the frame of the opening page
 #   GET  /workbench-analysis   -> what a night opens, and the trends, in the frame of the opening page
+#   GET  /workbench-evidence   -> the grade of each metric, and the clocks, in the frame of the opening page
 #   GET  /api/summary          -> the fields of /api/state that the opening page draws
 #   GET  /api/state            -> remembered devices (+ live status), stream metadata, adapter
 #   POST /api/scan             -> discover advertising devices (bonding.scan)
@@ -803,10 +804,17 @@ def make_app(
             "workbench-nights.js": _workbench.nights_script,
             "workbench-live.js": _workbench.scope_script,
             "workbench-fused.js": _workbench.analysis_script,
+            "workbench-clocks.js": _workbench.evidence_script,
         }
         if name in cuts:
             text = await asyncio.to_thread(_workbench_part, name, cuts[name])
             return web.Response(text=text, content_type="text/javascript", headers=no_cache)
+        if name == "workbench-registries.js":
+            text = await asyncio.to_thread(_workbench.registries_script, os.path.dirname(_HERE))
+            # 200 kB of text. A thread compresses it, so the loop that records does not wait.
+            res = web.Response(text=text, content_type="text/javascript", headers=no_cache, zlib_executor_size=1024)
+            res.enable_compression()
+            return res
         if name == "workbench.css":
             text = await asyncio.to_thread(_workbench_part, name, _workbench.shared_style)
             with open(os.path.join(_HERE, name), encoding="utf-8") as fh:
