@@ -209235,6 +209235,13 @@
             [null, true, 'json-text']
           ]
         );
+        /* RESIDUE 2026-12-25-json-that-opens-with-a-number-gets-a-vendor-name. */
+        ['[1,2]', '[-1]', '[ 0.5 , 1]', '[1e-3,2]', '[true]', '[false, true]', '[null]', '\uFEFF[\n  12', '[1]\r\n'].forEach(function (h) {
+          T.eq('a JSON list that opens with a number or a literal has no vendor: ' + JSON.stringify(h), why('Coospo_HW9_2026.JSON', h), [null, true, 'json-text']);
+        });
+        ['[12:30:01] start', '[1] note', '[nullable]', '[truex, 1]', '[01, 2]', '[1;2]', '1,2'].forEach(function (h) {
+          T.eq('CONTROL · a text line keeps the name rule: ' + JSON.stringify(h), why('Coospo_HW9_2026.json', h), ['coospo-rr', false, undefined]);
+        });
         T.eq('CONTROL · the title on a later line proves nothing', why('OxyDex_x_events.csv', 'a,b\r\nMetric,Value,Unit,Normal Range,Status\r\n'), ['oxydex-spo2', false, undefined]);
         T.eq('CONTROL · a longer title is another file', why('OxyDex_x_events.csv', 'OxyDex Night Summary of x\r\n'), ['oxydex-spo2', false, undefined]);
         T.eq('CONTROL · a longer third column is another table', why('OxyDex_x_events.csv', 'Metric,Value,Units,Normal Range,Status\r\n'), ['oxydex-spo2', false, undefined]);
