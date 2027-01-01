@@ -270,7 +270,7 @@
   }
   /* The confirmed events, or null when no pair was measured. The fusion says `no-overlap` also for a pair of unknown
      length, and its zeros are then no counts. */
-  const apnea = () => (F.apnea && !(F.apnea.confirmedAHIReason === 'no-overlap' && noPair().card !== NO_PAIR) ? F.apnea : null);
+  const apnea = () => (F.apnea && !(['no-overlap', 'overlap-length-unknown'].includes(F.apnea.confirmedAHIReason) && noPair().card !== NO_PAIR) ? F.apnea : null);
 
   const cellsOf = (list, key, a, b) =>
     (list || [])

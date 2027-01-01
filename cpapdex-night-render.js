@@ -31,14 +31,15 @@
 
   /** The large-leak limit of the analysis, L/min. The lane draws it and does not count with it. */
   const LEAK_LIMIT = 24;
+  /* The keys are the types of the analysis, `eveClassToType` in `cpapdex-dsp.js`. It names a RERA `RE`. */
   const EVENTS = {
     CA: ['Central apnea', 'central apneas', '--purple'],
     OA: ['Obstructive apnea', 'obstructive apneas', '--red'],
     H: ['Hypopnea', 'hypopneas', '--amber'],
     UA: ['Apnea of no type', 'apneas of no type', '--text2'],
-    RERA: ['RERA', 'RERAs', '--blue']
+    RE: ['RERA', 'RERAs', '--blue']
   };
-  const SHORT = { CA: 'Central', OA: 'Obstructive', H: 'Hypopnea', UA: 'No type', RERA: 'RERA' };
+  const SHORT = { CA: 'Central', OA: 'Obstructive', H: 'Hypopnea', UA: 'No type', RE: 'RERA' };
   const TYPES = Object.keys(EVENTS);
   /* The engine gives a short code. The page shows words. */
   const AGREE = { 'both-low': 'both are low', 'too-few-events': 'too few events', concordant: 'they agree', 'ahi-led': 'AHI is higher', 'odi-led': 'ODI is higher' };
@@ -409,7 +410,7 @@
     if (top != null) host.style.setProperty('--cx-limit', (100 * LEAK_LIMIT) / top + '%');
     host.classList.toggle(
       'cx-four',
-      now.events.some((e) => e.type === 'UA' || e.type === 'RERA')
+      now.events.some((e) => e.type === 'UA' || e.type === 'RE')
     );
   }
 
@@ -424,7 +425,8 @@
   function keyOf(n, ids) {
     const out = [];
     const has = (k) => ids.includes(k);
-    if (has('ev')) for (const t of TYPES) if (n.events.some((e) => e.type === t)) out.push(`<i class="cx-key" style="background:var(${EVENTS[t][2]})"></i>${EVENTS[t][0].toLowerCase()}`);
+    if (has('ev'))
+      for (const t of TYPES) if (n.events.some((e) => e.type === t)) out.push(`<i class="cx-key" style="background:var(${EVENTS[t][2]})"></i>${t === 'RE' ? 'RERA' : EVENTS[t][0].toLowerCase()}`);
     if (has('leak') && leakTop(n) != null) out.push(`<i class="cx-dash"></i>large leak limit, ${LEAK_LIMIT} L/min`);
     if (has('CA') || has('dlen')) out.push('Height of a mark: its length in seconds');
     if (has('dip')) out.push('Height of an oxygen dip: its depth in %');
@@ -466,7 +468,7 @@
   const starts = (list) => list.map((x) => x.a);
   const TLS = [
     line('nightTl', 'tl', ['ev', 'press', 'leak', 'rr', 'dip', 'mask'], 'Event', (n) => starts(n.events), HOW + ' <span class="cx-screen">Click a lane to open its page at that time.</span>'),
-    line('evTl', 'et', ['CA', 'OA', 'H', 'pb', 'dip', 'mask'], 'Event', (n) => starts(n.events)),
+    line('evTl', 'et', ['CA', 'OA', 'H', 'pb', 'dip', 'mask'], 'Event', (n) => starts(n.events.filter((e) => e.type !== 'RE'))),
     line('prTl', 'pt', ['press', 'epap', 'leak', 'large', 'ev', 'mask'], 'Large leak', (n) => starts(n.leaks)),
     line('brTl', 'bt', ['rr', 'tv', 'mv', 'fl', 'sn', 'mask'], 'Mask off', (n) => starts(n.offs)),
     line('oxTl', 'ot', ['dip', 'dlen', 'pulse', 'ev', 'mask'], 'Dip', (n) => starts(n.dips)),
@@ -611,8 +613,10 @@
   const BAND = { ok: 'c-green', warn: 'c-amber', bad: 'c-red' };
   /* A night below the limit of its mask-on time has the color of its card. A night inside the limit keeps the color of the series. */
   const BELOW = { warn: BAND.warn, bad: BAND.bad };
-  /** What the count of an hour leaves out or adds. `B` holds the three counts of one night, or of many. */
+  const reras = (night) => night.sessions.reduce((c, s) => c + (s.events || []).filter((e) => e.type === 'RE').length, 0);
+  /** What the count of an hour leaves out or adds. `B` holds the counts of one night, or of many. */
   const hourNotes = (B) => [
+    B.reras ? `${badge('reraIndex')} ${many(B.reras, 'RERA is', 'RERAs are')} not in the AHI, so no ${B.cell || 'bar'} shows ${B.reras === 1 ? 'it' : 'them'}.` : '',
     B.offMask ? `${badge('offMaskEvents')} ${many(B.offMask, 'event', 'events')} came with the mask off. The index does not count ${B.offMask === 1 ? 'it' : 'them'}.` : '',
     B.outside ? `${many(B.outside, 'event', 'events')} came outside the hours of this chart.` : '',
     B.untimed ? `${many(B.untimed, 'event has', 'events have')} no time, so no ${B.cell || 'bar'} shows ${B.untimed === 1 ? 'it' : 'them'}.` : ''
@@ -639,7 +643,7 @@
         least: 4,
         foot: [
           'Green below 5, amber 5 to 15, red 15 or more, limits for adults. <span class="dx-screen">Gray</span><span class="dx-on-paper">Outline</span>: no full hour of mask-on time.',
-          ...hourNotes(B)
+          ...hourNotes({ ...B, reras: reras(n.night) })
         ]
       })
     );
@@ -750,7 +754,7 @@
   /** One line for each reason, with its nights. A chart has room for a dash and not for the reason. */
   function absentNotes(id, list) {
     const by = new Map();
-    for (const x of list) by.set(whyNot(id, x), (by.get(whyNot(id, x)) || []).concat(dayText(x.t0Ms)));
+    for (const x of list) by.set(whyNot(id, x), (by.get(whyNot(id, x)) || []).concat(eveningText(x)));
     return [...by].map(([w, days]) => `— ${days.length > 3 ? `${days.length} nights` : days.join(', ')}: ${w}`);
   }
   const byDate = (nights) =>
@@ -758,6 +762,9 @@
       .filter((x) => x && x.metrics && fin(x.t0Ms))
       .slice()
       .sort((a, b) => a.t0Ms - b.t0Ms);
+  /* A late night and the next night can start on one date, so a chart of nights names each by its evening. */
+  const eveningText = (x) => dayText(evening(x) * DAY);
+  const late = (x) => dayText(x.t0Ms) !== eveningText(x);
   function trendCard(nights, id, last, word) {
     const [, name, ic, get, d, unit, col] = TREND.find((q) => q[0] === id);
     const list = byDate(nights).slice(last ? -14 : 0);
@@ -766,7 +773,7 @@
     const b = REG().BANDS[id],
       limit = b && fin(b.good) ? b.good : null;
     const items = list.map((x) => ({
-      l: dayText(x.t0Ms),
+      l: eveningText(x),
       v: fin(get(x)) ? get(x) : null,
       t: fin(get(x)) ? REG().fmtBand(id, get(x), d) : '—',
       col: (id === 'usageHours' && BELOW[REG().bandOf(id, get(x))]) || col
@@ -785,7 +792,8 @@
           ...absentNotes(
             id,
             list.filter((x) => !fin(get(x)))
-          )
+          ),
+          list.some(late) ? 'A night that starts between midnight and noon has the date of the day before.' : ''
         ]
       })
     );
@@ -811,7 +819,7 @@
     if (!B.scoredMin) row.reason = 'The files do not tell when the sessions ran.';
     else if (B.hours > 24) row.reason = 'The recording has more than 24 hours.';
     if (row.reason) return row;
-    row.B = B;
+    row.B = { ...B, reras: reras(x) };
     row.cells = B.buckets.map((v, i) => {
       const a = x.t0Ms + i * 36e5,
         ran = x.sessions.some((s) => fin(s.t0Ms) && s.endMs > a && s.t0Ms < a + 36e5);
@@ -841,10 +849,10 @@
     const sum = (k) => drawn.reduce((s, r) => s + r.B[k], 0),
       blind = list.filter((x) => keys[list.indexOf(x)] > last - 14 && keys[list.indexOf(x)] <= last && x.sessions.some((s) => !Array.isArray(s.maskOnSpans))).length;
     const foot = [
-      'Hour 1 starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening. A night that starts between midnight and noon has the date of the day before. The other cards give the date of its start.',
+      'Hour 1 starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening. A night that starts between midnight and noon has the date of the day before. The top of the page and the table of nights give the date of its start.',
       `A dash is not a zero. The last column is the Residual AHI ${badge('residualAHI')}, in events per hour of mask-on time.`,
       blind ? `${many(blind, 'night has', 'nights have')} a session that does not tell when the mask was on. All minutes of that session count there.` : '',
-      ...hourNotes({ offMask: sum('offMask'), outside: sum('outside'), untimed: sum('untimed'), cell: 'cell' })
+      ...hourNotes({ reras: sum('reras'), offMask: sum('offMask'), outside: sum('outside'), untimed: sum('untimed'), cell: 'cell' })
     ];
     return card(
       'list',
@@ -952,6 +960,11 @@
   const gapMin = (n) => (n.night.offMaskGaps || []).reduce((s, g) => (fin(g.gapMin) ? s + g.gapMin : s), 0);
   const dipCount = (n) => n.cross && n.cross.oximetryAvailable && entry(n.dips.length, n.dips.length === 1 ? 'oxygen dip' : 'oxygen dips', 'odi', 'oxTl');
   const scored = (n) => n.sessions.some((s) => s.nEvents != null);
+  /** The link goes to the lane of all events, because the events page has no lane for a RERA. */
+  const reraCount = (n) => {
+    const c = n.events.filter((e) => e.type === 'RE').length;
+    return c > 0 && entry(c, `${c === 1 ? 'RERA' : 'RERAs'}, not in the AHI`, 'reraIndex', 'nightTl');
+  };
   function homePage(n, nights) {
     return {
       homeTiles: tiles(T.ahi(n), T.use(n), T.med(n, fin(n.m.p95Pressure) ? `${badge('p95Pressure')}95th percentile ${num(n.m.p95Pressure, 1)}` : ''), T.large(n), T.odi(n)),
@@ -960,7 +973,7 @@
         scored(n) && typeCount(n, 'OA', 'obstructiveIndex', true),
         scored(n) && typeCount(n, 'H', 'hypopneaIndex', true),
         typeCount(n, 'UA', 'deviceEvents'),
-        typeCount(n, 'RERA', 'reraIndex'),
+        reraCount(n),
         dipCount(n),
         gapMin(n) > 0 && entry(num(gapMin(n), 0) + ' min', 'between the sessions', 'offMaskGapMin', 'sqTl')
       ]),
@@ -1005,6 +1018,7 @@
       ),
       evCounts: noteList('Counts of this night', [
         scored(n) && entry(n.events.length, n.events.length === 1 ? 'scored event' : 'scored events', 'deviceEvents', 'evTl'),
+        reraCount(n),
         fin(m.nEventsOffMaskOn) && entry(m.nEventsOffMaskOn, m.nEventsOffMaskOn === 1 ? 'event with the mask off' : 'events with the mask off', 'offMaskEvents', 'evTl'),
         fin(m.nAnnotationsUnknown) && entry(m.nAnnotationsUnknown, m.nAnnotationsUnknown === 1 ? 'unknown mark of the machine' : 'unknown marks of the machine', 'unknownMarks', 'evTl')
       ]),
@@ -1026,7 +1040,7 @@
                 one: 'event',
                 more: 'events',
                 col: 'c-purple',
-                foot: 'The first bar also holds events under 10 s.'
+                foot: `The first bar also holds events under 10 s.${n.events.some((e) => e.type === 'RE' && fin(e.len)) ? ' The chart also holds the RERAs, and the AHI does not.' : ''}`
               })
             )
           : noCard('clock', 'Events by Length', 'deviceEvents', 'no event with a length')),
