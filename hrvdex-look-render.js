@@ -364,7 +364,7 @@
         const x = Math.max(X0 - 20 + half, Math.min(W - 4 - half, X(d)));
         if (x - half < edge + 8) continue;
         edge = x + half;
-        h += `<text x="${x.toFixed(1)}" y="${y0 + H - 6}" text-anchor="middle">${w}</text>`;
+        h += `<text class="ax-d" x="${x.toFixed(1)}" y="${y0 + H - 6}" text-anchor="middle">${w}</text>`;
       }
     }
     return h;
@@ -532,13 +532,13 @@
       }
       if (kind !== 'day' && i % each === 0) {
         const mid = kind === 'range' ? x : x + (bw - 6) / 2;
-        h += `<text x="${mid.toFixed(1)}" y="${H - (under.length ? 21 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
-        if (under.length) h += `<text x="${mid.toFixed(1)}" y="${H - 6}" text-anchor="middle">${under[i]}</text>`;
+        h += `<text class="ax-d" x="${mid.toFixed(1)}" y="${H - (under.length ? 21 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
+        if (under.length) h += `<text class="ax-d2" x="${mid.toFixed(1)}" y="${H - 6}" text-anchor="middle">${under[i]}</text>`;
       }
     });
     if (kind === 'day')
       for (const d of dayStops(lab[0], lab[n - 1], phone.matches ? 4 : 5))
-        h += `<text x="${(X0 + 1 + (d - x0 + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="${d === lab[0] ? 'start' : 'middle'}">${dayWord(d, lab[n - 1] - lab[0])}</text>`;
+        h += `<text class="ax-d" x="${(X0 + 1 + (d - x0 + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="${d === lab[0] ? 'start' : 'middle'}">${dayWord(d, lab[n - 1] - lab[0])}</text>`;
     html(el, svg(W, H, h, titleOf(el)));
     const card = el.closest('.gc');
     card.classList.remove('hx-void');
@@ -581,12 +581,12 @@
       svg(
         W,
         H,
-        `<text x="4" y="13">${esc(yl)}</text><text x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
+        `<text class="ax-u" x="4" y="13">${esc(yl)}</text><text class="ax-d" x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
           steps(lo, hi, 3)
             .map((v) => `<text x="${X0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${minus(v)}</text>`)
             .join('') +
           steps(a, b, 4)
-            .map((v) => `<text x="${X(v).toFixed(1)}" y="${H - 22}" text-anchor="middle">${minus(v)}</text>`)
+            .map((v) => `<text class="ax-d" x="${X(v).toFixed(1)}" y="${H - 22}" text-anchor="middle">${minus(v)}</text>`)
             .join('') +
           q
             .map(
