@@ -730,7 +730,8 @@ const lookRules = [
   // ── the signals around each dip ──
   { at: /#oxArounddiv>\.da-(say|around>\.da-row>\.da-name>p)>b$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
   { at: /#oxArounddiv>\.da-say$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
-  { at: /#oxArounddiv>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N, of #N\\)$'), none: 'count of the dips in the chart' },
+  { at: /#oxArounddiv>\.da-legend>span$/, t: R('(?<=^one dip .*, of )#N\\)$'), to: n1('odi4.count') },
+  { at: /#oxArounddiv>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N,'), none: 'count of the dips that have a line in the chart' },
   { at: /#oxArounddiv>\.da-around>\.da-row>\.da-plot>\.da-(ticks|secs)>span$/, skip: 'scale of a chart' },
   { at: /#oxArounddiv>/, skip: 'title or method of a chart' },
   // ── the dips of each hour by night ──

@@ -449,7 +449,8 @@ const chartRules = [
   // ── the signals around each dip ──
   { at: /#oxMore\.cx-sum>\.card>\.da-say(>b)?$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
   { at: /\.da-around>\.da-row>\.da-name>(p>b|small)$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
-  { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N, of #N\\)$'), none: 'count of the dips in the chart' },
+  { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, t: R('(?<=^one dip .*, of )#N\\)$'), to: () => ['j:#oxi|' + CUR.k + '|sum|desatCount'] },
+  { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N,'), none: 'count of the dips that have a line in the chart' },
   { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, skip: 'key of a chart' },
   { at: /\.da-around>\.da-row>\.da-plot>\.da-(ticks|secs)>span$/, skip: 'scale of a chart' },
   { at: /#oxMore\.cx-sum>\.card>\.tl-foot$/, t: /^(From 5 dips the card|The pulse is the change).*$/, skip: 'method of a chart' },
