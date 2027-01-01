@@ -9,6 +9,7 @@
 # Endpoints:
 #   GET  /                     -> monitor.html
 #   GET  /workbench            -> workbench.html, the opening page of the workbench (+ its .css and .js)
+#   GET  /workbench-scope      -> what each stream sends now, in the frame of the opening page
 #   GET  /workbench-sessions   -> the nights and their recordings, in the frame of the opening page
 #   GET  /api/summary          -> the fields of /api/state that the opening page draws
 #   GET  /api/state            -> remembered devices (+ live status), stream metadata, adapter
@@ -796,7 +797,11 @@ def make_app(
     async def workbench_file(req):
         name = req.path.rsplit("/", 1)[1]
         no_cache = {"Cache-Control": "no-cache, must-revalidate"}
-        cuts = {"workbench-shared.js": _workbench.shared_script, "workbench-nights.js": _workbench.nights_script}
+        cuts = {
+            "workbench-shared.js": _workbench.shared_script,
+            "workbench-nights.js": _workbench.nights_script,
+            "workbench-live.js": _workbench.scope_script,
+        }
         if name in cuts:
             text = await asyncio.to_thread(_workbench_part, name, cuts[name])
             return web.Response(text=text, content_type="text/javascript", headers=no_cache)
