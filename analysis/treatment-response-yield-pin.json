@@ -25,7 +25,7 @@
       "clock-seam.js": "5ae2a61834be",
       "dex-escape.js": "f0d38619047a",
       "oxydex-util.js": "b2989c2a093d",
-      "oxydex-profile.js": "8815382657f5",
+      "oxydex-profile.js": "0433a5e176f1",
       "oxydex-dsp.js": "639ce3ca926f"
     },
     "pulse": {
@@ -1326,11 +1326,18 @@
       "old": "71d20b24306b",
       "new": "8815382657f5",
       "reason": "The color limits of the mean and the lowest SpO2 come from one function, and the altitude rule follows its source. No detector changes. The paper-scale rerun of 2027-01-01 on the synthetic cohort moved no count (233 / 239)."
+    },
+    {
+      "date": "2027-01-01",
+      "file": "oxydex-profile.js",
+      "old": "8815382657f5",
+      "new": "0433a5e176f1",
+      "reason": "The color limits of the mean and the lowest SpO2 leave, because no source supports them. No detector changes. The paper-scale rerun of 2027-01-01 on the synthetic cohort moved no count (233 / 239)."
     }
   ],
-  "measuredAt": "2027-01-01T06:21:20.087Z",
+  "measuredAt": "2027-01-01T20:07:01.514Z",
   "producedBy": {
     "tool": "tools/treatment-response-yield-pin.mjs",
-    "commit": "0da5452961"
+    "commit": "332870eb85"
   }
 }
