@@ -98,6 +98,7 @@ export function exportsOf(files) {
   const eT = (e) => (t0 == null ? (e.tMin ?? NaN) * 6e4 : e.tMs),
     win = (s) => ep.findIndex((e) => eT(e) <= inst(s) && inst(s) < eT(e) + 3e5);
   const sp = {
+    nth: () => L.indexOf(hit[0]) + 1,
     recMin: () => {
       use('recording.durationSec');
       return rec.durationSec / 60;
@@ -441,7 +442,7 @@ export const rules = [
   // ── the comparison with the device ──
   { at: /#validationCard.*tbody.*td|#validationCard.*tbody.*\.mono$/, col: 1, row: /^Pulses$/, t: R('^#N$'), to: ['j:validation.beatsCompared'] },
   { at: /#validationCard.*tbody/, col: 1, row: /^Mean interval$/, t: R('^#N ms$'), to: () => f('Mean interval') },
-  { at: /#validationCard.*tbody/, col: 1, row: /^SDNN$/, t: R('^#N ms$'), to: ['j:hrv.time.sdnn'] },
+  { at: /#validationCard.*tbody/, col: 1, row: /^SDNN, whole record$/, t: R('^#N ms$'), to: ['j:hrv.time.sdnn'] },
   { at: /#validationCard.*tbody/, col: 1, row: /^rMSSD$/, t: R('^#N ms$'), to: ['j:hrv.time.rmssd'], name: 'j:hrv.time.rmssd' },
   { at: /#validationCard.*tbody/, col: 2, t: R('^#N(?: ms)?$'), none: 'comparison with the device intervals' },
   { at: /#validationCard.*tbody/, col: 3, row: /^Pulses$/, t: R('^#N%$'), none: 'comparison with the device intervals' },
@@ -449,7 +450,7 @@ export const rules = [
     at: /#validationCard.*tbody/,
     col: 3,
     t: R('^#N%$'),
-    to: (x) => ({ 'Mean interval': ['j:validation.dMeanPct'], rMSSD: ['j:validation.dRMSSDPct'], SDNN: ['j:validation.dSDNNPct'] })[x.row] ?? NO(x.row)
+    to: (x) => ({ 'Mean interval': ['j:validation.dMeanPct'], rMSSD: ['j:validation.dRMSSDPct'], 'SDNN, whole record': ['j:validation.dSDNNPct'] })[x.row] ?? NO(x.row)
   },
   { at: /#validationCard/, t: R('^Self-PPI \\(#N intervals'), to: [['j:validation.beatsCompared', 'p:#n']] },
   { at: /#validationCard/, t: R('agreement #N%'), to: () => f('Mean interval, app and device') },
@@ -575,7 +576,9 @@ export const reviewRules = [
   { at: /pgrv-sub$/, t: R('· #N beats'), to: j('recording.beats') },
   { at: /pgrv-imp$/, t: R('Mean HR #N bpm'), to: j('hrv.time.hr') },
   { at: /pgrv-imp$/, t: R('rMSSD #N ms'), to: j('hrv.time.rmssd') },
-  { at: /pgrv-imp$/, t: R('SDNN #N ms'), to: j('hrv.time.sdnn') },
+  { at: /pgrv-imp$/, t: R('SDNN, whole record #N ms'), to: j('hrv.time.sdnn') },
+  { at: /pgrv-sub>strong$/, t: R('^session #N of #N$'), to: j('#nth', 'sessionCount') },
+  { at: /pgrv-sec$/, t: R('^Event timeline, all #N sessions$'), to: j('sessionCount') },
   { at: /pgrv-imp$/, t: R('analyzable #N%'), to: j('quality.analyzablePct') },
   { at: /pgrv-imp$/, t: /(?:export|HRV\. .*) (—) no waveform| (—) no waveform/, skip: 'dash of a sentence' },
   { at: /pgrv-(meta|disc)/, t: /(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)/, to: ['j:#provTime'] },

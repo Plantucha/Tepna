@@ -17,122 +17,8 @@
    }
   },
   {
-   "name": "different | page | #ovRange.dx-when | j:#till",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "hole": 1,
-    "seam": 1
-   }
-  },
-  {
-   "name": "different | page | #ppId.pp-id>div>span>b | j:#leftMin",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "hole": 1,
-    "seam": 1
-   }
-  },
-  {
-   "name": "different | page | #puNightv-pi.tl-v>b | c:#|pi_pct",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
-   "name": "different | page | #puNightv-pi.tl-v>b | j:#at|#:#:#|pi",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
-   "name": "different | page | #quNightv-pi.tl-v>b | c:#|pi_pct",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
-   "name": "different | page | #quNightv-pi.tl-v>b | j:#at|#:#:#|pi",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
-   "name": "different | page | #tlv-pi.tl-v>b | c:#|pi_pct",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "one-night-print": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
-   "name": "different | page | #tlv-pi.tl-v>b | j:#at|#:#:#|pi",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "one-night": 1,
-    "one-night-print": 1,
-    "nights": 1,
-    "bare": 1,
-    "short": 1,
-    "no-stamp": 1,
-    "flat": 1,
-    "hole": 1,
-    "seam": 1,
-    "site": 1,
-    "profile": 1
-   }
-  },
-  {
    "name": "name differs | page | # | j:hrv.time.sdnn",
-   "why": "A repair of this difference is in its own pull request.",
+   "why": "The page value is sdnnRobust of the export, the median of the 5-min windows. The page calls the other value \"SDNN, whole record\", and the export calls that one sdnn.",
    "states": {
     "one-night": 1,
     "one-night-print": 1,
@@ -148,7 +34,7 @@
   },
   {
    "name": "name differs | page | SDNN | j:hrv.time.sdnn",
-   "why": "A repair of this difference is in its own pull request.",
+   "why": "The page value is sdnnRobust of the export, the median of the 5-min windows. The page calls the other value \"SDNN, whole record\", and the export calls that one sdnn.",
    "states": {
     "one-night": 4,
     "one-night-print": 4,
@@ -164,7 +50,7 @@
   },
   {
    "name": "name differs | page | ard>.proj-waterfall>.proj-factor>.pf-val | j:hrv.time.sdnn",
-   "why": "A repair of this difference is in its own pull request.",
+   "why": "The page value is sdnnRobust of the export, the median of the 5-min windows. The page calls the other value \"SDNN, whole record\", and the export calls that one sdnn.",
    "states": {
     "one-night": 1,
     "one-night-print": 1,
@@ -439,10 +325,6 @@
    "#:#:# @ #tlTagb #tlTagb",
    "#:#:# from the start to #:#:# from the start",
    "#:#:# to #:#:# @ #scopeReadout.scope-readout>span>b #scopeReadout.scope-readout>span>b"
-  ],
-  "version of the export": [
-   "#hex @ .pgrv-banner>.pgrv-meta>code Cardsection>.pgrv-banner>.pgrv-meta>code",
-   "#hex @ .pgrv-card>.pgrv-disc>code ewCardsection>.pgrv-card>.pgrv-disc>code"
   ],
   "version, license or source": [
    "Apache-#",

@@ -397,7 +397,7 @@ const shared = [
   // ── the summary ──
   { at: SUM, t: R('^#N % of the signal is usable: #N of #N epochs'), to: j('quality.analyzablePct', 'sleep.scoredEpochs', 'quality.nEpochs') },
   { at: SUM, t: R('so #N of #N epochs have a stage'), to: j('sleep.scoredEpochs', 'quality.nEpochs') },
-  { at: SUM, t: R('one gap of #N min'), to: ['j:#gapMin'] },
+  { at: SUM, t: R('one gap of #N min'), to: ['j:#gapMin'], idle: 'each made-up record with a gap has two gaps' },
   { at: SUM, t: R('gaps, #N min in all'), to: ['j:#gapMin'] },
   { at: SUM, t: /with (\d+) h (\d\d) min of sleep/, to: j('#tstH', '#tstM') },
   { at: SUM, t: R('Sleep efficiency is #N %'), to: () => f('SE') },

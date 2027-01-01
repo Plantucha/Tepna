@@ -63,7 +63,21 @@ const take = async (p, label, list = []) => {
 };
 const load = async (p, d, s) => {
   const l = dir(d, s);
-  await p.setInputFiles('#fileInput', l);
+  /* The page lists the files in the order in which their reads end. One file at a time keeps that order the same in each run. */
+  await p.evaluate(() => {
+    if (window.__ends !== undefined) return;
+    window.__ends = 0;
+    const read = FileReader.prototype.readAsText;
+    FileReader.prototype.readAsText = function (...a) {
+      this.addEventListener('loadend', () => window.__ends++);
+      return read.apply(this, a);
+    };
+  });
+  for (const f of l) {
+    const n = await p.evaluate(() => window.__ends);
+    await p.setInputFiles('#fileInput', f);
+    await p.waitForFunction((k) => window.__ends > k, n);
+  }
   await settle(p);
   return l;
 };

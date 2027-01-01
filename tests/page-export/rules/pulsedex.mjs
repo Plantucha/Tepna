@@ -285,26 +285,7 @@ const NOTE = (name, x, m, g) => {
   return l.findIndex((q) => q.index === at);
 };
 /** The columns of the daily table, in the order of the page. The head of the page is read against this list. */
-const DAILY = [
-  'Date',
-  'Time',
-  'ANS balance(SNS)',
-  'ANS balance(PSNS)',
-  'Coherence index',
-  'CV',
-  'Measurement HR',
-  'Mean RR',
-  'SDNN',
-  'rMSSD',
-  'MxDMn',
-  'pNN50',
-  'AMo50',
-  'Mode',
-  'Total power',
-  'HF',
-  'LF',
-  'VLF'
-];
+const DAILY = ['Date', 'Time', 'ANS balance(SNS)', 'ANS balance(PSNS)', 'CV', 'Measurement HR', 'Mean RR', 'SDNN', 'rMSSD', 'MxDMn', 'pNN50', 'AMo50', 'Mode', 'Total power', 'HF', 'LF', 'VLF'];
 const daily = (x, m, T) => {
   const h = T.find((y) => /#wtHead/.test(y.at))?.box;
   return h && DAILY.join(' | ').startsWith(h) && DAILY[x.col] ? ['l:@' + x.row + '|' + DAILY[x.col]] : NO(x.row);

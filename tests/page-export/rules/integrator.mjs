@@ -73,7 +73,8 @@ const HELP = {
     const k = known(r);
     let n = 0;
     for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) if (ov(k[i], k[j]) > 0) n++;
-    return r.nodes.length < 2 ? null : n;
+    /* A pair with a file that has no date or no end was not measured, so a zero beside it is no answer. */
+    return r.nodes.length < 2 || (!n && k.length < r.nodes.length) ? null : n;
   },
   pairsAll: (r) => {
     const k = r.nodes.length;
@@ -730,7 +731,7 @@ export const rules = [
   { id: 'nr card', at: /#nightReport.*nr-big>b$/, t: R('^#N$'), to: (x, m, T) => nr(first(x), T) },
   { id: 'nr sum', at: /#nightReport.*nr-q>b$/, t: R('^#N$'), to: (x, m, T) => nr(SUM[ord(x, T)], T) },
   { id: 'nr row', at: /nr-dense.*td>b$/, t: R('^#N$'), to: (x, m, T) => nr(x.row, T) },
-  { id: 'nr fixed', at: /#nightReport|nr-dense/, t: /ODI-4|4 % or more|below 90 %|of 4 % falls|95th pct|30 s counts/, skip: NAME },
+  { id: 'nr fixed', at: /#nightReport|nr-dense/, t: /ODI-4|4 % or more|below 90 %|of 4 % falls|95th pct|30 s counts|of the 5-minute windows/, skip: NAME },
   /* no result */
   { id: 'hero ver', at: /logo-sub|\.dxl|sidebar-data-info/, skip: LIC },
   { id: 'link', at: tid('ixNotesLink'), t: R('^#N notes?'), none: PO },

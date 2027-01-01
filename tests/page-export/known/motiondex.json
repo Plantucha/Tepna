@@ -1,84 +1,5 @@
 {
- "differences": [
-  {
-   "name": "absence differs | page | # | j:recording.timing.ppm",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "seam": 1
-   }
-  },
-  {
-   "name": "absence differs | page | Activity counts | j:#total",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "back-one": 1,
-    "back-many": 1,
-    "back-seam": 1,
-    "back-hole": 1,
-    "back-still": 1,
-    "back-wrist": 1,
-    "back-short": 1,
-    "back-long": 1
-   }
-  },
-  {
-   "name": "absence differs | page | Arm acceleration | j:recording.timing.ppm",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "seam": 1
-   }
-  },
-  {
-   "name": "different | page | #btv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "back-one": 1,
-    "back-many": 1,
-    "back-seam": 1,
-    "back-hole": 1,
-    "back-still": 1,
-    "back-short": 1
-   }
-  },
-  {
-   "name": "different | page | #rtv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "back-one": 1,
-    "back-many": 1,
-    "back-seam": 1,
-    "back-hole": 1,
-    "back-still": 1,
-    "back-short": 1
-   }
-  },
-  {
-   "name": "different | page | #tlv-pos.tl-v | j:#where|#:#:#",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "back-one": 1,
-    "back-many": 1,
-    "back-seam": 1,
-    "back-hole": 1,
-    "back-still": 1,
-    "back-short": 1
-   }
-  },
-  {
-   "name": "page only | page | # | j:#axis|chestAcc",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "seam": 1
-   }
-  },
-  {
-   "name": "page only | page | Chest acceleration | j:#axis|chestAcc",
-   "why": "A repair of this difference is in its own pull request.",
-   "states": {
-    "seam": 1
-   }
-  }
- ],
+ "differences": [],
  "texts": {
   "axis or method of a chart": [
    "# @ .mx-fr>.mx-fx>.odd eCards.mx-cards>.card>.mx-fr>.mx-fx>.odd",
@@ -134,7 +55,6 @@
    "Activity counts · per # s epoch"
   ],
   "limit, unit or method": [
-   "# anchors over a span that is not stated, uncertainty not stated.",
    "# of # @ li>a>b # of #",
    "A chest movement surrogate (Ryser #). It is not airflow.",
    "RMS of the whole night, # to # Hz.",
@@ -163,8 +83,8 @@
    "absent × #",
    "device axis is DRAWN — # % of inter-sample deltas share one value (≥ # %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
    "device axis is DRAWN — # % of inter-sample deltas share one value or its # ns neighbour (≥ # %); this column is a synthesised counter, not a clock, so there is no second timebase to discipline against",
-   "from # anchors · a median read, so a span this short is limited by host jitter rather than by drift",
    "quality score of the whole stream, # to #",
+   "refused: implausible host/device rate # ppm (bound ±#) — columns are probably not host+device",
    "— @ .sq-foot>.q-note>b #mxSensorCard.card>.sq-foot>.q-note>b"
   ],
   "literature or name of a file": [
