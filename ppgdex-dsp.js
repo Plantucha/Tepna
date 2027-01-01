@@ -5358,6 +5358,256 @@
        in-place fill used to exclude via its own `flags`. */
     return { nn: out, tt: ot, nCorr, flags, nDropped: nCorr, keptIdx, nSmoothKept };
   }
+  /* ── A SECOND WAY TO TIME EACH PULSE (plan `ppg-idea7`, step A) ─────────────────────────────────────
+     A COMPARISON, FOR A FINGER RECORD ONLY. No number of the main program reads it, and it reads the
+     beats, the wave and the spine of the main program without a change to any of them.
+     `alignBeats` gives one place in samples for each detected beat, or null. Each beat starts at half the
+     height of its rise. A window of the wave from 0.2 s before this place to 0.35 s after it then moves
+     until it fits the mean shape of the 30 beats on each side, without the beat itself. That repeats
+     five times, each time from the start place, with the windows of the neighbors cut again.
+     THE LIMITS ARE IN SECONDS. The test ran at one rate, and this app runs at the rate of the file.
+     `w`       the band-passed wave with the pulse upward.
+     `peaks`   EACH detected peak, also of a beat that the main program took out: the peak before limits
+               the rise, and the neighbor count runs over all of them.
+     `on`      false for a beat that the main program took out. It gets no place and no window.
+     `touches` (a, b) → true where the samples a to b hold a hole in the time or a flat stretch. */
+  const ALIGN_FROM_SEC = -0.2;
+  const ALIGN_TO_SEC = 0.35;
+  const ALIGN_TOP_SEC = 0.1; // the top of the wave is this near to the detected peak
+  const ALIGN_SIDE = 30; // beats on each side that give the mean shape
+  const ALIGN_LEAST = 20; // fewer neighbors than this give no mean shape
+  const ALIGN_AGAIN = 5;
+  const ALIGN_ROUNDS = 6; // steps of the fit for one beat
+  const ALIGN_FIT = 0.8; // correlation of the window with the mean shape
+  const ALIGN_FAR_SEC = 0.05; // a beat that moves more than this is no match
+  function alignBeats(w, peaks, on, fs, touches) {
+    const lead = Math.round(ALIGN_FROM_SEC * fs),
+      len = Math.round((ALIGN_TO_SEC - ALIGN_FROM_SEC) * fs) + 1,
+      reach = Math.round(ALIGN_TOP_SEC * fs),
+      far = ALIGN_FAR_SEC * fs,
+      nB = peaks.length,
+      floor = Math.floor; // one lookup, because `at` runs for each sample of each window
+    // Catmull-Rom between the samples. A place over the edge of the record reads `undefined`, so the sum is NaN and the window is refused.
+    const at = (x) => {
+      const i = floor(x),
+        u = x - i,
+        a = w[i - 1],
+        b = w[i],
+        c = w[i + 1],
+        d = w[i + 2];
+      return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+    };
+    const start = new Array(nB).fill(null);
+    for (let k = 1; k < nB; k++) {
+      const p = Math.round(peaks[k]),
+        q = Math.round(peaks[k - 1]);
+      if (!on[k] || p + reach + 1 >= w.length || touches(q, p + reach)) continue;
+      let top = p;
+      for (let i = Math.max(q + 1, p - reach); i <= p + reach; i++) if (w[i] > w[top]) top = i;
+      let low = p;
+      for (let i = top; i > q; i--) if (w[i] < w[low]) low = i;
+      const h = w[top] - w[low];
+      if (!(h > 0) || low >= top) continue;
+      const v = w[low] + 0.5 * h;
+      let i = low;
+      while (i < top && w[i + 1] < v) i++;
+      if (i >= top) continue;
+      const x = i + (v - w[i]) / (w[i + 1] - w[i]);
+      if (!touches(x + lead - 1, x + lead + len + 1)) start[k] = x;
+    }
+    /** One window with mean 0 and scatter 1, or null over the edge and on a flat wave. */
+    const cut = (x) => {
+      const v = new Float64Array(len);
+      let m = 0,
+        s = 0;
+      for (let i = 0; i < len; i++) m += v[i] = at(x + lead + i);
+      m /= len;
+      for (let i = 0; i < len; i++) s += (v[i] - m) ** 2;
+      s = Math.sqrt(s / len);
+      if (!(s > 0)) return null;
+      for (let i = 0; i < len; i++) v[i] = (v[i] - m) / s;
+      return v;
+    };
+    const mean = new Float64Array(len),
+      slope = new Float64Array(len),
+      y = new Float64Array(len);
+    /** The shift of the beat at `x` against `mean`, or null. A window over the edge is NaN, and the last test refuses it. */
+    const shift = (x) => {
+      let mm = 0,
+        mg = 0;
+      for (let i = 0; i < len; i++) {
+        const a = Math.max(0, i - 1),
+          b = Math.min(len - 1, i + 1);
+        slope[i] = (mean[b] - mean[a]) / (b - a);
+        mm += mean[i] / len;
+        mg += slope[i] / len;
+      }
+      let tt = 0,
+        gg = 0,
+        tg = 0;
+      for (let i = 0; i < len; i++) {
+        const a = mean[i] - mm,
+          b = slope[i] - mg;
+        tt += a * a;
+        gg += b * b;
+        tg += a * b;
+      }
+      const det = tt * gg - tg * tg;
+      let d = 0,
+        fit = 0;
+      for (let r = 0; r < ALIGN_ROUNDS; r++) {
+        let my = 0,
+          ty = 0,
+          gy = 0,
+          yy = 0;
+        for (let i = 0; i < len; i++) my += y[i] = at(x + lead + i + d);
+        my /= len;
+        for (let i = 0; i < len; i++) {
+          const c = y[i] - my;
+          ty += (mean[i] - mm) * c;
+          gy += (slope[i] - mg) * c;
+          yy += c * c;
+        }
+        d -= (gy * tt - ty * tg) / (ty * gg - gy * tg); // det stands in both parts, so it leaves
+        fit = ty / Math.sqrt(tt * yy);
+      }
+      return det > 0 && fit >= ALIGN_FIT && Math.abs(d) <= far ? d : null;
+    };
+    let now = start;
+    for (let r = 0; r < ALIGN_AGAIN; r++) {
+      const wins = now.map((x) => (x == null ? null : cut(x)));
+      // A running sum of the windows around `k`: a night has 30,000 beats, and a sum from zero for each is slow.
+      const sum = new Float64Array(len);
+      let count = 0;
+      const add = (j, by) => {
+        const v = wins[j];
+        if (!v) return;
+        count += by;
+        for (let i = 0; i < len; i++) sum[i] += by * v[i];
+      };
+      for (let j = 0; j < ALIGN_SIDE; j++) add(j, 1);
+      now = start.map((x, k) => {
+        add(k + ALIGN_SIDE, 1);
+        add(k - ALIGN_SIDE - 1, -1);
+        const own = wins[k];
+        if (x == null || !own || count - 1 < ALIGN_LEAST) return null;
+        for (let i = 0; i < len; i++) mean[i] = (sum[i] - own[i]) / (count - 1);
+        const d = shift(x);
+        return d == null ? null : x + d;
+      });
+    }
+    return now;
+  }
+  /* The two rMSSD values over the SAME pairs of intervals in the same 5 min windows, so their difference
+     comes from the timing only. An interval is the raw time from beat to beat. `correctRR` runs on each of
+     the two timings, and it only marks the intervals to keep: no value here is a repaired one.
+     THE RULES, IN THE ORDER OF THE REASON. When two rules fail, `reason` names the first one.
+       1 no pulse contact, or no beat: the word of the main program      2 `clock-seam`
+       3 `fewer-than-6-windows`: full windows of 5 min                   4 `few-pairs`: 6 with 100 pairs
+       5 `pulse-too-fast`: 6 of those with a median interval of 700 ms or more
+       6 `intervals-vary-too-much`: the median `rmssdSpine` is over 100 ms, or `correctRR` takes out more
+         than 5 % of the intervals of the spine
+     Rules 3, 4 and 6 come from the test. There rule 6 read an ECG; here it reads the pulse, so it cannot
+     tell an irregular rhythm from a noisy pulse or from large natural changes.
+     RULE 5 IS NOT FROM THE TEST. Its limit comes from made-up waves: at a fast pulse the window of 0.55 s
+     holds a part of the next beat, and the value reads too low. */
+  const TC_WINDOW_SEC = 300;
+  const TC_WINDOWS = 6;
+  const TC_PAIRS = 100;
+  const TC_MIN_MEDIAN_MS = 700;
+  const TC_MAX_RMSSD_MS = 100;
+  const TC_MAX_LEFT = 0.05;
+  const TC_TESTED_ON = 'older adults, quiet sleep, wired finger sensor; not a ring';
+  /** @param {any} o `w`, `peaks`, `on`, `fs` and `blocked` (1 for a sample in a hole or a flat stretch) as `alignBeats` has them · `relSec` · `spine` 'foot' or 'peak' · `spineSec` one time for each of `peaks`, null for a beat that left · `refusal` a word of the main program or null · `clockSeam` */
+  function timingCompare(o) {
+    /** @type {any} */
+    const out = {
+      method: 'each pulse moves until it fits the mean shape of the 30 pulses on each side',
+      rmssdAligned: null,
+      rmssdSpine: null,
+      spine: o.spine || null,
+      windows: null,
+      windowsFull: null,
+      windowsFastPulse: null,
+      pairs: null,
+      beatsAligned: null,
+      beatsLeft: null,
+      reason: null,
+      tier: 'experimental',
+      testedOn: TC_TESTED_ON
+    };
+    const no = (why) => {
+      out.reason = why;
+      return out;
+    };
+    if (o.refusal) return no(o.refusal);
+    if (o.clockSeam) return no('clock-seam');
+    const n = o.relSec ? o.relSec.length : 0,
+      t0 = n ? o.relSec[0] : 0;
+    // The last sample also lasts one step, so a record of exactly 30 min has six full windows.
+    const full = n ? Math.floor((o.relSec[n - 1] - t0 + 1 / o.fs) / TC_WINDOW_SEC + 1e-6) : 0;
+    out.windowsFull = full;
+    if (full < TC_WINDOWS) return no('fewer-than-6-windows');
+
+    const before = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) before[i + 1] = before[i] + (o.blocked && o.blocked[i] ? 1 : 0);
+    const edge = (i) => Math.max(0, Math.min(n, i));
+    const touches = (a, b) => before[edge(Math.ceil(b) + 1)] > before[edge(Math.floor(a))];
+    const secAt = (x) => {
+      const i = Math.floor(x),
+        j = Math.min(n - 1, i + 1);
+      return o.relSec[i] + (x - i) * (o.relSec[j] - o.relSec[i]);
+    };
+    const al = alignBeats(o.w, o.peaks, o.on, o.fs, touches).map((x) => (x == null ? null : secAt(x)));
+    const nOn = o.on.filter(Boolean).length;
+    out.beatsAligned = al.filter((t) => t != null).length;
+    out.beatsLeft = nOn - out.beatsAligned;
+
+    /** The intervals of one timing: index = the later beat. A beat with no time breaks the train, and so does a hole between two peaks. */
+    const intervals = (t) => {
+      const at = [],
+        rr = [],
+        tt = [];
+      for (let k = 1; k < t.length; k++) {
+        if (t[k] == null || t[k - 1] == null || touches(o.peaks[k - 1], o.peaks[k])) continue;
+        at.push(k);
+        rr.push(1000 * (t[k] - t[k - 1]));
+        tt.push(t[k]);
+      }
+      const keep = new Map();
+      for (const j of correctRR(rr, tt).keptIdx) keep.set(at[j], rr[j]);
+      return { keep, n: rr.length };
+    };
+    const A = intervals(al),
+      S = intervals(o.spineSec);
+    /** @type {Array<{ a: number, s: number, n: number, rr: number[] }>} */
+    const wins = Array.from({ length: full }, () => ({ a: 0, s: 0, n: 0, rr: [] }));
+    for (const [k, rr] of S.keep) {
+      if (!S.keep.has(k - 1) || !A.keep.has(k) || !A.keep.has(k - 1)) continue;
+      const g = wins[Math.floor((o.spineSec[k] - t0) / TC_WINDOW_SEC)];
+      if (!g) continue; // the rest after the last full window
+      g.n++;
+      g.a += (A.keep.get(k) - A.keep.get(k - 1)) ** 2;
+      g.s += (rr - S.keep.get(k - 1)) ** 2;
+      g.rr.push(rr);
+    }
+    const many = wins.filter((g) => g.n >= TC_PAIRS);
+    /* Rule 5 reads the median of `g.rr`: the intervals of the spine that are the later one of a pair of
+       this window. So it reads the same beats as the two values. */
+    const used = many.filter((g) => median(g.rr) >= TC_MIN_MEDIAN_MS);
+    out.windows = used.length;
+    out.windowsFastPulse = many.length - used.length;
+    if (many.length < TC_WINDOWS) return no('few-pairs');
+    if (used.length < TC_WINDOWS) return no('pulse-too-fast');
+    const spineMs = median(used.map((g) => Math.sqrt(g.s / g.n)));
+    /* THE 5 % COUNTS OVER THE WHOLE RECORD, as in the test: each interval of the spine, before any window
+       left for few pairs or for a fast pulse. The 100 ms reads the windows that stayed. */
+    if (!(spineMs <= TC_MAX_RMSSD_MS) || 1 - S.keep.size / S.n > TC_MAX_LEFT) return no('intervals-vary-too-much');
+    out.pairs = used.reduce((m, g) => m + g.n, 0);
+    out.rmssdAligned = +median(used.map((g) => Math.sqrt(g.a / g.n))).toFixed(1);
+    out.rmssdSpine = +spineMs.toFixed(1);
+    return out;
+  }
   // CVHR — Cyclic Variation of Heart Rate (Hayano), the autonomic cardiac correlate of
   // apnea/hypopnea recovery. OXYDEX-PULSE-RESOURCING §Phase 4: a FINGER PPG capture is the O2Ring's
   // own single-channel pleth, so its whole-record NN series can carry a real CVHR the ring's 1 Hz
@@ -9034,6 +9284,7 @@
     const flatSet = new Set(); // beats in a stretch where the ring wave was flat (`flatStretches`)
     /** @type {Array<[number, number]>} */
     let flatSpans = [];
+    const _pulseLess = []; // the pulse-less spans, for `timingCompare` only
     let nFlatJumps = 0;
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
@@ -9113,6 +9364,7 @@
             if (p >= s0 && p <= s1) refFlatSet.add(k);
           }
           markRinging(s0, s1);
+          _pulseLess.push([s0, s1]);
         }
         const isRing8 = !!(rec.spans && rec.spans[keepIdx[refIdxUsed]] && rec.spans[keepIdx[refIdxUsed]].eightBit);
         if (isRing8) flatSpans = flatStretches(raw, gapMask, cons.peaks, Tb, median(rr));
@@ -9159,6 +9411,9 @@
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
+    // The list before the removal, for `timingCompare` only: `keep` below makes new arrays.
+    const _found = cons.peaks;
+    let _removed = null;
     /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
        own count, and `bridged` keeps the interval over it out of the clean mask. */
     let nStepBeats = 0;
@@ -9174,6 +9429,7 @@
       for (const k of refSettleSet) bad.add(k);
       for (const k of flatSet) bad.add(k);
       nBeatsRemoved = bad.size;
+      _removed = bad;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -10450,8 +10706,39 @@
         : null;
     const dispHrBasis = dispHr == null ? null : hrIsEpochMedian ? 'median-of-epoch-rates' : td.hrBasis;
     const _siteFields = ppgSiteFields(rec);
+    /* The second timing runs last and for a finger record only. Everything of today is final here, and
+       the call changes none of it. `footHiHz` marks a source whose feet need their own band. */
+    const _timingCompare =
+      rec.site === 'finger' && !(rec.footHiHz > 0)
+        ? (function () {
+            const blocked = new Uint8Array(rec.n);
+            const maxStep = TIME_GAP_STEPS / rec.fs;
+            for (let i = 1; i < rec.n; i++) if (rec.relSec[i] - rec.relSec[i - 1] > maxStep) blocked[i - 1] = blocked[i] = 1;
+            // One held sample alone is the beat marker of a ring file, and it is no hole. Two or more are.
+            if (rec.gap) for (let i = 1; i < rec.n; i++) if (rec.gap[i] && rec.gap[i - 1]) blocked[i - 1] = blocked[i] = 1;
+            if (rec.stepAbsent) for (let i = 0; i < rec.n; i++) if (rec.stepAbsent[i]) blocked[i] = 1;
+            for (const [a, b] of [...flatSpans, ..._pulseLess, ...pinRanges]) blocked.fill(1, Math.max(0, a), b + 1);
+            const on = _found.map((_, k) => !(_removed && _removed.has(k)));
+            const spineKept = footSpineOK ? footSec : peakSec;
+            let j = 0;
+            return timingCompare({
+              w: bp,
+              peaks: _found,
+              on,
+              fs: rec.fs,
+              blocked,
+              relSec: rec.relSec,
+              spine: ppiSpine,
+              spineSec: on.map((v) => (v ? spineKept[j++] : null)),
+              refusal: hrvRefusal || noBeatCause,
+              clockSeam: _clockSeam
+            });
+          })()
+        : null;
 
     return {
+      // Present for a finger record only, so the result of each other record keeps its shape.
+      ...(_timingCompare ? { timingCompare: _timingCompare } : {}),
       source: rec.source || 'file',
       fname: rec.fname || '',
       /* NODE-EXPORT-DURATION-SEMANTICS §3 — carried through analyze because it is a property of the
@@ -11451,6 +11738,8 @@
     detectChannelsAsync,
     buildPPI,
     correctRR,
+    alignBeats,
+    timingCompare,
     beatSQI,
     beatConfidence,
     /* ADDITIVE EXPORT (DEEP-AUDIT-VI F3 port), mirroring ECGDex, which exports `detectCVHR` for the
@@ -12909,6 +13198,7 @@
         ...(r.timebase ? { timebase: r.timebase, timebaseSource: r.timebaseSource || null } : {})
       };
       out.hrv = {
+        ...(r.timingCompare ? { timingCompare: { ...r.timingCompare } } : {}),
         time: {
           meanRR: nz(r.meanRR),
           hr: nz(r.dispHr),
@@ -13449,6 +13739,7 @@
         deviceAgreementPct: r.validation && r.validation.usable ? r.validation.deviceAgreementPct : null
       },
       hrv: {
+        ...(r.timingCompare ? { timingCompare: { ...r.timingCompare } } : {}),
         time: {
           meanRR: r.meanRR,
           hr: r.dispHr,

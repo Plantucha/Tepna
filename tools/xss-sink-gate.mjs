@@ -292,6 +292,13 @@ const ALLOW = [
   },
   {
     file: 'ppgdex-app.js',
+    match: "$('secondTimingBody').innerHTML = note('This is a comparison. The main rMSSD of this page does not use it.') +",
+    opens: true,
+    reason:
+      'the card of the second pulse timing. Each name, value, unit and sentence passes _pgesc. The rest is literal markup and evBadge markup of the three literal row names of secondTiming. No file name and no text of a file reaches it.'
+  },
+  {
+    file: 'ppgdex-app.js',
     match: "$('cnTiles').innerHTML = cards.join('')",
     reason: 'the cards of the Across Nights page. They print the literal names and units of the metric list, finite numbers, and dates made from finite times. No file name reaches them.'
   },
