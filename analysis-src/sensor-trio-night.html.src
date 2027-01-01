@@ -162,10 +162,11 @@
          a night is solved; it never renders a default. -->
     <div class="chart-note ts-indep" id="tsIndep" style="margin:0 0 var(--sp-3,12px)"></div>
 
-    <div class="grid" style="grid-template-columns:repeat(6,1fr)">
+    <div class="grid" style="grid-template-columns:repeat(7,1fr)">
       <div class="kpi" id="kOverlap"><div class="kpi-label">Overlap</div><div class="kpi-val">—</div><div class="kpi-sub">all corners, aligned 1 Hz</div></div>
       <div class="kpi" id="kMethod"><div class="kpi-label">Method</div><div class="kpi-val">—</div><div class="kpi-sub">unweighted hat vs negative variance</div></div>
       <div class="kpi" id="kGate"><div class="kpi-label">Corner gates</div><div class="kpi-val">—</div><div class="kpi-sub">Verity harmonic · H10 lead</div><div class="ts-noev" id="kGateEv"></div></div>
+      <div class="kpi" id="kClock"><div class="kpi-label">Clock step between devices</div><div class="kpi-val">—</div><div class="kpi-sub">lag between the heart rates, over the night</div></div>
       <div class="kpi" id="kSource"><div class="kpi-label">Sources · H10 · Verity · O2Ring</div><div class="kpi-val">—</div><div class="kpi-sub">HR pipeline per corner</div></div>
       <div class="kpi" id="kSum"><div class="kpi-label">Σσ²</div><div class="kpi-val">—</div><div class="kpi-sub">over solved corners</div></div>
       <div class="kpi" id="kR"><div class="kpi-label">Correlation</div><div class="kpi-val">—</div><div class="kpi-sub">r HV · HO · VO</div></div>

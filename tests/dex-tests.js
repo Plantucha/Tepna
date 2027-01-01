@@ -52819,6 +52819,188 @@
       T.ok('🔴 ...says "stopped early" in an idle status, and reaches the export', /setStatus\( 'idle', 'stopped early · '/.test(flat) && /RESULT\.shortRun = short;/.test(flat));
       T.ok('CONTROL · the old lane, which put a failed job back with no limit, is gone', flat.indexOf('jobs.push(j); continue;') < 0);
     });
+    group('sensor-trio-gpu · a window that did not run, or a lost device, ends the run with its reason (Avocet #26950)', 'sensor-trio · gpu-honest', function (T) {
+      var src = (env.sources || {})['sensor-trio-gpu.js'] || '';
+      var page = (env.sources || {})['sensor-trio-power-analysis.js'] || '';
+      if (!src || !page) {
+        T.skip('the GPU file and its page are readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      /* The fake GPU answers at once, so the module runs with its `await`s taken out. `fill(run, f)`
+         writes the buffer of dispatch `run`; the smoke test of `init` is one dispatch. */
+      var sync = src.replace(/\basync function /g, 'function ').replace(/\bawait /g, '');
+      T.ok('the module runs without a promise in the test', !/\b(async|await) [a-z_]/i.test(sync.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+      function load(fill) {
+        var st = { runs: 0, asked: 0, destroyed: 0, lose: [], grant: true };
+        var device = function () {
+          return {
+            lost: {
+              then: function (f) {
+                st.lose.push(f);
+              }
+            },
+            destroy: function () {
+              st.destroyed++;
+            },
+            addEventListener: function () {},
+            createShaderModule: function () {
+              return {};
+            },
+            pushErrorScope: function () {},
+            popErrorScope: function () {
+              return null;
+            },
+            createComputePipeline: function () {
+              return {
+                getBindGroupLayout: function () {
+                  return {};
+                }
+              };
+            },
+            createBindGroup: function () {
+              return {};
+            },
+            queue: {
+              writeBuffer: function () {},
+              submit: function () {
+                st.runs++;
+              }
+            },
+            createBuffer: function (d) {
+              return {
+                destroy: function () {},
+                unmap: function () {},
+                mapAsync: function () {},
+                getMappedRange: function () {
+                  var f = new Float32Array(d.size / 4).fill(1.2);
+                  fill(st.runs, f);
+                  return f.buffer;
+                }
+              };
+            },
+            createCommandEncoder: function () {
+              return {
+                beginComputePass: function () {
+                  return { setPipeline: function () {}, setBindGroup: function () {}, dispatchWorkgroups: function () {}, end: function () {} };
+                },
+                copyBufferToBuffer: function () {},
+                finish: function () {}
+              };
+            }
+          };
+        };
+        var win = {};
+        var nav = {
+          gpu: {
+            requestAdapter: function () {
+              st.asked++;
+              return st.grant ? { info: {}, requestDevice: device } : null;
+            }
+          }
+        };
+        new Function('window', 'navigator', 'GPUBufferUsage', 'GPUMapMode', 'console', sync)(win, nav, {}, {}, { warn: function () {} });
+        st.G = win.TrioGPU;
+        return st;
+      }
+      function cell(st) {
+        try {
+          return st.G.runCell('resting', 0, 5, 0, 100, 0.9, 600, 2, null);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+      function rho(st) {
+        try {
+          return st.G.runRho(0, 0, 0, 100, 0.9, 600);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+
+      // a good run: one trial has a negative corner in each of its windows, one trial has one
+      var good = load(function (run, f) {
+        if (run !== 2) return;
+        for (var w = 0; w < 5; w++) f[w * 3] = -1;
+        f[5 * 3 + 1] = -1;
+      });
+      T.eq('good · init takes the GPU', good.G.init(), true);
+      var c = cell(good);
+      T.eq('good · the negative windows', JSON.stringify(c.negCount), JSON.stringify({ o2: 5, h10: 1, verity: 0 }));
+      T.eq('good · all windows are counted', JSON.stringify(c.negTot), JSON.stringify({ o2: 500, h10: 500, verity: 500 }));
+      T.eq(
+        'good · the empty and the thin trials',
+        JSON.stringify([c.medNone, c.medThin]),
+        JSON.stringify([
+          { o2: 1, h10: 0, verity: 0 },
+          { o2: 0, h10: 1, verity: 0 }
+        ])
+      );
+      T.eq('good · the ρ leg', JSON.stringify(rho(good)), JSON.stringify({ neg: 0, count: 100 }));
+      T.eq('good · the lane stays ready', JSON.stringify([good.G.ready, good.G.why, good.G.init(), good.asked]), JSON.stringify([true, 'ok', true, 1]));
+
+      // a buffer that the shader did not write
+      var zeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      zeros.G.init();
+      T.eq('🔴 zeros · the cell throws with the count', cell(zeros), 'THROWS 500 of 500 windows did not run on the GPU');
+      T.eq(
+        '🔴 zeros · the lane is not ready, and the reason stays',
+        JSON.stringify([zeros.G.ready, zeros.G.why]),
+        JSON.stringify([false, 'the last GPU run failed: 500 of 500 windows did not run on the GPU'])
+      );
+      T.eq('zeros · the old device is released', zeros.destroyed, 1);
+      T.eq('zeros · a call before a new init throws the reason', rho(zeros).indexOf('THROWS WebGPU is not ready: the last GPU run failed'), 0);
+      T.eq('🔴 zeros · the next run asks for a device again', JSON.stringify([zeros.G.init(), zeros.asked, zeros.G.why]), JSON.stringify([true, 2, 'ok']));
+
+      var rhoZeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      rhoZeros.G.init();
+      T.eq('🔴 zeros · the ρ leg throws too', rho(rhoZeros), 'THROWS 100 of 100 windows did not run on the GPU');
+
+      // one bad value in a good buffer, in each corner and of each kind
+      [0, NaN, Infinity].forEach(function (bad) {
+        [0, 1, 2].forEach(function (k) {
+          var one = load(function (run, f) {
+            if (run === 2) f[77 * 3 + k] = bad;
+          });
+          one.G.init();
+          T.eq('🔴 one window with ' + bad + ' in corner ' + k, cell(one), 'THROWS 1 of 500 windows did not run on the GPU');
+        });
+      });
+
+      // a lost device, and no adapter at the next run
+      var lost = load(function (run) {
+        if (run === 2) throw new Error('mapping aborted');
+      });
+      lost.G.init();
+      T.eq('lost in a run · the run throws', cell(lost), 'THROWS mapping aborted');
+      lost.grant = false;
+      T.eq('🔴 lost · the next init fails, so the page takes the CPU pool', JSON.stringify([lost.G.init(), lost.G.ready, lost.G.why]), JSON.stringify([false, false, 'no WebGPU adapter granted']));
+
+      var idle = load(function () {});
+      idle.G.init();
+      idle.lose[0]({ message: 'driver reset' });
+      T.eq('🔴 lost between two runs · the notice is enough', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([false, 'device lost: driver reset']));
+      T.eq('lost · a new device comes', idle.G.init(), true);
+      idle.lose[0]({ message: 'late notice' });
+      T.eq('a late notice of the old device does not stop the new one', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([true, 'ok']));
+
+      var smoke = load(function (run, f) {
+        if (run === 1) f.fill(0);
+      });
+      T.eq('zeros in the start test · no GPU lane', JSON.stringify([smoke.G.init(), smoke.G.why]), JSON.stringify([false, 'smoke test threw: 256 of 256 windows did not run on the GPU']));
+
+      // the page: the lane is chosen one time in a run, and the figures keep the name of their lane
+      var flat = page.replace(/\s+/g, ' ');
+      T.eq('🔴 a run chooses its lane one time', flat.split('await TrioGPU.init()').length - 1, 1);
+      var lane = new Function('TrioGPU', 'ranLane', 'window', page.slice(page.indexOf('  window.__trioLane = '), page.indexOf('  window.__trioRunSync = ')) + '\nreturn window.__trioLane();');
+      T.eq('🔴 a device lost after the run does not rename its lane', lane({ ready: false }, 'webgpu', {}), 'webgpu');
+      T.eq('before a run the device answers', JSON.stringify([lane({ ready: true }, null, {}), lane({ ready: false }, null, {})]), JSON.stringify(['webgpu', 'cpu-pool']));
+      T.ok('the GPU lane is named after the result is built', /assembleResult\(dyn, rest, rhoS, real, GPU_OK\); if \(GPU_OK\) ranLane = 'webgpu';/.test(flat));
+    });
+
     group('sensor-trio pages · the worker sends its full answer, a companion is kept, and a resume mixes no two sweeps (Avocet #26088)', 'sensor-trio · power-repairs', function (T) {
       var S = env.sources || {},
         src = S['sensor-trio-power-analysis.js'],
@@ -80193,7 +80375,9 @@
          handler body. Without them its pooled counts were not numbers. Surfaced on purpose. */
       /* pat-feasibility-worker.js 28 -> 29 on 2026-12-25 (recorded clock seams): the payload gains `seams`, what
          each stream's seam file says. Both PAT pages read `seams.text` in a helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 51 -> 59 on 2026-12-25 (TR-1): the payload gains the clock step check, its text and
+         the seam files. The night page reads them in `clockCard` and `clockStepOut`. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 59, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -80616,6 +80800,345 @@
         T.ok('the export carries the reason', /cornerReason: real\.cornerReason \|\| null/.test(nsrc), 'the download must say why too');
       }
     );
+
+    /* ════ TRIO WORKER — A DEVICE CLOCK THAT STEPS DURING THE NIGHT ══════════════════════════════
+       A step inside the night moves one device against the other two for the rest of it, and the hat then
+       reads the lag as device error. The seam files list only the steps that a capture host saw, so the
+       worker reads the lag itself. `none` and `unread` are two states: a flat heart rate shows no lag, and
+       a page that calls that "no step" says more than it knows (Tern #26656). Made-up nights only. */
+    group('trio worker — a clock step inside the night refuses, and a night that cannot be read says so (§∅)', 'sensor-trio-worker · trio · clock · realm · §∅ · known-answer', function (T) {
+      var wsrc = (env.sources && env.sources['sensor-trio-worker.js']) || '';
+      T.ok('the worker is readable in this lane', !!wsrc, wsrc.length + 'B');
+      if (!wsrc) return;
+      var W = null,
+        evalErr = '',
+        kit = (env.sources && env.sources['analysis-stats.js']) || '';
+      T.ok('the statistics kit is readable in this lane', !!kit, kit.length + 'B');
+      if (!kit) return;
+      try {
+        /* The groups run synchronously: the stub files give plain text, so each `await` can go. */
+        var self = { postMessage: function () {} };
+        new Function('self', 'window', 'globalThis', 'module', kit)(self, self, self, undefined);
+        W = new Function(
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          'performance',
+          'navigator',
+          wsrc.replace(/\basync function/g, 'function').replace(/\bawait /g, '') +
+            '\n; return { clockStep: clockStep, clockStepText: clockStepText, seamFileCount: seamFileCount, stepMove: _stepMove, stepLag: _stepLag, stepSeries: _stepSeries, runRealNight: runRealNight };'
+        )(
+          self,
+          function () {},
+          function () {},
+          {
+            now: function () {
+              return 0;
+            }
+          },
+          { hardwareConcurrency: 4 }
+        );
+      } catch (e) {
+        evalErr = e.constructor.name + ': ' + e.message;
+      }
+      T.ok('the worker SOURCE evaluates in a reconstructed realm', !evalErr, evalErr);
+      if (evalErr) return;
+
+      /* one heart, and a device that reads it with its own delay, error, clock step and clock rate */
+      var seed = 1;
+      function u() {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      }
+      function g() {
+        return Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+      }
+      function heart(N, sd) {
+        var x = [],
+          s = 0,
+          m = 0,
+          surge = 0,
+          p = 0,
+          k = Math.exp(-1 / 300),
+          k2 = Math.exp(-1 / 40);
+        for (var i = 0; i < N; i++) {
+          s = k * s + Math.sqrt(1 - k * k) * g();
+          m = k2 * m + Math.sqrt(1 - k2 * k2) * g();
+          if (u() < 1 / 900) surge = 1;
+          surge *= Math.exp(-1 / 12);
+          p += (2 * Math.PI * (1 + 0.1 * g())) / 4.2;
+          x.push(60 + sd * (0.8 * s + 0.6 * m) + 3 * sd * surge + 0.5 * sd * Math.sin(p));
+        }
+        return x;
+      }
+      var T0 = Date.UTC(2026, 5, 14, 22, 0, 0) / 1000;
+      function dev(x, o) {
+        var r = new Map(),
+          c = 0,
+          k = Math.exp(-1 / 4);
+        for (var i = 0; i < x.length; i++) {
+          c = k * c + Math.sqrt(1 - k * k) * g();
+          var t = i - o.delay,
+            j = Math.floor(t);
+          if (j < 0 || j + 1 >= x.length) continue;
+          r.set(T0 + Math.floor(i + (i >= o.at ? o.step || 0 : 0) + i * (o.ppm || 0) * 1e-6), x[j] * (1 - t + j) + x[j + 1] * (t - j) + o.err * c);
+        }
+        return r;
+      }
+      var H = 3 * 3600,
+        MID = 1.5 * 3600;
+      function night(sd, h, v, o, m) {
+        seed = 4242;
+        var x = heart(H, sd),
+          out = {
+            h10: dev(x, Object.assign({ delay: 0, err: 0.4, at: MID }, h)),
+            verity: dev(x, Object.assign({ delay: 0.6, err: 1, at: MID }, v)),
+            o2: dev(x, Object.assign({ delay: 3, err: 1.2, at: MID }, o))
+          };
+        if (m) out.forehead = dev(x, Object.assign({ delay: 1, err: 1, at: MID }, m));
+        return out;
+      }
+      var TRIO = ['h10', 'verity', 'o2'];
+
+      /* ── the detector ── */
+      var quiet = W.clockStep(night(4), TRIO);
+      T.eq('three steady clocks give no step', quiet.state, 'none');
+      T.ok('most of that night was read', quiet.read > 0.6, 'read ' + quiet.read);
+      T.eq('no step has no size and no device', [quiet.moveS, quiet.moved], [null, null]);
+      ['h10', 'verity', 'o2'].forEach(function (k, i) {
+        var a = [{}, {}, {}];
+        a[i] = { step: 5 };
+        var r = W.clockStep(night(4, a[0], a[1], a[2]), TRIO);
+        T.eq('a 5 s step of ' + k + ' is a step, and it names ' + k, [r.state, r.moved], ['step', k]);
+        T.ok('its size is 5 s', Math.abs(r.moveS - 5) < 0.7, 'read ' + r.moveS);
+      });
+      T.eq('a 5 s step back is a step too', W.clockStep(night(4, { step: -5 }), TRIO).state, 'step');
+      var two = W.clockStep(night(4, { step: 5 }, { step: 8 }), TRIO);
+      T.eq('two devices with different steps refuse, and no one device gets the blame', [two.state, two.moved], ['step', null]);
+      var opp = W.clockStep(night(4, { step: 5 }, { step: -5 }), TRIO);
+      T.eq('5 s and -5 s refuse too', [opp.state, opp.moved], ['step', null]);
+      T.eq('a clock that runs 100 ppm fast is not a step', W.clockStep(night(4, {}, {}, { ppm: 100 }), TRIO).state, 'none');
+      T.eq('a 1 s step is below the limit and gives no step', W.clockStep(night(4, { step: 1 }), TRIO).state, 'none');
+      var flat = W.clockStep(night(0.5, { step: 5 }), TRIO);
+      T.eq('a flat night is UNREAD, and never "none"', [flat.state, flat.read, flat.moveS], ['unread', 0, null]);
+      var fourN = night(4, { step: 5 }, {}, {}, {});
+      T.eq('four devices: the one that steps is named', W.clockStep(fourN, TRIO.concat('forehead')).moved, 'h10');
+      T.eq('one absent device: the other three still find it', W.clockStep(fourN, ['h10', 'verity', 'forehead']).moved, 'h10');
+      T.eq('two devices cannot close a lag, so they are unread', W.clockStep(night(4, { step: 5 }), ['h10', 'verity']).state, 'unread');
+
+      /* Each pair shares a rhythm of its own, and the three lags (0, 0 and 8 s) contradict each other. */
+      seed = 99;
+      var P = dev(heart(H, 4), { delay: 0, err: 0.4, at: MID }),
+        Q = dev(heart(H, 4), { delay: 0, err: 0.4, at: MID }),
+        rx = heart(H, 4),
+        R0 = dev(rx, { delay: 0, err: 0.4, at: MID }),
+        R8 = dev(rx, { delay: 8, err: 0.4, at: MID });
+      function mix(a, b) {
+        var r = new Map();
+        a.forEach(function (v, k) {
+          if (b.has(k)) r.set(k, (v + b.get(k)) / 2);
+        });
+        return r;
+      }
+      T.eq('three clear lags that contradict each other are not read', W.clockStep({ h10: mix(P, Q), verity: mix(P, R0), o2: mix(Q, R8) }, TRIO).state, 'unread');
+      T.eq('and the same mix with lags that agree is read', W.clockStep({ h10: mix(P, Q), verity: mix(P, R0), o2: mix(Q, R0) }, TRIO).state, 'none');
+
+      /* ── a lag is read only when its place holds: each block alone has a clear peak here ── */
+      function curve(at) {
+        var y = new Float64Array(151);
+        for (var i = 0; i < 151; i++) y[i] = 0.02 * Math.sin(i * 1.7) + Math.exp(-Math.pow(i - 75 - at, 2) / 8);
+        return y;
+      }
+      var same = W.stepLag([3, 3.1, 2.9, 3, 3.1, 2.9].map(curve), 0.35);
+      T.ok('six blocks with one peak give its lag', same != null && Math.abs(same - 3) < 0.1, String(same));
+      T.eq('six blocks with peaks from -1 s to 7 s give no lag', W.stepLag([-1, 7, 1, 6, 0, 5].map(curve), 0.35), null);
+      T.eq('three blocks are too few', W.stepLag([3, 3, 3].map(curve), 0.35), null);
+
+      /* ── the size of a move: the error of one peak alone does not make a step ── */
+      T.eq('one pair still: the mean of the other two', W.stepMove(-0.34, 0.94, 1.54), { s: 1.24, of: 2 });
+      T.eq('the first device moves', W.stepMove(-5, -5.2, -0.2).of, 0);
+      T.eq('the second device moves', W.stepMove(5, 0.1, -4.9).of, 1);
+      var noPair = W.stepMove(-3.3, -5, -2);
+      T.ok('no pair still: the largest pair after the three add up', Math.abs(noPair.s - 5.1) < 1e-9 && noPair.of === null, JSON.stringify(noPair));
+
+      /* ── one breath is not a clock step (Tern #26698) ── */
+      /* Beats and not a smooth curve: a breath of about 5 s, larger than the rest of the heart rate, puts a second
+         peak one breath away. The one-look check called each of these five nights a step of about 5 s. */
+      function breathNight(sd0, br, rsa, slow, step) {
+        seed = sd0;
+        var maps = [new Map(), new Map(), new Map()],
+          last = [0, 0, 0],
+          x = 0,
+          ph = 0,
+          t = 0,
+          per = br;
+        while (t < H) {
+          var rr = 60 / (50 + x + 4 * Math.sin(t / 4000) + rsa * Math.sin(ph));
+          t += rr;
+          ph += (2 * Math.PI * rr) / per;
+          per = Math.max(2, per + ((br - per) * rr) / 30 + 0.12 * br * Math.sqrt(rr / 30) * g());
+          x += (-x * rr) / 60 + slow * Math.sqrt(rr / 30) * g();
+          for (var q = 0; q < 3; q++) {
+            var at = t + [0, 0.25, 0.3][q] + [0.003, 0.012, 0.02][q] * g();
+            if (last[q]) maps[q].set(T0 + Math.floor(at + (q === 0 && t >= MID ? step : 0)), 60 / (at - last[q]));
+            last[q] = at;
+          }
+        }
+        return { h10: maps[0], verity: maps[1], o2: maps[2] };
+      }
+      var breath = [3, 5, 9, 11, 17].map(function (n) {
+        return W.clockStep(breathNight(n * 1009, 5, 2, 0.3, 0), TRIO);
+      });
+      T.eq(
+        'five flat nights with a 5 s breath and no step: none is a step',
+        breath.map(function (r) {
+          return [r.state, r.moveS, r.moved];
+        }),
+        breath.map(function () {
+          return ['unread', null, null];
+        })
+      );
+      T.ok(
+        '  ... and each keeps the size of the move that the second look did not find',
+        breath.every(function (r) {
+          return Math.abs(r.doubtS - 5) < 1;
+        }),
+        breath
+          .map(function (r) {
+            return r.doubtS;
+          })
+          .join(' ')
+      );
+      T.eq(
+        'two nights with a breath of 6.5 s, which a second look over 5 s calls a step',
+        [13, 14].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 6.5, 4, 0.5, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      T.eq(
+        'two nights with a breath of 5.5 s, which a second look with one mean calls a step',
+        [13, 28].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 5.5, 2, 0.2, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      var wave = new Map();
+      for (var w = 0; w < 1200; w++) wave.set(w, 60 + 4 * Math.sin((2 * Math.PI * w) / 5.5));
+      var leftOf = function (twice) {
+        return Math.max.apply(
+          null,
+          Array.from(W.stepSeries(wave, 0, 1200, 4, twice))
+            .slice(100, 1100)
+            .map(Math.abs)
+        );
+      };
+      T.ok('the second mean takes out a breath of 5.5 s that one mean lets through', leftOf(false) > 0.5 && leftOf(true) < 0.25, leftOf(false) + ' then ' + leftOf(true) + ' of 4 bpm');
+      var breathStep = W.clockStep(breathNight(1009, 5, 3, 0.7, 5), TRIO);
+      T.eq('the same breath over a normal heart rate: a real 5 s step stays a step', [breathStep.state, breathStep.moved, breathStep.doubtS], ['step', 'h10', null]);
+      T.ok('  ... of 5 s', Math.abs(breathStep.moveS - 5) < 0.7, 'moveS ' + breathStep.moveS);
+
+      /* ── the seam file ── */
+      var HEAD = '# stream=ecg rule=clock-seam bound_ms=500 unit=ms\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n',
+        ROW = '2026-06-14T23:00:00.000;100;5000;1000;4000;0;3600000\n';
+      T.eq('two seam rows and their limit', W.seamFileCount(HEAD + ROW + ROW), { count: 2, limitS: 0.5, reason: null });
+      T.eq('a file with a header and no row is a count of 0', W.seamFileCount(HEAD), { count: 0, limitS: 0.5, reason: null });
+      T.eq('no file is not a count of 0', W.seamFileCount(null), { count: null, limitS: null, reason: 'no seam file' });
+      T.eq('a file of another kind is not a count of 0', W.seamFileCount('hello\n'), { count: null, limitS: null, reason: 'the seam file could not be read' });
+      T.eq('a file with rows and no stated limit has no limit', W.seamFileCount(HEAD.split('\n')[1] + '\n' + ROW), { count: 1, limitS: null, reason: null });
+
+      /* ── what the pages print ── */
+      var seams = { h10: W.seamFileCount(HEAD + ROW), verity: W.seamFileCount(null), o2: W.seamFileCount(null) },
+        tQuiet = W.clockStepText(quiet, seams, TRIO),
+        tFlat = W.clockStepText(flat, seams, TRIO),
+        tTwo = W.clockStepText(two, seams, TRIO);
+      T.ok('no step: the read percentage is on the page', tQuiet.sub.indexOf(Math.round(quiet.read * 100) + ' % of the night was read') === 0, tQuiet.sub);
+      T.ok(
+        'no step: the page says what the check cannot see',
+        /below 1\.5 s/.test(tQuiet.sub) && /all devices together/.test(tQuiet.sub) && /goes back within about an hour/.test(tQuiet.sub) && /first or the last 15 min/.test(tQuiet.sub),
+        tQuiet.sub
+      );
+      T.eq('unread: amber, and not "no step"', [tFlat.val, tFlat.tone], ['not checked', 'warn']);
+      var tBreath = W.clockStepText(breath[0], seams, TRIO),
+        tLittle = W.clockStepText(Object.assign({}, quiet, { read: 0.002 }), seams, TRIO);
+      T.eq('a move that a second look did not find: amber, not checked', [tBreath.val, tBreath.tone], ['not checked', 'warn']);
+      T.ok(
+        '  ... the page gives the size, and says that a breath can look like a step',
+        /seemed to move by 5\.\d s, and a second look did not find that\. A breath can look like a step/.test(tBreath.sub),
+        tBreath.sub
+      );
+      T.ok('unread: a heart rate that repeats itself is a named reason', /a heart rate that repeats itself/.test(tFlat.sub), tFlat.sub);
+      T.eq('a part below half a percent: the headline does not read 0 % either', tLittle.val, 'no step in the <1 % that was read');
+      [
+        [0.08, 'no step in the 8 % that was read', 'warn'],
+        [0.49, 'no step in the 49 % that was read', 'warn'],
+        [0.5, 'no step found', 'good'],
+        [1, 'no step found', 'good']
+      ].forEach(function (c) {
+        var t = W.clockStepText(Object.assign({}, quiet, { read: c[0] }), seams, TRIO);
+        T.eq('🔴 the headline of a night read to ' + c[0], [t.val, t.tone], [c[1], c[2]]);
+      });
+      T.ok('a part below half a percent does not read as 0 %', /^less than 1 % of the night was read/.test(tLittle.sub), tLittle.sub);
+      T.ok('a step that no one device explains blames no device', !/moved against the other two/.test(tTwo.sub) && tTwo.tone === 'bad', tTwo.sub);
+      T.ok('the seam line names the count, the limit and the absent files', /H10 1 \(only steps above 0\.5 s have a row\) · Verity unknown \(no seam file\)/.test(tQuiet.sub), tQuiet.sub);
+
+      /* ── one whole night through the worker, from three device files ── */
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      function file(map, row) {
+        var L = ['head'];
+        Array.from(map.keys())
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .forEach(function (k) {
+            L.push(row(new Date(k * 1000), map.get(k).toFixed(2)));
+          });
+        var text = L.join('\n');
+        return {
+          text: function () {
+            return text;
+          }
+        };
+      }
+      function semi(d, hr) {
+        return d.toISOString().replace('Z', '') + ';' + hr;
+      }
+      function ring(d, hr) {
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) + ' ' + p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ',97,' + hr;
+      }
+      function run(n) {
+        return W.runRealNight({
+          reqId: 1,
+          label: 'made-up',
+          files: {
+            h10: file(n.h10, semi),
+            verityHR: file(n.verity, semi),
+            o2: file(n.o2, ring),
+            h10ecgSeams: {
+              text: function () {
+                return HEAD + ROW;
+              }
+            }
+          }
+        });
+      }
+      var good = run(night(4)),
+        bad = run(night(4, {}, { step: 5 })),
+        dull = run(night(0.5));
+      T.ok('a night with steady clocks is solved', !good.skip && good.sigma && good.sigma.h10 != null, good.reason || JSON.stringify(good.sigma));
+      T.eq('and it carries the check', [good.clockStep && good.clockStep.state, good.clockText && good.clockText.val, good.seamFiles && good.seamFiles.h10.count], ['none', 'no step found', 1]);
+      T.eq('a night with a 5 s step is refused under its own name', [bad.skip, bad.failure, bad.clockStep && bad.clockStep.moved], [true, 'clock-step', 'verity']);
+      T.ok('the refusal gives the size and has no figure', /^clock-step: .* moved by [45]\.\d s during the night, and the Verity moved/.test(bad.reason || '') && bad.sigma == null, bad.reason);
+      var page = (env.sources && env.sources['sensor-trio-night.js']) || '';
+      T.ok(
+        'the page gives the clock step as the reason of the missing HR ratio, and no Verity failure',
+        /'clock-step'\s*\? 'no HR ratio — a clock step stopped the night before this gate'/.test(page) && /real\.failure !== 'clock-step'\s*\? real\.failure\s*: null/.test(page),
+        page.length + 'B'
+      );
+      T.eq('an unread night is not refused for a step, and says so', [dull.failure === 'clock-step', dull.clockText && dull.clockText.val], [false, 'not checked']);
+    });
 
     /* ════ PAT worker — AN ABSENT QUANTITY SAYS WHY, AND SAYS IT ONCE ════════════════════════════
        Three PAT quantities left `coupledPAT` / `packCp` as a bare `NaN` whenever they could not be
@@ -254576,6 +255099,709 @@
       T.eq('CONTROL · a counter in each row places no row by estimate', parse(400), '[0,0]');
     });
 
+    /* ── A SECOND WAY TO TIME EACH PULSE (`hrv.timingCompare`, a finger record only) ─────────────────
+       Each wave here is made in the test, so the true time of each beat is known. They test the code, and
+       they show nothing about a real finger. */
+    var TIMING_CASES = {
+      rng: function (a) {
+        return function () {
+          a = (a + 0x6d2b79f5) | 0;
+          var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      },
+      gauss: function (seed) {
+        var u = TIMING_CASES.rng(seed);
+        return function () {
+          return Math.sqrt(-2 * Math.log(1 - u())) * Math.cos(2 * Math.PI * u());
+        };
+      },
+      /** Beat times in s. `rr(t, k)` gives the next interval in ms; the default has a swing with the breath and a white part. */
+      beats: function (sec, rr, seed) {
+        var g = TIMING_CASES.gauss(seed || 3);
+        var f =
+          rr ||
+          function (t) {
+            return 900 + 20 * Math.sin(2 * Math.PI * 0.25 * t) + 12 * g();
+          };
+        var t = [0.7];
+        while (t[t.length - 1] < sec - 1.5) t.push(t[t.length - 1] + f(t[t.length - 1], t.length, g) / 1000);
+        return t;
+      },
+      /** A pulse wave. `delay(t)` in s, `late(t)` the place of the second hill, `foot` in ms and `dip`: a small dip at a random place before the rise. */
+      wave: function (beats, sec, fs, o) {
+        o = o || {};
+        var x = new Float32Array(Math.round(sec * fs)),
+          g = TIMING_CASES.gauss(7),
+          h = TIMING_CASES.gauss(1007);
+        var hill = function (c, w, a, v) {
+          for (var i = Math.max(0, Math.ceil((c - 5 * w) * fs)); i <= Math.min(x.length - 1, (c + 5 * v) * fs); i++) {
+            var s = i / fs < c ? w : v;
+            x[i] += a * Math.exp(-0.5 * Math.pow((i / fs - c) / s, 2));
+          }
+        };
+        beats.forEach(function (b) {
+          var t = b + (o.delay ? o.delay(b) : 0);
+          hill(t + 0.2, 0.055, 1, 0.1);
+          hill(t + 0.2 + (o.late ? o.late(b) : 0.3), 0.06, 0.4, 0.06);
+          if (o.foot) hill(t + 0.04 + (o.foot * g()) / 1000, 0.03, -o.dip, 0.03);
+        });
+        var noise = o.noise == null ? 0.05 : o.noise;
+        for (var i = 0; i < x.length; i++) x[i] += noise * h();
+        return x;
+      },
+      rec: function (x, fs, more) {
+        var rel = new Float64Array(x.length);
+        for (var i = 0; i < x.length; i++) rel[i] = i / fs;
+        return Object.assign({ n: x.length, fs: fs, ch: [x], relSec: rel, t0Ms: Date.UTC(2026, 0, 1, 1), durSec: x.length / fs, site: 'finger' }, more || {});
+      },
+      /** The input of `timingCompare` with the true beats as the spine, so a leg on a rule needs no detector. */
+      input: function (beats, x, fs, more) {
+        var r = TIMING_CASES.rec(x, fs);
+        return Object.assign(
+          {
+            w: x,
+            fs: fs,
+            relSec: r.relSec,
+            blocked: new Uint8Array(x.length),
+            peaks: beats.map(function (b) {
+              return Math.round((b + 0.2) * fs);
+            }),
+            on: beats.map(function () {
+              return true;
+            }),
+            spine: 'foot',
+            spineSec: beats.map(function (b) {
+              return b + 0.04;
+            }),
+            refusal: null,
+            clockSeam: false
+          },
+          more || {}
+        );
+      },
+      /** The true value: the median over the full windows of 5 min. */
+      truth: function (beats, sec) {
+        var by = [];
+        for (var k = 2; k < beats.length; k++) {
+          var w = Math.floor(beats[k] / 300);
+          if (w < Math.floor(sec / 300)) (by[w] = by[w] || []).push(1000 * (beats[k] - 2 * beats[k - 1] + beats[k - 2]));
+        }
+        var v = by
+          .map(function (d) {
+            return Math.sqrt(
+              d.reduce(function (a, b) {
+                return a + b * b;
+              }, 0) / d.length
+            );
+          })
+          .sort(function (a, b) {
+            return a - b;
+          });
+        return (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2;
+      },
+      near: function (v, want, by) {
+        return typeof v === 'number' && Math.abs(v - want) <= by;
+      }
+    };
+    group('PpgDex · the whole pulse shape times a beat, and it hides no real change', 'ppgdex-dsp · timing-compare · known-answer', function (T) {
+      var P = env.PPGDSP,
+        C = TIMING_CASES,
+        fs = 125,
+        sec = 360;
+      if (!P || typeof P.alignBeats !== 'function') {
+        T.ok('the PpgDex DSP exports alignBeats', false);
+        return;
+      }
+      var none = function () {
+        return false;
+      };
+      /** One time in s for each beat, or null. */
+      var times = function (beats, x, touches, on) {
+        var q = C.input(beats, x, fs);
+        return P.alignBeats(x, q.peaks, on || q.on, fs, touches || none).map(function (v) {
+          return v == null ? null : v / fs;
+        });
+      };
+      /** The slope and the mean of `y` against `x`. */
+      var line = function (x, y) {
+        var n = x.length,
+          mx = 0,
+          my = 0,
+          a = 0,
+          b = 0;
+        for (var i = 0; i < n; i++) (mx += x[i] / n), (my += y[i] / n);
+        for (i = 0; i < n; i++) (a += (x[i] - mx) * (y[i] - my)), (b += (x[i] - mx) * (x[i] - mx));
+        return { slope: a / b, mean: my };
+      };
+      var mean = function (v) {
+        return v.reduce(function (a, b) {
+          return a + b / v.length;
+        }, 0);
+      };
+
+      // A REAL STEP OF 20 ms in the delay of the pulse stays in the times.
+      var b = C.beats(sec);
+      var at = times(
+        b,
+        C.wave(b, sec, fs, {
+          delay: function (t) {
+            return t > 180 ? 0.02 : 0;
+          }
+        })
+      );
+      var late = function (from, to) {
+        return mean(
+          b
+            .map(function (t, k) {
+              return at[k] != null && t > from && t < to ? 1000 * (at[k] - t) : null;
+            })
+            .filter(function (v) {
+              return v != null;
+            })
+        );
+      };
+      var near = late(181, 200) - late(160, 179);
+      T.ok('a real step of 20 ms in the delay stays in the times of the beats beside it', C.near(near, 20, 1), 'step=' + near);
+
+      // A SLOW CHANGE OF THE SHAPE gives no trend in the intervals.
+      at = times(
+        b,
+        C.wave(b, sec, fs, {
+          late: function (t) {
+            return 0.3 + (0.06 * t) / sec;
+          }
+        })
+      );
+      var off = [];
+      for (var k = 1; k < b.length; k++) if (at[k] != null && at[k - 1] != null) off.push(1000 * (at[k] - at[k - 1] - (b[k] - b[k - 1])));
+      T.ok('ANTI-VACUITY · almost each beat of the slow change has a time', off.length > 0.95 * b.length, off.length + ' of ' + b.length);
+      T.ok('a slow change of the pulse shape gives no wrong trend: the mean interval is right within 0.1 ms', Math.abs(mean(off)) < 0.1, 'mean=' + mean(off));
+
+      // REAL CHANGES FROM BEAT TO BEAT keep their size.
+      [10, 30, 60].forEach(function (ms) {
+        var c = C.beats(sec, function (_t, _k, g) {
+          return 900 + ms * g();
+        });
+        var v = times(c, C.wave(c, sec, fs)),
+          x = [],
+          y = [];
+        for (var i = 1; i < c.length; i++) if (v[i] != null && v[i - 1] != null) x.push(c[i] - c[i - 1]), y.push(v[i] - v[i - 1]);
+        var s = line(x, y).slope;
+        T.ok('a real change of ' + ms + ' ms from beat to beat keeps its size: the slope is 0.95 to 1.05', x.length > 300 && s >= 0.95 && s <= 1.05, 'slope=' + s + ' n=' + x.length);
+      });
+
+      // A PLACE FAR FROM THE START is no match. A hill before the rise pulls the start of this beat away, and the fit wants to go back over 0.05 s.
+      var pulled = C.wave(b, sec, fs),
+        hill = b[200] + 0.03;
+      for (var p = Math.ceil((hill - 0.3) * fs); p < (hill + 0.3) * fs; p++) pulled[p] += 0.5 * Math.exp(-0.5 * Math.pow((p / fs - hill) / 0.03, 2));
+      at = times(b, pulled);
+      T.ok('a beat that must move more than 0.05 s from its start has no time', at[200] === null && at[190] != null && at[210] != null, 'at=' + (at[200] - b[200]));
+
+      // ABSENCE: the edge of the record, a hole, a beat that left, and a beat with no neighbors.
+      var x0 = C.wave(b, sec, fs);
+      var hole = 180;
+      at = times(b, x0, function (p, q) {
+        return q >= hole * fs && p <= (hole + 2) * fs;
+      });
+      var close = b
+        .map(function (t, i) {
+          return i;
+        })
+        .filter(function (i) {
+          return b[i] + 0.55 > hole && b[i] + 0.1 < hole + 2;
+        });
+      T.ok('ANTI-VACUITY · the hole has beats beside it', close.length >= 2, close.length + '');
+      T.ok(
+        'each beat beside a hole has no time',
+        close.every(function (i) {
+          return at[i] === null;
+        }),
+        JSON.stringify(
+          close.map(function (i) {
+            return at[i];
+          })
+        )
+      );
+      T.ok('…and a beat 5 s away keeps its time', at[close[0] - 6] != null && at[close[close.length - 1] + 6] != null);
+      T.eq('the first beat has no beat before it, so it has no time', at[0], null);
+      var on = b.map(function (_t, i) {
+        return i !== 100;
+      });
+      at = times(b, x0, none, on);
+      T.ok('a beat that the main program took out gets no time, and the next beat keeps its own', at[100] === null && at[101] != null);
+      /* One blocked sample 0.25 s before a beat stands outside its window, and the rise reads over it. One
+         sample 0.42 s after a beat stands in its window and after its top. Each of the two takes the beat out. */
+      var only = function (sec0) {
+        return function (p, q) {
+          return q >= sec0 * fs && p <= sec0 * fs;
+        };
+      };
+      at = times(b, x0, only(b[150] - 0.25));
+      T.ok('a blocked sample before the window of a beat takes this beat out', at[150] === null && at[151] != null && at[149] != null);
+      at = times(b, x0, only(b[150] + 0.42));
+      T.ok('…and so does one after its top, in its window', at[150] === null && at[149] != null && at[152] != null);
+      // The first beat has no place, so `i < 22` gives 21 beats, and each of them has 20 neighbors.
+      var first = function (n) {
+        return times(
+          b,
+          x0,
+          none,
+          b.map(function (_t, i) {
+            return i < n;
+          })
+        ).filter(function (v) {
+          return v != null;
+        }).length;
+      };
+      T.eq('21 beats have 20 neighbors each, and each has a time', first(22), 21);
+      T.eq('…and with one beat less no beat has a time', first(21), 0);
+
+      // ONE BEAT WITH ANOTHER SHAPE leaves. It does not pull its interval.
+      var bad = x0.slice(),
+        i0 = Math.round(b[200] * fs),
+        u = C.gauss(11);
+      for (var i = i0; i < i0 + Math.round(0.6 * fs); i++) bad[i] = 0.6 * u();
+      at = times(b, bad);
+      T.ok('a beat of noise has no time', at[200] === null && at[190] != null, 'at=' + at[200]);
+      // The rise of this beat is as before, and a third hill stands after it. So the beat moves little, and the fit alone refuses it.
+      bad = x0.slice();
+      for (i = Math.ceil((b[200] + 0.2) * fs); i < (b[200] + 0.7) * fs; i++) bad[i] += Math.exp(-0.5 * Math.pow((i / fs - b[200] - 0.45) / 0.05, 2));
+      at = times(b, bad);
+      T.ok('a beat with the right rise and a wrong shape has no time', at[200] === null && at[190] != null, 'at=' + at[200]);
+    });
+    group('PpgDex · the second timing has a value or the first reason that fails', 'ppgdex-dsp · timing-compare · known-answer · absence-is-null', function (T) {
+      var P = env.PPGDSP,
+        C = TIMING_CASES;
+      if (!P || typeof P.timingCompare !== 'function') {
+        T.ok('the PpgDex DSP exports timingCompare', false);
+        return;
+      }
+      var fs = 80,
+        sec = 2400,
+        b = C.beats(sec),
+        x = C.wave(b, sec, fs),
+        truth = C.truth(b, sec);
+      var run = function (beats, wave, more) {
+        return P.timingCompare(C.input(beats, wave, fs, more));
+      };
+      var said = function (r) {
+        return JSON.stringify([r.rmssdAligned, r.rmssdSpine, r.pairs, r.reason]);
+      };
+      var refused = function (word) {
+        return '[null,null,null,"' + word + '"]';
+      };
+      var r = run(b, x);
+      T.ok('a clean record of 40 min: the second value is within 1 ms of the truth', C.near(r.rmssdAligned, truth, 1), r.rmssdAligned + ' / ' + truth);
+      T.eq('…with 8 full windows, 8 used, none fast and no reason', JSON.stringify([r.windowsFull, r.windows, r.windowsFastPulse, r.reason]), '[8,8,0,null]');
+      T.ok('…and the spine of true beats reads the truth', C.near(r.rmssdSpine, truth, 0.3), r.rmssdSpine + ' / ' + truth);
+      T.eq('each beat is counted one time', r.beatsAligned + r.beatsLeft, b.length);
+      T.eq('the block names its grade and the persons of its test', JSON.stringify([r.tier, r.testedOn]), '["experimental","older adults, quiet sleep, wired finger sensor; not a ring"]');
+
+      // 1 and 2 — the words of the main program and the clock.
+      T.eq('a refusal of the main program keeps its word', said(run(b, x, { refusal: 'no-pulse-contact', clockSeam: true })), refused('no-pulse-contact'));
+      T.eq('a clock seam', said(run(b, x, { clockSeam: true })), refused('clock-seam'));
+      // 3 — the length.
+      var short = function (s, more) {
+        var c = b.filter(function (t) {
+          return t < s - 1.5;
+        });
+        return run(c, x.slice(0, s * fs), more);
+      };
+      T.eq('25 min', said(short(1500)), refused('fewer-than-6-windows'));
+      T.eq('…and the block counts the 5 full windows', short(1500).windowsFull, 5);
+      T.eq('exactly 30 min has 6 full windows and a value', JSON.stringify([short(1800).windowsFull, short(1800).reason]), '[6,null]');
+      T.eq(
+        'one step less than 30 min has 5',
+        P.timingCompare(
+          C.input(
+            b.filter(function (t) {
+              return t < 1798;
+            }),
+            x.slice(0, 1800 * fs - 1),
+            fs
+          )
+        ).windowsFull,
+        5
+      );
+      // 4 — the pairs.
+      var few = {
+        on: b.map(function (t, i) {
+          return t > 1400 || i % 4 !== 0;
+        })
+      };
+      few.spineSec = b.map(function (t, i) {
+        return few.on[i] ? t + 0.04 : null;
+      });
+      r = run(b, x, few);
+      T.eq('40 min where most windows have fewer than 100 pairs', said(r), refused('few-pairs'));
+      T.ok('…and the count of the windows with 100 pairs is there', r.windows >= 3 && r.windows < 6, 'windows=' + r.windows);
+      // 5 — a fast pulse.
+      var at = function (from, to) {
+        return C.beats(sec, function (t, _k, g) {
+          return (t >= from && t < to ? 600 : 900) + 20 * Math.sin(2 * Math.PI * 0.25 * t) + 12 * g();
+        });
+      };
+      var near = function (ms) {
+        return C.beats(sec, function (t, _k, g) {
+          return ms + 10 * g();
+        });
+      };
+      var f = at(600, 900);
+      r = run(f, C.wave(f, sec, fs));
+      T.eq('40 min with 5 min of a fast pulse has a value, and that window is not in the count', JSON.stringify([r.windowsFull, r.windows, r.windowsFastPulse, r.reason]), '[8,7,1,null]');
+      f = at(600, 1500);
+      r = run(f, C.wave(f, sec, fs));
+      T.eq('15 min of a fast pulse leave 5 windows, and that is not enough', JSON.stringify([r.windows, r.windowsFastPulse, said(r)]), JSON.stringify([5, 3, refused('pulse-too-fast')]));
+      f = near(715);
+      T.eq('a median interval over 700 ms passes', run(f, C.wave(f, sec, fs)).reason, null);
+      f = near(685);
+      T.eq('…and one below 700 ms does not', run(f, C.wave(f, sec, fs)).reason, 'pulse-too-fast');
+      // 6 — the intervals.
+      var wild = C.beats(sec, function (_t, _k, g) {
+        return Math.max(560, 950 + 150 * g());
+      });
+      T.eq('irregular beats', said(run(wild, C.wave(wild, sec, fs))), refused('intervals-vary-too-much'));
+      /* A clean wave and a regular rhythm with large smooth changes: the breath alone moves the interval.
+         No interval is a wrong one, so the 100 ms alone refuses it. */
+      var big = C.beats(sec, function (t) {
+        return 1100 + 125 * Math.sin(2 * Math.PI * 0.25 * t);
+      });
+      var q = C.input(big, C.wave(big, sec, fs), fs);
+      T.ok('ANTI-VACUITY · the large smooth changes have an rMSSD over 100 ms', C.truth(big, sec) > 100, 'truth=' + C.truth(big, sec));
+      var bigRR = big.slice(1).map(function (t, i) {
+        return 1000 * (t - big[i]);
+      });
+      T.eq('ANTI-VACUITY · …and `correctRR` keeps each of its intervals', P.correctRR(bigRR, big.slice(1)).keptIdx.length, bigRR.length);
+      T.eq('a clean wave with large smooth changes takes the same word', said(P.timingCompare(q)), refused('intervals-vary-too-much'));
+      // The 5 % counts over the WHOLE record: here the wrong intervals all stand in windows that leave for a fast pulse.
+      f = C.beats(sec, function (t, k, g) {
+        return t < 600 ? 600 + (k % 4 === 0 ? 260 : 0) + 8 * g() : 900 + 12 * g();
+      });
+      r = run(f, C.wave(f, sec, fs));
+      T.eq('wrong intervals in the windows that left still count for the 5 %', said(r), refused('intervals-vary-too-much'));
+      T.eq('ANTI-VACUITY · …and 6 windows or more stayed', r.windows >= 6, true);
+
+      // TWO RULES FAIL — the first word of the order.
+      T.eq('short and a clock seam', short(1500, { clockSeam: true }).reason, 'clock-seam');
+      var wildFew = wild.map(function (t, i) {
+        return t > 1400 || i % 4 !== 0;
+      });
+      T.eq(
+        'few pairs and irregular beats',
+        run(wild, C.wave(wild, sec, fs), {
+          on: wildFew,
+          spineSec: wild.map(function (t, i) {
+            return wildFew[i] ? t : null;
+          })
+        }).reason,
+        'few-pairs'
+      );
+      f = C.beats(sec, function (_t, _k, g) {
+        return Math.max(400, 600 + 110 * g());
+      });
+      T.eq('a fast pulse and irregular beats', run(f, C.wave(f, sec, fs)).reason, 'pulse-too-fast');
+
+      // A HOLE AND A FLAT STRETCH: the clock goes on for 2 s with no sample, and 5 s are flat.
+      var cut = C.input(b, x, fs),
+        h0 = 700 * fs,
+        f0 = 1300 * fs;
+      for (var i = h0; i < cut.relSec.length; i++) cut.relSec[i] += 2;
+      cut.blocked[h0 - 1] = cut.blocked[h0] = 1;
+      cut.w = x.slice();
+      for (i = f0; i < f0 + 5 * fs; i++) (cut.w[i] = cut.w[f0]), (cut.blocked[i] = 1);
+      cut.spineSec = b.map(function (t) {
+        return t + 0.04 + (t + 0.04 >= 700 ? 2 : 0);
+      });
+      var clean = run(b, x);
+      r = P.timingCompare(cut);
+      T.ok('the beats beside the hole and the flat stretch leave', r.beatsLeft - clean.beatsLeft >= 6 && r.beatsLeft - clean.beatsLeft <= 10, r.beatsLeft + ' / ' + clean.beatsLeft);
+      T.ok('…and the value stays', C.near(r.rmssdAligned, clean.rmssdAligned, 0.5) && r.pairs < clean.pairs, said(r) + ' / ' + said(clean));
+      /* An interval over a hole is no interval of the heart. Here the clock jumps 0.5 s before each twelfth
+         beat. With these intervals in the count, more than 5 % of the spine would look wrong. */
+      cut = C.input(b, x, fs);
+      var gone = 0,
+        next = 300;
+      for (i = 0; i < cut.relSec.length; i++) {
+        if (next < b.length && i === Math.round((b[next] - 0.25) * fs)) {
+          gone += 0.5;
+          next += 12;
+          cut.blocked[i - 1] = cut.blocked[i] = 1;
+        }
+        cut.relSec[i] += gone;
+      }
+      cut.spineSec = b.map(function (t) {
+        return t + 0.04 + cut.relSec[Math.round((t + 0.04) * fs)] - Math.round((t + 0.04) * fs) / fs;
+      });
+      r = P.timingCompare(cut);
+      T.ok('no interval goes over a hole, so many holes are no irregular rhythm', r.reason === null && C.near(r.rmssdAligned, truth, 1), said(r) + ' holes ' + gone / 0.5);
+      /* ONE SET OF PAIRS FOR BOTH VALUES. Each twentieth beat has a wrong shape and a right foot, so it has a
+         time on the spine only. Its two intervals leave both values: that is three pairs for each beat. */
+      var odd = x.slice(),
+        odds = 0;
+      b.forEach(function (t, k) {
+        if (k % 20 || k < 40 || k > b.length - 40) return;
+        odds++;
+        for (var i = Math.ceil((t + 0.2) * fs); i < (t + 0.7) * fs; i++) odd[i] += Math.exp(-0.5 * Math.pow((i / fs - t - 0.45) / 0.05, 2));
+      });
+      r = run(b, odd);
+      T.ok(
+        'a beat with a time on one timing only leaves both values',
+        r.beatsLeft - clean.beatsLeft === odds && clean.pairs - r.pairs >= 3 * odds - 12 && C.near(r.rmssdAligned, truth, 1.5) && C.near(r.rmssdSpine, truth, 1),
+        said(r) + ' / ' + said(clean) + ' odd ' + odds
+      );
+
+      // NOTHING OF TODAY MOVES: the function writes to no input.
+      q = C.input(b, x, fs);
+      var sum = function (o) {
+        return JSON.stringify([o.peaks, o.on, o.spineSec, Array.from(o.w.slice(0, 5000)), Array.from(o.relSec.slice(0, 5000)), o.blocked.indexOf(1)]);
+      };
+      var was = sum(q);
+      P.timingCompare(q);
+      T.eq('the function changes none of its inputs', sum(q) === was, true);
+    });
+    group('PpgDex · a finger record carries the second timing from the samples to the exports, and no other record does', 'ppgdex-dsp · timing-compare · export-boundary · known-answer', function (T) {
+      var P = env.PPGDSP,
+        C = TIMING_CASES,
+        G = env.PpgDex;
+      if (!P || typeof P.timingCompare !== 'function' || !G || typeof G.buildNodeExport !== 'function') {
+        T.ok('the PpgDex DSP exports timingCompare and the two export builders', false);
+        return;
+      }
+      var fs = 80, // the analysis of 30 min takes about 1 s, so the record is as short as the rule allows
+        sec = 1801,
+        b = C.beats(sec),
+        truth = C.truth(b, sec);
+      var run = function (x, more, rate) {
+        return P.analyze(C.rec(x, rate || fs, more));
+      };
+      var x = C.wave(b, sec, fs),
+        base = run(x),
+        c = base.timingCompare;
+      T.ok('a clean finger record: within 1 ms of the truth', C.near(c.rmssdAligned, truth, 1), JSON.stringify(c) + ' / ' + truth);
+      // THREE RATES.
+      [125, 176.418].forEach(function (rate) {
+        var v = run(C.wave(b, sec, rate), null, rate).timingCompare;
+        T.ok('the same beats at ' + rate + ' Hz agree with 80 Hz within 0.5 ms', C.near(v.rmssdAligned, c.rmssdAligned, 0.5), v.rmssdAligned + ' / ' + c.rmssdAligned);
+      });
+      // A NOISY FOOT.
+      var n = run(C.wave(b, sec, fs, { foot: 40, dip: 0.4 }));
+      T.ok('ANTI-VACUITY · noise on the foot moves the main rMSSD by more than 15 ms', n.rmssd - truth > 15, n.rmssd + ' / ' + truth);
+      T.ok('…and the second value is nearer to the truth', Math.abs(n.timingCompare.rmssdAligned - truth) < 0.5 * Math.abs(n.timingCompare.rmssdSpine - truth), JSON.stringify(n.timingCompare));
+      n = run(C.wave(b, sec, fs, { foot: 80, dip: 0.7 })).timingCompare;
+      T.eq('regular beats and a very noisy foot give no value', JSON.stringify([n.rmssdAligned, n.reason]), '[null,"intervals-vary-too-much"]');
+      // WHOLE STEPS, AND ONE HELD SAMPLE IN EACH BEAT, as in a ring file.
+      var steps = x.map(function (v) {
+        return Math.max(0, Math.min(255, Math.round(90 + 60 * v)));
+      });
+      var s = run(steps).timingCompare;
+      T.ok('a wave in whole steps of 8 bits: within 1 ms of the truth', C.near(s.rmssdAligned, truth, 1), s.rmssdAligned + ' / ' + truth);
+      var gap = new Uint8Array(steps.length),
+        held = steps.slice();
+      b.forEach(function (t) {
+        var i = Math.round((t + 0.2) * fs);
+        gap[i] = 1;
+        held[i] = 156;
+      });
+      var m = run(held, { gap: gap }).timingCompare;
+      T.ok('one held sample in each beat moves the value by less than 0.5 ms', C.near(m.rmssdAligned, s.rmssdAligned, 0.5), m.rmssdAligned + ' / ' + s.rmssdAligned);
+      T.ok('…and it takes no beat out', Math.abs(m.beatsLeft - s.beatsLeft) <= 2, m.beatsLeft + ' / ' + s.beatsLeft);
+      // A HOLE IN THE TIME AND A RUN OF HELD SAMPLES, through the whole program.
+      var cut = C.rec(x, fs);
+      for (var i = 900 * fs; i < cut.n; i++) cut.relSec[i] += 2;
+      cut.durSec += 2;
+      var h = P.analyze(cut).timingCompare;
+      T.ok('a hole of 2 s takes the beats beside it out', h.beatsLeft > c.beatsLeft, h.beatsLeft + ' / ' + c.beatsLeft);
+      var run3 = new Uint8Array(x.length);
+      for (i = 500 * fs; i < 500 * fs + 3; i++) run3[i] = 1;
+      h = run(x, { gap: run3 }).timingCompare;
+      T.ok('…and so does a run of 3 held samples', h.beatsLeft > c.beatsLeft, h.beatsLeft + ' / ' + c.beatsLeft);
+      // A flat stretch of 5 s, 19 times: the beat on each side of it has a part of its window on the flat line.
+      var flat = x.slice();
+      for (var k = 60; k < 1900; k += 100) {
+        var from = Math.round((b[k] + 0.62) * fs);
+        flat.fill(flat[from], from, from + 5 * fs);
+      }
+      h = run(flat).timingCompare;
+      T.ok('…and so does each flat stretch', h.beatsLeft >= c.beatsLeft + 12, h.beatsLeft + ' / ' + c.beatsLeft);
+      T.ok('…so both values stay', C.near(h.rmssdAligned, c.rmssdAligned, 0.5) && C.near(h.rmssdSpine, c.rmssdSpine, 0.5) && h.pairs < c.pairs, JSON.stringify(h));
+      // EACH OTHER KIND OF BLOCKED SAMPLE, 19 times and after the top of a beat. So the beat stays in the main program, and it leaves here together with the next one.
+      var at19 = function (off, n) {
+        var v = [];
+        for (var k = 60; k < 1900; k += 100) v.push({ first: Math.round((b[k] + off) * fs), n: n });
+        return v;
+      };
+      var noStamp = new Uint8Array(steps.length),
+        level = steps.slice();
+      at19(0.44, 1).forEach(function (r) {
+        noStamp[r.first] = 1;
+      });
+      at19(0.45, Math.round(1.2 * fs)).forEach(function (r) {
+        level.fill(level[r.first], r.first, r.first + r.n);
+      });
+      [
+        ['a sample with no time step', run(steps, { stepAbsent: noStamp })],
+        ['a pinned range of 3 samples', run(steps, { spans: [{ eightBit: false, spans: at19(0.44, 3) }] })],
+        ['a flat stretch of 1.2 s in a ring file of 8 bits', run(level, { spans: [{ eightBit: true, spans: [] }] })]
+      ].forEach(function (q) {
+        var v = q[1].timingCompare;
+        T.ok(q[0] + ' takes the two beats beside it out', v.beatsLeft >= s.beatsLeft + 36 && C.near(v.rmssdAligned, s.rmssdAligned, 0.5), v.beatsLeft + ' / ' + s.beatsLeft + ' ' + v.rmssdAligned);
+      });
+      // UPSIDE DOWN.
+      var up = run(
+        x.map(function (v) {
+          return -v;
+        })
+      ).timingCompare;
+      T.ok('a pulse upside down gives the same value', C.near(up.rmssdAligned, c.rmssdAligned, 0.1), up.rmssdAligned + ' / ' + c.rmssdAligned);
+      // A FAST PULSE, A SEAM, A DEAD CHANNEL.
+      var f = C.beats(sec, function (_t, _k, g) {
+        return 545 + 10 * g();
+      });
+      var fast = run(
+        C.wave(f, sec, fs, {
+          late: function () {
+            return 0.2;
+          }
+        })
+      ).timingCompare;
+      T.eq('a pulse of 110 per minute', JSON.stringify([fast.rmssdAligned, fast.reason]), '[null,"pulse-too-fast"]');
+      // These records need no 30 min: the words of the program and of the clock come before the length.
+      var few = x.slice(0, 90 * fs);
+      var seam = run(few, { clockResyncs: [{ row: 1000, stepMs: 600 }] }).timingCompare;
+      T.eq('a clock seam', JSON.stringify([seam.rmssdAligned, seam.reason]), '[null,"clock-seam"]');
+      var dead = run(new Float32Array(few.length).fill(100));
+      T.ok(
+        'a dead channel has no value and a word of the main program',
+        dead.timingCompare.rmssdAligned === null &&
+          !!dead.timingCompare.reason &&
+          ['clock-seam', 'fewer-than-6-windows', 'few-pairs', 'pulse-too-fast', 'intervals-vary-too-much'].indexOf(dead.timingCompare.reason) < 0,
+        JSON.stringify(dead.timingCompare)
+      );
+      // THE SPINE OF THE PEAK: a deep dip before each seventh beat pulls its foot away, and the peak stays.
+      var px = C.wave(b, sec, fs, { noise: 0.02 });
+      b.forEach(function (t, k) {
+        if (k % 7) return;
+        for (var i = Math.max(0, Math.ceil((t - 0.35) * fs)); i < (t - 0.05) * fs; i++) px[i] -= 0.9 * Math.exp(-0.5 * Math.pow((i / fs - t + 0.2) / 0.03, 2));
+      });
+      var pr = run(px);
+      T.eq('a record where the main program takes the peak says so in the block', JSON.stringify([pr.ppiSpine, pr.timingCompare.spine]), '["peak","peak"]');
+      T.ok('…and both values stand near the truth', C.near(pr.timingCompare.rmssdAligned, truth, 2) && C.near(pr.timingCompare.rmssdSpine, pr.rmssd, 1), JSON.stringify(pr.timingCompare));
+
+      // THE EXPORTS, AND THE RECORDS WITH NO BLOCK.
+      var node = G.buildNodeExport(base, { rich: true }),
+        sum = G.buildSummaryExport(base);
+      T.eq('the node-export has the block of the analysis', JSON.stringify(node.hrv && node.hrv.timingCompare), JSON.stringify(c));
+      T.eq('…and so has the summary export', JSON.stringify(sum.hrv && sum.hrv.timingCompare), JSON.stringify(c));
+      [
+        ['an arm record with three LEDs', { site: 'wrist', ch: [few, few.slice(), few.slice()] }],
+        ['a record with no known place', { site: null }],
+        ['a source whose feet need their own band', { footHiHz: 4 }]
+      ].forEach(function (q) {
+        var v = run(few, q[1]);
+        T.ok(q[0] + ' has a main rMSSD and no second timing', v.rmssd != null && !('timingCompare' in v), String(v.rmssd));
+        T.ok('…and no block in its exports', !/timingCompare/.test(JSON.stringify([G.buildNodeExport(v, { rich: true }), G.buildSummaryExport(v)])));
+      });
+    });
+    group('PpgDex · the page and the guide say what the second timing is', 'ppgdex-app · ppgdex-registry · timing-compare · labels', function (T) {
+      var app = (env.sources || {})['ppgdex-app.js'] || '';
+      var from = app.indexOf('  function secondTiming(tc) {'),
+        to = app.indexOf('  function renderCharts(r) {', from);
+      if (from < 0 || to < 0) {
+        T.ok('the two functions of the card are in the app', false);
+        return;
+      }
+      var box = {};
+      var $ = function (id) {
+        return (box[id] = box[id] || { style: {}, innerHTML: 'old' });
+      };
+      var esc = function (s) {
+        return String(s).replace(/</g, '&lt;');
+      };
+      var badge = function (s) {
+        return '[' + s + ']';
+      };
+      var U = new Function('$', '_pgesc', 'evBadge', app.slice(from, to) + '\nreturn { words: secondTiming, draw: renderSecondTiming };')($, esc, badge);
+      var tc = { rmssdAligned: 25.4, rmssdSpine: 54.3, spine: 'foot', windows: 5, windowsFull: 8, windowsFastPulse: 3, reason: null };
+      U.draw({ timingCompare: tc });
+      var html = box.secondTimingBody.innerHTML;
+      T.eq('a finger record shows the card', box.secondTimingCard.style.display, 'block');
+      T.ok(
+        'the card has both values, each with its badge',
+        /\[rMSSD from the whole pulse shape\]/.test(html) &&
+          /\[rMSSD from the pulse foot, same beats\]/.test(html) &&
+          /\[5 min windows used\]/.test(html) &&
+          html.indexOf('25.4') > 0 &&
+          html.indexOf('54.3') > 0,
+        html
+      );
+      T.ok('the card says how many windows left for a fast pulse', html.indexOf('5 of 8 windows used, 3 had a fast pulse.') > 0, html);
+      T.eq('the count of few pairs has its own words', U.words({ windows: 6, windowsFull: 8, windowsFastPulse: 0 }).used, '6 of 8 windows used, 2 had fewer than 100 pairs');
+      var limits = [
+        'This is a comparison. The main rMSSD of this page does not use it.',
+        'Tested on older adults in quiet sleep, with a wired finger sensor. Not tested on a ring.',
+        'The test left out minutes with breathing events and persons with an irregular rhythm. This page cannot see breathing events, and it reads the rhythm from the pulse only.',
+        'The test speaks for the median person. It is no promise for one person.'
+      ];
+      T.ok(
+        'the card has each of its four limits',
+        limits.every(function (s) {
+          return html.indexOf(s) >= 0;
+        }),
+        html
+      );
+      U.draw({ timingCompare: Object.assign({}, tc, { rmssdAligned: null, rmssdSpine: null, windows: 7, windowsFastPulse: 0, reason: 'intervals-vary-too-much' }) });
+      html = box.secondTimingBody.innerHTML;
+      T.ok('a refusal names all three causes that the pulse cannot tell apart', html.indexOf('No second value: an irregular rhythm, a noisy pulse or large natural changes.') >= 0, html);
+      T.ok(
+        '…with the limits, and with no number and no badge',
+        limits.every(function (s) {
+          return html.indexOf(s) >= 0;
+        }) && !/\[rMSSD|<td/.test(html),
+        html
+      );
+      var said = ['no-pulse-contact', 'clock-seam', 'fewer-than-6-windows', 'few-pairs', 'pulse-too-fast', 'intervals-vary-too-much'].map(function (w) {
+        return U.words({ windowsFull: 5, reason: w }).none;
+      });
+      T.ok(
+        'each reason word has its own plain words',
+        new Set(said).size === 6 &&
+          said.every(function (s) {
+            return !/[a-z]-[a-z]+-[a-z]/.test(s) && !/undefined|null/.test(s);
+          }),
+        said.join(' | ')
+      );
+      var shortRow = { rmssdAligned: null, rmssdSpine: null, windows: null, windowsFull: 2, windowsFastPulse: null, reason: 'fewer-than-6-windows' };
+      T.ok(
+        'in All Numbers each dash of a short record has its reason',
+        U.words(shortRow).rows.every(function (r) {
+          return r[1] === null && r[3] === 'No second value: the record has 2 full windows of 5 min, and 6 are necessary.';
+        }),
+        JSON.stringify(U.words(shortRow).rows)
+      );
+      T.eq('…and with a value the row of the windows has the counts', U.words(tc).rows[2][3], '5 of 8 windows used, 3 had a fast pulse');
+      T.eq('the peak as the spine is in the label', U.words(Object.assign({}, tc, { spine: 'peak' })).rows[1][0], 'rMSSD from the pulse peak, same beats');
+      U.draw({});
+      T.eq('a record with no second timing has no card, and the old text leaves', JSON.stringify([box.secondTimingCard.style.display, box.secondTimingBody.innerHTML]), '["none",""]');
+
+      var reg = (env.sources || {})['ppgdex-registry.js'] || '';
+      ['rmssdAligned', 'rmssdSpine', 'rmssdAlignedWindows'].forEach(function (key) {
+        var at = reg.indexOf('    ' + key + ': {');
+        T.ok(key + ' is in the registry as experimental', at > 0 && /evidence: 'experimental'/.test(reg.slice(at, reg.indexOf('\n    }', at))));
+      });
+      ['rmssd from the whole pulse shape', 'rmssd from the pulse foot, same beats', 'rmssd from the pulse peak, same beats', '5 min windows used'].forEach(function (l) {
+        T.ok('the label "' + l + '" finds its registry entry', reg.indexOf("    '" + l + "': 'rmssd") > 0);
+      });
+      var guide = (env.docs && (env.docs['PpgDex Reference.html'] || env.docs['PpgDex Reference'])) || '';
+      var g = guide.indexOf('A second way to time each pulse'),
+        entry = g < 0 ? '' : guide.slice(g, guide.indexOf('ev-corner', g) + 40);
+      T.ok('the guide has the entry as experimental', /ev-corner ev-experimental/.test(entry), entry.slice(0, 80) || 'the guide is not in env.docs');
+      T.ok('…and it says that the test had no rule for a fast pulse', /A rule that the test did not have/.test(entry));
+      [app.slice(from, to), entry].forEach(function (s, i) {
+        T.ok((i ? 'the guide entry' : 'the card') + ' names no set and makes no larger claim', !/MESA|better|more exact|more accurate|validated|proven/i.test(s), s.slice(0, 60));
+      });
+    });
     group('PPGDex ∅ — a missing counter, a sidecar span and an epoch bound stay on the device axis (API sweep B10)', 'ppgdex-dsp · known-answer · API sweep B10', function (T) {
       var P = env.PPGDSP;
       if (!P || typeof P.parsePPG !== 'function') {
