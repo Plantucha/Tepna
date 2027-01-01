@@ -459,7 +459,7 @@ def test_a_lane_with_no_sample_says_why():
 
 
 def test_the_silence_at_the_end_of_a_lane_is_a_hole_only_for_a_set_rate():
-    tr = "{t: [1000, 2000, 3000], v: [1, 2, 1], brk: []}"
+    tr = "{t: [1000, 2000, 3000], v: [1, 2, 1], brk: [], span: 0}"
     a, b = _draw(f"[draw('ecg', {tr}), draw('rr', {tr})]")
     assert len(a["hatch"]) == 1 and b["hatch"] == []
 

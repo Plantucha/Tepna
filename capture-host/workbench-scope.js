@@ -495,7 +495,7 @@ const SCOPE = (() => {
         const holes = tr.brk.filter((b) => b < tr.t.length && now - tr.t[b] < win * 1000).map((b) => [tr.t[b - 1], tr.t[b]]);
         const end = tr.t[tr.t.length - 1];
         // The next batch is not late before its own time span is over.
-        if (now - end > LATE_MS + Math.max(tr.span || 0, 1000 / s.fs)) holes.push([end, now]);
+        if (now - end > LATE_MS + Math.max(tr.span, 1000 / s.fs)) holes.push([end, now]);
         for (const [p, q] of holes) {
           const x0 = Math.max(6, X(p));
           hatch(c, x0, y + 10, X(q) - x0, h - 20, C.hatch);
