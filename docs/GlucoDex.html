@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b0dc7cfe21f6" data-compute-hash="4d522a52d773">
+<html lang="en" data-manifest-hash="542664d4b18b" data-compute-hash="4d522a52d773">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7NQ8iDF6hCXDOELk/Wuect8eXiAuerEs3nWWagRpEC8=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-PfME3fLSgia5DbsbEjW11g1FqGtM86UB0aZwB3Vieqc=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-u+vrL7at+rZLbrhoRBN4YPnShJrqd0CEASN8uHRWge4=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xXc07MRXLMedxi1V461cARjI+zniQcdHPvwCEk3ps3Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -2915,6 +2915,7 @@ body.light .q-stat{background:var(--surface);border-color:var(--border)}
 .tir-bar{display:flex;width:100%;height:46px;border-radius:8px;overflow:hidden;border:1px solid rgba(255,255,255,.06);margin-bottom:14px}
 .tir-seg{display:flex;align-items:center;justify-content:center;min-width:2px;transition:flex .3s}
 .tir-seg span{font-size:12px;font-weight:800;color:rgba(0,0,0,.62);font-family:'IBM Plex Mono',monospace}
+body.dx-paper .tir-seg span{color:#fff}
 .tir-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:7px}
 .tir-leg{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--text2)}
 .tir-dot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
@@ -3767,7 +3768,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -3938,6 +4034,8 @@ body.light .unit-btn.on { color: #fff; }
 .gl-about p { margin: 0; color: var(--text3); font-size: 12px; line-height: 1.6; }
 .gl-sw { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 .gl-sw.round { border-radius: 50%; }
+body.dx-paper .gl-sw.k-open { box-sizing: border-box; border: 2px solid var(--blue); background: #fff !important; }
+body.dx-paper main circle.k-open { fill: #fff !important; stroke: var(--blue); stroke-width: 2; }
 .gl-keys { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-bottom: 10px; color: var(--text2); font-size: 12px; }
 .gl-key b { margin-left: 4px; color: var(--text); }
 .gl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -4033,6 +4131,11 @@ body.dx-paper main .gl-more > .gl-block { margin-top: 4px; zoom: .92; }
 body.dx-paper main .gl-more .card { padding-top: 11px; padding-bottom: 9px; margin-bottom: 8px; }
 body.dx-paper main .gl-more .section-title { margin-top: 8px; margin-bottom: 8px; }
 body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'Good'; --say-warn: 'Watch'; --say-bad: 'Concern'; }
+body.dx-paper main td.mono.ok::after { content: ' ' var(--say-ok); }
+body.dx-paper main td.mono.warn::after { content: ' ' var(--say-warn); }
+body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="Continuous glucose → Time in Range, GMI. GlucoDex is the local CGM analyzer: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -4118,7 +4221,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages" data-home="days" data-files="files" data-print="Glucose report">
+    <nav class="dx-nav" aria-label="Pages" data-home="days" data-files="files" data-print="GlucoDex · Glucose report">
       <div class="sec-label" id="dxg-rec">This Recording</div>
       <ul aria-labelledby="dxg-rec">
         <li><a class="dx-item" data-page="days" href="#gl-days"><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg><span>All Days</span></a></li>
@@ -15476,9 +15579,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
 
   // ── Food & Heart ───────────────────────────────────────────────────────────
   const KINDS = [
-    ['glucose_excursion', 'Fast rises', 'Excursions', 'var(--teal)'],
-    ['dawn_surge', 'Morning rises', 'Dawn rise', 'var(--blue)'],
-    ['nocturnal_hypo', 'Lows at night', 'Nocturnal hypo', 'var(--red)']
+    ['glucose_excursion', 'Fast rises', 'Excursions', 'var(--teal)', 'k-dot'],
+    ['dawn_surge', 'Morning rises', 'Dawn rise', 'var(--blue)', 'k-open'],
+    ['nocturnal_hypo', 'Lows at night', 'Nocturnal hypo', 'var(--red)', 'k-sq']
   ];
   /** The heart cards. A field of the file that was not a number has its own reason. */
   function heartCards(f) {
@@ -15658,10 +15761,17 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
       const kind = KINDS.find((k) => k[0] === e.impulse),
         i = Math.floor((e.tMs - d1) / DAY);
       if (!kind || i < 0 || i >= show.length) continue;
-      c += `<circle r="4.5" style="fill:${kind[3]}" cx="${X((e.tMs - show[i].t) / 1000).toFixed(1)}" cy="${12 + i * rh}"/>`;
+      const ex = X((e.tMs - show[i].t) / 1000);
+      // each kind has its own form: a dot, a dot that is open on paper, and a square
+      c +=
+        kind[4] === 'k-sq'
+          ? `<rect style="fill:${kind[3]}" x="${(ex - 4).toFixed(1)}" y="${8 + i * rh}" width="8" height="8"/>`
+          : `<circle class="${kind[4]}" r="4.5" style="fill:${kind[3]}" cx="${ex.toFixed(1)}" cy="${12 + i * rh}"/>`;
     }
     for (const q of [0, 6, 12, 18, 24]) c += `<text x="${X(q * 3600).toFixed(1)}" y="${show.length * rh + 20}" text-anchor="${q === 24 ? 'end' : q ? 'middle' : 'start'}">${p2(q)}:00</text>`;
-    const key = KINDS.map(([k, w, l, col]) => `<span class="gl-key"><i class="gl-sw round" style="background:${col}"></i>${w} ${ev(l)} <b>${count(k)}</b></span>`).join('');
+    const key = KINDS.map(
+      ([k, w, l, col, form]) => `<span class="gl-key"><i class="gl-sw ${form === 'k-sq' ? '' : 'round '}${form}" style="background:${col}"></i>${w} ${ev(l)} <b>${count(k)}</b></span>`
+    ).join('');
     const other = (R.events || []).length - KINDS.reduce((a, k) => a + count(k[0]), 0);
     put(
       $('glFood'),
@@ -16032,6 +16142,9 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -16285,7 +16398,7 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -16301,6 +16414,13 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -16328,16 +16448,21 @@ body.dx-paper main #kpiGrid { grid-template-columns: repeat(4, minmax(0, 1fr)) !
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;
@@ -21943,6 +22068,8 @@ window.evBadge = evBadge;
   /* The trace explorer on a white page: the same zones in darker ink, so the line and its axis can be read.
      Screen colors only, and a fill keeps the consensus color. */
   const INK = { ...C, teal: '#0B6B60', dim: '#4A5B70', grid: 'rgba(20,40,60,.10)' };
+  /* The paper takes darker inks than the light screen. The app sets `paper` for the time of a print. */
+  const PAPER = { ...INK, teal: '#06443f', blue: '#123a7a', dim: '#000000', grid: 'rgba(0,0,0,.22)' };
   const INK_BAND = { ...BAND, vlow: '#8E1F2B', low: '#C22F3E', high: '#965A00', vhigh: '#7A3E00' };
   const CUT = { vlow: 54, low: 70, high: 180, vhigh: 250 };
 
@@ -22305,7 +22432,7 @@ window.evBadge = evBadge;
     }
     draw() {
       if (!this.data && !this.gV) return;
-      const ink = this.light ? INK : C,
+      const ink = this.paper ? PAPER : this.light ? INK : C,
         line = this.light ? INK_BAND : BAND;
       const ctx = this.ctx,
         W = this.canvas.width,
@@ -22517,7 +22644,7 @@ window.evBadge = evBadge;
       // tir band
       ctx.fillStyle = 'rgba(57,217,138,.10)';
       ctx.fillRect(0, sy(CUT.high), W, sy(CUT.low) - sy(CUT.high));
-      ctx.strokeStyle = 'rgba(61,224,208,.5)';
+      ctx.strokeStyle = this.paper ? PAPER.teal : 'rgba(61,224,208,.5)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       let pen = false;
@@ -22571,7 +22698,7 @@ window.evBadge = evBadge;
         x1 = ((this.view.start + this.view.span) / this.N) * W;
       ctx.fillStyle = 'rgba(88,166,255,.18)';
       ctx.fillRect(x0, 0, Math.max(2, x1 - x0), H);
-      ctx.strokeStyle = C.blue;
+      ctx.strokeStyle = this.paper ? PAPER.blue : C.blue;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(x0, 0.5, Math.max(2, x1 - x0), H - 1);
     }
@@ -26944,6 +27071,15 @@ __require('glucodex-profile.js');
         SCOPE.draw();
         SCOPE.drawMini();
       }
+    });
+
+    // The shell sends `dx-ink` when the colors of the paper, or of the screen after it, stand.
+    window.addEventListener('dx-ink', () => {
+      if (!SCOPE || !RESULT) return;
+      SCOPE.light = document.body.classList.contains('light');
+      SCOPE.paper = document.body.classList.contains('dx-paper');
+      SCOPE.draw();
+      SCOPE.drawMini();
     });
 
     const zone = $('gluZone'),
