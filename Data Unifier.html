@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1fd4917a13f7" data-compute-hash="c2a2f229ea14"><head>
+<html lang="en" data-manifest-hash="400a8f8df272" data-compute-hash="2e64947c542e"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hBxTPixcPpqmzMH0CYvHC80wWIslNzJcgtJNo2ljwDE=' 'sha256-hGk5i5DbZbI9IxeXaPB4gJRuR7Wn9PfeTBFwhsGYYRU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lFnLevjJqH4cYFJUDGM5GLJl1VdGO7lHHYYMgo34l5Y=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XC5jacBkYhaY/G4QV0cN1hnm2YPT5ZveidphThY3OOo=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="licensing/dex-license.css">/*
@@ -31553,7 +31553,7 @@ __exports.HRVDex = window.HRVDex;
   /* The rows that read the cut series. On a long record the composites read window medians, which never
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
-  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
+  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -31815,18 +31815,11 @@ __exports.HRVDex = window.HRVDex;
       psnsBal: +(1 / ratio).toFixed(3)
     };
   }
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. `cohEst` used to reach a number from nulls: NaN, or
-     100 over a zero SD, where `rm / 0` is Infinity. It is a published surface (`PulseDex._bare`), and a
-     caller outside this file cannot tell a fabricated 100 from a measured one. The estimates of stress
-     and of the HRV Score left on 2026-12-22 (#19919), and those of energy and focus left on 2026-12-24
-     (#19931, D3): each one was a line on SDNN and rMSSD with no source. Do not bring them back. The two
-     in-tree call sites keep their own `_hrvRefused` arm: it names the refusal in `hrvReason`, and the
-     suite pins its shape. */
+  /* THE ESTIMATES ON SDNN AND rMSSD ARE GONE. Stress and the HRV Score left on 2026-12-22 (#19919),
+     energy and focus on 2026-12-24 (#19931, D3), and the coherence on 2026-12-25 (#25062 sheet 12, owner
+     #25469). It was min(100, 70 × rMSSD/SDNN), a function of SD1/SD2, which the page already shows: white
+     noise read 93 and a regular 0.1 Hz sine read 43. Do not bring them back. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function cohEst(rm, sd) {
-    if (!_estOk(rm) || !_estOk(sd) || sd <= 0) return null; // `rm / 0` is Infinity, which used to clamp to a perfect 100
-    return Math.round(Math.min(100, (rm / sd) * 100 * 0.7));
-  } // PulseDex-native — Welltory Coherence index is not derivable from summary HRV (R²≈0)
   // VO2 / BP / cognitive
   function vo2Base(hrRest, hrmax) {
     return (15.3 * hrmax) / hrRest;
@@ -34472,8 +34465,8 @@ __exports.HRVDex = window.HRVDex;
      premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
      gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
      21 such windows of 36: coherence 61 became 0, and ln rMSSD became null under the reason of a
-     median that is 0. rMSSD, SDNN and pNN50 share one population, because the coherence and the
-     other ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
+     median that is 0. rMSSD, SDNN and pNN50 share one population, because the
+     ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
      no window holds one. `read` of `of` is the share, and it travels with the medians. */
   function pdWindowMedians(wins) {
     const held = [];
@@ -35047,7 +35040,6 @@ __exports.HRVDex = window.HRVDex;
 
     let win = null,
       dispRm = rm,
-      dispSd = sdnn,
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
@@ -35075,7 +35067,8 @@ __exports.HRVDex = window.HRVDex;
            COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
            second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
            discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
-           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls.
+           The SDNN median left this road with the coherence (#25469). `pulsedex-app.js` still computes it. */
         /* The representative window is a PICK over the window population, never a published
            figure, so it reads the median even where the record refuses to publish one. A null here
            made the distance to `dispRm` pick the window nearest 0 ms instead. */
@@ -35084,7 +35077,6 @@ __exports.HRVDex = window.HRVDex;
         const _rmMedian = _wm.rmssd;
         rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
         dispRm = _pdNoMedian ? null : _rmMedian;
-        dispSd = _pdNoMedian ? null : _wm.sdnn;
         const bi = _wm.pick;
         repSeg = win.segs[bi];
         repBrk = win.segBrks[bi];
@@ -35179,7 +35171,7 @@ __exports.HRVDex = window.HRVDex;
        Three window-median statistics sat here with no reader: `_dispHr`, `dispMeanRR`, and the
        `_cMeanRR` the composite road built from `dispMeanRR`. The node computed the night median HR
        and the night median mean RR, then dropped both. The `disp*` family that survives feeds the
-       composite estimators alone (`cRm`/`cSd`/`cPn`), and no estimator takes a rate or an interval.
+       composite estimators alone (`cRm`/`cPn`), and no estimator takes a rate or an interval.
        The record and the export publish `hr = 60000 / mean(RR)` and `meanRR = mean(RR)` over the
        whole record, and `hrv.time.windowNote` names that convention in words.
        ECGDex and PpgDex publish the epoch median in the same export slot, so the three nodes differ.
@@ -35188,22 +35180,19 @@ __exports.HRVDex = window.HRVDex;
        data. I removed the dead statistics rather than wiring them: wiring `hr` moves a published
        number against its own note, and wiring `meanRR` disagrees with both siblings. A test group
        pins the convention, so a later session reads this note first. */
-    const cSd = longRec ? dispSd : sdnn,
-      cRm = longRec ? dispRm : rm;
+    const cRm = longRec ? dispRm : rm;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
        three refusal reasons carry into those medians and the third drops its own windows:
          · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
-           drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
+           drops the windows the seam falls in, so `dispRm` follows the whole-record null (when
            every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
          · `ectopic-run` — `windowAnalysis` drops each window that holds a beat of a refused run
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into them fabricates: cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
+       The composite over a null is null; the named hrvReason (exported
        below) explains it. */
-    const _hrvRefused = cRm == null || cSd == null;
-    const coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = _pdNoDiff ? null : sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -35381,7 +35370,6 @@ __exports.HRVDex = window.HRVDex;
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      coherence: coh,
       sns: ans.sns,
       psns: ans.psns,
       snsBal: ans.snsBal,
@@ -35977,7 +35965,6 @@ __exports.HRVDex = window.HRVDex;
     lfHf,
     nu,
     ansBalance,
-    cohEst,
     vo2Base,
     vo2Adj,
     altVO2Factor,
@@ -46486,6 +46473,256 @@ __exports.GlucoDex = window.GlucoDex;
        in-place fill used to exclude via its own `flags`. */
     return { nn: out, tt: ot, nCorr, flags, nDropped: nCorr, keptIdx, nSmoothKept };
   }
+  /* ── A SECOND WAY TO TIME EACH PULSE (plan `ppg-idea7`, step A) ─────────────────────────────────────
+     A COMPARISON, FOR A FINGER RECORD ONLY. No number of the main program reads it, and it reads the
+     beats, the wave and the spine of the main program without a change to any of them.
+     `alignBeats` gives one place in samples for each detected beat, or null. Each beat starts at half the
+     height of its rise. A window of the wave from 0.2 s before this place to 0.35 s after it then moves
+     until it fits the mean shape of the 30 beats on each side, without the beat itself. That repeats
+     five times, each time from the start place, with the windows of the neighbors cut again.
+     THE LIMITS ARE IN SECONDS. The test ran at one rate, and this app runs at the rate of the file.
+     `w`       the band-passed wave with the pulse upward.
+     `peaks`   EACH detected peak, also of a beat that the main program took out: the peak before limits
+               the rise, and the neighbor count runs over all of them.
+     `on`      false for a beat that the main program took out. It gets no place and no window.
+     `touches` (a, b) → true where the samples a to b hold a hole in the time or a flat stretch. */
+  const ALIGN_FROM_SEC = -0.2;
+  const ALIGN_TO_SEC = 0.35;
+  const ALIGN_TOP_SEC = 0.1; // the top of the wave is this near to the detected peak
+  const ALIGN_SIDE = 30; // beats on each side that give the mean shape
+  const ALIGN_LEAST = 20; // fewer neighbors than this give no mean shape
+  const ALIGN_AGAIN = 5;
+  const ALIGN_ROUNDS = 6; // steps of the fit for one beat
+  const ALIGN_FIT = 0.8; // correlation of the window with the mean shape
+  const ALIGN_FAR_SEC = 0.05; // a beat that moves more than this is no match
+  function alignBeats(w, peaks, on, fs, touches) {
+    const lead = Math.round(ALIGN_FROM_SEC * fs),
+      len = Math.round((ALIGN_TO_SEC - ALIGN_FROM_SEC) * fs) + 1,
+      reach = Math.round(ALIGN_TOP_SEC * fs),
+      far = ALIGN_FAR_SEC * fs,
+      nB = peaks.length,
+      floor = Math.floor; // one lookup, because `at` runs for each sample of each window
+    // Catmull-Rom between the samples. A place over the edge of the record reads `undefined`, so the sum is NaN and the window is refused.
+    const at = (x) => {
+      const i = floor(x),
+        u = x - i,
+        a = w[i - 1],
+        b = w[i],
+        c = w[i + 1],
+        d = w[i + 2];
+      return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+    };
+    const start = new Array(nB).fill(null);
+    for (let k = 1; k < nB; k++) {
+      const p = Math.round(peaks[k]),
+        q = Math.round(peaks[k - 1]);
+      if (!on[k] || p + reach + 1 >= w.length || touches(q, p + reach)) continue;
+      let top = p;
+      for (let i = Math.max(q + 1, p - reach); i <= p + reach; i++) if (w[i] > w[top]) top = i;
+      let low = p;
+      for (let i = top; i > q; i--) if (w[i] < w[low]) low = i;
+      const h = w[top] - w[low];
+      if (!(h > 0) || low >= top) continue;
+      const v = w[low] + 0.5 * h;
+      let i = low;
+      while (i < top && w[i + 1] < v) i++;
+      if (i >= top) continue;
+      const x = i + (v - w[i]) / (w[i + 1] - w[i]);
+      if (!touches(x + lead - 1, x + lead + len + 1)) start[k] = x;
+    }
+    /** One window with mean 0 and scatter 1, or null over the edge and on a flat wave. */
+    const cut = (x) => {
+      const v = new Float64Array(len);
+      let m = 0,
+        s = 0;
+      for (let i = 0; i < len; i++) m += v[i] = at(x + lead + i);
+      m /= len;
+      for (let i = 0; i < len; i++) s += (v[i] - m) ** 2;
+      s = Math.sqrt(s / len);
+      if (!(s > 0)) return null;
+      for (let i = 0; i < len; i++) v[i] = (v[i] - m) / s;
+      return v;
+    };
+    const mean = new Float64Array(len),
+      slope = new Float64Array(len),
+      y = new Float64Array(len);
+    /** The shift of the beat at `x` against `mean`, or null. A window over the edge is NaN, and the last test refuses it. */
+    const shift = (x) => {
+      let mm = 0,
+        mg = 0;
+      for (let i = 0; i < len; i++) {
+        const a = Math.max(0, i - 1),
+          b = Math.min(len - 1, i + 1);
+        slope[i] = (mean[b] - mean[a]) / (b - a);
+        mm += mean[i] / len;
+        mg += slope[i] / len;
+      }
+      let tt = 0,
+        gg = 0,
+        tg = 0;
+      for (let i = 0; i < len; i++) {
+        const a = mean[i] - mm,
+          b = slope[i] - mg;
+        tt += a * a;
+        gg += b * b;
+        tg += a * b;
+      }
+      const det = tt * gg - tg * tg;
+      let d = 0,
+        fit = 0;
+      for (let r = 0; r < ALIGN_ROUNDS; r++) {
+        let my = 0,
+          ty = 0,
+          gy = 0,
+          yy = 0;
+        for (let i = 0; i < len; i++) my += y[i] = at(x + lead + i + d);
+        my /= len;
+        for (let i = 0; i < len; i++) {
+          const c = y[i] - my;
+          ty += (mean[i] - mm) * c;
+          gy += (slope[i] - mg) * c;
+          yy += c * c;
+        }
+        d -= (gy * tt - ty * tg) / (ty * gg - gy * tg); // det stands in both parts, so it leaves
+        fit = ty / Math.sqrt(tt * yy);
+      }
+      return det > 0 && fit >= ALIGN_FIT && Math.abs(d) <= far ? d : null;
+    };
+    let now = start;
+    for (let r = 0; r < ALIGN_AGAIN; r++) {
+      const wins = now.map((x) => (x == null ? null : cut(x)));
+      // A running sum of the windows around `k`: a night has 30,000 beats, and a sum from zero for each is slow.
+      const sum = new Float64Array(len);
+      let count = 0;
+      const add = (j, by) => {
+        const v = wins[j];
+        if (!v) return;
+        count += by;
+        for (let i = 0; i < len; i++) sum[i] += by * v[i];
+      };
+      for (let j = 0; j < ALIGN_SIDE; j++) add(j, 1);
+      now = start.map((x, k) => {
+        add(k + ALIGN_SIDE, 1);
+        add(k - ALIGN_SIDE - 1, -1);
+        const own = wins[k];
+        if (x == null || !own || count - 1 < ALIGN_LEAST) return null;
+        for (let i = 0; i < len; i++) mean[i] = (sum[i] - own[i]) / (count - 1);
+        const d = shift(x);
+        return d == null ? null : x + d;
+      });
+    }
+    return now;
+  }
+  /* The two rMSSD values over the SAME pairs of intervals in the same 5 min windows, so their difference
+     comes from the timing only. An interval is the raw time from beat to beat. `correctRR` runs on each of
+     the two timings, and it only marks the intervals to keep: no value here is a repaired one.
+     THE RULES, IN THE ORDER OF THE REASON. When two rules fail, `reason` names the first one.
+       1 no pulse contact, or no beat: the word of the main program      2 `clock-seam`
+       3 `fewer-than-6-windows`: full windows of 5 min                   4 `few-pairs`: 6 with 100 pairs
+       5 `pulse-too-fast`: 6 of those with a median interval of 700 ms or more
+       6 `intervals-vary-too-much`: the median `rmssdSpine` is over 100 ms, or `correctRR` takes out more
+         than 5 % of the intervals of the spine
+     Rules 3, 4 and 6 come from the test. There rule 6 read an ECG; here it reads the pulse, so it cannot
+     tell an irregular rhythm from a noisy pulse or from large natural changes.
+     RULE 5 IS NOT FROM THE TEST. Its limit comes from made-up waves: at a fast pulse the window of 0.55 s
+     holds a part of the next beat, and the value reads too low. */
+  const TC_WINDOW_SEC = 300;
+  const TC_WINDOWS = 6;
+  const TC_PAIRS = 100;
+  const TC_MIN_MEDIAN_MS = 700;
+  const TC_MAX_RMSSD_MS = 100;
+  const TC_MAX_LEFT = 0.05;
+  const TC_TESTED_ON = 'older adults, quiet sleep, wired finger sensor; not a ring';
+  /** @param {any} o `w`, `peaks`, `on`, `fs` and `blocked` (1 for a sample in a hole or a flat stretch) as `alignBeats` has them · `relSec` · `spine` 'foot' or 'peak' · `spineSec` one time for each of `peaks`, null for a beat that left · `refusal` a word of the main program or null · `clockSeam` */
+  function timingCompare(o) {
+    /** @type {any} */
+    const out = {
+      method: 'each pulse moves until it fits the mean shape of the 30 pulses on each side',
+      rmssdAligned: null,
+      rmssdSpine: null,
+      spine: o.spine || null,
+      windows: null,
+      windowsFull: null,
+      windowsFastPulse: null,
+      pairs: null,
+      beatsAligned: null,
+      beatsLeft: null,
+      reason: null,
+      tier: 'experimental',
+      testedOn: TC_TESTED_ON
+    };
+    const no = (why) => {
+      out.reason = why;
+      return out;
+    };
+    if (o.refusal) return no(o.refusal);
+    if (o.clockSeam) return no('clock-seam');
+    const n = o.relSec ? o.relSec.length : 0,
+      t0 = n ? o.relSec[0] : 0;
+    // The last sample also lasts one step, so a record of exactly 30 min has six full windows.
+    const full = n ? Math.floor((o.relSec[n - 1] - t0 + 1 / o.fs) / TC_WINDOW_SEC + 1e-6) : 0;
+    out.windowsFull = full;
+    if (full < TC_WINDOWS) return no('fewer-than-6-windows');
+
+    const before = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) before[i + 1] = before[i] + (o.blocked && o.blocked[i] ? 1 : 0);
+    const edge = (i) => Math.max(0, Math.min(n, i));
+    const touches = (a, b) => before[edge(Math.ceil(b) + 1)] > before[edge(Math.floor(a))];
+    const secAt = (x) => {
+      const i = Math.floor(x),
+        j = Math.min(n - 1, i + 1);
+      return o.relSec[i] + (x - i) * (o.relSec[j] - o.relSec[i]);
+    };
+    const al = alignBeats(o.w, o.peaks, o.on, o.fs, touches).map((x) => (x == null ? null : secAt(x)));
+    const nOn = o.on.filter(Boolean).length;
+    out.beatsAligned = al.filter((t) => t != null).length;
+    out.beatsLeft = nOn - out.beatsAligned;
+
+    /** The intervals of one timing: index = the later beat. A beat with no time breaks the train, and so does a hole between two peaks. */
+    const intervals = (t) => {
+      const at = [],
+        rr = [],
+        tt = [];
+      for (let k = 1; k < t.length; k++) {
+        if (t[k] == null || t[k - 1] == null || touches(o.peaks[k - 1], o.peaks[k])) continue;
+        at.push(k);
+        rr.push(1000 * (t[k] - t[k - 1]));
+        tt.push(t[k]);
+      }
+      const keep = new Map();
+      for (const j of correctRR(rr, tt).keptIdx) keep.set(at[j], rr[j]);
+      return { keep, n: rr.length };
+    };
+    const A = intervals(al),
+      S = intervals(o.spineSec);
+    /** @type {Array<{ a: number, s: number, n: number, rr: number[] }>} */
+    const wins = Array.from({ length: full }, () => ({ a: 0, s: 0, n: 0, rr: [] }));
+    for (const [k, rr] of S.keep) {
+      if (!S.keep.has(k - 1) || !A.keep.has(k) || !A.keep.has(k - 1)) continue;
+      const g = wins[Math.floor((o.spineSec[k] - t0) / TC_WINDOW_SEC)];
+      if (!g) continue; // the rest after the last full window
+      g.n++;
+      g.a += (A.keep.get(k) - A.keep.get(k - 1)) ** 2;
+      g.s += (rr - S.keep.get(k - 1)) ** 2;
+      g.rr.push(rr);
+    }
+    const many = wins.filter((g) => g.n >= TC_PAIRS);
+    /* Rule 5 reads the median of `g.rr`: the intervals of the spine that are the later one of a pair of
+       this window. So it reads the same beats as the two values. */
+    const used = many.filter((g) => median(g.rr) >= TC_MIN_MEDIAN_MS);
+    out.windows = used.length;
+    out.windowsFastPulse = many.length - used.length;
+    if (many.length < TC_WINDOWS) return no('few-pairs');
+    if (used.length < TC_WINDOWS) return no('pulse-too-fast');
+    const spineMs = median(used.map((g) => Math.sqrt(g.s / g.n)));
+    /* THE 5 % COUNTS OVER THE WHOLE RECORD, as in the test: each interval of the spine, before any window
+       left for few pairs or for a fast pulse. The 100 ms reads the windows that stayed. */
+    if (!(spineMs <= TC_MAX_RMSSD_MS) || 1 - S.keep.size / S.n > TC_MAX_LEFT) return no('intervals-vary-too-much');
+    out.pairs = used.reduce((m, g) => m + g.n, 0);
+    out.rmssdAligned = +median(used.map((g) => Math.sqrt(g.a / g.n))).toFixed(1);
+    out.rmssdSpine = +spineMs.toFixed(1);
+    return out;
+  }
   // CVHR — Cyclic Variation of Heart Rate (Hayano), the autonomic cardiac correlate of
   // apnea/hypopnea recovery. OXYDEX-PULSE-RESOURCING §Phase 4: a FINGER PPG capture is the O2Ring's
   // own single-channel pleth, so its whole-record NN series can carry a real CVHR the ring's 1 Hz
@@ -48123,6 +48360,10 @@ __exports.GlucoDex = window.GlucoDex;
      Three conditions, all necessary — the same shape `PATAlign.findAnchors` uses and for the same
      reason: a bare threshold fires repeatedly across one long turn, and every extra hit on the SAME
      movement is a correlated vote, not an independent one. Amplitude alone is not an event. */
+  /* The movement-onset threshold (rule and lines posted before the runs, board #20220 and #21476). */
+  const ONSET_TRIM_PASSES = 3;
+  const ONSET_MEDIAN_FACTOR = 8;
+  const ONSET_FLOOR_MG = 8;
   function movementOnsets(grid, dtSec, opts) {
     opts = opts || {};
     const kSigma = opts.sigma != null ? opts.sigma : 3;
@@ -48151,26 +48392,35 @@ __exports.GlucoDex = window.GlucoDex;
        a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
     const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
-    let m = 0;
+    const cells = new Float64Array(n);
     let nStat = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      m += grid[i];
-      nStat++;
+    for (let i = 0; i < n; i++) if (known(i)) cells[nStat++] = grid[i];
+    const seen = cells.subarray(0, nStat);
+    /* mean + k·SD, and never the MAD. A MAD-based threshold was tried and REJECTED: MAD tracks the
+       quiet baseline, which on a differenced (jerk) grid is almost zero, so the threshold collapses and
+       the detector fired 713 times in one night instead of 29. The tail this distribution carries is
+       the SIGNAL, and a threshold that ignores it is not robust, it is blind.
+       One strong movement must not own that tail. On made-up nights of 8 h, one get-up 20 times as
+       strong as the others lifted a single mean + 3·SD above 80 of 81 planted movements. So the sum runs
+       again with each cell cut at the last threshold. One hour of strong movement still hides the rest.
+       A still night has no tail, and noise crosses its own mean + 3·SD: 229 to 572 onsets with no
+       movement at all. Two floors stop that. One is a multiple of the median cell. The other is
+       `opts.floor` in the unit of the grid, for a still sensor whose median cell is 0. */
+    let thr = Infinity;
+    for (let pass = 0; pass <= ONSET_TRIM_PASSES; pass++) {
+      let m = 0;
+      for (const x of seen) m += Math.min(x, thr);
+      m /= nStat || 1;
+      let v = 0;
+      for (const x of seen) {
+        const d = Math.min(x, thr) - m;
+        v += d * d;
+      }
+      thr = m + kSigma * (Math.sqrt(v / (nStat || 1)) || 1);
     }
-    m = nStat ? m / nStat : 0;
-    /* mean + k·SD. A MAD-based threshold was tried and REJECTED: MAD tracks the quiet baseline, which
-       on a differenced (jerk) grid is almost zero, so the threshold collapses and the detector fired
-       713 times in one night instead of 29. The tail this distribution carries is the SIGNAL, and a
-       threshold that ignores it is not robust, it is blind. */
-    let v = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      const d = grid[i] - m;
-      v += d * d;
-    }
-    const sd = (nStat ? Math.sqrt(v / nStat) : 0) || 1;
-    const thr = m + kSigma * sd;
+    seen.sort();
+    if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
+    if (opts.floor != null) thr = Math.max(thr, opts.floor);
     const out = [];
     let last = -Infinity;
     let nRefused = 0;
@@ -50149,6 +50399,7 @@ __exports.GlucoDex = window.GlucoDex;
     const flatSet = new Set(); // beats in a stretch where the ring wave was flat (`flatStretches`)
     /** @type {Array<[number, number]>} */
     let flatSpans = [];
+    const _pulseLess = []; // the pulse-less spans, for `timingCompare` only
     let nFlatJumps = 0;
     const refSettleSet = new Set(); // PF-1: beats whose foot search window carries the edge ringing
     let refFlatReason = null;
@@ -50228,6 +50479,7 @@ __exports.GlucoDex = window.GlucoDex;
             if (p >= s0 && p <= s1) refFlatSet.add(k);
           }
           markRinging(s0, s1);
+          _pulseLess.push([s0, s1]);
         }
         const isRing8 = !!(rec.spans && rec.spans[keepIdx[refIdxUsed]] && rec.spans[keepIdx[refIdxUsed]].eightBit);
         if (isRing8) flatSpans = flatStretches(raw, gapMask, cons.peaks, Tb, median(rr));
@@ -50274,6 +50526,9 @@ __exports.GlucoDex = window.GlucoDex;
     /* §4 — per-INTERVAL: true where the interval BRIDGES one or more beats §3 removed. Null until a
        drop actually happens, so a file with no gap allocates nothing and behaves exactly as before. */
     let bridged = null;
+    // The list before the removal, for `timingCompare` only: `keep` below makes new arrays.
+    const _found = cons.peaks;
+    let _removed = null;
     /* A beat on a sample whose TIME is absent has no time (PG-1). It leaves the same way, with its
        own count, and `bridged` keeps the interval over it out of the clean mask. */
     let nStepBeats = 0;
@@ -50289,6 +50544,7 @@ __exports.GlucoDex = window.GlucoDex;
       for (const k of refSettleSet) bad.add(k);
       for (const k of flatSet) bad.add(k);
       nBeatsRemoved = bad.size;
+      _removed = bad;
       if (bad.size) {
         /* A dropped beat leaves its two surviving NEIGHBOURS adjacent in the array but NOT adjacent in
            TIME — the interval between them silently spans the removed beat and reads ~2x true. That
@@ -51565,8 +51821,39 @@ __exports.GlucoDex = window.GlucoDex;
         : null;
     const dispHrBasis = dispHr == null ? null : hrIsEpochMedian ? 'median-of-epoch-rates' : td.hrBasis;
     const _siteFields = ppgSiteFields(rec);
+    /* The second timing runs last and for a finger record only. Everything of today is final here, and
+       the call changes none of it. `footHiHz` marks a source whose feet need their own band. */
+    const _timingCompare =
+      rec.site === 'finger' && !(rec.footHiHz > 0)
+        ? (function () {
+            const blocked = new Uint8Array(rec.n);
+            const maxStep = TIME_GAP_STEPS / rec.fs;
+            for (let i = 1; i < rec.n; i++) if (rec.relSec[i] - rec.relSec[i - 1] > maxStep) blocked[i - 1] = blocked[i] = 1;
+            // One held sample alone is the beat marker of a ring file, and it is no hole. Two or more are.
+            if (rec.gap) for (let i = 1; i < rec.n; i++) if (rec.gap[i] && rec.gap[i - 1]) blocked[i - 1] = blocked[i] = 1;
+            if (rec.stepAbsent) for (let i = 0; i < rec.n; i++) if (rec.stepAbsent[i]) blocked[i] = 1;
+            for (const [a, b] of [...flatSpans, ..._pulseLess, ...pinRanges]) blocked.fill(1, Math.max(0, a), b + 1);
+            const on = _found.map((_, k) => !(_removed && _removed.has(k)));
+            const spineKept = footSpineOK ? footSec : peakSec;
+            let j = 0;
+            return timingCompare({
+              w: bp,
+              peaks: _found,
+              on,
+              fs: rec.fs,
+              blocked,
+              relSec: rec.relSec,
+              spine: ppiSpine,
+              spineSec: on.map((v) => (v ? spineKept[j++] : null)),
+              refusal: hrvRefusal || noBeatCause,
+              clockSeam: _clockSeam
+            });
+          })()
+        : null;
 
     return {
+      // Present for a finger record only, so the result of each other record keeps its shape.
+      ...(_timingCompare ? { timingCompare: _timingCompare } : {}),
       source: rec.source || 'file',
       fname: rec.fname || '',
       /* NODE-EXPORT-DURATION-SEMANTICS §3 — carried through analyze because it is a property of the
@@ -52046,7 +52333,7 @@ __exports.GlucoDex = window.GlucoDex;
     /* movement_onset — the AROUSAL fiducial, straight off the inertial grid.
 
        WHICH INSTANT THIS STAMPS (POOLED-CLOCK-FIT-FOLLOWUPS §6.2): a local MAXIMUM of the jerk grid
-       above mean+3·SD, i.e. the PEAK of the movement, not the moment it began. The name is
+       above its threshold, i.e. the PEAK of the movement, not the moment it began. The name is
        historical. `movementOnsets` suppresses within ±5 s and enforces a 30 s minimum gap, so the
        stamp is the strongest sample of a movement burst — which for a burst with a fast rise is
        close to its start, and for a slow roll can trail it by seconds. Any cross-channel latency
@@ -52062,7 +52349,7 @@ __exports.GlucoDex = window.GlucoDex;
          published accessor rather than a new field, so `analyzeMotion`'s contract does not move. */
       const _onsCov = new Uint8Array((motion.onsetGrid || motion.grid).length);
       for (let _i = 0; _i < _onsCov.length; _i++) _onsCov[_i] = motion.motionCoveredAtSec(_i * motion.dt) ? 1 : 0;
-      const onsets = movementOnsets(motion.onsetGrid || motion.grid, motion.dt, { covered: _onsCov });
+      const onsets = movementOnsets(motion.onsetGrid || motion.grid, motion.dt, { covered: _onsCov, floor: ONSET_FLOOR_MG / ACC_FULL });
       const streams = [];
       if (motion.nAcc) streams.push('acc');
       if (motion.nGyro) streams.push('gyro');
@@ -52566,6 +52853,8 @@ __exports.GlucoDex = window.GlucoDex;
     detectChannelsAsync,
     buildPPI,
     correctRR,
+    alignBeats,
+    timingCompare,
     beatSQI,
     beatConfidence,
     /* ADDITIVE EXPORT (DEEP-AUDIT-VI F3 port), mirroring ECGDex, which exports `detectCVHR` for the
@@ -54024,6 +54313,7 @@ __exports.GlucoDex = window.GlucoDex;
         ...(r.timebase ? { timebase: r.timebase, timebaseSource: r.timebaseSource || null } : {})
       };
       out.hrv = {
+        ...(r.timingCompare ? { timingCompare: { ...r.timingCompare } } : {}),
         time: {
           meanRR: nz(r.meanRR),
           hr: nz(r.dispHr),
@@ -54564,6 +54854,7 @@ __exports.GlucoDex = window.GlucoDex;
         deviceAgreementPct: r.validation && r.validation.usable ? r.validation.deviceAgreementPct : null
       },
       hrv: {
+        ...(r.timingCompare ? { timingCompare: { ...r.timingCompare } } : {}),
         time: {
           meanRR: r.meanRR,
           hr: r.dispHr,
@@ -63184,6 +63475,10 @@ __exports.PpgDex = window.PpgDex;
      Three conditions, all necessary — the shape `PATAlign.findAnchors` uses, for the same reason: a
      bare threshold fires repeatedly across one long turn, and every extra hit on the SAME movement is
      a correlated vote, not an independent one. */
+  /* The movement-onset threshold (rule and lines posted before the runs, board #20220 and #21476). */
+  const ONSET_TRIM_PASSES = 3;
+  const ONSET_MEDIAN_FACTOR = 8;
+  const ONSET_FLOOR_MG = 8;
   function _movementOnsets(grid, dtSec, opts) {
     opts = opts || {};
     const kSigma = opts.sigma != null ? opts.sigma : 3;
@@ -63212,26 +63507,35 @@ __exports.PpgDex = window.PpgDex;
        a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
     const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
-    let m = 0;
+    const cells = new Float64Array(n);
     let nStat = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      m += grid[i];
-      nStat++;
+    for (let i = 0; i < n; i++) if (known(i)) cells[nStat++] = grid[i];
+    const seen = cells.subarray(0, nStat);
+    /* mean + k·SD, and never the MAD. A MAD-based threshold was tried and REJECTED: MAD tracks the
+       quiet baseline, which on a differenced (jerk) grid is almost zero, so the threshold collapses and
+       the detector fired 713 times in one night instead of 29. The tail this distribution carries is
+       the SIGNAL, and a threshold that ignores it is not robust, it is blind.
+       One strong movement must not own that tail. On made-up nights of 8 h, one get-up 20 times as
+       strong as the others lifted a single mean + 3·SD above 80 of 81 planted movements. So the sum runs
+       again with each cell cut at the last threshold. One hour of strong movement still hides the rest.
+       A still night has no tail, and noise crosses its own mean + 3·SD: 229 to 572 onsets with no
+       movement at all. Two floors stop that. One is a multiple of the median cell. The other is
+       `opts.floor` in the unit of the grid, for a still sensor whose median cell is 0. */
+    let thr = Infinity;
+    for (let pass = 0; pass <= ONSET_TRIM_PASSES; pass++) {
+      let m = 0;
+      for (const x of seen) m += Math.min(x, thr);
+      m /= nStat || 1;
+      let v = 0;
+      for (const x of seen) {
+        const d = Math.min(x, thr) - m;
+        v += d * d;
+      }
+      thr = m + kSigma * (Math.sqrt(v / (nStat || 1)) || 1);
     }
-    m = nStat ? m / nStat : 0;
-    /* mean + k·SD. A MAD-based threshold was tried and REJECTED: MAD tracks the quiet baseline, which
-       on a differenced (jerk) grid is almost zero, so the threshold collapses and the detector fired
-       713 times in one night instead of 29. The tail this distribution carries is the SIGNAL, and a
-       threshold that ignores it is not robust, it is blind. */
-    let v = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      const d = grid[i] - m;
-      v += d * d;
-    }
-    const sd = (nStat ? Math.sqrt(v / nStat) : 0) || 1;
-    const thr = m + kSigma * sd;
+    seen.sort();
+    if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
+    if (opts.floor != null) thr = Math.max(thr, opts.floor);
     const out = [];
     let last = -Infinity;
     let nRefused = 0;
@@ -63335,8 +63639,12 @@ __exports.PpgDex = window.PpgDex;
        detector's local-maximum test read it as quiet. The twin in `ppgdex-dsp.js` tracks the same
        flag beside its own grid, for the same reason and under the parity gate. */
     const _mvCov = new Uint8Array(_mvN);
-    for (let i = 1; i < N; i++) {
-      const d = Math.abs(vm[i] - vm[i - 1]);
+    /* The difference spans about 20 ms at each sample rate. Between two neighbour samples the same
+       movement is four times smaller at 200 Hz than at 50 Hz, and the noise is not, so the threshold
+       hid it. Below 75 Hz the span is one sample. */
+    const _mvLag = Math.max(1, Math.round(fs / 50));
+    for (let i = _mvLag; i < N; i++) {
+      const d = Math.abs(vm[i] - vm[i - _mvLag]);
       if (!Number.isFinite(d)) continue;
       const g = Math.floor((i / fs + off) / _mvDt);
       if (g >= 0 && g < _mvN) {
@@ -63344,7 +63652,7 @@ __exports.PpgDex = window.PpgDex;
         if (d > _mvGrid[g]) _mvGrid[g] = d;
       }
     }
-    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov });
+    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov, floor: ONSET_FLOOR_MG });
 
     const rracc = _rraccEpochs(vm, fs, off);
     const hi = rracc.filter((e) => e.conf === 'high'),
@@ -71739,6 +72047,8 @@ __exports.ECGDex = window.ECGDex;
      ResMed CPAP `Flow.40ms` breath-by-breath reference:
         MAE 1.10 brpm (95% CI 0.96-1.27), 90.8% within 2 brpm, at 100% coverage;
         MAE 0.63 / 97.2% at 70% coverage, i.e. AT the reference's own 0.74 brpm floor.
+     These figures used the ridge rate for each window. Since 2026-12-31 a window under RR_PEAK_UNDER_BRPM
+     has the rate of the autocorrelation peak, and no comparison with the CPAP flow covers that part.
      The null baseline (predicting the corpus median) scores MAE 1.64 on the same epochs.
 
      ⚠ RESTATED 2026-09-07, and note WHAT IS NOT RESTATED. The previous figures — 26 nights /
@@ -71816,6 +72126,11 @@ __exports.ECGDex = window.ECGDex;
   var RR_PERIOD_MIN = 0.272,
     RR_PERIOD_AGREE_BRPM = 2,
     RR_PERIOD_SHARE = 1 / 3, // the largest share in 240 noise recordings of 30 min was under this
+    /* A SLOW RATE COMES FROM THE PEAK (board #32793). RR_TAPER_F is 9.6 /min, so the soft high-pass cuts the
+       slow side of a slow peak and moves the ridge up. Made-up irregular breathing of 8 /min with noise read 1.4 to
+       2.0 too high on the ridge, and 0.1 to 0.6 on the autocorrelation peak. From 12 /min up, the ridge stays:
+       there the two agree, and at 25 /min the peak reads 0.2 too low. */
+    RR_PEAK_UNDER_BRPM = 12,
     RR_RUN_MIN = 14; // 7.5 min of breath with no gap: 1100 red-noise nights of 8 h held one run of 13 and none longer
 
   /* The windows with a rate, in runs. A window with no rate ends a run, and so does a step between neighbours
@@ -72313,6 +72628,17 @@ __exports.ECGDex = window.ECGDex;
     return { rr: rr, conf: conf };
   }
 
+  // the rates of the windows that have one
+  function respGiven(series) {
+    return series
+      .filter(function (w) {
+        return w.brpm != null;
+      })
+      .map(function (w) {
+        return w.brpm;
+      });
+  }
+
   /* Per-epoch respiratory rate from the chest ACC.
      → { hasData, epochSec, series:[{tMs,brpm|null,conf}], medianBrpm, coverage, method } */
   function respiratoryRate(chestRows, t0Ms, unit, opts) {
@@ -72386,6 +72712,7 @@ __exports.ECGDex = window.ECGDex;
     var v = respViterbi(specs, grid, bias);
     var series = [],
       kept = [],
+      peaks = [], // the autocorrelation peak of each window with a rate, without the caller's bias
       nUncovered = 0,
       nAperiodic = 0,
       nSlower = 0;
@@ -72399,6 +72726,7 @@ __exports.ECGDex = window.ECGDex;
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
       var why = null;
+      peaks.push(null);
       if (covOk && v.conf[i] >= confMin) {
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
@@ -72409,6 +72737,7 @@ __exports.ECGDex = window.ECGDex;
         else {
           brpm = Math.round(v.rr[i] * 10) / 10;
           kept.push(brpm);
+          if (per) peaks[i] = per.brpm;
         }
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
@@ -72436,6 +72765,16 @@ __exports.ECGDex = window.ECGDex;
       });
       nAperiodic += nWithheld;
     }
+    /* The rule above reads the ridge rates, so a slow night keeps the windows that it kept before. Only then
+       a window whose PEAK is under RR_PEAK_UNDER_BRPM takes the rate of its peak, with the caller's bias. The
+       peak chooses, because the ridge is the value with the error. With `periodMin: 0` there is no peak, so
+       that road keeps the ridge.
+       `conf` stays the share of the spectrum within 1.4 /min of the RIDGE. It says how clear the ridge is,
+       and a rate from the peak can lie outside that band. */
+    series.forEach(function (w, k) {
+      if (w.brpm != null && peaks[k] != null && peaks[k] < RR_PEAK_UNDER_BRPM) w.brpm = Math.round((peaks[k] + bias) * 10) / 10;
+    });
+    kept = respGiven(series);
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;
