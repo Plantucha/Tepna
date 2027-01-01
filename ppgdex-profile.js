@@ -268,9 +268,14 @@
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
      the reason, the record publishes nothing, and the surfaces say "session mean".
-     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all.
+     A LONG RECORD NEEDS THREE WINDOWS WITH A RATE (Tern #33254), as the night floor of ECGDex does. Its
+     rate is the median of the 5-minute windows, so one window of a whole night was enough. With no
+     window at all, the rate is the mean of the whole record. */
+  const REST_MIN_WINDOWS = 3;
   function restingHold(r) {
     if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
+    if (r.longRec && (r.epochs || []).filter((e) => e && Number.isFinite(e.hr)).length < REST_MIN_WINDOWS) return `fewer than ${REST_MIN_WINDOWS} windows with a rate`;
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';

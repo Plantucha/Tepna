@@ -87059,6 +87059,30 @@
         T.eq('no rate at all has no basis', [bare.rhrEff, bare.rhrBasis, bare.vo2adj], [null, null, null]);
         T.eq('🔴 ...and it names the reason (Tern #26005)', bare.rhrHoldReason, 'no pulse rate');
         T.eq('🔴 the rule itself names it, before the length', P.restingHold({ durSec: 3 }), 'no pulse rate');
+        /* Tern #33254 · a long record gives a resting rate only with three windows that have a rate. `n` is
+           the count of windows with a rate, and two windows with none stand beside them. */
+        const WHY3 = 'fewer than 3 windows with a rate';
+        const long = (n, hr, over) =>
+          run(hr, Object.assign({ durSec: 28800, durMin: 480, tier: 'overnight', longRec: true, epochs: [{ hr: null }, { hr: null }].concat(Array.from({ length: n }, () => ({ hr: hr }))) }, over));
+        const told = (r) => [r.rhrEff, r.rhrBasis, r.rhrHoldReason];
+        for (const n of [1, 2]) {
+          clean();
+          T.eq('🔴 #33254 · ' + n + ' of the windows of a long record have a rate: it is no resting rate', told(long(n, 54)), [54, 'session-mean', WHY3]);
+          T.eq('🔴 ...and the record hands nothing on', [DPr.getDetected().hrRest ?? null, rec.detected.hrRest ?? null], [null, null]);
+        }
+        clean();
+        T.eq('CONTROL · #33254 · three windows with a rate give a resting rate', told(long(3, 54)), [54, 'record', null]);
+        clean();
+        T.eq('#33254 · windows with no rate at all keep the reason "no pulse rate", which stands first', told(long(0, null)), [null, null, 'no pulse rate']);
+        clean();
+        T.eq('🔴 #33254 · a long record with no window has the mean of the whole record, and no resting rate', told(long(0, 75, { epochs: [] })), [75, 'session-mean', WHY3]);
+        clean();
+        T.eq('🔴 #33254 · the reason comes before low confidence and before the range', [told(long(2, 54, { hrvLowConfidence: true }))[2], told(long(2, 130))[2]], [WHY3, WHY3]);
+        clean();
+        run(52);
+        T.eq('🔴 #33254 · an earlier recording gives the rate in its place', told(long(2, 61)), [52, 'detected', WHY3]);
+        clean();
+        T.eq('CONTROL · #33254 · a short record with one window keeps its rate', told(run(54, { longRec: false, epochs: [{ hr: 54 }] })), [54, 'record', null]);
         rec.manual = { hrRest: 52 };
         T.eq('CONTROL · an entry needs no reason, also with no rate', run(undefined).rhrHoldReason, null);
         /* Tern #26204, six points of the delta reads #26173 and #26179. Each rule is one function of
