@@ -18547,7 +18547,7 @@
         );
         T.ok(
           'the card shows an em dash and takes no colour, rather than the word "null" in amber',
-          /_hpv\(hp\.apEn\)/.test(hrsrc) && /hp\.apEn == null \? '' :/.test(hrsrc),
+          /metric\('ApEn', _hpv\(hp\.apEn\), 'HR regularity', ''\)/.test(hrsrc),
           'card absence handling missing'
         );
       }
@@ -91937,23 +91937,17 @@
         'fusion ' + _oxFus.length + ' chars, profile ' + _oxProf.length + ' chars'
       );
 
-      // 1 · a negated sentence no longer earns the severe grade, in BOTH copies of the heuristic
-      var _sevFus = '/' + '\\b(high|severe|abrupt|worsening|critical|significant)\\b/i.test(v)';
-      var _sevRnd = '/' + '\\b(high|severe|abrupt|worsening|critical|significant|leptokurtic)\\b/i.test(v)';
-      T.ok('ANTI-VACUITY \u00b7 both severe-grade tests are still in the tree', _oxFus.indexOf(_sevFus) !== -1 && rnd.indexOf(_sevRnd) !== -1, 'one of the two keyword tests is gone');
-      T.eq('the fusion severe grade is gated by a negation test', _oxFus.split('if (!_neg && ' + _sevFus).length - 1, 1);
-      T.eq('no ungated copy of the fusion severe grade remains', _oxFus.split('if (' + _sevFus).length - 1, 0);
-      T.eq('the render severe class is gated by a negation test', rnd.split('if (!_negLbl && ' + _sevRnd).length - 1, 1);
-      T.eq('no ungated copy of the render severe class remains', rnd.split('if (' + _sevRnd).length - 1, 0);
-      T.ok('the negation test names the words that negate', _oxFus.indexOf('(?:no|not|never|without|insufficient|non)') !== -1 && rnd.indexOf('(?:no|not|never|without|insufficient|non)') !== -1);
+      // 1 · a word is no verdict: no copy of the grade by words is left (#33239)
+      T.eq(
+        'no reader table grades a text by its words',
+        [_oxFus, rnd].map((x) => x.split('(high|severe|abrupt').length - 1),
+        [0, 0]
+      );
 
       // 2 · a map of scalars reads as pairs, and neither dump stringifies the value any more
       T.eq('the fusion dump flattens a scalar map', _oxFus.split('_oxyFlatObj(v)').length - 1, 1);
       T.eq('the fusion dump no longer stringifies the value', _oxFus.split('JSON.stringify(v)').length - 1, 0);
-      T.eq('the render dump flattens a scalar map', rnd.split('_oxyRndFlatObj(v)').length - 1, 1);
-      T.eq('the render dump no longer stringifies the value', rnd.split('JSON.stringify(v)').length - 1, 0);
-      T.eq('the render dump bounds a long array as the fusion copy does', rnd.split("Array.isArray(v) ? v.slice(0, 12).join(' / ')").length - 1, 1);
-      T.eq('the render dump no longer joins a whole array', rnd.split("Array.isArray(v) ? v.join(' / ')").length - 1, 0);
+      T.eq('the page has no second list of its own: it draws the full table', [rnd.split('_oxyRndFlatObj').length - 1, rnd.split('buildFullMetricsTable(n)').length - 1], [0, 1]);
 
       /* 3 · the hypoxic-burden note names the threshold the DSP actually integrates under.
          The note's WORDS moved on 2026-12-02 (row W10896-C1): `Area under 94% (Azarbarzin-style)`
@@ -135427,7 +135421,7 @@
       /* ANTI-VACUITY FIRST. A regex that matches nothing passes every assertion below, and this file
          is large enough that a rename would silently empty the scan. */
       T.ok('ANTI-VACUITY · the render source loaded', R.length > 10000, R.length + ' chars');
-      T.ok('ANTI-VACUITY · the severity helper exists to be used', /function sev\(/.test(R) && /function nzv\(/.test(R));
+      T.ok('ANTI-VACUITY · the helper for an absent value exists to be used', /function nzv\(/.test(R));
       var FIELDS = ['meanSpo2', 'minSpo2', 'maxSpo2', 'spo2Std', 't95pct', 't90pct', 'meanHr', 'minHr', 'maxHr', 'durationMin'];
       var lines = R.split('\n');
       var unguarded = [];
@@ -135612,10 +135606,10 @@
         var mm = R.match(new RegExp('function ' + name + '\\([^)]*\\) \\{[\\s\\S]{0,260}?\\n\\}'));
         return mm ? mm[0] : null;
       };
-      var _hn = ['nzv', 'sev', 'stsCls'],
+      var _hn = ['nzv', 'stsCls'],
         _hp = _hn.map(_grab);
       T.ok(
-        'ANTI-VACUITY · all three absence helpers lifted out of the shipped source',
+        'ANTI-VACUITY · both absence helpers lifted out of the shipped source',
         _hp.every(Boolean),
         _hn
           .filter(function (n, i) {
@@ -135627,7 +135621,7 @@
       if (_hp.every(Boolean)) {
         try {
           _H = new Function(
-            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] + _hp.join('\n') + '\nreturn { nzv: nzv, sev: sev, stsCls: stsCls };'
+            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] + _hp.join('\n') + '\nreturn { nzv: nzv, stsCls: stsCls };'
           )();
         } catch {
           _H = null;
@@ -135636,14 +135630,9 @@
       if (!_H) {
         T.skip('the absence helpers run', 'could not be lifted');
       } else {
-        var _band = function (v) {
-          return v < 5 ? 'g' : v < 15 ? 'w' : 'r';
-        };
         T.eq('nzv ANSWERS the em-dash for an absent value, with no unit glued to it', _H.nzv(null, '/h'), '—');
         T.eq('…and for an absent value with no unit at all', _H.nzv(null), '—');
         T.eq('CONTROL · a MEASURED zero keeps its number and its unit', _H.nzv(0, '/h'), '0/h');
-        T.eq('sev REFUSES to call the band function on an absent value', _H.sev(null, _band), '');
-        T.eq('CONTROL · a MEASURED zero still grades on the published band', _H.sev(0, _band), 'g');
         T.eq('…and the empty class stsCls receives draws the NEUTRAL disc, not the good one', _H.stsCls(''), 'neu');
         T.eq('CONTROL · stsCls still maps a measured good band', _H.stsCls('g'), 'ok');
       }
@@ -136280,16 +136269,12 @@
       );
       T.eq(
         'a row shows its unit and its normal range, and a dash where there is none',
-        [rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[1], rowOf(table(night({ stats: { meanSpo2: 96 } })), 'Mean SpO₂')[2], rowOf(table(night()), 'Date')[2]],
-        ['ml/kg/min', '≥95', '—']
+        [rowOf(table(night({ vo2est: { vo2est: 42 } })), 'VO₂max estimate')[1], rowOf(table(night({ odi4: { rate: 1, count: 7 } })), 'ODI-4')[2], rowOf(table(night()), 'Date')[2]],
+        ['ml/kg/min', '&lt;5', '—']
       );
       // each row with a printed range and a status: the limits of its status, one step apart
       var stat = (k) => (v) => ({ stats: { [k]: v } });
       var graded = {
-        'Mean SpO₂': [stat('meanSpo2'), '≥95', [95, 94.9, 92, 91.9]],
-        'Min SpO₂': [stat('minSpo2'), '≥90', [90, 89, 85, 84]],
-        'SpO₂ Std Dev': [stat('spo2Std'), '≤1', [1, 1.01, 1.5, 1.51]],
-        'T95 (time <95%)': [stat('t95pct'), '<5', [4.9, 5, 14.9, 15]],
         'ODI-4': [(v) => ({ odi4: { rate: v, count: 40 } }), '<5', [4.9, 5, 14.9, 15]],
         'Sleep stability': [(v) => ({ stab: { score: v } }), '≥80', [80, 79, 60, 59]]
       };
@@ -136342,7 +136327,7 @@
         })
       );
       T.eq(
-        'the rows with a range and a status are the eight above and the readiness row',
+        'the rows with a range and a status are ODI-4, the sleep stability and the readiness row',
         whole
           .split('<tr>')
           .map((x) =>
@@ -136734,9 +136719,12 @@
         return card(h, 'Breaths/min', 'RSA Peak Freq');
       };
       T.eq(
-        'the breathing rate has its class for an adult and the method for a child',
-        [breath({}).indexOf('Normal range') > 0, breath({ age: 12 }).indexOf('RSA spectral proxy') > 0, breath({ age: 12 }).indexOf('Normal range') > 0],
-        [true, true, false]
+        'the breathing rate has its method and no class, for an adult and for a child',
+        [{}, { age: 12 }].map((a) => [breath(a).indexOf('RSA spectral proxy') > 0, breath(a).indexOf('Normal range') > 0]),
+        [
+          [true, false],
+          [true, false]
+        ]
       );
 
       // the summary of a night
@@ -137042,9 +137030,9 @@
       });
       T.eq('an older DSP that takes no hooks does not stop the page', stop, ['', '']);
 
-      /* ── one number, one grade (plan #32933, unit 1) ──
-         The same value goes to each place of the page that colors the mean or the lowest SpO₂, and each place must give
-         the same grade. The places differ in their class names, so each answer is turned into one word first. */
+      /* ── the mean and the lowest SpO₂ have no color (#33239, unit 2b) ──
+         The same value goes to each place of the page that shows one of the two numbers. The places differ in their class
+         names, so each answer is turned into one word first. */
       var WORD = { ok: 'good', good: 'good', warn: 'warn', bad: 'bad', neu: '', neutral: '', '': '', OK: 'good', WATCH: 'warn', FLAG: 'bad', '—': '' };
       var partOf = (html, open, label) =>
         html
@@ -137097,39 +137085,8 @@
             '<div class="readiness-subscore">',
             'SpO₂'
           ),
-          /rs-val ([a-z]*)"/
+          /rs-val ?([a-z]*)"/
         );
-      /* The word above hides the class itself, and the style sheets color one class name in each place. `.rs-val.good`
-         has no rule, so a good value at the top of the page needs `ok` (Tern #33060). */
-      var rawClass = (part, re) => ((part || '').match(re) || [])[1];
-      T.eq(
-        'a good value has the class that the style sheet colors: at the top of the page, in the row, the tile, the page of the night and the bench',
-        [
-          rawClass(
-            partOf(
-              page((n) => Object.assign(n.stats, { meanSpo2: 96 })),
-              '<div class="readiness-subscore">',
-              'SpO₂'
-            ),
-            /rs-val ([a-z]*)"/
-          ),
-          kpi(M.row(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), 'SpO₂'),
-          rawClass(partOf(M.summary(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), '<div class="ss-kpi ', 'Mean SpO₂'), /^([a-z]*)"/),
-          rawClass(
-            partOf(
-              M.detail(
-                night((n) => Object.assign(n.stats, { meanSpo2: 96 })),
-                0
-              ),
-              '<div class="metric ',
-              'Mean SpO₂'
-            ),
-            /^metric-primary ([a-z]*)"/
-          ),
-          rawClass(partOf(win.oxyHeroBenchCard(night((n) => Object.assign(n.stats, { meanSpo2: 96 }))), '<div class="opc-kpi ', 'Mean SpO₂'), /^opc-([a-z]*)"/)
-        ],
-        ['ok', 'ok', 'good', 'good', 'good']
-      );
       var at = function (metres, fn) {
         var was = win.altitude();
         win.setAltitude(metres);
@@ -137152,19 +137109,14 @@
         });
       };
       var grades = (k, metres, vs) => vs.map((v) => grade(k, v, metres));
-      T.eq('mean SpO₂: seven places give one grade, at each limit and one step below it', grades('mean', null, [95, 94.9, 93, 92.9, 92, 91.9]), ['good', 'warn', 'warn', 'warn', 'warn', 'bad']);
-      T.eq('lowest SpO₂: six places give one grade, at each limit and one step below it', grades('min', null, [90, 89, 85, 84]), ['good', 'warn', 'warn', 'bad']);
-      T.eq('mean at 1630 m: both limits are 3 points lower in each place', grades('mean', 1630, [92, 91.9, 89, 88.9]), ['good', 'warn', 'warn', 'bad']);
-      T.eq('mean at 2590 m: both limits are 5 points lower in each place', grades('mean', 2590, [90, 89.9, 87, 86.9]), ['good', 'warn', 'warn', 'bad']);
-      T.eq('mean above 2590 m: no color in any place', grades('mean', 2591, [99, 93, 70]), ['', '', '']);
-      T.eq('lowest at 490 m: the limits do not fall', grades('min', 490, [90, 89, 85, 84]), ['good', 'warn', 'warn', 'bad']);
-      T.eq('lowest above 490 m: no color in any place', grades('min', 491, [99, 88, 70]), ['', '', '']);
+      T.eq('mean SpO₂: seven places show it with no color, at a low and at a high value', grades('mean', null, [60, 91.9, 93, 99]), ['', '', '', '']);
+      T.eq('lowest SpO₂: six places show it with no color, at a low and at a high value', grades('min', null, [50, 84, 88, 98]), ['', '', '', '']);
       T.eq(
-        'a person below 18 gets no color in any place',
-        under({ age: 12 }, () => [grades('mean', null, [99, 93, 70]), grades('min', null, [99, 88, 70])]),
+        '…and an altitude in the profile changes nothing',
+        [grades('mean', 1630, [60, 99]), grades('min', 3000, [50, 98])],
         [
-          ['', '', ''],
-          ['', '', '']
+          ['', ''],
+          ['', '']
         ]
       );
       T.eq(
@@ -137174,9 +137126,9 @@
             x.stats[field[k]] = null;
           });
           var c = cellsOf(win.buildFullMetricsTable(n), full[k]);
-          return [win.oxySpo2Grade(k, null), win.oxySpo2Grade(k, NaN), places.tile(k, n), places.detail(k, n), c[0], c[3], places.review(k, n), places.bench(k, n)];
+          return [places.tile(k, n), places.detail(k, n), c[0], c[3], places.review(k, n), places.bench(k, n)];
         }),
-        [0, 1].map(() => ['', '', '', '', '—', '—', 'NOT FOUND', 'NOT FOUND'])
+        [0, 1].map(() => ['', '', '—', '—', 'NOT FOUND', 'NOT FOUND'])
       );
       // the words beside the numbers
       var cells = (k, metres) =>
@@ -137185,49 +137137,62 @@
           return [c[2], c[4]];
         });
       T.eq(
-        'the table gives the limit that applies, and the reason when there is none',
-        [cells('mean', null), cells('mean', 1630), cells('mean', 3000), cells('min', null), cells('min', 1630)],
+        'the table gives no limit for the two numbers, and no altitude adds words to them',
+        [cells('mean', null), cells('mean', 1630), cells('min', null), cells('min', 1630)],
         [
-          ['≥95', 'Whole-night average'],
-          ['≥92', 'Whole-night average · limits 3 points lower at 1630 m'],
-          ['—', 'Whole-night average · no color: no source gives a limit at 3000 m'],
-          ['≥90', 'Lowest sample'],
-          ['—', 'Lowest sample · no color: no source gives a limit at 1630 m']
-        ]
-      );
-      var note = (metres) => at(metres, () => words(win.spo2ElevNote()));
-      T.eq('no altitude, and an altitude that changes nothing, have no note', [null, 0, -400, 200].map(note), ['', '', '', '']);
-      T.eq(
-        'the note says what the altitude changes: the mean, the lowest value, or both',
-        [400, 1630, 3000].map((m) => [
-          note(m).indexOf('The good range of the mean SpO₂ starts at ') > 0,
-          note(m).indexOf('The mean SpO₂ has no color') > 0,
-          note(m).indexOf('The lowest SpO₂ has no color') > 0
-        ]),
-        [
-          [true, false, false],
-          [true, false, true],
-          [false, true, true]
-        ]
-      );
-      T.ok(
-        'the note gives the source and its persons, and not the two false sources',
-        /Latshang 2013/.test(note(1630)) &&
-          /51 healthy young men who live below 800 m/.test(note(1630)) &&
-          /can have a higher value/.test(note(1630)) &&
-          !/Roach|AMS/.test(String(text['oxydex-profile.js'])),
-        note(1630)
-      );
-      T.eq(
-        'the Oxygen card and the page of a night print the note once, and with no altitude they do not',
-        [1630, null].map((m) => at(m, () => [M.summary(night()), M.detail(night(), 0)].map((h) => h.split('Latshang 2013').length - 1))),
-        [
-          [1, 1],
-          [0, 0]
+          ['—', 'Whole-night average'],
+          ['—', 'Whole-night average'],
+          ['—', 'Lowest sample'],
+          ['—', 'Lowest sample']
         ]
       );
 
-      /* ── a number with no published limit has no color (#32948, unit 2) ──
+      /* The line about healthy persons (Gries 1996), word by word. It stands under the tiles of the summary and under the
+         tiles of the night, for each value. It grades nothing, and a person below 18 does not see it. */
+      var LINE =
+        'Healthy persons of all ages (Gries 1996, 350 persons): the median of the night was 96.5 % on average (SD 1.5). Above 60 years it was 95.1 % (SD 2.0). ' +
+        'Over all ages, the lowest value was 90.4 % on average (SD 3.1). The study gives the median, and the number here is the mean. ' +
+        'The lowest value depends on the device. Height above sea level lowers the oxygen saturation. These figures are no limit.';
+      T.eq('the line about healthy persons has these exact words', words(win.oxyHealthySpo2Line()), '|' + LINE + '|');
+      var times = (h) => h.split(LINE).length - 1;
+      var twoValues = (fn) =>
+        [60, 99].map((v) =>
+          fn(
+            night((n) => {
+              n.stats.meanSpo2 = n.stats.minSpo2 = v;
+            })
+          )
+        );
+      var underTiles = function (h, last, next) {
+        var a = h.indexOf('>' + last + '<'),
+          b = h.indexOf(LINE, a),
+          c = h.indexOf(next, a);
+        return a >= 0 && b > a && c > b;
+      };
+      T.eq(
+        'the Oxygen card of the summary has the line once, under its tiles, at a low and at a high value',
+        twoValues((n) => [times(M.summary(n)), underTiles(M.summary(n), 'T90% Time', 'cat-hr')]),
+        [
+          [1, true],
+          [1, true]
+        ]
+      );
+      var ownPart = (n) => M.detail(n, 0).slice(M.detail(n, 0).lastIndexOf('<div class="sec-label">Recording</div>'));
+      T.eq(
+        'the page of a night has the line once under its own tiles, at a low and at a high value',
+        twoValues((n) => [times(ownPart(n)), underTiles(ownPart(n), 'T90', 'Desaturation Profile')]),
+        [
+          [1, true],
+          [1, true]
+        ]
+      );
+      T.eq(
+        'a person below 18 does not see the line',
+        under({ age: 12 }, () => [win.oxyHealthySpo2Line(), times(M.summary(night())), times(M.detail(night(), 0))]),
+        ['', 0, 0]
+      );
+
+      /* ── a number with no published limit has no color (#32948, unit 2, and #33239, unit 2b) ──
          Two nights hold values far apart. Each place of the page shows each number with no class, and the text rows of
          the full table give no status. ODI-4 is the control: the same places still color it. */
       var apart = (k) =>
@@ -137235,20 +137200,29 @@
           var v = [0, 99][k],
             q = ['Q1(low)', 'Q5(high)'][k];
           n.stats.maxHr = [60, 180][k];
+          Object.assign(n.stats, { meanSpo2: [60, 99][k], minSpo2: [50, 98][k], t95pct: v, spo2Std: [0.1, 9][k], meanHr: [45, 99][k], minHr: [30, 70][k], meanPi: [0.1, 9][k] });
+          n.hypDose = Object.assign({}, n.hypDose, { hd94PerHr: [0, 999][k] });
+          n.spo2Shape = Object.assign({}, n.spo2Shape, { spo2Skew: [-5, 5][k] });
+          n.desat.dip3Rate = v;
+          n.desat.nadir = Object.assign({}, n.desat.nadir, { count: [1, 99][k], meanDepth: [1, 30][k], meanRecovery: [1, 99][k] });
+          n.hrProf = Object.assign({}, n.hrProf, { decCapacity: v, apEn: [0.1, 2][k], bradyCount: v, tachyCount: v });
+          n.comp = Object.assign({}, n.comp, { couplingScore: v });
+          n.respRate = { respRateBpm: [5, 15][k], respRateLabel: ['Slow (<10)', 'Normal (10-20)'][k] };
+          n.hrnDip = { hrnDip: v, hrnDipLabel: ['Normal', 'Severe'][k] };
           n.stats.durationMin = [60, 600][k];
           n.odi4.rate = [1, 40][k];
           n.odi4.artifactExcluded = 0;
           n.desat.deltaIndex = n.desat.spo2CoV = n.desat.auc90Rate = v;
           n.spikes = k ? Array.from({ length: 40 }, () => ({ time: '01:00:00', peak: 90, baseline: 60, rise: 30, duration: 5, spo2: 95 })) : [];
-          n.osc = Object.assign({}, n.osc, { episodeCount: [1, 99][k], peakCrossings: 1 });
+          n.osc = Object.assign({}, n.osc, { episodeCount: [1, 99][k], peakCrossings: [1, 99][k] });
           n.sleepArch = Object.assign({}, n.sleepArch, { solMin: v, wasoMin: v, ultradianCycles: [0, 6][k] });
           n.motSleep = Object.assign({}, n.motSleep, { posShifts: v, sleepEff: [1, 99][k], wasoPct: v });
-          n.cross = Object.assign({}, n.cross, { autoArousalIdx: v, divergePct: v, divergeCount: 1 });
-          n.spo2Adv = Object.assign({ nadirBins: {} }, n.spo2Adv, { wtdsi: v, spo2IQR: v });
+          n.cross = Object.assign({}, n.cross, { autoArousalIdx: v, divergePct: v, divergeCount: v, crcIdx: [0, 0.9][k] });
+          n.spo2Adv = Object.assign({}, n.spo2Adv, { wtdsi: v, spo2IQR: v, condMeanBelow94: [0, 80][k], condPctBelow94: v, nadirBins: { above91: v, b90_91: v, b88_89: v, b85_87: v, below85: v } });
           n.hrAdv = Object.assign({}, n.hrAdv, { hrIQR: v, hrPbContrast: [0, -20][k] });
           n.sbii = { sbii: v, sbiiQ: q };
           n.pred3p = { pred3p: v, pred3pQ: q };
-          n.ctPrec = Object.assign({}, n.ctPrec, { ct90s: v, ct90m: v, ct89s: v, ct89m: v, ct88s: v, ct88m: v });
+          n.ctPrec = Object.assign({}, n.ctPrec, { ct90s: v, ct90m: v, ct89s: v, ct89m: v, ct88s: v, ct88m: v, ct85s: v, ct85m: v });
           n.t88t85 = Object.assign({}, n.t88t85, { t88Min: v, t88Label: ['None', 'Severe hypoxemia (>1%)'][k] });
           n.dfa = { alpha1: [0.1, 1.5][k], dfaLabel: ['Low', 'High'][k] };
           n.ssi = { ssi: v, ssiLabel: ['Low', 'High'][k] };
@@ -137257,20 +137231,42 @@
           n.rolling = Object.assign({}, n.rolling, { cdi: v });
         });
       var noLimit = {
-        summary: ['T88 Time', 'Max HR', 'HR Spikes', 'Duration', 'SOL', 'WASO', 'Osc Windows'],
+        summary: ['T88 Time', 'Max HR', 'HR Spikes', 'Duration', 'SOL', 'WASO', 'Osc Windows', 'Mean SpO₂', 'Min SpO₂', 'T95% Time', 'HD94/hr', 'SpO₂ Skew', 'Mean HR', 'Min HR', 'Perfusion Idx'],
         // the summary draws these three only for a night with no sleep block from the pulse
         motion: ['Sleep Eff', 'WASO %', 'Pos Shifts'],
         detail: (
           'Δ-Index|SpO₂ CoV|AUC-90 Rate|Pos Shifts|Sleep Eff|WASO|SOL|Ultradian Cycles|AAI|Diverge %|WtDSI|SpO₂ IQR|HR IQR|PB HR Δ|' +
-          'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows'
+          'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows|' +
+          'Mean SpO₂|Min SpO₂|T95|Dip-3/hr|Nadir Count|Nadir Depth|Nadir Recov|Decel Cap|ApEn|Bradycardia|Tachycardia|CRC Index|PB Diverge|' +
+          'Coupling|Cond Mean|Cond %|Nadir ›91%|Nadir 90-91%|Nadir 88-89%|Nadir ‹88%|CT‹85|Peak Crossings|Breaths/min'
         ).split('|'),
         row: ['SBII', 'pRED', 'DFA', 'SSI', 'CDI', 'RecIdx', 'OxyCrash'],
-        table: ['Duration', 'Max HR', 'HR spikes', 'Oscillation windows', 'T88 Label', 'Sbii Q', 'Pred3p Q', 'Dfa Label', 'Ssi Label', 'Ri Label']
+        table: [
+          'Mean SpO₂',
+          'Min SpO₂',
+          'SpO₂ Std Dev',
+          'T95 (time ‹95%)',
+          'Hrn Dip Label',
+          'Duration',
+          'Max HR',
+          'HR spikes',
+          'Oscillation windows',
+          'T88 Label',
+          'Sbii Q',
+          'Pred3p Q',
+          'Dfa Label',
+          'Ssi Label',
+          'Ri Label'
+        ]
       };
       var draw = { summary: M.summary, motion: (n) => M.summary(Object.assign(n, { sleepArch: null })), detail: (n) => M.detail(n, 0), row: M.row, table: (n) => win.buildFullMetricsTable(n) };
       var opener = { summary: '<div class="ss-kpi ', motion: '<div class="ss-kpi ', detail: '<div class="metric ', row: '<span class="nr-chip ' };
-      // the label `CT<90` looks like the start of a tag
-      var clean = (s) => s.replace(/CT(?:&lt;|<)(\d)/g, 'CT‹$1');
+      // a label such as `CT<90` looks like the start of a tag
+      var clean = (s) =>
+        s
+          .replace(/CT<(\d)/g, 'CT‹$1')
+          .replace(/&lt;/g, '‹')
+          .replace(/&gt;/g, '›');
       var bandOf = function (place, html, label) {
         if (place === 'table') return WORD[cellsOf(html, label)[3]];
         var part = partOf(html, opener[place], label);
@@ -137309,47 +137305,43 @@
       );
       T.ok('the tile of the delta index names no normal range', /mean change between 12-second averages/.test(draw.detail(apart(0))) && !/1\.0 normal/.test(draw.detail(apart(0))), '');
       T.eq(
-        'the second list of the page follows the same rule: its words stay small and have no color',
-        ['t88t85', 'dfa', 'ssi', 'recIdx', 'oxyCrash', 'rolling', 'spo2Drift', 'hrnDip'].map((k) => win.oxyNoLimitKey(k)),
-        [true, true, true, true, true, true, false, false]
+        'the table gives no limit beside the mean, the lowest value, the standard deviation and T95',
+        ['Mean SpO₂', 'Min SpO₂', 'SpO₂ Std Dev', 'T95 (time ‹95%)'].map((l) => cellsOf(clean(draw.table(apart(1))), l)[2]),
+        ['—', '—', '—', '—']
       );
-      /* The list itself, and not only its rule. The page draws it only where the full table has no builder, so the leg takes
-         the builder away for this one call. The third line of a tile is the name of its family. `hrnDip` is the control: its rule by the word stays until the next unit. */
-      var second = function (k) {
-        var n = apart(k);
-        n.ssi.ssi = -1;
-        n.hrnDip = { hrnDip: -1, hrnDipLabel: ['Normal', 'Severe'][k] };
-        var builder = win.buildFullMetricsTable,
-          html;
-        win.buildFullMetricsTable = undefined;
-        try {
-          html = M.detail(n, 1);
-        } finally {
-          win.buildFullMetricsTable = builder;
-        }
-        var out = {};
-        html
-          .slice(html.lastIndexOf('Full Metrics Table'))
-          .split('<div class="metric ')
-          .slice(1)
-          .forEach(function (t) {
-            var fam = (t.match(/class="m-unit">([^<]*)</) || [])[1];
-            var band = (((t.match(/^([^"]*)"/) || [])[1] || '') + ' ' + ((t.match(/class="m-val ([^"]*)"/) || [])[1] || '')).match(/\b(good|warn|bad)\b/);
-            if (fam) out[fam] = (out[fam] || []).concat(band ? band[1] : '-');
-          });
-        return out;
-      };
       T.eq(
-        'DRAWN · the second list gives no color to the words and the negative value of these families, and still colors another family',
-        [0, 1].map(function (k) {
-          var s2 = second(k);
-          return ['Dfa', 'Ssi', 'Rec Idx', 'T88t85', 'Hrn Dip'].map((f) => (s2[f] ? Array.from(new Set(s2[f])).sort().join(' ') : 'NOT FOUND'));
-        }),
-        [
-          ['-', '-', '-', '-', 'good warn'],
-          ['-', '-', '-', '-', 'bad warn']
-        ]
+        'the tile of the breathing rate names no normal range and no class',
+        [0, 1].map((k) => /Slow|Normal|normal/.test(partOf(draw.detail(apart(k)), '<div class="metric ', 'Breaths/min'))),
+        [false, false]
       );
+      // The card stands on the page of all nights, so three nights go in. Equal means give 0 %, and means far apart give much more than 1 %.
+      var nightCv = function (means) {
+        win.allNights = {};
+        means.forEach(function (v, k) {
+          var n = JSON.parse(made);
+          n.date = '2024-03-' + (20 + k);
+          n.t0Ms += k * 864e5;
+          n.stats.meanSpo2 = v;
+          win.allNights[n.date] = n;
+        });
+        M.renderAll();
+        var all = Object.keys(els)
+          .map((id) => els[id].innerHTML)
+          .join('');
+        return bandOf('detail', all, 'SpO2 Night CV');
+      };
+      T.eq('the change of the mean between nights has no color, with equal nights and with nights far apart', [nightCv([96, 96, 96]), nightCv([70, 85, 99])], ['', '']);
+      // The page of a night draws the full table once, and it has no second list of its own.
+      var box = function (builder) {
+        var was = win.buildFullMetricsTable;
+        win.buildFullMetricsTable = builder || was;
+        try {
+          return M.detail(night(), 1).split('Full Metrics Table').length - 1;
+        } finally {
+          win.buildFullMetricsTable = was;
+        }
+      };
+      T.eq('the page of a night has one box for the full table, and an absent builder gives no empty box', [box(), box({})], [1, 0]);
     });
 
     group('ECGDex profile card · the source of the maximum heart rate and the BMI formula, by value', 'ecgdex-profile · dex-profile', function (T) {
@@ -137491,13 +137483,7 @@
         smoothVals: function (v) {
           return v.slice();
         },
-        oxySpo2Note: function (_kind, text) {
-          return text;
-        },
-        oxySpo2Grade: function () {
-          return ''; // the color of these two numbers has its own group
-        },
-        spo2ElevNote: str,
+        oxyHealthySpo2Line: str,
         safeStyle: function () {},
         setIfPresent: function (id, _prop, html) {
           sunk[id] = html;
@@ -137790,11 +137776,11 @@
           '_lineChartCache',
           'smoothVals',
           'sanitizeFname',
-          // oxydex-profile.js owns the grade of the mean and the lowest SpO₂; this group reads no color of them
-          'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\nvar UP = {};\n' +
+          // oxydex-profile.js owns the line about healthy persons; this group does not read it
+          'function oxyHealthySpo2Line() { return ""; }\nvar UP = {};\n' +
             (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
             src +
-            '\nfunction oxyLimitNote() { return ""; }\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+            '\nfunction oxyLimitNote() { return ""; }\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv };'
         )(
           win,
           docStub,
@@ -138010,28 +137996,11 @@
       T.eq('L592 · an ABSENT point draws nothing', (lineNull.match(/<circle /g) || []).length, 1);
       T.eq('CONTROL · a measured 0 draws a point', (lineZero.match(/<circle /g) || []).length, 2);
 
-      /* L4385 + L4388 — the two tiny guards every card and every grade goes through. `== null` is
-         load-bearing: an export field that is MISSING is `undefined`, and both mutants narrowed the
-         test to `=== null`, so `undefined` was concatenated ("undefined%") and graded (`NaN < 5` is
-         false, `NaN >= 95` is false — the value printed no grade and read as absent, while `sev`
-         returned a verdict for it). */
+      /* L4385 — the small guard that each card goes through. `== null` is load-bearing: an export field that is
+         MISSING is `undefined`, and the mutant narrowed the test to `=== null`, so the page printed "undefined%". */
       T.eq('L4385 · nzv renders a MISSING field (undefined) as the em dash', M.nzv(undefined, '%'), '—');
       T.eq('L4385 · …and a null one too', M.nzv(null, '%'), '—');
       T.eq('CONTROL · a measured 0 is a value: "0%"', M.nzv(0, '%'), '0%');
-      T.eq(
-        'L4388 · sev grades NOTHING when the value is missing (undefined)',
-        M.sev(undefined, function () {
-          return 'bad';
-        }),
-        ''
-      );
-      T.eq(
-        'CONTROL · sev still grades a measured 0',
-        M.sev(0, function () {
-          return 'bad';
-        }),
-        'bad'
-      );
 
       /* L4086 — the spike bar is a track 100 % wide; a rise above the 60 bpm ruler must CLAMP, not
          overrun. The mutant dropped the `Math.min(100, …)`, so a 150 bpm rise drew a 250 % bar
@@ -138278,10 +138247,10 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\n' + // oxydex-profile.js owns them
+            'function oxyHealthySpo2Line() { return ""; }\n' + // oxydex-profile.js owns them
               (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
               src +
-              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
+              '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv };'
           )(
             win,
             docStub,
@@ -147696,7 +147665,7 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\n' + // oxydex-profile.js owns them
+            'function oxyHealthySpo2Line() { return ""; }\n' + // oxydex-profile.js owns them
               (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
               src +
               '\nfunction oxyLimitNote() { return ""; }\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
@@ -147966,7 +147935,7 @@
           return h.slice(h.lastIndexOf('<div class="metric ', i), h.indexOf('m-unit', i));
         }
         T.ok('PB Diverge · an absent count is an em dash with no grade', /m-val ">—</.test(pbCard(null)), pbCard(null));
-        T.ok('CONTROL · PB Diverge · a count of 0 prints 0 and grades good', /m-val good">0</.test(pbCard(0)), pbCard(0));
+        T.ok('CONTROL · PB Diverge · a count of 0 prints 0, and it has no color', /m-val ">0</.test(pbCard(0)), pbCard(0));
       }
     );
 
@@ -180726,16 +180695,18 @@
       T.ok('control · a STAMPED 1000 ms cadence still prints 1.000 Hz', !!stamped && stamped.indexOf('<td class="fmt-v">1.000</td>') !== -1, stamped);
       T.eq('the registry grades the sample rate with no good direction', env.OxyRegistry ? env.OxyRegistry.REGISTRY.sampleRate.goodDirection : 'neutral', 'neutral');
       // Tern #26081, note 3: the full table has no limit and no grade for a value whose limit has no source
-      var full = String(tbl({ stats: { t90pct: 40, minHR: 20, motionPct: 60, t95pct: 90 }, hrv: {}, odi3: { rate: 50 }, motion: { arousalIndex: 70 }, motSleep: { sleepEff: 20 } }));
+      var full = String(
+        tbl({ stats: { t90pct: 40, minHR: 20, motionPct: 60, t95pct: 90 }, hrv: {}, odi3: { rate: 50 }, odi4: { rate: 40, count: 9 }, motion: { arousalIndex: 70 }, motSleep: { sleepEff: 20 } })
+      );
       var cells = function (name) {
         var i = full.indexOf(name + '</td>');
         return i < 0 ? null : full.slice(full.lastIndexOf('<tr', i), full.indexOf('</tr>', i));
       };
-      ['T90 (time <90%)', 'ODI-3', 'Motion', 'Arousal index', 'Sleep efficiency'].forEach(function (name) {
+      ['T90 (time <90%)', 'T95 (time <95%)', 'ODI-3', 'Motion', 'Arousal index', 'Sleep efficiency'].forEach(function (name) {
         var c = cells(name) || cells(name.replace('<', '&lt;'));
         T.ok('#26081-3 · full table · ' + name + ' has no limit and no grade', !!c && c.indexOf('class="pill') < 0 && !/<td>(&lt;|[<≥≤])\s?\d+<\/td>/.test(c), c);
       });
-      T.ok('#26081-3 · control · T95 keeps the grade of the app’s own limits', (cells('T95 (time &lt;95%)') || '').indexOf('pill pill-red') > 0, cells('T95 (time &lt;95%)'));
+      T.ok('#26081-3 · control · ODI-4 keeps its limit and its grade', (cells('ODI-4') || '').indexOf('pill pill-red') > 0, cells('ODI-4'));
     });
 
     group('OxyDex fusion · an unmeasured window, depth or stamp is not a measured 0', 'oxydex-fusion · absence', function (T) {
@@ -191919,15 +191890,13 @@
         T.eq('renderSummary · no IMU samples at all takes the empty-state path without throwing', mxCall({ streams: { acc: 0, chestAcc: 0 } }), 'ok');
         T.eq('renderSummary · an absent summary is the same refusal, never a crash', mxCall(null), 'ok');
 
-        // ── OxyDex mean-SpO₂ KPI color: ok≥95 / warn≥92 / bad (HIGH; a lowered cut paints a hypoxic night green) ──
+        // ── OxyDex mean-SpO₂ KPI: no published limit fits a night, so no value takes a color (#33239) ──
         var oxKpiClass = function (mean) {
           var html = env.OxyDex.reviewView({ events: [], nights: [{ stats: { meanSpo2: mean, minSpo2: mean - 3 } }] }, [{ stats: { meanSpo2: mean, minSpo2: mean - 3 } }]);
-          var m = /Mean SpO.*?k-val ([a-z]+)/s.exec(html);
+          var m = /Mean SpO.*?k-val ([a-z]*)"/s.exec(html);
           return m ? m[1] : 'NONE';
         };
-        T.eq('OxyDex Mean-SpO₂ KPI at 88% = bad (hypoxic; a ≥85 cut mutation would paint it ok)', oxKpiClass(88), 'bad');
-        T.eq('OxyDex Mean-SpO₂ KPI at 93% = warn (≥92 band)', oxKpiClass(93), 'warn');
-        T.eq('OxyDex Mean-SpO₂ KPI at 96% = ok (≥95 band)', oxKpiClass(96), 'ok');
+        T.eq('OxyDex Mean-SpO₂ KPI at 88%, 93% and 96% is there and has no color', [88, 93, 96].map(oxKpiClass), ['', '', '']);
         // ── CPAPDex residual-AHI findings band: <5 well-controlled / <15 / <30 / else severe (HIGH) ──
         var cpapImpression = function (ahi) {
           return env.CpapRender.renderReviewView({ elements: [{ recording: { startEpochMs: 1, therapyHours: 5 }, metrics: { residualAHI: ahi, usageHours: 5, largeLeakPct: 0 } }] });
@@ -199345,7 +199314,7 @@
         T.eq('CONTROL · …and each number that counts pulse spikes', spiky(v), 0);
         T.eq('CONTROL · …and the sentence', v.summary.impression, 'Significant burden: NSI 85, AAI 9.1.');
         T.eq('CONTROL · …and the spike row of the table', row(html, 'HR spikes')[0], '1');
-        T.eq('CONTROL · the table has the ECG rows and grades', [row(html, 'rMSSD')[0], row(html, 'CVHR index')[0], pills(html) > 2, /Severe hypoxemia/.test(html)], ['41.7', '7.3', true, true]);
+        T.eq('CONTROL · the table has the ECG rows and grades', [row(html, 'rMSSD')[0], row(html, 'CVHR index')[0], pills(html), /Severe hypoxemia/.test(html)], ['41.7', '7.3', 2, true]);
       });
       under({ age: 40, afib: 'yes' }, null, function (v, html, same) {
         T.eq('🔴 told AF, no ECG → all 14 beat numbers are absent', gone(v), 14);
@@ -206583,36 +206552,6 @@
          reached nobody. The formula is REMOVED (2026-11-29, DEEP-AUDIT-II §13.3) and so is this leg.
          NO SURVIVING SURFACE COMPUTES AN ABSOLUTE VO₂: `DexProfile.derive()` does not, which is why
          this says so instead of pointing at a replacement. Showing L/min would be a new surface. */
-    });
-
-    /* ── the SpO₂ altitude shift has a floor of 0 (Tern #23910, Lark #23865) ──
-       `upSpo2Adj` is sliced out of `oxydex-profile.js` with `upElevState` and RUN over a stated `UP`.
-       A slice that fails reds; it does not skip, because an unread source reads like a clean one. */
-    group('OxyDex profile — a negative elevation does not raise the SpO₂ norm', 'oxydex-profile · profile · known-answer · extract-and-run', function (T) {
-      var P = String((env.sources || {})['oxydex-profile.js'] || '');
-      var a = P.indexOf('function upElevState() {'),
-        b = a < 0 ? -1 : P.indexOf('\n}', P.indexOf('function upSpo2Adj() {', a));
-      var make = null;
-      if (a >= 0 && b > a) {
-        try {
-          make = new Function('UP', 'var OXY_SPO2_MEAN_TOP_M = ' + (P.match(/var OXY_SPO2_MEAN_TOP_M = (\d+);/) || [])[1] + ';\n' + P.slice(a, b + 2) + '\nreturn upSpo2Adj;');
-        } catch (_e) {
-          make = null;
-        }
-      }
-      T.ok('upElevState and upSpo2Adj slice out of oxydex-profile.js and compile', typeof make === 'function', 'slice ' + a + '..' + b);
-      if (typeof make !== 'function') return;
-      function adj(elev) {
-        return make({ elevation: elev })();
-      }
-      T.eq('−400 m gives 0, not −1', adj(-400), 0);
-      T.eq('−1500 m gives 0', adj(-1500), 0);
-      T.eq('0 m gives 0', adj(0), 0);
-      T.eq('1000 m gives 2 (round(1.8))', adj(1000), 2);
-      T.eq('2590 m, the highest place of the source, gives 5', adj(2590), 5);
-      T.eq('above it there is no fall to give, and the answer is null', [adj(2591), adj(5000)], [null, null]);
-      T.eq('an unmeasured elevation (null) gives 0', adj(null), 0);
-      T.eq('an unmeasured elevation (NaN) gives 0', adj(NaN), 0);
     });
 
     /* ════ the two qrs worker gates must read the table PRODUCTION loads ════════════════════════
@@ -244292,14 +244231,7 @@
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
           grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
         T.ok('the class helper of the Stability Score sliced', grade.length > 60 && grade.length < 600);
-        var hero = new Function(
-          'nights',
-          'sev',
-          'stsCls',
-          'escHTML',
-          'evBadge',
-          grade + band + "function oxySpo2Grade() { return ''; }\nvar html = '', last = nights[0];\n" + OX.slice(a, b) + '\n}\nreturn html;'
-        );
+        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '', last = nights[0];\n" + OX.slice(a, b) + '\n}\nreturn html;');
         var paint = function (n) {
           return hero(
             [n],

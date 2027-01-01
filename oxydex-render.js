@@ -442,9 +442,8 @@ function oxyClinicalSummary(review, nights) {
       (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
       _oxyOdiSev(recent.odi4, 'ok')
     );
-  if (st.meanSpo2 != null)
-    h += kpi('Mean SpO₂', st.meanSpo2 + '%', oxySpo2Note('mean', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—')), oxySpo2Grade('mean', st.meanSpo2).replace('good', 'ok'));
-  if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', oxySpo2Note('min', 'lowest reading'), oxySpo2Grade('min', st.minSpo2).replace('good', 'ok'));
+  if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), '');
+  if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', '');
   if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), '');
   if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', '' /* no cited band: see OXY-L6 */);
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
@@ -1415,8 +1414,7 @@ function renderAll() {
       // Mini-metrics row
       html += '<div class="readiness-scores-grid">';
       if (s0.meanSpo2 != null) {
-        var spo2Cls = oxySpo2Grade('mean', s0.meanSpo2).replace('good', 'ok');
-        html += '<div class="readiness-subscore"><div class="rs-val ' + spo2Cls + '">' + evBadge('SpO₂') + escHTML(nzv(s0.meanSpo2, '%')) + '</div><div class="rs-label">SpO₂</div></div>';
+        html += '<div class="readiness-subscore"><div class="rs-val">' + evBadge('SpO₂') + escHTML(nzv(s0.meanSpo2, '%')) + '</div><div class="rs-label">SpO₂</div></div>';
       }
       if (last.hrv && last.hrv.hrSdnn != null) {
         html += '<div class="readiness-subscore"><div class="rs-val">' + evBadge('HR-Var') + escHTML(last.hrv.hrSdnn) + '</div><div class="rs-label">HR-Var</div></div>';
@@ -2196,7 +2194,7 @@ function renderAll() {
                 return a + b;
               }, 0) / spo2Vals.length;
             var spo2CV = oxySpo2NightCV(oxyNightSpread(spo2Vals), spo2Mean);
-            t4html += metric('SpO2 Night CV', spo2CV + '%', 'variability', spo2CV < 0.5 ? 'good' : spo2CV < 1 ? 'warn' : 'bad');
+            t4html += metric('SpO2 Night CV', spo2CV + '%', 'variability', '');
           }
           t4html += oxyPbTrendCard(nights);
           // Worst-night recurrence
@@ -2484,15 +2482,9 @@ function renderSmartSummary(n) {
   html += '<div class="proj-header">' + '<span class="cat-tag cat-ox">O₂</span>' + '<span class="proj-title">Oxygen</span>' + '</div>';
   html += '<div class="ss-kpi-grid">';
   if (st) {
-    html += ssKPI('Mean SpO₂', cv(st.meanSpo2, '%'), oxySpo2Grade('mean', st.meanSpo2));
-    html += ssKPI('Min SpO₂', cv(st.minSpo2, '%'), oxySpo2Grade('min', st.minSpo2));
-    html += ssKPI(
-      'T95% Time',
-      cv(st.t95pct, '%'),
-      sev(st.t95pct, function (v) {
-        return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-      })
-    );
+    html += ssKPI('Mean SpO₂', cv(st.meanSpo2, '%'), 'neutral');
+    html += ssKPI('Min SpO₂', cv(st.minSpo2, '%'), 'neutral');
+    html += ssKPI('T95% Time', cv(st.t95pct, '%'), 'neutral');
     html += ssKPI('T90% Time', cv(st.t90pct, '%'), 'neutral');
   }
   if (n.odi4) html += ssKPI('ODI-4 Rate', cv(n.odi4.rate, '/hr'), _oxyOdiSev(n.odi4, 'good'));
@@ -2507,12 +2499,12 @@ function renderSmartSummary(n) {
   // per the ODRI precedent below. Restore a ladder only WITH a citation, in both sites at once.
   if (n.odi3) html += ssKPI('ODI-3 Rate', cv(n.odi3.rate, '/hr'), 'neutral');
   if (n.t88t85) html += ssKPI('T88 Time', cv(n.t88t85.t88Min, 'min'), 'neutral');
-  if (n.hypDose) html += ssKPI('HD94/hr', cv(n.hypDose.hd94PerHr, ''), n.hypDose.hd94PerHr < 60 ? 'good' : n.hypDose.hd94PerHr < 200 ? 'warn' : 'bad');
+  if (n.hypDose) html += ssKPI('HD94/hr', cv(n.hypDose.hd94PerHr, ''), 'neutral');
   if (n.odri) html += ssKPI('ODRI', cv(n.odri.odri, ''), 'neutral');
-  if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
+  if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), 'neutral');
   html += '</div>';
   if (oxyOdiNotes(n)) html += '<div class="legend-item">' + escHTML(oxyOdiNotes(n)) + '</div>';
-  html += spo2ElevNote(); // #43: say where the altitude moves or removes a limit
+  if (st) html += oxyHealthySpo2Line();
   html += ssIssuesBars(s.top5, 'spo2');
   html += '</div>'; // /.proj-card oxygen
 
@@ -2521,26 +2513,14 @@ function renderSmartSummary(n) {
   html += '<div class="proj-header">' + '<span class="cat-tag cat-hr">HR</span>' + '<span class="proj-title">Cardio</span>' + '</div>';
   html += '<div class="ss-kpi-grid">';
   if (st) {
-    html += ssKPI(
-      'Mean HR',
-      cv(st.meanHr, 'bpm'),
-      sev(st.meanHr, function (v) {
-        return v < 60 ? 'good' : v < 70 ? 'warn' : 'bad';
-      })
-    );
-    html += ssKPI(
-      'Min HR',
-      cv(st.minHr, 'bpm'),
-      sev(st.minHr, function (v) {
-        return v >= 40 ? 'good' : v >= 35 ? 'warn' : 'bad';
-      })
-    );
+    html += ssKPI('Mean HR', cv(st.meanHr, 'bpm'), 'neutral');
+    html += ssKPI('Min HR', cv(st.minHr, 'bpm'), 'neutral');
     html += ssKPI('Max HR', cv(st.maxHr, 'bpm'), 'neutral');
     // Perfusion index (OXYDEX-PULSE-RESOURCING §4 Phase 1) — rendered ONLY when the capture carried it
     // (Health-Box OXYFRAME). A ViHealth CSV night has meanPi === null and simply omits the card, rather
     // than showing a fabricated 0 or a "—" on every night that never had a PI sensor reading. The badge
     // is auto-wired from the `meanPi` registry entry by label (measured).
-    if (st.meanPi != null) html += ssKPI('Perfusion Idx', cv(st.meanPi, '%'), st.meanPi >= 1 ? 'good' : st.meanPi >= 0.4 ? 'warn' : 'bad');
+    if (st.meanPi != null) html += ssKPI('Perfusion Idx', cv(st.meanPi, '%'), 'neutral');
     html += ssKPI('HR Spikes', cv(n.spikes && n.spikes.length != null ? n.spikes.length : null, ''), 'neutral');
   }
   if (h) {
@@ -2843,10 +2823,9 @@ function nrKpi(label, val, cls, note, noWord) {
    (`detectODI` refuses under 60 measured samples, `computeSBII` and `computePRED3p` refuse a
    short record, and the self-ingest reload writes each `hrv` member as an explicit null).
    Both halves of the guard already shipped in this file, and the night rows were the surface
-   that reached neither: `nzv(v, suffix)` answers the em-dash for the VALUE, and `sev(v, fn)`
-   answers '' for the CLASS, which `stsCls` maps to the neutral band. The sites below now route
-   through the same two helpers the stat cards use. They name no mechanism, because the renderer
-   cannot tell a short record from an absent reload column, and a borrowed reason is its own
+   that reached neither. The sites below now route the VALUE through `nzv(v, suffix)`, which answers
+   the em-dash. No CLASS here comes from a limit of the app any more (#33239), and an empty class is
+   the neutral band of `stsCls`. The sites name no mechanism, because the renderer cannot tell a short record from an absent reload column, and a borrowed reason is its own
    defect. */
 function nrChip(label, val, cls, title) {
   // metric chips carry an evidence dot BEFORE the label; flag/alert chips (empty val) stay bare
@@ -2881,8 +2860,8 @@ function nightRowInner(n) {
 
   // ── CENTER: 5 core KPIs ──
   var centerHtml = '<div class="nr-center">';
-  if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', oxySpo2Grade('mean', s.meanSpo2));
-  if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', oxySpo2Grade('min', s.minSpo2));
+  if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', '');
+  if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', '');
   if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
   if (n.odi4) centerHtml += nrKpi('ODI-4', nzv(n.odi4.rate, '/h'), { good: 'g', warn: 'w', bad: 'r' }[_oxyOdiShownBand(n.odi4)] || '', oxyStruckNote(n.odi4));
   if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g', '', true);
@@ -4115,19 +4094,12 @@ function nightDetail(n, idx) {
        adding bare `mean`/`min` aliases is deliberate: those labels are section-relative and
        `meanHr`/`minHr` have an equal claim on them. It also keeps this render-only, so `computeHash`
        is provably stable and the change is export-inert by construction. */
-    metric('Mean SpO₂', nzv(s.meanSpo2, '%'), 'std ' + nzv(s.spo2Std), oxySpo2Grade('mean', s.meanSpo2), 'primary') +
-    metric('Min SpO₂', nzv(s.minSpo2, '%'), 'max ' + nzv(s.maxSpo2, '%'), oxySpo2Grade('min', s.minSpo2), 'primary') +
-    metric(
-      'T95',
-      nzv(s.t95pct, '%'),
-      'time <95%',
-      sev(s.t95pct, function (v) {
-        return v < 5 ? 'good' : v < 15 ? 'warn' : 'bad';
-      }),
-      'primary'
-    ) +
+    metric('Mean SpO₂', nzv(s.meanSpo2, '%'), 'std ' + nzv(s.spo2Std), '', 'primary') +
+    metric('Min SpO₂', nzv(s.minSpo2, '%'), 'max ' + nzv(s.maxSpo2, '%'), '', 'primary') +
+    metric('T95', nzv(s.t95pct, '%'), 'time <95%', '', 'primary') +
     metric('T90', nzv(s.t90pct, '%'), 'time <90%' + (oxyMeasuredNote(s) ? ' · ' + oxyMeasuredNote(s) : ''), '', 'primary') +
     '</div>';
+  if (n.stats) html += oxyHealthySpo2Line();
   html += '</div>';
 
   // v18: Extended Analysis Sections
@@ -4137,9 +4109,6 @@ function nightDetail(n, idx) {
     function _dv(v, u) {
       return v != null ? v + (u || '') : '—';
     }
-    function _dc(v, g, w) {
-      return v != null ? (v <= g ? 'good' : v <= w ? 'warn' : 'bad') : '';
-    }
     var hasNadir = d.nadir.count > 0;
     html += '<div class="sec-section" data-tier="secondary"><div class="sec-label">Desaturation Profile</div>';
     html +=
@@ -4147,10 +4116,10 @@ function nightDetail(n, idx) {
       metric('Δ-Index', _dv(d.deltaIndex), 'mean change between 12-second averages', '') +
       metric('SpO₂ CoV', _dv(d.spo2CoV, '%'), 'SD/mean×100', '') +
       metric('AUC-90 Rate', _dv(d.auc90Rate), '%-min/hr <90%', '') +
-      metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', _dc(d.dip3Rate, 2, 5)) +
-      metric('Nadir Count', d.nadir.count, 'ODI-4 events', d.nadir.count < 3 ? 'good' : d.nadir.count < 8 ? 'warn' : 'bad') +
-      (hasNadir ? metric('Nadir Depth', _dv(d.nadir.meanDepth, '%'), 'mean drop', _dc(d.nadir.meanDepth, 4, 7)) : '') +
-      (hasNadir ? metric('Nadir Recov', _dv(d.nadir.meanRecovery, 's'), 'to baseline', _dc(d.nadir.meanRecovery, 30, 60), 'secondary') : '') +
+      metric('Dip-3/hr', _dv(d.dip3Rate), 'events/hr', '') +
+      metric('Nadir Count', d.nadir.count, 'ODI-4 events', '') +
+      (hasNadir ? metric('Nadir Depth', _dv(d.nadir.meanDepth, '%'), 'mean drop', '') : '') +
+      (hasNadir ? metric('Nadir Recov', _dv(d.nadir.meanRecovery, 's'), 'to baseline', '', 'secondary') : '') +
       '</div>';
     html += '</div>';
   }
@@ -4167,10 +4136,10 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('Pulse, end minus start', _hpv(hp.circadianScore), 'bpm, last 60 min minus first 60 min', '') +
-      metric('Decel Cap', _hpv(hp.decCapacity), 'bpm drop', hp.decCapacity == null ? '' : hp.decCapacity >= 8 ? 'good' : hp.decCapacity >= 4 ? 'warn' : 'bad') +
-      metric('ApEn', _hpv(hp.apEn), 'HR regularity', hp.apEn == null ? '' : hp.apEn >= 0.8 ? 'good' : hp.apEn >= 0.4 ? 'warn' : 'bad') +
-      metric('Bradycardia', hp.bradyCount, 'events <40bpm', hp.bradyCount === 0 ? 'good' : 'bad') +
-      metric('Tachycardia', hp.tachyCount, 'events >100bpm', hp.tachyCount === 0 ? 'good' : hp.tachyCount < 3 ? 'warn' : 'bad', 'secondary') +
+      metric('Decel Cap', _hpv(hp.decCapacity), 'bpm drop', '') +
+      metric('ApEn', _hpv(hp.apEn), 'HR regularity', '') +
+      metric('Bradycardia', hp.bradyCount, 'events <40bpm', '') +
+      metric('Tachycardia', hp.tachyCount, 'events >100bpm', '', 'secondary') +
       '</div>';
     html += '</div>';
   }
@@ -4219,8 +4188,8 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('AAI', cx.autoArousalIdx != null ? cx.autoArousalIdx : '—', '/hr (spikes+ODI4)', '') +
-      metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', cx.crcIdx != null ? (Math.abs(cx.crcIdx) > 0.4 ? 'warn' : 'good') : '') +
-      metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', cx.divergeCount == null ? '' : cx.divergeCount === 0 ? 'good' : cx.divergeCount < 3 ? 'warn' : 'bad') +
+      metric('CRC Index', cx.crcIdx != null ? cx.crcIdx : '—', 'SpO₂-HR coupling', '') +
+      metric('PB Diverge', cx.divergeCount != null ? cx.divergeCount : '—', 'episodes no HR', '') +
       metric(
         'Diverge %',
         cx.divergePct != null ? cx.divergePct + '%' : '—',
@@ -4248,7 +4217,7 @@ function nightDetail(n, idx) {
         '<div class="grid">' +
         /* §∅ — the card twin of the chip above: an absent NSI showed as a blank value badged GOOD. */
         metric('NSI', cp.nsi != null ? cp.nsi : '—', '/100 stress load', '', 'secondary') +
-        (cp.couplingScore != null ? metric('Coupling', cp.couplingScore + '%', 'desat→HR link', cp.couplingScore >= 50 ? 'good' : cp.couplingScore >= 20 ? 'warn' : 'bad', 'secondary') : '') +
+        (cp.couplingScore != null ? metric('Coupling', cp.couplingScore + '%', 'desat→HR link', '', 'secondary') : '') +
         metric('Frag Index', cp.sfi != null ? cp.sfi : '—', '/hr fragmentation', '', 'secondary') +
         '</div>' +
         _spikeNote(n);
@@ -4260,18 +4229,12 @@ function nightDetail(n, idx) {
         '<div class="grid">' +
         metric('WtDSI', sa.wtdsi, 'weighted severity', '', 'secondary') +
         metric('SpO₂ IQR', sa.spo2IQR != null ? sa.spo2IQR + '%' : '—', 'p75-p25 spread', '', 'secondary') +
-        metric('Cond Mean', sa.condMeanBelow94 ? sa.condMeanBelow94 + '%' : '—', 'SpO₂<94 only', sa.condMeanBelow94 ? (sa.condMeanBelow94 >= 91 ? 'warn' : 'bad') : 'good', 'secondary') +
-        metric(
-          'Cond %',
-          sa.condPctBelow94 != null ? sa.condPctBelow94 + '%' : '—',
-          'time <94%',
-          sa.condPctBelow94 != null ? (sa.condPctBelow94 < 5 ? 'good' : sa.condPctBelow94 < 15 ? 'warn' : 'bad') : '',
-          'secondary'
-        ) +
-        metric('Nadir >91%', sa.nadirBins.above91, 'nadir above 91%', sa.nadirBins.above91 < 3 ? 'good' : 'warn', 'secondary') +
-        metric('Nadir 90-91%', sa.nadirBins.b90_91, 'nadir 90-91%', sa.nadirBins.b90_91 === 0 ? 'good' : sa.nadirBins.b90_91 < 3 ? 'warn' : 'bad', 'secondary') +
-        metric('Nadir 88-89%', sa.nadirBins.b88_89, 'nadir 88-89%', sa.nadirBins.b88_89 === 0 ? 'good' : 'bad', 'secondary') +
-        metric('Nadir <88%', sa.nadirBins.b85_87 + sa.nadirBins.below85, 'nadir below 88%', sa.nadirBins.b85_87 + sa.nadirBins.below85 === 0 ? 'good' : 'bad', 'secondary') +
+        metric('Cond Mean', sa.condMeanBelow94 ? sa.condMeanBelow94 + '%' : '—', 'SpO₂<94 only', '', 'secondary') +
+        metric('Cond %', sa.condPctBelow94 != null ? sa.condPctBelow94 + '%' : '—', 'time <94%', '', 'secondary') +
+        metric('Nadir >91%', sa.nadirBins.above91, 'nadir above 91%', '', 'secondary') +
+        metric('Nadir 90-91%', sa.nadirBins.b90_91, 'nadir 90-91%', '', 'secondary') +
+        metric('Nadir 88-89%', sa.nadirBins.b88_89, 'nadir 88-89%', '', 'secondary') +
+        metric('Nadir <88%', sa.nadirBins.b85_87 + sa.nadirBins.below85, 'nadir below 88%', '', 'secondary') +
         '</div>';
     }
     if (n.hrAdv && (n.hrAdv.hrIQR != null || n.hrAdv.refusedText)) {
@@ -4327,13 +4290,7 @@ function nightDetail(n, idx) {
       metric('CT<90', cp2.ct90m == null ? '—' : cp2.ct90m + 'min', cp2.ct90s == null ? 'SpO₂ not measured' : '(' + cp2.ct90s + 's)', '', 'research') +
       metric('CT<89', cp2.ct89m == null ? '—' : cp2.ct89m + 'min', cp2.ct89s == null ? 'SpO₂ not measured' : '(' + cp2.ct89s + 's)', '', 'research') +
       metric('CT<88', cp2.ct88m == null ? '—' : cp2.ct88m + 'min', cp2.ct88s == null ? 'SpO₂ not measured' : '(' + cp2.ct88s + 's)', '', 'research') +
-      metric(
-        'CT<85',
-        cp2.ct85m == null ? '—' : cp2.ct85m + 'min',
-        cp2.ct85s == null ? 'SpO₂ not measured' : '(' + cp2.ct85s + 's)',
-        cp2.ct85s == null ? 'neutral' : cp2.ct85s === 0 ? 'good' : 'bad',
-        'research'
-      ) +
+      metric('CT<85', cp2.ct85m == null ? '—' : cp2.ct85m + 'min', cp2.ct85s == null ? 'SpO₂ not measured' : '(' + cp2.ct85s + 's)', '', 'research') +
       '</div>';
   }
   html += '</div></div>'; // .research-accordion-body + .research-accordion
@@ -4509,12 +4466,11 @@ function nightDetail(n, idx) {
   if (n.respRate && n.respRate.respRateBpm != null) {
     var rr = n.respRate;
     var _rb = rr.respRateBpm;
-    var _rc = _rb >= 12 && _rb <= 20 ? 'good' : _rb >= 10 && _rb <= 22 ? 'warn' : 'bad';
     html += '<div class="sec-section" data-tier="secondary">';
     html += '<div class="sec-label">Respiratory Rate <span class="cite-note">(RSA spectral proxy)</span></div>';
     html +=
       '<div class="grid">' +
-      metric('Breaths/min', _rb, _oxyAdult(rr.respRateLabel || '12–20 normal', 'RSA spectral proxy'), _rc) +
+      metric('Breaths/min', _rb, 'RSA spectral proxy', '') +
       metric('RSA Peak Freq', rr.rsaPeakFreq != null ? rr.rsaPeakFreq : '—', 'Hz · HF band', '') +
       metric('RSA Power', rr.rsaPeakPow != null ? rr.rsaPeakPow : '—', 'spectral peak', '') +
       '</div>';
@@ -4603,7 +4559,7 @@ function nightDetail(n, idx) {
     html +=
       '<div class="grid">' +
       metric('Flagged Windows', n.osc.episodeCount, '5-min non-overlapping', '') +
-      metric('Peak Crossings', n.osc.peakCrossings != null ? n.osc.peakCrossings : '—', 'worst window', n.osc.peakCrossings > 12 ? 'warn' : '') +
+      metric('Peak Crossings', n.osc.peakCrossings != null ? n.osc.peakCrossings : '—', 'worst window', '') +
       '</div>';
     if (n.osc.first)
       html +=
@@ -4701,126 +4657,9 @@ function nightDetail(n, idx) {
   return html;
 }
 
-// ── renderResearchMetrics: a complete, auto-generated dump of every
-//    extended metric computed in processNight that is not already shown in a
-//    dedicated panel. Research tier only. Keys are read live from each object
-//    so field names can never drift out of sync with the compute functions.
+// ── renderResearchMetrics: the full table of the night (`buildFullMetricsTable`), closed until the reader opens it.
 function renderResearchMetrics(n) {
-  if (!n) return '';
-  var GROUPS = [
-    [
-      'SpO₂ — Extended Signal',
-      [
-        'spo2Drift',
-        'odi2',
-        'odiMeanBl',
-        'odi1',
-        'spo2Over',
-        'spo2Ac1',
-        'spo2Shape',
-        'spo2Pct',
-        'condSpo2',
-        't88t85',
-        'ct94',
-        'slopes',
-        'desatAsym',
-        'nadirTrend',
-        'iei',
-        'recovCV',
-        'spo2NadirT',
-        'spo2Ceil',
-        'odri',
-        'o2hrEff',
-        'hypLoad',
-        'hypDose',
-        'oxyCrash'
-      ]
-    ],
-    ['Heart Rate / HRV — Extended', ['hrFreq', 'respRate', 'hrAsym', 'hrQuart', 'hrCV', 'circHR', 'hrEnt', 'poincare', 'rmssdArc', 'hrNadirT', 'hrnDip', 'ssi', 'dfa', 'hrFlat', 'spo2HRLag']],
-    ['HR Spike Kinematics', ['spkDecay', 'spkUnder', 'spkRise', 'spk50Rec']],
-    ['Periodic Breathing & Pattern Probability', ['pbMet', 'fft', 'spo2Ent', 'patScore']],
-    ['Sleep Architecture — Extended', ['stageProxy', 'lcsp', 'recIdx', 'breathI', 'rolling']],
-    ['Derived Indices & Recording QA', ['mos', 'ahiEst', 'extras', 'dataGaps']]
-  ];
-  function prettify(k) {
-    return k
-      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-      .replace(/_/g, ' ')
-      .replace(/\b\w/g, function (c) {
-        return c.toUpperCase();
-      })
-      .replace(/\bSpo2\b/g, 'SpO₂')
-      .replace(/\bHr\b/g, 'HR')
-      .replace(/\bHrv\b/g, 'HRV')
-      .replace(/\bOdi\b/g, 'ODI')
-      .replace(/\bAhi\b/g, 'AHI');
-  }
-  /* A READER TABLE IS NOT A JSON DUMP (residue 2026-11-11). Same defect and same cure as
-     `oxydex-fusion.js` `_oxyFlatObj`: a threshold-keyed map of scalars printed its braces and quotes
-     into a cell. This copy also joined a WHOLE array with no bound, where the fusion copy takes the
-     first twelve, so one long series could fill the cell before the length cut saw it. */
-  function _oxyRndFlatObj(o) {
-    var keys = Object.keys(o),
-      out = [];
-    for (var i = 0; i < keys.length; i++) {
-      var v = o[keys[i]];
-      if (v == null || v === '') continue;
-      if (typeof v === 'object') return JSON.stringify(o);
-      out.push(keys[i] + ' ' + v);
-    }
-    return out.length ? out.join(' · ') : '—';
-  }
-  var body = '';
-  GROUPS.forEach(function (g) {
-    var rows = '',
-      shown = 0;
-    g[1].forEach(function (key) {
-      var obj = n[key];
-      if (obj == null || typeof obj !== 'object') return;
-      Object.keys(obj).forEach(function (f) {
-        var v = obj[f];
-        if (v == null || v === '') return;
-        if (typeof v === 'object') {
-          try {
-            v = Array.isArray(v) ? v.slice(0, 12).join(' / ') : _oxyRndFlatObj(v);
-          } catch {
-            return;
-          }
-          if (v.length > 80) v = v.slice(0, 77) + '…';
-        }
-        // Truncate long strings — use data-tip for full text
-        var vDisplay = v,
-          vTip = '';
-        if (typeof v === 'string' && v.length > 48) {
-          vDisplay = v.slice(0, 45) + '…';
-          vTip = ' title="' + v.replace(/"/g, '&quot;') + '"';
-        }
-        if (typeof v === 'number' && !isFinite(v)) return;
-        // Color coding: zero=muted, negative=amber (notable), positive=blue (default)
-        var cls = '';
-        if (typeof v === 'number') {
-          cls = v === 0 ? 'zero' : v < 0 ? 'warn' : '';
-        } else if (typeof v === 'string') {
-          // String labels: smaller font to prevent overflow, classify by keyword
-          /* A WORD IS NOT A VERDICT (residue 2026-11-11) — the `oxydex-fusion.js` defect in its
-             second copy: `No significant difference` matched `significant` and painted a null
-             result red. A negation withholds the severe class only. */
-          cls = 'lbl';
-          var _negLbl = /\b(?:no|not|never|without|insufficient|non)\b/i.test(v);
-          if (!_negLbl && /\b(high|severe|abrupt|worsening|critical|significant|leptokurtic)\b/i.test(v)) cls = 'bad lbl';
-          else if (/\b(low|normal|stable|mild|none|occasional|regular|symmetric|platykurtic)\b/i.test(v)) cls = 'good lbl';
-          else if (/\b(moderate|elevated|variable|mixed|early|blunted)\b/i.test(v)) cls = 'warn lbl';
-        }
-        /* The word of a number with no published limit gives no color (#32948). The word itself stays. */
-        if (oxyNoLimitKey(key)) cls = typeof v === 'string' ? 'lbl' : v === 0 ? 'zero' : '';
-        if (key === 'stageProxy' && /^nremDeep/.test(f)) rows += metric(prettify(f), '—', 'not shown: this app gives no count of deep sleep', '', 'research', '');
-        else rows += metric(prettify(f), vDisplay, prettify(key), cls, 'research', vTip);
-        shown++;
-      });
-    });
-    if (shown) body += '<div class="sec-label">' + g[0] + ' <span class="sec-count-badge">' + shown + '</span></div>' + '<div class="grid">' + rows + '</div>';
-  });
-  if (!body) return '';
+  if (!n || typeof buildFullMetricsTable !== 'function') return '';
   return (
     '<div class="research-accordion sec-section" data-tier="research">' +
     '<div class="research-accordion-header" data-act="toggleResearchAccordion">' +
@@ -4828,7 +4667,7 @@ function renderResearchMetrics(n) {
     '<span class="research-accordion-header-line"></span>' +
     '<span class="research-accordion-chevron">▼</span></div>' +
     '<div class="research-accordion-body">' +
-    (typeof buildFullMetricsTable === 'function' ? buildFullMetricsTable(n) : body) +
+    buildFullMetricsTable(n) +
     '</div></div>'
   );
 }
@@ -4840,9 +4679,8 @@ function renderResearchMetrics(n) {
    T90, Mean HR and Max HR all read **good** — a night nobody measured, displayed as a healthy one.
    The flattering direction is the dangerous one and is the same failure as `maxSpo2 || 100`.
 
-   `nzv` guards the VALUE (string concatenation on null yields the literal "null%"), `sev` guards the
-   CLASS. Both are deliberately tiny and take the raw value, so a reader can see at each call site
-   which quantity is being tested for absence. */
+   `nzv` guards the VALUE: string concatenation on null yields the literal "null%". The helper `sev` that guarded the CLASS
+   went with its last caller, because no tile here grades a number by a limit of its own any more (#33239). */
 function nzv(v, suffix) {
   return v == null ? '—' : v + (suffix || '');
 }
@@ -4855,9 +4693,6 @@ function _oxyHeadOdi(night) {
 function _oxyOdiSev(odi, good) {
   var b = _oxyAdult(_oxyOdiShownBand(odi));
   return b === 'good' ? good : b || '';
-}
-function sev(v, fn) {
-  return v == null ? '' : _oxyAdult(fn(v)); // '' → ssKPI/metric fall back to their neutral class
 }
 function metric(label, value, unit, cls, tier, extraAttr, badgeLabel) {
   /* ∅ RG-1: a refused value prints the em-dash and the coverage word, never `null min` under a disc. */
