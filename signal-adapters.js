@@ -100,9 +100,13 @@
      declares more than its name does: no adapter reads JSON, and four fixed lines open the summary
      tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h`,
      `Date,CV%,Stress,Energy,SDNN,rMSSD,ln(rMSSD)` and `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
-  function notVendorFile(headText) {
+  function notVendorFile(headText, name) {
     var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
     if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
+    /* A JSON list can also open with a number or a literal. A list of RR values in a CSV file opens in the
+       same way, and an adapter reads it, so this form counts only when the file name ends in `.json`. The
+       value must be whole: a comma, a last bracket or the end of the text comes after it. */
+    if (/\.json$/i.test(String(name || '')) && /^\[\s*(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)\s*(?:,|\]?\s*$)/.test(h)) return 'json-text';
     /* The head wins over the name here, whatever the name is: no adapter reads one of these lines. The
        second spelling of each is what a spreadsheet writes when it saves the table again. `Normal Range`
        is part of the rule, because `Metric,Value,Unit` alone is a common start of a table. */
@@ -128,7 +132,7 @@
    * @returns {RouteResult}
    */
   function route(file, headText) {
-    var not = notVendorFile(headText);
+    var not = notVendorFile(headText, file && file.name);
     if (not) return { best: null, candidates: [], ambiguous: false, unknown: true, reason: not };
     var d = detectAdapters(file, headText);
     if (!d.length) return { best: null, candidates: [], ambiguous: false, unknown: true };
