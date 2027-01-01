@@ -4093,12 +4093,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     var _evBadge = function (label) {
       return typeof evBadge === 'function' ? evBadge(label) + ' ' : '';
     };
+    // #33310: the file names why it has no heart rate. The text comes from a file, so `_eesc` guards it.
+    var _noHr = t.hr == null && typeof t.hrReason === 'string' ? codeWords(t.hrReason) : '';
     h +=
       '<div class="erv-imp">' +
       _evBadge('Mean HR') +
       'Mean HR ' +
-      _eesc(nv(t.hr)) +
-      ' bpm \u00b7 ' +
+      (_noHr ? 'unmeasured (' + _eesc(_noHr) + ')' : _eesc(nv(t.hr)) + ' bpm') +
+      ' \u00b7 ' +
       _evBadge('SDNN') +
       'SDNN ' +
       _eesc(nv(t.sdnn)) +
@@ -4110,7 +4112,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (q.analyzablePct != null ? ' \u00b7 ' + _evBadge('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
-      ['Mean HR', nv(t.hr), 'bpm'],
+      ['Mean HR', nv(t.hr), _noHr || 'bpm'],
       ['SDNN', nv(t.sdnn), 'ms'],
       ['rMSSD', nv(t.rmssd), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],

@@ -9,6 +9,8 @@ The 5-minute heart rate of ECGDex leaves out the seconds that noise made unreada
 - A beat does not count when such a second is at most 2 seconds from it.
 - If these seconds are 10% or more of a window, the window has no heart rate. The page, the report and the exports name the cause.
 - A window with fewer than 20 beats left has no heart rate.
+- A short burst of strong noise can also remove the rate of a window when the heart rate is steady. The beat filter then drops about one minute of clean beats.
+- The page of a saved export names the cause too.
 - The new field `hrReadSec` gives the seconds behind the rate. It is there only when a window leaves out seconds.
 - If no window has a heart rate, "Mean HR" is absent. It no longer shows the mean of the whole recording.
 - SDANN needs 3 windows with a heart rate.

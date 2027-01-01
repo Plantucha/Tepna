@@ -150726,6 +150726,18 @@
           impOf(review),
           B + 'Mean HR 58 bpm \u00b7 ' + B + 'SDNN 81 ms \u00b7 ' + B + 'rMSSD 42 ms \u00b7 ' + B + 'analyzable 97%. These numbers come from the export file. This page calculated none of them again.'
         );
+        var noHr = function (reason) {
+          var html = cap.ecgReviewView(Object.assign({}, review, { hrv: { time: { hr: null, hrReason: reason, sdnn: 81, rmssd: 42, pnn50: 12 }, frequency: {} } }));
+          return [/Mean HR ([^\u00b7]*) \u00b7/.exec(html)[1], /Mean HR<\/div><div class="k-val">([^<]*)<\/div><div class="k-sub">([^<]*)</.exec(html).slice(1).join('|'), html.indexOf('<img') < 0];
+        };
+        var said = noHr('untrusted-beats');
+        T.ok(
+          '#33310 · a saved export with no heart rate names the cause in the sentence and on the tile, and prints no unit',
+          /^unmeasured \((untrusted-beats|mostly replaced or removed beats)\)$/.test(said[0]) && /^\u2014\|(untrusted-beats|mostly replaced or removed beats)$/.test(said[1]),
+          said.join(' ; ')
+        );
+        T.ok('#33310 · a cause from the file is escaped', noHr('<img src=x>')[2], noHr('<img src=x>').join(' ; '));
+        T.eq('#33310 · an older export with no cause keeps its dash', noHr(undefined).slice(0, 2), ['\u2014 bpm', '\u2014|bpm']);
         var whole = cap.ecgReviewView(Object.assign({}, review, { events: [{ t: '01:00:00', impulse: 'movement_onset', conf: 0.6 }] }));
         T.ok('review view · each card label stands one space after its evidence word', whole.indexOf('<div class="k-lab">' + B + 'Mean HR</div>') > 0, whole.slice(0, 200));
         T.ok('review view · a movement event reads as a word, not as its code', whole.indexOf('<span>Movement</span>') > 0 && whole.indexOf('movement_onset') < 0);
