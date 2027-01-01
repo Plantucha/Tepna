@@ -132312,8 +132312,9 @@
         T.ok('adaptEnvelopeNode present', false);
         return;
       }
+      // two hours: the third hour of the made-up night adds surges 24 s apart, and such a night has no index (Tern #33138)
       var syn = function () {
-        return D.genSynthetic({ durSec: 3 * 3600, scenario: 'osa' });
+        return D.genSynthetic({ durSec: 2 * 3600, scenario: 'osa' });
       };
       // (1) DEFAULT builder stays LIGHT — the app's exportGanglior() path (no opts.rich).
       var light = D.compute(syn());
@@ -132405,7 +132406,7 @@
       /* AUDIT F — the orchestrate rich export MUST also carry the apnea + hrvStability blocks the
          Integrator reads (json.apnea.cvhrIndex, json.hrvStability.mean_lnRMSSD_slope). Before the fix
          these were emitted ONLY by ecgdex-app.js buildV2 (the ⬇JSON button), so a nocturnal ECG fused
-         DIFFERENTLY by ingest route. The osa synthetic is a 3 h non-ambulatory night → cvhrIndex +
+         DIFFERENTLY by ingest route. The osa synthetic is a 2 h non-ambulatory night → cvhrIndex +
          mean_lnRMSSD_slope are populated.
          2026-07-31 (§10): `estimatedAHI`/`riskCategory` are RETIRED, so the two legs that pinned
          those keys as PRESENT now pin them as ABSENT. Absent, not null — a null field reads as an
@@ -177576,7 +177577,8 @@
       T.ok('gait detected (steps logged on the walk)', !!(amb._accEx && amb._accEx.gait && amb._accEx.gait.walking), amb._accEx && amb._accEx.gait && 'steps=' + amb._accEx.gait.totalSteps);
 
       // 5 · overnight-unaffected — a normal sleep night still stages + screens as before
-      var night = D.analyze(D.genSynthetic({ durSec: 3 * 3600, scenario: 'osa' }), function () {});
+      // two hours: the third hour adds surges 24 s apart, and such a night has no index (Tern #33138)
+      var night = D.analyze(D.genSynthetic({ durSec: 2 * 3600, scenario: 'osa' }), function () {});
       T.eq('overnight stays mode==overnight', night.mode, 'overnight');
       T.ok('overnight is NOT ambulatory', night.ambulatory === false, 'accWake=' + (night.activity && night.activity.accWakePct) + '%');
       T.eq('overnight sleepSuppressed is null (still staged)', night.sleepSuppressed, null);
