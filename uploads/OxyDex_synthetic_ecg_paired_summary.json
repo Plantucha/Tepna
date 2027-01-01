@@ -389,8 +389,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "79bd617be953",
-          "computeHash": "26e571308c53"
+          "manifestHash": "7b25bbb2fbfa",
+          "computeHash": "649726c53ab1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -418,8 +418,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "79bd617be953",
-          "computeHash": "26e571308c53"
+          "manifestHash": "7b25bbb2fbfa",
+          "computeHash": "649726c53ab1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -447,8 +447,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "79bd617be953",
-          "computeHash": "26e571308c53"
+          "manifestHash": "7b25bbb2fbfa",
+          "computeHash": "649726c53ab1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -476,8 +476,8 @@
         },
         "sourceChannel": "O2Ring:spo2",
         "code": {
-          "manifestHash": "79bd617be953",
-          "computeHash": "26e571308c53"
+          "manifestHash": "7b25bbb2fbfa",
+          "computeHash": "649726c53ab1"
         },
         "evidence": {
           "envelopeRef": null,
@@ -1472,7 +1472,8 @@
         "ecgMeanHr": 58.3,
         "deltaBpm": -0.2,
         "oxyFloor": 51,
-        "ecgFloor": null
+        "ecgFloor": null,
+        "ecgFloorReason": "the ECG file gives no resting rate"
       },
       "realHRV": {
         "rmssd": 38.9,
