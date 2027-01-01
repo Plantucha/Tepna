@@ -20,8 +20,9 @@ const WB = (() => {
     'GATT table': ['Bluetooth table', 'devices']
   };
   const MEASURED = '<span class="ev ev-measured" role="img" aria-label="Measured" title="Measured"></span><span class="evw">measured</span>';
-  // The nights have a page here. Each other place is still a view of the present monitor.
-  const hrefOf = (to) => (to === 'nights' ? 'workbench-sessions' : './#' + to);
+  // These places have a page here. Each other place is still a view of the present monitor.
+  const PAGE = { nights: 'workbench-sessions', scope: 'workbench-scope' };
+  const hrefOf = (to) => PAGE[to] || './#' + to;
   const st = (k, html) => `<span class="st ${k}">${html}</span>`;
   // "All streaming" in the monitor counts devices, and the count beside it counts streams. So each one gets its name.
   const linkedText = () => esc('devices ' + MON.linkedWhy().replace('all streaming', 'each one sends a stream'));
@@ -58,6 +59,8 @@ const WB = (() => {
 
   const chipText = (h) => plain(h).replace(/^[^\w+-]+/, '');
   const chipCls = (h) => (/class="clk (\w+)"/.exec(h) || [])[1];
+  /** The chips of the monitor in one text, as plain words. */
+  const chipsOf = (h) => h.split('</span>').map(chipText).filter(Boolean).join(', ');
   const chipWhy = (h) => plain((/title="([^"]*)"/.exec(h) || [])[1] || '');
 
   function streamRows(s) {
@@ -143,7 +146,7 @@ const WB = (() => {
       to: 'devices',
       k: !clocks.length ? 'none' : ['ok', 'part', 'low'][worst],
       word: !clocks.length ? 'no sensor linked' : ['no fault seen', 'see detail', 'fault'][worst],
-      detail: clocks.map((o) => `${esc(o.d.name)}: ${o.chip.split('</span>').map(chipText).filter(Boolean).join(', ')}`).join(' · ')
+      detail: clocks.map((o) => `${esc(o.d.name)}: ${chipsOf(o.chip)}`).join(' · ')
     };
 
     const a = s.archive;
@@ -416,8 +419,9 @@ const WB = (() => {
     WAIT_MS = 60000;
   /** What each page of the workbench has: the poll of the short state, the banner, the pill, the foot and the keys.
    *  `draw(s, f)` runs after each good answer, and `after(s)` after each one that the page could draw.
-   *  `own` is for a page with its own data: it stays in view when the short state is late. */
-  function shell({ draw, after = () => {}, own = false }) {
+   *  `own` is for a page with its own data, which stays in view when the short state is late. It is the sentence that
+   *  says so. */
+  function shell({ draw, after = () => {}, own = '' }) {
     const $ = (id) => document.getElementById(id);
     let S = null,
       F = null,
@@ -469,7 +473,7 @@ const WB = (() => {
             : k === 'fault'
               ? `<div class="msg err"><b>This page has a fault</b>The box answered, but the page cannot draw the answer (${esc(fault)}). The capture does not depend on this page. Open the <a href="./">present monitor</a>.</div>`
               : k === 'old'
-                ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>${own ? 'The nights below stay as the page read them. The state of the box is' : 'All figures below are'} from ${esc((S.host_time || '').slice(11))} box time${own ? ', and it can be wrong now.' : '. They can be wrong now.'}</div>`
+                ? `<div class="msg old"><b>Old data: the last answer came ${ago(now - last)}</b>${own ? own + ' The state of the box is' : 'All figures below are'} from ${esc((S.host_time || '').slice(11))} box time${own ? ', and it can be wrong now.' : '. They can be wrong now.'}</div>`
                 : k === 'empty'
                   ? '<div class="msg"><b>No device is set up</b>The box works, but it has no remembered device. Open the <a href="./#devices">devices</a> and start a scan.</div>'
                   : ''
@@ -637,7 +641,30 @@ const WB = (() => {
     addEventListener('resize', drawStrip);
     run();
   }
-  return { boxCards, facts, stateOf, tilesHtml, attHtml, newestHtml, recentHtml, recordedHtml, appsHtml, stripHtml, legHtml, battHtml, shell, start, st, plain, MEASURED, AUDIT };
+  return {
+    boxCards,
+    facts,
+    stateOf,
+    tilesHtml,
+    attHtml,
+    newestHtml,
+    recentHtml,
+    recordedHtml,
+    appsHtml,
+    stripHtml,
+    legHtml,
+    battHtml,
+    shell,
+    start,
+    st,
+    plain,
+    chipsOf,
+    shiftOf,
+    clockOf,
+    LANE,
+    MEASURED,
+    AUDIT
+  };
 })();
 // A page of its own names itself on the body and starts its own script.
 if (document.getElementById && !document.body.dataset.page) WB.start();
