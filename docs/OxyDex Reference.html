@@ -866,11 +866,12 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">SpO&#x2082;</span><span class="mf">Peripheral Oxygen Saturation</span></div><span class="mt tc">Core</span></div>
   <p class="md">The percentage of hemoglobin molecules carrying oxygen, measured by reflectance pulse oximetry at 1&#x202F;Hz from the finger. The O2Ring uses two wavelengths (red ~660&#x202F;nm and infrared ~940&#x202F;nm) and Beer&#x2013;Lambert absorption to estimate the oxygenated-to-total hemoglobin ratio. Device accuracy: &#xB1;2% (manufacturer spec), reliable 70&#x2013;100% range.</p>
   <div class="fb"><div class="fl">Principle</div><div class="ft">SpO&#x2082; = (HbO&#x2082; / (HbO&#x2082; + Hb)) &#xD7; 100%</div><div class="fn">HbO&#x2082; = oxyhemoglobin; Hb = deoxyhemoglobin.</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Range</th><th>Classification</th><th>Clinical context</th></tr>
-  <tr class="ok"><td>&#x2265;&#x202F;95%</td><td class="nr">Normal</td><td>Healthy adult at rest or sleep</td></tr>
-  <tr class="wn"><td>93&#x202F;&#x2013;&#x202F;94%</td><td class="nr">Mild hypoxemia</td><td>Warrants monitoring; common in mild OSA</td></tr>
-  <tr class="bd"><td>90&#x202F;&#x2013;&#x202F;92%</td><td class="nr">Moderate hypoxemia</td><td>Physiologically significant; discuss with physician</td></tr>
-  <tr class="cr"><td>&lt;&#x202F;90%</td><td class="nr">Severe hypoxemia</td><td>Clinically significant; urgent evaluation warranted</td></tr></table></div>
+  <div class="nt-wrap"><table class="nt"><tr><th>Color on the page</th><th>Mean of the night</th><th>Lowest value</th></tr>
+  <tr class="ok"><td>Good</td><td class="nr">&#x2265;&#x202F;95%</td><td class="nr">&#x2265;&#x202F;90%</td></tr>
+  <tr class="wn"><td>Warning</td><td class="nr">92% to less than 95%</td><td class="nr">85% to less than 90%</td></tr>
+  <tr class="bd"><td>Bad</td><td class="nr">&lt;&#x202F;92%</td><td class="nr">&lt;&#x202F;85%</td></tr></table></div>
+  <p class="md">These four limits are cut-points of OxyDex. No medical source gives them.</p>
+  <div class="fb"><div class="fl">Altitude</div><div class="ft">When the profile has an altitude, both limits of the mean fall by 1.8 points for each 1000&#x202F;m, as a whole number. This applies up to 2590&#x202F;m. Above 2590&#x202F;m the mean has no color, and above 490&#x202F;m the lowest value has no color, because no source gives a limit there.</div><div class="fn">Source: Latshang 2013, in the reference list. The size of the fall is near to the medians of that study. It is not a formula of the study.</div></div>
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 
 <div class="mc" data-id="odi4 odi3">
@@ -2095,7 +2096,7 @@ body.light .ev-measured { border-color:var(--surface); }
           </div>
           <span class="mt tc">Core</span>
         </div>
-        <p class="md"><strong>Hui C, Azarbarzin A, Marques M, et al.</strong> Hypoxic indices for obstructive sleep apnoea severity and cardiovascular disease risk prediction: a comparison and application in a community population. <em>Respirology.</em> 2024;29(7):599&#x2013;609. doi: <a href="https://doi.org/10.1111/resp.14754" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1111/resp.14754</a></p>
+        <p class="md"><strong>Hui X, Cao W, Xu Z, et al.</strong> Hypoxic indices for obstructive sleep apnoea severity and cardiovascular disease risk prediction: a comparison and application in a community population. <em>Respirology.</em> 2024;29(9):825&#x2013;834. doi: <a href="https://doi.org/10.1111/resp.14754" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1111/resp.14754</a></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
           <div class="ft">SBII = &#x2211;(D&#x1D62;&#xB2; &#xD7; T&#x1D62; min) / TRThr formula and quintile thresholds (Q1 &lt;2.58, Q5 &gt;25.54). SBII optimal for CVD mortality; pRED-3p optimal for CVD morbidity. Validates both indices in SHHS sub-cohort.</div>
@@ -2109,6 +2110,22 @@ body.light .ev-measured { border-color:var(--surface); }
             <tr class="wn"><td>Q4</td><td class="nr">12.8&#x2013;25.54</td><td>Elevated</td></tr>
             <tr class="cr"><td>Q5</td><td class="nr">&gt;25.54</td><td>Highest (2.5&#xD7; vs Q1)</td></tr>
           </table>
+        </div>
+      <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
+
+
+      <div class="mc" data-tier="secondary" data-kind="citation">
+        <div class="mh">
+          <div class="mi">
+            <span class="ma">Latshang 2013 / Altitude</span>
+            <span class="mf">Sleep n=51</span>
+          </div>
+          <span class="mt ta">Advanced</span>
+        </div>
+        <p class="md"><strong>Latshang TD, Lo Cascio CM, St&#xF6;whas AC, et al.</strong> Are nocturnal breathing, sleep, and cognitive performance impaired at moderate altitude (1,630&#x2013;2,590 m)? <em>Sleep.</em> 2013;36(12):1969&#x2013;1976. doi: <a href="https://doi.org/10.5665/sleep.3242" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.5665/sleep.3242</a></p>
+        <div class="fb">
+          <div class="fl">Metrics covered</div>
+          <div class="ft">The mean SpO&#x2082; of the night in 51 healthy men with a median age of 24 who live below 800&#x202F;m. The median was 96% at 490&#x202F;m and 94% at 1630&#x202F;m. At 2590&#x202F;m it was 90% in the first night and 91% in the second. OxyDex uses it for the limits of the mean at altitude. The study gives no lowest value. A person who lives at a high place can have a higher value.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
@@ -2517,7 +2534,7 @@ body.light .ev-measured { border-color:var(--surface); }
       <tr><td class="fmt-m">ODI&#x2011;3 / ODI&#x2011;4</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Published OSA scoring manuals; AASM 2012+</td></tr>
       <tr><td class="fmt-m">T90 / CT90 / T95</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>ERS/ATS guidelines; Lévy 2015; Punjabi 2009</td></tr>
       <tr><td class="fmt-m">Hypoxic Burden (AUC&#x2011;90)</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Azarbarzin 2019; Labarca 2020</td></tr>
-      <tr><td class="fmt-m">Mean / Minimum SpO&#x2082;</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>WHO 2011; AASM scoring criteria</td></tr>
+      <tr><td class="fmt-m">Mean / Minimum SpO&#x2082;</td><td><span style="color:var(--teal)">&#x25CF; Direct sensor reading</span></td><td>The color limits are cut-points of OxyDex, with no medical source. Latshang 2013 for the altitude (mean only)</td></tr>
       <tr><td class="fmt-m">Mean / Resting HR</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Standard clinical norms; Palatini 2009</td></tr>
       <tr><td class="fmt-m">HR Zones / Karvonen</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Karvonen 1957; Tanaka 2001</td></tr>
       <tr><td class="fmt-m">BMI / BSA / MAP / BMR</td><td><span style="color:var(--teal)">&#x25CF; Literature-based</span></td><td>Keys 1972; DuBois 1916; Mosteller 1987; Mifflin 1990</td></tr>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="1d1324b5f181" data-compute-hash="4f426b5b1880"><head>
+<html lang="en" data-manifest-hash="d5029d509232" data-compute-hash="3493219db102"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-21xHgzsLdN8UbDSOB3EslA+p20u1CwqV43pFhhIIli0=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcKfQPhz5VrJc3oBci+BmbJ2gsVO5yOrXYVnt9BgJfo=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cGeqwAHUp7dI/ubjGcW1BTD00+hYMTFlruIR2kmMNKM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="licensing/dex-license.css">/*
@@ -55301,7 +55301,7 @@ __exports.PpgDex = window.PpgDex;
      · CVHR (cyclic variation of HR — apnea autonomic signature)
      · EDR (ECG-derived respiration) via R-peak amplitude modulation
      · the stage answer of the built-in stage network (ecgdex-stager.js, read through a global)
-     · Ganglior event emission (conf = SQI)
+     · Ganglior event emission (conf = event strength; the SQI travels beside it)
    No external libraries. Exposes a single global: window.ECGDSP
    ════════════════════════════════════════════════════════════════════════ */
 (function (global) {
@@ -56859,7 +56859,7 @@ __exports.PpgDex = window.PpgDex;
   }
 
   // ════════════════════════════════════════════════════════════════════════
-  //  PER-BEAT SQI  (composite 0..1 → Ganglior conf)
+  //  PER-BEAT SQI  (composite 0..1 → the `sqi` of a Ganglior event, not its conf)
   //  flatline/rail · kurtosis · two-detector agreement (bSQI) · RR plausibility · range
   // ════════════════════════════════════════════════════════════════════════
   /* ∅ F1 (Tern batch 148) — THE PER-BEAT LEG CANNOT REPORT A SPAN THAT HELD NO BEAT. `computeSQI`
@@ -58632,7 +58632,7 @@ __exports.PpgDex = window.PpgDex;
      its beats cover. A third with less than 30 min of beats has no rate. Without `tt` the scored span
      has no hole that this function can see, and the two spans are one. */
   const SURGE_THIRD_MIN_S = 1800;
-  function surgeEscalation(cvhrEvents, durSec, startSec, tt) {
+  function surgeEscalation(cvhrEvents, durSec, startSec, tt, leftOut) {
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const axis = tt && tt.length > 1 ? tt : null;
     const from = axis ? axis[0] : startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
@@ -58649,6 +58649,12 @@ __exports.PpgDex = window.PpgDex;
           b = axis[i];
         if (!(b > a && b - a <= GAP_S)) continue;
         for (let k = 0; k < 3; k++) covered[k] += Math.max(0, Math.min(b, from + (k + 1) * third) - Math.max(a, from + k * third));
+      }
+    /* The count did not search these seconds, so the hours of each third lose them, as the index does. */
+    if (leftOut)
+      for (let s = 0; s < leftOut.length; s++) {
+        const k = Math.floor((s - from) / third);
+        if (leftOut[s] && k >= 0 && k < 3) covered[k] = Math.max(0, covered[k] - 1);
       }
     const perHour = counts.map((c, k) => (covered[k] >= SURGE_THIRD_MIN_S ? +(c / (covered[k] / 3600)).toFixed(1) : null));
     const first = perHour[0],
@@ -59198,8 +59204,8 @@ __exports.PpgDex = window.PpgDex;
      usual case, because the filter leaves no beat there and the line repeated the last value.
      `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
-     without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
-     not move. */
+     without it `hrSeries` is as before. The band-pass keeps the held values. The
+     count then leaves out each surge beside an absent second: see CVHR_UNREAD_BACK_S. */
   /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #29918 to #29920) ─────────────────────
      The search walks the KEPT beats, so its mask has one entry for each kept beat. `nnRes.spansGap` has
      one entry for each beat BEFORE the confidence filter, so one removed beat moved every later hole to
@@ -59214,6 +59220,31 @@ __exports.PpgDex = window.PpgDex;
     const mask = new Uint8Array(tt.length);
     for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > GAP_S) mask[k] = 1;
     return mask;
+  }
+  /* The least share of a span that the surge search must read before "no surge" is an answer: for the
+     index of the whole record, and for a 5-minute window with no surge in the coupling. */
+  const CVHR_MIN_DECIDABLE_FRAC = 0.5;
+  /* The mean coupling of the 5-minute windows with a surge, and of the windows with no surge. "No surge"
+     and "not searched" are two answers (Tern #33114), so a window with no surge stays when the search
+     read at least half of its 300 seconds. A dropout, a second after the last beat and a second beside
+     noise are not read. A surge that stays still makes its window one with a surge. A group with no
+     window has no mean: null, and never 0. */
+  /** @param {{ tMin: number, plv: number }[]} epochCRC @param {{ sec: number }[]} events @param {ArrayLike<number>} [searched] */
+  function couplingBySurge(epochCRC, events, searched) {
+    /** @type {number[]} */
+    const sIn = [];
+    /** @type {number[]} */
+    const sOut = [];
+    for (const ec of epochCRC) {
+      const from = Math.round(ec.tMin * 60);
+      if (events.some((e) => e.sec / 60 >= ec.tMin && e.sec / 60 < ec.tMin + 5)) sIn.push(ec.plv);
+      else {
+        let read = 0;
+        for (let s = from; searched && s < from + 300; s++) if (searched[s]) read++;
+        if (!searched || read >= 300 * CVHR_MIN_DECIDABLE_FRAC) sOut.push(ec.plv);
+      }
+    }
+    return { plvDuringSurges: sIn.length ? +mean(sIn).toFixed(3) : null, plvBaseline: sOut.length ? +mean(sOut).toFixed(3) : null };
   }
   /* `marks.span` holds the first and the last beat BEFORE the filter, in seconds. `activeSec` counts the
      beats between those two, so the index needs them to leave out a run of removed beats at an end. */
@@ -59366,7 +59397,7 @@ __exports.PpgDex = window.PpgDex;
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate
     // detect dip→rebound cycles ONLY where the envelope says a train is active
-    const events = [];
+    const found = [];
     /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
        14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
        such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
@@ -59419,9 +59450,56 @@ __exports.PpgDex = window.PpgDex;
         if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
         prev = len;
       }
-      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) found.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
       a = b;
     }
+    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
+    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
+       that beat. Where the filter removed each beat before it, that value is not a measurement. */
+    /** @param {number} s */
+    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
+    /** @param {number} s */
+    const untrusted = (s) => {
+      if (!marks) return false;
+      if (unledStart(s)) return true;
+      const a = Math.max(0, s - 2),
+        b = Math.min(M - 1, s + 2);
+      let replaced = 0;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
+      if (replaced * 2 <= b - a + 1) return false;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
+      return false;
+    };
+    /* A SURGE BESIDE A SECOND WITH NO READING IS NOT A MEASURED SURGE (Tern #33061). In noise the line
+       holds replaced rates, and one wrong rate moves the mean of each second near it. So a surge leaves
+       the count when a second from CVHR_UNREAD_BACK_S before its trough to CVHR_UNREAD_FWD_S after it is
+       absent from `hrSeries`. The hours below lose the same seconds by the same rule. A dropout is a
+       hole already, and its own window is wider. The two limits come from made-up records only. No
+       source gives them. A record with no absent second keeps each surge and each hour. */
+    const CVHR_UNREAD_BACK_S = 30,
+      CVHR_UNREAD_FWD_S = 55;
+    const unread = new Uint8Array(M);
+    for (let s = 0; s < M; s++) unread[s] = lost[s] || untrusted(s) ? 1 : 0;
+    const unreadAt = new Int32Array(M + 1);
+    for (let s = 0; s < M; s++) unreadAt[s + 1] = unreadAt[s] + unread[s];
+    /* 1 where the count leaves a second out for this rule alone, so no second leaves the hours twice. */
+    const nearUnread = new Uint8Array(M);
+    let nearUnreadSec = 0;
+    for (let s = 0; s < M; s++) {
+      if (contam[s] || unreadAt[Math.min(M, s + CVHR_UNREAD_FWD_S + 1)] === unreadAt[Math.max(0, s - CVHR_UNREAD_BACK_S)]) continue;
+      nearUnread[s] = 1;
+      nearUnreadSec++;
+    }
+    const events = found.filter((e) => !nearUnread[e.sec]);
+    /* Each second with a beat that the count did not search, for the two readers of the same surges:
+       the thirds of the night, and the coupling inside and outside the surges. */
+    const leftOut = new Uint8Array(M);
+    for (let s = 0; s < M; s++) leftOut[s] = nearUnread[s] || (contam[s] && covered[s]) ? 1 : 0;
+    /* 1 where the search read the second. A dropout is not read, and `leftOut` does not hold it. */
+    const searched = new Uint8Array(M);
+    for (let s = 0; s < M; s++) searched[s] = contam[s] || nearUnread[s] ? 0 : 1;
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
        wall span `tEnd` — the gap-folded end stamp — so sensor DEAD TIME sat in the denominator: a
        1.5 h strap-off in a 3 h night halved the shipped index (29.7 → 14.0, reproduced on planted
@@ -59449,7 +59527,7 @@ __exports.PpgDex = window.PpgDex;
       tailSec = span[1] - tEnd;
       for (const d of (marks && marks.dropouts) || []) tailSec -= Math.max(0, Math.min(d[1], span[1]) - Math.max(d[0], tEnd));
     }
-    const excludedSec = Math.max(0, contamSec - neverActiveSec) + Math.max(0, tailSec);
+    const excludedSec = Math.max(0, contamSec - neverActiveSec) + nearUnreadSec + Math.max(0, tailSec);
     const baseSec = activeSec > 0 ? activeSec : tEnd;
     const denomSec = Math.max(0, baseSec - excludedSec);
     /* A RECORD THE EXCLUSION SWALLOWS OWES A NAMED REFUSAL, NOT A LOW NUMBER. Measured over 350
@@ -59458,7 +59536,6 @@ __exports.PpgDex = window.PpgDex;
        3500 s. A record that short does not survive the widen, so an index over what is left would
        read as a physiological rate. The EVENTS stay: each one was decided on seconds the mask kept,
        and an empty list would state that no CVHR cycle occurred. */
-    const CVHR_MIN_DECIDABLE_FRAC = 0.5;
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
     const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
@@ -59470,32 +59547,13 @@ __exports.PpgDex = window.PpgDex;
        mix held and measured samples. Nulling those too would widen every gap by 4 s on the display;
        the boundary contamination is bounded and named instead. */
     const hrOut = new Array(M);
-    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
-    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
-    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
-       that beat. Where the filter removed each beat before it, that value is not a measurement. */
-    /** @param {number} s */
-    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
-    /** @param {number} s */
-    const untrusted = (s) => {
-      if (!marks) return false;
-      if (unledStart(s)) return true;
-      const a = Math.max(0, s - 2),
-        b = Math.min(M - 1, s + 2);
-      let replaced = 0;
-      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
-      if (replaced * 2 <= b - a + 1) return false;
-      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
-      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
-      return false;
-    };
     /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
        dropout keeps its own cause where both apply. */
     /** @type {{ from: number, to: number, reason: string }[]} */
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const why = lost[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = lost[s] ? 'dropout' : unread[s] ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;
@@ -59504,8 +59562,8 @@ __exports.PpgDex = window.PpgDex;
       else hrAbsent.push({ from: s, to: s, reason: why });
     }
     /* THE SECONDS THAT THE SEARCH LEFT OUT, as spans, so the surge lane can show them. "No surge" and
-       "not searched" look the same without them. Each span holds a hole and the seconds beside it whose
-       decision reads the hole. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
+       "not searched" look the same without them. Each span holds a hole or a
+       second with no reading, and the seconds beside it that left the count. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
        end of the night has no 72 s before it: the search treats that place as the end of the record. */
     /* The settle floor cut the start of the record, and the clock of the beats keeps running through it.
        So a hole that ends within 10 s of the cut is the floor. A later second of the hole gives the
@@ -59515,13 +59573,13 @@ __exports.PpgDex = window.PpgDex;
     /** @type {{ from: number, to: number, reason: string }[]} */
     const skipped = [];
     for (let s = 0; s < M; s++) {
-      if (!contam[s]) continue;
+      if (!contam[s] && !nearUnread[s]) continue;
       const last = skipped[skipped.length - 1];
       if (last && last.to === s - 1) last.to = s;
       else skipped.push({ from: s, to: s, reason: s <= edgeTo ? 'settling-edge' : 'untrusted-beats' });
       const now = skipped[skipped.length - 1];
       if (s > edgeTo && lost[s]) now.reason = 'dropout';
-      else if (s > edgeTo && !covered[s] && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
+      else if (s > edgeTo && (!covered[s] || unread[s]) && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
     }
     if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
@@ -59540,7 +59598,9 @@ __exports.PpgDex = window.PpgDex;
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
       hrAbsent,
       hrAbsentSec,
-      skipped
+      skipped,
+      leftOut,
+      searched
     };
   }
 
@@ -61435,21 +61495,15 @@ __exports.PpgDex = window.PpgDex;
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt, cvhrRaw.leftOut) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
     const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
-      const surgeMin = cvhr.events.map((e) => e.sec / 60);
-      const sIn = [],
-        sOut = [];
-      for (const ec of crc.epochCRC) {
-        const has = surgeMin.some((m) => m >= ec.tMin && m < ec.tMin + 5);
-        (has ? sIn : sOut).push(ec.plv);
-      }
-      crc.plvDuringSurges = /** @type {any} */ (sIn.length ? +mean(sIn).toFixed(3) : null);
-      crc.plvBaseline = /** @type {any} */ (sOut.length ? +mean(sOut).toFixed(3) : null);
+      const split = couplingBySurge(crc.epochCRC, cvhr.events, cvhrRaw.searched);
+      crc.plvDuringSurges = /** @type {any} */ (split.plvDuringSurges);
+      crc.plvBaseline = /** @type {any} */ (split.plvBaseline);
     }
     // per-epoch respiratory-rate spread (EDR) — CPAPDex can flag resp-rate instability without airflow
     const respVals = epochs.filter((e) => e.resp != null && e.resp > 0).map((e) => e.resp);
@@ -62849,8 +62903,11 @@ __exports.PpgDex = window.PpgDex;
     // X is the long axis of the body and Y the side axis, the rule of MotionDex `postureOf`, which
     // names the two sources. A strap can sit upside down, so both signs of X are upright, there is no
     // head-down label, and no side is named left or right.
-    const g = Math.hypot(gx, gy, gz) || 1,
-      ux = gx / g,
+    /* ∅ A gravity vector of size 0 has no direction (Tern #24983 D12, the ECGDex twin). The old
+       `|| 1` divided by 1, so it gave a tilt of 90°. An absent median has no position too. */
+    const g = Math.hypot(gx, gy, gz);
+    if (!(g > 0)) return { label: 'Unknown', tiltDeg: null };
+    const ux = gx / g,
       uz = gz / g;
     const tiltDeg = +((Math.acos(Math.min(1, Math.abs(uz))) * 180) / Math.PI).toFixed(0);
     let label;
@@ -63100,7 +63157,9 @@ __exports.PpgDex = window.PpgDex;
         if (seg.length > fs * 30) {
           actSeries.push({ tMin: e.tMin, act: +(/** @type {number} */ (std(seg)).toFixed(1)), resp: e.resp || null }); // seg.length > fs * 30
           const pp = _posture(median(ex), median(ey), median(ez), deviceACC._mount);
-          postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
+          /* ∅ AN EPOCH WITH NO GRAVITY VECTOR LEAVES THE SERIES (Tern #25187 E1), as an epoch with too few
+             samples does: one zero vector between two Supine epochs counted two position changes. */
+          if (pp.tiltDeg != null) postureSeries.push({ tMin: e.tMin, label: pp.label, tilt: pp.tiltDeg });
         }
       }
     }
@@ -64397,10 +64456,15 @@ __exports.PpgDex = window.PpgDex;
         })(),
         ansAge: null /* ANS Age REMOVED 2026-06-21 (external-review WP-A); key kept null for node-export back-compat (consumers tolerate null). */,
         restingHR: r.rhrEff ?? null,
+        /* The source of `restingHR`: 'profile' (entered), 'record', 'detected' (an earlier recording),
+           'floor-held' (HR floor plus 8) or 'session-mean'. The last two are not a resting rate.
+           `restingHRHoldReason` says why this record gave none. */
+        restingHRBasis: r.rhrBasis ?? null,
+        restingHRHoldReason: r.rhrHoldReason ?? null,
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
         /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
-           plain `user`: with no resting HR the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
+           plain `user`: with no resting HR, or a held rate only, the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
         hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? (r.hrmaxMarginChecked === false ? 'user(margin-unchecked)' : 'user') : 'tanaka',
         vo2maxBase: r.vo2base ?? null,
         vo2maxAdjusted: r.vo2adj ?? null,
@@ -64974,6 +65038,7 @@ __exports.PpgDex = window.PpgDex;
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    couplingBySurge,
     surgeHoles,
     beatHeights,
     mainWaveDirection,
@@ -66445,11 +66510,12 @@ __exports.PpgDex = window.PpgDex;
 
      A seam lands on the FIRST KEPT BEAT AT OR AFTER its host stamp (less a host step, `_ecgSeamPos`), which is what §7's own
      `clockResyncs` loop does one block up with the device index — the same rule on the one axis a
-     seam does not break. Three states are counted, never guessed:
+     seam does not break. Four states are counted, never guessed:
        · no axis (a rec that never came from a parse) → every row unplaced
        · a non-finite stamp                          → that row unplaced
        · a stamp after the last kept beat            → unplaced, NOT clamped to `tt[N-1]`
-     The last one is the trap: clamping would refuse the final epoch over a seam that lies outside
+       · a place before sample 0 (Tern #25055 D18)   → unplaced, NOT put on the first beat
+     The last two are the trap: clamping would refuse an edge epoch over a seam that lies outside
      every window, and an over-refusal reads exactly like a correct one.
 
      `edgeMs` is present on a record the edge-settle floor cut. A stamp the record holds outside the
@@ -66471,6 +66537,11 @@ __exports.PpgDex = window.PpgDex;
         var at = _ecgSeamPos(recordedSeams[i], st.shift, startMs);
         tMs = at.pos;
         st.shift = at.shift;
+      }
+      // The compare is with sample 0, not with the first kept beat: a seam between the two is in the record.
+      if (startMs != null && isFinite(startMs) && tMs < startMs) {
+        out.unplaced++;
+        continue;
       }
       if (edgeMs && (tMs <= edgeMs.fromMs || (tMs > edgeMs.toMs && tMs <= edgeMs.endMs))) {
         out.placed++;
@@ -69831,6 +69902,11 @@ __exports.ECGDex = window.ECGDex;
      (`ECG_RESYNC_BOUND_MS` / `ECG_GAP_CEIL_MS`), because the two nodes are reading the same step in
      the same device's two files and a second constant would eventually disagree with the first. */
   var MOTION_RESYNC_BOUND_MS = 60000;
+  /* A STEP THE BOUND ABOVE LETS PASS STILL SPOILS A RATE. Under 60 s the axis is not split, and the
+     rate then reads the step divided by the span. This is `ECG_AXIS_MAX_STEP_MS` with the same value,
+     and its derivation stands beside it in ecgdex-dsp.js. It withholds the quoted rate only:
+     `correctionAt` interpolates, so no sample moves. */
+  var MOTION_AXIS_MAX_STEP_MS = 1000;
   var MOTION_GAP_CEIL_MS = 86400000;
   /* A COUNTER THAT LOSES TIME (`_mdCounterWatch`). The two clocks are compared over blocks of host
      time, because Bluetooth delivers rows in bursts and one row pair says little. A block counts only
@@ -73535,6 +73611,7 @@ __exports.ECGDex = window.ECGDex;
       /* `undefined` wherever the rate above IS the measurement, so a measured axis moves no byte of
          JSON — the `anchorsDroppedPreResync` discipline one field up, and PpgDex's in #4306. */
       ppmReason: rate.ppmReason,
+      spanPpmReason: rate.spanPpmReason,
       drawnColumn: rate.drawnColumn,
       spanMs: ax.spanMs != null ? ax.spanMs : null,
       maxStepMs: ax.maxStepMs != null ? ax.maxStepMs : null,
@@ -73546,7 +73623,7 @@ __exports.ECGDex = window.ECGDex;
       timingSource: ax.timingSource || null,
       /* Null on a drawn axis by the spine's own rule: sigma_y(tau) over `index x rate` describes the
          writer's arithmetic rather than a clock. Forwarded, never recomputed. */
-      stability: ax.deviceDrawn === true ? null : ax.stability || null,
+      stability: ax.deviceDrawn === true || _mdAxisStep(ax) !== null ? null : ax.stability || null,
       reason: ax.reason || null,
       resyncs: seams && seams.length ? seams : null
     };
@@ -73585,7 +73662,27 @@ __exports.ECGDex = window.ECGDex;
     if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
-    if (drawn === false) return raw;
+    if (drawn === false) {
+      var step = _mdAxisStep(ax);
+      return step === null
+        ? _mdEndStep(ax)
+          ? {
+              ppm: raw.ppm,
+              spanPpm: null,
+              spanPpmReason: 'clock-apart — the first or the last anchor stands more than ' + MOTION_AXIS_MAX_STEP_MS + ' ms away from the rate, so the rate between the two ends is not given'
+            }
+          : raw
+        : {
+            ppm: null,
+            spanPpm: null,
+            ppmReason:
+              'clock-apart — the two clocks move apart by ' +
+              Math.round(step) +
+              ' ms between two neighbour anchors (limit ' +
+              MOTION_AXIS_MAX_STEP_MS +
+              ' ms). A step of a clock or a long pause does this, so there is no rate'
+          };
+    }
     return {
       ppm: null,
       spanPpm: null,
@@ -73596,6 +73693,18 @@ __exports.ECGDex = window.ECGDex;
       drawnColumn: raw
     };
   }
+  /* The step that refuses the rate, or null. It reads the SMOOTHED step: one wild anchor moves the raw
+     one and leaves the rate alone. A step within ten anchors of an end is hidden by the same median,
+     and there the rate is right too. THE REASON NAMES WHAT WAS SEEN, NOT A STEP: a pause of 6 hours at
+     50 ppm moves the clocks 1,080 ms apart with no step at all, and its right rate is withheld too. */
+  function _mdAxisStep(ax) {
+    return ax && ax.ok === true && isFinite(ax.maxStepMs) && ax.maxStepMs > MOTION_AXIS_MAX_STEP_MS ? ax.maxStepMs : null;
+  }
+  /* A STEP NEAR AN END. The median hides it from `ppm`, and `spanPpm` reads the raw first and last
+     anchor, so it takes the whole step (Tern #33092). The two figures differ there by the step. */
+  function _mdEndStep(ax) {
+    return ax.ppm != null && ax.spanPpm != null && ax.spanMs != null && (Math.abs(ax.spanPpm - ax.ppm) * ax.spanMs) / 1e6 > MOTION_AXIS_MAX_STEP_MS;
+  }
   // The publication view of the axis: every quoted field as published, the rest of the spine's object as it stands.
   function _mdPubAxis(ax) {
     if (!ax) return null;
@@ -73605,8 +73714,18 @@ __exports.ECGDex = window.ECGDex;
     out.ppm = rate.ppm;
     out.spanPpm = rate.spanPpm;
     if (rate.ppmReason !== undefined) out.ppmReason = rate.ppmReason;
+    if (rate.spanPpmReason !== undefined) out.spanPpmReason = rate.spanPpmReason;
     if (rate.drawnColumn !== undefined) out.drawnColumn = rate.drawnColumn;
+    // The estimator and the noise curve qualify the rate, and the step is in both.
+    if (_mdAxisStep(ax) !== null) out.ppmEstimator = out.stability = null;
     return out;
+  }
+  /* The shared block states why an axis refused, and a stepped axis holds. So its empty figure had
+     no reason there. This node made it empty, and this node names the cause. */
+  function _mdNameStep(block, ax) {
+    var why = ax && ax.deviceDrawn === false ? ax.ppmReason || ax.spanPpmReason : null;
+    if (why) block.reason = block.reason ? block.reason + '; ' + why : why;
+    return block;
   }
   function _mdResyncCount(streams) {
     var looked = false,
@@ -74074,8 +74193,8 @@ __exports.ECGDex = window.ECGDex;
         anchorsDroppedPreResync: ax && ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
         spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
         spreadMs: ax && ax.spreadMs != null ? ax.spreadMs : null,
-        ppmEstimator: ax ? ax.ppmEstimator || null : null,
-        ppmUncertainty: ax && ax.deviceDrawn !== true && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
+        ppmEstimator: ax && _mdAxisStep(ax) === null ? ax.ppmEstimator || null : null,
+        ppmUncertainty: ax && ax.deviceDrawn !== true && _mdAxisStep(ax) === null && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
         applied: ax ? ax.applied === true : null
       });
     }
@@ -74259,13 +74378,16 @@ __exports.ECGDex = window.ECGDex;
             ? // TWO INSTRUMENTS, TWO COUNTS. `resyncs` is the counter-step scan of the parser. `seams` is
               // the count of the `…_ACCSEAMS.txt` sidecar, the one `recording.validity` publishes, so one
               // export never states two seam counts. With no sidecar the count is null and says why.
-              DexExport.timingBlock({
-                hostAxis: summary.hostAxis,
-                timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
-                resyncs: summary.clockResyncs,
-                seams: summary.seams ? summary.seams.seams : null,
-                seamsReason: summary.seams ? summary.seams.reason : null
-              })
+              _mdNameStep(
+                DexExport.timingBlock({
+                  hostAxis: summary.hostAxis,
+                  timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
+                  resyncs: summary.clockResyncs,
+                  seams: summary.seams ? summary.seams.seams : null,
+                  seamsReason: summary.seams ? summary.seams.reason : null
+                }),
+                summary.hostAxis
+              )
             : null
       },
       motion: {
