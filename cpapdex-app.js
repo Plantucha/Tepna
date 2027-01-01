@@ -731,6 +731,12 @@ import { CpapRender } from './cpapdex-render.js';
       var _bp = set.BRP.signals['Press.40ms'];
       if (_bp && _bp.data && _bp.data.length) sess._brpRawPress = { values: _bp.data, fs: _bp.fs, t0Ms: set.BRP.clock.t0Ms, recording: set.BRP.recording };
     }
+    /* The oxygen and the pulse of the machine, for the chart around each dip. Page only, as the flow above. The span
+       is the one that the analysis rates its dips over, so a dip and its samples have one time axis. */
+    var _so = CpapDsp.chan(set.SA2, 'SpO2'),
+      _sp = CpapDsp.chan(set.SA2, 'Pulse'),
+      _ss = set.SA2 && set.SA2.recDurSec * set.SA2.recordsRead;
+    if (_so && _so.data && _so.data.length && _ss > 0) sess._sa2Raw = { spo2: _so.data, pulse: (_sp && _sp.data) || null, sec: _ss };
     return sess;
   }
 

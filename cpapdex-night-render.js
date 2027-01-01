@@ -124,7 +124,15 @@
       if (o && o.available) {
         const o0 = fin(o.t0Ms) ? S(o.t0Ms) : null;
         if (o0 != null)
-          for (const e of o.events || []) if (!e.artifact && fin(e.startSec)) n.dips.push({ a: o0 + e.startSec, len: fin(e.duration) ? e.duration : null, depth: fin(e.depth) ? e.depth : null });
+          for (const e of o.events || [])
+            if (!e.artifact && fin(e.startSec))
+              n.dips.push({
+                a: o0 + e.startSec,
+                len: fin(e.duration) ? e.duration : null,
+                depth: fin(e.depth) ? e.depth : null,
+                low: fin(e.nadirSec) ? Math.round(o0) + Math.round(e.nadirSec) : null,
+                end: fin(e.endSec) ? o0 + e.endSec : null
+              });
       }
       for (const r of s.leakRuns || []) if (fin(r.onsetSec) && r.durSec > 0) n.leaks.push({ a: span.a + r.onsetSec, b: span.a + r.onsetSec + r.durSec });
       for (const r of s.pbSpans || []) if (fin(r.onsetSec) && r.durSec > 0) n.pb.push({ a: span.a + r.onsetSec, b: span.a + r.onsetSec + r.durSec });
@@ -238,8 +246,8 @@
   const noLeak = (n) => n.ses.filter((x) => x.s.leakRuns == null).map((x) => ({ a: x.a, b: x.b, reason: x.s.leakRunsReason || 'no-leak-lane' }));
   /* An event can come while the mask is off, so only a time with no session, or no event file, is without marks. */
   const noEvents = (n) => n.between.concat(n.ses.filter((x) => x.s.nEvents == null).map((x) => ({ a: x.a, b: x.b, reason: 'no-event-file' })));
-  /** The times with no pulse from the oximeter. The analysis keeps its pulse for each minute and keeps no oxygen
-      curve, so the pulse is the only sign of when it read. A session with no pulse at all cannot tell, and it gives no such time. */
+  /** The times with no pulse from the oximeter. The pulse that the analysis keeps for each minute
+      is the sign of when it read. A session with no pulse at all cannot tell, and it gives no such time. */
   function silent(n) {
     if (n.silent) return n.silent;
     const out = [];
@@ -603,6 +611,12 @@
   const BAND = { ok: 'c-green', warn: 'c-amber', bad: 'c-red' };
   /* A night below the limit of its mask-on time has the color of its card. A night inside the limit keeps the color of the series. */
   const BELOW = { warn: BAND.warn, bad: BAND.bad };
+  /** What the count of an hour leaves out or adds. `B` holds the three counts of one night, or of many. */
+  const hourNotes = (B) => [
+    B.offMask ? `${badge('offMaskEvents')} ${many(B.offMask, 'event', 'events')} came with the mask off. The index does not count ${B.offMask === 1 ? 'it' : 'them'}.` : '',
+    B.outside ? `${many(B.outside, 'event', 'events')} came outside the hours of this chart.` : '',
+    B.untimed ? `${many(B.untimed, 'event has', 'events have')} no time, so no ${B.cell || 'bar'} shows ${B.untimed === 1 ? 'it' : 'them'}.` : ''
+  ];
   /** The hours come from the function that draws the older chart, so both count the same events. */
   function eventsByHour(n) {
     const B = window.CpapRender.ahiByHourBuckets(n.night);
@@ -614,11 +628,6 @@
       const known = B.scoredMin && B.scoredMin[i] >= full;
       return { l: fin(n.t0) ? clock(n.t0, i * 3600) : 'h' + (i + 1), v: off || unscored ? null : v, t: String(v), col: (known && BAND[REG().bandOf('residualAHI', v)]) || 'c-gray' };
     });
-    const notes = [
-      B.offMask ? `${badge('offMaskEvents')} ${many(B.offMask, 'event', 'events')} came with the mask off. The index does not count ${B.offMask === 1 ? 'it' : 'them'}.` : '',
-      B.outside ? `${many(B.outside, 'event', 'events')} came outside the hours of this chart.` : '',
-      B.untimed ? `${many(B.untimed, 'event has', 'events have')} no time, so no bar shows ${B.untimed === 1 ? 'it' : 'them'}.` : ''
-    ];
     return card(
       'bars',
       'Events in Each Hour',
@@ -628,7 +637,10 @@
         label: 'Events in each hour of the night',
         items,
         least: 4,
-        foot: ['Green below 5, amber 5 to 15, red 15 or more, limits for adults. <span class="dx-screen">Gray</span><span class="dx-on-paper">Outline</span>: no full hour of mask-on time.', ...notes]
+        foot: [
+          'Green below 5, amber 5 to 15, red 15 or more, limits for adults. <span class="dx-screen">Gray</span><span class="dx-on-paper">Outline</span>: no full hour of mask-on time.',
+          ...hourNotes(B)
+        ]
       })
     );
   }
@@ -662,6 +674,55 @@
           items.some((q) => q.v == null) ? '— no pulse from the oximeter in this hour' : ''
         ]
       })
+    );
+  }
+
+  // ── the signals around each dip ──────────────────────────────────────────
+  /** One signal of the oximeters by second of the night. A value outside the limits of the analysis is absent. */
+  function bySecond(n, key, lo, hi) {
+    const out = new Array(Math.ceil(n.total)).fill(null);
+    for (const x of n.ses) {
+      const o = x.s.oximetry,
+        raw = x.s._sa2Raw,
+        v = raw && raw[key];
+      if (!v || !(o && o.available) || !fin(o.t0Ms)) continue;
+      const from = Math.round((o.t0Ms - n.t0) / 1000);
+      for (let s = 0; s < raw.sec; s++) {
+        const q = v[Math.floor((s * v.length) / raw.sec + 1e-6)];
+        if (from + s >= 0 && from + s < out.length && q >= lo && q <= hi) out[from + s] = q;
+      }
+    }
+    return out;
+  }
+  function aroundDips(n) {
+    const title = 'Around Each Oxygen Dip',
+      no = (why) => noCard('heart', title, 'odi', why),
+      read = n.sessions.filter((s) => s.oximetry && s.oximetry.available),
+      D = window.CpapDsp;
+    if (!read.length) return no(plain(W().odiSub(n.night)));
+    if (!(n.total > 0)) return no('the file has no start time');
+    if (n.overlap) return no('two sessions share a time, so one second can have two values');
+    if (!read.some((s) => s._sa2Raw)) return no('the page does not hold the value of each second for this night');
+    if (!read.some((s) => fin(s.oximetry.t0Ms))) return no('the oximeter file has no start time, so no dip has a place here');
+    if (!n.dips.length) return no('no dip of 3 % or more in this night');
+    const dips = n.dips.filter((e) => fin(e.low)).sort((a, b) => a.low - b.low);
+    if (!dips.length) return no('the result does not hold the time of the lowest oxygen');
+    const G = D.SELFGATE,
+      r = window.DexAround.around({
+        at: dips.map((e) => e.low),
+        ends: dips.map((e) => e.end),
+        ox: bySecond(n, 'spo2', D.OXI.SPO2_MIN, D.OXI.SPO2_MAX),
+        hr: bySecond(n, 'pulse', G.PULSE_MIN, G.PULSE_MAX),
+        from: 0,
+        to: Math.ceil(n.total),
+        seams: []
+      });
+    return card(
+      'heart',
+      title,
+      'dips of 3 % or more, from the oximeter of the machine',
+      'odi',
+      window.DexAround.drawAround(r, { measured: badge('spo2Mean'), weak: window.MetricRegistry ? window.MetricRegistry.badge('experimental') : '' })
     );
   }
 
@@ -733,6 +794,81 @@
     `<div class="card cx-card">${cardH(ic, title, note)}<div class="cx-scroll"><table class="cx-t"><thead><tr>${head.map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows
       .map((r) => `<tr>${r.map((c, i) => (i ? `<td><span class="cx-h">${head[i]}</span>${c}</td>` : `<th scope="row">${c}</th>`)).join('')}</tr>`)
       .join('')}</tbody></table></div></div>`;
+
+  // ── nights as rows ───────────────────────────────────────────────────────
+  const DAY = 864e5;
+  /** The day of the evening, as the analysis groups its sessions. */
+  const evening = (x) => window.CpapDsp.nightKey(x.t0Ms);
+  const dayName = (key) => new Date(key * DAY).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+  /** One row: the events of each hour from the start of the recording, or the reason that it has none. */
+  function hourRow(x, shown) {
+    const row = { name: dayName(evening(x)), now: x === shown, total: null, reason: '', cells: [], B: null },
+      ahi = x.metrics.residualAHI;
+    if (!fin(ahi)) row.reason = `No AHI: ${W().plain(W().reason(x.metrics.residualAHIReason) || 'no value in this night')}.`;
+    else row.total = REG().fmtBand('residualAHI', ahi, 1);
+    if (row.reason) return row;
+    const B = window.CpapRender.ahiByHourBuckets(x);
+    if (!B.scoredMin) row.reason = 'The files do not tell when the sessions ran.';
+    else if (B.hours > 24) row.reason = 'The recording has more than 24 hours.';
+    if (row.reason) return row;
+    row.B = B;
+    row.cells = B.buckets.map((v, i) => {
+      const a = x.t0Ms + i * 36e5,
+        ran = x.sessions.some((s) => fin(s.t0Ms) && s.endMs > a && s.t0Ms < a + 36e5);
+      return { v, sec: B.scoredMin[i] * 60, why: !ran ? 'no session ran' : B.coveredMin[i] === 0 ? 'the mask was off' : 'the session has no event file' };
+    });
+    return row;
+  }
+  /** The events of each hour, 14 days with the shown night. A day with no recording keeps its place. */
+  function hoursTable(n, nights) {
+    const title = 'Events in Each Hour of the Last Nights',
+      list = byDate(nights),
+      keys = list.map(evening),
+      shown = evening(n.night);
+    if (shown == null) return noCard('list', title, 'deviceEvents', 'the night has no date, so it has no place in the table');
+    const last = Math.min(Math.max(...keys), Math.max(shown, Math.min(...keys) + 13)),
+      rows = [];
+    for (let k = last - 13; k <= last; k++) {
+      const own = list.filter((_x, i) => keys[i] === k);
+      if (own.length) for (const x of own) rows.push(hourRow(x, n.night));
+      else if (rows.length) rows.push({ name: dayName(k), total: null, reason: 'Not recorded.', cells: [], B: null });
+    }
+    const drawn = rows.filter((r) => r.B),
+      most = drawn.reduce((m, r) => Math.max(m, r.cells.length), 0);
+    if (rows.filter((r) => r.reason !== 'Not recorded.').length < 2) return noCard('list', title, 'deviceEvents', 'no other night in these 14 days, so there is nothing to compare');
+    if (!drawn.length) return noCard('list', title, 'deviceEvents', 'no night in these 14 days has events with a time');
+    for (const r of drawn) while (r.cells.length < most) r.cells.push({ v: 0, sec: 0, why: 'the recording had ended' });
+    const sum = (k) => drawn.reduce((s, r) => s + r.B[k], 0),
+      blind = list.filter((x) => keys[list.indexOf(x)] > last - 14 && keys[list.indexOf(x)] <= last && x.sessions.some((s) => !Array.isArray(s.maskOnSpans))).length;
+    const foot = [
+      'Hour 1 starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening.',
+      `A dash is not a zero. The last column is the Residual AHI ${badge('residualAHI')}, in events per hour of mask-on time.`,
+      blind ? `${many(blind, 'night has', 'nights have')} a session that does not tell when the mask was on. All minutes of that session count there.` : '',
+      ...hourNotes({ offMask: sum('offMask'), outside: sum('outside'), untimed: sum('untimed'), cell: 'cell' })
+    ];
+    return card(
+      'list',
+      title,
+      'from the start of the recording',
+      'deviceEvents',
+      window.DexAround.grid({
+        cols: Array.from({ length: most }, (_, i) => i + 1),
+        rows,
+        steps: [3, 6, 9, 12],
+        digits: 0,
+        unit: 'events',
+        one: 'event',
+        total: 'AHI',
+        head: (h) => `hour ${h}`,
+        time: 'with the mask on',
+        dash: 'the mask was off, no session ran, or the session has no event file'
+      }) +
+        foot
+          .filter(Boolean)
+          .map((t) => `<p class="cx-fn">${t}</p>`)
+          .join('')
+    );
+  }
 
   // ── the summary: fixed rules, one row for each part ──────────────────────
   const CHIP = { Measured: 't', Estimated: 'b', 'Insufficient evidence': 'a', 'No value': 'a' };
@@ -1004,7 +1140,9 @@
         low != null && entry(low.toLocaleString('en-US'), 'samples below 90 %', 't90Pct', 'oxTl')
       ]),
       oxCards: dipsByHour(n) + trendCard(nights, 'odi', true) + trendCard(nights, 'residualAHI', true),
-      oxMore: '<p class="cx-fn">CPAPDex keeps each dip and the pulse of each minute. It keeps no curve of the oxygen value, so this page draws none.</p>'
+      oxMore:
+        aroundDips(n) +
+        '<p class="cx-fn">The time lines show each dip, and the mean pulse of each minute. An export holds no value of each second, so the chart around the dips needs the files of the machine.</p>'
     };
   }
   function nightsPage(n, nights, nowMs) {
@@ -1038,28 +1176,30 @@
         a ? textTile('residualAHI', 'wave', `AHI, ${a.n} Nights`, `${REG().fmtBand('residualAHI', a.mean, 1)} ± ${num(a.sd, 1)}`, '/hr', esc(w.ahiTrendSub(a))) : ''
       ),
       nyCards: TREND.map((t) => trendCard(nights, t[0], false, word(t[0]))).join(''),
-      nyMore: table(
-        'list',
-        'The Nights',
-        'newest first',
-        ['Night', 'Mask on', 'Sessions', 'AHI', 'Large leak', 'ODI'],
-        list
-          .slice()
-          .reverse()
-          .map((x) => {
-            const m = x.metrics,
-              o = odiOf(x),
-              v = (id, q, d, u) => (fin(q) ? `${badge(id)}${REG().fmtBand(id, q, d)}${u}` : `— <small>${whyNot(id, x)}</small>`);
-            return [
-              new Date(x.t0Ms).toISOString().slice(0, 10),
-              v('usageHours', m.usageReason ? null : m.usageHours, 1, ' h'),
-              String(x.nSessions),
-              v('residualAHI', m.residualAHI, 1, ' /hr'),
-              v('largeLeakPct', m.largeLeakPct, 1, ' %'),
-              v('odi', o, 1, ' /hr')
-            ];
-          })
-      )
+      nyMore:
+        hoursTable(n, nights) +
+        table(
+          'list',
+          'The Nights',
+          'newest first',
+          ['Night', 'Mask on', 'Sessions', 'AHI', 'Large leak', 'ODI'],
+          list
+            .slice()
+            .reverse()
+            .map((x) => {
+              const m = x.metrics,
+                o = odiOf(x),
+                v = (id, q, d, u) => (fin(q) ? `${badge(id)}${REG().fmtBand(id, q, d)}${u}` : `— <small>${whyNot(id, x)}</small>`);
+              return [
+                new Date(x.t0Ms).toISOString().slice(0, 10),
+                v('usageHours', m.usageReason ? null : m.usageHours, 1, ' h'),
+                String(x.nSessions),
+                v('residualAHI', m.residualAHI, 1, ' /hr'),
+                v('largeLeakPct', m.largeLeakPct, 1, ' %'),
+                v('odi', o, 1, ' /hr')
+              ];
+            })
+        )
     };
   }
   /** The recorded time of the sessions in parts. The mask counts as off where the pressure lane has a value of zero.
@@ -1299,6 +1439,9 @@
     summary,
     reasonText,
     timeParts,
+    bySecond,
+    aroundDips,
+    hoursTable,
     pages: { homePage, eventsPage, pressurePage, breathPage, oxygenPage, nightsPage, qualityPage, numbersPage }
   };
 })();

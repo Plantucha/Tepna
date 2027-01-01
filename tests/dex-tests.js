@@ -70201,6 +70201,7 @@
         addEventListener: () => {}
       };
       new Function('window', 'document', (env.sources || {})['dex-forms-render.js'] || '')(w, {});
+      new Function('window', 'document', (env.sources || {})['dex-around-render.js'] || '')(w, {});
       new Function('window', 'document', js)(w, {
         getElementById: () => null,
         addEventListener: () => {},
@@ -70520,6 +70521,311 @@
         'each place that a page fills is on the page',
         Object.keys(P.pages).reduce((out, k) => out.concat(Object.keys(P.pages[k](P.nightOf(both), [both], T0)).filter((id) => html.indexOf('id="' + id + '"') < 0)), []),
         []
+      );
+    });
+
+    /* The two charts of events (owner, 2027-01-01): the signals around each dip, and the events of each hour by night.
+       Each night is made up and written out here. */
+    group('CPAPDex charts — the signals around each dip, and the events of each hour by night', 'cpapdex-night-render · cpapdex-app · absence · words', function (T) {
+      var src = env.sources || {},
+        js = src['cpapdex-night-render.js'] || '',
+        forms = src['dex-around-render.js'] || '',
+        app = src['cpapdex-app.js'] || '',
+        CR = env.CpapRender;
+      if (!CR) {
+        T.skip('the legs on the charts of CPAPDex', 'Node-lane only — the browser lane runs render in iframe rigs, so env.CpapRender is absent here');
+        return;
+      }
+      var ready = js.length > 5000 && forms.length > 1000 && app.length > 5000 && !!env.DexTimeline && !!env.DexParts && !!env.MetricRegistry;
+      T.ok('control · the page script, the chart file and the app file were read', ready, [js.length, forms.length, app.length].join());
+      if (!ready) return;
+      var w = {
+        DexTimeline: env.DexTimeline,
+        DexParts: env.DexParts,
+        CpapRender: CR,
+        CpapFusion: env.CpapFusion,
+        CpapRegistry: env.CpapRegistry,
+        CpapDsp: env.CpapDsp,
+        MetricRegistry: env.MetricRegistry,
+        evBadge: () => '',
+        addEventListener: () => {}
+      };
+      new Function('window', 'document', src['dex-forms-render.js'] || '')(w, {});
+      new Function('window', 'document', 'globalThis', forms)(w, {}, w);
+      new Function('window', 'document', js)(w, {
+        getElementById: () => null,
+        addEventListener: () => {},
+        querySelectorAll: () => [],
+        body: { classList: { add: () => {}, remove: () => {}, contains: () => false } }
+      });
+      var P = w.CpapNight,
+        H = 3600000,
+        DAY = 24 * H,
+        T0 = Date.UTC(2026, 5, 13, 22, 0, 0);
+      var flatText = (h) => h.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+      /* 1 · the app keeps the two signals of the oximeter for the page. */
+      var from = app.indexOf('  function buildSession('),
+        build = new Function('CpapDsp', app.slice(from, app.indexOf('\n  }\n', from) + 4) + '\nreturn buildSession;')(Object.assign({}, env.CpapDsp, { buildSessionFromEdf: () => ({}) })),
+        sa2 = (signals) => ({ SA2: { recDurSec: 60, recordsRead: 10, signals: signals } });
+      var kept = build(sa2({ 'SpO2.1s': { data: [96, 95] }, 'Pulse.1s': { data: [60, 61] } }))._sa2Raw;
+      T.eq('the session keeps the oxygen, the pulse and the span of the records that were read', kept, { spo2: [96, 95], pulse: [60, 61], sec: 600 });
+      T.eq('a file with no pulse keeps an absent pulse', build(sa2({ 'SpO2.1s': { data: [96] } }))._sa2Raw.pulse, null);
+      T.eq(
+        'no oximeter file, no oxygen channel and no value each keep nothing',
+        [{}, sa2({ 'Pulse.1s': { data: [60] } }), sa2({ 'SpO2.1s': { data: [] } })].map((s) => build(s)._sa2Raw === undefined),
+        [true, true, true]
+      );
+
+      /* 2 · one value for each second. */
+      var ses = (aH, bH, more) =>
+        Object.assign(
+          {
+            t0Ms: T0 + aH * H,
+            endMs: T0 + bH * H,
+            maskOnSpans: [{ a: T0 + aH * H, b: T0 + bH * H - 2000 }],
+            maskOnCellMs: 2000,
+            nEvents: 0,
+            events: [],
+            leakRuns: [],
+            pbSpans: [],
+            metrics: { pbObserved: true }
+          },
+          more || {}
+        );
+      var night = (list, metrics, t0) => ({ t0Ms: t0 == null ? T0 : t0, sessions: list, nSessions: list.length, metrics: Object.assign({ residualAHI: 2 }, metrics || {}), offMaskGaps: [] });
+      var oxi = (aH, sec, ox, hr, events) => ({
+        oximetry: { available: true, t0Ms: T0 + aH * H, events: events || [], minutes: [] },
+        _sa2Raw: { spo2: ox, pulse: hr, sec: sec }
+      });
+      var fill = (n, v) => Array.from({ length: n }, () => v);
+      var two = P.nightOf(
+        night([ses(0, 0.01, oxi(0, 36, [49, 50, 100, 101, -1].concat(fill(31, 96)), [29, 30, 220, 221, -1].concat(fill(31, 60)))), ses(0.02, 0.03, oxi(0.02, 36, fill(18, 90), null))])
+      );
+      T.eq('an oxygen value outside 50 to 100 % is absent', P.bySecond(two, 'spo2', 50, 100).slice(0, 6), [null, 50, 100, null, null, 96]);
+      T.eq('a pulse outside 30 to 220 bpm is absent', P.bySecond(two, 'pulse', 30, 220).slice(0, 6), [null, 30, 220, null, null, 60]);
+      T.eq(
+        'a second session has its own place, and the time between is absent',
+        [35, 36, 71, 72, 107].map((i) => P.bySecond(two, 'spo2', 50, 100)[i]),
+        [96, null, null, 90, 90]
+      );
+      T.eq(
+        'a session with no pulse gives no pulse',
+        P.bySecond(two, 'pulse', 30, 220)
+          .slice(72)
+          .every((v) => v === null),
+        true
+      );
+      var shut = P.nightOf(night([ses(0, 0.01, Object.assign(oxi(0, 36, fill(36, 96), null), { oximetry: { available: false, t0Ms: T0 } }))]));
+      T.eq(
+        'a session whose oximetry the analysis refused gives no value',
+        P.bySecond(shut, 'spo2', 50, 100).every((v) => v === null),
+        true
+      );
+
+      /* 3 · the signals around each dip. */
+      var LOW = [1000, 1600, 2300, 2900, 3700, 4300, 5100],
+        N = 7200,
+        ox = fill(N, 96),
+        hr = fill(N, 60);
+      LOW.forEach((s) => {
+        for (var i = -10; i <= 10; i++) ox[s + i] = 90 + Math.abs(i) * 0.5;
+        for (i = 15; i <= 25; i++) hr[s + i] = 70;
+      });
+      var dips = (more) => LOW.map((s) => Object.assign({ startSec: s - 10, endSec: s + 10, nadirSec: s, duration: 20, depth: 6 }, more || {}));
+      var dipNight = (events, extra) => night([ses(0, 2, Object.assign(oxi(0, N, ox, hr, events), extra || {}))]);
+      var dipCard = (x) => P.aroundDips(P.nightOf(x));
+      var good = dipCard(dipNight(dips()));
+      T.ok('control · a night with seven dips draws two panels', (good.match(/<svg[^>]*viewBox/g) || []).length >= 2, good.slice(0, 300));
+      T.ok('the card names the limit of a dip and its source', /dips of 3 % or more, from the oximeter of the machine/.test(good));
+      T.ok('the average has the lowest oxygen and the highest pulse of the dips', /90\.0/.test(flatText(good)) && /\+10\.0/.test(flatText(good)), flatText(good).slice(0, 400));
+      T.ok('the pulse change has the word experimental', good.indexOf(env.MetricRegistry.badge('experimental')) > 0);
+      T.ok('each dip has a line', /oxygen 7, pulse 7, of 7/.test(flatText(good)), flatText(good).slice(0, 900));
+      var art = dips();
+      art[0].artifact = true;
+      T.ok('a dip that the analysis left out has no line', /oxygen 6, pulse 6, of 6/.test(flatText(dipCard(dipNight(art)))));
+      var second = night([ses(0, 2, oxi(0, N, ox, hr, dips())), ses(3, 5, oxi(3, N, ox, hr, dips()))]);
+      T.ok(
+        'the dips of a second session lie on the signal of that session',
+        /90\.0/.test(flatText(dipCard(second))) && /oxygen 14, pulse 14, of 14/.test(flatText(dipCard(second))),
+        flatText(dipCard(second)).slice(0, 400)
+      );
+      var undated = dipNight(dips());
+      undated.sessions[0].t0Ms = null;
+      var bare = dipNight(dips());
+      delete bare.sessions[0]._sa2Raw;
+      var noStart = dipNight(dips());
+      noStart.sessions[0].oximetry.t0Ms = null;
+      var both = night([ses(0, 2, oxi(0, N, ox, hr, dips())), ses(1, 3, oxi(1, N, ox, hr, dips()))]);
+      [
+        ['no oximeter', night([ses(0, 2, { oximetry: { available: false, reason: 'no-spo2-channel' } })]), 'the recording carries no SpO'],
+        ['a night with no start time', undated, 'the file has no start time'],
+        ['two sessions at one time', both, 'two sessions share a time'],
+        ['an export', bare, 'the page does not hold the value of each second for this night'],
+        ['an oximeter file with no start time', noStart, 'the oximeter file has no start time'],
+        ['a night with no dip', dipNight([]), 'no dip of 3 % or more in this night'],
+        ['dips with no time of the lowest oxygen', dipNight(dips({ nadirSec: null })), 'the result does not hold the time of the lowest oxygen']
+      ].forEach(function (c) {
+        var h = dipCard(c[1]);
+        T.ok(c[0] + ' gives its reason and no drawing', flatText(h).indexOf(c[2].trim()) > 0 && h.indexOf('<svg class="da') < 0 && h.indexOf('da-legend') < 0, flatText(h));
+      });
+      var loseOne = dips();
+      loseOne[3].nadirSec = null;
+      T.ok('one dip with no time of the lowest oxygen leaves the others', /oxygen 6, pulse 6, of 6/.test(flatText(dipCard(dipNight(loseOne)))));
+
+      /* 4 · the events of each hour, one row for each night. */
+      var ev = (a) => (h) => ({ type: 'H', tMs: a + h * H, durSec: 12 });
+      /** A night of `hours` from `start`, with the counts of its hours. */
+      var made = function (start, counts, more, metrics) {
+        var list = [];
+        counts.forEach((c, i) => {
+          for (var k = 0; k < c; k++) list.push(ev(start)(i + (k + 1) / (c + 2)));
+        });
+        var s = Object.assign(
+          {
+            t0Ms: start,
+            endMs: start + counts.length * H,
+            maskOnSpans: [{ a: start, b: start + counts.length * H - 2000 }],
+            maskOnCellMs: 2000,
+            nEvents: list.length,
+            events: list,
+            leakRuns: [],
+            pbSpans: [],
+            metrics: {}
+          },
+          more || {}
+        );
+        return night([s], metrics, start);
+      };
+      var rowsOf = (h) =>
+        (h.split('<tbody>')[1] || '')
+          .split('</tbody>')[0]
+          .split('<tr')
+          .slice(1)
+          .map((r) =>
+            (r.match(/<t[hd][^>]*>.*?<\/t[hd]>/g) || []).map((c) =>
+              c
+                .replace(/<small>/g, ' ')
+                .replace(/<[^>]*>/g, '')
+                .trim()
+            )
+          );
+      var hoursOf = (list, i) => P.hoursTable(P.nightOf(list[i == null ? list.length - 1 : i]), list);
+      var four = [made(T0, [2, 3, 5, 6, 8, 9, 11, 12], null, { residualAHI: 7 }), made(T0 + 2 * DAY + 3 * H, [1, 0], null, { residualAHI: 0.5 })];
+      var h4 = hoursOf(four);
+      T.eq('each night has one row with the date of its evening, and a day with no recording keeps its place', rowsOf(h4), [
+        ['Sat 13 Jun', '2', '3', '5', '6', '8', '9', '11', '12', '7.0'],
+        ['Sun 14 Jun', 'Not recorded.', '—'],
+        ['Mon 15 Jun', '1', '0', '–', '–', '–', '–', '–', '–', '0.5']
+      ]);
+      T.eq(
+        'a column is an hour of the recording and no hour of the clock',
+        (h4.match(/<th scope="col"[^>]*>[^<]*/g) || []).map((s) => s.replace(/.*>/, '')),
+        ['hour 1', 'hour 2', 'hour 3', 'hour 4', 'hour 5', 'hour 6', 'hour 7', 'hour 8', 'AHI']
+      );
+      T.eq('a color starts at 3, 6, 9 and 12 events', (h4.match(/da-q\d" title="Sat/g) || []).map((s) => s[4]).join(''), '01122334');
+      T.ok(
+        'the title of a cell names the night, the hour, the count and the minutes',
+        /title="Sat 13 Jun, hour 2 · 3 events in 60 min with the mask on"/.test(h4) && /title="Mon 15 Jun, hour 1 · 1 event in 60 min with the mask on"/.test(h4),
+        (h4.match(/title="[^"]*"/g) || []).slice(0, 3).join()
+      );
+      T.ok('a dash after the end of a recording says so', /title="Mon 15 Jun, hour 3 · the recording had ended"/.test(h4));
+      T.eq('a RERA is in no cell, as in the AHI', rowsOf(hoursOf([four[0], made(T0 + DAY, [1], { events: [{ type: 'RE', tMs: T0 + DAY + 60000 }, ev(T0 + DAY)(0.5)] })]))[1][1], '1');
+
+      var D2 = T0 + DAY,
+        gaps = night(
+          [
+            Object.assign(made(D2, [2, 1, 0]).sessions[0], {
+              maskOnSpans: [
+                { a: D2, b: D2 + H - 2000 },
+                { a: D2 + 2 * H, b: D2 + 2.5 * H - 2000 }
+              ]
+            }),
+            made(D2 + 4 * H, [3]).sessions[0],
+            Object.assign(made(D2 + 5 * H, [0]).sessions[0], { nEvents: null })
+          ],
+          null,
+          D2
+        );
+      var hg = hoursOf([four[0], gaps]),
+        titles = (hg.match(/title="Sun 14 Jun[^"]*"/g) || []).map((s) => s.slice(7, -1).split(' · ')[1]);
+      T.eq('each dash names its own cause, and a part of an hour its minutes', titles, [
+        '2 events in 60 min with the mask on',
+        'the mask was off',
+        '0 events in 30 min with the mask on',
+        'no session ran',
+        '3 events in 60 min with the mask on',
+        'the session has no event file',
+        'the recording had ended',
+        'the recording had ended'
+      ]);
+      T.eq('under 45 minutes a cell has its number, its minutes and no color', rowsOf(hg)[1][3] + '|' + /da-part" title="Sun 14 Jun, hour 3/.test(hg), '0 30 min|true');
+      T.ok('the foot counts an event with the mask off', /1 event came with the mask off\. The index does not count it\./.test(flatText(hg)), flatText(hg).slice(-500));
+      T.ok('control · a night with each event on the mask has no such line', !/came with the mask off/.test(flatText(h4)));
+      var noTime = made(D2, [1, 1]);
+      noTime.sessions[0].events[0] = { type: 'H' };
+      T.ok(
+        'an event with no time is in the foot and in no cell',
+        /1 event has no time, so no cell shows it\./.test(flatText(hoursOf([four[0], noTime]))),
+        flatText(hoursOf([four[0], noTime])).slice(-400)
+      );
+      var late = made(D2, [1, 1]);
+      late.sessions[0].events[0] = ev(D2)(5);
+      T.ok('an event after the last hour is in the foot', /1 event came outside the hours of this chart\./.test(flatText(hoursOf([four[0], late]))));
+      T.ok(
+        'a session that does not tell its mask time is in the foot',
+        /1 night has a session that does not tell when the mask was on\./.test(flatText(hoursOf([four[0], made(D2, [1, 1], { maskOnSpans: null })])))
+      );
+      T.ok('control · and no such line without one', !/does not tell when the mask was on/.test(flatText(h4)));
+
+      var reasonRow = (x) => rowsOf(hoursOf([four[0], x, made(T0 + 2 * DAY, [1])]))[1].slice(1);
+      var noLane = made(D2, [0, 0], { nEvents: null }, { residualAHI: null, residualAHIReason: 'no-eve-lane' });
+      T.eq('a night with no AHI gives the reason of the AHI and no cell', reasonRow(noLane), ['No AHI: the recording carries no event channel, so no event was scored.', '—']);
+      T.eq('a night whose sessions have no end gives its reason', reasonRow(made(D2, [1, 1], { endMs: null, maskOnSpans: null })), ['The files do not tell when the sessions ran.', '2.0']);
+      T.eq('a recording of 24 hours has its cells', reasonRow(made(D2, fill(24, 1))).length, 25);
+      T.eq('a recording of more than 24 hours gives its reason', reasonRow(made(D2, fill(25, 1))), ['The recording has more than 24 hours.', '2.0']);
+      var bad = hoursOf([four[0], made(D2, [1], null, { residualAHI: null, residualAHIReason: '<img src=x>' })]);
+      T.ok('a reason with markup is printed as text', bad.indexOf('<img') < 0 && bad.indexOf('img src=x') > 0);
+
+      /* 5 · which days the table holds. */
+      var many = Array.from({ length: 20 }, (_, i) => made(T0 + i * DAY, [1, 1])),
+        names = (i) => rowsOf(hoursOf(many, i)).map((r) => r[0]);
+      T.eq('the last night has the 14 days that end with it', [names(19).length, names(19)[0], names(19)[13]], [14, 'Fri 19 Jun', 'Thu 2 Jul']);
+      T.eq('the first night has the first 14 days', [names(0).length, names(0)[0], names(0)[13]], [14, 'Sat 13 Jun', 'Fri 26 Jun']);
+      T.eq('a night in the middle is the last row of its 14 days', [names(15)[0], names(15)[13]], ['Mon 15 Jun', 'Sun 28 Jun']);
+      T.eq(
+        'the night on the page is marked, and only that one',
+        (hoursOf(many, 15).match(/<tr class="da-now"[^>]*>.*?<\/th>/g) || []).map(flatText).map((s) => s.trim()),
+        ['Sun 28 Jun']
+      );
+      T.eq(
+        'two nights of one evening have two rows',
+        rowsOf(hoursOf([made(T0, [1]), made(T0 + 3 * H, [2])])).map((r) => r.slice(0, 2).join(' ')),
+        ['Sat 13 Jun 1', 'Sat 13 Jun 2']
+      );
+      var blindOld = [made(T0, [1], { maskOnSpans: null })].concat(many.slice(3));
+      T.ok('a note counts only the nights that the table holds', !/does not tell when the mask was on/.test(flatText(hoursOf(blindOld))));
+
+      /* 6 · a table that has nothing to compare. */
+      var why = (list) => flatText(hoursOf(list));
+      T.ok('one night gives a reason and no table', /no other night in these 14 days/.test(why([four[0]])) && hoursOf([four[0]]).indexOf('<table') < 0);
+      T.ok('two nights 14 days apart give a reason', /no other night in these 14 days/.test(why([many[0], many[14]])) && hoursOf([many[0], many[13]]).indexOf('<table') > 0);
+      T.ok(
+        'nights with no events of a known time give a reason',
+        /no night in these 14 days has events with a time/.test(why([noLane, made(T0, [0], { nEvents: null }, { residualAHI: null, residualAHIReason: 'no-eve-lane' })]))
+      );
+      T.ok('a night with no date gives a reason', /the night has no date/.test(flatText(P.hoursTable({ night: night([], null, NaN) }, [four[0]]))));
+
+      /* 7 · the places on the pages. */
+      T.ok(
+        'the oxygen page holds the chart, and the page of all nights holds the table',
+        P.pages.oxygenPage(P.nightOf(dipNight(dips())), [dipNight(dips())], T0).oxMore.indexOf('Around Each Oxygen Dip') > 0 &&
+          P.pages.nightsPage(P.nightOf(four[1]), four, T0).nyMore.indexOf('Events in Each Hour of the Last Nights') > 0
+      );
+      var html = (env.srcHtml || {})['CPAPDex.src.html'] || '';
+      T.ok(
+        'the page loads the chart file before the page script, and its style',
+        html.indexOf('src="dex-around-render.js"') > 0 && html.indexOf('src="dex-around-render.js"') < html.indexOf('src="cpapdex-night-render.js"') && html.indexOf('href="dex-around.css"') > 0
       );
     });
 
