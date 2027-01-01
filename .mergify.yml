@@ -51,6 +51,16 @@ queue_rules:
       - base=main
       - -draft
       - label!=do-not-merge
+      # A PR from a fork waits until a person has read its newest commit. `tools/outside-read.mjs`
+      # writes the status and the label. A change below `.github/` lands through a PR of our own.
+      # `-` means "not". Ref: docs.mergify.com/configuration/conditions (read 2027-01-01).
+      # Test: `node tools/outside-read.mjs --selftest`. Board #33698, #33705.
+      - or:
+          - -from-fork
+          - and:
+              - label=outside-reviewed
+              - check-success=outside-read
+              - -files~=^\.github/
       # NO `check-success=full-run` HERE (PR W, board #25706). An undraft starts no run, so the PR head
       # has only the deferred greens, and this line would hold each PR out of the queue for good.
     # The batch must hold a green `full-run` of its own before the merge. See DELIBERATE choices.
