@@ -143441,6 +143441,15 @@
       } else T.ok('PpgRegistry and MetricRegistry reach this lane', false, 'the three label legs did not run');
     });
 
+    group('PpgDex · LF/HF and its two parts name no better direction (#33363)', 'ppgdex-registry · goodDirection', function (T) {
+      const reg = env.PPG_REGISTRY;
+      T.ok('the PpgDex registry reaches this lane', !!reg);
+      if (!reg) return;
+      // LF n.u. and HF n.u. are parts of one sum, so one rises when the other falls.
+      for (const id of ['lfhf', 'lfnu', 'hfnu']) T.eq(id + ' has no better direction', reg[id].goodDirection, 'neutral');
+      T.eq('the evidence grades stay', [reg.lfhf.evidence, reg.lfnu.evidence, reg.hfnu.evidence], ['emerging', 'emerging', 'emerging']);
+    });
+
     /* ════ AUDIT-K — the PpgDex APP filename-stamp was the LONE unanchored sibling. ppgdex-app.js:fnameStampMs
      computes each dropped file's `.stampMs` — the reference the companion pick (pickNearestByStamp) uses. Its
      old regex `/(\d{4})(\d{2})(\d{2})_…/` was UNANCHORED with no `20\d{2}` year floor, so on an ALL-DIGIT
