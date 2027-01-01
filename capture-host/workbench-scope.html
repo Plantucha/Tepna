@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka -->
+<!-- The Live Scope page. The server puts these four slots into the frame of workbench.html (workbench.page). -->
+<!--head--><title>Vigil · Live Scope</title>
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="workbench-pages.css"><!--/head-->
+<!--ctx--><div class="f"><i>Showing</i><span id="cShow">now</span></div>
+<div class="f"><i>Host time</i><span class="mono" id="cHost"></span></div>
+<div class="f"><i>Last message, timed by this browser</i><span class="mono" id="cLast">none yet</span></div><!--/ctx-->
+<!--body--><div class="head"><h1>Live Scope</h1><span class="sub">What arrives now. The axis is the arrival time in this browser. The delay of each link adds to this. Do not compare the times of two channels.</span></div>
+<div id="banner" role="status"></div>
+<div id="linkMsg" role="status"></div>
+<div id="first" class="pane" style="padding-top:14px"><div class="skel" style="width:60%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:45%"></div></div>
+<div id="live" hidden>
+<div class="tiles t5" id="tiles"></div>
+<div class="cols c21">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Signals</h2><span class="st unk">not aligned</span><span class="sp"></span><span class="seg" id="win" role="group" aria-label="Length of the window"><button type="button" data-win="3" aria-pressed="false">3 s</button><button type="button" data-win="6" aria-pressed="true">6 s</button><button type="button" data-win="12" aria-pressed="false">12 s</button></span><button type="button" id="pause">Pause</button></div>
+<div class="scope"><div id="lab"></div><div class="plot"><canvas id="tr" role="img" aria-label="The live signals, one lane for each channel"></canvas></div></div>
+<p class="note">Select a channel to see its link. A hatched part has no samples, and its place can be wrong by about 1 s. The seconds from before the page opened have no times of their own, so a hole in them does not show. The page cannot see a message that the box dropped. The record of the night is in <a href="workbench-sessions">Sessions</a>.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"/></svg><span id="fT"></span></h2></div><div class="mt" id="facts"></div><p class="note">“Live” needs new samples with the correct rate. A stream that is only on does not count.</p></section></div>
+<div class="cols c3">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pulse"/></svg>Beat shape, ECG</h2><span class="dim sm" id="beatN"></span></div><div class="plot" id="beat"></div><div class="four" id="b4"></div><p class="note">A shape, not a diagnosis.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg><span id="pulseT">Pulse shape</span></h2><span class="dim sm" id="pulseN"></span></div><div class="plot" id="pulse"></div><div class="four" id="p4"></div><p class="note">A shape, not a diagnosis.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg>Oxygen and pulse, finger</h2><span class="dim sm">since this page opened</span></div><div class="plot" id="oxy"></div><div class="four" id="o4"></div><p class="note">The line starts when you open the page. It is not the night. A hidden page takes no samples, and the line then has a hole.</p></section></div>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>All streams</h2></div><div class="tw"><table class="nt"><thead><tr><th>Stream</th><th>Device</th><th>State</th><th class="n">Value</th><th class="n">Rate now</th><th class="n">Set rate</th><th class="n">Last message</th><th class="n">Signal</th><th>Recorded tonight</th></tr></thead><tbody id="all"></tbody></table></div><p class="note">All figures in this table: <span id="am"></span> An event stream has no set rate. <span id="allN"></span></p><div class="leg" id="leg"></div></section>
+<div class="cols c11">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-disk"/></svg>Files that the box writes now</h2></div><table class="facts"><tbody id="files"></tbody></table></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"/></svg>Bluetooth tables</h2></div><table class="facts"><tbody id="gatt"></tbody></table></section></div>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Measured on the three shapes</h2><span class="sp"></span><span class="seg" id="tab" role="group" aria-label="Shape"><button type="button" data-tab="beat" aria-pressed="true">ECG beat</button><button type="button" data-tab="pulse" aria-pressed="false">Pulse</button><button type="button" data-tab="oxy" aria-pressed="false">Oxygen</button></span></div><div class="tw"><table class="nt"><thead><tr><th>Feature</th><th class="n">Value</th><th>Typical adult</th><th>Evidence</th></tr></thead><tbody id="ft"></tbody></table></div></section>
+</div><!--/body-->
+<!--scripts--><script src="workbench-live.js"></script>
+<script src="workbench.js"></script>
+<script src="workbench-scope.js"></script><!--/scripts-->

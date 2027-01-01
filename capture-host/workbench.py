@@ -72,8 +72,23 @@ DEVICE_FIELDS = (
     "rows_lost",
     "fsync_max_ms",
     "retry",
+    "address",
+    "rssi",
+    "charging_why",
 )
-STREAM_FIELDS = ("key", "label", "device", "active", "health", "healthWhy")
+STREAM_FIELDS = (
+    "key",
+    "label",
+    "device",
+    "active",
+    "health",
+    "healthWhy",
+    "unit",
+    "fs",
+    "chans",
+    "labels",
+    "effFs",
+)
 
 # What the page takes from the monitor. The order is the order of the page's own script.
 SHARED_NAMES = (
@@ -181,8 +196,64 @@ NIGHT_NAMES = (
     "renderProbeNight",
 )
 
+# What the Live Scope page takes: the kinds of a stream, the live rates, and the averaged beat and pulse.
+SCOPE_NAMES = (
+    *SHARED_NAMES,
+    "battChip",
+    "chargeChip",
+    "rssiClass",
+    "OV",
+    "OV_WIN_S",
+    "isPpgKey",
+    "isAmbientChan",
+    "isPulseKey",
+    "isBeatKey",
+    "isEegKey",
+    "CH_COLORS",
+    "chanColors",
+    "streamKind",
+    "ovClass",
+    "tlForStream",
+    "ovRates",
+    "nowMs",
+    "rateAgeMs",
+    "rateIsStale",
+    "isLaneStream",
+    "laneRange",
+    "RPRE_MS",
+    "corr",
+    "bandpassIIR",
+    "detectRs",
+    "analyzeBeats",
+    "delineate",
+    "renderTable",
+    "PPRE_MS",
+    "orientSign",
+    "detectPulses",
+    "analyzePulse",
+    "delineatePulse",
+    "renderPulseTable",
+    "_stats",
+    "analyzeOxi",
+    "renderOxiTable",
+)
+# The rules of the scope read and write the variables of one chosen stream. Here each stream keeps its own, and the
+# page gets the averaged beat as numbers, because it draws the beat itself.
+_SCOPE_HOST = """
+let TL = null, current = null, fs = 0, sig = [], bpm = null, beatAvg = null, SHAPE = null, oxiSpo2 = [], oxiPr = [];
+const renderBeat = (b, f) => { SHAPE = {b, f}; }, renderPulse = renderBeat, renderOxiTrend = () => {};
+function loadTimeline(tl){ TL = tl; }
+function shapeOf(key, st){
+  current = key; fs = st.fs; sig = st.sig; bpm = st.bpm ?? null; beatAvg = SHAPE = null;
+  key === 'ecg' ? analyzeBeats() : analyzePulse();
+  st.bpm = bpm;
+  return SHAPE && {...SHAPE, fs, n: beatAvg.n, rows: $('#beatTable tbody').innerHTML};
+}
+function oxiOf(sp, pr){ current = 'spo2'; oxiSpo2 = sp; oxiPr = pr; analyzeOxi(); return $('#beatTable tbody').innerHTML; }
+"""
+
 # The pages with an address of their own, and the name that each one puts on its body.
-PAGES = {"workbench-sessions": "sessions"}
+PAGES = {"workbench-scope": "scope", "workbench-sessions": "sessions"}
 # Each name that the server gives, below `/` and below `/monitor/`.
 FILES = (
     "workbench",
@@ -190,6 +261,7 @@ FILES = (
     "workbench.js",
     "workbench-shared.js",
     "workbench-nights.js",
+    "workbench-live.js",
     "workbench-pages.css",
     *PAGES,
     *(f"{p}.js" for p in PAGES),
@@ -209,34 +281,36 @@ def summary(state: dict, host_time: str) -> dict:
 
 
 def _cut(html: str, name: str) -> str:
-    """The text of one top-level function or constant. It ends at the first line that closes it at column 0."""
+    """The text of one top-level function or constant. It ends at the first line that closes it: at
+    column 0, or at the end of a line whose next line starts a new one."""
     n = re.escape(name)
-    m = re.search(rf"^(?:async )?function {n}\((?:[^\n]*\}}$|.*?^\}}$)", html, re.M | re.S) or re.search(
-        rf"^const {n} = (?:[\[{{]$.*?^[\]}}];|.*?;[ \t]*(?://[^\n]*)?$)", html, re.M | re.S
-    )
+    m = re.search(
+        rf"^(?:async )?function {n}\((?:[^\n]*\}}$|.*?(?:^\}}$| \}}$(?=\n[^\s}}])))", html, re.M | re.S
+    ) or re.search(rf"^const {n} *= *(?:[\[{{]$.*?^[\]}}];|.*?;[ \t]*(?://[^\n]*)?$)", html, re.M | re.S)
     if not m:
         raise LookupError(f"monitor.html has no top-level {name}")
     # The monitor keeps the reason for each rule beside it. The page does not send that text to a phone.
     return re.sub(r"(?m)^\s*//.*\n", "", m.group(0))
 
 
-def shared_script(html: str, take: tuple[str, ...] = SHARED_NAMES) -> str:
+def shared_script(html: str, take: tuple[str, ...] = SHARED_NAMES, host: str = "") -> str:
     """`MON`: the rules of the monitor, in a scope of their own, over elements that are not on the page.
 
     The `render*` functions of the monitor write into elements by id. Here those elements are detached, so
-    the page reads the class and the text that the monitor shows, and it draws them in its own layout."""
+    the page reads the class and the text that the monitor shows, and it draws them in its own layout.
+    `host` is the code of a page that stands beside the rules, and each name that it declares is given too."""
     body = "\n".join(_cut(html, n) for n in take)
-    ids = sorted(set(re.findall(r"\$\('#(\w+)'\)", body)))
-    names = ", ".join(take)
+    ids = sorted(set(re.findall(r"\$\('#(\w+(?: tbody)?)'\)", body)))
+    names = ", ".join((*take, *re.findall(r"(?m)^function (\w+)", host)))
     return (
         "/* Cut from monitor.html at the time of this request. Change a rule there. */\n"
         "const MON = (() => {\n"
-        f"const els = Object.fromEntries({ids!r}.map(id => [id, document.createElement('div')]));\n"
+        f"const els = Object.fromEntries({ids!r}.map(id => [id, document.createElement(id.split(' ')[1] || 'div')]));\n"
         "const $ = sel => els[sel.slice(1)] || null;\n"
         "let STREAMS = [], DEVICES = [], ADAPTER_MAC = '', STATE = null, NIGHTS = null;\n"
         "let NIGHTS_PENDING = 0, NIGHTS_AGE_S = null, NIGHTS_TAB = 'dev';\n"
         "let renderNights = () => {}, nToast = () => {};\n"
-        f"{body}\n"
+        f"{body}\n{host}"
         "function load(s){ STATE = s; STREAMS = s.streams || []; DEVICES = s.devices || []; ADAPTER_MAC = s.adapter || ''; }\n"
         "function loadNightRows(rows, redraw, pending, age){ NIGHTS = rows; renderNights = redraw; NIGHTS_PENDING = pending | 0; NIGHTS_AGE_S = age ?? null; }\n"
         "function onToast(fn){ nToast = fn; }\n"
@@ -248,6 +322,11 @@ def shared_script(html: str, take: tuple[str, ...] = SHARED_NAMES) -> str:
 def nights_script(html: str) -> str:
     """`MON` with the rules of the Nights view. The Sessions page loads it in the place of `shared_script`."""
     return shared_script(html, NIGHT_NAMES)
+
+
+def scope_script(html: str) -> str:
+    """`MON` with the rules of the live scope. The Live Scope page loads it in the place of `shared_script`."""
+    return shared_script(html, SCOPE_NAMES, _SCOPE_HOST)
 
 
 def page(shell: str, part: str, name: str) -> str:

@@ -364,7 +364,7 @@ const SESS = (() => {
       pn = null,
       toastT = 0;
     const open = new Set();
-    const { $, put, get, fail, run, state } = WB.shell({ draw: drawBox, own: true });
+    const { $, put, get, fail, run, state } = WB.shell({ draw: drawBox, own: 'The nights below stay as the page read them.' });
     const width = (id) => Math.max(300, $(id).clientWidth - 18);
     const now = () => rows.find((n) => MON.nRowKey(n) === cur);
     function toast(text, bad) {
