@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="693ced0d40ac" data-compute-hash="dd2e212a5277"><head>
+<html lang="en" data-manifest-hash="1646a27e0315" data-compute-hash="3c7c876a7ed6"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8NweAOfohPjkGbF9aPf0BOv2mjnfajS2DKj7UZEifwI=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FmoFrRO+fKbobI/Dq90vQ0nx76ELd5lEu9EcEpXaPdk=' 'sha256-GkN89sf8g+DpJoDf/xgYYygkOJ1Uz0AgsKXKpKIcMxU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-oD7E2Srt0ME2aUL73fPmBiHUuMbXDZLCsJNvlB28SkU=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+yDrUsiGNhzUtKsyY1kpYAmP4Gyjv8imnvDqfc1qJw='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8NweAOfohPjkGbF9aPf0BOv2mjnfajS2DKj7UZEifwI=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FmoFrRO+fKbobI/Dq90vQ0nx76ELd5lEu9EcEpXaPdk=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SR/p4lGg4j6MgjfFEuq4ZO7uuyimJagGyquJEhQXRuI=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-X9Sls9l92XuunbaU2/NrLAabtVQKYvljUlR0AhCZK9Q=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-zAAUjjINd7D3ZvKBN+7eKXN2n3fLUpPvA0cdfldZRmk='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v6.0.0</title>
@@ -4175,7 +4175,7 @@ body.dx-paper main .ix-paper { display: block; }
       <div class="card"><div class="card-h"><span>Heart rate, source by source</span></div><div class="keys" id="hr3Key"></div><div class="ix-g" id="hr3"></div><p class="tl-foot" id="hr3Note"></p></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Heart rate, difference between the sources</span></div><div class="keys" id="hrdKey"></div><div class="ix-g" id="hrd"></div><p class="tl-foot">0 means the same rate.</p></div><div class="card"><div class="card-h"><span>Breathing rate, source by source</span></div><div class="keys" id="rs3Key"></div><div class="ix-g" id="rs3"></div><p class="tl-foot" id="rs3Note"></p></div></div>
       <div class="ix-two"><div class="card"><div class="card-h"><span>Asleep or awake</span></div><div class="ix-g" id="slp"></div><p class="tl-foot" id="slpNote"></p></div><div class="card"><div class="card-h"><span>Body position</span></div><div class="ix-g" id="pos"></div><p class="tl-foot" id="posNote"></p></div></div>
-      <div class="ix-two"><div class="card"><div class="card-h"><span>Beat interval, ECG against the strap</span><span data-ev="bi:ECGDex"></span></div><div class="ix-g" id="bi"></div><p class="tl-foot">Usual difference in each 5 minutes, in ms.</p></div><div class="card"><div class="card-h"><span>Share of the windows</span></div><div class="ix-g" id="same"></div><p class="tl-foot">Percent of the 5-minute windows of that source that have an answer.</p></div></div>
+      <div class="ix-two"><div class="card"><div class="card-h"><span>Beat interval, ECG against the strap</span><span data-ev="bi:ECGDex"></span></div><div class="ix-g" id="bi"></div><p class="tl-foot">Usual difference in each 5 minutes, in ms.</p></div><div class="card"><div class="card-h"><span>Share of the windows</span></div><div class="ix-g" id="same"></div><p class="tl-foot">Percent of the 5-minute windows of that source that have an answer. The side and upright windows of an old file also count in the total.</p></div></div>
       <details class="card acc-details ix-list"><summary>Heart rate, source by source: table and difference charts</summary><div id="hrCompare"></div></details>
       <details class="card acc-details ix-list"><summary>Breathing rate, source by source: table and difference charts</summary><div id="respCompare"></div></details>
       <details class="card acc-details ix-list"><summary>Asleep or awake, source against source: table</summary><div id="sleepSources"></div></details>
@@ -11663,6 +11663,12 @@ function _beatIntervalSeries(json, node) {
                  sign of the side axis, so `left` and `right` of an older export read as lateral. */
 var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
 var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+/* ∅ A file with the old axis rule can exchange upright and side, so a window of these two has no class. Back and
+   front read the Z axis alone, and keep theirs. `POSRATE_AXIS_RULE` stands below, and each call comes after it. */
+function _postureCls(word, oldAxis) {
+  var c = POSTURE_CLS[word] || null;
+  return oldAxis && (c === 'lateral' || c === 'upright') ? null : c;
+}
 /* The reason of a source with no answer at all: the reason that most of its windows give, and the first
    one on a tie. One odd window at the start of a night does not speak for the night. */
 function _topReason(pts) {
@@ -11754,24 +11760,28 @@ function _stageSeries(json, node, t0Ms) {
       }),
       'no-motion-vote-in-export'
     );
+    var oldEcg = ts.postureRule !== POSRATE_AXIS_RULE;
     out.posture = _clsSeries(
       300,
       eps.map(function (e) {
-        var c = POSTURE_CLS[e.position] || null;
-        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.positionReason || 'no-accelerometer' };
+        var c = _postureCls(e.position, oldEcg);
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : POSTURE_CLS[e.position] ? 'old-axis-rule' : e.positionReason || 'no-accelerometer' };
       }),
       'no-posture-series-in-export'
     );
+    if (out.posture.pts && oldEcg) out.posture.oldAxis = true;
   }
   if (node === 'MotionDex') {
     var mo = json.motion || {},
+      oldMotion = mo.postureRule !== POSRATE_AXIS_RULE,
       runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
     out.posture = runs
       ? _clsSeries(
           30,
           _runPts(
             runs.map(function (r) {
-              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+              var c = _postureCls(r.pos, oldMotion);
+              return { startMs: r.startMs, endMs: r.endMs, cls: c, reason: !c && POSTURE_CLS[r.pos] ? 'old-axis-rule' : r.reason || null };
             }),
             30000
           ),
@@ -11779,6 +11789,7 @@ function _stageSeries(json, node, t0Ms) {
         )
       : { reason: 'no-posture-series-in-export' };
     if (out.posture.pts) out.posture.stream = mo.postureStream || null;
+    if (out.posture.pts && oldMotion) out.posture.oldAxis = true;
   }
   return out;
 }
@@ -16557,7 +16568,13 @@ function comparePosture(recs) {
       return Object.assign({ id: s.id, node: s.node, stream: s.ser.stream || null, cells: s.cells }, _clsShares(s.cells));
     }),
     absentSources: g.absent,
-    pairs: _clsPairs(g.src, 'cells')
+    /* ∅ With an old file the pair can compare back and front only, and that share looks too good. So it gives none. */
+    pairs: _clsPairs(g.src, 'cells').map(function (p) {
+      var old = g.src.some(function (s) {
+        return s.ser.oldAxis && (s.id === p.a || s.id === p.b);
+      });
+      return old ? Object.assign(p, { agreePct: null, reason: 'old-axis-rule', kappa: null, kappaReason: 'old-axis-rule', kappaFew: null }) : p;
+    })
   };
 }
 
@@ -29013,6 +29030,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-motion-vote-in-export': 'its export has no motion vote. Export the night again.',
     'no-posture-series-in-export': 'its export has no posture series. Export the night again.',
     'no-dated-window': 'its windows have no date',
+    'old-axis-rule': 'the file has the old axis rule, which can exchange side and upright. Export the night again.',
     'no-window-with-a-class': 'no window has an answer',
     'no-accelerometer': 'the ECG file came with no accelerometer data',
     'no-motion-range': 'too few windows moved, or most of them did, so the accelerometer cannot vote',
@@ -29118,6 +29136,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
     return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + body + hours + '</svg></div>';
   }
+  /* An old file has windows on the side or upright, and it cannot say which. They count in the whole of the share
+     of the back, and the shares of these two are not known. */
+  function clsOldAxis(s) {
+    return (s.cells || []).filter(function (c) {
+      return c.reason === 'old-axis-rule';
+    }).length;
+  }
   function _clsSourceTable(c, order) {
     return (
       '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th>' +
@@ -29135,8 +29160,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             '</td>' +
             order
               .map(function (k) {
-                var had = s.counts[k] || 0; // absence-ok: a class that a scored source never named is a measured zero
-                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / s.scored) + ' %' : '\u2014') + '</td>';
+                var had = s.counts[k] || 0, // absence-ok: a class that a scored source never named is a measured zero
+                  old = clsOldAxis(s);
+                if (old && (k === 'lateral' || k === 'upright')) return '<td>\u2014 old axis rule</td>';
+                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / (s.scored + old)) + ' %' : '\u2014') + '</td>';
               })
               .join('') +
             '<td class="mono">' +
@@ -29325,6 +29352,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     beatIntervalHtml,
     sleepSourcesHtml,
     postureHtml,
+    clsOldAxis,
     CLS_EV,
     BI_EV,
     respNightSvg,
@@ -32025,9 +32053,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         last = blocks[blocks.length - 1];
       if (b <= a) continue;
       if (!w) {
-        const gap = absent[absent.length - 1];
-        if (gap && a - gap.b <= 1) gap.b = b;
-        else absent.push({ a, b, reason: 'none' });
+        const gap = absent[absent.length - 1],
+          why = p.reason === 'old-axis-rule' ? 'oldAxis' : 'none';
+        if (gap && gap.reason === why && a - gap.b <= 1) gap.b = b;
+        else absent.push({ a, b, reason: why });
         continue;
       }
       if (last && last.s === w && a - last.b <= 1) last.b = b;
@@ -32053,6 +32082,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       .sort((x, y) => x - y);
     return d.length ? d[d.length >> 1] : 30000;
   };
+  /* One source for the position lane and for the strip: the first that knows each position, before an old file. */
+  function posSource() {
+    const has = ((F.posture && F.posture.sources) || []).filter((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    return has.find((q) => !R.clsOldAxis(q)) || has[0];
+  }
   function buildLanes() {
     const out = {},
       name = {},
@@ -32088,7 +32122,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       name.s = 'Sleep, from the ' + (net.node === 'ECGDex' ? 'ECG' : nameOf(net.node));
       ev.s = net.node === 'EEGDex' ? 'cls:eeg-network' : net.node === 'ECGDex' ? 'cls:ecg-network' : net.node === 'OxyDex' ? 'cls:ring' : 'experimental';
     }
-    const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    const po = posSource();
     if (po) {
       out.p = wordLane(po.cells, stepOf(po.cells), POS);
       ev.p = 'cls:' + po.id;
@@ -32117,7 +32151,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         id: 'in',
         lanes: built.defs,
         lane: (d) => lanes[d.id],
-        words: { none: 'this source has no value here' },
+        words: { none: 'this source has no value here', oldAxis: 'position not known: ' + OLD_AXIS },
         absentText: 'no value',
         how: 'Left: the value at the blue line. Drag to move the line.',
         key: words.length ? `<span>${words.join(' and ')}: a line marks each change</span>` : '',
@@ -32321,7 +32355,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         : card('clock', 'Shared time, oximeter and heart', '', '—', '', a ? 'the end of one recording is not known' : esc(noPair().card))
     );
     out.push(
-      p && fin(p.eventsNoPosition) ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events with no known position') : card('bell', 'No position', '', '—', '', esc(posWhy()))
+      p && fin(p.eventsNoPosition)
+        ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events at a time with no position in the file')
+        : card('bell', 'No position', '', '—', '', esc(posWhy()))
     );
     for (const s of (pb && pb.sources) || [])
       if (fin(s.cvhrIndex)) out.push(card('pulse', 'Heart rate waves (CVHR)', s.tier || 'periodic_breathing', nf(s.cvhrIndex), '/h', 'can go with periodic breathing, ' + esc(nameOf(s.node))));
@@ -32365,7 +32401,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     const depth = ev.map((e) => (e.meta || {}).desatDepth).filter(fin);
     html('depthKey', placeKey(ev.filter((e) => fin((e.meta || {}).desatDepth))));
     if (depth.length) {
-      const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls])),
+      const po = posSource(),
         w = width(1),
         X = (t) => 40 + ((t - A) / (B - A)) * (w - 48),
         cell = po ? stepOf(po.cells) : 0,
@@ -32389,10 +32425,16 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         'depth',
         over(w, 230, [], { a: A, b: B, cell: 1, marks: stops(0, highOf(depth)), more: spots((e) => (e.meta || {}).desatDepth, 4), unit: '%', label: 'Oxygen fall of each confirmed event' }) + strip
       );
+      /* The dots use the source of the rates. It can be an old file when the strip uses a new one. */
+      const dotsFrom = { 'chest-acc': 'ECGDex', 'motion-acc': 'MotionDex', 'limb-acc': 'PpgDex' }[(F.positional || {}).postureSource];
       text(
         'depthNote',
         'One dot for each event, in percent of oxygen.' +
-          (po ? ' The strip below shows the position in the forms of the key.' : '') +
+          (!po
+            ? ''
+            : dotsFrom && dotsFrom !== po.node
+              ? ` The dots take the position from ${dotsFrom}. The strip below takes it from ${po.node}, in the forms of the key.`
+              : ' The strip below shows the position in the forms of the key.') +
           (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {
@@ -32585,7 +32627,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     } else html('bi', none(biWhy));
     const rows = [];
     for (const q of (F.sleepSources && F.sleepSources.sources) || []) rows.push(['Awake, ' + clsName(q.id), share(q.counts && q.counts.wake, q.scored), 'cls:' + q.id]);
-    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored), 'cls:' + q.id]);
+    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored + R.clsOldAxis(q)), 'cls:' + q.id]);
     html('same', rows.length ? hbars(rows) : none('no source has an answer over the night'));
   }
   const goneText = (b) => ((b && b.absentSources) || []).map((q) => clsName(q.id) + ': ' + R.why.cls(q.reason) + (/[.]$/.test(R.why.cls(q.reason)) ? '' : '.')).join(' ');

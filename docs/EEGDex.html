@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="41c69a596b1f" data-compute-hash="32e51cf264e6">
+<html lang="en" data-manifest-hash="c422ba5d48a6" data-compute-hash="7ae98343a444">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). EEGDex ships zero
      inline scripts (all init lives in eegdex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-F3LrOz2/Ts1MintIAQvJmocWb/Uar/+FO5SOQCdN/fs=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-HX4qOm4Pz3rIl3999zbGZ6RedXK9C7zwU5wgKpXL2YE=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-QItG+lJOPeF+Cv9ztexEKLsl35J7hOYIN8fUuthUKGQ=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e5/upXhgOEn+Ma732xLZB0tZ7BVMCSGVcOKRWqV7OiY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BeSuOWbDd4wieuGZMnoD5u+hDRdFQ7MHj7qOs8K8oBM=' 'sha256-DzJBg2nNwQg09mVCZABzM1Rgm0bGJUVcvPi/M4WwO6k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-GEjX9LOmW+gBBa7P2jwzEGIDKzptDcM3KaULN8akRGU=' 'sha256-GP6zfaE7e0G++sNcn9UEnErBXXu+uHi35GmeUMmk66s=' 'sha256-H5SJnRLVH13nmbre9a1Ft3s8BrnpHL+oEupQ6P2hKtQ=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-Y6aX6wD9Iaw4NRvJeXUx0ok95dA2nDXjSRTJgKfl2So=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cOt/5Nhh/hikv+wdJieyVUnbGISXIn0vjHKckgEQ1Qg=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e5/upXhgOEn+Ma732xLZB0tZ7BVMCSGVcOKRWqV7OiY=' 'sha256-gEGscRhB4ZPEdajOjR4o+dSVdaYvTcTeQIW1J5fMGaU=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-yqCa6QorioJNTALVWghOuEcz8iheCFHQtG1jYSk1uwQ='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>EEGDex — Sleep EEG Analyzer · v6.0.0</title>
@@ -15702,7 +15702,7 @@ global.EegRegistry = {
       found: pop.detections != null ? { v: String(pop.detections), u: '', sub: `${pop.excludedByHole == null ? DASH : pop.excludedByHole} dropped beside an absent part` } : { v: DASH, sub: noSp },
       decay: sw && sw.decayPctPerPeriod != null ? { v: num(sw.decayPctPerPeriod, 2).replace('-', '−'), u: '%', sub: 'for each NREM stretch, against the first' } : { v: DASH, sub: noSw },
       stretches: swp.stretches != null ? { v: String(swp.stretches), u: '', sub: `${swp.measured} measured, ${swp.excluded} excluded` } : { v: DASH, sub: noSw },
-      time: known && pop.coveredMin != null ? { v: num(pop.coveredMin, 1), u: 'min', sub: 'the time that the spindle rate uses' } : { v: DASH, sub: noSp }
+      time: pop.coveredMin != null ? { v: num(pop.coveredMin, 1), u: 'min', sub: known ? 'the time that the spindle rate uses' : noSp } : { v: DASH, sub: noSp }
     };
   }
 
@@ -15853,19 +15853,27 @@ global.EegRegistry = {
   const some = (n, one, many) => `${n} ${Number(n) === 1 ? one : many}`;
   const has = (x) => x.v !== DASH;
   const reason = (x) => String(x.sub || WORDS['no-reason-given']);
-  /** The parts of the night with no signal: the same total as in the header of the page. */
+  /** The parts of the night with no signal, from the epochs. */
   function silent() {
     const cells = N.cells((e) => ({ reason: e.absentReason === 'signal-absent' || e.absentReason === 'no-samples' ? 'no-link' : null })).filter((c) => c.reason);
     return merge(cells.concat(N.holes.map((g) => ({ a: g.a, b: g.b, reason: 'no-link' }))).sort((x, y) => x.a - y.a));
   }
   const total = (list) => list.reduce((n, c) => n + c.b - c.a, 0);
+  /** The time with no signal, for the title line and the summary. A file that declares its gaps gives their
+   *  length and count, because a gap can start inside an epoch. For each other file the epochs give them. */
+  function lostTime(s) {
+    const rt = s.recordTime;
+    if (rt && rt.placed === 'onsets' && fin(rt.gapSec) && fin(rt.gapCount)) return { sec: rt.gapSec, count: rt.gapCount };
+    const parts = silent();
+    return { sec: total(parts), count: parts.length };
+  }
   function sumQuality(s, f) {
     const q = s.quality || {},
       n = N.hyp.length,
-      parts = silent(),
-      min = num(total(parts) / 60, 1);
+      gone = lostTime(s),
+      min = num(gone.sec / 60, 1);
     if (!has(f.usable)) return { say: `The usable share is unmeasured: ${reason(f.usable)}.` };
-    const gap = !parts.length ? '' : parts.length === 1 ? ` It has one gap of ${min} min.` : ` It has ${parts.length} gaps, ${min} min in all.`;
+    const gap = !gone.count ? '' : gone.count === 1 ? ` It has one gap of ${min} min.` : ` It has ${gone.count} gaps, ${min} min in all.`;
     const first = f.refused
       ? `The stage model refused this record, so 0 of ${n} epochs have a stage.`
       : `${f.usable.v} % of the signal is usable: ${q.scoredEpochs == null ? DASH : q.scoredEpochs} of ${n} epochs have a stage.`;
@@ -16060,16 +16068,13 @@ global.EegRegistry = {
   function head(s) {
     const t = N.t0,
       clock = (sec) => window.DexTimeline.clock(t, sec, false),
-      gap = N.holes.reduce((n, g) => n + g.b - g.a, 0);
-    const absent = N.cells((e) => ({ x: e.absentReason === 'signal-absent' || e.absentReason === 'no-samples' }))
-      .filter((c) => c.x)
-      .reduce((n, c) => n + c.b - c.a, 0);
+      gone = lostTime(s).sec;
     const text = (id, v) => {
       if ($(id)) $(id).textContent = v;
     };
     text('ovNight', t == null ? 'No date in this file' : new Date(t).toISOString().slice(0, 10));
     text('ovRange', N.total ? `${clock(0)} – ${clock(N.total)} (${span(N.total)})` : 'no epoch');
-    text('ovCover', N.total ? `${span(N.total - gap - absent)} with signal · ${gap + absent ? span(gap + absent) + ' without' : 'no gap'}` : '');
+    text('ovCover', N.total ? `${span(Math.max(0, N.total - gone))} with signal · ${gone ? span(gone) + ' without' : 'no gap'}` : '');
     const sim = s.source === 'synthetic';
     text('egSideName', sim ? 'Simulated night' : N.review ? 'Stored export' : 'Night loaded');
     const usable = s.quality && s.quality.analyzablePct != null ? badge('% Analyzable') + esc(num(s.quality.analyzablePct, 1) + ' % analyzable') : esc(DASH + ' analyzable');
@@ -17251,7 +17256,9 @@ global.EegRegistry = {
   var SWA_MIN_EPOCHS = 4; // 2 min of staged NREM, under which a stretch's median is not a stretch
 
   function swaTrend(bands, stages) {
-    var out = { periods: [], decayPctPerPeriod: null, fit: null, reason: null, population: { stretches: 0, measured: 0, excluded: 0 } };
+    var out = { periods: [], decayPctPerPeriod: null, fit: null, reason: null, population: { stretches: null, measured: 0, excluded: 0 } };
+    /* A count of stretches needs stages. With no stage at all the count is absent, and a night of wake or of
+       REM alone holds 0 stretches, which is a count. */
     if (!bands || !bands.length || !stages || stages.length !== bands.length) {
       out.reason = 'no-epoch-bands';
       return out;
@@ -17273,6 +17280,7 @@ global.EegRegistry = {
       })
         ? 'no-sleep-onset'
         : 'no-staged-epoch';
+      if (out.reason === 'no-sleep-onset') out.population.stretches = 0;
       return out;
     }
     /* The stretch boundaries: onset, then every REM period's end, closing at the next REM start or
@@ -18282,7 +18290,8 @@ global.EegRegistry = {
         stageCoveredMin: { light: 0, deep: 0 },
         stageEpochs: { light: 0, deep: 0 },
         excludedByHole: 0,
-        detections: 0,
+        /* Null until an epoch is searched: a 0 says that the search ran and found none. */
+        detections: null,
         stagedEpochs: 0,
         shortEpochs: 0,
         noBaselineEpochs: 0,
@@ -18420,7 +18429,7 @@ global.EegRegistry = {
       }
     }
     flushRuns();
-    out.population.detections = out.spindles.length;
+    if (out.population.eligibleEpochs) out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);
     out.population.stageCoveredMin.light = +(stageCoveredN.light / fs / 60).toFixed(2);
@@ -19970,6 +19979,8 @@ global.EegRegistry = {
             epoch: e.epoch == null ? null : e.epoch,
             tMs: e.tMs,
             stage: e.stage,
+            /* The confidence of the model in its stage, so a re-loaded export draws the same lane. */
+            conf: e.conf == null ? null : e.conf,
             deepScore: e.deepScore == null ? null : e.deepScore,
             absentReason: e.absentReason || null
           };
@@ -20092,7 +20103,17 @@ global.EegRegistry = {
       q = (el && el.quality) || {},
       spm = sl.spindlesPerMin || null,
       /* Three counts, or nothing: a changed file can hold a number or a text here. */
-      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null;
+      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null,
+      /* An older export wrote 0 for a search that never ran and for stretches that nobody counted. Such a
+         0 is an absent value here. Before `no-staged-epoch` existed, a night with no stage said
+         `no-sleep-onset`, so its own stages decide. */
+      spp = sl.spindlePopulation,
+      staged =
+        Array.isArray(sl.hypnogram) &&
+        sl.hypnogram.some(function (e) {
+          return !!e && e.stage != null;
+        }),
+      noStretchCount = sl.swaReason === 'no-staged-epoch' || sl.swaReason === 'no-epoch-bands' || (sl.swaReason === 'no-sleep-onset' && !staged);
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -20131,7 +20152,7 @@ global.EegRegistry = {
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
         reason: eegKeep(sl.spindleReason),
-        population: eegKeep(sl.spindlePopulation)
+        population: spp && spp.eligibleEpochs === 0 ? Object.assign({}, spp, { detections: null }) : eegKeep(spp)
       },
       swa: {
         decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod),
@@ -20140,7 +20161,7 @@ global.EegRegistry = {
         /* An older export holds the measured stretches and not their population. The number of measured
            stretches is the length of that list. Nobody wrote how many were excluded, so that stays null. */
         population: swp
-          ? { stretches: eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
+          ? { stretches: noStretchCount ? null : eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
           : Array.isArray(sl.swaPeriods)
             ? { stretches: null, measured: sl.swaPeriods.length, excluded: null }
             : null
@@ -20159,6 +20180,8 @@ global.EegRegistry = {
       recordsRead: eegKeep(q.recordsRead),
       numRecords: eegKeep(q.numRecords),
       t0Reason: eegKeep(q.t0Reason),
+      /* The gaps that an EDF+D file declared. The export carries this key for such a file only. */
+      recordTime: q.recordTime && typeof q.recordTime === 'object' && !Array.isArray(q.recordTime) ? Object.assign({ continuity: 'D' }, q.recordTime) : null,
       clockSeams: Array.isArray(q.clockSeams) ? q.clockSeams : null,
       streamLoss: q.streamLoss && typeof q.streamLoss === 'object' ? q.streamLoss : null,
       channelRule: eegKeep(q.channelRule),
@@ -20582,6 +20605,8 @@ __exports.EEGDSP = window.EEGDSP;
     'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
     'no-eligible-staged-epoch': 'each light or deep epoch is too short or has no signal level to compare with',
     'no-spindle-answer': 'this summary carries no spindle answer',
+    'no-epoch-of-stage': 'this night has no epoch of this stage',
+    'no-spectrum-in-stage': 'no epoch of this stage has a spectrum',
     'no-epoch-bands': 'the band powers and the stages do not cover the same epochs',
     'no-sleep-onset': 'sleep never began in this recording',
     'under-two-nrem-stretches': 'under two NREM stretches are long enough to measure, so there is no trend',
