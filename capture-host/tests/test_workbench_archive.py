@@ -578,6 +578,15 @@ def test_the_page_has_one_open_request_and_a_save_meanwhile_gets_a_new_reading()
     assert _page(look, *saves, plant=plant, scripts=scripts) == [1, 2, 1]
 
 
+def test_the_largest_night_is_a_known_size_or_not_known():
+    a, b = _night("2031-03-14", bytes=None), _night("2031-03-13", bytes=300_000_000)
+    look = "ELS.sk.innerHTML"
+    some = _page(look, api__archive_nights={**LIST, "nights": [a, b, _night("2031-03-12", bytes=200_000_000)]})
+    assert "largest night 300 MB" in _text(some)
+    none = _page(look, api__archive_nights={**LIST, "nights": [a]})
+    assert "Size: not known." in none and "largest" not in none
+
+
 def test_a_box_with_no_night_says_so():
     got = _page("[ELS.listMsg.innerHTML, ELS.nights.hidden]", api__archive_nights={**LIST, "nights": []})
     assert "No night is on the box yet" in got[0] and got[1] is True

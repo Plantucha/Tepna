@@ -58,6 +58,8 @@ const ARCH = (() => {
     if (j.held_until) return ['rec', `waits until ${when(j.held_until)}${why}`];
     return [{ FAIL: 'low', UNKNOWN: 'unk' }[j.status] || 'none', `no seal${why}`];
   }
+  /** The largest size that the box knows, or null when it knows none. */
+  const largest = (nights) => nights.reduce((a, n) => (n.bytes == null || (a != null && a >= n.bytes) ? a : n.bytes), null);
   const sizeOf = (n) => (n.bytes == null ? 'not known' : MEASURED + MON.nMB(n.bytes));
 
   function tilesHtml(S, L, seal) {
@@ -111,7 +113,7 @@ const ARCH = (() => {
   function stripHtml(L, seal, cur) {
     const by = new Map(L.nights.map((n) => [n.night, n]));
     const days = Array.from({ length: DAYS }, (_, k) => dayBefore(L.nights[0].night, DAYS - 1 - k));
-    const top = Math.max(1, ...days.map((d) => (by.get(d) && by.get(d).bytes) || 0));
+    const top = largest(days.map((d) => by.get(d)).filter(Boolean));
     return days
       .map((d) => {
         const n = by.get(d);
@@ -323,8 +325,8 @@ const ARCH = (() => {
       put('nf', nightHtml(n, L, seal));
       put('nt', tableHtml(L, seal));
       $('toSe').href = 'workbench-sessions' + hashOf(cur);
-      const top = Math.max(...L.nights.map((x) => x.bytes || 0));
-      put('sk', `Size: ${top ? `${MEASURED}largest night ${MON.nMB(top)}` : 'not known'}. A day with a dash in each line has no folder on the box.`);
+      const top = largest(L.nights);
+      put('sk', `Size: ${top != null ? `${MEASURED}largest night ${MON.nMB(top)}` : 'not known'}. A day with a dash in each line has no folder on the box.`);
       const b = other && [...document.querySelectorAll('.mc')].find((x) => x.dataset.night === cur);
       if (b) $('ms').scrollLeft = Math.max(0, b.offsetLeft - $('ms').offsetLeft - $('ms').clientWidth + 80);
     }
