@@ -574,7 +574,7 @@ export const rules = [
   { at: /(#hxCover|#hxSummary)/, t: R('#N of #N days? ha(?:s|ve) a value(?: · #N refused)?'), to: (x, m, T, g) => ['s:#held', 's:#span', 'j:#refused'].slice(g - 1, g) },
   { at: /#hxSummary/, t: /row of (\d{4}-\d\d-\d\d \d\d:\d\d)/, to: s('#kpiWhen') },
   { at: /#hxSummary/, t: R('^For #N of #N rows?, no file says'), to: j('#unknown', 'recording.measurements') },
-  // rMSSD has no range before it (#33459). It is the only line of the summary in ms.
+  // rMSSD has no range before it. It is the only line of the summary in ms.
   { id: 'summary-rmssd', at: /#hxSummary.*row>b$/, t: R('^#N ms$'), to: () => cellOf('kpi', '_rmssd') },
   { id: 'summary', at: /#hxSummary.*row>b$/, t: R('^#N$'), to: (x, m, T) => (sumOf(x, T) ? cellOf('kpi', sumOf(x, T)) : ['j:#no name for the line']) },
   { at: /#hxSummary/, skip: LIMIT },
