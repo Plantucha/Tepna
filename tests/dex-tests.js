@@ -20663,6 +20663,101 @@
       T.ok('…and keeps the figures under the same name', !!haU && !!haU.drawnColumn && haU.drawnColumn.ppm === axC.ppm, 'drawnColumn = ' + JSON.stringify(haU && haU.drawnColumn));
     });
 
+    /* ════ THE TIMING CELL AND THE TWO SHARES ════════════════════════════════════════════
+       Board #32707, two notes of Tern on one made-up file. The cell refused its value and still held
+       `spanPpm`, a second rate. The axis block held a share of 0.32 beside a rule of 0.67, because the
+       share that decided is the one on the nanosecond grid. */
+    group('ECGDex timing cell: a refused rate leaves no second rate, and both drawn shares are exported', 'ecgdex-dsp · node-export · timing-cell-shares', function (T) {
+      var C = env.DexClock;
+      var E = env.ECGDSP || env.EcgDsp;
+      if (!C || typeof C.hostAxis !== 'function' || !E || typeof E.buildNodeExport !== 'function') {
+        T.skip('DexClock.hostAxis + ECGDSP.buildNodeExport available', 'not loaded');
+        return;
+      }
+      var sd = 4711;
+      var rnd = function () {
+        sd = (sd * 16807) % 2147483647;
+        return sd / 2147483647 - 0.5;
+      };
+      var out = function (ax) {
+        var ex = E.buildNodeExport({ hostAxis: ax, nn: [], tt: [], epochs: [], events: [], fs: 130, n: 400, durSec: 400, t0Ms: Date.UTC(2026, 10, 1) }, { rich: true });
+        var ch = (ex && ex.signalQuality && ex.signalQuality.channels) || {};
+        return { ha: (ex && ex.recording && ex.recording.hostAxis) || {}, cell: (ch.ecg && ch.ecg.timing) || null };
+      };
+      var axis = function (devAt, hostAt, n) {
+        var a = [];
+        for (var i = 0; i < n; i++) {
+          var d = devAt(i);
+          a.push({ devMs: d, hostMs: hostAt(d) });
+        }
+        return C.hostAxis(a, {});
+      };
+      var jittered = function (i) {
+        return i * 10000 + Math.round(6 * rnd());
+      };
+      var second = function (d) {
+        return d * (1 + 30e-6) + 40 * rnd();
+      };
+
+      /* 1 · ONE CLOCK. The host is the device stamp, rounded, on a counter that is 0.01 ppm off. */
+      var axOne = axis(
+        jittered,
+        function (d) {
+          return Math.round(d * (1 + 1e-8) + 0.8 * rnd());
+        },
+        400
+      );
+      T.ok('ANTI-VACUITY · the axis resolved and the host is not a second clock', axOne.ok === true && axOne.independent === false, JSON.stringify([axOne.ok, axOne.independent, axOne.spreadMs]));
+      T.ok('ANTI-VACUITY · the spine has a span rate, so the null below withholds something', typeof axOne.spanPpm === 'number' && isFinite(axOne.spanPpm), String(axOne.spanPpm));
+      var one = out(axOne);
+      T.ok('the cell is there', !!one.cell, 'no signalQuality.channels.ecg.timing');
+      T.eq('a cell that refuses its rate holds no span rate', JSON.stringify(one.cell && [one.cell.value, one.cell.spanPpm]), '[null,null]');
+      T.ok(
+        '…and keeps the facts that are not a rate',
+        !!one.cell && one.cell.anchors === axOne.anchors && one.cell.spanMs === axOne.spanMs && one.cell.spreadMs === axOne.spreadMs,
+        JSON.stringify(one.cell)
+      );
+      T.ok('…and the axis block keeps the figure', one.ha.spanPpm === axOne.spanPpm, String(one.ha.spanPpm));
+
+      /* 2 · TWO CLOCKS. The control: the cell has its rate, so it keeps the span rate beside it. */
+      var axTwo = axis(jittered, second, 400);
+      T.ok(
+        'ANTI-VACUITY · the control has two clocks and no drawn column',
+        axTwo.ok === true && axTwo.independent === true && axTwo.deviceDrawn === false,
+        JSON.stringify([axTwo.independent, axTwo.deviceDrawn])
+      );
+      var two = out(axTwo);
+      T.ok('control · a cell with a rate keeps both', !!two.cell && two.cell.value === axTwo.ppm && two.cell.spanPpm === axTwo.spanPpm, JSON.stringify(two.cell && [two.cell.value, two.cell.spanPpm]));
+      T.ok('control · a clock exports neither share', !('drawnShare' in two.ha) && !('drawnGridShare' in two.ha), Object.keys(two.ha).join(','));
+
+      /* 3 · A COUNTER AT 130 HZ. Only the grid share finds it. */
+      var axGrid = axis(
+        function (i) {
+          return Math.round((i * 1e9) / 130) / 1e6;
+        },
+        second,
+        4000
+      );
+      T.ok(
+        'ANTI-VACUITY · the first share is below its limit and the column is drawn',
+        axGrid.deviceDrawn === true && axGrid.drawnShare < 0.67,
+        JSON.stringify([axGrid.deviceDrawn, axGrid.drawnShare])
+      );
+      var grid = out(axGrid);
+      T.ok('the export holds the share that decided', grid.ha.drawnGridShare === axGrid.drawnGridShare && grid.ha.drawnGridShare >= 0.85, String(grid.ha.drawnGridShare));
+      T.eq('…beside the first share, which keeps its meaning', grid.ha.drawnShare, axGrid.drawnShare);
+
+      /* 4 · THE PARSER FORWARDS IT. `parseECG` renames the axis field by field and drops the rest. */
+      var rows = ['Phone timestamp;sensor timestamp [ns];timestamp [ms];ecg [uV]'];
+      for (var k = 0; k < 2600; k++) rows.push(new Date(Date.UTC(2026, 5, 17, 1, 0, 0) + Math.round(k * 1000 * (1 + 500e-6)) + (k % 3) * 4).toISOString() + ';0;' + k * 1000 + ';' + (100 + (k % 40)));
+      var rec = E.parseECG(rows.join('\n'));
+      T.ok(
+        'a parsed recording carries the grid share',
+        !!rec.hostAxis && rec.hostAxis.deviceDrawn === true && typeof rec.hostAxis.drawnGridShare === 'number',
+        JSON.stringify(rec.hostAxis && [rec.hostAxis.deviceDrawn, rec.hostAxis.drawnGridShare])
+      );
+    });
+
     /* ════ THE WHOLE-FILE RATE NOW CARRIES ITS OWN VERDICT ═══════════════════════════════
        `ppgOffsetSegments` refuses a SEGMENT's ppm under `PPG_RATE_MIN_SPAN_S` and names the span in
        `rateReason`. The whole-file axis published a bare `ppm`, so a reader could not tell a rate
@@ -21680,6 +21775,8 @@
            answered the question the comment below used to leave open. Same pair, same meaning, same
            absence on a measured axis — the clean-case leg in the ECGDex group asserts that absence. */
         'drawnColumn',
+        /* The share on the nanosecond grid. The spine has two shares, and each one can decide. */
+        'drawnGridShare',
         'drawnShare',
         'independent',
         'maxStepMs',
@@ -21788,7 +21885,7 @@
         'startCorrectionReason',
         'totalMs'
       ]);
-      T.eq('ECGDex alone publishes the three fields only it measures', onlyIn(DECLARED_ECG, DECLARED_PPG, DECLARED_MOTION), ['note', 'ppmUncertainty', 'tMsCorrected']);
+      T.eq('ECGDex alone publishes the four fields only it has', onlyIn(DECLARED_ECG, DECLARED_PPG, DECLARED_MOTION), ['drawnGridShare', 'note', 'ppmUncertainty', 'tMsCorrected']);
       T.eq('MotionDex alone publishes the four fields only it measures', onlyIn(DECLARED_MOTION, DECLARED_PPG, DECLARED_ECG), ['anchorsDroppedPreResync', 'reason', 'resyncs', 'stream']);
       T.ok(
         'ANTI-VACUITY · the declared sets are long enough to be sets',

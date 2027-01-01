@@ -10715,6 +10715,7 @@
                `stability` below). Read `deviceDrawn` before quoting `ppm` as a crystal figure. */
             deviceDrawn: ecgHostAx.deviceDrawn === true,
             drawnShare: ecgHostAx.drawnShare != null ? ecgHostAx.drawnShare : null,
+            drawnGridShare: ecgHostAx.drawnGridShare != null ? ecgHostAx.drawnGridShare : null,
             /* The DRAWN twin of `inertReason` above, forwarded on the same ground. Both can be
                non-null and neither implies the other — the split `clock.js` states beside the fields. */
             drawnReason: ecgHostAx.drawnReason || null,
@@ -13000,7 +13001,9 @@
            path as `stability` and is therefore null on a DRAWN axis by the same rule: σ_y over
            `index × rate` describes the writer's arithmetic, not a clock. */
         ppmUncertainty: ax && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
-        spanPpm: ax && ax.spanPpm !== undefined ? ax.spanPpm : null,
+        /* A rate too, so it goes where the value goes. Beside a refused value it read as the answer.
+           `hostAxis` keeps the figure. */
+        spanPpm: ax && ax.ok && ax.independent !== false && ax.spanPpm !== undefined ? ax.spanPpm : null,
         maxStepMs: ax && ax.maxStepMs !== undefined ? ax.maxStepMs : null,
         resyncs: Array.isArray(r.clockResyncs) ? r.clockResyncs.length : null,
         fsRaw: r.fsRaw != null ? r.fsRaw : null,
@@ -13540,6 +13543,9 @@
       if (r.hostAxis.deviceDrawn === true) {
         out.recording.hostAxis.deviceDrawn = true;
         out.recording.hostAxis.drawnShare = r.hostAxis.drawnShare;
+        /* The spine has two shares, and each one can find a drawn column. With one of them here, a
+           reader met 0.32 against a rule of 0.67. `drawnReason` names the one that decided. */
+        out.recording.hostAxis.drawnGridShare = r.hostAxis.drawnGridShare;
       }
       /* THE TWO KEYS A DRAWN OR UNMEASURED COLUMN ADDS, and only such a column — the
          `anchorsDroppedPreResync` discipline once more, so every clean export keeps today's bytes
