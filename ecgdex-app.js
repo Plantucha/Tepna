@@ -1931,7 +1931,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     'no-median-beat': 'no median beat was built'
   };
   /* The reasons of the QTc windows with no value, each with its count. */
-  const QTC_WINDOW_WHY = { 'blanking-run': 'a blanking run', 'too-few-beats': 'under 40 beats' };
+  const QTC_WINDOW_WHY = { 'blanking-run': 'a blanking run', 'non-finite-samples': 'samples that are not numbers', 'too-few-beats': 'under 40 beats' };
   const qtcRefusedNote = (list) => {
     const by = {};
     for (const w of list || []) by[w.reason] = (by[w.reason] || 0) + 1; // absence-ok: a counter starts at 0
