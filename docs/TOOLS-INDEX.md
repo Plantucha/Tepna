@@ -10,7 +10,7 @@ another name.
 ⚠️ This index helps by being SCANNABLE, not by matching your vocabulary. Read it end to end when
 you are about to build; a grep of it only finds the words its author happened to use.
 
-**445 tools** · 444 with a purpose line · **1 without**
+**446 tools** · 445 with a purpose line · **1 without**
 
 | tool | purpose |
 |---|---|
@@ -241,6 +241,7 @@ you are about to build; a grep of it only finds the words its author happened to
 | [`oracle-ecg-firmware-rr.mjs`](../tools/oracle-ecg-firmware-rr.mjs) | THE ORACLE HARNESS, ECG LEG — Tepna's Pan–Tompkins against an INDEPENDENT detector on real H10 nights |
 | [`oracle-ecg-model.mjs`](../tools/oracle-ecg-model.mjs) | HOLDS ECGDEX AND PULSEDEX AGAINST AN ECG WHOSE BEATS AND RHYTHM ARE KNOWN BY CONSTRUCTION |
 | [`oracle-ppg-device-beats.mjs`](../tools/oracle-ppg-device-beats.mjs) | THE ORACLE HARNESS, PPG LEG — PpgDex's foot detector against the RING'S OWN beat markers |
+| [`outside-read.mjs`](../tools/outside-read.mjs) | A PERSON READ ONE COMMIT OF A PULL REQUEST FROM A FORK, AND SAYS SO (board #33698, #33705). |
 | [`oxy-hr-bias.mjs`](../tools/oxy-hr-bias.mjs) | R5-HR-TRIPLET-REFERENCE §5 — "Investigate OxyDex's −0.36 bpm bias." |
 | [`oxydex-event-study.mjs`](../tools/oxydex-event-study.mjs) | DO THE OXYDEX EVENT INDICES AGREE WITH THE SCORING OF A SLEEP LABORATORY? |
 | [`oxydex-export-staleness.mjs`](../tools/oxydex-export-staleness.mjs) | re-run OxyDex on each export's OWN named source file and report which exports no longer reproduce. |

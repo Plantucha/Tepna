@@ -1022,7 +1022,7 @@ window.evBadge = evBadge;
     /* A night with no rate in any window stays absent: the mean of the whole recording holds the same noise. */
     const own = Number.isFinite(r.dispHr) || !!r.dispHrReason,
       hr = own ? r.dispHr : r.hr,
-      hrBasis = own ? basis : 'whole recording',
+      hrBasis = (own ? basis : 'whole recording') + (r.dispBasis !== 'epoch-median' && window.ECGNight && window.ECGNight.cover(r.hrReadShare) ? ' · ' + window.ECGNight.cover(r.hrReadShare) : ''),
       hrWhy = r.dispHrReason && window.ECGNight ? window.ECGNight.why(r.dispHrReason) : r.dispHrReason;
     const an = r.analyzablePct;
     return (
