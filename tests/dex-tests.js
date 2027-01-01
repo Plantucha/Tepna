@@ -19481,7 +19481,20 @@
       var one = RF([oneAt(t0 + H), heart, rec('MotionDex', [])], {}).apnea;
       T.eq('one reading inside the heart recording: the length is unknown', one && one.confirmedAHIReason, 'overlap-length-unknown');
       T.eq('…the null model gives the same reason', nm(one).reason, 'overlap-length-unknown');
-      T.eq('…the hours are null, and not 0', JSON.stringify([one.overlapHours, one.overlapCoverage.recordedHours, one.overlapCoverage.recordedFrac]), '[null,null,null]');
+      T.eq(
+        '…the hours are null, and not 0',
+        JSON.stringify([one.overlapHours, one.overlapCoverage.recordedHours, one.overlapCoverage.envelopeHours, one.overlapCoverage.recordedFrac]),
+        '[null,null,null,null]'
+      );
+      /* An ECG whose gaps are unknown has a window of 8 h. Its length stays, and only the recorded part is unknown. */
+      var gappy = rec('ECGDex', []);
+      gappy.coverage = { kind: 'continuous', segments: [{ startMs: t0, durSec: null }] };
+      var gaps = RF([rec('OxyDex', ds), gappy, rec('MotionDex', [])], {}).apnea;
+      T.eq(
+        'an ECG with unknown gaps: the recorded hours are null, and the envelope keeps its hours',
+        JSON.stringify([gaps.confirmedAHIReason, gaps.overlapCoverage.recordedHours, gaps.overlapCoverage.envelopeHours]),
+        '["overlap-length-unknown",null,8]'
+      );
       T.eq('…and no index', JSON.stringify([one.confirmedAHI, one.confirmedAHIReportable, one.findings.length]), '[null,false,0]');
       var outside = RF([oneAt(t0 + 20 * H), heart, rec('MotionDex', [])], {}).apnea;
       T.eq(
@@ -19509,6 +19522,10 @@
         tNone = CT(none);
       T.eq('AR-1 · tile · no surge prints the reason, and no p-value', tNo.sub, 'no autonomic surge in the overlap · ' + noSurge.overlapHours + ' h overlap');
       T.eq('AR-1 · tile · no common time prints the reason, and no p-value', tApart.sub, 'no recorded overlap to score · 0 h overlap');
+      var CS = env.IntegratorRender.coverageSub;
+      T.eq('one reading · coverage tile · only the unknown length, and no "of 0 h"', CS(one.overlapCoverage), 'the length of the shared time is not known');
+      T.ok('unknown gaps · coverage tile · the envelope stays', /^unknown of 8 h · declared by /.test(CS(gaps.overlapCoverage)), CS(gaps.overlapCoverage));
+      T.ok('CONTROL · coverage tile · a measured 0 stays a 0', /^0 of /.test(CS(apart.overlapCoverage)), CS(apart.overlapCoverage));
       T.eq('one reading · tile · the reason once, and no hours', CT(one).sub, 'the length of the shared time is not known');
       T.ok('AR-1 · tile · a refused index is not "unconfirmed"', tNo.value === '0' && tApart.value === '0', tNo.value + ' / ' + tApart.value);
       T.ok('AR-1 · tile · CONTROL · a night that ran the null prints its p', /^p\(spurious\)=0?\.?\d/.test(tNone.sub) && tNone.value === '0 (unconfirmed)', tNone.value + ' | ' + tNone.sub);

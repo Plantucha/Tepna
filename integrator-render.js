@@ -729,6 +729,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (!below) return { value: String(a.findings.length), sub: hours };
     return { value: a.findings.length + ' (unconfirmed)', sub: (p != null ? 'p(spurious)=' + p : 'p(spurious) not published') + ' · ' + hours };
   }
+  /* The words of the coverage tile. With no envelope there is no "of 0 h": only the length is unknown. */
+  function _coverageSub(oc) {
+    var basis = oc.basis === 'recorded' ? 'declared by ' + (oc.declaredBy || []).join(' + ') : 'envelope basis — no node declared coverage';
+    if (oc.recordedHours == null && oc.envelopeHours == null) return 'the length of the shared time is not known';
+    return (oc.recordedHours == null ? 'unknown' : oc.recordedHours) + ' of ' + oc.envelopeHours + ' h · ' + basis;
+  }
   function _recordingCount(n, w) {
     var out = ((w && w.nodesExcluded) || []).length + ((w && w.nodesEndUnknown) || []).length;
     return (out > 0 ? n - out + ' of ' : '') + n + ' recordings';
@@ -781,12 +787,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         var oc = a.overlapCoverage;
         var frac = oc.recordedFrac;
         var ocVal = frac == null ? '—' : Math.round(100 * frac) + '%';
-        var ocSub =
-          (oc.recordedHours == null ? 'unknown' : oc.recordedHours) +
-          ' of ' +
-          oc.envelopeHours +
-          ' h · ' +
-          (oc.basis === 'recorded' ? 'declared by ' + (oc.declaredBy || []).join(' + ') : 'envelope basis — no node declared coverage');
+        var ocSub = _coverageSub(oc);
         // warn only when the denominator is materially incomplete; the index rests on that much data.
         var ocTone = frac == null ? 'neutral' : frac < 0.5 ? 'warn' : 'neutral';
         k.push(kpi('Overlap coverage', ocVal, ocSub, ocTone, 'overlap_coverage'));
@@ -2960,6 +2961,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     deviceAhiTile: _deviceAhiTile,
     recordingCount: _recordingCount,
     confirmedEventsTile: _confirmedEventsTile,
+    coverageSub: _coverageSub,
     tchGridNote,
     respCompareHtml,
     hrCompareHtml,

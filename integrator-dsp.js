@@ -3131,7 +3131,8 @@ function _overlapCoverage(oxyRecs, cardiacRecs, u, totHrs) {
   return {
     basis: declaredBy.length ? 'recorded' : 'envelope',
     recordedHours: totHrs == null ? null : +totHrs.toFixed(2), // null: shared time of unknown length
-    envelopeHours: envHrs == null ? null : +envHrs.toFixed(2),
+    // An envelope of 0 beside an unknown length is one reading alone: it has no length to state.
+    envelopeHours: envHrs == null || (totHrs == null && !(envHrs > 0)) ? null : +envHrs.toFixed(2),
     // How much of the bracket was actually recorded. Null rather than 1 when the envelope is zero —
     // a ratio with no denominator is unknown, not complete.
     recordedFrac: totHrs != null && envHrs > 0 ? +(totHrs / envHrs).toFixed(3) : null,
