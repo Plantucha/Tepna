@@ -87256,7 +87256,8 @@
         T.ok('the three sources are readable', pSrc.length > 2000 && aSrc.length > 2000 && dSrc.length > 2000);
         const pin = (name, src, re) => T.eq(name, (src.match(re) || []).length, 1);
         pin('hero · a held record takes no tier word', pSrc, /\} else if \(hold\) tier = 'Not graded · this record ' \+ hold;/g);
-        pin('hero · the SDNN subscore reads the SDNN hold', pSrc, /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' :/g);
+        /* DELIBERATE UPDATE (board #33000): the SDNN takes no colour at all, so no hold is necessary for it. */
+        pin('hero · the SDNN subscore takes no colour', pSrc, /label: 'SDNN',\s+cls: \(\) => 'neutral'/g);
         /* DELIBERATE UPDATE (Tern #25157 section 3): the card and its value take no class from the age
            value, so no hold is necessary for them. */
         pin('bench card · the rMSSD takes no class, with or without a hold', pSrc, /const sevShown = '';\s*const vcShown = '';/g);
