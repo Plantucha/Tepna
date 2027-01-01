@@ -14199,6 +14199,11 @@ window.IntegratorDSP = {
      (`ECG_RESYNC_BOUND_MS` / `ECG_GAP_CEIL_MS`), because the two nodes are reading the same step in
      the same device's two files and a second constant would eventually disagree with the first. */
   var MOTION_RESYNC_BOUND_MS = 60000;
+  /* A STEP THE BOUND ABOVE LETS PASS STILL SPOILS A RATE. Under 60 s the axis is not split, and the
+     rate then reads the step divided by the span. This is `ECG_AXIS_MAX_STEP_MS` with the same value,
+     and its derivation stands beside it in ecgdex-dsp.js. It withholds the quoted rate only:
+     `correctionAt` interpolates, so no sample moves. */
+  var MOTION_AXIS_MAX_STEP_MS = 1000;
   var MOTION_GAP_CEIL_MS = 86400000;
   /* A COUNTER THAT LOSES TIME (`_mdCounterWatch`). The two clocks are compared over blocks of host
      time, because Bluetooth delivers rows in bursts and one row pair says little. A block counts only
@@ -17903,6 +17908,7 @@ window.IntegratorDSP = {
       /* `undefined` wherever the rate above IS the measurement, so a measured axis moves no byte of
          JSON — the `anchorsDroppedPreResync` discipline one field up, and PpgDex's in #4306. */
       ppmReason: rate.ppmReason,
+      spanPpmReason: rate.spanPpmReason,
       drawnColumn: rate.drawnColumn,
       spanMs: ax.spanMs != null ? ax.spanMs : null,
       maxStepMs: ax.maxStepMs != null ? ax.maxStepMs : null,
@@ -17914,7 +17920,7 @@ window.IntegratorDSP = {
       timingSource: ax.timingSource || null,
       /* Null on a drawn axis by the spine's own rule: sigma_y(tau) over `index x rate` describes the
          writer's arithmetic rather than a clock. Forwarded, never recomputed. */
-      stability: ax.deviceDrawn === true ? null : ax.stability || null,
+      stability: ax.deviceDrawn === true || _mdAxisStep(ax) !== null ? null : ax.stability || null,
       reason: ax.reason || null,
       resyncs: seams && seams.length ? seams : null
     };
@@ -17953,7 +17959,27 @@ window.IntegratorDSP = {
     if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
-    if (drawn === false) return raw;
+    if (drawn === false) {
+      var step = _mdAxisStep(ax);
+      return step === null
+        ? _mdEndStep(ax)
+          ? {
+              ppm: raw.ppm,
+              spanPpm: null,
+              spanPpmReason: 'clock-apart — the first or the last anchor stands more than ' + MOTION_AXIS_MAX_STEP_MS + ' ms away from the rate, so the rate between the two ends is not given'
+            }
+          : raw
+        : {
+            ppm: null,
+            spanPpm: null,
+            ppmReason:
+              'clock-apart — the two clocks move apart by ' +
+              Math.round(step) +
+              ' ms between two neighbour anchors (limit ' +
+              MOTION_AXIS_MAX_STEP_MS +
+              ' ms). A step of a clock or a long pause does this, so there is no rate'
+          };
+    }
     return {
       ppm: null,
       spanPpm: null,
@@ -17964,6 +17990,18 @@ window.IntegratorDSP = {
       drawnColumn: raw
     };
   }
+  /* The step that refuses the rate, or null. It reads the SMOOTHED step: one wild anchor moves the raw
+     one and leaves the rate alone. A step within ten anchors of an end is hidden by the same median,
+     and there the rate is right too. THE REASON NAMES WHAT WAS SEEN, NOT A STEP: a pause of 6 hours at
+     50 ppm moves the clocks 1,080 ms apart with no step at all, and its right rate is withheld too. */
+  function _mdAxisStep(ax) {
+    return ax && ax.ok === true && isFinite(ax.maxStepMs) && ax.maxStepMs > MOTION_AXIS_MAX_STEP_MS ? ax.maxStepMs : null;
+  }
+  /* A STEP NEAR AN END. The median hides it from `ppm`, and `spanPpm` reads the raw first and last
+     anchor, so it takes the whole step (Tern #33092). The two figures differ there by the step. */
+  function _mdEndStep(ax) {
+    return ax.ppm != null && ax.spanPpm != null && ax.spanMs != null && (Math.abs(ax.spanPpm - ax.ppm) * ax.spanMs) / 1e6 > MOTION_AXIS_MAX_STEP_MS;
+  }
   // The publication view of the axis: every quoted field as published, the rest of the spine's object as it stands.
   function _mdPubAxis(ax) {
     if (!ax) return null;
@@ -17973,8 +18011,18 @@ window.IntegratorDSP = {
     out.ppm = rate.ppm;
     out.spanPpm = rate.spanPpm;
     if (rate.ppmReason !== undefined) out.ppmReason = rate.ppmReason;
+    if (rate.spanPpmReason !== undefined) out.spanPpmReason = rate.spanPpmReason;
     if (rate.drawnColumn !== undefined) out.drawnColumn = rate.drawnColumn;
+    // The estimator and the noise curve qualify the rate, and the step is in both.
+    if (_mdAxisStep(ax) !== null) out.ppmEstimator = out.stability = null;
     return out;
+  }
+  /* The shared block states why an axis refused, and a stepped axis holds. So its empty figure had
+     no reason there. This node made it empty, and this node names the cause. */
+  function _mdNameStep(block, ax) {
+    var why = ax && ax.deviceDrawn === false ? ax.ppmReason || ax.spanPpmReason : null;
+    if (why) block.reason = block.reason ? block.reason + '; ' + why : why;
+    return block;
   }
   function _mdResyncCount(streams) {
     var looked = false,
@@ -18442,8 +18490,8 @@ window.IntegratorDSP = {
         anchorsDroppedPreResync: ax && ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
         spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
         spreadMs: ax && ax.spreadMs != null ? ax.spreadMs : null,
-        ppmEstimator: ax ? ax.ppmEstimator || null : null,
-        ppmUncertainty: ax && ax.deviceDrawn !== true && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
+        ppmEstimator: ax && _mdAxisStep(ax) === null ? ax.ppmEstimator || null : null,
+        ppmUncertainty: ax && ax.deviceDrawn !== true && _mdAxisStep(ax) === null && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
         applied: ax ? ax.applied === true : null
       });
     }
@@ -18627,13 +18675,16 @@ window.IntegratorDSP = {
             ? // TWO INSTRUMENTS, TWO COUNTS. `resyncs` is the counter-step scan of the parser. `seams` is
               // the count of the `…_ACCSEAMS.txt` sidecar, the one `recording.validity` publishes, so one
               // export never states two seam counts. With no sidecar the count is null and says why.
-              DexExport.timingBlock({
-                hostAxis: summary.hostAxis,
-                timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
-                resyncs: summary.clockResyncs,
-                seams: summary.seams ? summary.seams.seams : null,
-                seamsReason: summary.seams ? summary.seams.reason : null
-              })
+              _mdNameStep(
+                DexExport.timingBlock({
+                  hostAxis: summary.hostAxis,
+                  timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
+                  resyncs: summary.clockResyncs,
+                  seams: summary.seams ? summary.seams.seams : null,
+                  seamsReason: summary.seams ? summary.seams.reason : null
+                }),
+                summary.hostAxis
+              )
             : null
       },
       motion: {

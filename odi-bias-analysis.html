@@ -2938,43 +2938,67 @@ function upFromDOM() {
   UP = { age: age, sex: sex, weight: wt, height: ht, sbp: sbp, dbp: dbp, vo2GT: vo2, hrmaxOverride: hrm, hrRestOverride: hrr, elevation: elv, cpap: cpap };
 }
 
-// SpO₂ altitude correction — returns adjustment to subtract from normal thresholds
-// Formula: ~1.8% per 1000m (Roach 1998 / AMS guidelines), capped at 7%
-// e.g. Asheville 650m → adj≈1; Denver 1600m → adj≈3; La Paz 3600m → adj≈6 (cap 7)
-/* §∅ — NO elevation means NO adjustment, and that is a different state from "at sea level", even
-   though both yield 0. `upSpo2Adj()` returns the number (0 either way, so no shipped threshold moves
-   on this change); `upElevState()` says WHICH state produced it, and the disclosure below uses it so
-   a reader can tell an unmeasured profile from a measured coast. */
+/* ── The limits of the mean and the lowest SpO₂, and the one grade of each ──
+   Each place of the page that colors one of these two numbers asks `oxySpo2Grade`, so one number has one color.
+   · Mean: 95 and 92. Both limits fall with altitude, by 1.8 points for each 1000 m, up to 2590 m.
+   · Lowest: 90 and 85, up to 490 m. They do not fall, because no source gives a fall for the lowest value.
+   · Above those altitudes no source gives a limit, so the number has no color and the page says why.
+   The source is Latshang 2013, Sleep 36(12):1969-1976, doi:10.5665/sleep.3242: 51 healthy men with a median age of
+   24 who live below 800 m, in their first nights at each altitude. The median of the night mean was 96 % at 490 m,
+   94 % at 1630 m, and 90 % then 91 % at 2590 m. The study gives no lowest value. The size of the fall is near to
+   those medians; it is not a formula of the study.
+   §∅ — no altitude in the profile gives no fall, and `upElevState()` keeps that apart from "at sea level". */
+var OXY_SPO2_MEAN_TOP_M = 2590; // the highest place of the study
+var OXY_SPO2_MIN_TOP_M = 490; // its low place
 function upElevState() {
   return UP.elevation == null || !isFinite(UP.elevation) ? 'unmeasured' : 'measured';
 }
+/* The fall of the two limits of the mean, in points. `null` above the highest place of the study. */
 function upSpo2Adj() {
   if (upElevState() === 'unmeasured') return 0; // not measured ⇒ nothing to adjust by
-  /* Tern #23910 (Lark #23865) — the norm falls with altitude and never rises below sea level. An
-     elevation of −400 m rounded to −1 and moved every SpO₂ threshold UP by 1 %, a correction the
-     altitude rule does not make. The floor is 0, the sea-level answer. */
-  return Math.max(0, Math.min(7, Math.round((UP.elevation / 1000) * 1.8)));
+  if (UP.elevation > OXY_SPO2_MEAN_TOP_M) return null;
+  /* Tern #23910 (Lark #23865) — the floor is 0. An elevation of −400 m rounded to −1 and raised each limit by 1 %. */
+  return Math.max(0, Math.round((UP.elevation / 1000) * 1.8));
+}
+/* `kind` is 'mean' or 'min'. The answer is null where no source gives a limit. */
+function oxySpo2Limits(kind) {
+  if (kind === 'min') return upElevState() === 'measured' && UP.elevation > OXY_SPO2_MIN_TOP_M ? null : { good: 90, warn: 85 };
+  var adj = upSpo2Adj();
+  return adj == null ? null : { good: 95 - adj, warn: 92 - adj };
+}
+/* 'good', 'warn' or 'bad'. '' gives no color: no value, no limit at this altitude, or a person below 18. */
+function oxySpo2Grade(kind, v) {
+  var lim = oxySpo2Limits(kind);
+  if (!lim || v == null || !isFinite(v) || !upClassOk()) return '';
+  return v >= lim.good ? 'good' : v >= lim.warn ? 'warn' : 'bad';
+}
+/* The short reason beside a number: the limits moved, or there is none. '' when the limits of the low land apply. */
+function oxySpo2Why(kind) {
+  if (!upClassOk()) return '';
+  if (!oxySpo2Limits(kind)) return 'no color: no source gives a limit at ' + UP.elevation + ' m';
+  var adj = kind === 'min' ? 0 : upSpo2Adj();
+  return adj ? 'limits ' + adj + ' points lower at ' + UP.elevation + ' m' : '';
+}
+/* The text under a number, with the reason after it. */
+function oxySpo2Note(kind, text) {
+  var why = oxySpo2Why(kind);
+  return why ? text + ' · ' + why : text;
 }
 
-// Human-readable disclosure of the SpO₂ altitude adjustment, rendered next to the
-// SpO₂ KPIs it moves. DEEP-AUDIT-II #43 / COVERAGE-MANDATE: upSpo2Adj() silently
-// shifts every SpO₂ verdict threshold in oxydex-render.js — a norm moved under the
-// user's elevation MUST be visible where it grades a number, never silent (the old
-// `pd_elev` disclosure wrote to a DOM id that never existed → the panel showed
-// nothing). Returns '' at sea level (adj rounds to 0), so it only appears when a
-// threshold actually moved.
+/* The note beside the SpO₂ numbers (DEEP-AUDIT-II #43): a limit that the altitude of the profile moves or removes is
+   visible where it grades a number. '' when neither number changes. */
 function spo2ElevNote() {
-  var adj = upSpo2Adj();
-  if (!adj) return '';
-  var elv = UP.elevation;
+  if (!oxySpo2Why('mean') && !oxySpo2Why('min')) return '';
+  var lim = oxySpo2Limits('mean');
+  var said = [lim ? 'The good range of the mean SpO₂ starts at ' + lim.good + '%, and not at 95%.' : 'The mean SpO₂ has no color, because no source gives a limit at this altitude.'];
+  if (!oxySpo2Limits('min')) said.push('The lowest SpO₂ has no color, because no source gives a limit at this altitude.');
   return (
-    '<div class="srb-note mt-sm">Elevation ' +
-    elv +
-    ' m — SpO₂ norms lowered −' +
-    adj +
-    '% for altitude: the healthy range shown here is ≥' +
-    (95 - adj) +
-    '% (adjusted from ≥95%). <span class="cite-note">~1.8%/1000 m, Roach 1998 / AMS guidance</span></div>'
+    '<div class="srb-note mt-sm">Altitude ' +
+    UP.elevation +
+    ' m. ' +
+    said.join(' ') +
+    ' <span class="cite-note">Source: Latshang 2013. It measured 51 healthy young men who live below 800 m, in their first nights at each altitude up to 2590 m. ' +
+    'A person who lives at a high place can have a higher value.</span></div>'
   );
 }
 
@@ -3477,12 +3501,14 @@ function openProfile() {
 })();
 
 // ESM-MIGRATION deep-3: publish the cross-file surface (dsp's upVO2category reach-in,
-// render's upSpo2Adj/profileAutoDetectUpdate calls, the app/data-act profile controls).
+// the SpO₂ grade that render and fusion call, render's profileAutoDetectUpdate call, the app/data-act profile controls).
 Object.assign(window, {
   upClassOk,
   oxyPoolPhrase,
   oxyAutoDetect,
-  upSpo2Adj,
+  oxySpo2Limits,
+  oxySpo2Grade,
+  oxySpo2Note,
   spo2ElevNote,
   upVO2category,
   profileAutoDetectUpdate,
