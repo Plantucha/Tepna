@@ -1402,7 +1402,7 @@ import { PPGUI } from './ppgdex-render.js';
       note('This is a comparison. The main rMSSD of this page does not use it.') +
       (v.none
         ? note(v.none + (v.used ? ' ' + v.used + '.' : ''))
-        : `<table class="data-table"><tbody>${v.rows.map(([m, x, u]) => `<tr><td class="fmt-m">${evBadge(m)}${m}</td><td class="mono">${x}</td><td class="dim">${u}</td></tr>`).join('')}</tbody></table>` +
+        : `<table class="data-table"><tbody>${v.rows.map(([m, x, u]) => `<tr><td class="fmt-m">${evBadge(m)}${_pgesc(m)}</td><td class="mono">${_pgesc(x)}</td><td class="dim">${_pgesc(u)}</td></tr>`).join('')}</tbody></table>` +
           note(v.used + '. Both values read the same beats. The main rMSSD reads the whole record, so it can differ from each of them.')) +
       note('Tested on older adults in quiet sleep, with a wired finger sensor. Not tested on a ring.') +
       note('The test left out minutes with breathing events and persons with an irregular rhythm. This page cannot see breathing events, and it reads the rhythm from the pulse only.') +
