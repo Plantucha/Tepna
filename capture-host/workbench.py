@@ -196,6 +196,22 @@ NIGHT_NAMES = (
     "renderProbeNight",
 )
 
+# What the Analysis page takes: the analyzers and the fused pages that a night opens, and the weekly trends.
+ANALYSIS_NAMES = (
+    *(n for n in NIGHT_NAMES if n not in ("nTmStrip", "nJobSays", "renderProbeNight", "nDrawer", "nSolidBlock")),
+    "NIGHT_FUSED",
+    "nFusDev",
+    "NIGHT_SITES",
+    "nFusHandover",
+    "nFusSiteList",
+    "nFusCell",
+    "nTrFmt",
+    "nTrSay",
+    "nTrChart",
+    "nTrSettings",
+    "nTrHtml",
+)
+
 # What the Live Scope page takes: the kinds of a stream, the live rates, and the averaged beat and pulse.
 SCOPE_NAMES = (
     *SHARED_NAMES,
@@ -253,7 +269,7 @@ function oxiOf(sp, pr){ current = 'spo2'; oxiSpo2 = sp; oxiPr = pr; analyzeOxi()
 """
 
 # The pages with an address of their own, and the name that each one puts on its body.
-PAGES = {"workbench-scope": "scope", "workbench-sessions": "sessions"}
+PAGES = {"workbench-scope": "scope", "workbench-sessions": "sessions", "workbench-analysis": "analysis"}
 # Each name that the server gives, below `/` and below `/monitor/`.
 FILES = (
     "workbench",
@@ -262,6 +278,7 @@ FILES = (
     "workbench-shared.js",
     "workbench-nights.js",
     "workbench-live.js",
+    "workbench-fused.js",
     "workbench-pages.css",
     *PAGES,
     *(f"{p}.js" for p in PAGES),
@@ -327,6 +344,11 @@ def nights_script(html: str) -> str:
 def scope_script(html: str) -> str:
     """`MON` with the rules of the live scope. The Live Scope page loads it in the place of `shared_script`."""
     return shared_script(html, SCOPE_NAMES, _SCOPE_HOST)
+
+
+def analysis_script(html: str) -> str:
+    """`MON` with the rules of the fused tab and the trends. The Analysis page loads it."""
+    return shared_script(html, ANALYSIS_NAMES)
 
 
 def page(shell: str, part: str, name: str) -> str:

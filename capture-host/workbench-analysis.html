@@ -1,0 +1,33 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka -->
+<!-- The Analysis page. The server puts these four slots into the frame of workbench.html (workbench.page). -->
+<!--head--><title>Vigil · Analysis</title>
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="workbench-pages.css"><!--/head-->
+<!--ctx--><div class="f"><i>Night</i><span class="mono" id="cNight"></span></div>
+<div class="f"><i>Start</i><span class="mono" id="cStart"></span></div>
+<div class="f"><i>Range</i><span class="mono" id="cRange"></span></div>
+<div class="f"><i>Solid night</i><span id="cSolid"></span></div><!--/ctx-->
+<!--body--><div class="head"><h1>Analysis</h1><span class="sub">What a recording shows. An analyzer opens with the files of the night. A result on this page is not a proof that the method is right: Evidence shows what is known.</span></div>
+<div id="banner" role="status"></div>
+<div id="listMsg" role="status"></div>
+<div id="nightMsg" role="status"></div>
+<div id="first" class="pane" style="padding-top:14px"><div class="skel" style="width:60%"></div><div class="skel" style="width:80%"></div><div class="skel" style="width:45%"></div></div>
+<section class="pane" id="night" hidden><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wave"/></svg>What this night holds</h2><span class="sp"></span><a id="toSess" href="workbench-sessions">Change the night in Sessions</a></div>
+<div class="plot" id="inp"></div><div class="leg"><span><svg viewBox="0 0 16 12" aria-hidden="true"><rect width="16" height="12" fill="var(--sig)"/></svg>recorded</span><span><svg viewBox="0 0 16 12" aria-hidden="true"><rect x="1" y="1" width="14" height="10" fill="none" stroke="var(--sig)" stroke-dasharray="3 2"/></svg>recorded, times not known</span><span><svg viewBox="0 0 16 12" aria-hidden="true"><rect width="16" height="12" fill="url(#hatch)"/></svg>no data</span><span id="im"></span></div>
+<p class="say" id="say" role="status"></p>
+<h3 class="h3">Analyzers</h3><div class="anl" id="an"></div>
+<h3 class="h3">Fused pages</h3><div class="anl" id="fu"></div>
+<p class="note">“Opens” says that the input is there. It does not say that the result is good. Each page opens in a new window, calculates in your browser and sends nothing out.</p></section>
+<div class="h2r" id="trends"><h2>Across nights</h2><span class="st none">1 person: no figure for the variation between persons</span></div>
+<div class="tr4" id="tr"><div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+<p class="note" id="trRule" style="margin:0 0 14px"></p>
+<div class="cols c11">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>31 nights in one result</h2></div><table class="facts"><thead><tr><th>Result</th><th>Last run</th><th></th></tr></thead><tbody id="sti"></tbody></table><p class="note">A nightly program joins the last 31 nights. This page shows when it ran and what it refused. It does not show an old result as a new one.</p></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gear"/></svg>CPAP settings and the trends</h2></div><div id="cpap"><div class="skel"></div><div class="skel"></div></div>
+<h3 class="h3">Repeatability between nights</h3><p class="dim">The ICC page works on a made-up group of persons. It is not a figure for your nights. <a href="/nights-icc-analysis.html" target="_blank" rel="noopener">Open the ICC page</a></p></section></div>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Tools with their own data</h2><span class="dim sm">These do not read the night above.</span></div><div class="tw"><table><thead><tr><th>Tool</th><th>What it does</th><th>What it reads</th></tr></thead><tbody id="tools"></tbody></table></div><p class="note">The method studies get their place on the Evidence page.</p></section>
+<div id="toast" role="status"></div><!--/body-->
+<!--scripts--><script src="workbench-fused.js"></script>
+<script src="workbench.js"></script>
+<script src="workbench-analysis.js"></script><!--/scripts-->
