@@ -123,9 +123,17 @@ The rule came before the run. A higher floor is worth it only when the extra cut
 - The ring stays at its floors too. Its extra cuts hold 6.5 % unclean bins or less, and the middle of its night holds 7.1 %.
 - **Not measured:** the change of RMSSD or SDNN under a higher floor.
 
+**State, 2026-12-31: the floors stay, and the ECG question rests.** The settle tripwire failed for ECG on a newer and larger set of nights. One count then tested the change of code as a possible cause. It read the same 93 nights under the old code and under the new code.
+
+- The ECG start and the ECG end pass under both codes. So the change of code alone does not cause the fail on these 93 nights.
+- The count gives no cause for the other nights. Nobody compared those nights under both codes.
+- No floor moves. A longer floor cuts good signal from the nights that pass.
+- The newer nights stay closed for this question, and no timer runs the tripwire over all nights. CI runs the self-test of `verify:edge-settle` only, since #9671 took the folds out of git.
+
 VERIFIED-BY tests/dex-tests.js#EDGE-SETTLE · no metric reads the settling edge, and the time base does not move
 
 ## 6 · Open
 
 1. **GlucoDex, CPAPDex, MotionDex and HRVDex** are not in the measured population. They need their own measurement before they get a floor.
 2. **The release bump.** A moved fixture output is a PATCH. A changed metric identity would be a MAJOR. This brief changes the span of each metric, not its identity, so the expected bump is PATCH.
+3. **The ECG fail on the newer nights has no known cause.** A new count of those nights needs a word of the owner first.
