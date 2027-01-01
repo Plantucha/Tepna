@@ -1820,7 +1820,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         `<div class="gang-summary" style="margin-top:10px">
          <div class="gang-pill">from ECG alone · no SpO₂</div>
        </div>` +
-        `<div class="q-note" style="margin-top:8px">Purple ticks mark <b>cyclic variation of heart rate</b>: the rate drops, then rebounds. This index is <b>not</b> an apnea–hypopnea index. ${hrAbsentNote(r)}<details class="how"><summary>Details</summary>Over 39 paired nights the index did not follow the residual AHI that a CPAP scored (r = −0.151, p = 0.36). The band share <code>cpcHfc</code> did (r = −0.408). Each tick is an <code>autonomic_surge</code> event in the export. To confirm apnea, use polysomnography or a device that scores it.</details></div>`;
+        `<div class="q-note" style="margin-top:8px">Purple ticks mark <b>cyclic variation of heart rate</b>: the rate drops, then rebounds. This index is <b>not</b> an apnea–hypopnea index. ${hrAbsentNote(r)}<details class="how"><summary>Details</summary>The index can miss surges that are less than about 30 seconds apart. It can then read low or 0. A low index does not exclude such surges. Over 39 paired nights the index did not follow the residual AHI that a CPAP scored (r = −0.151, p = 0.36). The band share <code>cpcHfc</code> did (r = −0.408). Each tick is an <code>autonomic_surge</code> event in the export. To confirm apnea, use polysomnography or a device that scores it.</details></div>`;
       $('cvhrCard').style.display = 'block';
     } else $('cvhrCard').style.display = 'none';
     $('chartsSection').style.display = 'block';

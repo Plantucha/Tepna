@@ -3346,7 +3346,7 @@
      its beats cover. A third with less than 30 min of beats has no rate. Without `tt` the scored span
      has no hole that this function can see, and the two spans are one. */
   const SURGE_THIRD_MIN_S = 1800;
-  function surgeEscalation(cvhrEvents, durSec, startSec, tt, leftOut) {
+  function surgeEscalation(cvhrEvents, durSec, startSec, tt, leftOut, fastDips) {
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const axis = tt && tt.length > 1 ? tt : null;
     const from = axis ? axis[0] : startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
@@ -3370,9 +3370,21 @@
         const k = Math.floor((s - from) / third);
         if (leftOut[s] && k >= 0 && k < 3) covered[k] = Math.max(0, covered[k] - 1);
       }
-    const perHour = counts.map((c, k) => (covered[k] >= SURGE_THIRD_MIN_S ? +(c / (covered[k] / 3600)).toFixed(1) : null));
+    /* A third where the dips of fast trains outnumber the counted surges has no rate, by the rule of the
+       index (Tern #33138). Without this, a train that gets faster in the night read "eases overnight". */
+    const fast = [0, 0, 0];
+    for (const s of fastDips || []) fast[Math.min(2, Math.max(0, Math.floor((s - from) / third)))]++;
+    const tooFast = fast.map((n, k) => n > counts[k]);
+    const perHour = counts.map((c, k) => (covered[k] >= SURGE_THIRD_MIN_S && !tooFast[k] ? +(c / (covered[k] / 3600)).toFixed(1) : null));
     const first = perHour[0],
       last = perHour[2];
+    if (tooFast.some(Boolean))
+      return {
+        perHourThirds: perHour,
+        escalationPct: null,
+        escalationReason: 'surges-less-than-25-s-apart',
+        label: 'Surges come less than 25 seconds apart in a third of the night, so no percentage'
+      };
     if (first == null || last == null)
       return { perHourThirds: perHour, escalationPct: null, escalationReason: 'under-30-min-of-beats-in-a-third', label: 'A third of the night has under 30 min of beats, so no percentage' };
     /* ∅ With no surge in the first third the ratio has no divisor. The old code wrote 100 or 0 there, so
@@ -3941,10 +3953,11 @@
   /* The mean coupling of the 5-minute windows with a surge, and of the windows with no surge. "No surge"
      and "not searched" are two answers (Tern #33114), so a window with no surge stays when the search
      read at least half of its 300 seconds. A dropout, a second after the last beat and a second beside
-     noise are not read. A surge that stays still makes its window one with a surge. A group with no
-     window has no mean: null, and never 0. */
-  /** @param {{ tMin: number, plv: number }[]} epochCRC @param {{ sec: number }[]} events @param {ArrayLike<number>} [searched] */
-  function couplingBySurge(epochCRC, events, searched) {
+     noise are not read. A surge that stays still makes its window one with a surge. A window with a dip
+     of a fast train and no counted surge is in neither group: it holds surges that the count cannot
+     hold (Tern #33138). A group with no window has no mean: null, and never 0. */
+  /** @param {{ tMin: number, plv: number }[]} epochCRC @param {{ sec: number }[]} events @param {ArrayLike<number>} [searched] @param {number[]} [fastDips] */
+  function couplingBySurge(epochCRC, events, searched, fastDips) {
     /** @type {number[]} */
     const sIn = [];
     /** @type {number[]} */
@@ -3952,7 +3965,7 @@
     for (const ec of epochCRC) {
       const from = Math.round(ec.tMin * 60);
       if (events.some((e) => e.sec / 60 >= ec.tMin && e.sec / 60 < ec.tMin + 5)) sIn.push(ec.plv);
-      else {
+      else if (!fastDips || !fastDips.some((s) => s >= from && s < from + 300)) {
         let read = 0;
         for (let s = from; searched && s < from + 300; s++) if (searched[s]) read++;
         if (!searched || read >= 300 * CVHR_MIN_DECIDABLE_FRAC) sOut.push(ec.plv);
@@ -4121,7 +4134,8 @@
     const CVHR_TRAIN = 4,
       CVHR_CYCLE_MIN_S = 25,
       CVHR_CYCLE_MAX_S = 120,
-      CVHR_CYCLE_RATIO = 1.5;
+      CVHR_CYCLE_RATIO = 1.5,
+      CVHR_RISE_BPM = 5;
     const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
@@ -4129,19 +4143,26 @@
       if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
       const rise = (from) => {
         let pkAt = -1;
-        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+        /* THE PEAK BELONGS TO THIS DIP (Tern #33061). The search read 48 s, so with surges 31 to 33 s
+           apart it could take the peak of the next one. The time to that peak was then too long, and
+           the surge left the count. A rise of 5 bpm is a surge, so a fall of the same size after it
+           ends the search. */
+        for (let u = s + from; u < Math.min(M, s + 48); u++) {
+          if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+          else if (res[pkAt] - res[u] >= CVHR_RISE_BPM && res[pkAt] - res[s] >= CVHR_RISE_BPM) break;
+        }
         const period = pkAt - s;
         return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
       };
       const slow = rise(8);
-      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+      if (slow.amp >= CVHR_RISE_BPM && slow.period >= 14 && slow.period <= 46) {
         dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
         continue;
       }
       let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
       for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
       const quick = rise(1);
-      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+      if (lowest && quick.amp >= CVHR_RISE_BPM && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
     }
     /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
     let lastT = -100;
@@ -4207,6 +4228,26 @@
       nearUnreadSec++;
     }
     const events = found.filter((e) => !nearUnread[e.sec]);
+    /* SURGES LESS THAN 25 s APART ARE OUTSIDE THE TRAIN, SO THE COUNT DROPS THEM (Tern #33061). The
+       search still sees their dips: CVHR_TRAIN or more in sequence, each less than CVHR_CYCLE_MIN_S from
+       the next one, with the same ratio. Where such dips outnumber the counted surges, the index would
+       state a low rate for a fast one, so it is absent with its own reason. It does not catch each fast
+       train: made-up surges 14 to 18 s apart can still give a low index or 0, and the guide says so. */
+    /** @type {number[]} */
+    const fastDips = [];
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0;
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len >= CVHR_CYCLE_MIN_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      if (b - a >= CVHR_TRAIN) for (let k = a; k < b; k++) if (!nearUnread[kept[k].s]) fastDips.push(kept[k].s);
+      a = b;
+    }
+    const tooFast = fastDips.length > events.length;
     /* Each second with a beat that the count did not search, for the two readers of the same surges:
        the thirds of the night, and the coupling inside and outside the surges. */
     const leftOut = new Uint8Array(M);
@@ -4252,7 +4293,7 @@
        and an empty list would state that no CVHR cycle occurred. */
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
-    const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
+    const index = swallowed || tooFast ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
     /* §∅ — the EXPORTED series carries the absence. A held stretch is indistinguishable from a
        measured steady HR once it is a number in an array, and the CVHR card draws it with
        `UI.lineChart`, so the chart is where the fabrication reached a reader. `null` there, and
@@ -4309,12 +4350,13 @@
       denomSec,
       coveredSec,
       excludedSec,
-      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
+      reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : tooFast ? 'surges-less-than-25-s-apart' : null,
       hrAbsent,
       hrAbsentSec,
       skipped,
       leftOut,
-      searched
+      searched,
+      fastDips
     };
   }
 
@@ -6229,13 +6271,13 @@
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt, cvhrRaw.leftOut) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt, cvhrRaw.leftOut, cvhrRaw.fastDips) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
     const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
-      const split = couplingBySurge(crc.epochCRC, cvhr.events, cvhrRaw.searched);
+      const split = couplingBySurge(crc.epochCRC, cvhr.events, cvhrRaw.searched, cvhrRaw.fastDips);
       crc.plvDuringSurges = /** @type {any} */ (split.plvDuringSurges);
       crc.plvBaseline = /** @type {any} */ (split.plvBaseline);
     }

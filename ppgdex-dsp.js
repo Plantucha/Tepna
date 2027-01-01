@@ -5860,7 +5860,8 @@
     const CVHR_TRAIN = 4,
       CVHR_CYCLE_MIN_S = 25,
       CVHR_CYCLE_MAX_S = 120,
-      CVHR_CYCLE_RATIO = 1.5;
+      CVHR_CYCLE_RATIO = 1.5,
+      CVHR_RISE_BPM = 5;
     const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
@@ -5868,19 +5869,26 @@
       if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
       const rise = (from) => {
         let pkAt = -1;
-        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+        /* THE PEAK BELONGS TO THIS DIP (Tern #33061). The search read 48 s, so with surges 31 to 33 s
+           apart it could take the peak of the next one. The time to that peak was then too long, and
+           the surge left the count. A rise of 5 bpm is a surge, so a fall of the same size after it
+           ends the search. */
+        for (let u = s + from; u < Math.min(M, s + 48); u++) {
+          if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+          else if (res[pkAt] - res[u] >= CVHR_RISE_BPM && res[pkAt] - res[s] >= CVHR_RISE_BPM) break;
+        }
         const period = pkAt - s;
         return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
       };
       const slow = rise(8);
-      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+      if (slow.amp >= CVHR_RISE_BPM && slow.period >= 14 && slow.period <= 46) {
         dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
         continue;
       }
       let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
       for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
       const quick = rise(1);
-      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+      if (lowest && quick.amp >= CVHR_RISE_BPM && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
     }
     /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
     let lastT = -100;
@@ -5906,6 +5914,25 @@
       for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
       a = b;
     }
+    /* SURGES LESS THAN 25 s APART ARE OUTSIDE THE TRAIN, SO THE COUNT DROPS THEM (Tern #33061). The
+       search still sees their dips: CVHR_TRAIN or more in sequence, each less than CVHR_CYCLE_MIN_S from
+       the next one, with the same ratio. Where such dips outnumber the counted surges, the index would
+       state a low rate for a fast one, so it is absent with its own reason. It does not catch each fast
+       train: made-up surges 14 to 18 s apart can still give a low index or 0, and the guide says so. */
+    let fastDips = 0;
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0;
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len >= CVHR_CYCLE_MIN_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      if (b - a >= CVHR_TRAIN) fastDips += b - a;
+      a = b;
+    }
+    const tooFast = fastDips > events.length;
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
        the Integrator corroborates against ECGDex's — and the Verity is the fleet's worst offender for
@@ -5931,12 +5958,12 @@
     const CVHR_MIN_DECIDABLE_FRAC = 0.5;
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
-    const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
+    const index = swallowed || tooFast ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
        export publishes the key only when it is non-null, so a `null` here moves no fixture. */
-    return { events, index, denomSec, coveredSec, excludedSec, reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null };
+    return { events, index, denomSec, coveredSec, excludedSec, reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : tooFast ? 'surges-less-than-25-s-apart' : null };
   }
   // `omit` (OPTIONAL, added LAST for back-compat per CLAUDE.md §🧪) marks intervals that are NOT
   // MEASUREMENTS AT ALL — currently only those straddling a time discontinuity (O2RING-PPG-GAP §2).
