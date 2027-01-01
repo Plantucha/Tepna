@@ -52819,6 +52819,188 @@
       T.ok('🔴 ...says "stopped early" in an idle status, and reaches the export', /setStatus\( 'idle', 'stopped early · '/.test(flat) && /RESULT\.shortRun = short;/.test(flat));
       T.ok('CONTROL · the old lane, which put a failed job back with no limit, is gone', flat.indexOf('jobs.push(j); continue;') < 0);
     });
+    group('sensor-trio-gpu · a window that did not run, or a lost device, ends the run with its reason (Avocet #26950)', 'sensor-trio · gpu-honest', function (T) {
+      var src = (env.sources || {})['sensor-trio-gpu.js'] || '';
+      var page = (env.sources || {})['sensor-trio-power-analysis.js'] || '';
+      if (!src || !page) {
+        T.skip('the GPU file and its page are readable', 'env.sources entry absent in this lane');
+        return;
+      }
+      /* The fake GPU answers at once, so the module runs with its `await`s taken out. `fill(run, f)`
+         writes the buffer of dispatch `run`; the smoke test of `init` is one dispatch. */
+      var sync = src.replace(/\basync function /g, 'function ').replace(/\bawait /g, '');
+      T.ok('the module runs without a promise in the test', !/\b(async|await) [a-z_]/i.test(sync.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '')));
+      function load(fill) {
+        var st = { runs: 0, asked: 0, destroyed: 0, lose: [], grant: true };
+        var device = function () {
+          return {
+            lost: {
+              then: function (f) {
+                st.lose.push(f);
+              }
+            },
+            destroy: function () {
+              st.destroyed++;
+            },
+            addEventListener: function () {},
+            createShaderModule: function () {
+              return {};
+            },
+            pushErrorScope: function () {},
+            popErrorScope: function () {
+              return null;
+            },
+            createComputePipeline: function () {
+              return {
+                getBindGroupLayout: function () {
+                  return {};
+                }
+              };
+            },
+            createBindGroup: function () {
+              return {};
+            },
+            queue: {
+              writeBuffer: function () {},
+              submit: function () {
+                st.runs++;
+              }
+            },
+            createBuffer: function (d) {
+              return {
+                destroy: function () {},
+                unmap: function () {},
+                mapAsync: function () {},
+                getMappedRange: function () {
+                  var f = new Float32Array(d.size / 4).fill(1.2);
+                  fill(st.runs, f);
+                  return f.buffer;
+                }
+              };
+            },
+            createCommandEncoder: function () {
+              return {
+                beginComputePass: function () {
+                  return { setPipeline: function () {}, setBindGroup: function () {}, dispatchWorkgroups: function () {}, end: function () {} };
+                },
+                copyBufferToBuffer: function () {},
+                finish: function () {}
+              };
+            }
+          };
+        };
+        var win = {};
+        var nav = {
+          gpu: {
+            requestAdapter: function () {
+              st.asked++;
+              return st.grant ? { info: {}, requestDevice: device } : null;
+            }
+          }
+        };
+        new Function('window', 'navigator', 'GPUBufferUsage', 'GPUMapMode', 'console', sync)(win, nav, {}, {}, { warn: function () {} });
+        st.G = win.TrioGPU;
+        return st;
+      }
+      function cell(st) {
+        try {
+          return st.G.runCell('resting', 0, 5, 0, 100, 0.9, 600, 2, null);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+      function rho(st) {
+        try {
+          return st.G.runRho(0, 0, 0, 100, 0.9, 600);
+        } catch (e) {
+          return 'THROWS ' + e.message;
+        }
+      }
+
+      // a good run: one trial has a negative corner in each of its windows, one trial has one
+      var good = load(function (run, f) {
+        if (run !== 2) return;
+        for (var w = 0; w < 5; w++) f[w * 3] = -1;
+        f[5 * 3 + 1] = -1;
+      });
+      T.eq('good · init takes the GPU', good.G.init(), true);
+      var c = cell(good);
+      T.eq('good · the negative windows', JSON.stringify(c.negCount), JSON.stringify({ o2: 5, h10: 1, verity: 0 }));
+      T.eq('good · all windows are counted', JSON.stringify(c.negTot), JSON.stringify({ o2: 500, h10: 500, verity: 500 }));
+      T.eq(
+        'good · the empty and the thin trials',
+        JSON.stringify([c.medNone, c.medThin]),
+        JSON.stringify([
+          { o2: 1, h10: 0, verity: 0 },
+          { o2: 0, h10: 1, verity: 0 }
+        ])
+      );
+      T.eq('good · the ρ leg', JSON.stringify(rho(good)), JSON.stringify({ neg: 0, count: 100 }));
+      T.eq('good · the lane stays ready', JSON.stringify([good.G.ready, good.G.why, good.G.init(), good.asked]), JSON.stringify([true, 'ok', true, 1]));
+
+      // a buffer that the shader did not write
+      var zeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      zeros.G.init();
+      T.eq('🔴 zeros · the cell throws with the count', cell(zeros), 'THROWS 500 of 500 windows did not run on the GPU');
+      T.eq(
+        '🔴 zeros · the lane is not ready, and the reason stays',
+        JSON.stringify([zeros.G.ready, zeros.G.why]),
+        JSON.stringify([false, 'the last GPU run failed: 500 of 500 windows did not run on the GPU'])
+      );
+      T.eq('zeros · the old device is released', zeros.destroyed, 1);
+      T.eq('zeros · a call before a new init throws the reason', rho(zeros).indexOf('THROWS WebGPU is not ready: the last GPU run failed'), 0);
+      T.eq('🔴 zeros · the next run asks for a device again', JSON.stringify([zeros.G.init(), zeros.asked, zeros.G.why]), JSON.stringify([true, 2, 'ok']));
+
+      var rhoZeros = load(function (run, f) {
+        if (run === 2) f.fill(0);
+      });
+      rhoZeros.G.init();
+      T.eq('🔴 zeros · the ρ leg throws too', rho(rhoZeros), 'THROWS 100 of 100 windows did not run on the GPU');
+
+      // one bad value in a good buffer, in each corner and of each kind
+      [0, NaN, Infinity].forEach(function (bad) {
+        [0, 1, 2].forEach(function (k) {
+          var one = load(function (run, f) {
+            if (run === 2) f[77 * 3 + k] = bad;
+          });
+          one.G.init();
+          T.eq('🔴 one window with ' + bad + ' in corner ' + k, cell(one), 'THROWS 1 of 500 windows did not run on the GPU');
+        });
+      });
+
+      // a lost device, and no adapter at the next run
+      var lost = load(function (run) {
+        if (run === 2) throw new Error('mapping aborted');
+      });
+      lost.G.init();
+      T.eq('lost in a run · the run throws', cell(lost), 'THROWS mapping aborted');
+      lost.grant = false;
+      T.eq('🔴 lost · the next init fails, so the page takes the CPU pool', JSON.stringify([lost.G.init(), lost.G.ready, lost.G.why]), JSON.stringify([false, false, 'no WebGPU adapter granted']));
+
+      var idle = load(function () {});
+      idle.G.init();
+      idle.lose[0]({ message: 'driver reset' });
+      T.eq('🔴 lost between two runs · the notice is enough', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([false, 'device lost: driver reset']));
+      T.eq('lost · a new device comes', idle.G.init(), true);
+      idle.lose[0]({ message: 'late notice' });
+      T.eq('a late notice of the old device does not stop the new one', JSON.stringify([idle.G.ready, idle.G.why]), JSON.stringify([true, 'ok']));
+
+      var smoke = load(function (run, f) {
+        if (run === 1) f.fill(0);
+      });
+      T.eq('zeros in the start test · no GPU lane', JSON.stringify([smoke.G.init(), smoke.G.why]), JSON.stringify([false, 'smoke test threw: 256 of 256 windows did not run on the GPU']));
+
+      // the page: the lane is chosen one time in a run, and the figures keep the name of their lane
+      var flat = page.replace(/\s+/g, ' ');
+      T.eq('🔴 a run chooses its lane one time', flat.split('await TrioGPU.init()').length - 1, 1);
+      var lane = new Function('TrioGPU', 'ranLane', 'window', page.slice(page.indexOf('  window.__trioLane = '), page.indexOf('  window.__trioRunSync = ')) + '\nreturn window.__trioLane();');
+      T.eq('🔴 a device lost after the run does not rename its lane', lane({ ready: false }, 'webgpu', {}), 'webgpu');
+      T.eq('before a run the device answers', JSON.stringify([lane({ ready: true }, null, {}), lane({ ready: false }, null, {})]), JSON.stringify(['webgpu', 'cpu-pool']));
+      T.ok('the GPU lane is named after the result is built', /assembleResult\(dyn, rest, rhoS, real, GPU_OK\); if \(GPU_OK\) ranLane = 'webgpu';/.test(flat));
+    });
+
     group('sensor-trio pages · the worker sends its full answer, a companion is kept, and a resume mixes no two sweeps (Avocet #26088)', 'sensor-trio · power-repairs', function (T) {
       var S = env.sources || {},
         src = S['sensor-trio-power-analysis.js'],
@@ -80193,7 +80375,9 @@
          handler body. Without them its pooled counts were not numbers. Surfaced on purpose. */
       /* pat-feasibility-worker.js 28 -> 29 on 2026-12-25 (recorded clock seams): the payload gains `seams`, what
          each stream's seam file says. Both PAT pages read `seams.text` in a helper. Surfaced on purpose. */
-      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 51, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
+      /* sensor-trio-worker.js 51 -> 59 on 2026-12-25 (TR-1): the payload gains the clock step check, its text and
+         the seam files. The night page reads them in `clockCard` and `clockStepOut`. Surfaced on purpose. */
+      var UNDECIDED_EXPECTED = { 'pat-feasibility-worker.js': 29, 'sensor-trio-worker.js': 59, 'qrs-equiv-worker.js': 2, 'qrs-yield-worker.js': 1 };
       Object.keys(UNDECIDED_EXPECTED).forEach(function (w2) {
         T.eq(
           w2 + ' · helper-reached (UNDECIDABLE) key count',
@@ -80616,6 +80800,345 @@
         T.ok('the export carries the reason', /cornerReason: real\.cornerReason \|\| null/.test(nsrc), 'the download must say why too');
       }
     );
+
+    /* ════ TRIO WORKER — A DEVICE CLOCK THAT STEPS DURING THE NIGHT ══════════════════════════════
+       A step inside the night moves one device against the other two for the rest of it, and the hat then
+       reads the lag as device error. The seam files list only the steps that a capture host saw, so the
+       worker reads the lag itself. `none` and `unread` are two states: a flat heart rate shows no lag, and
+       a page that calls that "no step" says more than it knows (Tern #26656). Made-up nights only. */
+    group('trio worker — a clock step inside the night refuses, and a night that cannot be read says so (§∅)', 'sensor-trio-worker · trio · clock · realm · §∅ · known-answer', function (T) {
+      var wsrc = (env.sources && env.sources['sensor-trio-worker.js']) || '';
+      T.ok('the worker is readable in this lane', !!wsrc, wsrc.length + 'B');
+      if (!wsrc) return;
+      var W = null,
+        evalErr = '',
+        kit = (env.sources && env.sources['analysis-stats.js']) || '';
+      T.ok('the statistics kit is readable in this lane', !!kit, kit.length + 'B');
+      if (!kit) return;
+      try {
+        /* The groups run synchronously: the stub files give plain text, so each `await` can go. */
+        var self = { postMessage: function () {} };
+        new Function('self', 'window', 'globalThis', 'module', kit)(self, self, self, undefined);
+        W = new Function(
+          'self',
+          'importScripts',
+          'XMLHttpRequest',
+          'performance',
+          'navigator',
+          wsrc.replace(/\basync function/g, 'function').replace(/\bawait /g, '') +
+            '\n; return { clockStep: clockStep, clockStepText: clockStepText, seamFileCount: seamFileCount, stepMove: _stepMove, stepLag: _stepLag, stepSeries: _stepSeries, runRealNight: runRealNight };'
+        )(
+          self,
+          function () {},
+          function () {},
+          {
+            now: function () {
+              return 0;
+            }
+          },
+          { hardwareConcurrency: 4 }
+        );
+      } catch (e) {
+        evalErr = e.constructor.name + ': ' + e.message;
+      }
+      T.ok('the worker SOURCE evaluates in a reconstructed realm', !evalErr, evalErr);
+      if (evalErr) return;
+
+      /* one heart, and a device that reads it with its own delay, error, clock step and clock rate */
+      var seed = 1;
+      function u() {
+        seed = (seed * 48271) % 2147483647;
+        return seed / 2147483647;
+      }
+      function g() {
+        return Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+      }
+      function heart(N, sd) {
+        var x = [],
+          s = 0,
+          m = 0,
+          surge = 0,
+          p = 0,
+          k = Math.exp(-1 / 300),
+          k2 = Math.exp(-1 / 40);
+        for (var i = 0; i < N; i++) {
+          s = k * s + Math.sqrt(1 - k * k) * g();
+          m = k2 * m + Math.sqrt(1 - k2 * k2) * g();
+          if (u() < 1 / 900) surge = 1;
+          surge *= Math.exp(-1 / 12);
+          p += (2 * Math.PI * (1 + 0.1 * g())) / 4.2;
+          x.push(60 + sd * (0.8 * s + 0.6 * m) + 3 * sd * surge + 0.5 * sd * Math.sin(p));
+        }
+        return x;
+      }
+      var T0 = Date.UTC(2026, 5, 14, 22, 0, 0) / 1000;
+      function dev(x, o) {
+        var r = new Map(),
+          c = 0,
+          k = Math.exp(-1 / 4);
+        for (var i = 0; i < x.length; i++) {
+          c = k * c + Math.sqrt(1 - k * k) * g();
+          var t = i - o.delay,
+            j = Math.floor(t);
+          if (j < 0 || j + 1 >= x.length) continue;
+          r.set(T0 + Math.floor(i + (i >= o.at ? o.step || 0 : 0) + i * (o.ppm || 0) * 1e-6), x[j] * (1 - t + j) + x[j + 1] * (t - j) + o.err * c);
+        }
+        return r;
+      }
+      var H = 3 * 3600,
+        MID = 1.5 * 3600;
+      function night(sd, h, v, o, m) {
+        seed = 4242;
+        var x = heart(H, sd),
+          out = {
+            h10: dev(x, Object.assign({ delay: 0, err: 0.4, at: MID }, h)),
+            verity: dev(x, Object.assign({ delay: 0.6, err: 1, at: MID }, v)),
+            o2: dev(x, Object.assign({ delay: 3, err: 1.2, at: MID }, o))
+          };
+        if (m) out.forehead = dev(x, Object.assign({ delay: 1, err: 1, at: MID }, m));
+        return out;
+      }
+      var TRIO = ['h10', 'verity', 'o2'];
+
+      /* ── the detector ── */
+      var quiet = W.clockStep(night(4), TRIO);
+      T.eq('three steady clocks give no step', quiet.state, 'none');
+      T.ok('most of that night was read', quiet.read > 0.6, 'read ' + quiet.read);
+      T.eq('no step has no size and no device', [quiet.moveS, quiet.moved], [null, null]);
+      ['h10', 'verity', 'o2'].forEach(function (k, i) {
+        var a = [{}, {}, {}];
+        a[i] = { step: 5 };
+        var r = W.clockStep(night(4, a[0], a[1], a[2]), TRIO);
+        T.eq('a 5 s step of ' + k + ' is a step, and it names ' + k, [r.state, r.moved], ['step', k]);
+        T.ok('its size is 5 s', Math.abs(r.moveS - 5) < 0.7, 'read ' + r.moveS);
+      });
+      T.eq('a 5 s step back is a step too', W.clockStep(night(4, { step: -5 }), TRIO).state, 'step');
+      var two = W.clockStep(night(4, { step: 5 }, { step: 8 }), TRIO);
+      T.eq('two devices with different steps refuse, and no one device gets the blame', [two.state, two.moved], ['step', null]);
+      var opp = W.clockStep(night(4, { step: 5 }, { step: -5 }), TRIO);
+      T.eq('5 s and -5 s refuse too', [opp.state, opp.moved], ['step', null]);
+      T.eq('a clock that runs 100 ppm fast is not a step', W.clockStep(night(4, {}, {}, { ppm: 100 }), TRIO).state, 'none');
+      T.eq('a 1 s step is below the limit and gives no step', W.clockStep(night(4, { step: 1 }), TRIO).state, 'none');
+      var flat = W.clockStep(night(0.5, { step: 5 }), TRIO);
+      T.eq('a flat night is UNREAD, and never "none"', [flat.state, flat.read, flat.moveS], ['unread', 0, null]);
+      var fourN = night(4, { step: 5 }, {}, {}, {});
+      T.eq('four devices: the one that steps is named', W.clockStep(fourN, TRIO.concat('forehead')).moved, 'h10');
+      T.eq('one absent device: the other three still find it', W.clockStep(fourN, ['h10', 'verity', 'forehead']).moved, 'h10');
+      T.eq('two devices cannot close a lag, so they are unread', W.clockStep(night(4, { step: 5 }), ['h10', 'verity']).state, 'unread');
+
+      /* Each pair shares a rhythm of its own, and the three lags (0, 0 and 8 s) contradict each other. */
+      seed = 99;
+      var P = dev(heart(H, 4), { delay: 0, err: 0.4, at: MID }),
+        Q = dev(heart(H, 4), { delay: 0, err: 0.4, at: MID }),
+        rx = heart(H, 4),
+        R0 = dev(rx, { delay: 0, err: 0.4, at: MID }),
+        R8 = dev(rx, { delay: 8, err: 0.4, at: MID });
+      function mix(a, b) {
+        var r = new Map();
+        a.forEach(function (v, k) {
+          if (b.has(k)) r.set(k, (v + b.get(k)) / 2);
+        });
+        return r;
+      }
+      T.eq('three clear lags that contradict each other are not read', W.clockStep({ h10: mix(P, Q), verity: mix(P, R0), o2: mix(Q, R8) }, TRIO).state, 'unread');
+      T.eq('and the same mix with lags that agree is read', W.clockStep({ h10: mix(P, Q), verity: mix(P, R0), o2: mix(Q, R0) }, TRIO).state, 'none');
+
+      /* ── a lag is read only when its place holds: each block alone has a clear peak here ── */
+      function curve(at) {
+        var y = new Float64Array(151);
+        for (var i = 0; i < 151; i++) y[i] = 0.02 * Math.sin(i * 1.7) + Math.exp(-Math.pow(i - 75 - at, 2) / 8);
+        return y;
+      }
+      var same = W.stepLag([3, 3.1, 2.9, 3, 3.1, 2.9].map(curve), 0.35);
+      T.ok('six blocks with one peak give its lag', same != null && Math.abs(same - 3) < 0.1, String(same));
+      T.eq('six blocks with peaks from -1 s to 7 s give no lag', W.stepLag([-1, 7, 1, 6, 0, 5].map(curve), 0.35), null);
+      T.eq('three blocks are too few', W.stepLag([3, 3, 3].map(curve), 0.35), null);
+
+      /* ── the size of a move: the error of one peak alone does not make a step ── */
+      T.eq('one pair still: the mean of the other two', W.stepMove(-0.34, 0.94, 1.54), { s: 1.24, of: 2 });
+      T.eq('the first device moves', W.stepMove(-5, -5.2, -0.2).of, 0);
+      T.eq('the second device moves', W.stepMove(5, 0.1, -4.9).of, 1);
+      var noPair = W.stepMove(-3.3, -5, -2);
+      T.ok('no pair still: the largest pair after the three add up', Math.abs(noPair.s - 5.1) < 1e-9 && noPair.of === null, JSON.stringify(noPair));
+
+      /* ── one breath is not a clock step (Tern #26698) ── */
+      /* Beats and not a smooth curve: a breath of about 5 s, larger than the rest of the heart rate, puts a second
+         peak one breath away. The one-look check called each of these five nights a step of about 5 s. */
+      function breathNight(sd0, br, rsa, slow, step) {
+        seed = sd0;
+        var maps = [new Map(), new Map(), new Map()],
+          last = [0, 0, 0],
+          x = 0,
+          ph = 0,
+          t = 0,
+          per = br;
+        while (t < H) {
+          var rr = 60 / (50 + x + 4 * Math.sin(t / 4000) + rsa * Math.sin(ph));
+          t += rr;
+          ph += (2 * Math.PI * rr) / per;
+          per = Math.max(2, per + ((br - per) * rr) / 30 + 0.12 * br * Math.sqrt(rr / 30) * g());
+          x += (-x * rr) / 60 + slow * Math.sqrt(rr / 30) * g();
+          for (var q = 0; q < 3; q++) {
+            var at = t + [0, 0.25, 0.3][q] + [0.003, 0.012, 0.02][q] * g();
+            if (last[q]) maps[q].set(T0 + Math.floor(at + (q === 0 && t >= MID ? step : 0)), 60 / (at - last[q]));
+            last[q] = at;
+          }
+        }
+        return { h10: maps[0], verity: maps[1], o2: maps[2] };
+      }
+      var breath = [3, 5, 9, 11, 17].map(function (n) {
+        return W.clockStep(breathNight(n * 1009, 5, 2, 0.3, 0), TRIO);
+      });
+      T.eq(
+        'five flat nights with a 5 s breath and no step: none is a step',
+        breath.map(function (r) {
+          return [r.state, r.moveS, r.moved];
+        }),
+        breath.map(function () {
+          return ['unread', null, null];
+        })
+      );
+      T.ok(
+        '  ... and each keeps the size of the move that the second look did not find',
+        breath.every(function (r) {
+          return Math.abs(r.doubtS - 5) < 1;
+        }),
+        breath
+          .map(function (r) {
+            return r.doubtS;
+          })
+          .join(' ')
+      );
+      T.eq(
+        'two nights with a breath of 6.5 s, which a second look over 5 s calls a step',
+        [13, 14].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 6.5, 4, 0.5, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      T.eq(
+        'two nights with a breath of 5.5 s, which a second look with one mean calls a step',
+        [13, 28].map(function (n) {
+          return W.clockStep(breathNight(n * 1009, 5.5, 2, 0.2, 0), TRIO).state;
+        }),
+        ['unread', 'unread']
+      );
+      var wave = new Map();
+      for (var w = 0; w < 1200; w++) wave.set(w, 60 + 4 * Math.sin((2 * Math.PI * w) / 5.5));
+      var leftOf = function (twice) {
+        return Math.max.apply(
+          null,
+          Array.from(W.stepSeries(wave, 0, 1200, 4, twice))
+            .slice(100, 1100)
+            .map(Math.abs)
+        );
+      };
+      T.ok('the second mean takes out a breath of 5.5 s that one mean lets through', leftOf(false) > 0.5 && leftOf(true) < 0.25, leftOf(false) + ' then ' + leftOf(true) + ' of 4 bpm');
+      var breathStep = W.clockStep(breathNight(1009, 5, 3, 0.7, 5), TRIO);
+      T.eq('the same breath over a normal heart rate: a real 5 s step stays a step', [breathStep.state, breathStep.moved, breathStep.doubtS], ['step', 'h10', null]);
+      T.ok('  ... of 5 s', Math.abs(breathStep.moveS - 5) < 0.7, 'moveS ' + breathStep.moveS);
+
+      /* ── the seam file ── */
+      var HEAD = '# stream=ecg rule=clock-seam bound_ms=500 unit=ms\nphone_ts;idx;device_step_ms;phone_delta_ms;residual_ms;host_offset_ms;at_rel_ms\n',
+        ROW = '2026-06-14T23:00:00.000;100;5000;1000;4000;0;3600000\n';
+      T.eq('two seam rows and their limit', W.seamFileCount(HEAD + ROW + ROW), { count: 2, limitS: 0.5, reason: null });
+      T.eq('a file with a header and no row is a count of 0', W.seamFileCount(HEAD), { count: 0, limitS: 0.5, reason: null });
+      T.eq('no file is not a count of 0', W.seamFileCount(null), { count: null, limitS: null, reason: 'no seam file' });
+      T.eq('a file of another kind is not a count of 0', W.seamFileCount('hello\n'), { count: null, limitS: null, reason: 'the seam file could not be read' });
+      T.eq('a file with rows and no stated limit has no limit', W.seamFileCount(HEAD.split('\n')[1] + '\n' + ROW), { count: 1, limitS: null, reason: null });
+
+      /* ── what the pages print ── */
+      var seams = { h10: W.seamFileCount(HEAD + ROW), verity: W.seamFileCount(null), o2: W.seamFileCount(null) },
+        tQuiet = W.clockStepText(quiet, seams, TRIO),
+        tFlat = W.clockStepText(flat, seams, TRIO),
+        tTwo = W.clockStepText(two, seams, TRIO);
+      T.ok('no step: the read percentage is on the page', tQuiet.sub.indexOf(Math.round(quiet.read * 100) + ' % of the night was read') === 0, tQuiet.sub);
+      T.ok(
+        'no step: the page says what the check cannot see',
+        /below 1\.5 s/.test(tQuiet.sub) && /all devices together/.test(tQuiet.sub) && /goes back within about an hour/.test(tQuiet.sub) && /first or the last 15 min/.test(tQuiet.sub),
+        tQuiet.sub
+      );
+      T.eq('unread: amber, and not "no step"', [tFlat.val, tFlat.tone], ['not checked', 'warn']);
+      var tBreath = W.clockStepText(breath[0], seams, TRIO),
+        tLittle = W.clockStepText(Object.assign({}, quiet, { read: 0.002 }), seams, TRIO);
+      T.eq('a move that a second look did not find: amber, not checked', [tBreath.val, tBreath.tone], ['not checked', 'warn']);
+      T.ok(
+        '  ... the page gives the size, and says that a breath can look like a step',
+        /seemed to move by 5\.\d s, and a second look did not find that\. A breath can look like a step/.test(tBreath.sub),
+        tBreath.sub
+      );
+      T.ok('unread: a heart rate that repeats itself is a named reason', /a heart rate that repeats itself/.test(tFlat.sub), tFlat.sub);
+      T.eq('a part below half a percent: the headline does not read 0 % either', tLittle.val, 'no step in the <1 % that was read');
+      [
+        [0.08, 'no step in the 8 % that was read', 'warn'],
+        [0.49, 'no step in the 49 % that was read', 'warn'],
+        [0.5, 'no step found', 'good'],
+        [1, 'no step found', 'good']
+      ].forEach(function (c) {
+        var t = W.clockStepText(Object.assign({}, quiet, { read: c[0] }), seams, TRIO);
+        T.eq('🔴 the headline of a night read to ' + c[0], [t.val, t.tone], [c[1], c[2]]);
+      });
+      T.ok('a part below half a percent does not read as 0 %', /^less than 1 % of the night was read/.test(tLittle.sub), tLittle.sub);
+      T.ok('a step that no one device explains blames no device', !/moved against the other two/.test(tTwo.sub) && tTwo.tone === 'bad', tTwo.sub);
+      T.ok('the seam line names the count, the limit and the absent files', /H10 1 \(only steps above 0\.5 s have a row\) · Verity unknown \(no seam file\)/.test(tQuiet.sub), tQuiet.sub);
+
+      /* ── one whole night through the worker, from three device files ── */
+      function p2(n) {
+        return (n < 10 ? '0' : '') + n;
+      }
+      function file(map, row) {
+        var L = ['head'];
+        Array.from(map.keys())
+          .sort(function (a, b) {
+            return a - b;
+          })
+          .forEach(function (k) {
+            L.push(row(new Date(k * 1000), map.get(k).toFixed(2)));
+          });
+        var text = L.join('\n');
+        return {
+          text: function () {
+            return text;
+          }
+        };
+      }
+      function semi(d, hr) {
+        return d.toISOString().replace('Z', '') + ';' + hr;
+      }
+      function ring(d, hr) {
+        return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ':' + p2(d.getUTCSeconds()) + ' ' + p2(d.getUTCDate()) + '/' + p2(d.getUTCMonth() + 1) + '/' + d.getUTCFullYear() + ',97,' + hr;
+      }
+      function run(n) {
+        return W.runRealNight({
+          reqId: 1,
+          label: 'made-up',
+          files: {
+            h10: file(n.h10, semi),
+            verityHR: file(n.verity, semi),
+            o2: file(n.o2, ring),
+            h10ecgSeams: {
+              text: function () {
+                return HEAD + ROW;
+              }
+            }
+          }
+        });
+      }
+      var good = run(night(4)),
+        bad = run(night(4, {}, { step: 5 })),
+        dull = run(night(0.5));
+      T.ok('a night with steady clocks is solved', !good.skip && good.sigma && good.sigma.h10 != null, good.reason || JSON.stringify(good.sigma));
+      T.eq('and it carries the check', [good.clockStep && good.clockStep.state, good.clockText && good.clockText.val, good.seamFiles && good.seamFiles.h10.count], ['none', 'no step found', 1]);
+      T.eq('a night with a 5 s step is refused under its own name', [bad.skip, bad.failure, bad.clockStep && bad.clockStep.moved], [true, 'clock-step', 'verity']);
+      T.ok('the refusal gives the size and has no figure', /^clock-step: .* moved by [45]\.\d s during the night, and the Verity moved/.test(bad.reason || '') && bad.sigma == null, bad.reason);
+      var page = (env.sources && env.sources['sensor-trio-night.js']) || '';
+      T.ok(
+        'the page gives the clock step as the reason of the missing HR ratio, and no Verity failure',
+        /'clock-step'\s*\? 'no HR ratio — a clock step stopped the night before this gate'/.test(page) && /real\.failure !== 'clock-step'\s*\? real\.failure\s*: null/.test(page),
+        page.length + 'B'
+      );
+      T.eq('an unread night is not refused for a step, and says so', [dull.failure === 'clock-step', dull.clockText && dull.clockText.val], [false, 'not checked']);
+    });
 
     /* ════ PAT worker — AN ABSENT QUANTITY SAYS WHY, AND SAYS IT ONCE ════════════════════════════
        Three PAT quantities left `coupledPAT` / `packCp` as a bare `NaN` whenever they could not be
