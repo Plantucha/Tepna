@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bf412e528810" data-compute-hash="e2852b7f59f2">
+<html lang="en" data-manifest-hash="c5c1e7532d6f" data-compute-hash="e5611eb2e2af">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-AleIU+wdMTAEC+/GgSBqc2W4E+CkVmgBx5mIYIv1G90=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-R6kKoy/logZXNC+pCzmQFGVglHtJFWLuFBxNpXes92Q=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-VW1452o9xc7MLYPmoMq9juiZ96mFkomnTK/yI00dsBQ=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-lBo36DZpliZSMhnaWF0rJF0XLCrc8GM/byIkz+AfHoY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A=' 'sha256-zw1zHP6qEVDbXqfPecsG+iBwS+20QzSiHIReWkGX4r0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6xAJcaMda8HhEL1OS/Ul6YVCefAprfMdNLUV+5klcWc=' 'sha256-72wMvT00r7T8byVqoxstyROcVw4RerZ90ZbkC1j7DYI=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-AleIU+wdMTAEC+/GgSBqc2W4E+CkVmgBx5mIYIv1G90=' 'sha256-Cy4gUnyNSO43eJzscmkenBvmjxMnzedhwMuX34MOdWM=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-R6kKoy/logZXNC+pCzmQFGVglHtJFWLuFBxNpXes92Q=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-VW1452o9xc7MLYPmoMq9juiZ96mFkomnTK/yI00dsBQ=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v6.0.0</title>
@@ -12217,7 +12217,7 @@ body.dx-paper .pp-id { break-inside: avoid; }
     lfhf: {
       label: 'LF/HF',
       unit: '',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'advanced',
       evidence: 'emerging',
       cite: 'LF/HF sympatho-vagal balance (PPI) — PRV freq-domain diverges from ECG-HRV under load (Schäfer & Vagedes 2013)'
@@ -12225,7 +12225,7 @@ body.dx-paper .pp-id { break-inside: avoid; }
     lfnu: {
       label: 'LF n.u.',
       unit: 'n.u.',
-      goodDirection: 'down',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'LF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'
@@ -12233,7 +12233,7 @@ body.dx-paper .pp-id { break-inside: avoid; }
     hfnu: {
       label: 'HF n.u.',
       unit: 'n.u.',
-      goodDirection: 'up',
+      goodDirection: 'neutral',
       depth: 'research',
       evidence: 'emerging',
       cite: 'HF normalized units (PPI) — PRV freq-domain, device-dependent (Schäfer & Vagedes 2013)'
@@ -20435,7 +20435,8 @@ body.dx-paper .pp-id { break-inside: avoid; }
     const CVHR_TRAIN = 4,
       CVHR_CYCLE_MIN_S = 25,
       CVHR_CYCLE_MAX_S = 120,
-      CVHR_CYCLE_RATIO = 1.5;
+      CVHR_CYCLE_RATIO = 1.5,
+      CVHR_RISE_BPM = 5;
     const dips = [];
     for (let s = 8; s < M - 8; s++) {
       if (contam[s]) continue; // §∅ — the DECISION window touches a dropout, so no surge was measured here
@@ -20443,19 +20444,26 @@ body.dx-paper .pp-id { break-inside: avoid; }
       if (!(res[s] < res[s - 1] && res[s] <= res[s + 1] && res[s] < -2.4)) continue;
       const rise = (from) => {
         let pkAt = -1;
-        for (let u = s + from; u < Math.min(M, s + 48); u++) if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+        /* THE PEAK BELONGS TO THIS DIP (Tern #33061). The search read 48 s, so with surges 31 to 33 s
+           apart it could take the peak of the next one. The time to that peak was then too long, and
+           the surge left the count. A rise of 5 bpm is a surge, so a fall of the same size after it
+           ends the search. */
+        for (let u = s + from; u < Math.min(M, s + 48); u++) {
+          if (pkAt < 0 || res[u] > res[pkAt]) pkAt = u;
+          else if (res[pkAt] - res[u] >= CVHR_RISE_BPM && res[pkAt] - res[s] >= CVHR_RISE_BPM) break;
+        }
         const period = pkAt - s;
         return { amp: pkAt < 0 ? -Infinity : res[pkAt] - res[s], period };
       };
       const slow = rise(8);
-      if (slow.amp >= 5 && slow.period >= 14 && slow.period <= 46) {
+      if (slow.amp >= CVHR_RISE_BPM && slow.period >= 14 && slow.period <= 46) {
         dips.push({ s, amp: slow.amp, period: slow.period, fast: false });
         continue;
       }
       let lowest = true; // one trough for each cycle: a slow fall has small minima on its way down
       for (let u = Math.max(0, s - 14); u <= Math.min(M - 1, s + 14); u++) if (res[u] < res[s]) lowest = false;
       const quick = rise(1);
-      if (lowest && quick.amp >= 5 && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
+      if (lowest && quick.amp >= CVHR_RISE_BPM && quick.period < 14) dips.push({ s, amp: quick.amp, period: quick.period, fast: true });
     }
     /* The slow dips keep their own 14 s spacing, so each event of the old test stays. */
     let lastT = -100;
@@ -20481,6 +20489,25 @@ body.dx-paper .pp-id { break-inside: avoid; }
       for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
       a = b;
     }
+    /* SURGES LESS THAN 25 s APART ARE OUTSIDE THE TRAIN, SO THE COUNT DROPS THEM (Tern #33061). The
+       search still sees their dips: CVHR_TRAIN or more in sequence, each less than CVHR_CYCLE_MIN_S from
+       the next one, with the same ratio. Where such dips outnumber the counted surges, the index would
+       state a low rate for a fast one, so it is absent with its own reason. It does not catch each fast
+       train: made-up surges 14 to 18 s apart can still give a low index or 0, and the guide says so. */
+    let fastDips = 0;
+    for (let a = 0; a < kept.length; ) {
+      let b = a + 1,
+        prev = 0;
+      for (; b < kept.length; b++) {
+        const len = kept[b].s - kept[b - 1].s;
+        if (len >= CVHR_CYCLE_MIN_S) break;
+        if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
+        prev = len;
+      }
+      if (b - a >= CVHR_TRAIN) fastDips += b - a;
+      a = b;
+    }
+    const tooFast = fastDips > events.length;
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3, ported from ECGDex).
        This divided by the wall span `tEnd`, so sensor DEAD TIME sat in the denominator of a metric
        the Integrator corroborates against ECGDex's — and the Verity is the fleet's worst offender for
@@ -20506,12 +20533,12 @@ body.dx-paper .pp-id { break-inside: avoid; }
     const CVHR_MIN_DECIDABLE_FRAC = 0.5;
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
-    const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
+    const index = swallowed || tooFast ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
        own tsc pin: an OPTIONAL property on this return blocks TypeScript's subtype reduction, so
        every refusal return above becomes a live union member and `.denomSec` stops existing. The
        export publishes the key only when it is non-null, so a `null` here moves no fixture. */
-    return { events, index, denomSec, coveredSec, excludedSec, reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null };
+    return { events, index, denomSec, coveredSec, excludedSec, reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : tooFast ? 'surges-less-than-25-s-apart' : null };
   }
   // `omit` (OPTIONAL, added LAST for back-compat per CLAUDE.md §🧪) marks intervals that are NOT
   // MEASUREMENTS AT ALL — currently only those straddling a time discontinuity (O2RING-PPG-GAP §2).
@@ -32689,9 +32716,14 @@ __exports.PPGUI = window.PPGUI;
      resting rate. A record may stand in for a resting rate only when it has 5 minutes or more, no
      low-confidence flag, and a rate that `rateBad` does not refuse. In each other case this answers
      the reason, the record publishes nothing, and the surfaces say "session mean".
-     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all. */
+     A record with no pulse rate also names its reason (Tern #26005): it gave no rate at all.
+     A LONG RECORD NEEDS THREE WINDOWS WITH A RATE (Tern #33254), as the night floor of ECGDex does. Its
+     rate is the median of the 5-minute windows, so one window of a whole night was enough. With no
+     window at all, the rate is the mean of the whole record. */
+  const REST_MIN_WINDOWS = 3;
   function restingHold(r) {
     if (!Number.isFinite(r.dispHr)) return 'no pulse rate';
+    if (r.longRec && (r.epochs || []).filter((e) => e && Number.isFinite(e.hr)).length < REST_MIN_WINDOWS) return `fewer than ${REST_MIN_WINDOWS} windows with a rate`;
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (rateBad(r.dispHr)) return 'rate outside 40 to 100 bpm';
@@ -32766,7 +32798,9 @@ __exports.PPGUI = window.PPGUI;
     const refused = r.hrmaxRejectReason ? 'your HRmax is not used: ' + r.hrmaxRejectReason : '';
     if (!r.vo2Personal) return refused ? refused + ' · enter your age' : 'enter your age or HRmax';
     const tail = refused ? ' · ' + refused : '';
-    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason + tail;
+    /* The rate of a long record is the median of its 5-minute windows, so the line names that (Tern
+       #33323). The basis word `session-mean` of the export means "not a resting rate" in both cases. */
+    if (r.rhrBasis === 'session-mean') return (r.dispHrWindow === 'epochMedian5min' ? 'from the median of the 5 min windows · ' : 'from the session mean · ') + r.rhrHoldReason + tail;
     if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason + tail;
     return 'ml/kg/min · HR-ratio' + tail;
   }

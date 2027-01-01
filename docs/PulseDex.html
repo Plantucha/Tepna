@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="aca211a75681" data-compute-hash="270d1fdbfbaf"><head>
+<html lang="en" data-manifest-hash="0b34f9d451e1" data-compute-hash="02afb907656d"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9OlixCl6cenpQjXy3e1gQMgsIN0vzArA5Ci+vqh9Mko=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W3DUyMudm0ZCzgIW4cFjJ6bX2D3A1o//mf4JCkaxiPE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZNpC954uIvia0rp++99FZzWzonV1nkzVlPq51LsJUTw=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aIijPQ5u8Tvh22carpv/Ggr324g/LkrNlkI7ZV/CvRs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1WdA4zTGK+t3Y+d2WM/09BaKHTjfXDh8KJzWb27IEv0=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W3DUyMudm0ZCzgIW4cFjJ6bX2D3A1o//mf4JCkaxiPE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZNpC954uIvia0rp++99FZzWzonV1nkzVlPq51LsJUTw=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-e6Qf5FWJParnWpDM1ZRbeTXnTKgftmm7t3poENunw58=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -8015,8 +8015,9 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
     lf: { label: 'LF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'LF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
     vlf: { label: 'VLF Power', unit: 'ms²', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'VLF power (Task Force 1996) · calibration corrected 2026-07-19 (§3.1)' },
     lfhf: { label: 'LF/HF', unit: '', goodDirection: 'neutral', depth: 'advanced', evidence: 'validated', cite: 'LF:HF — sympatho-vagal balance (Task Force 1996)' },
-    hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
-    lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
+    /* LF n.u. and HF n.u. are the two parts of one sum, so neither has a better direction. */
+    hfnu: { label: 'HF n.u.', unit: '%', goodDirection: 'neutral', depth: 'research', evidence: 'validated', cite: 'Normalised HF power — parasympathetic (Task Force 1996)' },
+    lfnu: { label: 'LF nu', unit: 'nu', goodDirection: 'neutral', depth: 'research', evidence: 'validated', cite: 'Normalised LF power (Task Force 1996)' },
     sd1: { label: 'SD1', unit: 'ms', goodDirection: 'up', depth: 'research', evidence: 'validated', cite: 'Poincaré SD1 — short-axis (≈ RMSSD/√2)' },
     sd2: {
       label: 'SD2',
@@ -16978,7 +16979,8 @@ function pxKpiList(r) {
       c: r.sd1sd2 == null ? 'neutral' : _triCls(pdBand('sd1sd2', r.sd1sd2)),
       why: pair
     },
-    { l: 'HF n.u.', v: r.hfnu, s: r.lfnu == null ? '' : 'LF share ' + r.lfnu + ' %', ref: 'above 35 %', c: _kc(r.hfnu, 35, 20), why: spec, u: '%' },
+    /* No source gives HF n.u. a limit, and it is the other part of LF n.u., so neither has a better side. */
+    { l: 'HF n.u.', v: r.hfnu, s: r.lfnu == null ? '' : 'LF share ' + r.lfnu + ' %', ref: '', c: 'neutral', why: spec, u: '%' },
     {
       l: 'VO₂max Est',
       v: r.vo2adj,

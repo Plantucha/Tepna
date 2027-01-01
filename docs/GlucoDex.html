@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="ff953d4f8c43" data-compute-hash="65ca3b42c09c">
+<html lang="en" data-manifest-hash="9e17cfa80ab3" data-compute-hash="65ca3b42c09c">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XskVZ/lq1dEiT3IgYqekklxX7W+ZzLiSE0ZugKYrYwg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KLsI47+6M10afUM8XSFh8pwlZUC7De0YzgGfsPCp3Vo=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -15038,6 +15038,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
     T0 = null;
   let paper = false,
     phone = false,
+    room = 62,
     W1 = 980,
     W2 = 660;
   const W3 = 430;
@@ -15211,6 +15212,12 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       `<span><i class="gl-sw" style="background:var(--amber)"></i>above ${G().tick(HIGH)}</span><span><i class="gl-sw" style="background:var(--red)"></i>below ${G().tick(LOW)}</span><span>Each row has the same scale, ${G().axis(M.lo)} to ${G().axis(M.hi)} ${G().label()}. The faint band is ${band()}.</span></div></div>`
     );
   }
+  /* The width that one day name needs in the units of the chart. The text keeps its size when the chart gets
+     smaller, so on paper and in a narrow window a name covers more units. */
+  function roomNow(onPaper) {
+    const w = global.innerWidth;
+    return onPaper ? 136 : w < 380 ? 112 : w < 600 ? 84 : w < 720 ? 176 : w < 1050 ? 136 : 62;
+  }
   function stripHtml() {
     const W = phone ? 430 : 1330,
       H = 120,
@@ -15218,7 +15225,8 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       X = (t) => L + ((t - M.d0) / (M.nd * DAY)) * (W - L - 6),
       Y = (v) => 8 + ((M.hi - v) / (M.hi - M.lo)) * (H - 34),
       sel = M.days[SEL],
-      every = Math.ceil(M.nd / (phone ? 4 : 14));
+      half = { 62: 36, 84: 40, 112: 50, 136: 60, 176: 78 }[room],
+      every = Math.ceil(Math.max(M.nd / (phone ? 4 : 14), room > 84 ? (room * M.nd) / (W - L - 6) : 0));
     let lastX = -1e9;
     let s = `<rect class="rng" x="${L}" width="${W - L - 6}" y="${Y(HIGH).toFixed(1)}" height="${(Y(LOW) - Y(HIGH)).toFixed(1)}"/><rect class="band2" x="${X(sel.t).toFixed(1)}" width="${(X(sel.t + DAY) - X(sel.t)).toFixed(1)}" y="8" height="${H - 34}"/>`,
       line = '';
@@ -15226,10 +15234,10 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       if (M.nd <= 60) s += `<path class="grid" d="M${X(d.t).toFixed(1)} 8V${H - 26}"/>`;
       if (d.k % every === (M.nd > every ? Math.floor(every / 2) : 0)) {
         const x = X(d.t + DAY / 2),
-          last = x > W - (phone ? 50 : 36),
-          at = last ? W - 6 - (phone ? 40 : 30) : x;
+          last = x > W - half - (phone ? 10 : 6),
+          at = last ? W - 6 - half : x;
         // a label that touches the one before it is left out
-        if (at - lastX >= (phone ? 84 : 62)) {
+        if (at - lastX >= room) {
           s += `<text x="${(last ? W - 6 : x).toFixed(1)}" y="${H - 8}" text-anchor="${last ? 'end' : 'middle'}">${dayName(d.t)}</text>`;
           lastX = at;
         }
@@ -16495,6 +16503,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
     put($('glSideMark'), ev('Stability Score'));
     paper = document.body.classList.contains('dx-paper');
     phone = global.innerWidth < 600 && !paper;
+    room = roomNow(paper);
     W1 = phone ? 430 : 980;
     W2 = phone ? 430 : 660;
     pageDays();
@@ -16599,7 +16608,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       }).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
     global.addEventListener('resize', () => {
       const onPaper = document.body.classList.contains('dx-paper');
-      if (R && (paper !== onPaper || phone !== (global.innerWidth < 600 && !onPaper))) drawAll();
+      if (R && (paper !== onPaper || room !== roomNow(onPaper))) drawAll();
     });
   }
 
