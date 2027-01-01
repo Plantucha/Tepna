@@ -295,8 +295,8 @@
   /** The word of the sensor that hides the number `k` of a half hour: Low, High, or null. A half hour with fewer than
       10 readings has no number of its own. If its Low and High values complete the 10, they are the cause. */
   function hiddenBy(h, k) {
-    const low = h.nBelow || 0,
-      high = h.nAbove || 0,
+    const low = h.nBelow || 0, // absence-ok: a half hour with no Low value has no such key, so the count is 0
+      high = h.nAbove || 0, // absence-ok: a half hour with no High value has no such key, so the count is 0
       r = h.pctRefused;
     if (!(h.n >= 10)) return h.n + low + high >= 10 ? (low >= high ? 'Low' : 'High') : null;
     return r && r.below.includes(k) ? 'Low' : r && r.above.includes(k) ? 'High' : null;
