@@ -7,16 +7,22 @@ const ANA = (() => {
   const { esc } = MON,
     { st, MEASURED, evOf } = WB;
   // One line of the picture for each input. `keys` are the streams that carry its times, the first one that exists.
-  // The AirSense and a CGM have no stream on the box, so the page does not know their times.
+  // The AirSense and a CGM have no stream on the box, so the page does not know their times. A line with `near` is drawn
+  // only in a night that holds its file, and `near` is its short name on a narrow page. The headband writes one file for
+  // its brain waves and its light signal: EEGDex reads the first, and each other page reads the second.
   const LANES = [
     { k: 'ECG', dev: 'H10', node: 'ECGDex', re: /Polar_H10_.*_ECG\.txt$/, name: /h10/i, keys: ['ecg'] },
     { k: 'RR', dev: 'H10', node: 'PulseDex', re: /Polar_H10_.*_RR\.txt$/, name: /h10/i, keys: ['rr', 'hr'] },
+    { k: 'RR', dev: 'Verity', node: 'PulseDex', re: /Polar_VeritySense_.*_PPI\.txt$/, name: /verity/i, keys: ['ppi'], near: 'arm' },
     { k: 'Motion', dev: 'H10', node: 'MotionDex', re: /Polar_H10_.*_ACC\.txt$/, name: /h10/i, keys: ['acc'] },
+    { k: 'Motion', dev: 'Verity', node: 'MotionDex', re: /Polar_VeritySense_.*_ACC\.txt$/, name: /verity/i, keys: ['acc'], near: 'arm' },
+    { k: 'Motion', dev: 'O2Ring', node: 'MotionDex', re: /Wellue_O2Ring.*_ACCRAW\.txt$/, name: /ring/i, keys: ['acc'], near: 'ring' },
     { k: 'PPG', dev: 'Verity', node: 'PPGDex', re: /Polar_VeritySense_.*_PPG\.txt$/, name: /verity/i, keys: ['ppg'] },
-    { k: 'PPG', dev: 'O2Ring', node: 'PPGDex', re: /Wellue_O2Ring.*_PPG\.txt$/, name: /ring/i, keys: ['ppg'], spare: true },
+    { k: 'PPG', dev: 'O2Ring', node: 'PPGDex', re: /Wellue_O2Ring.*_PPG(2W)?\.txt$/, name: /ring/i, keys: ['ppg'], near: 'ring' },
+    { k: 'PPG', dev: 'Muse', node: 'PPGDex', re: /Muse_.*_RAW\.txt$/, name: /muse/i, keys: ['eeg'], near: 'head', by: (node) => node !== 'EEGDex' },
     { k: 'SpO₂', dev: 'O2Ring', node: 'OxyDex', re: /Wellue_O2Ring.*_SPO2\.csv$/, name: /ring/i, keys: ['spo2'] },
     { k: 'CPAP', dev: 'AirSense', node: 'CPAPDex', re: /\.edf$/i, keys: [] },
-    { k: 'EEG', dev: 'Muse', node: 'EEGDex', re: /Muse_/i, name: /muse/i, keys: ['eeg'] },
+    { k: 'EEG', dev: 'Muse', node: 'EEGDex', re: /Muse_.*_RAW\.txt$/, name: /muse/i, keys: ['eeg'], by: (node) => node === 'EEGDex' },
     { k: 'Glucose', dev: 'CGM', node: 'GlucoDex', re: /./, keys: [] }
   ];
   const APPS = [
@@ -44,8 +50,7 @@ const ANA = (() => {
   const nameOf = (node) => (node === 'PPGDex' ? 'PpgDex' : node);
   const filesOf = (n, node) => (n[node] && Array.isArray(n[node].files) ? n[node].files.filter((f) => typeof f === 'string') : []);
   const holds = (n, l) => filesOf(n, l.node).some((f) => l.re.test(f));
-  /** The lines of one night. The PPG of the ring has a line only in a night that holds it. */
-  const lanesOf = (n) => LANES.filter((l) => !l.spare || holds(n, l));
+  const lanesOf = (n) => LANES.filter((l) => !l.near || holds(n, l));
 
   /** The files that a click hands over, from the rule of the monitor. */
   const filesFor = (n, node) => MON.nightFiles(n, node, MON.pickRecording(n).rec).files;
@@ -92,7 +97,7 @@ const ANA = (() => {
   function readsOf(n, c) {
     if (!c.open) return [];
     const files = filesFor(n, c.node);
-    return lanesOf(n).filter((l) => l.k !== 'Glucose' && files.some((f) => l.re.test(f)));
+    return lanesOf(n).filter((l) => l.k !== 'Glucose' && (!l.by || l.by(c.node)) && files.some((f) => l.re.test(f)));
   }
   const laneName = (l, all) => (all.filter((x) => x.k === l.k).length > 1 ? `${l.k} of the ${l.dev}` : l.k);
   function sayHtml(n, c) {
@@ -101,7 +106,9 @@ const ANA = (() => {
     if (!c.open) return `${name}: ${esc(c.word)}. ${c.why ? esc(c.why) + (/[.]$/.test(c.why) ? ' ' : '. ') : ''}It cannot open with this night.`;
     const reads = readsOf(n, c),
       all = lanesOf(n);
-    const what = reads.length ? `reads ${reads.map((l) => esc(laneName(l, all))).join(', ')}.` : 'reads the log of the packets, which has no line here.';
+    const files = filesFor(n, c.node),
+      logs = files.length > 0 && files.every((f) => /_(PMDARRIVAL|CLOCK)\.csv$/.test(f));
+    const what = reads.length ? `reads ${reads.map((l) => esc(laneName(l, all))).join(', ')}.` : `reads ${logs ? 'the log of the packets' : 'a file'} that has no line here.`;
     return `${name} ${what} <button type="button" data-open="${esc(c.id)}">Open in a new window</button>`;
   }
 
@@ -128,7 +135,7 @@ const ANA = (() => {
   function inputsHtml(n, tl, W, reads) {
     const all = lanesOf(n),
       narrow = W < 500,
-      L = narrow ? 64 : 130,
+      L = narrow ? 74 : 130,
       lh = narrow ? 21 : 23,
       H = all.length * lh + 18,
       span = tl && tl.t1 > tl.t0 ? tl.t1 - tl.t0 : 0,
@@ -164,7 +171,7 @@ const ANA = (() => {
         here && !(parts && parts.length)
           ? `<rect x="${X(0)}" y="${y + 3}" width="${wide}" height="${lh - 8}" rx="2" fill="none" stroke="var(--sig)" stroke-dasharray="4 3"/><text x="${X(0) + 8}" y="${y + 15}">${tl === null && l.keys.length ? '…' : 'times not known'}</text>`
           : `<rect x="${X(0)}" y="${y + 3}" width="${wide}" height="${lh - 8}" fill="url(#hatch)" opacity=".6"/>${(parts || []).map(([a, b]) => `<rect x="${X(a).toFixed(1)}" y="${y + 3}" width="${Math.max(1, X(b) - X(a)).toFixed(1)}" height="${lh - 8}" rx="2" fill="var(--sig)"/>`).join('')}`;
-      g += `<g opacity="${!reads || reads.includes(l) ? 1 : 0.25}"><title>${esc(say[i])}</title><text class="l" x="0" y="${y + 15}">${l.k}${narrow ? (l.spare ? ' ring' : '') : ` <tspan fill="var(--text3)">${l.dev}</tspan>`}</text>${body}</g>`;
+      g += `<g opacity="${!reads || reads.includes(l) ? 1 : 0.25}"><title>${esc(say[i])}</title><text class="l" x="0" y="${y + 15}">${l.k}${narrow ? (l.near ? ` ${l.near}` : '') : ` <tspan fill="var(--text3)">${l.dev}</tspan>`}</text>${body}</g>`;
     });
     const no =
       tl === null || shift != null
@@ -264,7 +271,8 @@ const ANA = (() => {
       timer = 0,
       busy = false,
       toastT = 0;
-    const runs = {};
+    const runs = {},
+      land = WB.lander();
     const { $, put, get, fail, run } = WB.shell({ draw: () => {}, own: 'The night below stays as the page read it.' });
     function toast(text, bad) {
       $('toast').className = bad ? 'err' : '';
@@ -357,6 +365,7 @@ const ANA = (() => {
           put('tr', trendHtml(t));
           put('trRule', ruleText(t.rules));
           put('cpap', cpapHtml(t));
+          land();
         })
         .catch((e) => {
           if (/^status 404$/.test(e.message)) ['tr', 'cpap'].forEach((id) => put(id, `<p>${st('none', 'No trends yet: the daily job did not write them.')}</p>`));
@@ -392,6 +401,7 @@ const ANA = (() => {
         // A night can get its verdict while the page is open, so only a verdict stays.
         for (const k of Object.keys(MON.NIGHT_SOLID)) if (MON.NIGHT_SOLID[k].state !== 'ok') delete MON.NIGHT_SOLID[k];
         show(true);
+        land();
       } catch (e) {
         wait = e.net ? ERR_MS : 0;
         $('first').hidden = true;
