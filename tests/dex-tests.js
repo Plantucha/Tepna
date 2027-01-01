@@ -147712,7 +147712,7 @@
         var kA = kpi(Object.assign({}, bare, { ageEntered: true, expRmssd: 40 }));
         T.eq('KPI · a null rMSSD grades neutral against an entered age norm too', JSON.stringify(tile(kA, 'rMSSD')), '["neutral","—","No value for rMSSD"]');
         var kA2 = kpi(Object.assign({}, ctrl, { tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 1, dispRm: 5 }));
-        T.eq('KPI · CONTROL a measured rMSSD still grades against that norm', (tile(kA2, 'rMSSD') || [])[0], 'ok');
+        T.eq('KPI · a measured rMSSD keeps its value and takes no colour from that norm', (tile(kA2, 'rMSSD') || []).slice(0, 2), ['neutral', '5 ms']);
         T.eq(
           'hrStat · a null grades neutral, and a measured 0 still grades',
           JSON.stringify([cap.hrStat(null), cap.hrStat(NaN), cap.hrStat(0), cap.hrStat(60), cap.hrStat(90), cap.hrStat(120)]),
@@ -147812,8 +147812,12 @@
           T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Whole record · parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
           T.eq('page at 300 ms · the badge stays in each place' + who, pg.badge, [true, true, true]);
         });
-        T.eq('CONTROL · page at 45 ms with an age has one colour in all four places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok']);
-        T.eq('CONTROL · page at 20 ms with an age is `bad` in all four places', rmPage(20, true).colour, ['--status-concern', 'bad', 'bad', 'bad']);
+        /* Tern #32975 · no published limit fits a short-record rMSSD, so no value of it has a colour. */
+        [45, 20].forEach(function (v) {
+          var pg = rmPage(v, true);
+          T.eq('page at ' + v + ' ms with an age · no place has a colour', pg.colour, ['--text3', 'neutral', 'neutral', 'neutral']);
+          T.eq('page at ' + v + ' ms with an age · each place keeps the value', pg.value, [v + ' ms', v + ' ms', String(v)]);
+        });
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral']);
         T.eq('page at 45 ms in a record that doubts its beats · no place has a colour', rmPage(45, true, { hrvLowConfidence: true, hrvLowConfidenceReason: 'R' }).colour, [
@@ -147905,18 +147909,18 @@
           return [(tile(kpi(rr), 'SDNN') || [])[0], (rowOf(rr, 'SDNN') || [])[0], (/rs-val (\w+)">[^<]*<\/div><div class="rs-label">SDNN</.exec(profEl('heroWrap').innerHTML) || [])[1]].join(' ');
         };
         T.eq(
-          '#20332 · SDNN has one limit pair on the tile, the row and the hero',
+          'SDNN has no colour on the tile, the row and the hero, at each side of the two old limits',
           [29.9, 30, 32, 49.9, 50].map((v) => sdPage(v)),
-          ['bad bad bad', 'warn warn warn', 'warn warn warn', 'warn warn warn', 'ok ok ok']
+          Array(5).fill('neutral neutral neutral')
         );
         T.eq('#20332 · a record that is too short gives an SDNN no colour in the three places', sdPage(32, 'ultra-short'), 'neutral neutral neutral');
         T.eq('#20465 · a record under 2 min, or with no known length, gives it none either', sdPage(32, 'insufficient'), 'neutral neutral neutral');
-        T.eq('#20465 · in a whole night the row has no colour and the tile keeps its class', sdPage(50, 'full', true).split(' ').slice(0, 2), ['ok', 'neutral']);
+        T.eq('#20465 · in a whole night the row and the tile have no colour', sdPage(50, 'full', true).split(' ').slice(0, 2), ['neutral', 'neutral']);
         T.eq('#20332 · an absent SDNN is not a bad one, and the hero leaves it out', sdPage(null), 'neutral neutral ');
-        /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
+        /* #20251 F4 · an rMSSD of 0 is a legal value, so the row prints it. Its logarithm does not exist, so
            the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
         var pgZ = Object.assign({}, ctrl, { rmssd: 0, dispRm: 0, lnrmssd: null, tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 39 });
-        T.eq('page at 0 ms · the rMSSD row grades it', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['bad', '0']);
+        T.eq('page at 0 ms · the rMSSD row prints it and gives it no colour', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['neutral', '0']);
         T.eq(
           'page at 0 ms · the ln(rMSSD) row has no value and no class',
           [0, 1, 3].map((i) => (rowOf(pgZ, 'ln(rMSSD)') || [])[i]),
