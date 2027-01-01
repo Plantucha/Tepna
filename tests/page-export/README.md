@@ -37,7 +37,7 @@ The exit code is 0 for a pass, 1 for a fault and 2 when the test could not look.
 ## A new number on a page
 
 1. Run the app with `--suggest out.json`. The log names each place with no rule.
-2. If an export holds the number, add a rule to `rules/<app>.mjs`: `at` is the end of the class path, `t` takes the number, and `to` names the field.
+2. If an export holds the number, add a rule to `rules/<app>.mjs`. In it, `at` is the end of the class path. `t` takes the number, and `to` names the field.
 3. If no export holds it, the rule says so with `none: '<reason>'`.
 4. If the text is no result, the rule says `skip: '<reason>'`, and `known/<app>.json` lists the text. Take the line from `out.json`.
 5. Run the app again.
@@ -54,4 +54,4 @@ The job is not a required check. The author reads a red before the merge, and re
 
 - The test repairs nothing, and it says nothing about the correctness of a number. Two places that share one mistake agree.
 - `guard.mjs` stops each read below `uploads/`.
-- The work folder needs about 400 MB on a disk. A folder in memory is refused; `--work` names another one.
+- The work folder needs about 400 MB on a disk. The test refuses a folder in memory. `--work` names another one.
