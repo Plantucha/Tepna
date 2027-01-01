@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="25a6cd2f8104" data-compute-hash="692b8223fb7f">
+<html lang="en" data-manifest-hash="e27bb033e641" data-compute-hash="dd389456bfc0">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9XuVYIkjLMqeJA1YuTk/mu9YQm5FGq5X/yXQY+Yw/rY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vfNfzymk0s7cDJGlF2is/EyVP/drF3WTBhOKZg5k7fk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-PmUR9XQks+maRLJlHcnU3GXKDcmhrAbHxbuY41uFBAU=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vfNfzymk0s7cDJGlF2is/EyVP/drF3WTBhOKZg5k7fk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v6.0.0</title>
@@ -4399,6 +4399,15 @@ main .gc .now { position: absolute; top: 14px; right: 16px; white-space: nowrap;
 .now b { color: var(--text); font-size: 15px; }
 .now small { margin-left: 7px; color: var(--text3); font-size: 11.5px; font-weight: 400; }
 .gr svg { display: block; width: 100%; overflow: visible; }
+/* The words of a small chart are large against its lines (`--k` is its scale), so the words below the plot go down and the name above it goes up. At full size they stay. */
+.gr text.ax-d { transform: translateY(max(0px, calc(13px / var(--k, 1) - 14px))); }
+.gr text.ax-d2 { transform: translateY(max(0px, calc(26px / var(--k, 1) - 28px))); }
+/* The name below the numbers of a dot chart goes further, so it stays clear of them. */
+.gr text.ax-n { transform: translateY(max(0px, calc(26px / var(--k, 1) - 33px))); }
+.gr text.ax-u { transform: translateY(min(0px, calc(13px - 13px / var(--k, 1)))); }
+.gr svg:has(.ax-d) { margin-bottom: max(0px, calc(13px - 14px * var(--k, 1))); }
+.gr svg:has(.ax-n) { margin-bottom: max(0px, calc(26px - 33px * var(--k, 1))); }
+.gr svg:has(.ax-d2) { margin-bottom: max(0px, calc(26px - 28px * var(--k, 1))); }
 .gc .tl-foot { margin: 6px 0 0; }
 .hx-line { margin: 10px 2px 0; }
 .lg { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0 0 7px; color: var(--text2); font-size: 12px; }
@@ -4513,7 +4522,7 @@ body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr));
 body.dx-paper main .ov-tile { padding: 10px; }
 body.dx-paper main .chart-grid { gap: 0 10px; }
 body.dx-paper main .chart-card.gc:not(#_) { padding: 7px 12px 5px; row-gap: 0; margin-bottom: 10px; }
-body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin: 0 auto; }
+body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin-inline: auto; }
 body.dx-paper main .chart-card.gc .gr svg:is([viewBox^="0 0 6"], [viewBox^="0 0 7"], [viewBox^="0 0 8"], [viewBox^="0 0 9"]) { width: 100%; }
 body.dx-paper main .hx-none { min-height: 110px; }
 /* A gray print shows no hue: the second line of a chart has long dashes and the third has dots, in the key too. */
@@ -8436,7 +8445,7 @@ main #heroTop .ev { margin-right: 6px; }
           'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
           'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
           'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
-          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare drawnGridShare readings ' +
           'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
           'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
           'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
@@ -13763,7 +13772,7 @@ main #heroTop .ev { margin-right: 6px; }
         const x = Math.max(X0 - 20 + half, Math.min(W - 4 - half, X(d)));
         if (x - half < edge + 8) continue;
         edge = x + half;
-        h += `<text x="${x.toFixed(1)}" y="${y0 + H - 6}" text-anchor="middle">${w}</text>`;
+        h += `<text class="ax-d" x="${x.toFixed(1)}" y="${y0 + H - 6}" text-anchor="middle">${w}</text>`;
       }
     }
     return h;
@@ -13931,13 +13940,13 @@ main #heroTop .ev { margin-right: 6px; }
       }
       if (kind !== 'day' && i % each === 0) {
         const mid = kind === 'range' ? x : x + (bw - 6) / 2;
-        h += `<text x="${mid.toFixed(1)}" y="${H - (under.length ? 21 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
-        if (under.length) h += `<text x="${mid.toFixed(1)}" y="${H - 6}" text-anchor="middle">${under[i]}</text>`;
+        h += `<text class="ax-d" x="${mid.toFixed(1)}" y="${H - (under.length ? 21 : 6)}" text-anchor="middle">${esc(lab[i])}</text>`;
+        if (under.length) h += `<text class="ax-d2" x="${mid.toFixed(1)}" y="${H - 6}" text-anchor="middle">${under[i]}</text>`;
       }
     });
     if (kind === 'day')
       for (const d of dayStops(lab[0], lab[n - 1], phone.matches ? 4 : 5))
-        h += `<text x="${(X0 + 1 + (d - x0 + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="${d === lab[0] ? 'start' : 'middle'}">${dayWord(d, lab[n - 1] - lab[0])}</text>`;
+        h += `<text class="ax-d" x="${(X0 + 1 + (d - x0 + 0.5) * bw).toFixed(1)}" y="${H - 6}" text-anchor="${d === lab[0] ? 'start' : 'middle'}">${dayWord(d, lab[n - 1] - lab[0])}</text>`;
     html(el, svg(W, H, h, titleOf(el)));
     const card = el.closest('.gc');
     card.classList.remove('hx-void');
@@ -13980,12 +13989,12 @@ main #heroTop .ev { margin-right: 6px; }
       svg(
         W,
         H,
-        `<text x="4" y="13">${esc(yl)}</text><text x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
+        `<text class="ax-u" x="4" y="13">${esc(yl)}</text><text class="ax-n" x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
           steps(lo, hi, 3)
             .map((v) => `<text x="${X0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${minus(v)}</text>`)
             .join('') +
           steps(a, b, 4)
-            .map((v) => `<text x="${X(v).toFixed(1)}" y="${H - 22}" text-anchor="middle">${minus(v)}</text>`)
+            .map((v) => `<text class="ax-d" x="${X(v).toFixed(1)}" y="${H - 22}" text-anchor="middle">${minus(v)}</text>`)
             .join('') +
           q
             .map(

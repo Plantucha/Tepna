@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3da520c0a132" data-compute-hash="d47878db9770">
+<html lang="en" data-manifest-hash="adf8e941478e" data-compute-hash="7db1e43c977b">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-E7DpYoWCq4G01yoa7rodOx8ErPkG04ggwsMFTE/h5o8=' 'sha256-GWDcevVUe+fXRfCmPb3zIyWChViMCu1v2VJEDdEDoWU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-Tr4WQxa32d08V/Esg8YA0KkkflwEE1aUabWsPw2x/2Y=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-ahmZ2xJ2JBWlDwHmEchmL0Fc3VJ6IhCppn2rMhwF2tk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-E7DpYoWCq4G01yoa7rodOx8ErPkG04ggwsMFTE/h5o8=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KzX7Zg7a6dLCw/fGxoeIr6WlxeG3f1y4fl3/8UjZQ9Y=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-Tr4WQxa32d08V/Esg8YA0KkkflwEE1aUabWsPw2x/2Y=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-ahmZ2xJ2JBWlDwHmEchmL0Fc3VJ6IhCppn2rMhwF2tk=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fAiyiACVj3cJWk55ed+Ew6kYxY2o9Nf7k4of9WjCRvc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v6.0.0</title>
@@ -6879,6 +6879,73 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   main .tbl-wrap { overflow: visible !important; }
 }
 </style>
+<style data-inline-src="dex-around.css">/* dex-around.css: the look of dex-around-render.js (a signal around an event, and nights as rows).
+   Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 */
+:root { --da-thin: rgba(169, 186, 203, .26); --da-chance: rgba(255, 190, 92, .5); --da-mid: #3de0d0; --da-q0: #17212c; --da-q1: #14414a; --da-q2: #17646a; --da-q3: #1f9490; --da-q4: #3de0d0; --da-i0: #a9bacb; --da-i1: #eaf4fb; --da-i2: #fff; --da-i3: #041820; --da-i4: #041820; }
+body.light { --da-thin: rgba(58, 78, 101, .24); --da-chance: rgba(190, 120, 10, .45); --da-mid: #0d8077; --da-q0: #edf2f7; --da-q1: #c5e3e1; --da-q2: #86c5c1; --da-q3: #1d7f79; --da-q4: #07484a; --da-i0: #3a4e65; --da-i1: #0f1923; --da-i2: #0f1923; --da-i3: #fff; --da-i4: #fff; }
+.da-say { margin: 0 0 12px; color: var(--text2); font-size: 14px; }
+.da-say b { color: var(--text); font-variant-numeric: tabular-nums; }
+.da-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.da-row > .tl-foot { margin: 0; align-self: center; }
+.da-name { font-size: 13px; }
+.da-name > b { display: block; font-weight: 600; }
+.da-name p { margin: 6px 0 0; color: var(--text2); }
+.da-name p b { color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.da-name small { color: var(--text3); font-size: 11.5px; }
+.da-plot { position: relative; padding-left: 40px; }
+.da-plot svg { display: block; width: 100%; height: 170px; overflow: hidden; }
+.da-plot svg path { fill: none; vector-effect: non-scaling-stroke; }
+.da-ticks { position: absolute; top: 0; left: 0; width: 32px; height: 170px; }
+.da-ticks span { position: absolute; right: 0; transform: translateY(-50%); color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.da-plot svg .da-grid { stroke: var(--chart-grid); }
+.da-plot svg .da-thin { stroke: var(--da-thin); stroke-width: 1; }
+.da-few .da-plot svg .da-thin { stroke: var(--text3); }
+.da-plot svg .da-mid { stroke: var(--da-mid); stroke-width: 2.5; }
+.da-plot svg .da-chance { fill: var(--da-chance); }
+.da-plot svg .da-zero { stroke: var(--chart-axis); stroke-dasharray: 4 4; }
+.da-foot { padding: 0; border: 0; }
+.da-secs { position: relative; height: 18px; color: var(--text3); font-size: 11px; }
+.da-secs span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.da-secs span:last-child { transform: translateX(-100%); }
+.da-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; color: var(--text2); font-size: 12px; }
+.da-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.da-legend i { font-style: normal; }
+.da-k1 { width: 20px; border-top: 1px solid var(--text3); }
+.da-k2 { width: 20px; border-top: 3px solid var(--da-mid); }
+.da-k3 { width: 20px; height: 12px; border-radius: 2px; background: var(--da-chance); }
+.da-sq { width: 16px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--border2); }
+.da-scroll { overflow-x: auto; }
+.da-scroll .da-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.da-scroll .da-wide { min-width: 900px; }
+.da-scroll .da-table :is(th, td) { height: 32px; padding: 0; border: 0; border-radius: 3px; color: var(--text3); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1.15; text-align: center; text-transform: none; }
+.da-scroll .da-table th:first-child { position: sticky; left: 0; width: 82px; background: var(--surface); color: var(--text2); text-align: left; white-space: nowrap; }
+.da-scroll .da-table .da-now th { color: var(--text); font-weight: 700; }
+.da-scroll .da-table td small { display: block; white-space: nowrap; color: var(--text2); font-size: 10px; }
+.da-scroll .da-table .da-total { width: 72px; padding-right: 2px; color: var(--text); text-align: right; }
+.da-scroll .da-table td.da-why { padding: 0 8px; color: var(--text2); text-align: left; }
+.da-sq.da-part, .da-scroll .da-table td.da-part { background: repeating-linear-gradient(135deg, var(--border2) 0 1px, transparent 1px 6px); }
+.da-scroll .da-table td.da-part { color: var(--text); }
+.da-part > span { display: inline-block; padding: 0 3px; border-radius: 3px; background: var(--surface); }
+.da-sq.da-q0, .da-scroll .da-table td.da-q0 { background: var(--da-q0); } .da-sq.da-q1, .da-scroll .da-table td.da-q1 { background: var(--da-q1); } .da-sq.da-q2, .da-scroll .da-table td.da-q2 { background: var(--da-q2); } .da-sq.da-q3, .da-scroll .da-table td.da-q3 { background: var(--da-q3); } .da-sq.da-q4, .da-scroll .da-table td.da-q4 { background: var(--da-q4); }
+.da-scroll .da-table td.da-q0 { color: var(--da-i0); } .da-scroll .da-table td.da-q1 { color: var(--da-i1); } .da-scroll .da-table td.da-q2 { color: var(--da-i2); } .da-scroll .da-table td.da-q3 { color: var(--da-i3); } .da-scroll .da-table td.da-q4 { color: var(--da-i4); }
+@media (max-width: 760px) {
+  .da-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .da-foot .da-name { display: none; }
+  .da-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .da-name p { margin: 0; }
+  .da-plot svg, .da-ticks { height: 140px; }
+  .da-secs span:nth-child(2), .da-secs span:nth-child(4) { display: none; }
+  /* The page sets the padding of each table cell on a phone with `!important`. */
+  .da-scroll .da-table :is(th, td) { padding: 0 !important; letter-spacing: 0 !important; }
+  .da-scroll .da-table td.da-why { padding: 0 8px !important; }
+  .da-scroll .da-table th:first-child { width: 76px; }
+  .da-scroll .da-table .da-total { width: 46px; }
+}
+@media print {
+  .da-scroll .da-table td, .da-legend i, .da-plot svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .da-row, .da-scroll .da-table tr { break-inside: avoid; }
+}
+</style>
 <style data-inline-src="dex-load.css">/* Copyright 2026 Michal Planicka
    SPDX-License-Identifier: Apache-2.0
    DEX LOAD — the style of dex-load-render.js, one for all apps. That file names the marks of the page source. */
@@ -9666,7 +9733,7 @@ body.dx-paper .chart-wrap:has(rect[fill$="-1)"]) .legend-item + .legend-item .le
           'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
           'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
           'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
-          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare drawnGridShare readings ' +
           'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
           'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
           'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
@@ -45381,6 +45448,299 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
   window.DexTimeline = { create, clock, gaps, hatches, at, counts, plot, reasonText };
 })();
 </script>
+<script data-inline-src="dex-around-render.js">/*
+ * dex-around-render.js: two chart forms that the Dex apps share (a signal around an event, and nights as rows)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. The page gives finished events and the signal of each second. This file cuts the signal around each
+ * event, draws the average of the cuts, and draws the range that the same night gives by chance. No export holds
+ * these numbers. An absent second is null here and stays a hole in the line.
+ *
+ * CHANCE IS THE SAME NIGHT, with the rule of `night-windows.js`: the whole set of events moves round the scored part in
+ * SHIFTS equal steps. A place counts when at least half of the events have a line there, and at least LEAST. Under
+ * MIN_SHIFTS places the card gives the reason and no range.
+ *
+ * The page gives `window.evBadge(label)` or the finished badge markup. Each text goes through `esc` here.
+ */
+(() => {
+  'use strict';
+  const SHIFTS = 80,
+    MIN_SHIFTS = 40,
+    LEAST = 5, // lines under an average
+    A = -60, // seconds of the window, from the event
+    B = 90,
+    BASE = -30, // the level before is the mean from A to here
+    BASE_N = 15, // values that a level needs
+    REST = 15, // seconds after the event before, which the level leaves out
+    LEN = B - A + 1,
+    FULL = 2700; // seconds of signal that give a cell its color
+  const fin = Number.isFinite;
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  const two = (n) => String(n).padStart(2, '0');
+  const sign = (v, d) => {
+    const t = Math.abs(v).toFixed(d);
+    return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t;
+  };
+  const minus = (v) => String(v).replace('-', '−');
+
+  // ── a signal around an event ────────────────────────────────────────────
+  /** The seconds from A to B around `t`, or null when a step of the clock lies between them. Only [from, to) counts. */
+  function cut(x, series, t) {
+    if (x.seams.some((s) => s > t + A && s <= t + B)) return null;
+    const out = Array.from({ length: LEN }, (_, i) => {
+      const s = t + A + i;
+      return s >= x.from && s < x.to && fin(series[s]) ? series[s] : null;
+    });
+    return out.some(fin) ? out : null;
+  }
+  /** The same line as a change from its level before the event. `free` is the first second that the event before leaves quiet. */
+  function change(line, free) {
+    if (!line) return null;
+    const base = line.filter((v, i) => i <= BASE - A && i + A >= free && fin(v));
+    if (base.length < BASE_N) return null;
+    const mid = base.reduce((a, v) => a + v, 0) / base.length;
+    return line.map((v) => (fin(v) ? v - mid : null));
+  }
+  function average(lines) {
+    return Array.from({ length: LEN }, (_, i) => {
+      const a = lines.map((l) => l[i]).filter(fin);
+      return a.length < LEAST ? null : a.reduce((p, v) => p + v, 0) / a.length;
+    });
+  }
+  const quantile = (a, q) => (a.length ? [...a].sort((x, y) => x - y)[Math.round(q * (a.length - 1))] : null);
+  /** The second and the value of the highest (`way` 1) or lowest (-1) point of a line. */
+  function top(line, way) {
+    let k = -1;
+    line.forEach((v, i) => {
+      if (fin(v) && (k < 0 || way * (v - line[k]) > 0)) k = i;
+    });
+    return k < 0 ? null : { v: line[k], s: k + A };
+  }
+  /** `pass(shift)` for each place of the night, and only the places that count. */
+  function placements(span, used, pass) {
+    const out = [];
+    for (let k = 1; k <= SHIFTS; k++) {
+      const m = pass((span * k) / (SHIFTS + 1));
+      if (m.n >= LEAST && 2 * m.n >= used) out.push(m);
+    }
+    return out;
+  }
+  /* `x` is { at, ends, ox, hr, from, to, seams }: the second of each event and of its end, the two signals by second,
+     the scored part, and the steps of the clock. */
+  function around(all) {
+    /* An event outside the scored part has no signal, and the move round that part would give it a false place. */
+    const own = all.at.map((t, i) => i).filter((i) => all.at[i] >= all.from && all.at[i] < all.to),
+      x = { ...all, at: own.map((i) => all.at[i]), ends: own.map((i) => all.ends[i]) };
+    /* The dip before counts here also when it is outside that part: its recovery can reach into the level. */
+    const free = own.map((i) => (i && fin(all.ends[i - 1]) ? all.ends[i - 1] + REST - all.at[i] : A));
+    const ox = x.at.map((t) => cut(x, x.ox, t)).filter(Boolean);
+    const pulse = (shift) => {
+      const span = x.to - x.from;
+      return x.at.map((t, i) => change(cut(x, x.hr, x.from + ((((Math.round(t + shift) - x.from) % span) + span) % span)), free[i])).filter(Boolean);
+    };
+    const hr = x.hr ? pulse(0) : [];
+    const out = { dips: x.at.length, noHr: !x.hr || !x.hr.some(fin), ox, hr, oxMean: null, hrMean: null, low: null, peak: null, chance: null };
+    if (ox.length >= LEAST) {
+      out.oxMean = average(ox);
+      out.low = top(out.oxMean, -1);
+    }
+    if (hr.length >= LEAST) {
+      out.hrMean = average(hr);
+      out.peak = top(out.hrMean, 1);
+      const P = placements(x.to - x.from, hr.length, (shift) => {
+        const l = pulse(shift);
+        return { n: l.length, l };
+      }).map((m) => average(m.l));
+      const tops = P.map((p) => top(p, 1)).filter(Boolean);
+      const edge = (q) =>
+        Array.from({ length: LEN }, (_, i) => {
+          const a = P.map((p) => p[i]).filter(fin);
+          return a.length < MIN_SHIFTS ? null : quantile(a, q);
+        });
+      out.chance =
+        tops.length < MIN_SHIFTS
+          ? { count: tops.length, peak: null }
+          : {
+              count: tops.length,
+              peak: quantile(
+                tops.map((t) => t.v),
+                0.95
+              ),
+              lo: edge(0.05),
+              hi: edge(0.95)
+            };
+    }
+    return out;
+  }
+
+  /** One panel: the name and the number at the left, the lines at the right. */
+  function panel(o) {
+    const all = o.lines
+      .flat()
+      .concat(o.mid || [], o.band ? o.band.lo.concat(o.band.hi) : [])
+      .filter(fin);
+    if (!all.length) return `<div class="da-row"><div class="da-name"><b>${esc(o.name)}</b>${o.ev}</div><p class="tl-foot">${esc(o.none)}</p></div>`;
+    const lo = Math.min(o.lo, ...(all.length > 400 ? [quantile(all, 0.002)] : all)),
+      hi = Math.max(o.hi, ...(all.length > 400 ? [quantile(all, 0.998)] : all)),
+      pad = (hi - lo) * 0.05,
+      Y = (v) => +(100 - (100 * (v - lo + pad)) / (hi - lo + 2 * pad)).toFixed(1),
+      step = [2, 5, 10, 20, 50].find((s) => (hi - lo) / s <= 5) || 100,
+      ticks = [];
+    for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
+    /* A second with the value of both neighbors adds no corner, so it is not written. */
+    const path = (l) => l.map((v, i) => (!fin(v) ? '' : !fin(l[i - 1]) ? `M${i} ${Y(v)}h.01` : v === l[i - 1] && v === l[i + 1] ? '' : `L${i} ${Y(v)}`)).join('');
+    let band = '';
+    if (o.band) {
+      const run = [];
+      o.band.lo.forEach((v, i) => {
+        if (!fin(v)) return;
+        if (run.length && run[run.length - 1].at(-1) === i - 1) run[run.length - 1].push(i);
+        else run.push([i]);
+      });
+      const edge = (r, l) => r.map((i) => `${i} ${Y(l[i])}`).join('L');
+      band = run.map((r) => `<path class="da-chance" d="M${edge(r, o.band.hi)}L${edge([...r].reverse(), o.band.lo)}Z"/>`).join('');
+    }
+    return (
+      `<div class="da-row"><div class="da-name"><b>${esc(o.name)}</b>${o.ev}<p>${o.big == null ? '<b>—</b>' : `<b>${esc(o.big)}</b> ${esc(o.unit)}`}</p><small>${esc(o.small)}</small></div>` +
+      `<div class="da-plot"><div class="da-ticks">${ticks.map((t) => `<span style="top:${Y(t)}%">${o.signed && t > 0 ? '+' : ''}${minus(t)}</span>`).join('')}</div>` +
+      `<svg viewBox="0 0 ${LEN - 1} 100" preserveAspectRatio="none" role="img" aria-label="${esc(o.aria)}">${ticks.map((t) => `<path class="da-grid" d="M0 ${Y(t)}H${LEN - 1}"/>`).join('')}` +
+      `${o.lines.map((l) => `<path class="da-thin" d="${path(l)}"/>`).join('')}${band}${o.mid ? `<path class="da-mid" d="${path(o.mid)}"/>` : ''}<path class="da-zero" d="M${-A} 0V100"/></svg></div></div>`
+    );
+  }
+  const few = (count) => `The range of chance is absent: ${count} of ${SHIFTS} other places in this night count, and ${MIN_SHIFTS} are the minimum.`;
+  /** The inside of the card. `o` is { measured, weak }: the badge of the oxygen and the badge of the pulse change. */
+  function drawAround(r, o) {
+    const many = r.ox.length >= LEAST,
+      p = r.peak,
+      c = r.chance,
+      dips = (n) => `${n} dip${n === 1 ? '' : 's'}`;
+    let say;
+    if (!many) say = `<b>${dips(r.ox.length)}</b> ${r.ox.length === 1 ? 'is' : 'are'} too few for an average. Each line is one dip.`;
+    else if (!p)
+      say = r.hr.length
+        ? `Only ${dips(r.hr.length)} ${r.hr.length === 1 ? 'has' : 'have'} a pulse level before. An average needs ${LEAST}.`
+        : r.noHr
+          ? 'The pulse has no average: the file has no pulse value.'
+          : 'No dip has a pulse level before, so the pulse has no average.';
+    else
+      say =
+        (p.s >= 0
+          ? `The pulse rises by <b>${p.v.toFixed(1)} bpm</b> on average, ${p.s} s after the lowest oxygen. `
+          : `The average pulse is highest ${-p.s} s before the lowest oxygen, <b>${p.v.toFixed(1)} bpm</b> above its level. `) +
+        (c.peak == null ? few(c.count) : `In 95 of 100 chance placements, the highest point stays under ${c.peak.toFixed(1)} bpm. `) +
+        o.weak;
+    const ends = [A, BASE, 0, -BASE, 60, B].map((t) => `<span style="left:${((100 * (t - A)) / (LEN - 1)).toFixed(1)}%">${t === 0 ? 'lowest oxygen' : `${sign(t, 0)} s`}</span>`).join('');
+    return (
+      `<p class="da-say">${say}</p><div class="da-around${many ? '' : ' da-few'}">` +
+      panel({
+        name: 'Oxygen',
+        ev: o.measured,
+        big: r.low ? r.low.v.toFixed(1) : null,
+        unit: '%',
+        small: many ? 'lowest point of the average' : `no average under ${LEAST} dips`,
+        lo: 90,
+        hi: 98,
+        lines: r.ox,
+        mid: r.oxMean,
+        aria: `Oxygen around ${dips(r.ox.length)}`,
+        none: 'No dip has an oxygen value around it.'
+      }) +
+      panel({
+        name: 'Pulse, change',
+        ev: o.weak,
+        big: p ? sign(p.v, 1) : null,
+        unit: 'bpm',
+        small: p ? 'highest point of the average' : `no average under ${LEAST} dips`,
+        signed: true,
+        lo: -5,
+        hi: 10,
+        lines: r.hr,
+        mid: r.hrMean,
+        band: c && c.peak != null ? c : null,
+        aria: `Change of the pulse around ${dips(r.hr.length)}`,
+        none: r.noHr ? 'No line: the file has no pulse value.' : 'No dip has a pulse level before it, so this signal has no line.'
+      }) +
+      `<div class="da-row da-foot"><div class="da-name"></div><div class="da-plot"><div class="da-secs">${ends}</div></div></div></div>` +
+      `<p class="da-legend"><span><i class="da-k1"></i>one dip (oxygen ${r.ox.length}, pulse ${r.hr.length}, of ${r.dips})</span>` +
+      (many ? '<span><i class="da-k2"></i>average of these dips</span>' : '') +
+      (c && c.peak != null ? '<span><i class="da-k3"></i>range that chance gives at each second</span>' : '') +
+      '</p>' +
+      `<p class="tl-foot">${
+        many
+          ? `The pulse is the change from its mean between ${-A} and ${-BASE} s before the lowest oxygen. That mean leaves out the dip before and ${REST} s after it. A dip with fewer than ${BASE_N} values there has no pulse line. ` +
+            (c && c.peak != null
+              ? `For the amber range, the same dips move round the night in ${SHIFTS} equal steps. Compare the highest point with the value in the first sentence. The range holds for each second alone. `
+              : '') +
+            `A rise does not say that the dip is the cause. A line stops where the signal is absent. The average stops where fewer than ${LEAST} lines have signal.`
+          : `From ${LEAST} dips the card shows the average and the range of chance.`
+      }</p>`
+    );
+  }
+
+  // ── nights as rows, hours as columns ────────────────────────────────────
+  /** One cell for each hour of the clock: the seconds with a value, and the events. The key is the hour since 1970. */
+  function hours(x) {
+    const out = new Map(),
+      cell = (s) => {
+        const k = Math.floor((x.t0 + s * 1000) / 3600000);
+        if (!out.has(k)) out.set(k, { sec: 0, v: 0 });
+        return out.get(k);
+      };
+    for (let s = Math.max(0, Math.ceil(x.from)); s < x.to; s++) {
+      const c = cell(s);
+      if (fin(x.series[s])) c.sec++;
+    }
+    for (const s of x.at) if (s >= x.from && s < x.to) cell(s).v++;
+    return out;
+  }
+  /** The hours of the day in use, in the order of a night: the first one follows the longest stretch with no hour in use. */
+  function columns(used) {
+    const has = (h) => used.has((h + 24) % 24);
+    let from = 12,
+      most = 0;
+    for (let h = 0; h < 24; h++) {
+      if (has(h) || !has(h - 1)) continue;
+      let n = 1;
+      while (n < 24 && !has(h + n)) n++;
+      if (n > most) {
+        most = n;
+        from = h + n;
+      }
+    }
+    return Array.from({ length: 24 - most }, (_, i) => (from + i) % 24);
+  }
+  /* `o` is { cols, rows, steps, digits, unit, total }. A row is { name, now, cells, reason, total, sub }, and `cells` has one
+     item for each column: null for no signal, or { v, sec }. A row with a reason draws no cell. */
+  function grid(o) {
+    const rate = (v) => o.steps.filter((s) => v >= s).length,
+      most = o.steps.length - 1;
+    const cell = (r, c, i) => {
+      const at = `${r.name}, ${two(o.cols[i])}:00`;
+      if (!c || !c.sec) return `<td class="da-no" title="${esc(at)} · no signal, or not recorded">–</td>`;
+      const v = c.v.toFixed(o.digits),
+        min = c.sec < 60 ? 'under 1 min' : `${Math.floor(c.sec / 60)} min`;
+      if (c.sec < FULL) return `<td class="da-part" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}"><span>${v}<small>${min}</small></span></td>`;
+      return `<td class="da-q${rate(c.v)}" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}">${v}</td>`;
+    };
+    const body = o.rows
+      .map(
+        (r) =>
+          `<tr${r.now ? ' class="da-now" aria-current="true"' : ''}><th scope="row">${esc(r.name)}</th>` +
+          (r.reason ? `<td class="da-why" colspan="${o.cols.length}">${esc(r.reason)}</td>` : r.cells.map((c, i) => cell(r, c, i)).join('')) +
+          `<td class="da-total"><b>${r.total == null ? '—' : esc(r.total)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</td></tr>`
+      )
+      .join('');
+    return (
+      `<div class="da-scroll"><table class="da-table${o.cols.length > 14 ? ' da-wide' : ''}"><thead><tr><th></th>${o.cols.map((h) => `<th scope="col">${two(h)}</th>`).join('')}<th scope="col" class="da-total">${esc(o.total)}</th></tr></thead><tbody>${body}</tbody></table></div>` +
+      `<p class="da-legend">${[0, ...o.steps].map((s, i) => `<span><i class="da-sq da-q${i}"></i>${i === 0 ? `under ${o.steps[0]}` : i > most ? `${s} or more` : `${s} to under ${o.steps[i]}`}</span>`).join('')}<span>${esc(o.unit)}</span></p>` +
+      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min of signal: the number and its minutes, with no color</span><span><i class="da-no">–</i>no signal, or not recorded</span></p>`
+    );
+  }
+
+  window.DexAround = { SHIFTS, MIN_SHIFTS, LEAST, FULL, A, B, cut, change, average, placements, around, drawAround, hours, columns, grid };
+})();
+</script>
 <script data-inline-src="oxydex-look-render.js">(function(){var __M=(globalThis.__dexEsm=globalThis.__dexEsm||(function(){var reg={},cache={};function require(n){if(Object.prototype.hasOwnProperty.call(cache,n))return cache[n];var f=reg[n];if(!f)throw new Error('ESM bundle: module not found: '+n);var ex={};cache[n]=ex;f(require,ex);return ex;}return{define:function(n,f){reg[n]=f;},require:require};})());__M.define("oxydex-look-render.js",function(__require,__exports){
 /*
  * oxydex-look-render.js: the pages of OxyDex
@@ -45397,6 +45757,7 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
     body = doc.body,
     P = window.DexParts,
     { create, clock } = window.DexTimeline,
+    AR = window.DexAround,
     fin = Number.isFinite;
   const $ = (id) => doc.getElementById(id);
   const esc = (v) => window.escHTML(String(v));
@@ -46022,12 +46383,13 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
   function nightPage() {
     if (!N.sp) {
       put('oxNightTime', none('The time line needs the value of each second. An export does not hold them for this night.'));
-      put('oxNightCards', '');
+      put('oxNightCards', grid());
     } else {
       put('oxNightTime', '<div id="oxTl"></div>');
       put(
         'oxNightCards',
-        `<div class="ox-g21">${card('oxNear', 'Oxygen, ten minutes around the blue line', 'Mean SpO₂', 'Amber: a counted dip of 4 %.')}${card('oxDip', 'Selected dip', '', 'The start is the first value 4 % below the usual level before the dip.')}</div>`
+        `<div class="ox-g21">${card('oxNear', 'Oxygen, ten minutes around the blue line', 'Mean SpO₂', 'Amber: a counted dip of 4 %.')}${card('oxDip', 'Selected dip', '', 'The start is the first value 4 % below the usual level before the dip.')}</div>` +
+          grid()
       );
       if (!TL)
         TL = create({
@@ -46077,7 +46439,100 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
     bars('oxTrend', list, 'Dips of 4 % per hour on the last days', { every: Math.ceil(list.length / 5) });
   }
 
+  /* ── nights as rows ── */
+  const WHY = { 'no-measured-spo2': 'the file has no oxygen value', 'under-60-measured-seconds': 'under 60 seconds have an oxygen value' };
+  /** Why a night has no ODI-4. */
+  const noOdi = (n) => 'No result: ' + (WHY[(n.absentReasons || {}).odi4] || 'the night has no ODI-4 value') + '.';
+  const DAY = 864e5;
+  /** The part of the night that the numbers use, in seconds from its start. */
+  const scored = (x) => {
+    const s = x.n.settle;
+    return { from: Math.ceil(x.from), to: s && s.applied && fin(s.computeEndMs) ? Math.min(x.total, Math.floor((s.computeEndMs - x.t0) / 1000) + 1) : x.total };
+  };
+  /** The start of a day written YYYY-MM-DD, or null when the text is no day of the calendar. */
+  function dayMs(text) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text || '');
+    if (!m) return null;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return new Date(t).toISOString().slice(0, 10) === text ? t : null;
+  }
+  /** One row of the hour table: its cells by hour of the clock, or the reason that it has none. */
+  function hourRow(n) {
+    const x = read(n),
+      name = new Date(dayMs(n.date)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''),
+      row = { name, now: n === N.n, total: n.odi4 && fin(n.odi4.rate) ? n.odi4.rate.toFixed(1) : null, reason: '', by: new Map() };
+    if (x.noOx || row.total == null) row.reason = x.noOx ? NO_OX : noOdi(n);
+    else if (!x.sp) row.reason = 'An export does not hold the value of each second.';
+    else if (x.t0 == null) row.reason = 'The file has no start time.';
+    else {
+      const all = AR.hours({ t0: x.t0, series: x.sp, ...scored(x), at: x.ev.map((e) => ((fin(e.e.tMs) ? e.e.tMs : e.e.startTMs) - x.t0) / 1000) });
+      if (all.size > 24) row.reason = 'The recording has more than 24 hours of the clock.';
+      else for (const [k, c] of all) row.by.set(k % 24, c);
+    }
+    return row;
+  }
+  /** The order of two nights of one day. A night with no start time comes last. */
+  const byStart = (a, b) => (a.t0Ms == null || b.t0Ms == null ? (a.t0Ms == null) - (b.t0Ms == null) : a.t0Ms - b.t0Ms);
+  /** The dips of each hour, 14 days with the selected night. A day with no recording keeps its place. */
+  function grid() {
+    const dated = LIST.filter((x) => dayMs(x.date) != null);
+    if (LIST.length < 2) return '';
+    const shell = (html, foot) =>
+      `<div class="ox-g1">${card('oxHours', 'Oxygen dips of 4 % in each hour', 'ODI-4', foot).replace('<div id="oxHours"></div>', `<div id="oxHours">${html}</div>`)}</div>`;
+    if (!dated.includes(N.n)) return shell(none('The selected file has no date, so its night has no place in the table.'), '');
+    const at = (x) => dayMs(x.date),
+      days = dated.map(at),
+      last = Math.min(Math.max(...days), Math.max(at(N.n), Math.min(...days) + 13 * DAY)),
+      rows = [];
+    for (let t = last - 13 * DAY; t <= last; t += DAY) {
+      const own = dated.filter((x) => at(x) === t).sort(byStart);
+      if (own.length) for (const n of own) rows.push(hourRow(n));
+      else if (rows.length) rows.push({ name: hourRow({ date: new Date(t).toISOString().slice(0, 10) }).name, total: null, reason: 'Not recorded.', by: new Map() });
+    }
+    if (rows.filter((r) => r.reason !== 'Not recorded.').length < 2) return shell(none('No other night in these 14 days, so there is nothing to compare.'), '');
+    const used = new Set();
+    for (const r of rows) for (const h of r.by.keys()) used.add(h);
+    if (!used.size) return shell(none('No night in these 14 days has the value of each second. An export does not hold them.'), '');
+    const cols = AR.columns(used);
+    return shell(
+      '<p class="da-say">Each row is one night. Each cell is the count of dips in one hour of the clock.</p>' +
+        AR.grid({ cols, rows: rows.map((r) => ({ ...r, cells: cols.map((h) => r.by.get(h) || null) })), steps: [3, 6, 9, 12], digits: 0, unit: 'dips', total: 'ODI-4' }),
+      'A gray pattern marks an hour with less signal, as in the first and the last hour of a night. A dash is not a zero. The last column is the ODI-4 of the night, in dips per hour. It ends a dip and counts the time by its own rule, so the cells and the minutes do not always give the same value. All nights have the same color scale. The colors only show more or less, and they give no grade.'
+    );
+  }
+
   // ── Oxygen ──────────────────────────────────────────────────────────────
+  /** The signals around the lowest oxygen of each dip. */
+  function aroundDips() {
+    const ev = N.ev.filter((x) => fin(x.e.tMs)).sort((a, b) => a.e.tMs - b.e.tMs),
+      why = N.noOx
+        ? NO_OX
+        : !N.sp
+          ? 'This chart needs the value of each second. An export does not hold them for this night.'
+          : N.t0 == null
+            ? 'The file has no start time, so no dip has a place here.'
+            : !(N.n.odi4 && fin(N.n.odi4.rate))
+              ? noOdi(N.n)
+              : !N.ev.length
+                ? 'No dip of 4 % on this night.'
+                : !ev.length
+                  ? 'The result does not hold the time of the lowest oxygen.'
+                  : '';
+    const html = why
+      ? none(why)
+      : AR.drawAround(
+          AR.around({
+            at: ev.map((x) => Math.round((x.e.tMs - N.t0) / 1000)),
+            ends: ev.map((x) => x.b),
+            ox: N.sp,
+            hr: N.hr,
+            ...scored(N),
+            seams: (N.n.clockSeams || []).map((s) => (s.atMs - N.t0) / 1000)
+          }),
+          { measured: badge('Mean SpO₂'), weak: window.MetricRegistry ? window.MetricRegistry.badge('experimental') : '' }
+        );
+    return `<div class="ox-g1">${card('oxAround', 'Around each oxygen dip', '', why ? '' : '“Post-Dip HR Response” in the CSV file uses another rule: it compares the pulse 60 s after the lowest oxygen with the pulse at that second. The number here is the highest point of the average, so the two can differ.').replace('<div id="oxAround"></div>', `<div id="oxAround">${html}</div>`)}</div>`;
+  }
   let allDips = false;
   function oxygenPage() {
     const n = N.n,
@@ -46114,7 +46569,7 @@ __exports.BLOCKS_USED = BLOCKS_USED; __exports.seriesToSignal = seriesToSignal; 
     const src = doc.querySelector('[data-old="SBII"], [data-old="pRED-3p"]')
       ? '<p class="tl-foot">SBII and pRED-3p, with their five groups: Hui 2024, Respirology, 4,485 people of the SHHS study.</p>'
       : '';
-    put('oxOxyCards', src + g + l + t);
+    put('oxOxyCards', src + g + l + aroundDips() + t);
     const heur = window.MetricRegistry ? window.MetricRegistry.badge('heuristic') : '';
     if (ev.length) {
       const lo = Math.min(...ev.map((x) => x.e.nadir)) - 1,
