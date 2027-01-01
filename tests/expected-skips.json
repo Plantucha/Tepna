@@ -79,6 +79,7 @@
       "CPAPDex — an absent pulse cell does not remove a desaturation :: CpapRender.oximetryCard · the absent-pulse card legs",
       "CPAPDex · one band table grades the hero, the tiles, the table and the guide (GREBE-CPAP F1 to F3, JAY-CPAP-1 to 4) :: the night page legs",
       "CPAPDex · one night, seven readings that were wrong (CPAP-L1 to L7) :: the history tile legs",
+      "CPAPDex charts — the signals around each dip, and the events of each hour by night :: the legs on the charts of CPAPDex",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.cpapClinicalSummary",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderHistory",
       "CPAPDex usage — the mask-on label draws mask-on hours, never the recording envelope :: CpapRender.renderKPIs",

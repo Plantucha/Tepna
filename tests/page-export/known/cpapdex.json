@@ -228,11 +228,13 @@
    "# to # cmH₂O",
    "ODI (#%) @ #nyCards.cx-cards>.card>.card-h ODI (#%)",
    "ODI (#%) of the Last Nights",
+   "dips of # % or more, from the oximeter of the machine",
    "minutes of #"
   ],
   "reason, method or limit": [
    "Green below # amber # to # red # or more, limits for adults.",
    "Half of the mask-on time is at P# or below, and # % is at P# or below.",
+   "Hour # starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening. A night that starts between midnight and noon has the date of the day before. The other cards give the date of its start.",
    "The first bar also holds events under # s.",
    "limit <#",
    "limit ≥#",
@@ -248,6 +250,7 @@
    "— @ #oxCards.cx-cards>.card>.cx-none Dips in Each Hour",
    "— @ #oxCards.cx-cards>.card>.cx-none ODI (#%) of the Last Nights",
    "— @ #oxCards.cx-cards>.card>.cx-none Residual AHI of the Last Nights",
+   "— @ #oxMore.cx-sum>.card>.cx-none Around Each Oxygen Dip",
    "— @ #prCards.cx-cards>.card>.cx-none Time at Each Leak",
    "— @ #prCards.cx-cards>.card>.cx-none Time at Each Pressure",
    "— @ #prMore.cx-sum>.card>.cx-none Pressure on the Range of the Machine",
@@ -319,6 +322,7 @@
    "<# @ tbody>tr>td Residual AHI",
    "<# @ tbody>tr>td T#",
    "># % @ tbody>tr>td Mask on",
+   "hour #",
    "— @ tbody>tr>td #th-%ile Pressure",
    "— @ tbody>tr>td Artifact desats",
    "— @ tbody>tr>td EPR Delta",
@@ -380,6 +384,33 @@
    "#% on-device.",
    "Apache-#",
    "© # @ .dxl>.dxl-seg>span p-shell>.main-content>.dxl>.dxl-seg>span"
+  ],
+  "key of a chart": [
+   "# or more",
+   "# to under #",
+   "under #",
+   "under # min with the mask on: the number and its minutes, with no color",
+   "– @ .da-legend>span>.da-no Events in Each Hour of the Last Nights"
+  ],
+  "method of a chart": [
+   "From # dips the card shows the average and the range of chance.",
+   "The pulse is the change from its mean between # and # s before the lowest oxygen. That mean leaves out the dip before and # s after it. A dip with fewer than # values there has no pulse line. For the amber range, the same dips move round the night in # equal steps. Compare the highest point with the value in the first sentence. The range holds for each second alone. A rise does not say that the dip is the cause. A line stops where the signal is absent. The average stops where fewer than # lines have signal."
+  ],
+  "name of a row": [
+   "Fri # Jun",
+   "Mon # Jun",
+   "Sat # Jun",
+   "Sun # Jun",
+   "Thu # Jun",
+   "Tue # Jun",
+   "Wed # Jun"
+  ],
+  "scale of a chart": [
+   "# @ .da-plot>.da-ticks>span Around Each Oxygen Dip",
+   "+# @ .da-plot>.da-ticks>span Around Each Oxygen Dip",
+   "+# s @ .da-plot>.da-secs>span Around Each Oxygen Dip",
+   "−# @ .da-plot>.da-ticks>span Around Each Oxygen Dip",
+   "−# s @ .da-plot>.da-secs>span Around Each Oxygen Dip"
   ]
  }
 }
