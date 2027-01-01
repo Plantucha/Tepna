@@ -256,11 +256,10 @@ def page(shell: str, part: str, name: str) -> str:
     The frame has one source, so a new link or a new icon reaches each page."""
     for slot in _SLOTS:
         pat = rf"<!--{slot}-->.*?<!--/{slot}-->"
-        new = re.search(pat, part, re.S)
-        if not new or not re.search(pat, shell, re.S):
+        new, old = re.search(pat, part, re.S), re.search(pat, shell, re.S)
+        if not new or not old:
             raise LookupError(f"{name}: no slot {slot}")
-        text = new.group(0)
-        shell = re.sub(pat, lambda _m, text=text: text, shell, count=1, flags=re.S)
+        shell = shell[: old.start()] + new.group(0) + shell[old.end() :]
     link = f'href="{name}"'
     if link not in shell or ' aria-current="page"' not in shell:
         raise LookupError(f"{name}: no link in the navigation")
