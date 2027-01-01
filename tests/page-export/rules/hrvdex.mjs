@@ -464,7 +464,7 @@ const rowOf = (x) => CUR.whens.get(x.row.replace(/ · synthetic$/, '')),
   OLD = 'no export has a name for it';
 
 /* The range that stands before a value of the summary names its line. */
-const SUM = { 'range from 35 ms': '_rmssd', 'range from 60 ms': '_sdnn', 'range 0.4–2.5': 'd_lfhf', 'range below 150': 'd_si', 'range to 2.10': 'd_bap' },
+const SUM = { 'range from 35 ms': '_rmssd', 'range 0.4–2.5': 'd_lfhf', 'range below 150': 'd_si', 'range to 2.10': 'd_bap' },
   sumOf = (x, T) => SUM[(T[T.indexOf(x) - 1]?.t || '').replace(/^far outside, /, '')];
 
 export const rules = [
