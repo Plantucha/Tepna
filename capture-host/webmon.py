@@ -9,6 +9,7 @@
 # Endpoints:
 #   GET  /                     -> monitor.html
 #   GET  /workbench            -> workbench.html, the opening page of the workbench (+ its .css and .js)
+#   GET  /workbench-sessions   -> the nights and their recordings, in the frame of the opening page
 #   GET  /api/summary          -> the fields of /api/state that the opening page draws
 #   GET  /api/state            -> remembered devices (+ live status), stream metadata, adapter
 #   POST /api/scan             -> discover advertising devices (bonding.scan)
@@ -794,15 +795,22 @@ def make_app(
     async def workbench_file(req):
         name = req.path.rsplit("/", 1)[1]
         no_cache = {"Cache-Control": "no-cache, must-revalidate"}
-        if name == "workbench-shared.js":
-            text = await asyncio.to_thread(_workbench_part, name, _workbench.shared_script)
+        cuts = {"workbench-shared.js": _workbench.shared_script, "workbench-nights.js": _workbench.nights_script}
+        if name in cuts:
+            text = await asyncio.to_thread(_workbench_part, name, cuts[name])
             return web.Response(text=text, content_type="text/javascript", headers=no_cache)
         if name == "workbench.css":
             text = await asyncio.to_thread(_workbench_part, name, _workbench.shared_style)
             with open(os.path.join(_HERE, name), encoding="utf-8") as fh:
                 text += fh.read()
             return web.Response(text=text, content_type="text/css", headers=no_cache)
-        file = name if name == "workbench.js" else "workbench.html"
+        if name in _workbench.PAGES:
+            files = []
+            for file in ("workbench.html", f"{name}.html"):
+                with open(os.path.join(_HERE, file), encoding="utf-8") as fh:
+                    files.append(fh.read())
+            return web.Response(text=_workbench.page(*files, name), content_type="text/html", headers=no_cache)
+        file = name if "." in name else f"{name}.html"
         return web.FileResponse(os.path.join(_HERE, file), headers=no_cache)
 
     async def summary_get(_req):
@@ -2996,7 +3004,7 @@ def make_app(
                 # Caddy strips /monitor. The alias gives the same page on a direct origin.
                 web.get(f"{prefix}/{name}", workbench_file)
                 for prefix in ("", "/monitor")
-                for name in ("workbench", "workbench.css", "workbench.js", "workbench-shared.js")
+                for name in _workbench.FILES
             ),
             web.get("/api/summary", summary_get),
             web.get("/api/state", state),
