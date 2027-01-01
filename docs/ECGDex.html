@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="bdd29709406e" data-compute-hash="8d4069d4fc41">
+<html lang="en" data-manifest-hash="66c5a68910fe" data-compute-hash="3985d4279146">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-lFnLevjJqH4cYFJUDGM5GLJl1VdGO7lHHYYMgo34l5Y=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+3YfFEBmXP22l/mdedZVX49UOcNi3Uu+O6r5npxDEI=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-XC5jacBkYhaY/G4QV0cN1hnm2YPT5ZveidphThY3OOo=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+3YfFEBmXP22l/mdedZVX49UOcNi3Uu+O6r5npxDEI=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI=' 'sha256-xnVvgG8+BqeuVpwt1nz+YrS5FM7fnlCUBMrw+IpO2Tg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v6.0.0</title>
@@ -26055,6 +26055,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
      Three conditions, all necessary — the shape `PATAlign.findAnchors` uses, for the same reason: a
      bare threshold fires repeatedly across one long turn, and every extra hit on the SAME movement is
      a correlated vote, not an independent one. */
+  /* The movement-onset threshold (rule and lines posted before the runs, board #20220 and #21476). */
+  const ONSET_TRIM_PASSES = 3;
+  const ONSET_MEDIAN_FACTOR = 8;
+  const ONSET_FLOOR_MG = 8;
   function _movementOnsets(grid, dtSec, opts) {
     opts = opts || {};
     const kSigma = opts.sigma != null ? opts.sigma : 3;
@@ -26083,26 +26087,35 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        a candidate beside it. With no coverage array, the refusal count shows only when one occurred. */
     const cov = opts.covered && opts.covered.length === n ? opts.covered : null;
     const known = (i) => (!cov || !!cov[i]) && Number.isFinite(grid[i]);
-    let m = 0;
+    const cells = new Float64Array(n);
     let nStat = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      m += grid[i];
-      nStat++;
+    for (let i = 0; i < n; i++) if (known(i)) cells[nStat++] = grid[i];
+    const seen = cells.subarray(0, nStat);
+    /* mean + k·SD, and never the MAD. A MAD-based threshold was tried and REJECTED: MAD tracks the
+       quiet baseline, which on a differenced (jerk) grid is almost zero, so the threshold collapses and
+       the detector fired 713 times in one night instead of 29. The tail this distribution carries is
+       the SIGNAL, and a threshold that ignores it is not robust, it is blind.
+       One strong movement must not own that tail. On made-up nights of 8 h, one get-up 20 times as
+       strong as the others lifted a single mean + 3·SD above 80 of 81 planted movements. So the sum runs
+       again with each cell cut at the last threshold. One hour of strong movement still hides the rest.
+       A still night has no tail, and noise crosses its own mean + 3·SD: 229 to 572 onsets with no
+       movement at all. Two floors stop that. One is a multiple of the median cell. The other is
+       `opts.floor` in the unit of the grid, for a still sensor whose median cell is 0. */
+    let thr = Infinity;
+    for (let pass = 0; pass <= ONSET_TRIM_PASSES; pass++) {
+      let m = 0;
+      for (const x of seen) m += Math.min(x, thr);
+      m /= nStat || 1;
+      let v = 0;
+      for (const x of seen) {
+        const d = Math.min(x, thr) - m;
+        v += d * d;
+      }
+      thr = m + kSigma * (Math.sqrt(v / (nStat || 1)) || 1);
     }
-    m = nStat ? m / nStat : 0;
-    /* mean + k·SD. A MAD-based threshold was tried and REJECTED: MAD tracks the quiet baseline, which
-       on a differenced (jerk) grid is almost zero, so the threshold collapses and the detector fired
-       713 times in one night instead of 29. The tail this distribution carries is the SIGNAL, and a
-       threshold that ignores it is not robust, it is blind. */
-    let v = 0;
-    for (let i = 0; i < n; i++) {
-      if (!known(i)) continue;
-      const d = grid[i] - m;
-      v += d * d;
-    }
-    const sd = (nStat ? Math.sqrt(v / nStat) : 0) || 1;
-    const thr = m + kSigma * sd;
+    seen.sort();
+    if (nStat) thr = Math.max(thr, ONSET_MEDIAN_FACTOR * seen[nStat >> 1]);
+    if (opts.floor != null) thr = Math.max(thr, opts.floor);
     const out = [];
     let last = -Infinity;
     let nRefused = 0;
@@ -26206,8 +26219,12 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        detector's local-maximum test read it as quiet. The twin in `ppgdex-dsp.js` tracks the same
        flag beside its own grid, for the same reason and under the parity gate. */
     const _mvCov = new Uint8Array(_mvN);
-    for (let i = 1; i < N; i++) {
-      const d = Math.abs(vm[i] - vm[i - 1]);
+    /* The difference spans about 20 ms at each sample rate. Between two neighbour samples the same
+       movement is four times smaller at 200 Hz than at 50 Hz, and the noise is not, so the threshold
+       hid it. Below 75 Hz the span is one sample. */
+    const _mvLag = Math.max(1, Math.round(fs / 50));
+    for (let i = _mvLag; i < N; i++) {
+      const d = Math.abs(vm[i] - vm[i - _mvLag]);
       if (!Number.isFinite(d)) continue;
       const g = Math.floor((i / fs + off) / _mvDt);
       if (g >= 0 && g < _mvN) {
@@ -26215,7 +26232,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         if (d > _mvGrid[g]) _mvGrid[g] = d;
       }
     }
-    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov });
+    const movementOnsets = _movementOnsets(_mvGrid, _mvDt, { covered: _mvCov, floor: ONSET_FLOOR_MG });
 
     const rracc = _rraccEpochs(vm, fs, off);
     const hi = rracc.filter((e) => e.conf === 'high'),
@@ -47750,7 +47767,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   function eventMark(name) {
     if (/^autonomic_surge$/.test(name)) return window.evBadge('CVHR events');
     if (/^stage/.test(name)) return window.evBadge('Total sleep');
-    if (name === 'movement_onset') return window.MetricRegistry.badge('heuristic', 'Movement of the chest sensor above a fixed limit; no test against marked movements yet');
+    if (name === 'movement_onset') return window.MetricRegistry.badge('heuristic', 'Movement of the chest sensor above a limit from this recording; no test against marked movements yet');
     return '';
   }
   function marks() {

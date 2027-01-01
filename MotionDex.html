@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="06d4eae078b5" data-compute-hash="a288f5c9d7a3">
+<html lang="en" data-manifest-hash="686d51a31c95" data-compute-hash="2821c8333141">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BZp6UW3Vp0+vzMORna2lIafAq/sdiUdYOW5GSVH3eNg=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hGk5i5DbZbI9IxeXaPB4gJRuR7Wn9PfeTBFwhsGYYRU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jQy5FgIWQxRUjP1RvY9DKiW3wFDWX4tw6hNK5NU10E0=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BZp6UW3Vp0+vzMORna2lIafAq/sdiUdYOW5GSVH3eNg=' 'sha256-C8fFGVS5BuvdnGGVs7lgOrEqUbGPvvmOiOxEqdxjWjU=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v6.0.0</title>
@@ -8698,9 +8698,11 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
          ⚠ FIGURES RESTATED 2026-09-07. The previous 26 nights / 172 h / 19,193 epochs / MAE 1.01 /
          91.6% predate the cross-device alignment fix of #1042 and were never reproducible from
          committed code; a tier justified by an unreproducible number is the fabricated authority
-         §🎫 exists to prevent. See the correction notice in `papers/acc-respiratory-rate.html`. */
+         §🎫 exists to prevent. See the correction notice in `papers/acc-respiratory-rate.html`.
+         Each figure used the ridge rate. Since 2026-12-31 a rate under 12 /min comes from the autocorrelation
+         peak (`RR_PEAK_UNDER_BRPM`), and no comparison with the CPAP flow covers that part. */
       evidence: 'emerging',
-      cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
+      cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min. That comparison used the ridge rate also under 12 br/min, where the rate now comes from the autocorrelation peak; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
     },
     rateCoverage: {
       label: 'Rate coverage',
@@ -17696,6 +17698,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
      ResMed CPAP `Flow.40ms` breath-by-breath reference:
         MAE 1.10 brpm (95% CI 0.96-1.27), 90.8% within 2 brpm, at 100% coverage;
         MAE 0.63 / 97.2% at 70% coverage, i.e. AT the reference's own 0.74 brpm floor.
+     These figures used the ridge rate for each window. Since 2026-12-31 a window under RR_PEAK_UNDER_BRPM
+     has the rate of the autocorrelation peak, and no comparison with the CPAP flow covers that part.
      The null baseline (predicting the corpus median) scores MAE 1.64 on the same epochs.
 
      ⚠ RESTATED 2026-09-07, and note WHAT IS NOT RESTATED. The previous figures — 26 nights /
@@ -17773,6 +17777,11 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
   var RR_PERIOD_MIN = 0.272,
     RR_PERIOD_AGREE_BRPM = 2,
     RR_PERIOD_SHARE = 1 / 3, // the largest share in 240 noise recordings of 30 min was under this
+    /* A SLOW RATE COMES FROM THE PEAK (board #32793). RR_TAPER_F is 9.6 /min, so the soft high-pass cuts the
+       slow side of a slow peak and moves the ridge up. Made-up irregular breathing of 8 /min with noise read 1.4 to
+       2.0 too high on the ridge, and 0.1 to 0.6 on the autocorrelation peak. From 12 /min up, the ridge stays:
+       there the two agree, and at 25 /min the peak reads 0.2 too low. */
+    RR_PEAK_UNDER_BRPM = 12,
     RR_RUN_MIN = 14; // 7.5 min of breath with no gap: 1100 red-noise nights of 8 h held one run of 13 and none longer
 
   /* The windows with a rate, in runs. A window with no rate ends a run, and so does a step between neighbours
@@ -18270,6 +18279,17 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     return { rr: rr, conf: conf };
   }
 
+  // the rates of the windows that have one
+  function respGiven(series) {
+    return series
+      .filter(function (w) {
+        return w.brpm != null;
+      })
+      .map(function (w) {
+        return w.brpm;
+      });
+  }
+
   /* Per-epoch respiratory rate from the chest ACC.
      → { hasData, epochSec, series:[{tMs,brpm|null,conf}], medianBrpm, coverage, method } */
   function respiratoryRate(chestRows, t0Ms, unit, opts) {
@@ -18343,6 +18363,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     var v = respViterbi(specs, grid, bias);
     var series = [],
       kept = [],
+      peaks = [], // the autocorrelation peak of each window with a rate, without the caller's bias
       nUncovered = 0,
       nAperiodic = 0,
       nSlower = 0;
@@ -18356,6 +18377,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       var covOk = winCov[i] >= RR_MIN_WIN_COVERAGE;
       if (!covOk) nUncovered++;
       var why = null;
+      peaks.push(null);
       if (covOk && v.conf[i] >= confMin) {
         // the ridge without the caller's bias, because the peak carries none
         var per = periodMin > 0 ? respPeriodicity(chans, starts[i], nWin) : null;
@@ -18366,6 +18388,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         else {
           brpm = Math.round(v.rr[i] * 10) / 10;
           kept.push(brpm);
+          if (per) peaks[i] = per.brpm;
         }
       }
       /* ∅ a window that was not recorded has NO confidence, and 0 is a measured one: the tracker's
@@ -18393,6 +18416,16 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       });
       nAperiodic += nWithheld;
     }
+    /* The rule above reads the ridge rates, so a slow night keeps the windows that it kept before. Only then
+       a window whose PEAK is under RR_PEAK_UNDER_BRPM takes the rate of its peak, with the caller's bias. The
+       peak chooses, because the ridge is the value with the error. With `periodMin: 0` there is no peak, so
+       that road keeps the ridge.
+       `conf` stays the share of the spectrum within 1.4 /min of the RIDGE. It says how clear the ridge is,
+       and a rate from the peak can lie outside that band. */
+    series.forEach(function (w, k) {
+      if (w.brpm != null && peaks[k] != null && peaks[k] < RR_PEAK_UNDER_BRPM) w.brpm = Math.round((peaks[k] + bias) * 10) / 10;
+    });
+    kept = respGiven(series);
     var med = null;
     if (kept.length) med = median(kept);
     var recordedWindows = series.length - nUncovered;

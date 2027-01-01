@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="3df97904c0c1" data-compute-hash="368a5559ba59"><head>
+<html lang="en" data-manifest-hash="fcf1efd4449f" data-compute-hash="bfec325cbb89"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bJ+U71zzV3nH8c0Y5OYdZxtzrVqlT5iI9QZllcquaAw=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-ADFl0G17499ZDMQEtNwp/omI9XYL+OvxpiH6fjPG/Jk=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EU0LfmytWW/L8ekwsgNnda6UE5YJ5R2nhGZEpUXIe/M=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W3DUyMudm0ZCzgIW4cFjJ6bX2D3A1o//mf4JCkaxiPE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cYNPSc5Wazr15oVmeUCG3KALBWpHJbj0QrCkrtpoxVM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -7845,7 +7845,7 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
                     Tri Index, all spectral power + LF/HF + nu, SD1/SD2/area, Baevsky SI
      emerging     : nonlinear / fragmentation / surrogates — DFA α1, SampEn, decel/accel cap,
                     PIP/IALS/PSS/PAS, RSA proxy, resp rate, vagal eff, SDNN-Z
-     experimental : composites — Coherence score, rMSSD vs baseline,
+     experimental : composites — rMSSD vs baseline,
                     ANS SNS/PSNS, balances, ABS, clean signal
      heuristic    : SNS/PSNS over pNN50; population projections — VO₂ estimates (ANS age + BP proxies
                     REMOVED 2026-06-21, external-review WP-A)
@@ -8051,7 +8051,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
     pas: { label: 'PAS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in alternation segments' },
 
     /* ── EXPERIMENTAL — Welltory-style / PulseDex composites ───────────────── */
-    coherence: { label: 'Coherence', unit: '', goodDirection: 'up', depth: 'research', evidence: 'experimental', cite: 'PulseDex-native coherence — internal composite' },
     rmssdVsBaseline: {
       label: 'rMSSD vs baseline',
       unit: '×',
@@ -8187,8 +8186,8 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
        `evBadge(h, false)`. Six of its 23 headers resolved to nothing and drew no disc (row
        `2026-12-01-six-welltory-columns-have-no-pulsedex-registry-row`). The row reads the cause as six
        missing registry entries; that is wrong for all six. Every one of these metrics was already in
-       the registry — `coherence`, `ansSns`, `ansPsns` and `hr` — under the fleet's
-       own shorter labels ('Coherence', 'ANS SNS', …), and Welltory writes its own longer header for the
+       the registry — `ansSns`, `ansPsns` and `hr` — under the fleet's
+       own shorter labels ('ANS SNS', …), and Welltory writes its own longer header for the
        same quantity. So the gap is the header-to-id mapping, exactly as `'mean interval'` above, and
        an alias adds no tier: it points a rendered label at the entry that already owns it. The other
        two unbadged headers are 'Date' and 'Time', which `_META_DENY` denies on purpose.
@@ -8198,7 +8197,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
        2026-12-24 (#19931): the page does not show those columns. */
     'ans balance(sns)': 'ansSns',
     'ans balance(psns)': 'ansPsns',
-    'coherence index': 'coherence',
     /* Welltory's per-measurement mean HR, which is the quantity `hr` owns (the 'mean hr' alias three
        keys up points at the same entry). The tier grades the METRIC, and the table's PulseDex row and
        Welltory reference row hold the same quantity from two producers. */
@@ -8294,7 +8292,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
     'δ rmssd': 'cmpDRmssd',
     'rmssd ratio': 'cmpRmssdRatio',
     'transit-time variability': 'cmpPttv',
-    coherence: 'coherence',
     'rmssd vs baseline': 'rmssdVsBaseline',
     'ans sns': 'ansSns',
     'ans psns': 'ansPsns',
@@ -10655,7 +10652,7 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
   /* The rows that read the cut series. On a long record the composites read window medians, which never
      held a run window, so they carry no share. */
   const PD_CUT_ROWS = 'SDNN|rMSSD|pNN50|NN50|CV|SD1|SD2|SD1/SD2|Ellipse Area|Tri Index|TINN|Decel Cap|Accel Cap|PIP|IALS|PSS|PAS'.split('|');
-  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|Coherence|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
+  const PD_WHOLE_ON_SHORT = 'ln(rMSSD)|Baevsky SI|ANS SNS|ANS PSNS|SNS bal|PSNS bal|ABS|PNS Effic|SNS/PSNS over pNN50|VO₂ adj|VO₂max Est|SDNN Z|rMSSD vs baseline'.split('|');
   /** The excluded share, for the note beside one published value. Empty when the value read every beat. */
   const pdCutNote = (r, label) =>
     r && !r.hrvReason && r.beatsExcluded > 0 && r.ectopicRuns && (PD_CUT_ROWS.includes(label) || (!r.longRec && PD_WHOLE_ON_SHORT.includes(label)))
@@ -10917,18 +10914,11 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
       psnsBal: +(1 / ratio).toFixed(3)
     };
   }
-  /* ∅ N1-35 — THE GUARD BELONGS AT THE PRODUCER. `cohEst` used to reach a number from nulls: NaN, or
-     100 over a zero SD, where `rm / 0` is Infinity. It is a published surface (`PulseDex._bare`), and a
-     caller outside this file cannot tell a fabricated 100 from a measured one. The estimates of stress
-     and of the HRV Score left on 2026-12-22 (#19919), and those of energy and focus left on 2026-12-24
-     (#19931, D3): each one was a line on SDNN and rMSSD with no source. Do not bring them back. The two
-     in-tree call sites keep their own `_hrvRefused` arm: it names the refusal in `hrvReason`, and the
-     suite pins its shape. */
+  /* THE ESTIMATES ON SDNN AND rMSSD ARE GONE. Stress and the HRV Score left on 2026-12-22 (#19919),
+     energy and focus on 2026-12-24 (#19931, D3), and the coherence on 2026-12-25 (#25062 sheet 12, owner
+     #25469). It was min(100, 70 × rMSSD/SDNN), a function of SD1/SD2, which the page already shows: white
+     noise read 93 and a regular 0.1 Hz sine read 43. Do not bring them back. */
   const _estOk = (v) => typeof v === 'number' && isFinite(v);
-  function cohEst(rm, sd) {
-    if (!_estOk(rm) || !_estOk(sd) || sd <= 0) return null; // `rm / 0` is Infinity, which used to clamp to a perfect 100
-    return Math.round(Math.min(100, (rm / sd) * 100 * 0.7));
-  } // PulseDex-native — Welltory Coherence index is not derivable from summary HRV (R²≈0)
   // VO2 / BP / cognitive
   function vo2Base(hrRest, hrmax) {
     return (15.3 * hrmax) / hrRest;
@@ -13574,8 +13564,8 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
      premature beat stands beside every difference has `rmssd: null` and keeps its SDNN. Both roads
      gave the whole column to `medianOf`, whose sort ranks null as 0. Measured on a made-up night with
      21 such windows of 36: coherence 61 became 0, and ln rMSSD became null under the reason of a
-     median that is 0. rMSSD, SDNN and pNN50 share one population, because the coherence and the
-     other ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
+     median that is 0. rMSSD, SDNN and pNN50 share one population, because the
+     ratios divide one by another. `pick` is the window nearest to the median rMSSD, and 0 when
      no window holds one. `read` of `of` is the share, and it travels with the medians. */
   function pdWindowMedians(wins) {
     const held = [];
@@ -14149,7 +14139,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
 
     let win = null,
       dispRm = rm,
-      dispSd = sdnn,
       repSeg = _hv,
       repBrk = _hb,
       repTMin = null,
@@ -14177,7 +14166,8 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
            COVERAGE annotates, and a record in two stretches is the first case. An `ectopic-run` is the
            second: PU-4 keeps the median over the windows the run did not touch, so the test names the two
            discontinuity reasons and nothing else. The cross-night trend reads `dispRm`, `dispSd` and
-           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls. */
+           `lnrmssd` directly, so the refusal reaches the baseline through these three nulls.
+           The SDNN median left this road with the coherence (#25469). `pulsedex-app.js` still computes it. */
         /* The representative window is a PICK over the window population, never a published
            figure, so it reads the median even where the record refuses to publish one. A null here
            made the distance to `dispRm` pick the window nearest 0 ms instead. */
@@ -14186,7 +14176,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
         const _rmMedian = _wm.rmssd;
         rmssdWindows = _pdNoMedian ? null : { read: _wm.read, of: _wm.of };
         dispRm = _pdNoMedian ? null : _rmMedian;
-        dispSd = _pdNoMedian ? null : _wm.sdnn;
         const bi = _wm.pick;
         repSeg = win.segs[bi];
         repBrk = win.segBrks[bi];
@@ -14281,7 +14270,7 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
        Three window-median statistics sat here with no reader: `_dispHr`, `dispMeanRR`, and the
        `_cMeanRR` the composite road built from `dispMeanRR`. The node computed the night median HR
        and the night median mean RR, then dropped both. The `disp*` family that survives feeds the
-       composite estimators alone (`cRm`/`cSd`/`cPn`), and no estimator takes a rate or an interval.
+       composite estimators alone (`cRm`/`cPn`), and no estimator takes a rate or an interval.
        The record and the export publish `hr = 60000 / mean(RR)` and `meanRR = mean(RR)` over the
        whole record, and `hrv.time.windowNote` names that convention in words.
        ECGDex and PpgDex publish the epoch median in the same export slot, so the three nodes differ.
@@ -14290,22 +14279,19 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
        data. I removed the dead statistics rather than wiring them: wiring `hr` moves a published
        number against its own note, and wiring `meanRR` disagrees with both siblings. A test group
        pins the convention, so a later session reads this note first. */
-    const cSd = longRec ? dispSd : sdnn,
-      cRm = longRec ? dispRm : rm;
+    const cRm = longRec ? dispRm : rm;
     /* §2e: the composites refuse on the SAME refusal, and `cRm == null` is the test because the
        window medians above can put a number back where the whole-record statistic refused. Two of the
        three refusal reasons carry into those medians and the third drops its own windows:
          · `clock-seam` and `record-discontinuous` — `windowAnalysis` runs under the seam scan, which
-           drops the windows the seam falls in, so `dispRm`/`dispSd` follow the whole-record null (when
+           drops the windows the seam falls in, so `dispRm` follows the whole-record null (when
            every window drops, fewer than 3 remain and the initialiser `dispRm = rm` stands).
          · `ectopic-run` — `windowAnalysis` drops each window that holds a beat of a refused run
            (Tern #11556, PU-4) and lists it on `ectopicRunWindows`, so on a long record the
            composites compute from the median over the windows the run did not touch. The earlier
            form kept those windows, and a median over them held intervals this file manufactured.
-       Feeding null into them fabricates: cohEst → NaN, lnR → −Infinity. The composite is null; the named hrvReason (exported
+       The composite over a null is null; the named hrvReason (exported
        below) explains it. */
-    const _hrvRefused = cRm == null || cSd == null;
-    const coh = _hrvRefused ? null : cohEst(cRm, cSd);
     const sdsdv = _pdNoDiff ? null : sdsd(_hv, _hbD); // §8: SD1/SD2 spread is SDSD (÷N−1), not rMSSD — unified with ECGDex/PpgDex
     /* MET-8c — symbolic dynamics reads the representative window and its own removal mask. A refused
        record refuses it only where that window IS the whole record, the rule DFA and SampEn follow on
@@ -14483,7 +14469,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
          number that says so stayed inside the function. The window road publishes the MEDIAN window
          span, which is the span each admitted band median was drawn over. */
       specSpanSec: sp.spanSec,
-      coherence: coh,
       sns: ans.sns,
       psns: ans.psns,
       snsBal: ans.snsBal,
@@ -15079,7 +15064,6 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
     lfHf,
     nu,
     ansBalance,
-    cohEst,
     vo2Base,
     vo2Adj,
     altVO2Factor,
@@ -15326,18 +15310,11 @@ function seamContextNote(r) {
               ? 'So the whole-record rMSSD, pNN50, SD1 and SD2 show no value. The medians stay: they read only the 5-min windows at or below the same limit' +
                 pdMedianShare(r).replace(' · ', ': ') +
                 '.'
-              : 'So rMSSD, pNN50, SD1, SD2 and the coherence estimate show no value.') +
+              : 'So rMSSD, pNN50, SD1 and SD2 show no value.') +
             ' SDNN and the spectrum read each beat, so they stay, and the early beats are in them.'
         : '∅ ' + n + ' stand beside an early beat, so rMSSD and pNN50 do not read them.'
     );
   }
-  /* A9 — a measured zero, named. The scale's endpoint is not a reading about the heart. */
-  if (r.scoreReason)
-    parts.push(
-      '∅ <b>The coherence estimate refused</b>: ' +
-        words(r.scoreReason) +
-        '. The series holds no dispersion, and this estimate reads the end of its own scale there, 0. The variability rows keep the measured zero, which is a real answer about a real series.'
-    );
   const st = r.seamState;
   if (!parts.length && st && (st.seams === null || st.seams === undefined) && st.reason && st.reason !== 'no-seam-sidecar') {
     parts.push(
@@ -15446,7 +15423,7 @@ function pdRefusalWhy(reason) {
 }
 
 // ─── RENDER NIGHT-TREND GRAPHS ─────────────────────────────────────────────────
-const PX_PAIR_ROWS = ['rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area', 'ln(rMSSD)', 'Coherence', 'PNS Effic', 'SNS/PSNS over pNN50'];
+const PX_PAIR_ROWS = ['rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area', 'ln(rMSSD)', 'PNS Effic', 'SNS/PSNS over pNN50'];
 /* The window count of the trend caption. With no refused window it reads "36 × 5-min windows", the
    text it always had. With one it reads "34 of 36 × 5-min windows · 2 refused (1 clock-seam,
    1 ectopic-run)", so a reader sees that the line has gaps and why. */
@@ -15624,7 +15601,6 @@ const PD_BANDS = {
   rmssd: { dir: 'up', ok: 35, warn: 20 },
   pnn50: { dir: 'up', ok: 15, warn: 5 },
   sdann: { dir: 'up', ok: 50, warn: 30 },
-  coherence: { dir: 'up', ok: 50, warn: 30 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -15833,7 +15809,6 @@ function renderTable(r) {
     ['VO₂ base', r.vo2base == null ? '—' : r.vo2base, 'ml/kg/min', '—', 'neutral', 'Uth–Sørensen HR ratio'],
     ['VO₂ adj', r.vo2adj == null ? '—' : r.vo2adj, 'ml/kg/min', '—', 'neutral', 'HRV-adjusted VO₂ proxy'],
     ['VO₂ GT', r.vo2gt || '—', 'ml/kg/min', 'lab', 'neutral', 'Ground truth (if entered)'],
-    ['Coherence', r.coherence, '0–100', pdNorm('coherence'), pdBand('coherence', r.coherence), 'Welltory-style estimate' + pdMedianShare(r)],
     ['ANS SNS', _ansTxt(r.sns), '0–100', '<40', r.sns == null ? 'neutral' : r.sns <= 40 ? 'ok' : r.sns <= 60 ? 'warn' : 'bad', 'Sympathetic activation'],
     [
       'ANS PSNS',
@@ -15999,7 +15974,7 @@ const WT_COLS = [
 ];
 // Columns of the vendor header that PulseDex does not compute. The CSV keeps the header with an empty
 // cell, and the preview table on the page leaves them out.
-const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'HRV Score', 'Health'];
+const WT_NOT_OURS = ['Stress(HRV)', 'Energy(HRV)', 'Focus', 'Coherence index', 'HRV Score', 'Health'];
 const WT_VIEW_COLS = WT_COLS.filter((h) => !WT_NOT_OURS.includes(h));
 // Extra columns PulseDex measures that Welltory never exports (HRVDex reads by
 // header name and ignores unknown columns, so these ride along safely):
@@ -16050,14 +16025,13 @@ function wtRowObj(r) {
   return {
     Date: iso,
     Time: iso,
-    // Five columns stay empty. PulseDex does not have these four scores: 'Stress(HRV)' and 'HRV Score'
-    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3). 'Health' stays empty
+    // Six columns stay empty. PulseDex does not have these five scores: 'Stress(HRV)' and 'HRV Score'
+    // (owner 2026-12-23, #19919), 'Energy(HRV)' and 'Focus' (#19931, D3), 'Coherence index' (#25469). 'Health' stays empty
     // too: the vendor column can hold a health score, and the PulseDex figure is about the data
     // (#25157). The header keeps them, because
     // the page appends rows to a vendor log that has these columns.
     'ANS balance(SNS)': r.sns,
     'ANS balance(PSNS)': r.psns,
-    'Coherence index': r.coherence,
     CV: r.expCv,
     'Measurement HR': useHr,
     'Mean RR': useRR,
@@ -16982,14 +16956,6 @@ function pxKpiList(r) {
     { l: 'Baevsky SI', v: r.si, s: '', ref: pxRef('si'), c: _triCls(pdBand('si', r.si)), why: rep },
     { l: 'LF/HF', v: r.lfhf, s: '', ref: pxRef('lfhf'), c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)), why: spec },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, ref: 'above 1', c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    {
-      l: 'Coherence',
-      v: r.coherence,
-      s: '0 to 100, called “Coherence” in the export' + (share ? ' · ' + share : ''),
-      ref: pxRef('coherence'),
-      c: _triCls(pdBand('coherence', r.coherence)),
-      why: r.scoreReason || pair
-    },
     { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, ref: 'above −0.5', c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad', why: r.hrvReason },
     {
       l: 'SD1/SD2',
@@ -17004,8 +16970,9 @@ function pxKpiList(r) {
       l: 'VO₂max Est',
       v: r.vo2adj,
       s: 'from the heart rates of the profile',
-      ref: 'from 45',
-      c: r.vo2adj == null ? 'neutral' : r.vo2adj >= 45 ? 'good' : r.vo2adj >= 40 ? 'warn' : 'bad',
+      // No colour and no limit: VO₂max depends on age and sex, and the old limits 45 and 40 had no source.
+      ref: '',
+      c: 'neutral',
       why: r.vo2base == null ? 'no-profile' : pair,
       u: 'ml/kg/min'
     },
@@ -17103,7 +17070,6 @@ const PX_WHY = {
   'premature-beats': 'an early beat stands beside each pair',
   'no-pairs': 'no two kept beats stand side by side',
   'zero-variance': 'each beat interval is the same number',
-  'constant-train': 'each beat interval is the same number',
   'no-span': 'the first or the last beat has no usable clock time',
   'no-breath-peak': 'the frequency result has no clear breathing peak',
   'no-profile': 'the profile holds no heart rates'
@@ -17147,7 +17113,6 @@ const PX_CARD = {
   'ANS PSNS': ['arrow', 'Parasympathetic score'],
   ABS: ['arrow', 'Autonomic balance score'],
   'Vagal Eff': ['pulse', 'rMSSD ÷ heart rate'],
-  Coherence: ['list', 'rMSSD to SDNN score'],
   'N (beats)': ['pulse', 'Beats'],
   'Clean signal': ['check', 'Clean signal'],
   'VO₂max Est': ['pulse', 'VO₂max, estimated']
@@ -17180,7 +17145,7 @@ const pxName = (label) => (Object.hasOwn(PX_CARD, label) ? PX_CARD[label][1] : O
 const PX_PAGES = {
   kpiGrid: ['rMSSD', 'SDNN', 'pNN50', 'Mean HR', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'Coverage', 'Artifacts', 'rMSSD vs baseline'],
   hrvTiles: ['rMSSD', 'SDNN', 'SDANN', 'pNN50', 'Tri Index', 'SDNN Z', 'SD1/SD2', 'DFA α1', 'SampEn', 'Decel Cap'],
-  freqTiles: ['HF Power', 'LF Power', 'Total Power', 'LF/HF', 'HF n.u.', 'ANS SNS', 'ANS PSNS', 'ABS', 'Vagal Eff', 'Coherence'],
+  freqTiles: ['HF Power', 'LF Power', 'Total Power', 'LF/HF', 'HF n.u.', 'ANS SNS', 'ANS PSNS', 'ABS', 'Vagal Eff'],
   qualTiles: ['Coverage', 'Artifacts', 'N (beats)', 'Clean signal'],
   numTiles: ['VO₂max Est']
 };
@@ -17214,7 +17179,7 @@ function renderKpiGridPx(r) {
 // ── MEASUREMENT SUMMARY ────────────────────────────────────────────────────────
 /* Nine values against the ranges of `PD_BANDS`. The words come from the grade of the card, so the summary and
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
-const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2', 'Coherence'];
+const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
 /** Why a window has no values, in words that follow "with". */
 const pxLeft = (c) => PX_LEFT[c] || pxWhy(c);
@@ -22473,7 +22438,6 @@ const {
   lnRReason,
   nu,
   ansBalance,
-  cohEst,
   vo2Adj,
   altitudeVO2,
   periodicBreathingIndex,
@@ -23706,20 +23670,6 @@ function* calcSteps(quiet) {
   const cCv = cSd == null ? null : +((cSd / cMeanRR) * 100).toFixed(2);
   const expSd1 = cRm == null ? null : +sd1(cRm).toFixed(2),
     expSd2 = cSd == null || cRm == null ? null : +sd2(cSd, cRm).toFixed(2);
-  /* The composites refuse on the SAME refusal, mirroring `pulsedex-dsp.js`. `cRm`/`cSd` are null
-     exactly when the variability metrics refused: on a long recording they hold the surviving window
-     medians and survive a seam, and on a short one they ARE the refused whole-record pair. Feeding a
-     null into the estimator fabricates rather than failing — `cohEst` returns NaN. The composite is null and `hrvReason` below names why. */
-  const _hrvRefused = cRm == null || cSd == null;
-  /* A9 (Tern batch 69) — A CONSTANT TRAIN READS THE ENDPOINT OF THE SCORE SCALE. A series with no
-     dispersion answers `cSd` 0 and `cRm` 0, which is a MEASURED zero and not an absence. `cohEst`
-     then returns the end of its own range, 0. That describes the scale's endpoint rather than the
-     heart. The score refuses under its own name, and
-     `scoreReason` carries it to the banner. The variability rows above KEEP the measured zero, which
-     is a real answer about a real series (§∅: a measured zero keeps its grade). */
-  const _constantTrain = !_hrvRefused && (cSd === 0 || cRm === 0);
-  const _scoreRefused = _hrvRefused || _constantTrain;
-  const coh = _scoreRefused ? null : cohEst(cRm, cSd);
   const satP = ans.psns >= 100; // ceiling-saturation flag
   const sd1v = rm == null ? null : +sd1(rm).toFixed(2),
     sd2v = sdnn == null || rm == null ? null : +sd2(sdnn, rm).toFixed(2);
@@ -23956,7 +23906,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
        number that says so stayed inside the function. The window road publishes the MEDIAN window
        span, which is the span each admitted band median was drawn over. */
     specSpanSec: sp.spanSec,
-    coherence: coh,
     sns: ans.sns,
     psns: ans.psns,
     snsBal: ans.snsBal,
@@ -24014,7 +23963,6 @@ altitude factor then sat at 1 without saying whether a height was entered at all
     researchReason: _pdRefuses ? _drop.reason : null,
     repSurvives: _pdRefuses ? _rep.survives : null,
     repReason: _repReason,
-    scoreReason: _constantTrain ? 'constant-train' : null,
     triIdxSpanMin: triIdxSpanMin == null ? null : +triIdxSpanMin.toFixed(1),
     triIdxNorm,
     pip: frag.pip,
