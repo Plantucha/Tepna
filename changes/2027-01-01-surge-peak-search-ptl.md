@@ -12,7 +12,7 @@ ECGDex and PpgDex count heart-rate surges that come 31 to 33 seconds apart. Befo
 - ECGDex uses the same rule for each third of the night. If one third fails it, the change of the surges over the night is absent.
 - In ECGDex, a 5-minute window with such surges and no counted surge stays out of the coupling baseline.
 - For surges of 5 bpm that come 24 to 27 seconds apart, the index falls. It was too low there before too.
-- Both guides and the surge card of ECGDex say that the index can miss surges less than about 30 seconds apart.
+- The index can miss surges less than about 30 seconds apart. Both guides and the surge card of ECGDex say so.
 
 GlucoDex reads the change over the night from an ECGDex file, so its autonomic risk can move for such a night.
 
