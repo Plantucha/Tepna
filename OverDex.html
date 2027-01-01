@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="7be2a4accf2e" data-compute-hash="4fb0a0299f88"><head>
+<html lang="en" data-manifest-hash="b4697e597ca2" data-compute-hash="f062a16afe9a"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4pzmnVfzWiS+z0BRk37RkdOZPvh9aywW8+dhor2UJ+o=' 'sha256-6OgFZdq00SDw/aZrfTyg2Bqp5Q+MZQVSSd5d6rSWD44=' 'sha256-72wMvT00r7T8byVqoxstyROcVw4RerZ90ZbkC1j7DYI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-UcKfQPhz5VrJc3oBci+BmbJ2gsVO5yOrXYVnt9BgJfo=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-X9Sls9l92XuunbaU2/NrLAabtVQKYvljUlR0AhCZK9Q=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-6OgFZdq00SDw/aZrfTyg2Bqp5Q+MZQVSSd5d6rSWD44=' 'sha256-72wMvT00r7T8byVqoxstyROcVw4RerZ90ZbkC1j7DYI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XTss/FJ6oKyPpl+otRA5rZeLL6HUNxRI3PrGOj8/AHg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lGlKjdeClY1xlM2AQvBVqPluP0KWdezSbOhgeWhUU08=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zcj1tZ8KxLFbbQqCkWFtXdBBYKKujHOPkwl0ifVu6Tw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -10308,11 +10308,12 @@ function _overlapCoverage(oxyRecs, cardiacRecs, u, totHrs) {
   var envHrs = declaredBy.length ? _desatUnion(oxyRecs, cardiacRecs, { envelopeOnly: true }).hours : totHrs;
   return {
     basis: declaredBy.length ? 'recorded' : 'envelope',
-    recordedHours: +totHrs.toFixed(2),
-    envelopeHours: +envHrs.toFixed(2),
+    recordedHours: totHrs == null ? null : +totHrs.toFixed(2), // null: shared time of unknown length
+    // An envelope of 0 beside an unknown length is one reading alone: it has no length to state.
+    envelopeHours: envHrs == null || (totHrs == null && !(envHrs > 0)) ? null : +envHrs.toFixed(2),
     // How much of the bracket was actually recorded. Null rather than 1 when the envelope is zero —
     // a ratio with no denominator is unknown, not complete.
-    recordedFrac: envHrs > 0 ? +(totHrs / envHrs).toFixed(3) : null,
+    recordedFrac: totHrs != null && envHrs > 0 ? +(totHrs / envHrs).toFixed(3) : null,
     segments: u && u.merged ? u.merged.length : 0,
     declaredBy: declaredBy.sort()
   };
@@ -10444,21 +10445,33 @@ function fuseApneaEvents(recs, dtMs, gate) {
   //    night overlapping two cardiac recordings is counted ONCE — no
   //    double-counting of events and no inflated AHI denominator. ────────────
   var _u = _desatUnion(oxy, cardiac);
+  /* ∅ An oximeter file with one reading has no length. When that reading lies inside the heart recording, the
+     two share time of unknown length (`pairOverlap` gives `overlapMin: null`). That is not "no overlap", so it
+     has its own reason, and its hours are null and not 0. */
+  var _lengthUnknown =
+    !_u.merged.length &&
+    oxy.some(function (o) {
+      return cardiac.some(function (c) {
+        var p = pairOverlap(o, c);
+        return !!p && p.overlapMin == null;
+      });
+    });
+  var _noHoursReason = _lengthUnknown ? 'overlap-length-unknown' : 'no-overlap';
   if (!_u.merged.length)
     return {
       findings: [],
       confirmedAHI: null,
       /* ∅ A1 (Tern batch 73) — a null index says WHY on every path, so the card and the KPI can
          explain the dash instead of printing a 0 or inventing a verdict. */
-      confirmedAHIReason: 'no-overlap',
+      confirmedAHIReason: _noHoursReason,
       confirmedAHIReportable: false,
       // Same key on this path as on the fused one, so a reader never branches on its presence.
       contributions: null,
-      overlapHours: 0,
+      overlapHours: _lengthUnknown ? null : 0,
       // Same block on the no-overlap path so a reader never has to branch on its presence. A zero
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
-      overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
+      overlapCoverage: _overlapCoverage(oxy, cardiac, _u, _lengthUnknown ? null : 0),
       apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
@@ -10474,7 +10487,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
         belowChance: true,
         surgeRatePerHr: null,
         directionalWindowSec: leadMaxSec + trailMaxSec,
-        reason: 'no-overlap'
+        reason: _noHoursReason
       },
       coupling: null
     };
@@ -70361,7 +70374,60 @@ __exports.PpgDex = window.PpgDex;
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut) {
+  /* ── THE RATE OF A WINDOW LEAVES OUT THE SECONDS THAT THE SURGE SEARCH COULD NOT READ (#33310) ────
+     `hrAbsent` of `detectCVHR` names each second with no heart rate. In an `untrusted-beats` second most
+     of the rate came from replaced or removed beats. The mean of all beats of a window kept those beats,
+     so a short stretch of noise moved the rate of the window.
+     A beat counts here when no such second lies from 2 s before its own second to 2 s after it, also
+     across the edge of the window. The rate is 60000 / the mean interval of these beats.
+     No rate: unread seconds are 10 % or more of the seconds that have beats (`untrusted-beats`), or fewer
+     than 20 beats count (`too-few-beats`). A dropout second has no beat and is in neither number.
+     `readSec` counts the seconds behind the rate. It is null for a window that no unread second touches,
+     and such a window keeps the mean of all its beats. The limits come from made-up records only. */
+  const EP_RATE_EDGE_S = 2,
+    EP_RATE_MAX_UNREAD = 0.1,
+    EP_RATE_MIN_BEATS = 20;
+  function _epRate(seg, segT, w0, w1, M, secs) {
+    const all = { m: mean(seg), readSec: null, reason: null };
+    if (!secs) return all;
+    let withBeats = 0,
+      unread = 0,
+      readSec = 0,
+      touched = false;
+    for (let q = Math.ceil(w0); q < w1 && q < M; q++) {
+      if (secs.unread[q]) unread++;
+      if (secs.near[q]) touched = true;
+      if (secs.dropout[q]) continue;
+      withBeats++;
+      if (!secs.near[q]) readSec++;
+    }
+    const used = seg.filter((_, k) => !secs.near[Math.floor(segT[k])]);
+    if (!touched && used.length === seg.length) return all;
+    const reason = unread >= EP_RATE_MAX_UNREAD * withBeats ? 'untrusted-beats' : used.length < EP_RATE_MIN_BEATS ? 'too-few-beats' : null;
+    return { m: reason ? null : mean(used), readSec, reason };
+  }
+  /** The two fields of a partly read window, for both exports. A window that reads all its beats has neither. */
+  function epRateNote(e) {
+    return { ...(e.hrReadSec == null ? {} : { hrReadSec: e.hrReadSec }), ...(e.hrReason ? { hrReason: e.hrReason } : {}) };
+  }
+  /** The seconds of `hrAbsent`, one flag each. Null when no second is `untrusted-beats`. */
+  function _epUnreadSecs(hrAbsent, M) {
+    const spans = Array.isArray(hrAbsent) ? hrAbsent : [];
+    if (!spans.some((a) => a.reason === 'untrusted-beats')) return null;
+    const len = M + EP_RATE_EDGE_S + 1;
+    const unread = new Uint8Array(len),
+      near = new Uint8Array(len),
+      dropout = new Uint8Array(len);
+    for (const a of spans) {
+      if (a.reason === 'dropout') dropout.fill(1, a.from, a.to + 1);
+      if (a.reason !== 'untrusted-beats') continue;
+      unread.fill(1, a.from, a.to + 1);
+      near.fill(1, Math.max(0, a.from - EP_RATE_EDGE_S), a.to + EP_RATE_EDGE_S + 1);
+    }
+    return { unread, near, dropout };
+  }
+
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut, hrAbsent) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -70369,6 +70435,8 @@ __exports.PpgDex = window.PpgDex;
     const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
+    const _M = Number.isFinite(tEnd) ? Math.max(0, Math.floor(tEnd)) : 0;
+    const _secs = _epUnreadSecs(hrAbsent, _M);
     const epochs = [];
     const _seams = Array.isArray(seamSec) ? seamSec.filter((v) => Number.isFinite(v)) : [];
     /* §∅ — A RECORDED BLANKING RUN IS A DISCONTINUITY, SO THE WINDOW REFUSES. `blankSec` is the
@@ -70438,7 +70506,7 @@ __exports.PpgDex = window.PpgDex;
         continue;
       }
       {
-        const m = mean(seg);
+        const rate = _epRate(seg, segT, w0, w1, _M, _secs);
         const ls = lombScargle(seg, segT, 160);
         if (psdOut && ls.psd) psdOut.push(ls.psd); // the curves stay out of the epochs, which are exported
         epochs.push({
@@ -70462,14 +70530,14 @@ __exports.PpgDex = window.PpgDex;
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
           sqi: epSqi,
-          hr: +(60000 / m).toFixed(1),
+          hr: rate.m == null ? null : +(60000 / rate.m).toFixed(1),
           /* WHICH STATISTIC THIS IS (R5-HR-TRIPLET-FOLLOWUPS). The three hat corners summarise an
              epoch differently — OxyDex publishes median(1 Hz rate), which sits 0.299 bpm below this
              one on real RR, and that gap is the whole of the "OxyDex under-reads by 0.36 bpm"
              finding. A consumer differencing two epochs was measuring the choice. Now it can see it.
              `rate-of-mean` = 60000 / mean(RR); the alternatives are `median-rate` and `mean-rate`. */
           hrStat: 'rate-of-mean',
-          meanRR: +m.toFixed(1),
+          meanRR: rate.m == null ? null : +rate.m.toFixed(1),
           rmssd: _rmOrNull(rmssd(seg, segSkip), 1),
           sdnn: +(/** @type {number} */ (std(seg)).toFixed(1)), // >= 20 scorable beats (refused below that)
           // vlf/tp carried too (DEEP-AUDIT §10): the exported spectrum is the 5-min epoch median, and it
@@ -70488,6 +70556,9 @@ __exports.PpgDex = window.PpgDex;
         });
         // present only when drawn (the `anchorsDroppedPreResync` discipline): a clean epoch keeps its bytes
         if (gaps) Object.assign(epochs[epochs.length - 1], { gaps });
+        // the same discipline: only a window that an unread second touches carries the two fields
+        if (rate.readSec != null) Object.assign(epochs[epochs.length - 1], { hrReadSec: rate.readSec });
+        if (rate.reason) Object.assign(epochs[epochs.length - 1], { hrReason: rate.reason });
       }
     }
     return epochs;
@@ -73091,11 +73162,23 @@ __exports.PpgDex = window.PpgDex;
     const _zs = (v) => (zeroSpan ? null : v);
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
+    /* The surge search runs before the window engine: the rate of a window reads its `hrAbsent`. */
+    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
+    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
+      corrected: nnCorr,
+      noTrust: nnNoTrust,
+      dropouts: dropoutSpans,
+      removed: nnRemoved,
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
+      edgeSec: rec.indexBaseSec
+    });
+
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
     /** @type {any[]} */
     const _epPsd = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd, cvhrRaw.hrAbsent);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -73240,10 +73323,12 @@ __exports.PpgDex = window.PpgDex;
     // aggregate display values (long rec → per-epoch medians)
     let dispRm = _rmOrNull(rm, 1),
       dispSd = +sdnn.toFixed(1),
-      dispHr = hr,
+      dispHr = /** @type {number | null} */ (hr),
       dispPn = _rmOrNull(pn, 1),
       dispPn20 = _rmOrNull(pn20, 1),
+      dispHrReason = /** @type {string | null} */ (null),
       sdann = null,
+      sdannReason = /** @type {string | null} */ (null),
       sdnnIdx = null;
     /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
        medians, and the tiles read `longRec` to add "(med)" to the label. The two are not the same
@@ -73261,7 +73346,11 @@ __exports.PpgDex = window.PpgDex;
       const _epRm = epochs.map((e) => e.rmssd).filter((v) => v != null);
       dispRm = _epRm.length ? +median(_epRm).toFixed(1) : null;
       dispSd = +median(epochs.map((e) => e.sdnn)).toFixed(1);
-      dispHr = +median(epochs.map((e) => e.hr)).toFixed(1);
+      /* A window with too many unread seconds has no rate, and it does not vote. With no rate in any
+         window the night has none: the mean of the whole record holds the same noise. */
+      const _epHr = epochs.map((e) => e.hr).filter((v) => v != null);
+      dispHr = _epHr.length ? +median(_epHr).toFixed(1) : null;
+      if (!_epHr.length) dispHrReason = 'untrusted-beats';
       /* The same discipline as `_epRm`: an epoch with no eligible pair reports `pnn: null`, and it
          must not vote. median() over nulls sorts them as neither high nor low, so a filter is the
          only way the night's median stays a median of what was measured. */
@@ -73269,7 +73358,9 @@ __exports.PpgDex = window.PpgDex;
       dispPn = _epPn.length ? +median(_epPn).toFixed(1) : null;
       const _epPn20 = epochs.map((e) => e.pnn20).filter((v) => v != null);
       dispPn20 = _epPn20.length ? +median(_epPn20).toFixed(1) : null;
-      sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
+      const _epRR = epochs.map((e) => e.meanRR).filter((v) => v != null);
+      if (_epRR.length >= 3) sdann = +(/** @type {number} */ (std(_epRR)).toFixed(1));
+      else sdannReason = 'fewer-than-3-windows-with-a-rate';
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
     /* ∅ F1 — THE FAMILY THAT READS `_base` REFUSES UNDER EITHER NAME. `_zs` keeps the rows that
@@ -73503,6 +73594,7 @@ __exports.PpgDex = window.PpgDex;
     /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
     prog(92, 'Heart rate swings (CVHR)…', {
       dispHr: _dw(dispHr),
+      ...(dispHrReason ? { dispHrReason } : {}),
       dispRm: _zs(dispRm),
       dispSd: _dw(dispSd),
       dispBasis,
@@ -73510,16 +73602,6 @@ __exports.PpgDex = window.PpgDex;
       hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       analyzablePct: nnRes.analyzablePct,
       analyzablePctReason: nnRes.analyzablePctReason
-    });
-    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
-      corrected: nnCorr,
-      noTrust: nnNoTrust,
-      dropouts: dropoutSpans,
-      removed: nnRemoved,
-      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
-      edgeSec: rec.indexBaseSec
     });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
@@ -73921,9 +74003,11 @@ __exports.PpgDex = window.PpgDex;
       dispEpochsScored: epochs.length,
       dispSd: _dw(dispSd),
       dispHr: _dw(dispHr),
+      dispHrReason,
       dispPn: _zs(dispPn),
       dispPn20: _zs(dispPn20),
       sdann,
+      sdannReason,
       sdnnIdx,
       // poincaré
       sd1: _zs(sd1v),
@@ -76357,6 +76441,7 @@ __exports.PpgDex = window.PpgDex;
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: r.dispHr,
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: r.meanRR,
           medianRR: r.medianRR,
           sdnn: r.dispSd,
@@ -76374,6 +76459,7 @@ __exports.PpgDex = window.PpgDex;
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
+          ...(r.sdannReason ? { sdannReason: r.sdannReason } : {}),
           sdnnIndex: r.sdnnIdx,
           lnRMSSD: r.lnrmssd,
           triangularIndex: r.triIdx,
@@ -76879,6 +76965,7 @@ __exports.PpgDex = window.PpgDex;
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          Object.assign(o, epRateNote(e));
           // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
           if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
@@ -81178,6 +81265,7 @@ __exports.PpgDex = window.PpgDex;
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: nz(r.dispHr),
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: nz(r.meanRR),
           sdnn: nz(r.dispSd),
           rmssd: nz(r.dispRm),
@@ -81327,6 +81415,7 @@ __exports.PpgDex = window.PpgDex;
             tMin: e.tMin,
             tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
+            ...epRateNote(e),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
             vlf: nz(e.vlf),
@@ -84284,6 +84373,15 @@ __exports.ECGDex = window.ECGDex;
   var ACT_DISORDER_SHARE = 0.01;
   var RR_FS = 5.0; // Hz — analysis rate after decimation
   var RR_AA_HZ = 0.8 * (RR_FS / 2); // corner of the anti-alias low-pass before the decimation
+  // Stamp jitter puts the median step of a 4 rows/s stream on either side of 250 ms by chance, so the
+  // rate limit accepts a step up to 2 % longer (255 ms). A slower stream is refused as before.
+  var RR_RATE_TOL = 0.02;
+  // A record can change its sample rate. The step is read in blocks of this length, and a block whose
+  // median step differs by this factor from the stretch before it starts a new stretch.
+  var RR_RATE_BLOCK_SEC = 30,
+    RR_RATE_BLOCK_STEPS = 16, // fewer steps in a block (a dropout) name no rate, so the stretch goes on
+    RR_RATE_CHANGE = 2,
+    RR_STRETCH_MARGIN = 400; // rows of the neighbour stretch that the filter starts and ends on
   var RR_BAND_LO = 0.13,
     RR_BAND_HI = 0.5; // respiratory band-pass (Hz)
   var RR_F_LO = 0.1,
@@ -84477,6 +84575,35 @@ __exports.ECGDex = window.ECGDex;
     }
   }
 
+  /* THE STRETCHES OF ONE RATE (row 2026-12-23-a-short-fast-part-removes-the-slower-hours-of-the-breathing-rate).
+     One step for the record removed each hour that was more than four times slower than the median row, and
+     the filter designed for the fast part removed the breath from it. → [{ a, b, step }], rows a..b-1.
+     A record with one rate gives one stretch, and its step is the median of the whole stream. */
+  function respRateStretches(tSec, d, dm) {
+    var n = tSec.length,
+      cuts = [0],
+      cur = NaN,
+      a = 1;
+    for (var i = 2; i <= n; i++) {
+      if (i < n && Math.floor((tSec[i] - tSec[0]) / RR_RATE_BLOCK_SEC) === Math.floor((tSec[a] - tSec[0]) / RR_RATE_BLOCK_SEC)) continue;
+      if (i - a >= RR_RATE_BLOCK_STEPS) {
+        var step = medianOfNight(d.subarray(a - 1, i - 1));
+        if (step > 0) {
+          if (step >= cur * RR_RATE_CHANGE || step <= cur / RR_RATE_CHANGE) {
+            cuts.push(a);
+            cur = step;
+          } else if (!isFinite(cur)) cur = step;
+        }
+      }
+      a = i;
+    }
+    if (cuts.length === 1) return [{ a: 0, b: n, step: dm }];
+    return cuts.map(function (c, j) {
+      var e = j + 1 < cuts.length ? cuts[j + 1] : n;
+      return { a: c, b: e, step: medianOfNight(d.subarray(Math.max(0, c - 1), e - 1)) };
+    });
+  }
+
   // Resample the chest stream onto a uniform RR_FS grid, anti-aliased at the NATIVE rate.
   // The native rate is MEASURED (median inter-sample interval), never assumed: the H10 ACC
   // runs ~25.3–25.4 Hz on 49/50 corpus nights but 202.9 Hz on one, and the Verity ~25.8 Hz.
@@ -84501,8 +84628,8 @@ __exports.ECGDex = window.ECGDex;
     if (absent && n < RR_ROWS_MIN) return { reason: 'chest-stamps-absent' };
     var tSec = Float64Array.from(stamps);
     /* THE STEP IS THE MEDIAN OF THE WHOLE STREAM, not of its first 4000 rows. A slow start of 20 min refused
-       an hour that followed at 25 rows per second (board #20812). The coverage mask below leaves out the
-       windows that are slower than the median. */
+       an hour that followed at 25 rows per second (board #20812). This median decides only if the record has a
+       rate at all; the mask and the filter below take the step of each stretch. */
     var d = new Float64Array(Math.max(0, n - 1)),
       dRow = new Float64Array(d.length); // the step per ROW: the stamps left out between two stamped rows count
     for (i = 1; i < n; i++) {
@@ -84514,9 +84641,10 @@ __exports.ECGDex = window.ECGDex;
     var fsNative = 1 / dm;
     /* The corner of the anti-alias filter must not pass half the native rate. Above it the filter folds the
        band: 1 or 2 rows in each second read a breath of 15 /min as 30 (board #20307). */
-    if (fsNative / 2 < RR_AA_HZ) {
+    var fsLimit = (2 * RR_AA_HZ) / (1 + RR_RATE_TOL);
+    if (fsNative < fsLimit) {
       // The absent stamps are the cause only when the rate of ALL the rows is high enough.
-      return { reason: absent && 1 / medianOfNight(dRow) / 2 >= RR_AA_HZ ? 'chest-stamps-absent' : 'chest-rate-too-low' };
+      return { reason: absent && 1 / medianOfNight(dRow) >= fsLimit ? 'chest-stamps-absent' : 'chest-rate-too-low' };
     }
     var dur = tSec[n - 1] - tSec[0];
     var nOut = Math.floor(dur * RR_FS) + 1;
@@ -84530,12 +84658,19 @@ __exports.ECGDex = window.ECGDex;
        samples are further apart than a few native periods as NOT covered; `respiratoryRate` then
        refuses to measure a window that leans on them. */
     var covered = new Uint8Array(nOut);
-    var gapMaxSec = RR_GAP_NATIVE_PERIODS * dm;
-    var pc = 0;
+    var stretches = respRateStretches(tSec, d, dm);
+    // A stretch under the limit of the filter has no covered point. The step from row p to row p + 1 is of
+    // the stretch that holds row p + 1.
+    var gapMax = stretches.map(function (s) {
+      return 1 / s.step < fsLimit ? 0 : RR_GAP_NATIVE_PERIODS * s.step;
+    });
+    var pc = 0,
+      sc = 0;
     for (var kc = 0; kc < nOut; kc++) {
       var tc = tSec[0] + kc / RR_FS;
       while (pc < n - 2 && tSec[pc + 1] < tc) pc++;
-      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMaxSec ? 1 : 0;
+      while (sc < stretches.length - 1 && pc + 1 >= stretches[sc].b) sc++;
+      covered[kc] = tSec[pc + 1] - tSec[pc] <= gapMax[sc] ? 1 : 0;
     }
     /* ∅ THE SAME REFUSAL, REACHED BY THE SIDECAR INSTEAD OF BY A GAP. A blanked run KEEPS its rows —
        a NaN there would delete the ROW and turn an absence of VALUE into an absence of TIME — so the
@@ -84574,13 +84709,23 @@ __exports.ECGDex = window.ECGDex;
         if (_k + 1 >= 0 && _k + 1 < nOut) covered[_k + 1] = 0;
       }
     }
-    var aa = butterSOS(6, RR_AA_HZ, fsNative, 'low');
+    // Below 2 × the corner the tan() pre-warp changes sign and the filter gives a wrong rate, so a rate
+    // inside the tolerance gets the filter of a stream at exactly the limit.
+    var aa = stretches.map(function (s) {
+      return butterSOS(6, RR_AA_HZ, Math.max(1 / s.step, 2 * RR_AA_HZ), 'low');
+    });
     var axes = ['x', 'y', 'z'],
       out = [];
     for (var a = 0; a < 3; a++) {
       var raw = new Float64Array(n);
       for (i = 0; i < n; i++) raw[i] = toG(rows[i][axes[a]], unit);
-      var f = sosfiltfilt(raw, aa);
+      var f = new Float64Array(n);
+      for (var si = 0; si < stretches.length; si++) {
+        var st = stretches[si],
+          from = Math.max(0, st.a - RR_STRETCH_MARGIN),
+          part = sosfiltfilt(raw.subarray(from, Math.min(n, st.b + RR_STRETCH_MARGIN)), aa[si]);
+        f.set(part.subarray(st.a - from, st.b - from), st.a);
+      }
       var col = new Float64Array(nOut),
         p = 0;
       for (var k = 0; k < nOut; k++) {
