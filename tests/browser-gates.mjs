@@ -26,6 +26,7 @@ import { aggregateChildren, makeVerdict } from '../tools/verdict-emit.mjs';
 /* The DECLARED GATE A population, read from the gate module rather than hardcoded: the wait below carried
    a literal 8 against nine declared bundles. One number, one source. */
 import { createRequire } from 'node:module';
+import { inflateSync } from 'node:zlib';
 const ManifestGate = createRequire(import.meta.url)('../manifest-gate.js');
 /* The browser realm's skip pins, read from the SAME file the Node lane's allow-list lives in.
    Unreadable or absent ⇒ null, and `auditBrowserSkips` fails on it: a lost pin block must not silently
@@ -939,6 +940,38 @@ const MOBILE_TEXT_CLASSES = (() => {
   return [...new Set(parts.map((x) => x.replace(/^html \./, '')))];
 })();
 
+/* THE PRINT WITHOUT BACKGROUND GRAPHICS. A browser leaves the CSS colors out of a print unless the reader sets
+   an option or the page asks for them. A bar of the night chart and the disc of a grade are CSS colors. The page
+   prints two times, with and without that option, and the two prints must hold the same number of painted shapes. */
+const paintedShapes = (pdf) => {
+  let n = 0;
+  for (const m of pdf.toString('latin1').matchAll(/\/Length (\d+)[^>]*>>\s*?stream\r?\n/g)) {
+    const from = m.index + m[0].length;
+    let text;
+    try {
+      text = inflateSync(pdf.subarray(from, from + Number(m[1]))).toString('latin1');
+    } catch {
+      continue; // a font or a picture, and no drawing
+    }
+    n += (text.match(/^(?:f\*?|B\*?|\/\w+ sh|.* re)$/gm) || []).length;
+  }
+  return n;
+};
+async function lostInk(page) {
+  const count = async (printBackground) => paintedShapes(await page.pdf({ format: 'Letter', printBackground }));
+  /* The census before this ends at the width of the paper, and the next print can draw the charts again for the screen.
+     So the plain print stands between two full prints, and it counts only when those two agree. */
+  let full = await count(true);
+  for (let i = 0; i < 4; i++) {
+    const plain = await count(false),
+      again = await count(true);
+    if (!again) return ['the print holds no painted shape to count'];
+    if (again === full) return plain === full ? [] : [`a print without background graphics loses ${full - plain} of ${full} painted shapes`];
+    full = again;
+  }
+  return ['the page changes from print to print, so no count of its painted shapes stands'];
+}
+
 /* THE PAGE SWITCH of an app with a menu. Each entry of the phone rail must open its own page, show
    that page and no other, and hold the device width: a wide block on a hidden page is invisible to
    the width check on the first page. Then the export menu must open inside the screen. The page is
@@ -1149,6 +1182,7 @@ async function shellCensus(page) {
   });
   if (canvas && !(ink > MOBILE_SHELL_INK_FLOOR)) faults.push(`the ECG chart has ${ink} drawn pixel(s) after a size change on another page`);
   for (const motion of [null, 'reduce']) for (const f of await printCensus(page, motion)) faults.push(`print${motion ? ' with reduced motion' : ''}: ${f}`);
+  for (const f of await lostInk(page)) faults.push(`print: ${f}`);
   const start = await brokenAddressPage(page);
   if (start !== 'files') faults.push(`the address #% opens ${start}, not the page of the files`);
   const box = await page.evaluate(() => {
