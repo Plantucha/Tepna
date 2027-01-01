@@ -21883,6 +21883,8 @@
         'resyncs',
         'spanMs',
         'spanPpm',
+        /* A step near an end of the file (2027-01-01): `spanPpm` is null there and `ppm` stays. */
+        'spanPpmReason',
         'spreadMs',
         'stability',
         'stream',
@@ -21955,7 +21957,7 @@
         'totalMs'
       ]);
       T.eq('ECGDex alone publishes the four fields only it has', onlyIn(DECLARED_ECG, DECLARED_PPG, DECLARED_MOTION), ['drawnGridShare', 'note', 'ppmUncertainty', 'tMsCorrected']);
-      T.eq('MotionDex alone publishes the four fields only it measures', onlyIn(DECLARED_MOTION, DECLARED_PPG, DECLARED_ECG), ['anchorsDroppedPreResync', 'reason', 'resyncs', 'stream']);
+      T.eq('MotionDex alone publishes the five fields only it has', onlyIn(DECLARED_MOTION, DECLARED_PPG, DECLARED_ECG), ['anchorsDroppedPreResync', 'reason', 'resyncs', 'spanPpmReason', 'stream']);
       T.ok(
         'ANTI-VACUITY · the declared sets are long enough to be sets',
         DECLARED_PPG.length >= 14 && DECLARED_ECG.length >= 14 && DECLARED_MOTION.length >= 14,
@@ -112098,6 +112100,137 @@
        tell the two absences apart, and this field alone cannot. The last three legs pin that
        separability, so it cannot regress while the naming stays open. */
     /* Tern #32588 · a refused rate, the position lane of a loaded export, and a recording with no stamp. */
+    group('MotionDex clock step — a step under the resync bound leaves no rate, and each surface says what the clocks did', 'motiondex-dsp · host-axis · absence · clock-apart', function (T) {
+      var D = env.MOTIONDSP;
+      if (!D || typeof D.compute !== 'function' || typeof D.buildNodeExport !== 'function') {
+        T.ok('MOTIONDSP compute and buildNodeExport are available', false, 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 2, 22, 0, 0),
+        N = 12000;
+      /* Fifty minutes at 4 Hz, with a planted rate of 100 ppm. `dev` and `host` are the step of each
+         clock in ms, from row `at` on, and `pauseH` is a pause there with no step. The jitter keeps the device column a clock. */
+      var run = function (dev, host, at, pauseH) {
+        var out = ['Phone timestamp;sensor timestamp [ns];X [mg];Y [mg];Z [mg]'];
+        for (var i = 0; i < N; i++) {
+          var on = i >= at,
+            us = (i * 250000 + (on && pauseH ? pauseH * 3.6e9 : 0)) / 1.0001 + ((i * 7919) % 613) + (on ? dev * 1000 : 0) + 6e8;
+          out.push(
+            [new Date(T0 + i * 250 + ((i * 31) % 17) + (on ? host + (pauseH || 0) * 3.6e6 : 0)).toISOString().slice(0, 23), Math.round(us) + '000', 30 + (i % 7), 40 + (i % 5), 1000 + (i % 11)].join(
+              ';'
+            )
+          );
+        }
+        var s = D.compute({ acc: out.join('\n') }),
+          x = JSON.parse(JSON.stringify(D.buildNodeExport(s, { rich: true })));
+        return { sum: s, ax: s.hostAxis, x: x.recording.hostAxis, tim: x.recording.timing, cell: x.signalQuality.channels.acc.timing };
+      };
+      var rates = function (r) {
+        return JSON.stringify([r.ax.ppm, r.ax.spanPpm, r.x.ppm, r.x.spanPpm, r.tim.ppm, r.tim.spanPpm, r.cell.value]);
+      };
+      var NONE = '[null,null,null,null,null,null,null]';
+      var clean = run(0, 0, N / 2);
+      T.eq('PRECONDITION · the clean file has a real counter and two clocks', JSON.stringify([clean.ax.ok, clean.ax.deviceDrawn, clean.ax.independent]), '[true,false,true]');
+      T.ok(
+        'CONTROL · the clean file keeps the planted 100 ppm on each surface',
+        [clean.ax.ppm, clean.x.ppm, clean.tim.ppm, clean.cell.value].every(function (v) {
+          return typeof v === 'number' && Math.abs(v - 100) < 10;
+        }),
+        rates(clean)
+      );
+      T.ok(
+        'CONTROL · …with its curve, its estimator and its uncertainty',
+        !!clean.x.stability && !!clean.tim.ppmEstimator && !!clean.cell.ppmEstimator && clean.cell.ppmUncertainty > 0,
+        JSON.stringify([clean.tim, clean.cell])
+      );
+      T.ok('CONTROL · …and with no reason of a step', !/clock-apart/.test(JSON.stringify([clean.ax.ppmReason, clean.x, clean.tim, clean.cell])), JSON.stringify(clean.cell));
+      [
+        ['the sensor counter steps +40 s', 40000, 0],
+        ['the sensor counter steps -40 s', -40000, 0],
+        ['the sensor counter steps +55 s', 55000, 0],
+        ['the sensor counter steps +1.5 s', 1500, 0],
+        ['the host clock steps -5 s', 0, -5000]
+      ].forEach(function (c) {
+        var r = run(c[1], c[2], N / 2);
+        T.eq(c[0] + ' · PRECONDITION · the axis holds and no resync splits it', JSON.stringify([r.ax.ok, r.ax.deviceDrawn, r.tim.resyncs, r.x.maxStepMs > 1000]), '[true,false,0,true]');
+        T.eq(c[0] + ' · no surface gives a rate', rates(r), NONE);
+        T.ok(
+          c[0] + ' · each surface gives the distance and names no cause as certain',
+          [r.ax.ppmReason, r.x.ppmReason, r.cell.reason, r.tim.reason].every(function (w) {
+            return typeof w === 'string' && w.indexOf('clock-apart') >= 0 && w.indexOf(Math.round(r.x.maxStepMs) + ' ms') > 0;
+          }),
+          JSON.stringify([r.ax.ppmReason, r.x.ppmReason, r.cell.reason, r.tim.reason])
+        );
+        T.eq(
+          c[0] + ' · nothing that qualifies the rate stays',
+          JSON.stringify([r.ax.stability, r.ax.ppmEstimator, r.x.stability, r.tim.ppmEstimator, r.tim.ppmUncertainty, r.cell.ppmEstimator, r.cell.ppmUncertainty]),
+          NONE
+        );
+        T.eq(c[0] + ' · the samples still ride both clocks', JSON.stringify([r.x.applied, r.x.timingSource, r.tim.timingSource]), '[true,"device+host","device+host"]');
+      });
+      var small = run(500, 0, N / 2);
+      T.ok(
+        'CONTROL · a step of 0.5 s is under the limit and keeps its rate',
+        small.x.maxStepMs < 1000 && small.x.ppm !== null && small.x.ppmReason === undefined,
+        JSON.stringify([small.x.maxStepMs, small.x.ppm])
+      );
+      /* A STEP NEAR AN END. The median keeps it out of `ppm`. The raw first and last anchor are in
+         `spanPpm`, so that figure takes the whole step and goes. */
+      [
+        ['the last', N - 100, 40000, 0],
+        ['the first', 100, 40000, 0],
+        ['the last (a jump of the host clock)', N - 100, 0, 40000]
+      ].forEach(function (c) {
+        var r = run(c[2], c[3], c[1]);
+        T.ok(
+          'a step at ' + c[0] + ' anchor leaves the rate right, so the rate stays on each surface',
+          [r.ax.ppm, r.x.ppm, r.tim.ppm, r.cell.value].every((v) => Math.abs(v - 100) < 10) && r.x.maxStepMs < 1000,
+          rates(r)
+        );
+        T.eq('…and the figure between the two ends goes', JSON.stringify([r.ax.spanPpm, r.x.spanPpm, r.tim.spanPpm]), '[null,null,null]');
+        T.ok(
+          '…with its reason',
+          /^clock-apart/.test(r.ax.spanPpmReason) && r.x.spanPpmReason === r.ax.spanPpmReason && r.tim.reason.endsWith('; ' + r.ax.spanPpmReason) && r.x.ppmReason === undefined,
+          JSON.stringify([r.x.spanPpmReason, r.tim.reason])
+        );
+        T.ok('…and the rate keeps its curve and its estimator', !!r.x.stability && !!r.tim.ppmEstimator && r.cell.ppmUncertainty > 0, JSON.stringify(r.cell));
+      });
+      T.ok(
+        'CONTROL · the clean file keeps the figure between the two ends',
+        Math.abs(clean.x.spanPpm - 100) < 15 && clean.x.spanPpmReason === undefined && clean.tim.spanPpm === clean.x.spanPpm,
+        JSON.stringify([clean.x.spanPpm, clean.tim.spanPpm])
+      );
+      var big = run(90000, 0, N / 2);
+      T.ok('CONTROL · a step over the bound is a resync, and the rate of the last part stays', big.tim.resyncs === 1 && Math.abs(big.x.ppm - 100) < 15, JSON.stringify([big.tim.resyncs, big.x.ppm]));
+      /* A PAUSE IS NOT A STEP. At 100 ppm three hours move the clocks 1,080 ms apart, and one hour 360. */
+      var long = run(0, 0, N / 2, 3),
+        brief = run(0, 0, N / 2, 1);
+      T.eq('a long pause with two clean clocks also has no rate', rates(long), NONE);
+      T.ok(
+        '…and its reason allows the pause and does not state a step as a fact',
+        /long pause/.test(long.cell.reason) && /A step of a clock or a long pause/.test(long.tim.reason) && !/steps by/.test(JSON.stringify(long.x)),
+        long.cell.reason
+      );
+      T.ok('CONTROL · a pause of one hour keeps its rate', Math.abs(brief.x.ppm - 100) < 10 && brief.cell.value === brief.x.ppm, JSON.stringify([brief.x.maxStepMs, brief.x.ppm]));
+      // THE PAGE. The clock card and the table of streams give the same words for the empty rate.
+      var js = (env.sources || {})['motiondex-night-render.js'] || '';
+      if (!js || !env.DexTimeline || !env.DexParts) {
+        T.ok('the night view and its shared parts are available', false, 'not loaded');
+        return;
+      }
+      var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, MOTIONUI: env.MOTIONUI, MOTIONDSP: D, addEventListener: function () {}, evBadge: () => '' };
+      new Function('window', 'document', js)(w, { getElementById: () => null, addEventListener: function () {}, querySelectorAll: () => [], body: null });
+      var page = (r) => JSON.stringify(w.MotionNight.pages.qualityPage(w.MotionNight.nightOf(r.sum))),
+        count = (h, t) => h.split(t).length - 1;
+      var SAY = 'The two clocks move apart at one place by more than one second.',
+        apart = page(run(40000, 0, N / 2)),
+        fine = page(clean);
+      T.eq('the page says it on the clock card and in the table of streams', count(apart, SAY), 2);
+      T.eq('…and does not say that the file has no time', count(apart, 'the file gives no time'), 0);
+      T.eq('CONTROL · the page of the clean file does not say it', count(fine, SAY), 0);
+      T.ok('CONTROL · …and it draws the curve that the stepped file leaves out', count(fine, '<svg') > count(apart, '<svg'), count(fine, '<svg') + ' · ' + count(apart, '<svg'));
+    });
+
     group('MotionDex audit repairs — a refused axis has no rate, a loaded export has its positions, and no stamp gives null', 'motiondex-dsp · host-axis · self-ingest · absence', function (T) {
       var D = env.MOTIONDSP;
       if (!D || typeof D.compute !== 'function' || typeof D.buildNodeExport !== 'function' || typeof D.reviewSummary !== 'function') {
