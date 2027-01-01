@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="2f62234f919c" data-compute-hash="e3cb84ec4a52"><head>
+<html lang="en" data-manifest-hash="1fd4917a13f7" data-compute-hash="c2a2f229ea14"><head>
 <!--
   Data Unifier.html — Tepna
   Copyright 2026 Michal Planicka
@@ -14,7 +14,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5iSFjl0temXlMVQIgSdWVrORteVc6xOdq9/LlXqvfQ=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-v8ZFS6Vs5w8KntcooTidFVda+yCe37NvxrRXO1pd2Tc=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-HvUKc26kJI3YCnCH2AHUzPMg/vvm+kr6HI4IDm0HLQM=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hBxTPixcPpqmzMH0CYvHC80wWIslNzJcgtJNo2ljwDE=' 'sha256-hGk5i5DbZbI9IxeXaPB4gJRuR7Wn9PfeTBFwhsGYYRU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lFnLevjJqH4cYFJUDGM5GLJl1VdGO7lHHYYMgo34l5Y=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Data Unifier — Tepna universal ingest front-door</title>
 <style data-inline-src="licensing/dex-license.css">/*
@@ -3653,7 +3653,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -28138,11 +28233,10 @@ __exports.OxyDex = window.OxyDex;
      MOTION_REGISTRY and reds on a drift, with the registry winning.
      WHAT IS IN THIS TABLE, AND WHY FIVE OF THE TEN GRADED IDS ARE NOT. A metric qualifies only if it
      is (a) graded in `motiondex-registry.js` and (b) carried by the `motion` block of the per-session
-     node-export, which is the item this file folds. `activityCounts` fails (b) and the registry says
-     so in its own comment — `totalCounts` is rendered but reaches no committed export. `uprightFrac`,
-     `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
-     and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
-     Adding any of them is a change to `buildNodeExport` first and to this table second. */
+     node-export, which is the item this file folds. `uprightFrac`, `lateralFrac` and `effortPresent`
+     fail (b). `activityCounts` and `effortAmp` met (b) with Tern #32588 (`activityTotalCounts`,
+     `effortAmplitudeG`), and no one has judged a night series of them, so they are not here.
+     Adding one of the other three is a change to `buildNodeExport` first and to this table second. */
   /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
      (unmeasured), never 1 and never the floor. */
   const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
@@ -54370,7 +54464,7 @@ __exports.GlucoDex = window.GlucoDex;
       hf: ppgEpochBandMs2(e.hf),
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
-      pi: _round(e.pi, 1),
+      pi: _round(e.pi, 2),
       // The key is present only beside a refused index, so an epoch with a value keeps its shape.
       ...(e.piReason ? { piReason: e.piReason } : {}),
       motionIndex: _round(e.motionIndex, 3),
@@ -64644,6 +64738,7 @@ __exports.PpgDex = window.PpgDex;
       lastRelMs = null;
     var prevNsMs = null,
       firstNsMs = null,
+      firstNsInt = null,
       nsStepSum = 0,
       nsStepN = 0;
     var headStamps = [],
@@ -64751,8 +64846,22 @@ __exports.PpgDex = window.PpgDex;
           var nsRaw = p[nsCol];
           var rawNs = nsRaw === '' || nsRaw == null ? NaN : Number(nsRaw);
           if (isFinite(rawNs)) {
-            nsMs = rawNs / 1e6;
-            if (firstNsMs === null) firstNsMs = nsMs;
+            /* A DEVICE STAMP IS AN INTEGER, AND `Number` CANNOT HOLD IT. The stamps count nanoseconds
+               from 2000-01-01, about 8e17, where a double steps by 128 ns. That rounding changes
+               each step by its own amount, so a column that was DRAWN from a sample rate shows many
+               different steps and `hostAxis` reads it as a clock (Clock Contract §7). So the first
+               stamp is subtracted as an integer, and only the difference becomes a number.
+               `firstNsMs` stays the absolute value: the device-epoch check compares it at 48 h. A
+               cell with a zero fraction (`…000.0`, as a second program can save it) is still a whole
+               number. A cell with a real fraction or an exponent keeps the float path, and a drawn
+               column of such cells can read as a clock. */
+            var nsWhole = /^\s*(\d+)(?:\.0*)?\s*$/.exec(nsRaw);
+            var nsInt = nsWhole ? BigInt(nsWhole[1]) : null;
+            if (firstNsMs === null) {
+              firstNsMs = rawNs / 1e6;
+              firstNsInt = nsInt;
+            }
+            nsMs = nsInt !== null && firstNsInt !== null ? Number(nsInt - firstNsInt) / 1e6 : rawNs / 1e6 - firstNsMs;
             if (prevNsMs !== null) {
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
@@ -64770,8 +64879,9 @@ __exports.PpgDex = window.PpgDex;
           }
         }
         /* The millisecond chain: the named `[ms]` column; else the ns counter, when the header names one;
-           else the third of four or more columns, which is the layout of a file with no header. */
-        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null ? nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
+           else the third of four or more columns, which is the layout of a file with no header.
+           The ns counter is absolute here, as the `[ms]` column is, so the parts of one recording compare. */
+        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null && firstNsMs !== null ? firstNsMs + nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
         if (isFinite(ms)) {
           if (openBack !== null) {
             openBack.nextRawMs = ms;
@@ -64787,7 +64897,7 @@ __exports.PpgDex = window.PpgDex;
                 /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
-                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
+                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, nsRelMs: nsMs, prevNsRelMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
               } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                 stepSum += d;
                 stepN++;
@@ -64800,8 +64910,8 @@ __exports.PpgDex = window.PpgDex;
                 d: d,
                 rawMs: ms,
                 prevRawMs: prevMs,
-                rawNsMs: nsMs,
-                prevRawNsMs: prevNsOfRow,
+                nsRelMs: nsMs,
+                prevNsRelMs: prevNsOfRow,
                 stamp: stamp,
                 prevStamp: prevStamp,
                 nextRawMs: /** @type {number|null} */ (null)
@@ -64820,7 +64930,7 @@ __exports.PpgDex = window.PpgDex;
            there, and a non-zero start would double-count it. */
         if (firstRelMs !== null && (sampleIdx === 1 || sampleIdx % AXIS_EVERY === 0) && stamp !== null) {
           var aRel = ms;
-          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, rawNsMs: nsMs, stamp: stamp });
+          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, nsRelMs: nsMs, stamp: stamp });
         }
       },
       done: function () {
@@ -64939,10 +65049,10 @@ __exports.PpgDex = window.PpgDex;
       if (c.d > 0) {
         var rawBefore = rawNsOffsetMs;
         if (pdc != null ? c.d - pdc > ECG_RESYNC_BOUND_MS : c.d > ECG_GAP_CEIL_MS) rawLastResyncRow = c.idx;
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
-          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.rawNsMs - c.prevRawNsMs - pdc : 0;
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
+          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.nsRelMs - c.prevNsRelMs - pdc : 0;
           if (Math.abs(rawAdj) > ECG_RESYNC_BOUND_MS) rawNsOffsetMs -= rawAdj;
-          rawSeams.push({ idx: c.idx - 1, ns: c.prevRawNsMs + rawBefore }, { idx: c.idx, ns: c.rawNsMs + rawNsOffsetMs });
+          rawSeams.push({ idx: c.idx - 1, ns: c.prevNsRelMs + rawBefore }, { idx: c.idx, ns: c.nsRelMs + rawNsOffsetMs });
         }
         rawOffsetAt.push({ idx: c.idx, nsOffsetMs: rawNsOffsetMs });
         if (c.idx === badRowIdx + 1 && badRowIdx >= 0) continue;
@@ -64965,7 +65075,7 @@ __exports.PpgDex = window.PpgDex;
         if (rsPd != null && rsPd < -ECG_HOST_JITTER_MS && Math.abs(rsPd - c.d) <= ECG_HOST_JITTER_MS) continue;
         var goesOn = hole && pdc != null ? pdc : step;
         relOffsetMs -= c.d - goesOn;
-        if (c.rawNsMs != null && c.prevRawNsMs != null && c.rawNsMs < c.prevRawNsMs) nsOffsetMs -= c.rawNsMs - c.prevRawNsMs - goesOn;
+        if (c.nsRelMs != null && c.prevNsRelMs != null && c.nsRelMs < c.prevNsRelMs) nsOffsetMs -= c.nsRelMs - c.prevNsRelMs - goesOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: pdc != null ? Math.round(pdc) : null, atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (hole) gaps.push({ idx: c.idx, ms: goesOn, atRelMs: prevAdj, endRelMs: prevAdj + goesOn });
       } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
@@ -64974,9 +65084,9 @@ __exports.PpgDex = window.PpgDex;
         var fwdOn = fwdHole ? pdc : msStep || 0; // absence-ok: with no normal sample step in the file, the axis adds no time
         relOffsetMs -= c.d - fwdOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
           // the ns chain stepped at the same seam — re-anchor it identically
-          var nsAdj = c.rawNsMs - c.prevRawNsMs - fwdOn;
+          var nsAdj = c.nsRelMs - c.prevNsRelMs - fwdOn;
           if (Math.abs(nsAdj) > ECG_RESYNC_BOUND_MS) nsOffsetMs -= nsAdj;
         }
         if (fwdHole) gaps.push({ idx: c.idx, ms: pdc, atRelMs: prevAdj, endRelMs: prevAdj + pdc });
@@ -65000,9 +65110,9 @@ __exports.PpgDex = window.PpgDex;
          must not interpolate across it is the same. */
       // the same test as `_placeOnAxis` uses for a sidecar row
       if (rsPd != null && (c.d < -ECG_RESYNC_BOUND_MS || c.d - Math.max(0, rsPd) > ECG_RESYNC_BOUND_MS)) clockMarks.push({ idx: c.idx, tMs: rsCurMs, dev: true, stepMs: c.d });
-      if (c.rawNsMs != null && c.prevRawNsMs != null) {
-        seamAnchors.push({ idx: c.idx - 1, ns: c.prevRawNsMs + nsOffsetBefore });
-        seamAnchors.push({ idx: c.idx, ns: c.rawNsMs + nsOffsetMs });
+      if (c.nsRelMs != null && c.prevNsRelMs != null) {
+        seamAnchors.push({ idx: c.idx - 1, ns: c.prevNsRelMs + nsOffsetBefore });
+        seamAnchors.push({ idx: c.idx, ns: c.nsRelMs + nsOffsetMs });
       }
       offsetAt.push({ idx: c.idx, relOffsetMs: relOffsetMs, nsOffsetMs: nsOffsetMs });
     }
@@ -65091,17 +65201,11 @@ __exports.PpgDex = window.PpgDex;
          literal `0` placeholder — is not a clock (Clock Contract §7: "a device whose axis was DRAWN
          is not a clock"), and preferring it collapses every anchor onto devMs = 0, which hands
          hostAxis a degenerate axis and silently inverts `independent`. */
-      var devVal = nsUsable
-        ? a.rawNsMs != null && scan.firstNsMs != null
-          ? a.rawNsMs + nsOff - scan.firstNsMs
-          : null
-        : a.rawMs != null && scan.firstRelMs != null
-          ? a.rawMs + relOff - scan.firstRelMs
-          : null;
+      var devVal = nsUsable ? (a.nsRelMs != null ? a.nsRelMs + nsOff : null) : a.rawMs != null && scan.firstRelMs != null ? a.rawMs + relOff - scan.firstRelMs : null;
       var rawOff = 0;
       for (var ri = 0; ri < rawOffsetAt.length; ri++) if (rawOffsetAt[ri].idx <= a.idx) rawOff = rawOffsetAt[ri].nsOffsetMs;
       // `rawDevMs` is the counter before a step back is put right: the tallies of a refused counter read it
-      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.rawNsMs + rawOff - scan.firstNsMs : null, hostMs: aTs.tMs - t0Ms });
+      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.nsRelMs + rawOff : null, hostMs: aTs.tMs - t0Ms });
     }
     /* ── THE DEVICE ABSCISSA — where a sample SITS, read from the counter instead of counted ────────
        `fs` above is ONE mean period for the whole file, and a sample's position was derived from it as
@@ -65130,7 +65234,7 @@ __exports.PpgDex = window.PpgDex;
     var devAnchorIdx = null,
       devAnchorMs = null,
       nonMonotone = false;
-    if (nsUsable && scan.firstNsMs != null) {
+    if (nsUsable) {
       // stride anchors carry the drift; seam anchors carry the steps. Merged and sorted, because a
       // step between two stride anchors is exactly what a linear interpolation cannot represent.
       var _axis = function (/** @type {any[]} */ offs, /** @type {any[]} */ seams) {
@@ -65139,17 +65243,17 @@ __exports.PpgDex = window.PpgDex;
           ms = [];
         for (var da = 0; da < scan.anchors.length; da++) {
           var an = scan.anchors[da];
-          if (an.rawNsMs == null) continue;
+          if (an.nsRelMs == null) continue;
           var dOff = 0;
           for (var doi = 0; doi < offs.length; doi++) if (offs[doi].idx <= an.idx) dOff = offs[doi].nsOffsetMs;
-          cand.push({ idx: an.idx, ns: an.rawNsMs + dOff });
+          cand.push({ idx: an.idx, ns: an.nsRelMs + dOff });
         }
         for (var sa = 0; sa < seams.length; sa++) cand.push(seams[sa]);
         cand.sort(function (x, y) {
           return x.idx - y.idx;
         });
         for (var ca = 0; ca < cand.length; ca++) {
-          var dv = cand[ca].ns - scan.firstNsMs;
+          var dv = cand[ca].ns;
           if (idx.length && !(dv > ms[ms.length - 1] && cand[ca].idx > idx[idx.length - 1])) {
             // an anchor at the SAME index is a duplicate (a seam row also sampled by the stride), not a
             // reversal — skip it silently; anything that moves BACKWARD disqualifies the column.
@@ -70847,6 +70951,7 @@ __exports.ECGDex = window.ECGDex;
     if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
     return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
   }
+  var MD_POSTURE_EPOCH_SEC = 30; // s: one posture for each epoch, in the engine and in a loaded export
   function postureRuns(position) {
     var track = position && position.hasData ? position.track : null;
     if (!track || !track.length || track[0].tStartMs == null) return null;
@@ -70880,7 +70985,7 @@ __exports.ECGDex = window.ECGDex;
     var stuckP = axisStuckRefusal(accRows, unit);
     if (stuckP) return { hasData: false, reason: stuckP.reason, stuckAxes: stuckP.stuckAxes, medianG: stuckP.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
-    var epoch = 30; // s
+    var epoch = MD_POSTURE_EPOCH_SEC;
     var nE = Math.max(1, Math.ceil(durSec / epoch));
     // bucket gravity (slow-averaged XYZ) per epoch via component medians
     var bx = [],
@@ -73104,11 +73209,13 @@ __exports.ECGDex = window.ECGDex;
      as it re-cuts its own fixtures, which is why PpgDex did it inside PpgDex and this does it here.
      The shared block needs no edit: it reads `ppm` off the object passed to it, so a disciplined
      view reaches `recording.timing` through the spine unchanged.
-     A REFUSED AXIS PASSES THROUGH UNTOUCHED. Its `ppm` is already absent, so a `drawnColumn` of two
-     nulls would be an empty container standing in for an absence — the very shape §∅ forbids. */
+     A REFUSED AXIS PUBLISHES NO RATE (Tern #32588, 1). `clock.js` refuses a pair of columns over its
+     bound and leaves the rejected figure in `ppm`, so the page and the export quoted a rate that the
+     node had refused. Both figures are null here, and the `reason` of the axis states the cause. There
+     is no `drawnColumn`: this column was not drawn, and an empty container would stand for an absence. */
   function _mdPubRate(ax) {
     var raw = { ppm: ax && ax.ppm != null ? ax.ppm : null, spanPpm: ax && ax.spanPpm != null ? ax.spanPpm : null };
-    if (!(ax && ax.ok === true)) return raw;
+    if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
     if (drawn === false) return raw;
@@ -73797,13 +73904,16 @@ __exports.ECGDex = window.ECGDex;
       motion: {
         streams: summary.streams,
         ingest: summary.ingest,
-        supineFrac: summary.position ? summary.position.supineFrac : null,
+        /* A BLOCK THAT REFUSED WHOLE holds a `reason` and none of the values below, and JSON drops an
+           undefined key (Tern #32588, 6). `motionKeep` writes each one as null, and the reason of the
+           block goes into the reason beside it. */
+        supineFrac: summary.position ? motionKeep(summary.position.supineFrac) : null,
         // present only on a refused share, so a measured night keeps its bytes
         ...(summary.position && summary.position.supineFracReason ? { supineFracReason: summary.position.supineFracReason } : {}),
-        dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        dwellFrac: summary.position ? motionKeep(summary.position.dwellFrac) : null,
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
-        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellCoveredEpochs: summary.position ? motionKeep(summary.position.coveredEpochs) : null,
         /* INTEGRATOR-COMPARATORS A4 — THE POSTURE TRACK WITH ITS GAPS. The `posture_change` events drop an
            epoch that holds no posture, so a reader of the events cannot tell a held posture from a sensor
            that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
@@ -73811,7 +73921,7 @@ __exports.ECGDex = window.ECGDex;
         postureStream: summary.positionStream || null,
         // Present only when the rule read an epoch.
         ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule, postureMount: summary.position.mount || null } : {}),
-        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? motionKeep(summary.position.lowCoverageEpochs) : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
            `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
@@ -73822,12 +73932,12 @@ __exports.ECGDex = window.ECGDex;
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
            had no wrist ACC". The stream arrived; no epoch of it carried a readable stamp. The
            `immobileFracReason` discipline five keys up: unconditional, and null on a measured night. */
-        dwellFracReason: summary.position ? summary.position.dwellFracReason || null : null,
+        dwellFracReason: summary.position ? summary.position.dwellFracReason || summary.position.reason || null : null,
         /* MX-3 (Tern batch 175 F2) — the share of the night's 30 s epochs the actigraphy floor kept, so
            the cross-session fold can weight a night by what it measured. Null when no epoch grid
            exists (no activity block, or a refused duration): an absent grid is not a covered 0. */
         coveredFrac: summary.activity && summary.activity.epochs && summary.activity.epochs.length ? summary.activity.coveredEpochs / summary.activity.epochs.length : null,
-        immobileFrac: summary.activity ? summary.activity.immobileFrac : null,
+        immobileFrac: summary.activity ? motionKeep(summary.activity.immobileFrac) : null,
         /* THE REASON BESIDE THE REFUSAL (row
            `2026-11-08-the-motiondex-clock-seam-reason-is-lost-in-the-export`). `:1089` nulls
            `immobileFrac` on a device-clock seam and writes `immobileFracReason: 'clock-seam'` beside
@@ -73842,8 +73952,11 @@ __exports.ECGDex = window.ECGDex;
            separate those two absences. The render note above it tells the seam story in prose, so a
            second token needs its own sentence there. I state that in the PR body rather than borrow
            the seam's words for it. */
-        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || null : null,
-        movementIndex: summary.activity ? summary.activity.movementIndex : null,
+        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || summary.activity.reason || null : null,
+        movementIndex: summary.activity ? motionKeep(summary.activity.movementIndex) : null,
+        /* The night total of the counts (Tern #32588, 4). It is null only when no epoch was covered, or
+           when the block refused, and `accelStatsReason` below names the cause of both. */
+        activityTotalCounts: summary.activity ? motionKeep(summary.activity.totalCounts) : null,
         /* MET-3 · ENMO, MAD and the mean vector magnitude, in g, over the covered epochs that
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
@@ -73910,7 +74023,11 @@ __exports.ECGDex = window.ECGDex;
         ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
         constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
-        respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
+        respRateBrpm: summary.effort ? motionKeep(summary.effort.rateBrpm) : null,
+        /* The breath count and the effort RMS of the whole chest recording (Tern #32588, 5). The count is
+           null with the rate, and `respRateReason` names the cause. */
+        respBreathCount: summary.effort ? motionKeep(summary.effort.nBreaths) : null,
+        effortAmplitudeG: summary.effort ? motionKeep(summary.effort.amplitudeG) : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
            it never left the node and the Integrator hardcoded a string over it. A rate whose estimator
@@ -73934,8 +74051,8 @@ __exports.ECGDex = window.ECGDex;
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
-        effortCadenceSec: summary.effort ? summary.effort.cadenceSec : null,
-        effortFloorG: summary.effort ? summary.effort.floorG : null,
+        effortCadenceSec: summary.effort ? motionKeep(summary.effort.cadenceSec) : null,
+        effortFloorG: summary.effort ? motionKeep(summary.effort.floorG) : null,
         /* INTEGRATOR-COMPARATORS A1 — the chest rate over the night. `tMs` is the START of a window of
            `respRateWindowSec`, one window each `respRateEpochSec`. A null `brpm` beside a `conf` is a
            recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
@@ -73944,7 +74061,7 @@ __exports.ECGDex = window.ECGDex;
               return { tMs: e.tMs, brpm: e.brpm, conf: e.conf, ...(e.reason ? { reason: e.reason } : {}) };
             })
           : null,
-        respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,
+        respRateEpochSec: summary.effort ? motionKeep(summary.effort.rateEpochSec) : null,
         respRateWindowSec: summary.effort ? RR_WIN_SEC : null,
         sqi: sqiPos.value,
         // the reason beside the value, UNCONDITIONALLY and `null` on a measured night (§∅, see sqiExportPair)
@@ -74048,12 +74165,13 @@ __exports.ECGDex = window.ECGDex;
 
      PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
      above: it puts each stored value back under the key the renderer reads, and it computes
-     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
-     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
-     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no covered-epoch
+     count for the activity grid and no SQI flag list, so the review names each as absent. The posture
+     track comes back from `postureRuns`. An export from before those runs, the night total of the
+     counts, the breath count or the effort RMS lacks the key, and the review keeps its dash.
 
-     `hasData` states whether the export STORES an answer for the block. A block the node refused
-     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+     `hasData` states whether the export STORES an answer for the block. A block that the node refused
+     has a reason and a null series, so the review keeps it without data and with that reason.
 
      THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
      and `raw` is the reader's own JSON as parsed. */
@@ -74061,14 +74179,30 @@ __exports.ECGDex = window.ECGDex;
     return v == null ? null : v;
   }
 
+  /* The epoch track that `postureRuns` folded. A run with no position gives epochs with no position,
+     and each one keeps the reason of its run. Null when the export holds no run. */
+  function motionTrackOf(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var step = MD_POSTURE_EPOCH_SEC * 1000,
+      out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r.startMs !== 'number' || typeof r.endMs !== 'number' || !isFinite(r.startMs) || !isFinite(r.endMs)) return;
+      var n = Math.round((r.endMs - r.startMs) / step);
+      for (var i = 0; i < n; i++) out.push(r.pos == null ? { tStartMs: r.startMs + i * step, pos: 'unknown', reason: motionKeep(r.reason) } : { tStartMs: r.startMs + i * step, pos: r.pos });
+    });
+    return out.length ? out : null;
+  }
+
   function motionReviewSummary(el) {
     var rec = (el && el.recording) || {},
       m = (el && el.motion) || {},
       val = rec.validity || null,
       tim = rec.timing || null;
-    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
-    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
-    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    /* A reason alone proves a stored answer only in an export that lacks the key beside it. A key that is
+       there and null, with a reason, is a block that the node refused whole. */
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellCoveredEpochs != null || (m.dwellFracReason != null && m.dwellCoveredEpochs === undefined);
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || (m.immobileFracReason != null && m.activitySeries === undefined);
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || (m.respRateReason != null && m.effortSeries === undefined);
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -74079,6 +74213,7 @@ __exports.ECGDex = window.ECGDex;
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        ...(!hasPos && m.dwellFracReason != null ? { reason: m.dwellFracReason } : {}),
         mount: motionKeep(m.postureMount),
         postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
@@ -74089,10 +74224,12 @@ __exports.ECGDex = window.ECGDex;
         coveredEpochs: motionKeep(m.dwellCoveredEpochs),
         lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
         coveredFrac: motionKeep(m.dwellCoveredFrac),
-        track: null
+        epochSec: hasPos ? MD_POSTURE_EPOCH_SEC : null,
+        track: motionTrackOf(m.postureRuns)
       },
       activity: {
         hasData: hasAct,
+        ...(!hasAct && m.immobileFracReason != null ? { reason: m.immobileFracReason } : {}),
         immobileFrac: motionKeep(m.immobileFrac),
         immobileFracReason: motionKeep(m.immobileFracReason),
         movementIndex: motionKeep(m.movementIndex),
@@ -74125,7 +74262,9 @@ __exports.ECGDex = window.ECGDex;
         epochSec: motionKeep(m.activityCadenceSec),
         coveredFrac: motionKeep(m.coveredFrac),
         coveredEpochs: null,
-        totalCounts: null,
+        totalCounts: motionKeep(m.activityTotalCounts),
+        // a stored null has a cause, and an absent key has none
+        totalCountsReason: m.activityTotalCounts === null ? motionKeep(m.accelStatsReason) : null,
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
@@ -74135,6 +74274,7 @@ __exports.ECGDex = window.ECGDex;
       },
       effort: {
         hasData: hasEff,
+        ...(!hasEff && m.respRateReason != null ? { reason: m.respRateReason } : {}),
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
@@ -74146,8 +74286,8 @@ __exports.ECGDex = window.ECGDex;
         floorG: motionKeep(m.effortFloorG),
         rateSeries: Array.isArray(m.respRateSeries) ? m.respRateSeries : null,
         rateEpochSec: motionKeep(m.respRateEpochSec),
-        nBreaths: null,
-        amplitudeG: null
+        nBreaths: motionKeep(m.respBreathCount),
+        amplitudeG: motionKeep(m.effortAmplitudeG)
       },
       sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
       sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
@@ -84261,6 +84401,9 @@ __exports.CPAPDex = window.CPAPDex;
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -84514,7 +84657,7 @@ __exports.CPAPDex = window.CPAPDex;
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -84530,6 +84673,13 @@ __exports.CPAPDex = window.CPAPDex;
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -84557,16 +84707,21 @@ __exports.CPAPDex = window.CPAPDex;
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;

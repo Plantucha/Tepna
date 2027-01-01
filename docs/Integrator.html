@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="81c82d3d0b9e" data-compute-hash="51d4cb11228e"><head>
+<html lang="en" data-manifest-hash="693ced0d40ac" data-compute-hash="dd2e212a5277"><head>
 <!--
   Integrator.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'self' (NOT 'none') — this bundle fetches committed LOCAL sample files; 'self' still blocks every REMOTE origin. object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FmoFrRO+fKbobI/Dq90vQ0nx76ELd5lEu9EcEpXaPdk=' 'sha256-GkN89sf8g+DpJoDf/xgYYygkOJ1Uz0AgsKXKpKIcMxU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UG6aeXlVQE/VETdDKf5NUdGZR9teX9M02aufoWPEsNw=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YLonU/a/1XcPee1+Uswe5PQZ353W2nKTRszqDm/GfQQ=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-vu6HyeG9ICEdv4eg8njz8HN8BPCOBiUtZkiGyebk4do='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-3A766Vs3g3xR4OiIN71YJ2g9df9icYfS5H4dylb42/I=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-4sn4Sqq6q0OCwTNDDeHkwCXHqiOcvaV/8WwxOI4V5Kw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8NweAOfohPjkGbF9aPf0BOv2mjnfajS2DKj7UZEifwI=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-F4o9l69qHuWK6mWRPVd5eWIWhPG+MjY5RBQ9gWit4Qc=' 'sha256-FmoFrRO+fKbobI/Dq90vQ0nx76ELd5lEu9EcEpXaPdk=' 'sha256-GkN89sf8g+DpJoDf/xgYYygkOJ1Uz0AgsKXKpKIcMxU=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-oD7E2Srt0ME2aUL73fPmBiHUuMbXDZLCsJNvlB28SkU=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+yDrUsiGNhzUtKsyY1kpYAmP4Gyjv8imnvDqfc1qJw='; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>Integrator · Fusion Layer · v6.0.0</title>
@@ -3675,7 +3675,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -3820,6 +3915,13 @@ main svg.bars[viewBox] { padding: 0; background: none; border: 0; }
 .keys:empty { display: none; }
 .keys .sw { display: inline-block; width: 14px; height: 0; margin-right: 6px; border-top: 2.5px solid var(--teal); vertical-align: middle; }
 .keys .sw.box { height: 10px; border: 0; background: var(--teal); }
+main .keys svg.swl[width] { display: inline-block; width: 40px; height: 8px; margin: 0 6px 0 0; padding: 0; background: none; border: 0; vertical-align: middle; }
+.keys .swl .ln { fill: none; stroke-width: 2; }
+body.dx-paper .keys .sw.box:is(.p-other, .p-none) { width: 11px; height: 11px; border: 2px solid var(--blue); background: #c9d6ea !important; }
+body.dx-paper .keys .sw.box.p-none { border: 2px dotted #000; background: #fff !important; }
+body.dx-paper main circle.p-other { fill: #c9d6ea !important; stroke: var(--blue); stroke-width: 2; }
+body.dx-paper main circle.p-none { fill: #fff !important; stroke: #000; stroke-width: 1.5; stroke-dasharray: 2 2; }
+body.dx-paper main rect.p-other { fill: #c9d6ea !important; opacity: 1 !important; }
 .row { display: flex; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); color: var(--text2); font-size: 13px; }
 .row b { color: var(--text); text-align: right; }
 .hbar { align-items: center; }
@@ -3969,7 +4071,7 @@ body.dx-paper main .ix-paper { display: block; }
       <div><div class="logo-title">Integrator</div><div class="logo-sub">v6.0.0 · Fusion Layer · Ganglior</div></div>
     </div>
     <hr class="sidebar-logo-rule">
-    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Integrator · Night report">
       <div class="sec-label" id="dxg-night">This night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="night" href="#s-night"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
@@ -10922,6 +11024,12 @@ function adaptEnvelopeNode(json, node, filename) {
     summary.respRateBrpm = _hf.respRate != null && _hf.respRate > 0 ? _hf.respRate : null;
     summary.respRateMethod = summary.respRateBrpm != null ? _hf.respRateMethod || 'RSA (ECG)' : null;
     if (summary.respRateBrpm == null) summary.respRateReason = _hf.respRateReason || null;
+    /* An old file holds no whole-record value, so the value above is the one of `hrv.time`, and the file does not
+       state its window. The page reads this list. `hrvWindow` stays, because the consensus groups the sources by it. */
+    var _noWin = [];
+    if (summary.rmssd != null && _ht.wholeRecordRMSSD == null) _noWin.push('rmssd');
+    if (summary.sdnn != null && _ht.wholeRecordSDNN == null) _noWin.push('sdnn');
+    if (_noWin.length) summary.hrvWindowNotStated = _noWin;
     summary.hrvWindow = 'wholeRecord';
     summary.hrvUnits = 'ms';
     summary.sdnnEpochMedian = _ht.sdnn != null ? _ht.sdnn : null; // the overnight display value (rep 5-min)
@@ -14366,6 +14474,22 @@ function positionalRates(events, grids, covered) {
     .filter(function (g, i, all) {
       return all.indexOf(g) === i;
     });
+  /* ∅ The old axis rule exchanged the X and the Y axis, so it can exchange upright and side. Back and front read
+     the Z axis alone, and the old files have them right. With only old files the back keeps its numbers.
+     `upright` is null, and `other` is null because its side part is not known. The front, the one part of `other`
+     that is known, goes to `notNamed`, so the groups still add up to the shared hours. */
+  if (
+    used.every(function (g) {
+      return g.oldAxis;
+    })
+  ) {
+    var openMs = ms.notNamed + ms.other,
+      openN = n.notNamed + n.other;
+    out.groups.notNamed = { events: openN, hours: +(openMs / 3600000).toFixed(2), perHour: openMs > 0 ? +(openN / (openMs / 3600000)).toFixed(1) : null };
+    ['other', 'upright'].forEach(function (k) {
+      out.groups[k] = { events: null, hours: null, perHour: null };
+    });
+  }
   var strap = used.every(function (g) {
     return g.mount === POSRATE_MOUNT;
   });
@@ -21859,7 +21983,20 @@ function runFusion(recs, opts) {
   var pairsLengthUnknown = crossPairs.filter(function (p) {
     return p.overlap && p.overlap.overlapMin == null;
   }).length;
-  var overlapLengthUnknown = !ivs.length && pairsLengthUnknown > 0;
+  /* ∅ The totals are minutes that two different NODES share. With fewer than two nodes that have a date no
+     pair was compared, and beside a dated record with no end a total of 0 is not measured. Both are null.
+     Two dated nodes whose windows are known and do not meet keep their measured 0. */
+  var datedNodes = {};
+  dated.forEach(function (r) {
+    datedNodes[r.node] = 1;
+  });
+  var overlapUnknown =
+    Object.keys(datedNodes).length < 2 ||
+    (!ivs.length &&
+      (pairsLengthUnknown > 0 ||
+        dated.some(function (r) {
+          return !recWindow(r);
+        })));
   var overlapUnionMs = _mergeMs(ivs);
   var pairwiseSumMin = crossPairs.reduce(function (s, p) {
     return s + (p.overlap && p.overlap.overlapMin != null ? p.overlap.overlapMin : 0);
@@ -22163,11 +22300,11 @@ function runFusion(recs, opts) {
       nEventsInWindow: nEventsInWindow,
       spanMin: startMs != null && endMs != null ? +(/** @type {any} */ ((endMs - /** @type {any} */ (startMs)) / 60000).toFixed(1)) : null,
       // overlapMin now = TRUE merged-union minutes (was: sum of pairwise — see R3)
-      overlapMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
-      overlapUnionMin: overlapLengthUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
+      overlapMin: overlapUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
+      overlapUnionMin: overlapUnknown ? null : +(overlapUnionMs / 60000).toFixed(1),
       intersectionMin: intersectionMin == null ? null : +intersectionMin.toFixed(1),
       intersectionSegments: intersectionSegments,
-      pairwiseSumMin: overlapLengthUnknown ? null : +pairwiseSumMin.toFixed(1),
+      pairwiseSumMin: overlapUnknown ? null : +pairwiseSumMin.toFixed(1),
       samePairsExcluded: samePairsExcluded,
       ...(pairsLengthUnknown > 0 ? { pairsLengthUnknown: pairsLengthUnknown } : {}),
       nodesExcluded: nodesExcluded,
@@ -22252,6 +22389,11 @@ function runFusion(recs, opts) {
       /* ∅ ID-2 A3 — a card whose `nEvents` is null says which channel it lacked. Conditional, so
          every card from an envelope that carried a channel stays byte-identical. */
       if (r.nEvents == null) card.eventsReason = 'no-event-channel';
+      /* ∅ The events that `nEvents` does not hold, each count with its reason. A card with 0 events and 8
+         unstamped rows is not a card with no events. Conditional, so a count of 0 adds no key. */
+      if (r.nEventsDropped && r.nEventsDropped.total > 0) card.nEventsDropped = r.nEventsDropped;
+      if (r.nEventsUndated && r.nEventsUndated.total > 0) card.nEventsUndated = r.nEventsUndated;
+      if (r.nEventsNoNight && r.nEventsNoNight.total > 0) card.nEventsNoNight = r.nEventsNoNight;
       /* §8/§4 — the consumed measurements' REFS ride forward on the node card (value + identity + join +
          provenance verdict), never the block's payload. Conditional: a node that emitted no blocks adds no key. */
       if (r.measurements) card.measurements = r.measurements;
@@ -22320,6 +22462,8 @@ function buildFusionExport(recs, fusion) {
     matchWindow: fusion.matchWindow,
     nodes: fusion.nodes,
     confirmedApneaIndex: fusion.apnea ? fusion.apnea.confirmedAHI : null,
+    // The shared hours that the index divides by. ∅ null when the index has no hours, never 0.
+    confirmedApneaIndexHours: fusion.apnea && fusion.apnea.overlapHours > 0 ? fusion.apnea.overlapHours : null,
     confirmedApneaIndexReportable: fusion.apnea ? !!fusion.apnea.confirmedAHIReportable : false,
     /* VERDICT-CONTRIBUTIONS §1 — which node moved the index, by leave-one-out over the nodes the
        index reads. `null` on a two-node bus, where no reduced bus can produce the figure. */
@@ -29380,6 +29524,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       var h = obj(e.hrv),
         tm = obj(h.time);
       n = { hr: fin(tm.hr), rmssd: fin(tm.rmssd), sdnn: fin(tm.sdnn), usable: fin(obj(e.quality).analyzablePct), resp: fin(obj(h.frequency).respRate) };
+      /* The window of SDNN and rMSSD. ECGDex writes the middle of the 5-minute windows for a night and the
+         whole record for a short one, and the value of the whole record stands beside it. PpgDex names it. */
+      if (rec.node === 'ECGDex') {
+        var whole = fin(tm.wholeRecordSDNN);
+        n.hrvWindow = n.sdnn == null || whole == null ? null : n.sdnn === whole ? 'whole record' : 'middle of the 5-minute windows';
+      } else n.hrvWindow = tm.window === 'wholeRecord' ? 'whole record' : null;
       // The export itself marks a doubtful HRV. The page repeats the mark with the number.
       if (tm.lowConfidence === true) why.low = typeof tm.lowConfidenceReason === 'string' ? tm.lowConfidenceReason : '';
       s.hr = rows(ts.epochs, 'hr');
@@ -29579,10 +29729,15 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       return (key === 'rmssd' || key === 'sdnn') && rep(node).why.low != null;
     }
 
+    // The time that an HRV value covers. A file that does not give it says so.
+    function hrvWin(node) {
+      return rep(node).n.hrvWindow || 'window not stated';
+    }
+
     /* ── cards ── */
     function card(name, node, key, grade, unit, dec, src) {
       var v = val(node, key, name),
-        under = !rep(node) ? 'No ' + node + ' export' : v == null ? 'No value in the export' : src + (doubt(node, key) ? ', low confidence' : '');
+        under = !rep(node) ? 'No ' + node + ' export' : v == null ? 'No value in the export' : src + (key === 'rmssd' ? ', ' + hrvWin(node) : '') + (doubt(node, key) ? ', low confidence' : '');
       if (rep(node) && rep(node).lost) under = 'Recording not clear';
       return '<div class="nr-card"><h3>' + name + '</h3><div class="nr-big">' + num(v, unit, dec) + '</div><p>' + under + '</p>' + ev(grade) + '</div>';
     }
@@ -29889,7 +30044,17 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     function row(name, node, key, grade, unit, label) {
       if (!rep(node)) return '';
       var v = val(node, key, label || name);
-      return '<tr><th>' + name + '</th><td>' + num(v, unit) + (v != null && doubt(node, key) ? '<em>low confidence</em>' : '') + '</td><td>' + ev(grade) + '</td></tr>';
+      return (
+        '<tr><th>' +
+        name +
+        (v != null && (key === 'rmssd' || key === 'sdnn') ? ' <small>' + hrvWin(node) + '</small>' : '') +
+        '</th><td>' +
+        num(v, unit) +
+        (v != null && doubt(node, key) ? '<em>low confidence</em>' : '') +
+        '</td><td>' +
+        ev(grade) +
+        '</td></tr>'
+      );
     }
     function tab(head, sub, list, none) {
       var body = list.join('');
@@ -29989,7 +30154,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     if (EC)
       say('Heart', [
         EC.n.hr != null && 'From the chest ECG, heart rate is ' + q('ecgHr', EC.n.hr.toFixed(1), 'bpm') + '.',
-        EC.n.rmssd != null && 'rMSSD is ' + q('ecgRmssd', EC.n.rmssd.toFixed(1), 'ms') + '.'
+        EC.n.rmssd != null && 'rMSSD is ' + q('ecgRmssd', EC.n.rmssd.toFixed(1), 'ms') + ' (' + hrvWin('ECGDex') + ').'
       ]);
     if (EC && any(EC.s.stages)) say('Sleep', ['The stages are ' + disc('stages') + ' experimental. They come from heart rate alone, and this page does not compare them with brain waves.']);
     var low = [
@@ -30059,7 +30224,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     '.nr-tier{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.nr-tier i{font-style:normal;font-size:8.5px;color:#46515f}.nr-tier .ev{width:8px!important;height:8px!important;margin:0!important;position:static!important;opacity:1!important}.nr-tier .ev-measured{border-width:1.5px!important}' +
     '.nr-lanes svg{overflow:visible;width:100%;display:block}.nr-lt{font-size:12px;font-weight:650;fill:#121820}.nr-ls{font-size:10.5px;fill:#5a6675}.nr-ab{font-size:11px;fill:#46515f}.nr-lanes svg .nr-tier{padding-left:1px}.nr-lanes svg .nr-tier i{font-size:10.5px}.nr-lanes svg .nr-tier .ev{width:9px!important;height:9px!important}.nr-ax{font-size:10px;fill:#5a6675}.nr-gr{stroke:#dde2e8}.nr-gv{stroke:#e8ebef}.nr foreignObject{overflow:visible}' +
     '.nr-key{display:flex;gap:14px;color:#46515f;font-size:8.5px;margin:2px 0 8px!important}.nr-key s{display:inline-block;width:16px;height:0;border-top:2px solid #0b7d72;vertical-align:middle;margin-right:4px}.nr-key .nr-k2{border-top:2px dashed #b35c00}.nr-key .nr-k3{height:8px;border:0;background:repeating-linear-gradient(135deg,#98a2b0 0 1px,#f1f3f6 1px 4px)}' +
-    '.nr-dense{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1fr;gap:14px;border-top:1px solid #c6cdd6;padding-top:6px;margin-bottom:7px}.nr table{width:100%;border-collapse:collapse}.nr th{font-weight:400;text-align:left}.nr td,.nr th{padding:2px 0;white-space:nowrap;vertical-align:middle;border:0;border-bottom:1px solid #eceff2;font-size:8.5px;color:#121820;background:none;text-transform:none;letter-spacing:0;font-family:inherit}.nr th{padding-right:6px}.nr tr:last-child>*{border-bottom:0}.nr td:nth-child(2){text-align:right;padding-right:7px;font-variant-numeric:tabular-nums}.nr td em{display:block;font-style:normal;font-size:8px;line-height:1.1;color:#8a4b00}.nr td:last-child{width:58px}.nr td .nr-tier{display:flex}.nr td u{text-decoration:none;color:#5a6675}.nr-tab .nr-tier i{font-size:8px}.nr-tab p{color:#46515f}' +
+    '.nr-dense{display:grid;grid-template-columns:1fr 1.15fr 1.15fr 1fr;gap:14px;border-top:1px solid #c6cdd6;padding-top:6px;margin-bottom:7px}.nr table{width:100%;border-collapse:collapse}.nr th{font-weight:400;text-align:left}.nr th small{display:block;font-size:7.5px;color:#5a6675;white-space:normal}.nr td,.nr th{padding:2px 0;white-space:nowrap;vertical-align:middle;border:0;border-bottom:1px solid #eceff2;font-size:8.5px;color:#121820;background:none;text-transform:none;letter-spacing:0;font-family:inherit}.nr th{padding-right:6px}.nr tr:last-child>*{border-bottom:0}.nr td:nth-child(2){text-align:right;padding-right:7px;font-variant-numeric:tabular-nums}.nr td em{display:block;font-style:normal;font-size:8px;line-height:1.1;color:#8a4b00}.nr td:last-child{width:58px}.nr td .nr-tier{display:flex}.nr td u{text-decoration:none;color:#5a6675}.nr-tab .nr-tier i{font-size:8px}.nr-tab p{color:#46515f}' +
     '.nr-abs,.nr-sum{border-top:1px solid #c6cdd6;padding-top:6px}.nr-abs{margin-bottom:7px}.nr-abs div,.nr-sum div{display:grid;grid-template-columns:96px 1fr}.nr-sum div{font-size:9.5px;padding:2px 0}.nr-sum .ev{width:7px!important;height:7px!important;margin:0 3px 0 1px!important;opacity:1!important}.nr-sum .ev-measured{border-width:1.2px!important}.nr-q{white-space:nowrap}' +
     '.nr footer{margin-top:6px;color:#5a6675;font-size:8.5px}';
 
@@ -31335,7 +31500,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   /* ── Names and colours of the sources ───────────────────────────────────────────────────────── */
   const NAME = { ECGDex: 'Chest ECG', PpgDex: 'Optical', OxyDex: 'Ring', MotionDex: 'Movement', EEGDex: 'EEG', GlucoDex: 'Glucose', CPAPDex: 'PAP device' };
   const COLOR = { ECGDex: 'var(--teal)', PpgDex: 'var(--blue)', OxyDex: 'var(--purple)', MotionDex: 'var(--text2)', HRVDex: 'var(--blue)', PulseDex: 'var(--purple)', CPAPDex: 'var(--text2)' };
-  const DASH = { PpgDex: '7 4', HRVDex: '7 4', MotionDex: '2 3', CPAPDex: '2 3' };
+  // Each app has its own dashes: two apps can share a colour, and a gray print shows none.
+  const DASH = { PpgDex: '7 4', HRVDex: '7 3 2 3 2 3', OxyDex: '14 3', PulseDex: '12 3 2 3', MotionDex: '2 3', CPAPDex: '2 6' };
   const nameOf = (n) => NAME[n] || n || 'unknown';
   const colorOf = (n) => COLOR[n] || 'var(--teal)';
   const CLS = { 'ecg-network': 'ECG', 'eeg-network': 'EEG', ring: 'Ring', 'chest-motion': 'Chest movement', 'ecg-posture': 'ECGDex', 'motion-posture': 'MotionDex' };
@@ -31507,9 +31673,14 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
 
   /* A file that does not say when it ends has no length to share. The fusion counts it as 0, so a total of 0
      beside such a file is not known. With each end known, a 0 is a 0. */
+  const noDate = () => F.nodes.filter((q) => q.dateUnknown).map((q) => q.node),
+    datedApps = () => new Set(F.nodes.filter((q) => !q.dateUnknown).map((q) => q.node)).size;
   const noEnd = () => ((F.window && F.window.nodesEndUnknown) || []).map((q) => q.node),
     sharedMin = () => (F.window && !(F.window.overlapMin === 0 && noEnd().length) ? F.window.overlapMin : null),
-    noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end');
+    noEndWhy = () => (noEnd().length === 1 ? noEnd()[0] + ' does not say when it ends' : noEnd().length + ' files do not say when they end'),
+    noDateWhy = () => (noDate().length === 1 ? noDate()[0] + ' has no date' : noDate().length + ' files have no date'),
+    // Why there is no shared time. Empty when the files give no reason.
+    noShareWhy = () => (datedApps() < 2 ? (noDate().length ? noDateWhy() : 'the files come from one app') : noEnd().length ? noEndWhy() : '');
 
   /* Why the page has no confirmed events to show. "They share no time" is a measurement, so a file that does not
      say when it ends cannot give it. `card` is the reason on a card, `row` is the sentence of the summary. */
@@ -31664,12 +31835,25 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   }
   const rate = (g) => (g && fin(g.perHour) ? String(g.perHour) : '—');
   const posGroups = () => F.positional && (F.positional.byBodyPosition || null);
+  /* The old files exchanged two axes: back and front are right, and side and upright are not known. */
+  const OLD_AXIS = 'the file has the old axis rule, which can exchange side and upright',
+    oldAxis = () => !!F.positional && F.positional.positionalReasonCode === 'old-axis-rule';
   const posWhy = () => {
     const p = F.positional;
     if (!p) return apnea() || noPair().card === NO_PAIR ? 'no confirmed events to place' : noPair().card;
+    /* First, because a file with the old axis rule never names its mount: both came with one change of ECGDex. */
+    if (oldAxis()) return OLD_AXIS;
     if (p.bySensorDirection && !p.byBodyPosition) return 'the sensor is not on the chest, so it gives no body position';
     return p.available ? 'no time in a named position' : p.note || 'no body position in these files';
   };
+  /* The time that SDNN and rMSSD cover. The report can show the middle of the 5-minute windows for the same night. */
+  const HRV_WINDOW = { wholeRecord: 'whole record', measurementMedian: 'middle of the spot readings' },
+    hrvWindow = (kind) => {
+      const h = hrv() || {},
+        from = ((h[kind] || {}).values || []).map((v) => v.node),
+        old = RECS.some((r) => from.includes(r.node) && ((r.summary || {}).hrvWindowNotStated || []).includes(kind));
+      return (!old && HRV_WINDOW[h.hrvWindow]) || 'window not stated';
+    };
   function hrvCard(kind, name) {
     const h = hrv(),
       k = h && h[kind],
@@ -31681,7 +31865,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       n > 1 ? 'emerging' : 'validated',
       nf(k.median, 1),
       'ms',
-      n > 1 ? 'heart rhythm, whole night' : 'one source: ' + esc(nameOf(k.values[0].node))
+      (n > 1 ? 'heart rhythm' : 'one source: ' + esc(nameOf(k.values[0].node))) + ', ' + hrvWindow(kind)
     );
   }
   function drawNight() {
@@ -31702,7 +31886,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         hrvCard('rmssd', 'rMSSD'),
         fin(sharedMin()) && F.nodes.length > 1
           ? card('clock', 'Shared time, two sources or more', 'measured', Math.round(sharedMin()), 'min', 'the time that at least two files share')
-          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not known') : 'one file cannot share time'),
+          : card('clock', 'Shared time, two sources or more', '', '—', '', F.nodes.length > 1 ? esc(noShareWhy() || 'not known') : 'one file cannot share time'),
         dipCard(),
         g && (g.supine || g.other) && (rate(g.supine) !== '—' || rate(g.other) !== '—')
           ? card(
@@ -31711,7 +31895,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               'positional_apnea',
               rate(g.supine) + ' / ' + rate(g.other),
               '/h',
-              F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
+              oldAxis() ? OLD_AXIS : F.positional.positional == null ? 'the events do not decide it' : 'see Breathing Events'
             )
           : card('bed', 'On the back / other', '', '—', '', esc(posWhy())),
         pb
@@ -31785,6 +31969,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     text(
       id + 'Note',
       (!list.length ? '' : many ? `The dashed line is the middle value, ${nf(k.median, 1)} ms. The value of one source on its own is validated.` : 'Only one source has this value.') +
+        (list.length ? ` Window: ${hrvWindow(kind)}.` : '') +
         (kind === 'rmssd' && list.some((q) => q.node === 'PpgDex' && fin(q.v)) ? ' ' + PULSE_NOTE : '')
     );
   }
@@ -32018,7 +32203,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           ? 'The app needs two or more. '
           : fin(sharedMin())
             ? `Two or more of them share ${few(sharedMin(), 'minute', 'minutes')} ${mark('measured')}. `
-            : `The length of the time that they share is not known${noEnd().length ? ': ' + esc(noEndWhy()) : ''}. `) +
+            : `The length of the time that they share is not known${noShareWhy() ? ': ' + esc(noShareWhy()) : ''}. `) +
         (fin(w.intersectionMin) ? `All of them together share ${few(w.intersectionMin, 'minute', 'minutes')} ${mark('measured')}.` : ''),
       'Measured'
     ]);
@@ -32040,7 +32225,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       'Position',
       g && rate(g.supine) !== '—' && rate(g.other) !== '—'
         ? `The rate is ${rate(g.supine)} each hour on the back and ${rate(g.other)} in other positions ${mark('positional_apnea')}. ` +
-          (pv == null ? 'The events do not decide if position matters.' : pv ? 'The events point to a position effect.' : 'The events show no position effect.')
+          (oldAxis()
+            ? 'There is no answer: ' + OLD_AXIS + '.'
+            : pv == null
+              ? 'The events do not decide if position matters.'
+              : pv
+                ? 'The events point to a position effect.'
+                : 'The events show no position effect.')
         : 'No rate for two positions: ' + esc(posWhy().replace(/\.+$/, '')) + '.',
       pv == null ? 'No answer' : 'Estimated'
     ]);
@@ -32075,7 +32266,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     const posCard = (k, name) =>
       g && g[k] && fin(g[k].hours)
         ? card('bed', name, 'positional_apnea', rate(g[k]), '/h', few(g[k].events, 'event', 'events') + ' in ' + g[k].hours + ' h')
-        : card('bed', name, '', '—', '', esc(posWhy()));
+        : /* The old axis rule has the back right, so the unknown place of the sensor is what stops this rate. */
+          card('bed', name, '', '—', '', esc(k === 'supine' && oldAxis() && !p.byBodyPosition ? 'the file does not name the place of the sensor' : posWhy()));
     out.push(apneaCard());
     if (aa) {
       const why = R.deviceAhiWhy(aa),
@@ -32154,6 +32346,8 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       B = far ? F.window.endMs : N.b,
       // An event with no known position gets a colour of its own, so it never looks like a measured one.
       placed = (f) => (posOf(f) === 'not known' ? 'var(--text3)' : posOf(f) === 'back' ? 'var(--teal)' : 'var(--blue)'),
+      // On paper the form tells the position too: full, pale with an edge, or an open ring of dashes.
+      form = (c) => (c === 'var(--teal)' ? 'p-back' : c === 'var(--blue)' ? 'p-other' : 'p-none'),
       placeKey = (list) =>
         [
           ['var(--teal)', 'on the back'],
@@ -32161,12 +32355,12 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
           ['var(--text3)', 'position not known']
         ]
           .filter(([c]) => list.some((e) => placed(e) === c))
-          .map(([c, n]) => `<span><i class="sw box" style="background:${c}"></i>${n}</span>`)
+          .map(([c, n]) => `<span><i class="sw box ${form(c)}" style="background:${c}"></i>${n}</span>`)
           .join(''),
       spots = (f, r) => (X, Y) =>
         ev
           .filter((e) => fin(f(e)))
-          .map((e) => `<circle r="${r}" style="fill:${placed(e)}" cx="${X(e.tMs).toFixed(1)}" cy="${Y(f(e)).toFixed(1)}"><title>${clock(e.tMs, 1)}</title></circle>`)
+          .map((e) => `<circle class="${form(placed(e))}" r="${r}" style="fill:${placed(e)}" cx="${X(e.tMs).toFixed(1)}" cy="${Y(f(e)).toFixed(1)}"><title>${clock(e.tMs, 1)}</title></circle>`)
           .join('');
     const depth = ev.map((e) => (e.meta || {}).desatDepth).filter(fin);
     html('depthKey', placeKey(ev.filter((e) => fin((e.meta || {}).desatDepth))));
@@ -32186,7 +32380,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
                 .map((c) =>
                   !POS[c.cls]
                     ? P.hatchRect(hid, X(c.tMs), X(Math.min(B, c.tMs + cell)), 3, 13, 'position not known')
-                    : `<rect x="${X(c.tMs).toFixed(1)}" width="${(X(Math.min(B, c.tMs + cell)) - X(c.tMs) + 0.3).toFixed(1)}" y="3" height="10" style="fill:${POS[c.cls] === 'back' ? 'var(--teal)' : 'var(--blue)'};opacity:.75"><title>${clock(c.tMs)} ${POS[c.cls]}</title></rect>`
+                    : `<rect class="${POS[c.cls] === 'back' ? 'p-back' : 'p-other'}" x="${X(c.tMs).toFixed(1)}" width="${(X(Math.min(B, c.tMs + cell)) - X(c.tMs) + 0.3).toFixed(1)}" y="3" height="10" style="fill:${POS[c.cls] === 'back' ? 'var(--teal)' : 'var(--blue)'};opacity:.75"><title>${clock(c.tMs)} ${POS[c.cls]}</title></rect>`
                 )
                 .join('')
           )
@@ -32197,7 +32391,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       );
       text(
         'depthNote',
-        'One dot for each event, in percent of oxygen.' + (po ? ' The strip below shows the position in the same colors.' : '') + (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
+        'One dot for each event, in percent of oxygen.' +
+          (po ? ' The strip below shows the position in the forms of the key.' : '') +
+          (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {
       html('depth', none(why));
@@ -32395,7 +32591,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   const goneText = (b) => ((b && b.absentSources) || []).map((q) => clsName(q.id) + ': ' + R.why.cls(q.reason) + (/[.]$/.test(R.why.cls(q.reason)) ? '' : '.')).join(' ');
   const lineKey = (list, pre) =>
     list
-      .map((q) => `<span><i class="sw" style="border-top-color:${q.col}${q.dash ? ';border-top-style:dashed' : ''}"></i>${esc(q.name)} ${pre ? mark(q.ev || pre + q.node) : mark(q.ev)}</span>`)
+      .map(
+        (q) =>
+          `<span><svg class="swl" width="40" height="8" aria-hidden="true"><path class="ln" style="stroke:${q.col}${q.dash ? ';stroke-dasharray:' + q.dash : ''}" d="M0 4H40"/></svg>${esc(q.name)} ${pre ? mark(q.ev || pre + q.node) : mark(q.ev)}</span>`
+      )
       .join('');
   function night3(id, sers, cell, w, h, least, pre, why, label, unit) {
     const m = rangeMarks(sers, least),
@@ -32747,7 +32946,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       noLength = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin == null).length,
       shared = (F.pairs || []).filter((p) => p.overlap && p.overlap.overlapMin > 0).length + noLength,
       // A pair with a file that has no end was not measured. It has no window in the list of pairs.
-      noAnswer = (F.pairs || []).filter((p) => !p.overlap && (p.aWin === null || p.bWin === null)).length,
+      // A pair with a file that has no date was not measured either. It is not in the list of pairs.
+      nPairs = (n * (n - 1)) / 2,
+      nDated = n - noDate().length,
+      noAnswer = (F.pairs || []).filter((p) => !p.overlap && (p.aWin === null || p.bWin === null)).length + nPairs - (nDated * (nDated - 1)) / 2,
       // The second test shifts one heart rate against the other. A pair with a reason was not tested.
       byRate = ((cs.rateSearch && cs.rateSearch.pairs) || []).filter((p) => !p.reason),
       wrong = ((cs.rateSearch && cs.rateSearch.findings) || []).length,
@@ -32767,7 +32969,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               'min',
               w.intersectionMin > 0 && fin(w.intersectionSegments) ? 'in ' + few(w.intersectionSegments, 'stretch', 'stretches') : ''
             )
-          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? (noEnd().length ? esc(noEndWhy()) : 'not all recordings overlap') : 'one file cannot share time'),
+          : card('clock', 'Shared time, all sources together', '', '—', '', n > 1 ? esc(noShareWhy() || 'not all recordings overlap') : 'one file cannot share time'),
         card('list', 'Recordings', 'measured', n, null, (w.nodesEndUnknown || []).length ? few(w.nodesEndUnknown.length, 'does', 'do') + ' not say when it ends' : 'files that are open'),
         n > 1 && (shared || !noAnswer)
           ? card(
@@ -32776,9 +32978,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
               'measured',
               shared,
               null,
-              'of ' + few((n * (n - 1)) / 2, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : '') + (noAnswer ? `, ${noAnswer} not known` : '')
+              'of ' + few(nPairs, 'pair', 'pairs') + (noLength ? `, ${noLength} of unknown length` : '') + (noAnswer ? `, ${noAnswer} not known` : '')
             )
-          : card('link', 'Pairs with shared time', '', '—', '', n > 1 ? esc(noEndWhy()) : 'one file has no pair'),
+          : card('link', 'Pairs with shared time', '', '—', '', n > 1 ? esc(noDate().length ? noDateWhy() : noEndWhy()) : 'one file has no pair'),
         // The count runs over the whole span of the files. It is not the count inside the time that they share.
         fin(w.nEventsInWindow)
           ? card('bell', 'Events, first start to last end', 'measured', w.nEventsInWindow, null, n > 1 ? 'from all sources, also outside the shared time' : 'from this file')
@@ -32964,6 +33166,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     drawNotes();
     text('ixCover', loaded ? few(RECS.length, 'recording', 'recordings') : '');
     doc.body.classList.toggle('has-data', loaded || nights);
+    markMadeUp();
+  }
+  /* The paper names made-up data. One made-up file or one stored made-up day is enough. */
+  function markMadeUp() {
+    const L = Long(),
+      made = RECS.some((r) => /(^|_)synthetic_/.test(r._src || '')) || !!(L && L.countSynthetic && L.countSynthetic());
+    doc.body.dataset.source = made ? 'synthetic' : '';
   }
   /* The notes of the load stay whole on Files. Each other page says how many there are. With no recording
      open, each page has them, so a refused file gives its reason where the reader stands. */
@@ -33008,6 +33217,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       queued = false;
       const on = drawNights();
       doc.body.classList.toggle('has-data', on || (RECS.length > 0 && !!F));
+      markMadeUp();
     }, 0);
   }
   init();
@@ -34822,6 +35032,9 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -35075,7 +35288,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -35091,6 +35304,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -35118,16 +35338,21 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;
