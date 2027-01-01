@@ -2636,6 +2636,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     'no-motion-vote-in-export': 'its export has no motion vote. Export the night again.',
     'no-posture-series-in-export': 'its export has no posture series. Export the night again.',
     'no-dated-window': 'its windows have no date',
+    'old-axis-rule': 'the file has the old axis rule, which can exchange side and upright. Export the night again.',
     'no-window-with-a-class': 'no window has an answer',
     'no-accelerometer': 'the ECG file came with no accelerometer data',
     'no-motion-range': 'too few windows moved, or most of them did, so the accelerometer cannot vote',
@@ -2741,6 +2742,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
       hours += '<text class="tl-axis-lbl" x="' + xAt(h).toFixed(1) + '" y="' + (H - 4) + '" text-anchor="middle">' + D.fmtClock(h) + '</text>';
     return '<div class="tl-scroll"><svg class="tl-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">' + body + hours + '</svg></div>';
   }
+  /* An old file has windows on the side or upright, and it cannot say which. They count in the whole of the share
+     of the back, and the shares of these two are not known. */
+  function clsOldAxis(s) {
+    return (s.cells || []).filter(function (c) {
+      return c.reason === 'old-axis-rule';
+    }).length;
+  }
   function _clsSourceTable(c, order) {
     return (
       '<div class="tl-scroll"><table class="data-table"><thead><tr><th>Source</th>' +
@@ -2758,8 +2766,10 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
             '</td>' +
             order
               .map(function (k) {
-                var had = s.counts[k] || 0; // absence-ok: a class that a scored source never named is a measured zero
-                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / s.scored) + ' %' : '\u2014') + '</td>';
+                var had = s.counts[k] || 0, // absence-ok: a class that a scored source never named is a measured zero
+                  old = clsOldAxis(s);
+                if (old && (k === 'lateral' || k === 'upright')) return '<td>\u2014 old axis rule</td>';
+                return '<td class="mono">' + esc(s.scored ? Math.round((100 * had) / (s.scored + old)) + ' %' : '\u2014') + '</td>';
               })
               .join('') +
             '<td class="mono">' +
@@ -2948,6 +2958,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     beatIntervalHtml,
     sleepSourcesHtml,
     postureHtml,
+    clsOldAxis,
     CLS_EV,
     BI_EV,
     respNightSvg,

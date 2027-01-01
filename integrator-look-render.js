@@ -577,9 +577,10 @@
         last = blocks[blocks.length - 1];
       if (b <= a) continue;
       if (!w) {
-        const gap = absent[absent.length - 1];
-        if (gap && a - gap.b <= 1) gap.b = b;
-        else absent.push({ a, b, reason: 'none' });
+        const gap = absent[absent.length - 1],
+          why = p.reason === 'old-axis-rule' ? 'oldAxis' : 'none';
+        if (gap && gap.reason === why && a - gap.b <= 1) gap.b = b;
+        else absent.push({ a, b, reason: why });
         continue;
       }
       if (last && last.s === w && a - last.b <= 1) last.b = b;
@@ -605,6 +606,11 @@
       .sort((x, y) => x - y);
     return d.length ? d[d.length >> 1] : 30000;
   };
+  /* One source for the position lane and for the strip: the first that knows each position, before an old file. */
+  function posSource() {
+    const has = ((F.posture && F.posture.sources) || []).filter((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    return has.find((q) => !R.clsOldAxis(q)) || has[0];
+  }
   function buildLanes() {
     const out = {},
       name = {},
@@ -640,7 +646,7 @@
       name.s = 'Sleep, from the ' + (net.node === 'ECGDex' ? 'ECG' : nameOf(net.node));
       ev.s = net.node === 'EEGDex' ? 'cls:eeg-network' : net.node === 'ECGDex' ? 'cls:ecg-network' : net.node === 'OxyDex' ? 'cls:ring' : 'experimental';
     }
-    const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls]));
+    const po = posSource();
     if (po) {
       out.p = wordLane(po.cells, stepOf(po.cells), POS);
       ev.p = 'cls:' + po.id;
@@ -669,7 +675,7 @@
         id: 'in',
         lanes: built.defs,
         lane: (d) => lanes[d.id],
-        words: { none: 'this source has no value here' },
+        words: { none: 'this source has no value here', oldAxis: 'position not known: ' + OLD_AXIS },
         absentText: 'no value',
         how: 'Left: the value at the blue line. Drag to move the line.',
         key: words.length ? `<span>${words.join(' and ')}: a line marks each change</span>` : '',
@@ -873,7 +879,9 @@
         : card('clock', 'Shared time, oximeter and heart', '', '—', '', a ? 'the end of one recording is not known' : esc(noPair().card))
     );
     out.push(
-      p && fin(p.eventsNoPosition) ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events with no known position') : card('bell', 'No position', '', '—', '', esc(posWhy()))
+      p && fin(p.eventsNoPosition)
+        ? card('bell', 'No position', 'measured', p.eventsNoPosition, null, 'events at a time with no position in the file')
+        : card('bell', 'No position', '', '—', '', esc(posWhy()))
     );
     for (const s of (pb && pb.sources) || [])
       if (fin(s.cvhrIndex)) out.push(card('pulse', 'Heart rate waves (CVHR)', s.tier || 'periodic_breathing', nf(s.cvhrIndex), '/h', 'can go with periodic breathing, ' + esc(nameOf(s.node))));
@@ -917,7 +925,7 @@
     const depth = ev.map((e) => (e.meta || {}).desatDepth).filter(fin);
     html('depthKey', placeKey(ev.filter((e) => fin((e.meta || {}).desatDepth))));
     if (depth.length) {
-      const po = ((F.posture && F.posture.sources) || []).find((q) => q.cells && q.cells.some((c) => POS[c.cls])),
+      const po = posSource(),
         w = width(1),
         X = (t) => 40 + ((t - A) / (B - A)) * (w - 48),
         cell = po ? stepOf(po.cells) : 0,
@@ -941,10 +949,16 @@
         'depth',
         over(w, 230, [], { a: A, b: B, cell: 1, marks: stops(0, highOf(depth)), more: spots((e) => (e.meta || {}).desatDepth, 4), unit: '%', label: 'Oxygen fall of each confirmed event' }) + strip
       );
+      /* The dots use the source of the rates. It can be an old file when the strip uses a new one. */
+      const dotsFrom = { 'chest-acc': 'ECGDex', 'motion-acc': 'MotionDex', 'limb-acc': 'PpgDex' }[(F.positional || {}).postureSource];
       text(
         'depthNote',
         'One dot for each event, in percent of oxygen.' +
-          (po ? ' The strip below shows the position in the forms of the key.' : '') +
+          (!po
+            ? ''
+            : dotsFrom && dotsFrom !== po.node
+              ? ` The dots take the position from ${dotsFrom}. The strip below takes it from ${po.node}, in the forms of the key.`
+              : ' The strip below shows the position in the forms of the key.') +
           (strip.includes('lc-hatch') ? ' Hatched: position not known.' : '')
       );
     } else {
@@ -1137,7 +1151,7 @@
     } else html('bi', none(biWhy));
     const rows = [];
     for (const q of (F.sleepSources && F.sleepSources.sources) || []) rows.push(['Awake, ' + clsName(q.id), share(q.counts && q.counts.wake, q.scored), 'cls:' + q.id]);
-    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored), 'cls:' + q.id]);
+    for (const q of po) rows.push(['On the back, ' + clsName(q.id), share(q.counts && q.counts.supine, q.scored + R.clsOldAxis(q)), 'cls:' + q.id]);
     html('same', rows.length ? hbars(rows) : none('no source has an answer over the night'));
   }
   const goneText = (b) => ((b && b.absentSources) || []).map((q) => clsName(q.id) + ': ' + R.why.cls(q.reason) + (/[.]$/.test(R.why.cls(q.reason)) ? '' : '.')).join(' ');

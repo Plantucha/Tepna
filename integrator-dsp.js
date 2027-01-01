@@ -1227,6 +1227,12 @@ function _beatIntervalSeries(json, node) {
                  sign of the side axis, so `left` and `right` of an older export read as lateral. */
 var STAGE_CLS = { wake: 'wake', nrem: 'nrem', light: 'nrem', deep: 'nrem', rem: 'rem', asleep: 'sleep' };
 var POSTURE_CLS = { supine: 'supine', prone: 'prone', lateral: 'lateral', left: 'lateral', right: 'lateral', upright: 'upright' };
+/* ∅ A file with the old axis rule can exchange upright and side, so a window of these two has no class. Back and
+   front read the Z axis alone, and keep theirs. `POSRATE_AXIS_RULE` stands below, and each call comes after it. */
+function _postureCls(word, oldAxis) {
+  var c = POSTURE_CLS[word] || null;
+  return oldAxis && (c === 'lateral' || c === 'upright') ? null : c;
+}
 /* The reason of a source with no answer at all: the reason that most of its windows give, and the first
    one on a tie. One odd window at the start of a night does not speak for the night. */
 function _topReason(pts) {
@@ -1318,24 +1324,28 @@ function _stageSeries(json, node, t0Ms) {
       }),
       'no-motion-vote-in-export'
     );
+    var oldEcg = ts.postureRule !== POSRATE_AXIS_RULE;
     out.posture = _clsSeries(
       300,
       eps.map(function (e) {
-        var c = POSTURE_CLS[e.position] || null;
-        return { tMs: at(e.tMin), cls: c, reason: c ? null : e.positionReason || 'no-accelerometer' };
+        var c = _postureCls(e.position, oldEcg);
+        return { tMs: at(e.tMin), cls: c, reason: c ? null : POSTURE_CLS[e.position] ? 'old-axis-rule' : e.positionReason || 'no-accelerometer' };
       }),
       'no-posture-series-in-export'
     );
+    if (out.posture.pts && oldEcg) out.posture.oldAxis = true;
   }
   if (node === 'MotionDex') {
     var mo = json.motion || {},
+      oldMotion = mo.postureRule !== POSRATE_AXIS_RULE,
       runs = Array.isArray(mo.postureRuns) ? mo.postureRuns : null;
     out.posture = runs
       ? _clsSeries(
           30,
           _runPts(
             runs.map(function (r) {
-              return { startMs: r.startMs, endMs: r.endMs, cls: POSTURE_CLS[r.pos] || null, reason: r.reason || null };
+              var c = _postureCls(r.pos, oldMotion);
+              return { startMs: r.startMs, endMs: r.endMs, cls: c, reason: !c && POSTURE_CLS[r.pos] ? 'old-axis-rule' : r.reason || null };
             }),
             30000
           ),
@@ -1343,6 +1353,7 @@ function _stageSeries(json, node, t0Ms) {
         )
       : { reason: 'no-posture-series-in-export' };
     if (out.posture.pts) out.posture.stream = mo.postureStream || null;
+    if (out.posture.pts && oldMotion) out.posture.oldAxis = true;
   }
   return out;
 }
@@ -6121,7 +6132,13 @@ function comparePosture(recs) {
       return Object.assign({ id: s.id, node: s.node, stream: s.ser.stream || null, cells: s.cells }, _clsShares(s.cells));
     }),
     absentSources: g.absent,
-    pairs: _clsPairs(g.src, 'cells')
+    /* ∅ With an old file the pair can compare back and front only, and that share looks too good. So it gives none. */
+    pairs: _clsPairs(g.src, 'cells').map(function (p) {
+      var old = g.src.some(function (s) {
+        return s.ser.oldAxis && (s.id === p.a || s.id === p.b);
+      });
+      return old ? Object.assign(p, { agreePct: null, reason: 'old-axis-rule', kappa: null, kappaReason: 'old-axis-rule', kappaFew: null }) : p;
+    })
   };
 }
 
