@@ -87077,6 +87077,15 @@
         clean();
         T.eq('🔴 #33254 · a long record with no window has the mean of the whole record, and no resting rate', told(long(0, 75, { epochs: [] })), [75, 'session-mean', WHY3]);
         clean();
+        clean();
+        T.eq(
+          '🔴 #33323 · the VO₂max line of a long record names the median of the windows',
+          P.vo2Sub(long(2, 54, { dispHrWindow: 'epochMedian5min' })),
+          'from the median of the 5 min windows · ' + WHY3
+        );
+        clean();
+        T.eq('#33323 · the VO₂max line of a record with no window names the session mean', P.vo2Sub(long(0, 75, { epochs: [], dispHrWindow: 'wholeRecord' })), 'from the session mean · ' + WHY3);
+        clean();
         T.eq('🔴 #33254 · the reason comes before low confidence and before the range', [told(long(2, 54, { hrvLowConfidence: true }))[2], told(long(2, 130))[2]], [WHY3, WHY3]);
         clean();
         run(52);
