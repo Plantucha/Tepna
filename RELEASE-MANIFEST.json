@@ -2609,6 +2609,28 @@
         "ACCESSIBILITY-AUDIT-2026-12-27-BRIEF.md"
       ],
       "notes": ""
+    },
+    {
+      "version": "7.0.0",
+      "date": "2027-01-01",
+      "bump": "major",
+      "name": "",
+      "manifestHashes": {
+        "ECGDex": "a2d28a0d3f4e",
+        "OxyDex": "6308dfb7bcaa",
+        "PulseDex": "0b34f9d451e1",
+        "GlucoDex": "49261b44f2d0",
+        "PpgDex": "c5c1e7532d6f",
+        "HRVDex": "f8977c0b8ea7",
+        "CPAPDex": "c54a1bc99854",
+        "Integrator": "e4f3694aa00e",
+        "MotionDex": "01cf66cef090",
+        "EEGDex": "d0da182ae377"
+      },
+      "briefs": [
+        "DEX-STUDY-SERIES-2026-12-22-BRIEF.md"
+      ],
+      "notes": ""
     }
   ]
 }

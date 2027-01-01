@@ -30,6 +30,100 @@ changesets.)
 
 ---
 
+## [7.0.0] — 2027-01-01
+
+### Added
+- feat(analysis): the trio night refuses when a device clock steps during the night
+- **A new tool can test the expected rMSSD for an age on an open set of healthy people.** (`DEX-STUDY-SERIES-2026-12-22-BRIEF.md`)
+- **ECGDex has a Stop button, and it asks before it reads very large files.** The other nine apps have both.
+- **A new test compares each number of a page with the files that the page saves.** `npm run gates:page-export -- --app hrvdex` runs one of the ten apps on made-up input. A number with no rule makes the test fail, and so does a known difference that is gone.
+- `tests/run-tests.mjs` has a new option, `--first-folder-only`. With it, the runner looks for its inputs in `DEX_UPLOADS` only, or in `uploads/` of the checkout when that name is not set.
+- **A new check compares the name in a commit with the name of the terminal pane.** `tools/pane-name.mjs` reads the name of the herdr pane. `guard-trailer.sh` compares it with the `Fleet-Session:` line, and `tools/pr-open.mjs` compares it with `--as`.
+- **CPAPDex shows the signals around each oxygen dip, and the events of each hour by night.** The page "Oxygen & Pulse"
+- **GlucoDex shows the mean glucose of each hour, one row for each day.** The table is on the page "All Days". It uses
+- **OxyDex has two new charts.**
+- Show a second way to time each pulse beside the main rMSSD in PpgDex, for finger records only and as a comparison.
+- **The workbench of the capture box has an Analysis page, at `/workbench-analysis`.** It shows which inputs a night
+- **The box monitor serves the size, the second copy and the seal check of each night.** The new route `GET /api/archive-nights` gives one row for each night. The row holds the files and bytes, the time of the last verified copy and the last check of the seal. The route opens no file of a night and writes nothing. A value that nobody could read is null. No page shows the route yet.
+- **The workbench of the capture box has an Evidence page, at `/workbench-evidence`.** It counts the metrics of each
+- **The workbench of the capture box has a Live Scope page, at `/workbench-scope`.** It shows the signals that arrive
+- **The workbench of the capture box has a Sessions page, at `/workbench-sessions`.** It shows the last 31 nights, one
+
+### Changed
+- The printed report of each app now fits the desk of a doctor. The text is black, and each color is dark enough for white paper.
+- ECGDex now says what its sleep stages compare with. The stages compare a recording only with itself, so a person who is awake and still can read as asleep. A daytime recording is outside the test of the model. The text stands below the chart of the stages and in the list of the limits.
+- **ECGDex gives no color to eight numbers, because no published limit fits them.** No number changes.
+
+### Fixed
+- A device counter whose period is no whole number of nanoseconds now reads as drawn. The clock module counts its steps on a nanosecond grid, beside the present share. A stamp of 12 digits gives no time, where it gave a date in 1976 before.
+- The file name of a multi-night export counts each night. Seven nights now read `7d`, where they read `6d` before. HRVDex keeps its own count of calendar days.
+- ECGDex reads the device stamp of each ECG row as an integer. Before, a stamp of 18 digits lost up to 64 ns, and a counter drawn at 130 Hz passed as a real clock.
+- ECGDex and PpgDex find the movements of a night that also has a strong get-up. Before, the threshold was the mean plus 3 SD of the whole night. On made-up nights of 8 hours, one strong get-up hid 80 of 81 planted movements. On a night with noise only, the same threshold gave 229 to 572 false onsets. Now the threshold is the largest of three values:
+- PpgDex no longer reports an interval-shape violation on a finger record that it refuses for no pulse contact. The beats of that record are noise, so the export writes null for the flag.
+- ECGDex and PulseDex scale the ULF power by the span of the record, not by the sum of the spectrum. A steady cycle of 120 s sat past the last grid point. The ULF figure then read up to 629 ms² for a true 0. A record with no finite interval now gives `null` with a reason, not 0.
+- ECGDex, on the road that Data Unifier and OverDex use: a chest-strap ECG file now gives the same result there as on the ECGDex page. Before, the holes, the two clocks and the blanked stretches of the file did not reach the analysis.
+- **PulseDex no longer has the `Coherence` estimate.** The value was `min(100, 70 × rMSSD / SDNN)`, and no source gives the factor 70. It read 93 for white noise and 43 for a regular rhythm of 0.1 Hz, so the name said the opposite of the value.
+- The VO₂max tile of PulseDex takes no colour. The old limits 45 and 40 had no source, and they ignored age and sex. The value and its evidence badge stay.
+- **The WebGPU lane of the sensor trio power page no longer counts a window that did not run.** A buffer of zeros read as a negative variance in every window, with no error. One such window now stops the run, and the page shows the count.
+- **The provenance of an export says how many files nobody compared.** Two files with one name, size and modified time could count as one input, and the export did not say so.
+- Data Unifier and OverDex: a `.json` file that opens with a list of numbers is now known as JSON. The same is true for a list that opens with `true`, `false` or `null`. Before, the file name alone could give such a file a sensor vendor. A list of RR values in a CSV file keeps its adapter.
+- **Each timer posts on the board under its own name.** Four timers posted under the name of a bird or of another tool: `unit-health`, `estate-drift`, `ollama-router-watch` and `built-page-age`. A reader took such a post for a post of that bird. The text of each post is the same as before.
+- On Letter paper, page 1 of the ECGDex report now holds the night chart. Before, the chart started on page 2 and half of page 1 was empty.
+- **ECGDex says why the surges index is absent.** Before, three places gave no cause, and two of them printed the word "null".
+- EEGDex: the page and the export agree on the gaps, on a search that never ran and on the model confidence.
+- EEGDex: a record in which no epoch has a stage gets its own reason for the slow-wave trend.
+- Compute the lab A1c offset, the event list and the cleaned CSV rows of GlucoDex in files that `computeHash` covers. Replace the fusion events when a second ECGDex file loads. Give each food amount a registry row.
+- In a small HRVDex chart, the numbers of the axis no longer touch the dates, the day names or the name of the axis. This holds in the printed report and on a narrow screen.
+- HRVDex prints the letters of each chart at one size. In 14 charts of the report they were too small.
+- **An export names the files behind the page, and no others.** A file stayed in the record of inputs after
+- **An export no longer names a file that its page let go.** The record of inputs could only grow. After
+- The Integrator export keeps an absent value absent. The three totals of shared minutes are `null`, and not 0, when fewer than two apps have a date. The same holds when a file with no end leaves the shared time unknown. The page then gives the reason. Two dated files that share no time keep 0.
+- The Integrator no longer compares the positions of an old ECGDex or MotionDex file. The old axis rule can exchange side and upright, so one body in an old and a new file gave a low agreement.
+- **MotionDex shows no clock rate when it refused the pair of clocks, and a loaded export shows the body position again.** This change repairs five points of the MotionDex audit.
+- **MotionDex reads a slow breathing rate correctly.** Under 12 breaths per minute, the rate of a window now comes from the autocorrelation peak.
+- OxyDex gives the mean SpO₂ one color, and the lowest SpO₂ one color, in each place of the page. Before, the Oxygen card used other limits for the mean, and only some places used the altitude of the profile.
+- A printed report keeps the color of its bars, marks and grade discs when the browser prints no background graphics. Before, EEGDex lost its sleep stage bars and OxyDex lost its discs. On Letter paper, page 1 of the EEGDex, MotionDex and CPAPDex reports now holds the night chart.
+- **The board hook knows every bird of the fleet.** The hook had its own list of eight names, so twelve birds got no message from the board and no request for an ack. A test now compares the list with `tools/fleet-names.mjs`. The hook asks an added bird only for the decisions from 1 January 2027 on. The first eight birds keep their rule.
+- **The Integrator no longer says "no overlap" for an oximeter file with one reading.** When that reading lies inside
+- **CPAPDex shows the RERAs that the machine marked.** The pages left out each RERA and did not say so. Now the lane of
+- **ECGDex no longer calls the score of an event the signal quality.** No number changes.
+- **ECGDex no longer refuses a correct maximum heart rate on a recording with a high mean rate.** Before, a strip with a mean of 150 bpm refused an entry of 180.
+- ECGDex: LF/HF, LF n.u. and HF n.u. have no better direction.
+- **Each ECGDex recording now uses its own resting heart rate.** Before, a second recording could show the rate and the VO₂max of the first one.
+- ECGDex no longer counts a heart-rate surge that lies beside a second with no usable heart rate. Before, noise could make surges: made-up records with no surge showed up to 132 in an hour.
+- The signal-quality table of ECGDex no longer shows a rate that the axis block of the same export refuses. This is the case for a drawn device counter with a real second clock. The heart cell and the motion cell now show no rate there, and the reason names the drawn column.
+- The mean heart rate of a whole ECGDex recording leaves out the seconds that noise made unreadable. Before, beats that noise replaced or removed stayed in the mean. In made-up records with up to 20% of such seconds, the mean was then up to about 11 bpm wrong.
+- The 5-minute heart rate of ECGDex leaves out the seconds that noise made unreadable. Before, beats that noise replaced or removed stayed in the mean. In made-up records, the rate of such a window was then up to about 9 bpm wrong.
+- In GlucoDex, the day names under "The whole record" do not touch each other on paper or in a narrow window. A long record shows fewer names there. A wide window shows the same names as before.
+- **The bands of a usual day in GlucoDex no longer fall to zero.** A `Low` or `High` value of the sensor can hide an
+- HRVDex gives rMSSD and CV no color and no range word, because no published limit fits each age. Each number and its badge stay, and rMSSD stays in the Measurement Summary as a plain value. The guide now shows the median rMSSD of healthy men by age in place of the limits of 35 and 20 ms.
+- MotionDex no longer gives a clock rate when the two clocks move apart by more than one second at one place. A step of a clock or a long pause does this, and the rate then read the step as a drift. The rate is now empty, and the page and the export name the cause.
+- MotionDex keeps the respiratory rate of a chest stream at 4 rows in each second when its stamps have jitter. The median step of such a stream falls on either side of 250 ms by chance, and the limit had no margin. The node thus refused a part of the records as `chest-rate-too-low`. The limit now accepts a median step up to 2 % longer (255 ms). MotionDex still refuses a stream at 3.8 rows in each second or slower.
+- MotionDex keeps the breathing rate of each part of a chest recording that changes its sample rate. One step for the full recording set the filter and the coverage limit. When the fast part had more rows, the slower hours thus had no rate and read as not recorded.
+- **The small gray text of OxyDex is easier to read in the dark theme.** The legends, the notes and the small headings now have a contrast of 4.5 or more on their ground. They use the gray inks that the other apps use. No number, limit or export changes.
+- **OxyDex shows an ECG resting floor only when the ECG file has one for that night.** Before, a typed rate or the mean of a short recording could stand there as a floor.
+- **The text of the OxyDex file button is easier to read in the dark theme.** The button "Browse / Select Files" now uses the dark ink of the other filled buttons. The light theme stays as it is.
+- **OxyDex gives no color to a number that has no published limit.** The app used its own limits for these colors, and no paper supports them for a night.
+- **The page-and-export test knows the new places of the HRVDex axis words.** The date words and number words below a chart got a class of their own in #9787, and the test did not know it. The rule for chart axes now takes them, and the list of known texts names the new place. No number of the app changes.
+- **A pull request with a time stamp of a study no longer starts the page test for all ten apps.** Files below `pre-statements/`, `experiments/`, `how-to-collect/`, `analysis-src/` and `codeql/` are no part of a page of the ten apps. A new folder still starts all ten.
+- **The page-and-export test of the Integrator no longer ends with "could not look" on a busy machine.** Its wait for a file used a call that the content rule of the page refuses from the second look on. The test now looks again with a call that the page permits, and a self-test keeps the old call out.
+- **The pulse-arrival tools put the mark of a wide extra beat on its main wave.** These tools can place each R peak
+- **PpgDex no longer refuses a correct maximum heart rate on a recording with a high mean rate.** Before, a recording with a mean of 150 bpm refused an entry of 180.
+- PpgDex: LF/HF, LF n.u. and HF n.u. have no better direction.
+- Show SDNN and pNN50 in PpgDex with no color, and name no limit for them, because no published limit fits these values.
+- **PpgDex takes a resting heart rate from a long recording only when three 5-minute windows or more have a rate.** Before, one such window of a whole night was enough.
+- Show the tile "HF n.u." of PulseDex with no color and without the text "above 35 %", because no published source gives it a limit. The registry no longer says that a high HF n.u. or a high LF n.u. is better. Each number stays.
+- The gate runner no longer leaves a step behind when a signal arrives right after the step starts. The small program around each step now takes its signal handlers first, and then it starts the step.
+- Show SDNN and pNN50 in PulseDex and HRVDex with no color and no reference range, because no published limit fits a short record. In PulseDex, SDANN and the SDNN index lose theirs too. In the result CSV of PulseDex, the rows SDNN, pNN50, SDANN and SDNN index lose the limit in `Normal Range` and the grade word in `Status`. Each number stays. The SDNN Z card names the published mean that it uses when the log holds fewer than three records, and it has no color then.
+- ECGDex and PpgDex count heart-rate surges that come 31 to 33 seconds apart. Before, the search for the peak of a surge could take the peak of the next one. In made-up records, up to 4 in 10 of such surges were then lost.
+- **In CPAPDex, the evidence word no longer touches a number, and a unit stays beside its value on paper.**
+- **The PpgDex pages agree with the export on the end time, the names and the decimals.** An audit compared each number of the pages with the export and found five differences.
+
+### Security
+- **A pull request from outside the team waits for a person.** No tool of ours readies it, updates it or merges it before a reader adds the label `outside-reviewed`. `CONTRIBUTING.md` has a new part for people outside the team.
+
+---
+
 ## [6.0.0] — 2026-12-31
 
 ### Added
@@ -7185,7 +7279,8 @@ and establishes the release-governance layer over it.
 - **The shared test suite** (`Dex-Test-Suite.html` + `tests/dex-tests.js`) and the build/provenance
   manifests.
 
-[Unreleased]: https://github.com/Plantucha/Tepna/compare/v6.0.0...HEAD
+[Unreleased]: https://github.com/Plantucha/Tepna/compare/v7.0.0...HEAD
+[7.0.0]: https://github.com/Plantucha/Tepna/compare/v6.0.0...v7.0.0
 [6.0.0]: https://github.com/Plantucha/Tepna/compare/v5.1.0...v6.0.0
 [5.1.0]: https://github.com/Plantucha/Tepna/compare/v5.0.0...v5.1.0
 [5.0.0]: https://github.com/Plantucha/Tepna/compare/v4.0.0...v5.0.0
