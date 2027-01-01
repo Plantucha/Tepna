@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="79bd617be953" data-compute-hash="26e571308c53">
+<html lang="en" data-manifest-hash="7b25bbb2fbfa" data-compute-hash="649726c53ab1">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KzX7Zg7a6dLCw/fGxoeIr6WlxeG3f1y4fl3/8UjZQ9Y=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-llkKSZTs+/ZmVcjjLVA4b0eVB6AS/TOsD3CeUaeCHCE=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tbJnUMFiEfoVKEEupk631oEAgU9SIQmFDuTtnrDa73s=' 'sha256-wTrg33jrSrJxqZAR2lkRO5WIJ3WiDF+T6tPN83md2rw=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KzX7Zg7a6dLCw/fGxoeIr6WlxeG3f1y4fl3/8UjZQ9Y=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-UseqKAPUupLwXuq0yNLuclgrrkDF+iGF2jKj3F0at5w=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tbJnUMFiEfoVKEEupk631oEAgU9SIQmFDuTtnrDa73s=' 'sha256-wTrg33jrSrJxqZAR2lkRO5WIJ3WiDF+T6tPN83md2rw=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v6.0.0</title>
@@ -39676,6 +39676,29 @@ function _oxyChanceText(expected, p, reason, sep) {
 function _oxyNum(v) {
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
+/* Kestrel #33292, Tern #33291 — the ECG resting floor and, when there is none, why, for the card and the
+   export. Only the night floor of the file counts. `restingHR` is never a floor: without a night floor,
+   even a rate of this record (`restingHRBasis: 'record'`) is the mean of a short recording. The source
+   that the file names picks the reason. The reasons are fixed texts, so no word of the file is printed. */
+function _oxyEcgFloor(pz) {
+  var p = pz || {},
+    night = _oxyNum(p.restingHRNocturnalFloor),
+    rest = _oxyNum(p.restingHR),
+    why = {
+      record: 'the ECG file gives the mean rate of its recording, not a floor',
+      profile: 'the resting rate of the ECG file is a typed value',
+      detected: 'the resting rate of the ECG file comes from an earlier recording',
+      'floor-held': 'the ECG file gives its HR floor plus 8, not a resting rate',
+      'session-mean': 'the ECG file gives the mean of its session, not a resting rate'
+    };
+  if (night > 0) return { floor: night, reason: null };
+  if (!(rest > 0)) return { floor: null, reason: 'the ECG file gives no resting rate' };
+  if (p.restingHRBasis == null) return { floor: null, reason: 'the ECG file does not name the source of its resting rate' };
+  return {
+    floor: null,
+    reason: Object.prototype.hasOwnProperty.call(why, p.restingHRBasis) ? why[p.restingHRBasis] : 'OxyDex does not know the source that the ECG file names for its resting rate'
+  };
+}
 /* §∅ (Lark #26380 F1 + F2, Tern #26385) — why the confirmed count is null, as ONE text for the tile, the
    story, the CSV cell and the reader of the export. No text holds a comma (the CSV cell is one cell). */
 function _oxyConfirmReasonText(F) {
@@ -39875,7 +39898,8 @@ function oxyComputeFusion(n, ecg) {
     ecgMeanHr = _oxyNum(t.hr);
   var hrDelta = oxyMeanHr != null && ecgMeanHr != null ? +(oxyMeanHr - ecgMeanHr).toFixed(1) : null;
   var oxyFloor = hrv.hrFloor,
-    ecgFloor = (ecg.personalization && (_oxyNum(ecg.personalization.restingHRNocturnalFloor) || _oxyNum(ecg.personalization.restingHR))) || null;
+    ecgRest = _oxyEcgFloor(ecg.personalization),
+    ecgFloor = ecgRest.floor;
 
   // ── resp-rate instability (metric 6) ──
   var rstat = (ecg.hrv && ecg.hrv.frequency && ecg.hrv.frequency.respRateEpochStats) || (ecg.hrv && ecg.hrv.respRateEpochStats) || null;
@@ -39923,6 +39947,7 @@ function oxyComputeFusion(n, ecg) {
     hrDelta: hrDelta,
     oxyFloor: oxyFloor,
     ecgFloor: ecgFloor,
+    ecgFloorReason: ecgRest.reason,
     rstat: rstat
   };
 }
@@ -40273,7 +40298,7 @@ function oxyEcgFusionSection(n, ecg) {
     'mean HR ' +
     (tHr != null ? tHr : '—') +
     ' bpm' +
-    (oxyFloor != null && ecgFloor != null ? ' &nbsp;·&nbsp; resting floor: OxyDex ' + oxyFloor + ' vs ECG ' + ecgFloor + ' bpm' : '') +
+    (oxyFloor != null ? ' &nbsp;·&nbsp; resting floor: OxyDex ' + oxyFloor + ' vs ECG ' + (ecgFloor != null ? ecgFloor + ' bpm' : '— (' + F.ecgFloorReason + ')') : '') +
     '. OxyDex\u2019s own HRV (SD ' +
     (hrv.hrSdnn != null ? hrv.hrSdnn : '—') +
     ' bpm) is a 1 Hz pulse-rate proxy — use the ECG values for clinical HRV.</div>';
@@ -40856,7 +40881,7 @@ function oxyEcgFusionBlock(F) {
     }, {}),
     stageProxyContext: F.stageProxyCtx,
     crcPLV: { baseline: F.plvB, duringSurges: F.plvS, dropsDuringSurges: F.plvB != null && F.plvS != null ? F.plvS < F.plvB : null, wholeNight: F.cr ? F.cr.crcPLV : null },
-    hrCrossCheck: { oxyMeanHr: F.oxyMeanHr, ecgMeanHr: F.ecgMeanHr, deltaBpm: F.hrDelta, oxyFloor: F.oxyFloor, ecgFloor: F.ecgFloor },
+    hrCrossCheck: { oxyMeanHr: F.oxyMeanHr, ecgMeanHr: F.ecgMeanHr, deltaBpm: F.hrDelta, oxyFloor: F.oxyFloor, ecgFloor: F.ecgFloor, ecgFloorReason: F.ecgFloorReason },
     realHRV: { rmssd: F.t.rmssd, sdnn: F.t.sdnn, pnn50: F.t.pnn50, meanHr: F.t.hr },
     ecgApnea: F.ap ? _ecgApneaScreen(F.ap) : null,
     respRateInstability: F.rstat
