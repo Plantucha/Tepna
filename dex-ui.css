@@ -905,6 +905,8 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   :root { color-scheme: light; }
   html, body { background: #fff !important; }
   body::before { display: none; }
+  /* A print without background graphics is the default of the browser. A bar, a disc and a mark of a chart are results, so they always print. */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dx-page ~ .dx-page { break-before: page; }
   /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
   main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
