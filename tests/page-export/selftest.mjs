@@ -7,7 +7,7 @@ import path from 'node:path';
 import { affected, filesOf } from './affected.mjs';
 import { NAMES } from './apps.mjs';
 import { audit, judge, plants, sweep } from './audit.mjs';
-import { dig, judge as word, pageCompare, read } from './compare.mjs';
+import { dig, judge as word, nums, pageCompare, read } from './compare.mjs';
 import { below } from './page.mjs';
 
 const HERE = import.meta.dirname,
@@ -68,6 +68,11 @@ const legs = {
     ])
       ok(word(raw, ex, f) === want, `${raw} against ${ex}: ${word(raw, ex, f)}, and ${want} is correct`);
     ok(read('1 h 49 min').v === 109, 'hours and minutes read as minutes');
+  },
+  'a build id is no number in each shape': (ok) => {
+    for (const id of ['d29540ba0abe', '053fed79584a', '12345678901e', '123456789012', '9c95832b94']) ok(!nums(`build ${id}`).length, `${id} is an id`);
+    for (const t of ['17 beats', '-4.3 %', '1,234,567 rows', '12345678 rows', '1767225600000 ms']) ok(nums(t).length === 1, `${t} has one number`);
+    ok(nums('build 053fed79584a, 3 nights').length === 1, 'a number beside an id stays');
   },
   'a number with no rule is unmatched': (ok) => {
     const rows = pageCompare(E.rules, [T('.new', '17 beats')], E.exportsOf({ json: '{}' })).rows;

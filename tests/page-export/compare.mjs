@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // The shared compare part: page numbers against the exports of the same page. No browser, no file, no clock.
 export const DASH = /^([—–]|no estimate)$/;
-const NUM = /(?<![\w.])[-−+]?\d[\d,]*(?:\.\d+)?/g;
+/* A build id is no number. Each build gives a new id, so it gets one answer for each shape: "0c12…" and "c012…". */
+const ID = '(?:(?=\\d*[a-f])[0-9a-f]{8,}|\\d{12})\\b';
+const NUM = new RegExp(`(?<![\\w.])(?!${ID})[-−+]?\\d[\\d,]*(?:\\.\\d+)?`, 'g');
 export const nums = (t) => [...String(t).matchAll(NUM)].map((m) => ({ i: m.index, end: m.index + m[0].length, raw: m[0] }));
 /** One printed number: value and digits after the point. A dash is null. "1 h 49 min" and "109m" are minutes. */
 export function read(raw) {
