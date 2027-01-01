@@ -1354,7 +1354,60 @@ import { PPGUI } from './ppgdex-render.js';
     return add.length ? pts.concat(add).sort((p, q) => p.x - q.x) : pts;
   }
 
+  /* THE SECOND TIMING (`hrv.timingCompare`): the rows and the words, for the card and for All Numbers.
+     It is a comparison, and a finger record alone has it. Rule 6 reads the pulse and no ECG, so its text
+     names all three causes that it cannot tell apart. */
+  function secondTiming(tc) {
+    const none = {
+      'no-pulse-contact': 'the sensor has no pulse contact',
+      'clock-seam': 'the clock of the record has a jump',
+      'fewer-than-6-windows': 'the record has ' + tc.windowsFull + ' full window' + (tc.windowsFull === 1 ? '' : 's') + ' of 5 min, and 6 are necessary',
+      'few-pairs': 'fewer than 6 windows of 5 min have 100 pairs of intervals',
+      'pulse-too-fast': 'the pulse is too fast for this method. Fewer than 6 windows of 5 min have a median interval of 700 ms or more',
+      'intervals-vary-too-much': 'an irregular rhythm, a noisy pulse or large natural changes'
+    };
+    const few = tc.windows == null ? 0 : tc.windowsFull - tc.windows - tc.windowsFastPulse;
+    const used =
+      tc.windows == null
+        ? ''
+        : tc.windows +
+          ' of ' +
+          tc.windowsFull +
+          ' windows used' +
+          (tc.windowsFastPulse ? ', ' + tc.windowsFastPulse + ' had a fast pulse' : '') +
+          (few ? ', ' + few + ' had fewer than 100 pairs' : '');
+    return {
+      none: tc.reason ? 'No second value: ' + (Object.hasOwn(none, tc.reason) ? none[tc.reason] : tc.reason) + '.' : '',
+      used,
+      rows: [
+        ['rMSSD from the whole pulse shape', tc.rmssdAligned, 'ms'],
+        ['rMSSD from the pulse ' + (tc.spine === 'peak' ? 'peak' : 'foot') + ', same beats', tc.rmssdSpine, 'ms'],
+        ['5 min windows used', tc.windows, '']
+      ]
+    };
+  }
+  function renderSecondTiming(r) {
+    const tc = r.timingCompare;
+    $('secondTimingCard').style.display = tc ? 'block' : 'none';
+    if (!tc) {
+      $('secondTimingBody').innerHTML = '';
+      return;
+    }
+    const v = secondTiming(tc);
+    const note = (s) => `<div class="q-note">${_pgesc(s)}</div>`;
+    $('secondTimingBody').innerHTML =
+      note('This is a comparison. The main rMSSD of this page does not use it.') +
+      (v.none
+        ? note(v.none + (v.used ? ' ' + v.used + '.' : ''))
+        : `<table class="data-table"><tbody>${v.rows.map(([m, x, u]) => `<tr><td class="fmt-m">${evBadge(m)}${m}</td><td class="mono">${x}</td><td class="dim">${u}</td></tr>`).join('')}</tbody></table>` +
+          note(v.used + '. Both values read the same beats. The main rMSSD reads the whole record, so it can differ from each of them.')) +
+      note('Tested on older adults in quiet sleep, with a wired finger sensor. Not tested on a ring.') +
+      note('The test left out minutes with breathing events and persons with an irregular rhythm. This page cannot see breathing events, and it reads the rhythm from the pulse only.') +
+      note('The test speaks for the median person. It is no promise for one person.');
+  }
+
   function renderCharts(r) {
+    renderSecondTiming(r);
     // A hole breaks the line: `gapBeforeRuns` keeps the mark of a dropped gap interval (Tern #23058).
     const tach = UI.tachoPoints(r.nn, r.tt, r.gapBeforeRuns, 1600);
     $('tachoBody').innerHTML =
@@ -1883,6 +1936,13 @@ import { PPGUI } from './ppgdex-render.js';
       ['ln rMSSD', r.lnRMSSD, '', ''],
       ['Triangular index', r.triIdx, '', '']
     ]);
+    if (r.timingCompare) {
+      const v = secondTiming(r.timingCompare);
+      html += sec(
+        'A second way to time each pulse (a comparison)',
+        v.rows.map(([m, x, u], i) => [m, x, u, i === 2 ? v.used : v.none || 'not tested on a ring'])
+      );
+    }
     html += sec('Poincaré', [
       ['SD1', r.sd1, 'ms', 'short-term'],
       ['SD2', r.sd2, 'ms', 'long-term'],

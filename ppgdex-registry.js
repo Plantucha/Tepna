@@ -229,6 +229,34 @@
 
     /* ── VALIDATED — established HRV from pulse-peak intervals ──────────────── */
     rmssd: { label: 'rMSSD', unit: 'ms', goodDirection: 'up', depth: 'basic', evidence: 'validated', cite: 'RMSSD — short-term parasympathetic HRV (Task Force 1996)' },
+    /* THE SECOND TIMING IS A COMPARISON, SO ALL THREE TAKE ONE GRADE. `rmssdSpine` rests on the beat times
+       of the main program, but on fewer beats, and it stands beside `rmssdAligned` only. A higher grade
+       would read as a better main value. No test covers a device that this node reads. */
+    rmssdAligned: {
+      label: 'rMSSD from the whole pulse shape',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Each pulse moves until it fits the mean shape of the 30 pulses on each side. Tested on older adults in quiet sleep with a wired finger sensor, not on a ring'
+    },
+    rmssdSpine: {
+      label: 'rMSSD from the pulse foot, same beats',
+      unit: 'ms',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'The beat times of the main program over the same pairs of intervals as the value from the whole pulse shape. For the comparison only'
+    },
+    rmssdAlignedWindows: {
+      emittedAt: 'hrv.timingCompare.windows',
+      label: '5 min windows used',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'research',
+      evidence: 'experimental',
+      cite: 'Windows with 100 pairs of intervals or more and a median interval of 700 ms or more. The limit of 700 ms comes from made-up waves'
+    },
     sdnn: { label: 'SDNN', unit: 'ms', goodDirection: 'up', depth: 'advanced', evidence: 'validated', cite: 'SDNN — overall HRV (Task Force 1996)' },
     /* The Allan-deviation slope of the disagreement between our beat detector and the device firmware's.
        EMERGING, not validated: overlapping Allan deviation is itself a standard, cited instrument
@@ -697,6 +725,10 @@
     'led agree': 'ledAgreement',
     '3-led agree': 'ledAgreement',
     rmssd: 'rmssd',
+    'rmssd from the whole pulse shape': 'rmssdAligned',
+    'rmssd from the pulse foot, same beats': 'rmssdSpine',
+    'rmssd from the pulse peak, same beats': 'rmssdSpine',
+    '5 min windows used': 'rmssdAlignedWindows',
     sdnn: 'sdnn',
     'detector stability': 'detectorStability',
     'ln rmssd': 'lnRMSSD',
