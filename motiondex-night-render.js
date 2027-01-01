@@ -66,6 +66,7 @@
     ['device axis is DRAWN', 'This stream has no clock of its own, so it has no rate.'],
     ['drawn-column', 'This stream has no clock of its own, so it has no rate.'],
     ['UNMEASURED', 'The file does not show whether this stream has its own clock, so it has no rate.'],
+    ['clock-apart', 'The two clocks move apart at one place by more than one second. A step of a clock or a long pause does this, so it has no rate.'],
     ['one-clock', 'The file holds one clock only, so it has no rate.'],
     ['no-axis', 'The clocks of this stream were not compared, so it has no rate.'],
     ['no row carried a host stamp', 'The file holds no time of the recording device, so it has no rate.'],
@@ -992,8 +993,8 @@
       return noCard(
         title,
         'Axis rate',
-        ax.deviceDrawn === true || ax.independent === false || ax.reason
-          ? checkWords(ax.deviceDrawn === true ? 'device axis is DRAWN' : ax.independent === false ? 'one-clock' : ax.reason)
+        ax.deviceDrawn === true || ax.independent === false || ax.reason || ax.ppmReason
+          ? checkWords(ax.deviceDrawn === true ? 'device axis is DRAWN' : ax.independent === false ? 'one-clock' : ax.reason || ax.ppmReason)
           : why('no-time')
       );
     const lg = Math.log10,
