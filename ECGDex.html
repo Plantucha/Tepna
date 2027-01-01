@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="66c5a68910fe" data-compute-hash="3985d4279146">
+<html lang="en" data-manifest-hash="ccc4eb6985e1" data-compute-hash="1ae3c1a64d7b">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-XC5jacBkYhaY/G4QV0cN1hnm2YPT5ZveidphThY3OOo=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+3YfFEBmXP22l/mdedZVX49UOcNi3Uu+O6r5npxDEI=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI=' 'sha256-xnVvgG8+BqeuVpwt1nz+YrS5FM7fnlCUBMrw+IpO2Tg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-21xHgzsLdN8UbDSOB3EslA+p20u1CwqV43pFhhIIli0=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+3YfFEBmXP22l/mdedZVX49UOcNi3Uu+O6r5npxDEI=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI=' 'sha256-xnVvgG8+BqeuVpwt1nz+YrS5FM7fnlCUBMrw+IpO2Tg='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v6.0.0</title>
@@ -3039,6 +3039,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-pop { display:none; margin-top:4px; padding:8px 10px; border:1px solid var(--border, #8884); border-radius:6px; }
 .hx-info:hover .hx-pop, .hx-info:focus .hx-pop, .hx-info:focus-within .hx-pop { display:block; }
 @media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
+/* The five number cards and the night chart stay together on page 1. Letter paper is 67 px shorter than A4, so the cards and the row names lose their empty space here. */
+@media print {
+  body.dx-paper main #ovTiles { grid-auto-rows:auto; gap:10px; margin-bottom:12px; }
+  body.dx-paper main #ovTiles .ov-tile { min-height:0; padding:9px 12px; }
+  body.dx-paper main #nightTl .tl-name { padding-top:3px; padding-bottom:3px; }
+}
 </style>
 <style data-inline-src="dex-ui.css">/*
  * dex-ui.css: the look and the page shell of a Dex app (colors, frame, menu, header, number cards, tables, evidence words, print)
@@ -7343,7 +7349,7 @@ body.dx-paper #hrBody .mini-sub > span:nth-of-type(2)::before { content: '- - ';
           'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
           'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
           'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
-          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare drawnGridShare readings ' +
           'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
           'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
           'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
@@ -28543,6 +28549,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                `stability` below). Read `deviceDrawn` before quoting `ppm` as a crystal figure. */
             deviceDrawn: ecgHostAx.deviceDrawn === true,
             drawnShare: ecgHostAx.drawnShare != null ? ecgHostAx.drawnShare : null,
+            drawnGridShare: ecgHostAx.drawnGridShare != null ? ecgHostAx.drawnGridShare : null,
             /* The DRAWN twin of `inertReason` above, forwarded on the same ground. Both can be
                non-null and neither implies the other — the split `clock.js` states beside the fields. */
             drawnReason: ecgHostAx.drawnReason || null,
@@ -29871,6 +29878,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         _spanMs = accAnchors[accAnchors.length - 1].devMs - accAnchors[0].devMs;
       if (_jit != null && _spanMs > 0) accJitPpm = +((1e6 * _jit) / _spanMs).toFixed(2);
     }
+    /* The rate passes the same check as the axis block of the export. A drawn counter has no
+       oscillator, so a rate against it is no rate, also when the host is a second clock. */
+    var accRefusal = /** @type {any} */ (_ecgPubRate(accAx)).ppmReason;
+    var accHasRate = accAx.ok === true && accAx.independent !== false && accRefusal === undefined;
     var accTiming = {
       ok: accAx.ok === true,
       reason:
@@ -29878,7 +29889,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           ? accAx.reason || 'the host axis refused and named no reason'
           : accAx.independent === false
             ? 'no second clock on this input: the host column is this device\u2019s own counter rounded, so it measures no rate against it'
-            : null,
+            : accRefusal !== undefined
+              ? accRefusal
+              : null,
       anchors: accAx.anchors != null ? accAx.anchors : accAnchors.length,
       anchorsEligible: accAnchorsEligible,
       anchorStride: accStride,
@@ -29890,21 +29903,23 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          number is arithmetic on one clock, so this block publishes NO rate for it and names the
          reason. The ECG channel's cell shows the rate with `independent` beside it; this one refuses
          it, because a reader who meets a number spends it. */
-      ppm: accAx.ok === true && accAx.independent !== false && accAx.ppm != null ? accAx.ppm : null,
+      ppm: accHasRate && accAx.ppm != null ? accAx.ppm : null,
       /* THE UNCERTAINTY FOLLOWS THE VALUE IT QUALIFIES. `ppm` above is null when this input carries
          no second clock, so a figure here would put an error bar beside a number the same cell
-         refused to publish, and the render would append it to a refusal. Gated on the same three
+         refused to publish, and the render would append it to a refusal. Gated on the same
          conditions as `ppm`, and READ from the module rather than recomputed. */
-      ppmUncertainty: accAx.ok === true && accAx.independent !== false && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
+      ppmUncertainty: accHasRate && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
       /* The τ0 floor, under its own name, and gated exactly as the two figures above are. On a host
          column that is the device counter copied the divergence is identically zero, so an ungated
          floor publishes 0.00 ppm — the most confident number this cell can print, standing for the
          one thing it must never say. A column that is not a clock gets no floor either. */
-      hostJitterPpm: accAx.ok === true && accAx.independent !== false ? accJitPpm : null,
+      hostJitterPpm: accHasRate ? accJitPpm : null,
       spreadMs: accAx.spreadMs != null ? accAx.spreadMs : null,
       independent: accAx.independent != null ? accAx.independent : null,
       deviceDrawn: accAx.deviceDrawn != null ? accAx.deviceDrawn : null,
       drawnShare: accAx.drawnShare != null ? accAx.drawnShare : null,
+      // The second share of the spine, on a drawn counter only, as in the axis block of the export.
+      drawnGridShare: _accDrawn && accAx.drawnGridShare != null ? accAx.drawnGridShare : undefined,
       resyncs: accClockSteps,
       maxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
       nAnchorsAbsent: accAnchorsAbsent > 0 ? accAnchorsAbsent : undefined,
@@ -30772,6 +30787,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
        cell, and `applied` says whether the correction actually reached `fs`. The resync count is a
        SEPARATE fact this node always measures (it detects its own steps), so it sits beside the
        value rather than under its reason. */
+    // The same check as the axis block of the export, so the cell and the block never disagree.
+    var ecgRefusal = /** @type {any} */ (_ecgPubRate(ax)).ppmReason;
+    var ecgHasRate = !!(ax && ax.ok && ax.independent !== false && ecgRefusal === undefined);
     var ecgTiming = _sqCell(
       /* NO SECOND CLOCK MEANS NO RATE, AND THIS CELL PUBLISHED ONE ANYWAY. The gate is already in
          this file: the `fs` block one screen above refuses to divide `fs` when `independent === false`,
@@ -30805,10 +30823,16 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          (decision 2026-11-03): it publishes `ppm: null` on a drawn column, keeps both figures under
          `drawnColumn`, and leaves the `fs` correction alone — "this stops the QUOTE, not the
          correction". The two nodes gate on opposite sides of the same absence: PpgDex asks whether
-         the DEVICE column is a clock, this asks whether the HOST column is one. */
-      ax && ax.ok && ax.independent !== false ? ax.ppm : null,
+         the DEVICE column is a clock, this asks whether the HOST column is one.
+         SINCE 2027-01-01 THIS CELL ASKS BOTH (board #32929). On a drawn counter with a second clock,
+         the axis block refused the rate and this cell still showed it. */
+      ecgHasRate ? ax.ppm : null,
       'ppm of the device rate against the host axis',
-      ax && ax.inertReason ? ax.inertReason : 'no second clock on this input: one device clock, nothing to measure a rate against',
+      ax && ax.inertReason
+        ? ax.inertReason
+        : ax && ax.independent !== false && ecgRefusal !== undefined
+          ? ecgRefusal
+          : 'no second clock on this input: one device clock, nothing to measure a rate against',
       {
         independent: ax ? ax.independent : null,
         timingSource: ax && ax.timingSource ? ax.timingSource : r.hostAxis ? null : 'device',
@@ -30828,7 +30852,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            path as `stability` and is therefore null on a DRAWN axis by the same rule: σ_y over
            `index × rate` describes the writer's arithmetic, not a clock. */
         ppmUncertainty: ax && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
-        spanPpm: ax && ax.spanPpm !== undefined ? ax.spanPpm : null,
+        /* A rate too, so it goes where the value goes. Beside a refused value it read as the answer.
+           `hostAxis` keeps the figure. */
+        spanPpm: ecgHasRate && ax.spanPpm !== undefined ? ax.spanPpm : null,
         maxStepMs: ax && ax.maxStepMs !== undefined ? ax.maxStepMs : null,
         resyncs: Array.isArray(r.clockResyncs) ? r.clockResyncs.length : null,
         fsRaw: r.fsRaw != null ? r.fsRaw : null,
@@ -31157,6 +31183,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
             anchorsDroppedPreStep: accT ? accT.anchorsDroppedPreStep : null,
             deviceDrawn: accT ? accT.deviceDrawn : null,
             drawnShare: accT ? accT.drawnShare : null,
+            drawnGridShare: accT && accT.drawnGridShare != null ? accT.drawnGridShare : undefined,
             resyncs: accT ? accT.resyncs : null,
             maxStepMs: accT ? accT.maxStepMs : null,
             nAnchorsAbsent: accT && accT.nAnchorsAbsent > 0 ? accT.nAnchorsAbsent : undefined,
@@ -31368,6 +31395,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       if (r.hostAxis.deviceDrawn === true) {
         out.recording.hostAxis.deviceDrawn = true;
         out.recording.hostAxis.drawnShare = r.hostAxis.drawnShare;
+        /* The spine has two shares, and each one can find a drawn column. With one of them here, a
+           reader met 0.32 against a rule of 0.67 and could not see which share had decided. */
+        out.recording.hostAxis.drawnGridShare = r.hostAxis.drawnGridShare;
       }
       /* THE TWO KEYS A DRAWN OR UNMEASURED COLUMN ADDS, and only such a column — the
          `anchorsDroppedPreResync` discipline once more, so every clean export keeps today's bytes

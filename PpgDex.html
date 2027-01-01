@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5531cb6a0fd4" data-compute-hash="63a3f51a34cc">
+<html lang="en" data-manifest-hash="ca8050f9f973" data-compute-hash="e2852b7f59f2">
 <head>
 <!--
   PpgDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-RYQXDnAkLYRLVuliBW3Y9FK5hT8pwixWXjpaoUa+gTU=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-VW1452o9xc7MLYPmoMq9juiZ96mFkomnTK/yI00dsBQ=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aWbgpkgt77ZYaS5Z1PFWSicRE2iUxselS1aXfkaEi2k=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-iXwwAEZRcYfhkpS0qCnnoFPul2xVBnDqJhOUMDvlBEc=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A=' 'sha256-zpZp/1GqmlkdIcrA8EkRn2d2GCFNXD64rSJSdVCYKnA='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-78r1E4tDFPUNG0OmDYNUnx0A6gFCJOd4+Z7aoQLjpZA=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-A2hP+Ab3euB7iOxA5J4fGPR04Yh9pQjM2hDabc3I2/I=' 'sha256-AleIU+wdMTAEC+/GgSBqc2W4E+CkVmgBx5mIYIv1G90=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-NEMzC4f/XXssd6oDreWowelSKCi8Le+frAh9sDquxOk=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-R6kKoy/logZXNC+pCzmQFGVglHtJFWLuFBxNpXes92Q=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-VW1452o9xc7MLYPmoMq9juiZ96mFkomnTK/yI00dsBQ=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-grs+ieFOA+/SoSUDcBbumlKZOv4kJ/XY86DskRp3dGc=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-p61rFcZK2XfCYPejFdYmOAMTDf8uZF0NWpmOOt0f47s=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A=' 'sha256-zw1zHP6qEVDbXqfPecsG+iBwS+20QzSiHIReWkGX4r0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PpgDex — Raw Optical-Pulse Analyzer · v6.0.0</title>
@@ -7961,7 +7961,7 @@ body.dx-paper .pp-id { break-inside: avoid; }
           'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
           'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
           'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
-          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare drawnGridShare readings ' +
           'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
           'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
           'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
@@ -12493,9 +12493,7 @@ body.dx-paper .pp-id { break-inside: avoid; }
     hr: { label: 'Pulse HR', unit: 'bpm', badBelow: 40, okHi: 90, warnHi: 100, else: 'bad' },
     analyzablePct: { label: '% Analyzable', unit: '%', ok: 90, warn: 75, else: 'bad' },
     correctionRate: { label: 'Correction', unit: '%', okBelow: 5, warnBelow: 12, else: 'bad' },
-    /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
-       on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
-    sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
+    /* SDNN and pNN50 have no row, because no published limit fits them (#32975, #33000). */
     /* The rMSSD has NO flat limit. It takes no grade at all: `PPGProfile.rmssdGrade` names
        why, and the age estimate of the app has no source (Tern #25157 section 3). The pair 30 and 20 stood here
        until the HRV Score left the page, and after that no line read it (Tern #20964). */
@@ -32677,14 +32675,10 @@ __exports.PPGUI = window.PPGUI;
   function rateLabel(r) {
     return r.rhrBasis === 'profile' ? 'Rest HR · your entry' : r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR';
   }
-  /* ∅ pNN50 TAKES NO GRADE WITH NO VALUE (Tern #26204 P2). `null >= 3` is false, so an absent value
-     read `bad` in red beside its own dash. A refused record, a short record and a low-confidence
-     record keep the value and take no grade, as each other cell of the bench card does. */
-  function pnn50Sev(r) {
-    const pn = r.dispPn;
-    if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
-    return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
-  }
+  /* SDNN AND pNN50 HAVE NO COLOR (Kestrel #32975 and #33000). No published limit fits them. The 50 ms of the
+     literature is for SDNN over 24 hours in cardiac patients (Shaffer 2017, doi:10.3389/fpubh.2017.00258), and
+     30 ms has no source. In 5 min, the mean SDNN of healthy persons of 65 to 74 years is below 30 ms (Voss 2015,
+     doi:10.1371/journal.pone.0118308). That paper gives means of pNN50 by age and proposes no limit. */
   /* ∅ THE HRV TREND COMPARES MEASURED EPOCHS ONLY (Ibis #29073, the twin of ECGDex `hrvTrend`, #7294).
      A null rMSSD sorted as 0, so a flat record with lost epochs in the last third read "declining".
      Lost epochs are coverage: the ratio stands and the chip names both counts. With fewer than two
@@ -32736,16 +32730,6 @@ __exports.PPGUI = window.PPGUI;
     if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
     return 'ml/kg/min · HR-ratio';
   }
-  /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
-     tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
-     is better than a grade from a limit that this file would have to repeat. */
-  function sdnnBand(v) {
-    const reg = global.PpgRegistry;
-    const b = reg && reg.BANDS ? reg.BANDS.sdnn : null;
-    if (!b || !Number.isFinite(v)) return 'neutral';
-    return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
-  }
-
   /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
      card and the KPI tile (review of Jay, board #20193). It gives NO grade: the only one was the value
      against the age estimate of the app, and that estimate has no source (Tern #25157 section 3). Each
@@ -32776,7 +32760,7 @@ __exports.PPGUI = window.PPGUI;
     const hold = gradeHold(r) || (ungated && !Number.isFinite(r.rmssd) ? 'not graded · no rMSSD on these beats' : r.hrvLowConfidence ? 'not graded · low confidence' : null);
     return { hold: hold, basis: basis };
   }
-  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print and grade this
+  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print this
      value. It is the median of the 5-minute values when the record has one, and the SDNN of the whole
      record when it has none. The hero read the whole-record value, which runs high on an optical
      record, so one page could show two values in two colours. */
@@ -32903,7 +32887,6 @@ __exports.PPGUI = window.PPGUI;
     else if (rg.reason === 'not-positive') tier = 'Not graded · rMSSD is not above 0 ms';
     else if (rg.reason === 'above-limit') tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
     else tier = 'ms · not graded · ' + rg.text;
-    const sdG = sdnnGrade(r);
     const css = 'var(--text2)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
     let ageNote;
@@ -32928,10 +32911,9 @@ __exports.PPGUI = window.PPGUI;
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR. The app compares them only with the intervals of the same device.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
-         that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
-         The tile and the bench card show the same decimal. */
-      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), and the tile and the
+         bench card show the same decimal. */
+      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: () => 'neutral' },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -33019,8 +33001,7 @@ __exports.PPGUI = window.PPGUI;
        no colour where the rMSSD takes none, and the rMSSD takes none on any arm now (Tern #25157
        section 3). So the limits 20 and 10 of SD1, and 40 and 25 of SD2, left the card. */
     const sdG = sdnnGrade(r);
-    const sdHold = sdG.hold;
-    const sdSub = [sdG.basis, sdHold || 'app limit 50–100 ms'].filter(Boolean).join(' · ');
+    const sdSub = [sdG.basis, sdG.hold || 'no limit with a source'].filter(Boolean).join(' · ');
     const sevShown = '';
     const vcShown = '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
@@ -33044,12 +33025,12 @@ __exports.PPGUI = window.PPGUI;
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdSub, sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
+      f('SDNN', sdSub, sd, 'ms', 'neutral') +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', 'neutral') +
       f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pnn50Sev(r)) +
+      st('pNN50', pn, '%', 'neutral') +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">HRV numbers from the light pulse, not from an ECG (Task Force 1996; Schäfer 2013).</div>` +
@@ -33230,7 +33211,6 @@ __exports.PPGUI = window.PPGUI;
     perfCoverText,
     perfAbsentText,
     rateLabel,
-    pnn50Sev,
     rateSub,
     hrvTrend,
     trendChip,
@@ -33242,7 +33222,6 @@ __exports.PPGUI = window.PPGUI;
     rmssdPulseNote,
     sdnnGrade,
     sdnnShown,
-    sdnnBand,
     settleCut,
     durText,
     durMinText,
@@ -36436,8 +36415,8 @@ const { PPGUI } = __require('ppgdex-render.js');
       {
         l: 'SDNN',
         v: Number.isFinite(sdV) ? sdV + ' ms' : '—',
-        sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
+        sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || 'no limit with a source',
+        s: 'neutral'
       },
       { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: piText + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
       {
@@ -37198,13 +37177,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     html += sec('Variability in time (from the pulse intervals)', [
       ['Mean PPI', r.meanRR, 'ms', 'pulse to pulse'],
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
-      [
-        'SDNN',
-        window.PPGProfile.sdnnShown(r),
-        'ms',
-        sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
-      ],
+      ['SDNN', window.PPGProfile.sdnnShown(r), 'ms', sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || 'no limit with a source', ''],
       /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
          a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
       ['rMSSD', r.rmssd, 'ms', [rmG.text, window.PPGProfile.rmssdPulseNote(r.rmssd)].filter(Boolean).join(' · '), ''],
@@ -39095,8 +39068,7 @@ const { PPGUI } = __require('ppgdex-render.js');
     const basis = !fin(v) ? whole(r, v) : r.sdnnRobust != null ? 'Median of the 5 min windows' : 'Whole recording';
     const raw = r.sdnnRobustBasis === 'ungated-fallback' ? 'Windows not checked for quality' : '';
     const hold = g.hold ? 'Not graded: ' + esc(g.hold.replace(/^not graded · /, '')) : '';
-    const ref = !fin(v) || hold ? hold || 'None set' : `50 to 100 ms. ${side(v, 50, 100)}. Source not checked`;
-    return card('wave', 'SDNN', 'SDNN', num(v), 'ms', basis, ref, raw);
+    return card('wave', 'SDNN', 'SDNN', num(v), 'ms', basis, hold || 'None with a source', raw);
   }
   function rmssdText(r) {
     const g = PROF().rmssdGrade(r, r.rmssd);
@@ -39252,7 +39224,7 @@ const { PPGUI } = __require('ppgdex-render.js');
       'hvTiles',
       rmssdCard(r) +
         sdnnCard(r) +
-        card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None set') +
+        card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None with a source') +
         card('bars', 'LF/HF', 'LF/HF', num(f.lfhf), '', whole(r, f.lfhf), 'None set') +
         card('wave', 'DFA α1', 'DFA α1', num(r.dfa1), '', dfa, fin(r.dfa1) && !hold ? `0.9 to 1.2. ${side(r.dfa1, 0.9, 1.2)}. Source not checked` : hold ? 'Not graded: ' + esc(hold) : 'None set')
     );

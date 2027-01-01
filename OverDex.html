@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="fececc056ca6" data-compute-hash="046281165b0c"><head>
+<html lang="en" data-manifest-hash="dad2f1a562cb" data-compute-hash="2e1b5514fcb4"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X9Sls9l92XuunbaU2/NrLAabtVQKYvljUlR0AhCZK9Q=' 'sha256-XC5jacBkYhaY/G4QV0cN1hnm2YPT5ZveidphThY3OOo=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-lvauvtVBXG0w38LrFSa5Jggdqy0viR7oDYrkNidXwBw=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-21xHgzsLdN8UbDSOB3EslA+p20u1CwqV43pFhhIIli0=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-X9Sls9l92XuunbaU2/NrLAabtVQKYvljUlR0AhCZK9Q=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-kxLbhvTBAP6eXh34/ZGdWUXDl4uqByDj+ICSr08JnDs=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-z7i9EHpS9wFKAXcgRiml//GAiRkZjJJKFv8aDJPPl1A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -1884,7 +1884,7 @@
           'assessedSessions gaps activeMin gapMin spanMin analyzablePct lo hi mirrorLo mirrorHi n cleanBeatPct spreadMs anchors spanMs ' +
           'ppmUncertainty spanPpm maxStepMs resyncs fsRaw fs beatsCompared biasPct gapCutBeats mae loa refused epochSec ' +
           'stepsExamined stepBoundMs blankMs magMedian magSampled magStride nodeFlatPct nodeFlatSamples nodeFlatMinSamples ' +
-          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare readings ' +
+          'nodeFlatWindowSec hostJitterPpm anchorsEligible anchorStride anchorsDroppedPreStep anchorsDroppedPreResync drawnShare drawnGridShare readings ' +
           'stamps expected cadenceMin seams runLimitMin longestSteadyMin atFloor atCeiling floorMgdl ceilingMgdl censoredLow censoredHigh ' +
           'stepSec spanSec recordedSeams windowSec lowCoverage blanked runLimitSamples rows resolutionPpm readsBeforeLastSet plateauRuns ' +
           'plateauSamples splitBySeam signedDeltaBpm ringMeanBpm ecgMeanBpm beats channel segments durSec samplesAbsent ofSamples nSelf ' +
@@ -20344,9 +20344,13 @@ window.IntegratorDSP = {
      declares more than its name does: no adapter reads JSON, and four fixed lines open the summary
      tables that our nodes write: `Metric,Value,Unit,Normal Range`, `Date,Recorded h,Mask-on h`,
      `Date,CV%,Stress,Energy,SDNN,rMSSD,ln(rMSSD)` and `OxyDex Night Summary`. Such a file has no vendor, and the route says why. */
-  function notVendorFile(headText) {
+  function notVendorFile(headText, name) {
     var h = String(headText || '').replace(/^[\s\uFEFF]+/, '');
     if (/^[{[]\s*(?:["{[\]}]|$)/.test(h)) return 'json-text';
+    /* A JSON list can also open with a number or a literal. A list of RR values in a CSV file opens in the
+       same way, and an adapter reads it, so this form counts only when the file name ends in `.json`. The
+       value must be whole: a comma, a last bracket or the end of the text comes after it. */
+    if (/\.json$/i.test(String(name || '')) && /^\[\s*(?:-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)\s*(?:,|\]?\s*$)/.test(h)) return 'json-text';
     /* The head wins over the name here, whatever the name is: no adapter reads one of these lines. The
        second spelling of each is what a spreadsheet writes when it saves the table again. `Normal Range`
        is part of the rule, because `Metric,Value,Unit` alone is a common start of a table. */
@@ -20372,7 +20376,7 @@ window.IntegratorDSP = {
    * @returns {RouteResult}
    */
   function route(file, headText) {
-    var not = notVendorFile(headText);
+    var not = notVendorFile(headText, file && file.name);
     if (not) return { best: null, candidates: [], ambiguous: false, unknown: true, reason: not };
     var d = detectAdapters(file, headText);
     if (!d.length) return { best: null, candidates: [], ambiguous: false, unknown: true };
@@ -77959,6 +77963,7 @@ __exports.PpgDex = window.PpgDex;
                `stability` below). Read `deviceDrawn` before quoting `ppm` as a crystal figure. */
             deviceDrawn: ecgHostAx.deviceDrawn === true,
             drawnShare: ecgHostAx.drawnShare != null ? ecgHostAx.drawnShare : null,
+            drawnGridShare: ecgHostAx.drawnGridShare != null ? ecgHostAx.drawnGridShare : null,
             /* The DRAWN twin of `inertReason` above, forwarded on the same ground. Both can be
                non-null and neither implies the other — the split `clock.js` states beside the fields. */
             drawnReason: ecgHostAx.drawnReason || null,
@@ -79287,6 +79292,10 @@ __exports.PpgDex = window.PpgDex;
         _spanMs = accAnchors[accAnchors.length - 1].devMs - accAnchors[0].devMs;
       if (_jit != null && _spanMs > 0) accJitPpm = +((1e6 * _jit) / _spanMs).toFixed(2);
     }
+    /* The rate passes the same check as the axis block of the export. A drawn counter has no
+       oscillator, so a rate against it is no rate, also when the host is a second clock. */
+    var accRefusal = /** @type {any} */ (_ecgPubRate(accAx)).ppmReason;
+    var accHasRate = accAx.ok === true && accAx.independent !== false && accRefusal === undefined;
     var accTiming = {
       ok: accAx.ok === true,
       reason:
@@ -79294,7 +79303,9 @@ __exports.PpgDex = window.PpgDex;
           ? accAx.reason || 'the host axis refused and named no reason'
           : accAx.independent === false
             ? 'no second clock on this input: the host column is this device\u2019s own counter rounded, so it measures no rate against it'
-            : null,
+            : accRefusal !== undefined
+              ? accRefusal
+              : null,
       anchors: accAx.anchors != null ? accAx.anchors : accAnchors.length,
       anchorsEligible: accAnchorsEligible,
       anchorStride: accStride,
@@ -79306,21 +79317,23 @@ __exports.PpgDex = window.PpgDex;
          number is arithmetic on one clock, so this block publishes NO rate for it and names the
          reason. The ECG channel's cell shows the rate with `independent` beside it; this one refuses
          it, because a reader who meets a number spends it. */
-      ppm: accAx.ok === true && accAx.independent !== false && accAx.ppm != null ? accAx.ppm : null,
+      ppm: accHasRate && accAx.ppm != null ? accAx.ppm : null,
       /* THE UNCERTAINTY FOLLOWS THE VALUE IT QUALIFIES. `ppm` above is null when this input carries
          no second clock, so a figure here would put an error bar beside a number the same cell
-         refused to publish, and the render would append it to a refusal. Gated on the same three
+         refused to publish, and the render would append it to a refusal. Gated on the same
          conditions as `ppm`, and READ from the module rather than recomputed. */
-      ppmUncertainty: accAx.ok === true && accAx.independent !== false && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
+      ppmUncertainty: accHasRate && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
       /* The τ0 floor, under its own name, and gated exactly as the two figures above are. On a host
          column that is the device counter copied the divergence is identically zero, so an ungated
          floor publishes 0.00 ppm — the most confident number this cell can print, standing for the
          one thing it must never say. A column that is not a clock gets no floor either. */
-      hostJitterPpm: accAx.ok === true && accAx.independent !== false ? accJitPpm : null,
+      hostJitterPpm: accHasRate ? accJitPpm : null,
       spreadMs: accAx.spreadMs != null ? accAx.spreadMs : null,
       independent: accAx.independent != null ? accAx.independent : null,
       deviceDrawn: accAx.deviceDrawn != null ? accAx.deviceDrawn : null,
       drawnShare: accAx.drawnShare != null ? accAx.drawnShare : null,
+      // The second share of the spine, on a drawn counter only, as in the axis block of the export.
+      drawnGridShare: _accDrawn && accAx.drawnGridShare != null ? accAx.drawnGridShare : undefined,
       resyncs: accClockSteps,
       maxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
       nAnchorsAbsent: accAnchorsAbsent > 0 ? accAnchorsAbsent : undefined,
@@ -80188,6 +80201,9 @@ __exports.PpgDex = window.PpgDex;
        cell, and `applied` says whether the correction actually reached `fs`. The resync count is a
        SEPARATE fact this node always measures (it detects its own steps), so it sits beside the
        value rather than under its reason. */
+    // The same check as the axis block of the export, so the cell and the block never disagree.
+    var ecgRefusal = /** @type {any} */ (_ecgPubRate(ax)).ppmReason;
+    var ecgHasRate = !!(ax && ax.ok && ax.independent !== false && ecgRefusal === undefined);
     var ecgTiming = _sqCell(
       /* NO SECOND CLOCK MEANS NO RATE, AND THIS CELL PUBLISHED ONE ANYWAY. The gate is already in
          this file: the `fs` block one screen above refuses to divide `fs` when `independent === false`,
@@ -80221,10 +80237,16 @@ __exports.PpgDex = window.PpgDex;
          (decision 2026-11-03): it publishes `ppm: null` on a drawn column, keeps both figures under
          `drawnColumn`, and leaves the `fs` correction alone — "this stops the QUOTE, not the
          correction". The two nodes gate on opposite sides of the same absence: PpgDex asks whether
-         the DEVICE column is a clock, this asks whether the HOST column is one. */
-      ax && ax.ok && ax.independent !== false ? ax.ppm : null,
+         the DEVICE column is a clock, this asks whether the HOST column is one.
+         SINCE 2027-01-01 THIS CELL ASKS BOTH (board #32929). On a drawn counter with a second clock,
+         the axis block refused the rate and this cell still showed it. */
+      ecgHasRate ? ax.ppm : null,
       'ppm of the device rate against the host axis',
-      ax && ax.inertReason ? ax.inertReason : 'no second clock on this input: one device clock, nothing to measure a rate against',
+      ax && ax.inertReason
+        ? ax.inertReason
+        : ax && ax.independent !== false && ecgRefusal !== undefined
+          ? ecgRefusal
+          : 'no second clock on this input: one device clock, nothing to measure a rate against',
       {
         independent: ax ? ax.independent : null,
         timingSource: ax && ax.timingSource ? ax.timingSource : r.hostAxis ? null : 'device',
@@ -80244,7 +80266,9 @@ __exports.PpgDex = window.PpgDex;
            path as `stability` and is therefore null on a DRAWN axis by the same rule: σ_y over
            `index × rate` describes the writer's arithmetic, not a clock. */
         ppmUncertainty: ax && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
-        spanPpm: ax && ax.spanPpm !== undefined ? ax.spanPpm : null,
+        /* A rate too, so it goes where the value goes. Beside a refused value it read as the answer.
+           `hostAxis` keeps the figure. */
+        spanPpm: ecgHasRate && ax.spanPpm !== undefined ? ax.spanPpm : null,
         maxStepMs: ax && ax.maxStepMs !== undefined ? ax.maxStepMs : null,
         resyncs: Array.isArray(r.clockResyncs) ? r.clockResyncs.length : null,
         fsRaw: r.fsRaw != null ? r.fsRaw : null,
@@ -80573,6 +80597,7 @@ __exports.PpgDex = window.PpgDex;
             anchorsDroppedPreStep: accT ? accT.anchorsDroppedPreStep : null,
             deviceDrawn: accT ? accT.deviceDrawn : null,
             drawnShare: accT ? accT.drawnShare : null,
+            drawnGridShare: accT && accT.drawnGridShare != null ? accT.drawnGridShare : undefined,
             resyncs: accT ? accT.resyncs : null,
             maxStepMs: accT ? accT.maxStepMs : null,
             nAnchorsAbsent: accT && accT.nAnchorsAbsent > 0 ? accT.nAnchorsAbsent : undefined,
@@ -80784,6 +80809,9 @@ __exports.PpgDex = window.PpgDex;
       if (r.hostAxis.deviceDrawn === true) {
         out.recording.hostAxis.deviceDrawn = true;
         out.recording.hostAxis.drawnShare = r.hostAxis.drawnShare;
+        /* The spine has two shares, and each one can find a drawn column. With one of them here, a
+           reader met 0.32 against a rule of 0.67 and could not see which share had decided. */
+        out.recording.hostAxis.drawnGridShare = r.hostAxis.drawnGridShare;
       }
       /* THE TWO KEYS A DRAWN OR UNMEASURED COLUMN ADDS, and only such a column — the
          `anchorsDroppedPreResync` discipline once more, so every clean export keeps today's bytes
