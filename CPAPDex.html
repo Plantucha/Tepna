@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e1d9db9c8a36" data-compute-hash="d454536da267">
+<html lang="en" data-manifest-hash="dc26608f678e" data-compute-hash="d454536da267">
 <head>
 <!--
   CPAPDex.src.html — Tepna
@@ -3851,6 +3851,8 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   :root { color-scheme: light; }
   html, body { background: #fff !important; }
   body::before { display: none; }
+  /* A print without background graphics is the default of the browser. A bar, a disc and a mark of a chart are results, so they always print. */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dx-page ~ .dx-page { break-before: page; }
   /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
   main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
@@ -4207,6 +4209,16 @@ main .trend-name { display: flex; flex-wrap: wrap; align-items: center; column-g
   .cx-card, .cx-tl, .cx-more .readiness-hero, .cx-more .kpi, .ov-tile, .ov-tiles, .tl-counts, .cx-t.cx-t tr { break-inside: avoid; }
   .card-h, .dx-print-title, .cx-more > summary { break-after: avoid; }
   .ov-tiles.n6, .ov-tiles.n7, .ov-tiles.n8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* The night chart stays on page 1 of Letter paper, which is 18 mm shorter than A4. Wide names take fewer lines. */
+  body.dx-paper main #homeTiles .ov-tiles { grid-auto-rows: auto; gap: 10px; margin-bottom: 12px; }
+  body.dx-paper main #homeTiles .ov-tile { min-height: 0; padding: 9px 12px; }
+  body.dx-paper main #nightTl { margin-top: 0; padding-top: 12px; padding-bottom: 10px; }
+  body.dx-paper main #nightTl .tl-body { --nw: 208px; }
+  body.dx-paper main #nightTl .tl-name { padding-top: 3px; padding-bottom: 3px; }
+  body.dx-paper main #homeTiles .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  /* With the fifth card the row has no room for the small pictures. */
+  body.dx-paper:is([data-mode="advanced"], [data-mode="research"]) main #homeTiles .ov-tiles.n5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  body.dx-paper:is([data-mode="advanced"], [data-mode="research"]) main #homeTiles .ov-tiles.n5 .ov-ti { display: none; }
   .cx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.has-data [data-view="files"], body.has-data [data-view="compare"]:not(:has(#comparatorHost > *)), .tl-head button, .tl-head details { display: none !important; }
   .cx-t.cx-t th { color: var(--text); }
