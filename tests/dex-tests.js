@@ -136505,6 +136505,8 @@
         });
       var noLimit = {
         summary: ['T88 Time', 'Max HR', 'HR Spikes', 'Duration', 'SOL', 'WASO', 'Osc Windows'],
+        // the summary draws these three only for a night with no sleep block from the pulse
+        motion: ['Sleep Eff', 'WASO %', 'Pos Shifts'],
         detail: (
           'Δ-Index|SpO₂ CoV|AUC-90 Rate|Pos Shifts|Sleep Eff|WASO|SOL|Ultradian Cycles|AAI|Diverge %|WtDSI|SpO₂ IQR|HR IQR|PB HR Δ|' +
           'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows'
@@ -136512,8 +136514,8 @@
         row: ['SBII', 'pRED', 'DFA', 'SSI', 'CDI', 'RecIdx', 'OxyCrash'],
         table: ['Duration', 'Max HR', 'HR spikes', 'Oscillation windows', 'T88 Label', 'Sbii Q', 'Pred3p Q', 'Dfa Label', 'Ssi Label', 'Ri Label']
       };
-      var draw = { summary: M.summary, detail: (n) => M.detail(n, 0), row: M.row, table: (n) => win.buildFullMetricsTable(n) };
-      var opener = { summary: '<div class="ss-kpi ', detail: '<div class="metric ', row: '<span class="nr-chip ' };
+      var draw = { summary: M.summary, motion: (n) => M.summary(Object.assign(n, { sleepArch: null })), detail: (n) => M.detail(n, 0), row: M.row, table: (n) => win.buildFullMetricsTable(n) };
+      var opener = { summary: '<div class="ss-kpi ', motion: '<div class="ss-kpi ', detail: '<div class="metric ', row: '<span class="nr-chip ' };
       // the label `CT<90` looks like the start of a tag
       var clean = (s) => s.replace(/CT(?:&lt;|<)(\d)/g, 'CT‹$1');
       var bandOf = function (place, html, label) {
@@ -136557,6 +136559,43 @@
         'the second list of the page follows the same rule: its words stay small and have no color',
         ['t88t85', 'dfa', 'ssi', 'recIdx', 'oxyCrash', 'rolling', 'spo2Drift', 'hrnDip'].map((k) => win.oxyNoLimitKey(k)),
         [true, true, true, true, true, true, false, false]
+      );
+      /* The list itself, and not only its rule. The page draws it only where the full table has no builder, so the leg takes
+         the builder away for this one call. The third line of a tile is the name of its family. `hrnDip` is the control: its rule by the word stays until the next unit. */
+      var second = function (k) {
+        var n = apart(k);
+        n.ssi.ssi = -1;
+        n.hrnDip = { hrnDip: -1, hrnDipLabel: ['Normal', 'Severe'][k] };
+        var builder = win.buildFullMetricsTable,
+          html;
+        win.buildFullMetricsTable = undefined;
+        try {
+          html = M.detail(n, 1);
+        } finally {
+          win.buildFullMetricsTable = builder;
+        }
+        var out = {};
+        html
+          .slice(html.lastIndexOf('Full Metrics Table'))
+          .split('<div class="metric ')
+          .slice(1)
+          .forEach(function (t) {
+            var fam = (t.match(/class="m-unit">([^<]*)</) || [])[1];
+            var band = (((t.match(/^([^"]*)"/) || [])[1] || '') + ' ' + ((t.match(/class="m-val ([^"]*)"/) || [])[1] || '')).match(/\b(good|warn|bad)\b/);
+            if (fam) out[fam] = (out[fam] || []).concat(band ? band[1] : '-');
+          });
+        return out;
+      };
+      T.eq(
+        'DRAWN · the second list gives no color to the words and the negative value of these families, and still colors another family',
+        [0, 1].map(function (k) {
+          var s2 = second(k);
+          return ['Dfa', 'Ssi', 'Rec Idx', 'T88t85', 'Hrn Dip'].map((f) => (s2[f] ? Array.from(new Set(s2[f])).sort().join(' ') : 'NOT FOUND'));
+        }),
+        [
+          ['-', '-', '-', '-', 'good warn'],
+          ['-', '-', '-', '-', 'bad warn']
+        ]
       );
     });
 

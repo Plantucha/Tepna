@@ -901,7 +901,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15%</td><td class="nr">Elevated</td></tr>
   <tr class="bd"><td>15&#x202F;&#x2013;&#x202F;30%</td><td class="nr">Significant</td></tr>
   <tr class="cr"><td>&gt;&#x202F;30%</td><td class="nr">Severe</td></tr></table></div>
-<div class="no-norm-note">The app gives no color to the times below 90&#x202F;%, 89&#x202F;% and 88&#x202F;%. A level of 88&#x202F;% is of interest because the Medicare rule for oxygen at home (NCD 240.2) names it. That rule decides a payment. It does not grade a night, and it gives no number of minutes.</div>
+<div class="no-norm-note">The tile and the table give no color to the times below 90&#x202F;%, 89&#x202F;% and 88&#x202F;%. The flag chip of the night still uses a limit of the app for the time below 90&#x202F;%. A level of 88&#x202F;% is of interest because the Medicare rule for oxygen at home (NCD 240.2) names it. That rule decides a payment. It does not grade a night, and it gives no number of minutes.</div>
 <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="auc90Rate">
@@ -922,7 +922,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Full cycles of SpO&#x2082; between a high level and a low level, per hour. The high level is the recording mean + 2&#x202F;SD and the low level is the mean &#x2212; 2&#x202F;SD, over the measured samples.</p>
 <div class="fn" style="color:var(--text4);font-style:italic;font-size:11px;margin-top:4px;">Citation pending independent verification. CDI is used in oximetry literature (cf. Netzer 2001, Chiner 1999) — full attribution being confirmed.</div>
   <div class="fb"><div class="fl">Formula</div><div class="ft">CDI = level_changes(mean &#xB1; 2&#xB7;SD) / 2 / recording_hours</div><div class="fn">A level change is a move from one side of the band to the other side. Two level changes make one cycle.</div></div>
-<div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
+<div class="no-norm-note">We found no published limit for this number, so the tile and the table give it no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — a node composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1179,7 +1179,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Count and per-hour rate of rapid SpO&#x2082; drops where the signal falls &ge;5 percentage points within any 30-second window, with a 30-second refractory cooldown to prevent re-counting sustained drops. Captures acute, fast-onset desaturations that may not meet the 10-second ODI minimum-duration criterion.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">Crash if SpO&#x2082;[t&#x2212;30] &#x2212; SpO&#x2082;[t] &ge; 5&#x000A;Rate = count / recHrs</div>
   </div>
-  <div class="no-norm-note">The rule of 5&#x202F;points in 30&#x202F;s is a choice of this app, with <strong>no published equivalent</strong>. So the app gives this number no color. Compare it only across your own recordings.</div>
+  <div class="no-norm-note">The rule of 5&#x202F;points in 30&#x202F;s is a choice of this app, with <strong>no published equivalent</strong>. So the tile and the table give this number no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary" data-id="ahiLapatA2a">
   <div class="mh">
@@ -1462,7 +1462,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="fb"><div class="fl">Formula</div><div class="ft">SSI = (spikeRate&times;0.4 + postDipNorm&times;0.4 + aaiLoad&times;0.2) / weight of the measured terms</div>
   <div class="fn">spikeRate normalised to 0&#x2013;1 on 0&#x2013;10 spikes/hr scale. postDipNorm = post-dip HR change / 10 bpm (capped). aaiLoad = AAI / 5 (capped). A term that was not measured leaves the sum and its weight. SSI gets no word below half of the weight.</div>
   </div>
-  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
+  <div class="no-norm-note">We found no published limit for this number, so the tile and the table give it no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1494,14 +1494,14 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="sm-card"><div class="sm-lbl">Periodicity</div><div class="sm-txt">If 3+ spikes show inter-event intervals within &#xB1;20% CV, pattern is flagged. ~90&#x202F;&#x2013;&#x202F;120&#x202F;min intervals may suggest REM cycling; ~20&#x202F;&#x2013;&#x202F;40&#x202F;s may suggest PLM candidate.</div></div>
   </div>
 
-  <div class="no-norm-note">The app shows a count for the night. We found no published limit for a pulse rise of this size, so the app gives the count no color. Compare it only across your own recordings.</div>
+  <div class="no-norm-note">The app shows a count for the night. We found no published limit for a pulse rise of this size, so the tile and the table give the count no color. The flag chip of the night still uses a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-emerging" title="Emerging — autonomic-arousal surrogate from HR rises (1 Hz adapted, not beat-to-beat HRV)"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">AAI</span><span class="mf">Autonomic Arousal Index (events/hr)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Combined rate of HR spikes and ODI-4 events per hour. High AAI with low ODI-4 &#x2192; non-apneic arousal causes (UARS, PLMS, environmental). High AAI tracking closely with ODI-4 &#x2192; arousal driven by obstructive events.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">AAI = (spike_count + ODI-4_count) / recording_hours</div><div class="fn">&#x26A0; <strong>Not a cortical arousal index &#x2014; do not read it against clinical arousal-index thresholds.</strong> AAI counts autonomic arousals visible in heart rate, which are a <em>subset</em> of the cortical arousals an EEG scorer marks. Measured against expert-scored arousals on 492 SHHS1 PSG records: AAI runs at <strong>0.236&#xD7;</strong> the scored arousal index (median 4.53/hr vs 19.46/hr) and ranks nights only moderately (Spearman r&#x202F;=&#x202F;0.41) &#x2014; directional, not interchangeable. A later held-out run, over 494 records of a different slice of the same corpus (&#xB1;0.0299, 6 of 500 excluded), read the ratio at <strong>0.3047</strong> against a band of [0.8,&#x202F;1.25] frozen before the run &#x2014; a FAIL. The two runs cover different record sets and agree on the finding: AAI reads about a third of the expert index, so the two indices are not the same quantity.</div></div>
-<div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
+<div class="no-norm-note">We found no published limit for this number, so the tile and the table give it no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; and the flag chip of the night still use a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 </div><!-- /spikes -->
 
@@ -1514,14 +1514,14 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">SOL</span><span class="mf">Sleep Onset Latency (minutes)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Time to the first 60-second window where HR standard deviation drops below 5&#x202F;bpm &#x2014; proxy for stable cardiac activity co-occurring with light NREM onset. Returns null (&#x2014;) when no stable window is found.</p>
   <div class="fb"><div class="fl">Method</div><div class="ft">SOL = first i/60 min where SD(HR[i..i+60]) &lt;&#x202F;5&#x202F;bpm</div></div>
-  <div class="no-norm-note">Ohayon 2017 gives limits for the time to sleep onset, but those limits need measured sleep. This app uses the first minute with a steady pulse, and a calm person who is awake can meet that test. So the limits do not apply here, and the app gives this number no color.</div>
+  <div class="no-norm-note">Ohayon 2017 gives limits for the time to sleep onset, but those limits need measured sleep. This app uses the first minute with a steady pulse, and a calm person who is awake can meet that test. So the limits do not apply here, and the tile and the table give this number no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for it.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">WASO</span><span class="mf">Wake After Sleep Onset (minutes)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Total time with motion&gt;0 after sleep onset. Proxy for nocturnal wakefulness. Returns null when SOL is undetectable (so it is not inflated by pre-onset recording time).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">WASO = &#x2211;(motion&gt;0 samples after onsetIdx) / 60 min&#x0A;Returns null if SOL = null</div></div>
-<div class="no-norm-note">Ohayon 2017 gives limits for the time awake after sleep onset and for sleep efficiency, but those limits need measured sleep. This app reads only movement, and a person can be awake and lie still. So the limits do not apply here, and the app gives these two numbers no color.</div>
+<div class="no-norm-note">Ohayon 2017 gives limits for the time awake after sleep onset and for sleep efficiency, but those limits need measured sleep. This app reads only movement, and a person can be awake and lie still. So the limits do not apply here, and the tile and the table give these two numbers no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for them.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1630,7 +1630,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Ratio of mean absolute recovery slope to mean absolute dip slope. Values near 1.0 indicate symmetric events. Values &gt;1.5 mean the SpO&#x2082; recovers faster than it drops (fast recovery &#x2014; typically obstructive events with intact arousal). Values &lt;0.8 indicate slow recovery (possible impaired cardiac output or central pattern).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">RI = |meanRecSlope| / |meanDipSlope|</div>
   </div>
-  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
+  <div class="no-norm-note">We found no published limit for this number, so the tile and the table give it no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 </div><!-- /sleep-stage -->
 
@@ -1694,7 +1694,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Count and percentage of detected periodic breathing (PB) oscillation windows that occur <em>without</em> a corresponding HR spike within 60 seconds. High diverge % means PB is present but arousals are absent &#x2014; the BLUNTED AROUSAL pattern associated with central sleep apnea and heart failure.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">DivergePct = divergeWindows / totalOscWindows &times; 100</div>
   </div>
-  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
+  <div class="no-norm-note">We found no published limit for this number, so the tile and the table give it no color. The flag chip of the night still uses a limit of the app for it. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -2123,7 +2123,7 @@ body.light .ev-measured { border-color:var(--surface); }
         <p class="md"><strong>Ohayon M, et al.</strong> National Sleep Foundation&#x2019;s sleep quality recommendations: first report. <em>Sleep Health.</em> 2017;3(1):6&#x2013;19. doi: <a href="https://doi.org/10.1016/j.sleh.2016.11.006" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1016/j.sleh.2016.11.006</a></p>
         <div class="fb">
           <div class="fl">Metrics covered</div>
-          <div class="ft">A panel voted on signs of good sleep. It gives limits for the time to sleep onset, the time awake after sleep onset and sleep efficiency. Those limits need measured sleep. This app estimates the three numbers from the pulse and the movement, so the limits do not apply, and the app gives the three numbers no color.</div>
+          <div class="ft">A panel voted on signs of good sleep. It gives limits for the time to sleep onset, the time awake after sleep onset and sleep efficiency. Those limits need measured sleep. This app estimates the three numbers from the pulse and the movement, so the limits do not apply, and the tile and the table give the three numbers no color. The lists &ldquo;Top issues&rdquo; and &ldquo;Flagged metrics&rdquo; still use a limit of the app for them.</div>
         </div>
       <span class="ev-corner ev-emerging" title="Emerging — a vote of a panel about measured sleep; context for SOL and WASO, not an OxyDex threshold"></span></div>
 

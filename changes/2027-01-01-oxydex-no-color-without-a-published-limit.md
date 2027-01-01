@@ -13,4 +13,7 @@ date: 2027-01-01
 - The guide says why. For the sleep onset it names Ohayon 2017, whose limits are for a sleep study.
 - In the full table, the duration, the pulse spikes and the oscillation windows have no status and no normal range.
 
+The lists "Top issues" and "Flagged metrics" and the flag chips still use limits of the app for some of these numbers.
+The guide says so in the card of each such number.
+
 The color of the mean oxygen, the lowest oxygen and the dip counts stays. No calculated value, score or export changes.
