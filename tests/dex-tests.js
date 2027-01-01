@@ -96852,6 +96852,7 @@
           -1
         );
         T.eq('each cell counts the dips of its hour of the clock, and the last column is the ODI-4 of the night', rowOf(table, 'Thu 1 Jan'), '|Thu 1 Jan|2|2|1|2|2|1|1.5|');
+        T.ok('the title of a cell says 1 dip and 2 dips', / 1 dip in /.test(table) && / 2 dips in /.test(table) && !/ 1 dips/.test(table), (table.match(/title="[^"]*"/g) || []).join(' '));
         T.ok('a day with no recording keeps its row, with words and no zero', /Not recorded\./.test(rowOf(table, 'Fri 2 Jan')) && !/0/.test(rowOf(table, 'Fri 2 Jan')), rowOf(table, 'Fri 2 Jan'));
         var noRate = rowOf(drawn([long(0, ten), long(1, [], { odi4: { rate: null, count: null }, absentReasons: { odi4: 'under-60-measured-seconds' } })]).html('oxNightCards'), 'Fri 2 Jan');
         T.ok('a night with no ODI-4 shows its reason and no number', /No result: under 60 seconds have an oxygen value\./.test(noRate) && !/\|\d/.test(noRate), noRate);
