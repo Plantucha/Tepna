@@ -70821,8 +70821,8 @@
         ['Sat 13 Jun', 'Sun 14 Jun']
       );
       T.ok(
-        'the foot says that the other cards give the date of the start',
-        /starts between midnight and noon has the date of the day before\. The other cards give the date of its start\./.test(flatText(pastTwelve))
+        'the foot says that the top of the page and the table of nights give the date of the start',
+        /starts between midnight and noon has the date of the day before\. The top of the page and the table of nights give the date of its start\./.test(flatText(pastTwelve))
       );
       var blindOld = [made(T0, [1], { maskOnSpans: null })].concat(many.slice(3));
       T.ok('a note counts only the nights that the table holds', !/does not tell when the mask was on/.test(flatText(hoursOf(blindOld))));
@@ -70848,6 +70848,115 @@
         'the page loads the chart file before the page script, and its style',
         html.indexOf('src="dex-around-render.js"') > 0 && html.indexOf('src="dex-around-render.js"') < html.indexOf('src="cpapdex-night-render.js"') && html.indexOf('href="dex-around.css"') > 0
       );
+
+      /* 8 · a RERA, from the text in the event file to each place on the pages. */
+      var D = env.CpapDsp,
+        ED = env.CpapEdf,
+        fromTexts = (texts) => {
+          var set = D._synthEdfSet({}),
+            at0 = set.PLD.clock.t0Ms;
+          set.EVE = {
+            clock: { t0Ms: at0 },
+            recordsRead: 1,
+            recDurSec: 0,
+            signals: {},
+            annotations: texts.map((text, i) => ({ text: text, class: ED.classifyAnnotation(text), durSec: 12, onsetSec: 20 + i * 20, tMs: at0 + (20 + i * 20) * 1000 }))
+          };
+          return D.buildNight([D.buildSessionFromEdf(set, { fname: 'made-up' })]);
+        },
+        reNight = fromTexts(['Obstructive Apnea', 'RERA', 'Arousal', 'Hypopnea']),
+        re = P.nightOf(reNight),
+        oneRe = P.nightOf(fromTexts(['Hypopnea', 'RERA'])),
+        noRe = P.nightOf(fromTexts(['Obstructive Apnea', 'Hypopnea']));
+      T.eq(
+        'the page keeps each event that the analysis keeps',
+        re.events.map((e) => e.type),
+        reNight.sessions[0].events.map((e) => e.type)
+      );
+      T.eq(
+        'both texts of a RERA give a RERA',
+        re.events.map((e) => e.type),
+        ['OA', 'RE', 'RE', 'H']
+      );
+      var codes = ['Obstructive Apnea', 'Central Apnea', 'Mixed Apnea', 'Hypopnea', 'RERA', 'Apnea'];
+      T.eq('each type that the analysis writes has a name on the page', P.nightOf(fromTexts(codes)).events.length, codes.length);
+      var reLane = P.LANES.ev.make(re);
+      T.eq(
+        'the lane of events names each RERA',
+        reLane.blocks.map((b) => b.s),
+        ['Obstructive apnea', 'RERA', 'RERA', 'Hypopnea']
+      );
+      T.ok('the value of the lane says RERA', /^RERA at \d\d:\d\d$/.test(reLane.value(65)), reLane.value(65));
+      var homeOf = (x) => P.pages.homePage(x, [x.night]),
+        evOf = (x) => P.pages.eventsPage(x);
+      T.ok(
+        'the counts of both pages hold the RERAs',
+        [homeOf(re).homeCounts, evOf(re).evCounts].every((h) => /2 RERAs, not in the AHI/.test(flatText(h))) && /1 RERA, not in the AHI/.test(flatText(homeOf(oneRe).homeCounts))
+      );
+      T.ok(
+        'the link of that count goes to the lane that draws a RERA',
+        [homeOf(re).homeCounts, evOf(re).evCounts].every((h) => /href="#nightTl"><b>2<\/b> RERAs/.test(h))
+      );
+      T.ok('the scored events hold the RERAs', /4 scored events/.test(flatText(evOf(re).evCounts)));
+      T.ok(
+        'the chart by hour says that no bar shows a RERA',
+        /2 RERAs are not in the AHI, so no bar shows them\./.test(flatText(evOf(re).evCards)) && /1 RERA is not in the AHI, so no bar shows it\./.test(flatText(evOf(oneRe).evCards))
+      );
+      T.ok(
+        'the chart by length holds the RERAs, and says that the AHI does not',
+        /4 events/.test(evOf(re).evCards) && /The chart also holds the RERAs, and the AHI does not\./.test(flatText(evOf(re).evCards))
+      );
+      T.ok('a night with no RERA says nothing of one', !/RERAs?\b(?! Index)/.test(flatText(homeOf(noRe).homeCounts + evOf(noRe).evCounts + evOf(noRe).evCards)));
+      T.eq('the AHI counts no RERA', reNight.metrics.residualAHI, noRe.m.residualAHI);
+      var reTable = flatText(hoursOf([four[0], made(T0 + DAY, [1], { events: [{ type: 'RE', tMs: T0 + DAY + 60000 }, ev(T0 + DAY)(0.5)] })]));
+      T.ok('the table of hours says it too', /1 RERA is not in the AHI, so no cell shows it\./.test(reTable) && !/RERA/.test(flatText(hoursOf(four))));
+
+      /* The time lines of a drawn night, with a page that only keeps what the script gives it. */
+      var lines = {},
+        drawnLine = null,
+        flags = {},
+        el = (id) => ({
+          id: id,
+          dataset: {},
+          style: { setProperty: () => {} },
+          querySelectorAll: () => [],
+          classList: { add: () => {}, remove: () => {}, toggle: (k, on) => (flags[id + ' ' + k] = on) }
+        }),
+        w2 = Object.assign({}, w, {
+          DexTimeline: Object.assign({}, env.DexTimeline, {
+            create: (o) => {
+              lines[o.id] = o;
+              return { open: () => {}, setTime: () => {} };
+            }
+          })
+        });
+      new Function('window', 'document', 'MutationObserver', js)(
+        w2,
+        { getElementById: el, addEventListener: () => {}, querySelectorAll: () => [], body: Object.assign(el('body'), { dataset: {} }) },
+        function (redraw) {
+          drawnLine = drawnLine || redraw;
+          this.observe = () => {};
+        }
+      );
+      var drawNight = (x) => {
+        w2.CpapNight.render(x, [x], T0);
+        drawnLine();
+        return flags['nightTl cx-four'];
+      };
+      T.eq('the lane of events gets a fourth row for a RERA, and only then', [drawNight(reNight), drawNight(noRe.night)], [true, false]);
+      drawNight(reNight);
+      T.ok('the color key writes RERA in capitals, and the other names in small letters', /<\/i>RERA</.test(lines.tl.key) && /<\/i>hypopnea</.test(lines.tl.key), lines.tl.key);
+      T.eq('the button for the next event stops at a RERA where a lane draws it', [lines.tl.events().length, lines.et.events().length], [4, 2]);
+
+      /* 9 · a chart of nights names a night by its evening. */
+      var trend = (list) => P.pages.nightsPage(P.nightOf(list[0]), list, T0).nyCards,
+        labels = (h) => [...h.matchAll(/title="(\d+ \w+): /g)].map((m) => m[1]).slice(0, 2),
+        lateTwo = trend([made(T0 + 3 * H, [1]), made(T0 + DAY, [2])]),
+        LATE = /A night that starts between midnight and noon has the date of the day before\./;
+      T.eq('a late night and the next night have two dates', labels(lateTwo), ['13 Jun', '14 Jun']);
+      T.ok('the chart says which date a late night has', LATE.test(flatText(lateTwo)) && !LATE.test(flatText(trend([made(T0, [1]), made(T0 + DAY, [2])]))));
+      var gone = trend([made(T0, [1]), made(T0 + DAY + 3 * H, [0], null, { residualAHI: null, residualAHIReason: 'no-eve-lane' })]);
+      T.ok('a night with no value has the same date in its reason', /— 14 Jun: /.test(flatText(gone)) && !/15 Jun/.test(flatText(gone)));
     });
 
     /* A COLUMN NAME OUT OF A FILE IS AN INJECTION SITE. The table interpolates the channel label and
