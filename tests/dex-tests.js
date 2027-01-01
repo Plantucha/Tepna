@@ -135735,8 +135735,9 @@
         'oxydex-util.js':
           '\nObject.assign(window, { csvSafe: csvSafe, csvNum: csvNum, csvLine: csvLine, escHTML: escHTML, safeStyle: safeStyle, setIfPresent: setIfPresent, sanitizeFname: sanitizeFname, oxyFallsLeftOut: oxyFallsLeftOut, _oxyOdiBand: _oxyOdiBand, _oxyOdiShownBand: _oxyOdiShownBand, _oxyAdult: _oxyAdult });',
         'oxydex-profile.js':
-          '\nwindow.classAgain = function () { _upClassOk = null; }; Object.assign(window, { upLimits: upLimits, upClassOk: upClassOk, upLoad: upLoad, derivedAgain: profileDerivedUpdate, recompute: recomputeFromProfile, setAge: function (v) { UP.age = v; } });',
-        'oxydex-render.js': '\nreturn { renderAll: renderAll, row: nightRowInner, detail: nightDetail, summary: renderSmartSummary, cards: renderProjectionCards, notes: oxyOdiNotes };',
+          '\nwindow.classAgain = function () { _upClassOk = null; }; Object.assign(window, { upLimits: upLimits, upClassOk: upClassOk, upLoad: upLoad, derivedAgain: profileDerivedUpdate, recompute: recomputeFromProfile, setAge: function (v) { UP.age = v; }, setAltitude: function (v) { UP.elevation = v; }, altitude: function () { return UP.elevation; } });',
+        'oxydex-render.js':
+          '\nreturn { renderAll: renderAll, row: nightRowInner, detail: nightDetail, summary: renderSmartSummary, cards: renderProjectionCards, notes: oxyOdiNotes, review: oxyClinicalSummary };',
         'oxydex-app.js': '\ndownload = function (content, name) { window.saved.push(content); }; return { json: exportJSON, csv: exportCSV };'
       };
       var load = function (f) {
@@ -136237,6 +136238,160 @@
         }
       });
       T.eq('an older DSP that takes no hooks does not stop the page', stop, ['', '']);
+
+      /* ── one number, one grade (plan #32933, unit 1) ──
+         The same value goes to each place of the page that colors the mean or the lowest SpO₂, and each place must give
+         the same grade. The places differ in their class names, so each answer is turned into one word first. */
+      var WORD = { ok: 'good', good: 'good', warn: 'warn', bad: 'bad', neu: '', neutral: '', '': '', OK: 'good', WATCH: 'warn', FLAG: 'bad', '—': '' };
+      var partOf = (html, open, label) =>
+        html
+          .split(open)
+          .slice(1)
+          .filter(
+            (x) =>
+              words('<' + x)
+                .split('|')
+                .indexOf(label) >= 0
+          )[0];
+      var wordOf = function (part, re) {
+        var hit = part == null ? null : part.match(re);
+        return hit && hit[1] in WORD ? WORD[hit[1]] : 'NOT FOUND';
+      };
+      var cellsOf = (html, label) => {
+        var hit = html.split('<tr>').filter(
+          (x) =>
+            words(x.replace(/<td class="fmt-v">[\s\S]*/, ''))
+              .split('|')
+              .indexOf(label) >= 0
+        )[0];
+        return hit
+          ? hit
+              .split('</td>')
+              .slice(1, 6)
+              .map((x) => x.replace(/<[^>]*>/g, ''))
+          : [];
+      };
+      var full = { mean: 'Mean SpO₂', min: 'Min SpO₂' },
+        field = { mean: 'meanSpo2', min: 'minSpo2' };
+      var places = {
+        review: (k, n) => wordOf(partOf(M.review({}, [n]), '<div class="ocl-kpi">', full[k]), /k-val ([a-z]*)"/),
+        tile: (k, n) => wordOf(partOf(M.summary(n), '<div class="ss-kpi ', full[k]), /^([a-z]*)"/),
+        row: (k, n) => {
+          var c = kpi(M.row(n), k === 'mean' ? 'SpO₂' : 'Min O₂');
+          return c in WORD ? WORD[c] : 'NOT FOUND';
+        },
+        detail: (k, n) => wordOf(partOf(M.detail(n, 0), '<div class="metric ', full[k]), /^metric-primary ([a-z]*)"/),
+        bench: (k, n) => wordOf(partOf(win.oxyHeroBenchCard(n), '<div class="opc-kpi ', full[k]), /^opc-([a-z]*)"/),
+        table: (k, n) => {
+          var c = cellsOf(win.buildFullMetricsTable(n), full[k])[3];
+          return c in WORD ? WORD[c] : 'NOT FOUND';
+        }
+      };
+      var hero = (v) =>
+        wordOf(
+          partOf(
+            page((n) => Object.assign(n.stats, { meanSpo2: v })),
+            '<div class="readiness-subscore">',
+            'SpO₂'
+          ),
+          /rs-val ([a-z]*)"/
+        );
+      var at = function (metres, fn) {
+        var was = win.altitude();
+        win.setAltitude(metres);
+        try {
+          return fn();
+        } finally {
+          win.setAltitude(was);
+        }
+      };
+      // one word when all the places agree, or the list of the places with their answers
+      var grade = function (k, v, metres) {
+        return at(metres == null ? null : metres, function () {
+          var n = night((x) => {
+            x.stats[field[k]] = v;
+          });
+          var got = Object.keys(places).map((p) => p + ' ' + places[p](k, n));
+          if (k === 'mean') got.push('hero ' + hero(v));
+          var said = got.map((x) => x.slice(x.indexOf(' ') + 1));
+          return said.every((x) => x === said[0]) ? said[0] : got.join(', ');
+        });
+      };
+      var grades = (k, metres, vs) => vs.map((v) => grade(k, v, metres));
+      T.eq('mean SpO₂: seven places give one grade, at each limit and one step below it', grades('mean', null, [95, 94.9, 93, 92.9, 92, 91.9]), ['good', 'warn', 'warn', 'warn', 'warn', 'bad']);
+      T.eq('lowest SpO₂: six places give one grade, at each limit and one step below it', grades('min', null, [90, 89, 85, 84]), ['good', 'warn', 'warn', 'bad']);
+      T.eq('mean at 1630 m: both limits are 3 points lower in each place', grades('mean', 1630, [92, 91.9, 89, 88.9]), ['good', 'warn', 'warn', 'bad']);
+      T.eq('mean at 2590 m: both limits are 5 points lower in each place', grades('mean', 2590, [90, 89.9, 87, 86.9]), ['good', 'warn', 'warn', 'bad']);
+      T.eq('mean above 2590 m: no color in any place', grades('mean', 2591, [99, 93, 70]), ['', '', '']);
+      T.eq('lowest at 490 m: the limits do not fall', grades('min', 490, [90, 89, 85, 84]), ['good', 'warn', 'warn', 'bad']);
+      T.eq('lowest above 490 m: no color in any place', grades('min', 491, [99, 88, 70]), ['', '', '']);
+      T.eq(
+        'a person below 18 gets no color in any place',
+        under({ age: 12 }, () => [grades('mean', null, [99, 93, 70]), grades('min', null, [99, 88, 70])]),
+        [
+          ['', '', ''],
+          ['', '', '']
+        ]
+      );
+      T.eq(
+        'an absent value has no grade, and each place that still shows the number shows the dash',
+        ['mean', 'min'].map(function (k) {
+          var n = night((x) => {
+            x.stats[field[k]] = null;
+          });
+          var c = cellsOf(win.buildFullMetricsTable(n), full[k]);
+          return [win.oxySpo2Grade(k, null), win.oxySpo2Grade(k, NaN), places.tile(k, n), places.detail(k, n), c[0], c[3], places.review(k, n), places.bench(k, n)];
+        }),
+        [0, 1].map(() => ['', '', '', '', '—', '—', 'NOT FOUND', 'NOT FOUND'])
+      );
+      // the words beside the numbers
+      var cells = (k, metres) =>
+        at(metres, function () {
+          var c = cellsOf(win.buildFullMetricsTable(night()), full[k]);
+          return [c[2], c[4]];
+        });
+      T.eq(
+        'the table gives the limit that applies, and the reason when there is none',
+        [cells('mean', null), cells('mean', 1630), cells('mean', 3000), cells('min', null), cells('min', 1630)],
+        [
+          ['≥95', 'Whole-night average'],
+          ['≥92', 'Whole-night average · limits 3 points lower at 1630 m'],
+          ['—', 'Whole-night average · no color: no source gives a limit at 3000 m'],
+          ['≥90', 'Lowest sample'],
+          ['—', 'Lowest sample · no color: no source gives a limit at 1630 m']
+        ]
+      );
+      var note = (metres) => at(metres, () => words(win.spo2ElevNote()));
+      T.eq('no altitude, and an altitude that changes nothing, have no note', [null, 0, -400, 200].map(note), ['', '', '', '']);
+      T.eq(
+        'the note says what the altitude changes: the mean, the lowest value, or both',
+        [400, 1630, 3000].map((m) => [
+          note(m).indexOf('The good range of the mean SpO₂ starts at ') > 0,
+          note(m).indexOf('The mean SpO₂ has no color') > 0,
+          note(m).indexOf('The lowest SpO₂ has no color') > 0
+        ]),
+        [
+          [true, false, false],
+          [true, false, true],
+          [false, true, true]
+        ]
+      );
+      T.ok(
+        'the note gives the source and its persons, and not the two false sources',
+        /Latshang 2013/.test(note(1630)) &&
+          /51 healthy young men who live below 800 m/.test(note(1630)) &&
+          /can have a higher value/.test(note(1630)) &&
+          !/Roach|AMS/.test(String(text['oxydex-profile.js'])),
+        note(1630)
+      );
+      T.eq(
+        'the Oxygen card and the page of a night print the note once, and with no altitude they do not',
+        [1630, null].map((m) => at(m, () => [M.summary(night()), M.detail(night(), 0)].map((h) => h.split('Latshang 2013').length - 1))),
+        [
+          [1, 1],
+          [0, 0]
+        ]
+      );
     });
 
     group('ECGDex profile card · the source of the maximum heart rate and the BMI formula, by value', 'ecgdex-profile · dex-profile', function (T) {
@@ -136378,9 +136533,13 @@
         smoothVals: function (v) {
           return v.slice();
         },
-        upSpo2Adj: function () {
-          return 0;
+        oxySpo2Note: function (_kind, text) {
+          return text;
         },
+        oxySpo2Grade: function () {
+          return ''; // the color of these two numbers has its own group
+        },
+        spo2ElevNote: str,
         safeStyle: function () {},
         setIfPresent: function (id, _prop, html) {
           sunk[id] = html;
@@ -136673,8 +136832,8 @@
           '_lineChartCache',
           'smoothVals',
           'sanitizeFname',
-          // oxydex-profile.js owns the altitude shift; 0 is its sea-level answer
-          'function upSpo2Adj() { return 0; }\nvar UP = {};\n' +
+          // oxydex-profile.js owns the grade of the mean and the lowest SpO₂; this group reads no color of them
+          'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\nvar UP = {};\n' +
             (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
             src +
             '\nfunction oxyLimitNote() { return ""; }\nreturn { trendVal: trendVal, renderSmartSummary: renderSmartSummary, nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
@@ -137161,7 +137320,8 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
+            'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\n' + // oxydex-profile.js owns them
+              (String((env.sources || {})['oxydex-util.js'] || '').match(/^function (?:oxyFallsLeftOut|_oxyOdiBand|_oxyOdiShownBand|_oxyAdult)\([\s\S]*?^\}\n/gm) || []).join('') + // the ODI band and the falls left out
               src +
               '\nreturn { nightDetail: nightDetail, barChart: barChart, lineChart: lineChart, oxyClinicalSummary: oxyClinicalSummary, oxyRecordedNote: oxyRecordedNote, oxyRestlessOf: oxyRestlessOf, oxyStruckNote: oxyStruckNote, oxyStruckLegend: oxyStruckLegend, oxyFmtHm: oxyFmtHm, oxyEventTimeline: oxyEventTimeline, _oxyEventLabel: _oxyEventLabel, _oxyEventMeta: _oxyEventMeta, nzv: nzv, sev: sev };'
           )(
@@ -146569,7 +146729,8 @@
             '_lineChartCache',
             'smoothVals',
             'sanitizeFname',
-            (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
+            'function oxySpo2Grade() { return ""; }\nfunction oxySpo2Note(k, t) { return t; }\nfunction spo2ElevNote() { return ""; }\n' + // oxydex-profile.js owns them
+              (String((env.sources || {})['oxydex-util.js'] || '').match(/^function _oxyAdult\([\s\S]*?^\}\n/m) || [''])[0] +
               src +
               '\nfunction oxyLimitNote() { return ""; }\nreturn { lineChart: lineChart, oxyMnsOverview: oxyMnsOverview, nightDetail: nightDetail, oxyMeasuredNote: oxyMeasuredNote, oxyRoll7: oxyRoll7, oxyRollCountLegend: oxyRollCountLegend };'
           )(
@@ -204928,7 +205089,7 @@
       var make = null;
       if (a >= 0 && b > a) {
         try {
-          make = new Function('UP', P.slice(a, b + 2) + '\nreturn upSpo2Adj;');
+          make = new Function('UP', 'var OXY_SPO2_MEAN_TOP_M = ' + (P.match(/var OXY_SPO2_MEAN_TOP_M = (\d+);/) || [])[1] + ';\n' + P.slice(a, b + 2) + '\nreturn upSpo2Adj;');
         } catch (_e) {
           make = null;
         }
@@ -204942,7 +205103,8 @@
       T.eq('−1500 m gives 0', adj(-1500), 0);
       T.eq('0 m gives 0', adj(0), 0);
       T.eq('1000 m gives 2 (round(1.8))', adj(1000), 2);
-      T.eq('5000 m stays at the cap of 7', adj(5000), 7);
+      T.eq('2590 m, the highest place of the source, gives 5', adj(2590), 5);
+      T.eq('above it there is no fall to give, and the answer is null', [adj(2591), adj(5000)], [null, null]);
       T.eq('an unmeasured elevation (null) gives 0', adj(null), 0);
       T.eq('an unmeasured elevation (NaN) gives 0', adj(NaN), 0);
     });
@@ -242033,7 +242195,14 @@
         var gradeAt = OX.indexOf('\nfunction stabGradeClass('),
           grade = gradeAt < 0 ? '' : OX.slice(gradeAt, OX.indexOf('\n}\n', gradeAt) + 3);
         T.ok('the class helper of the Stability Score sliced', grade.length > 60 && grade.length < 600);
-        var hero = new Function('nights', 'sev', 'stsCls', 'escHTML', 'evBadge', grade + band + "var html = '', last = nights[0];\n" + OX.slice(a, b) + '\n}\nreturn html;');
+        var hero = new Function(
+          'nights',
+          'sev',
+          'stsCls',
+          'escHTML',
+          'evBadge',
+          grade + band + "function oxySpo2Grade() { return ''; }\nvar html = '', last = nights[0];\n" + OX.slice(a, b) + '\n}\nreturn html;'
+        );
         var paint = function (n) {
           return hero(
             [n],

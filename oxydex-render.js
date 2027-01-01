@@ -442,8 +442,9 @@ function oxyClinicalSummary(review, nights) {
       (recent.odi4.count != null ? recent.odi4.count + ' events' : '') + (oxyStruckNote(recent.odi4) ? ' · ' + oxyStruckNote(recent.odi4) : ''),
       _oxyOdiSev(recent.odi4, 'ok')
     );
-  if (st.meanSpo2 != null) h += kpi('Mean SpO₂', st.meanSpo2 + '%', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—'), st.meanSpo2 >= 95 ? 'ok' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
-  if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', 'lowest reading', st.minSpo2 >= 90 ? 'ok' : st.minSpo2 >= 85 ? 'warn' : 'bad');
+  if (st.meanSpo2 != null)
+    h += kpi('Mean SpO₂', st.meanSpo2 + '%', oxySpo2Note('mean', 'min ' + (st.minSpo2 != null ? st.minSpo2 + '%' : '—')), oxySpo2Grade('mean', st.meanSpo2).replace('good', 'ok'));
+  if (st.minSpo2 != null) h += kpi('Min SpO₂', st.minSpo2 + '%', oxySpo2Note('min', 'lowest reading'), oxySpo2Grade('min', st.minSpo2).replace('good', 'ok'));
   if (st.t90pct != null) h += kpi('T90', st.t90pct + '%', 'time below 90%' + (oxyMeasuredNote(st) ? ' · ' + oxyMeasuredNote(st) : ''), '');
   if (recent.hb && recent.hb.rate != null) h += kpi('Hypoxic Burden', recent.hb.rate + '', '%-min/hr <94%', '' /* no cited band: see OXY-L6 */);
   if (recent.stab && recent.stab.score != null) h += kpi('Sleep Stability', recent.stab.score + '/100', recent.stab.grade || '', stabKpiClass(recent.stab));
@@ -1414,9 +1415,7 @@ function renderAll() {
       // Mini-metrics row
       html += '<div class="readiness-scores-grid">';
       if (s0.meanSpo2 != null) {
-        var spo2Cls = sev(s0.meanSpo2, function (v) {
-          return v >= 95 - upSpo2Adj() ? 'ok' : v >= 92 - upSpo2Adj() ? 'warn' : 'bad';
-        });
+        var spo2Cls = oxySpo2Grade('mean', s0.meanSpo2).replace('good', 'ok');
         html += '<div class="readiness-subscore"><div class="rs-val ' + spo2Cls + '">' + evBadge('SpO₂') + escHTML(nzv(s0.meanSpo2, '%')) + '</div><div class="rs-label">SpO₂</div></div>';
       }
       if (last.hrv && last.hrv.hrSdnn != null) {
@@ -2485,20 +2484,8 @@ function renderSmartSummary(n) {
   html += '<div class="proj-header">' + '<span class="cat-tag cat-ox">O₂</span>' + '<span class="proj-title">Oxygen</span>' + '</div>';
   html += '<div class="ss-kpi-grid">';
   if (st) {
-    html += ssKPI(
-      'Mean SpO₂',
-      cv(st.meanSpo2, '%'),
-      sev(st.meanSpo2, function (v) {
-        return v >= 95 - upSpo2Adj() ? 'good' : v >= 93 - upSpo2Adj() ? 'warn' : 'bad';
-      })
-    );
-    html += ssKPI(
-      'Min SpO₂',
-      cv(st.minSpo2, '%'),
-      sev(st.minSpo2, function (v) {
-        return v >= 90 - upSpo2Adj() ? 'good' : v >= 85 - upSpo2Adj() ? 'warn' : 'bad';
-      })
-    );
+    html += ssKPI('Mean SpO₂', cv(st.meanSpo2, '%'), oxySpo2Grade('mean', st.meanSpo2));
+    html += ssKPI('Min SpO₂', cv(st.minSpo2, '%'), oxySpo2Grade('min', st.minSpo2));
     html += ssKPI(
       'T95% Time',
       cv(st.t95pct, '%'),
@@ -2525,7 +2512,7 @@ function renderSmartSummary(n) {
   if (n.spo2Shape) html += ssKPI('SpO₂ Skew', cv(n.spo2Shape.spo2Skew, ''), n.spo2Shape.spo2Skew > -0.5 ? 'good' : n.spo2Shape.spo2Skew > -1 ? 'warn' : 'bad');
   html += '</div>';
   if (oxyOdiNotes(n)) html += '<div class="legend-item">' + escHTML(oxyOdiNotes(n)) + '</div>';
-  html += typeof spo2ElevNote === 'function' ? spo2ElevNote() : ''; // #43: disclose the altitude norm-shift where it grades SpO₂
+  html += spo2ElevNote(); // #43: say where the altitude moves or removes a limit
   html += ssIssuesBars(s.top5, 'spo2');
   html += '</div>'; // /.proj-card oxygen
 
@@ -2909,9 +2896,8 @@ function nightRowInner(n) {
 
   // ── CENTER: 5 core KPIs ──
   var centerHtml = '<div class="nr-center">';
-  var _sAdj = upSpo2Adj();
-  if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', s.meanSpo2 >= 95 - _sAdj ? 'g' : s.meanSpo2 >= 92 - _sAdj ? 'w' : 'r');
-  if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', s.minSpo2 >= 90 - _sAdj ? 'g' : s.minSpo2 >= 85 - _sAdj ? 'w' : 'r');
+  if (s.meanSpo2 != null) centerHtml += nrKpi('SpO₂', s.meanSpo2 + '%', oxySpo2Grade('mean', s.meanSpo2));
+  if (s.minSpo2 != null) centerHtml += nrKpi('Min O₂', s.minSpo2 + '%', oxySpo2Grade('min', s.minSpo2));
   if (s.t90pct != null) centerHtml += nrKpi('T<90%', s.t90pct + '%', '', oxyMeasuredNote(s));
   if (n.odi4) centerHtml += nrKpi('ODI-4', nzv(n.odi4.rate, '/h'), { good: 'g', warn: 'w', bad: 'r' }[_oxyOdiShownBand(n.odi4)] || '', oxyStruckNote(n.odi4));
   if (n.karv && n.karv.zones && n.karv.zones.z2) centerHtml += nrKpi('Z2', n.karv.zones.z2.low + '–' + n.karv.zones.z2.high, 'g', '', true);
@@ -4171,24 +4157,8 @@ function nightDetail(n, idx) {
        adding bare `mean`/`min` aliases is deliberate: those labels are section-relative and
        `meanHr`/`minHr` have an equal claim on them. It also keeps this render-only, so `computeHash`
        is provably stable and the change is export-inert by construction. */
-    metric(
-      'Mean SpO₂',
-      nzv(s.meanSpo2, '%'),
-      'std ' + nzv(s.spo2Std),
-      sev(s.meanSpo2, function (v) {
-        return v >= 95 ? 'good' : v >= 92 ? 'warn' : 'bad';
-      }),
-      'primary'
-    ) +
-    metric(
-      'Min SpO₂',
-      nzv(s.minSpo2, '%'),
-      'max ' + nzv(s.maxSpo2, '%'),
-      sev(s.minSpo2, function (v) {
-        return v >= 90 ? 'good' : v >= 85 ? 'warn' : 'bad';
-      }),
-      'primary'
-    ) +
+    metric('Mean SpO₂', nzv(s.meanSpo2, '%'), 'std ' + nzv(s.spo2Std), oxySpo2Grade('mean', s.meanSpo2), 'primary') +
+    metric('Min SpO₂', nzv(s.minSpo2, '%'), 'max ' + nzv(s.maxSpo2, '%'), oxySpo2Grade('min', s.minSpo2), 'primary') +
     metric(
       'T95',
       nzv(s.t95pct, '%'),
