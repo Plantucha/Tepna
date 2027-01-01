@@ -286,6 +286,7 @@ body.light .disclosure-pill { background: rgba(0,0,0,.03); border-color: rgba(0,
 /* — Alert container + welltory's inset left-edge accent — */
 #alertPanel { display: none; margin-bottom: 16px; }
 #alertPanel.show { display: block; animation: fadeIn .35s ease; }
+#alertPanel .ev { margin-right: 6px; }
 .alert-red    { box-shadow: inset 3px 0 0 var(--red); }
 .alert-yellow { box-shadow: inset 3px 0 0 var(--amber); }
 .alert-green  { box-shadow: inset 3px 0 0 var(--green); }
@@ -765,7 +766,8 @@ main .mx { min-width: 1180px; table-layout: fixed; }
 body.hx-review #mainUI, body:not(.has-data) #hxNotes { display: none !important; }
 #hxNotes:has(#alertPanel:empty) { display: none; }
 @media screen {
-  body[data-mode="core"] main .gc[data-tier="secondary"]:not(#_) { display: none !important; }
+  /* The report shows these cards. They stand before the shell measures the charts, or their text has no scale. */
+  body[data-mode="core"]:not(.dx-paper) main .gc[data-tier="secondary"]:not(#_) { display: none !important; }
 }
 @media (max-width: 900px) {
   main .chart-grid.g3, main .chart-grid.g2, .sumbox { grid-template-columns: minmax(0, 1fr); }
