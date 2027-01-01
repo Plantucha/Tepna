@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="417bb1583034" data-compute-hash="368a5559ba59"><head>
+<html lang="en" data-manifest-hash="3df97904c0c1" data-compute-hash="368a5559ba59"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bJ+U71zzV3nH8c0Y5OYdZxtzrVqlT5iI9QZllcquaAw=' 'sha256-bOW20SOeukXlLjm6jyTO/fRyYKHWa5B+q0baembmhWE=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1t/qoQhc2n42c33bczRcIuQphTdwhna6kISyuSCHSbc=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-6LMhPewqt7S4LDTSZ+/zlnFzvUCmksvcoXvbCKz6y38=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-bJ+U71zzV3nH8c0Y5OYdZxtzrVqlT5iI9QZllcquaAw=' 'sha256-bjFuc7R01DO1zrl1N++cAKSR8GbbfeRswF2dM0vLwgQ=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-jGGEvNQEHXP841AoZ3dTsJMen4iDvmk04eVoc3c53Dg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -3568,7 +3568,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -3798,6 +3893,8 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
   #tblBody tr[hidden] { display: table-row !important; }
   .px-g2 > .card, .px-g3 > .card { break-inside: avoid; }
 }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad: 'far outside the range'; }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="RR-interval streams → time / frequency HRV. PulseDex is the local HRV from raw RR analyzer for Polar H10 · Coospo · Wahoo: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -3885,7 +3982,7 @@ body.dx-paper main :is(.px-g2, .px-g3) { display: block; }
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files" data-print="Night report">
+    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files" data-print="PulseDex · Night report">
       <div class="sec-label" id="dxg-night">This Night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="home" href="#slKPI"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
@@ -25571,6 +25668,16 @@ window.findWTRow = findWTRow;
   /* THE STATE OF THE PAGE. The app shows its progress bar and its export buttons, and the shell reads two classes
      on <body>. This part copies the first into the second, so the app file stays as it is. */
   let N = null; // the finished result that the pages show
+  let madeUp = false; // a recording of the example generator is open. Only Clear all removes a recording.
+  /* A drop of many files shows one recording and holds the others, and no draw names those. So the mark also reads the
+     names of the files that the reader gives. */
+  const MADE = /^RR_synthetic_/;
+  const given = (files) => {
+    if ([...(files || [])].some((f) => MADE.test(f.name || ''))) madeUp = true;
+    state();
+  };
+  doc.addEventListener('change', (e) => e.target && e.target.id === 'rawInput' && given(e.target.files), true);
+  doc.addEventListener('drop', (e) => e.target && e.target.closest && e.target.closest('#rawZone') && given(e.dataTransfer && e.dataTransfer.files), true);
   const prog = $('prog'),
     bar = $('exportBar');
   function state() {
@@ -25581,6 +25688,8 @@ window.findWTRow = findWTRow;
     body.classList.toggle('has-data', (!!bar && bar.classList.contains('show')) || open);
     // An opened export with no recording behind it: the blocks of a recording are empty then, so they do not show.
     body.classList.toggle('px-review', open && !N);
+    /* The menu and the paper name made-up data. One made-up file is enough, and the mark goes when the last one goes. */
+    body.dataset.source = madeUp ? 'synthetic' : '';
   }
   const watch = new MutationObserver(state);
   for (const el of [prog, bar]) if (el) watch.observe(el, { attributes: true, attributeFilter: ['class'] });
@@ -26141,6 +26250,7 @@ window.findWTRow = findWTRow;
   }
   function draw(r) {
     N = read(r);
+    if (MADE.test((r && r.fname) || '')) madeUp = true;
     head();
     nightPage();
     hrvPage();
@@ -26178,6 +26288,7 @@ window.findWTRow = findWTRow;
     'pxTime pxNightCards pxSummary heroWrap ctxBanner freqTiles freqCharts qualTiles qualCharts cmpCharts hrvTiles pxBeats numTiles daysCharts crossNightHeadlinePx crossNightTablePx crossNightNotePx profileDerived';
   function clear() {
     N = null;
+    madeUp = false;
     last = null;
     for (const id of FILLED.split(' ')) put(id, '');
     for (const id of ['ovNight', 'ovRange', 'ovCover', 'ovDays', 'sidebarDataInfo']) if ($(id)) $(id).textContent = '';
@@ -26218,6 +26329,9 @@ window.findWTRow = findWTRow;
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -26471,7 +26585,7 @@ window.findWTRow = findWTRow;
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -26487,6 +26601,13 @@ window.findWTRow = findWTRow;
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -26514,16 +26635,21 @@ window.findWTRow = findWTRow;
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;
