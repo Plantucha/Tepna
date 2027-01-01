@@ -230765,6 +230765,25 @@
         '7b · PLANT · a pale ink is found in each theme',
         [0, 1].every((l) => !word(sheet.replace('--text3: #' + tone(sheet, 'text3', l), '--text3: #' + (l ? 'a9b4c0' : '4a5866'))))
       );
+      /* The small gray text of OxyDex in the dark theme: a token of the page wins over the same token of the sheet. */
+      var dimmest = (page, t) =>
+        ['text3', 'text4', 'dim']
+          .filter((n) => {
+            var own = page.match(new RegExp('body:not\\(\\.light\\) \\{[^}]*--' + n + ':\\s*#([0-9a-fA-F]{6})'));
+            var ink = own ? own[1] : tone(t, n, 0);
+            return ['surface', 'surface2'].some((b) => ratio(ink, tone(t, b, 0)) < 4.5);
+          })
+          .join();
+      var unfaded = (page) =>
+        /\nbody \.legend-item \{ color: var\(--text3\) !important; \}/.test(page) &&
+        /\nbody #profileSaveNote \{ opacity: 1 !important; \}/.test(page) &&
+        /\nbody \.hrv-proxy-note \{ color: var\(--text3\) !important; opacity: 1; \}/.test(page) &&
+        /\nbody:not\(\.light\) main span\[style\^="opacity:"\] \{ opacity: 1 !important; color: var\(--text3\); \}/.test(page);
+      T.eq('7b · each gray of OxyDex in the dark theme has a contrast of 4.5 or more on a card', dimmest(oxyPage, sheet), '');
+      T.eq('7b · PLANT · the two older grays of the page are found', dimmest(oxyPage.replace('{ --text3:#8C9DB3; }', '{ --text3:#8C9DB3; --text4:#6E7F94; --dim:#7A8DA4; }'), sheet), 'text4');
+      T.eq('7b · PLANT · a pale gray of the sheet is found', dimmest(oxyPage, sheet.replace('--dim: #' + tone(sheet, 'dim', 0), '--dim: #4a5866')), 'dim');
+      T.ok('7b · the legend and the faint notes of OxyDex have their full ink in the dark theme too', unfaded(oxyPage));
+      T.ok('7b · PLANT · a rule for the light theme only is found', !unfaded(oxyPage.replace('\nbody #profileSaveNote', '\nbody.light #profileSaveNote')));
       var solid = (t) => /\.mobile-nav, body\.light \.mobile-nav \{[^}]*background: var\(--surface\);[^}]*border-top: 1px solid var\(--border2\);/.test(t);
       T.ok('7b · the phone menu is solid and has a line on top', solid(sheet));
       T.ok('7b · PLANT · a menu with no line is found', !solid(sheet.replace('border-top: 1px solid var(--border2);', '')));
