@@ -169,6 +169,7 @@ const legs = {
       'tools/build-core.js',
       'package-lock.json',
       'a-new-model.json',
+      'a-new-folder/a.js',
       'tests/page-export/page.mjs',
       '.github/workflows/browser-gates.yml'
     ])
@@ -184,7 +185,12 @@ const legs = {
       '.gitignore',
       'changes/x.md',
       'tests/dex-tests.js',
-      'capture-host/a.py'
+      'capture-host/a.py',
+      'pre-statements/a.result.md.ots',
+      'how-to-collect/img/a.png',
+      'experiments/a/run.mjs',
+      'analysis-src/a.html.src',
+      'codeql/a.yml'
     ])
       ok(!list(f).length, f + ' moves none');
   },
