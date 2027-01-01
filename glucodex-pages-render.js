@@ -63,7 +63,9 @@
     press: 'possible pressure low, left out',
     low: 'the sensor said Low, with no number',
     high: 'the sensor said High, with no number',
-    few: 'fewer than 10 readings in this half hour'
+    few: 'fewer than 10 readings in this half hour',
+    hidLow: 'Low values of the sensor hide the middle value of this half hour',
+    hidHigh: 'High values of the sensor hide the middle value of this half hour'
   };
   const EDGE = { before: 1, after: 1 };
 
@@ -290,31 +292,56 @@
   }
   const levelFoot = () => `Number of readings for each ${G().isMmol() ? 'step of ' + G().axis(10) : '10'} ${G().label()}. Amber: above ${G().tick(HIGH)}. Red: below ${G().tick(LOW)}.`;
 
-  /** The bands of a usual day. A half hour with fewer than 10 readings has no part in them. */
+  /** The word of the sensor that hides the number `k` of a half hour: Low, High, or null. A half hour with fewer than
+      10 readings has no number of its own. If its Low and High values complete the 10, they are the cause. */
+  function hiddenBy(h, k) {
+    const low = h.nBelow || 0,
+      high = h.nAbove || 0,
+      r = h.pctRefused;
+    if (!(h.n >= 10)) return h.n + low + high >= 10 ? (low >= high ? 'Low' : 'High') : null;
+    return r && r.below.includes(k) ? 'Low' : r && r.above.includes(k) ? 'High' : null;
+  }
+  /** The bands of a usual day. A half hour with fewer than 10 readings has no part in them. A band, or the line, breaks
+      where one of its numbers is absent. */
   function usual(withMid) {
-    const parts = [];
-    for (const h of R.hourly || []) {
-      if (!(h.n >= 10) || !fin(h.p50)) continue;
-      const q = parts[parts.length - 1];
-      if (q && h.h - q[q.length - 1].h <= 0.5) q.push(h);
-      else parts.push([h]);
-    }
+    const H = R.hourly || [];
+    const runs = (...keys) => {
+      const parts = [];
+      for (const h of H) {
+        if (!(h.n >= 10) || !keys.every((k) => fin(h[k]))) continue;
+        const q = parts[parts.length - 1];
+        if (q && h.h - q[q.length - 1].h <= 0.5) q.push(h);
+        else parts.push([h]);
+      }
+      return parts;
+    };
+    // one half hour between two breaks has the width of that half hour
+    const at = (l, k, X, Y) => (l.length > 1 ? l.map((h) => [h.h + 0.25, h[k]]) : [0, 0.5].map((d) => [l[0].h + d, l[0][k]])).map((q) => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1));
     const area = (X, Y, a, b, cls) =>
-      parts
+      runs(a, b)
         .map(
           (l) =>
-            `<path class="${cls}" d="M${l.map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h[b]).toFixed(1)).join('L')}L${l
-              .slice()
-              .reverse()
-              .map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h[a]).toFixed(1))
+            `<path class="${cls}" d="M${at(l, b, X, Y)
+              .concat(at(l, a, X, Y).reverse())
               .join('L')}Z"/>`
         )
         .join('');
-    const mid = (X, Y) => parts.map((l) => `<path class="ln" d="M${l.map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h.p50).toFixed(1)).join('L')}"/>`).join('');
-    return { ok: parts.length > 0, draw: (X, Y) => area(X, Y, 'p10', 'p90', 'band') + area(X, Y, 'p25', 'p75', 'band2') + (withMid ? mid(X, Y) : '') };
+    const mid = (X, Y) =>
+      runs('p50')
+        .map((l) => `<path class="ln" d="M${at(l, 'p50', X, Y).join('L')}"/>`)
+        .join('');
+    const keys = withMid ? ['p10', 'p25', 'p50', 'p75', 'p90'] : ['p10', 'p25', 'p75', 'p90'],
+      word = ['Low', 'High'].filter((w) => H.some((h) => keys.some((k) => hiddenBy(h, k) === w))).join(' or ');
+    return {
+      ok: (withMid ? runs('p50') : runs('p25', 'p75')).length > 0,
+      draw: (X, Y) => area(X, Y, 'p10', 'p90', 'band') + area(X, Y, 'p25', 'p75', 'band2') + (withMid ? mid(X, Y) : ''),
+      note: word && ` A band${withMid ? ' or the line' : ''} breaks where a ${word} value of the sensor hides its number.`,
+      none: word
+        ? `No bands. In each half hour, a ${word} value of the sensor hides the numbers, or there are fewer than 10 readings.`
+        : 'No bands. Each half hour of the day has fewer than 10 readings.'
+    };
   }
   const glScale = () => ({ lo: M.lo, hi: M.hi, marks: [LOW, HIGH], zone: true, text: (v) => G().tick(v) });
-  const NOBAND = 'No bands. Each half hour of the day has fewer than 10 readings.';
 
   // ── All Days ───────────────────────────────────────────────────────────────
   const gmiName = (days) => (days == null || days >= 14 ? 'GMI' : 'GMI (under 14 d)');
@@ -512,7 +539,7 @@
       $('glDays'),
       tiles(dayCards()) +
         `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div><div id="glHoursHost">${hoursHtml()}</div>` +
-        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
+        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(u.none), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.${u.note}` : '')}` +
         card(
           'Time in range, each day',
           'Time in Range',
@@ -681,7 +708,7 @@
         kind: 'step',
         scale,
         blocks: H.map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, y: h.n >= 10 && fin(h.p50) ? +g(h.p50) : null })),
-        absent: H.filter((h) => !(h.n >= 10)).map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, reason: 'few' })),
+        absent: H.filter((h) => !(h.n >= 10) || !fin(h.p50)).map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, reason: hiddenBy(h, 'p50') ? 'hid' + hiddenBy(h, 'p50') : 'few' })),
         value: (s) => {
           const h = H.find((q) => s >= q.h * 3600 && s < (q.h + 0.5) * 3600);
           return h && h.n >= 10 && fin(h.p50) ? String(g(h.p50)) : null;
@@ -872,7 +899,7 @@
         'This day on a usual day',
         'AGP median band',
         clock24(W3, 200, glScale(), (X, Y) => u.draw(X, Y) + `<path class="ln bl" d="${trace(d.pts, (s) => X(s / 3600), Y, M.step)}"/>`, 'This day on a usual day'),
-        u.ok ? 'Blue line: this day. Bands: the middle half and 10 to 90 % of all days.' : 'Blue line: this day. ' + NOBAND
+        u.ok ? 'Blue line: this day. Bands: the middle half and 10 to 90 % of all days.' + u.note : 'Blue line: this day. ' + u.none
       )}${card('Readings at each level, this day', 'Mean glucose', bars(levels(d.pts.map((p) => p.v)), W3, 200, { every: Math.ceil((M.hi - 40) / 70), num: 1, label: 'Readings at each level, this day' }), levelFoot())}${card(
         'Mean of each day',
         'Mean glucose',
