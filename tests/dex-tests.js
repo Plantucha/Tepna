@@ -179985,11 +179985,35 @@
         ganglior_events: [],
         hrv: { time: { rmssd: 41.5, sdnn: 60, hr: 58 } },
         cardiorespiratory: { plvBaseline: 0.5, plvDuringSurges: 0.3, crcPLV: 0.42 },
-        personalization: { restingHR: 49 }
+        personalization: { restingHRNocturnalFloor: 49 }
       });
       var C = cf(dn, clean);
       T.eq('N2 · a number passes through unchanged', [C.plvB, C.plvS, C.ecgMeanHr, C.hrDelta, C.ecgFloor], [0.5, 0.3, 58, 2, 49]);
       T.ok('N2 · …and the page prints it', /Real rMSSD \(ECG\)/.test(sec(dn, clean)) && sec(dn, clean).indexOf('rMSSD 41.5 ms · SDNN 60 ms · mean HR 58 bpm') >= 0);
+      /* Kestrel #33105, Tern #33115 · an ECG floor needs a night floor or a resting rate of this record.
+         Each leg reads the computation, the export and the card, so the three give one answer. */
+      var noSrc = 'the ECG file does not name the source of its resting rate';
+      [
+        ['new file · a rate of this record', { restingHR: 52, restingHRBasis: 'record' }, 52, null],
+        ['new file · a typed rate', { restingHR: 52, restingHRBasis: 'profile' }, null, 'the resting rate of the ECG file is a typed value'],
+        ['new file · an earlier recording', { restingHR: 52, restingHRBasis: 'detected' }, null, 'the resting rate of the ECG file comes from an earlier recording'],
+        ['new file · a held rate', { restingHR: 52, restingHRBasis: 'floor-held' }, null, 'the ECG file gives its HR floor plus 8, not a resting rate'],
+        ['new file · a session mean', { restingHR: 52, restingHRBasis: 'session-mean' }, null, 'the ECG file gives the mean of its session, not a resting rate'],
+        ['new file · a source that OxyDex does not know', { restingHR: 52, restingHRBasis: '<i>x</i>' }, null, 'OxyDex does not know the source that the ECG file names for its resting rate'],
+        ['new file · a typed rate beside a night floor', { restingHR: 52, restingHRBasis: 'profile', restingHRNocturnalFloor: 47 }, 47, null],
+        ['older file · a night floor', { restingHR: 52, restingHRNocturnalFloor: 47 }, 47, null],
+        ['older file · no night floor', { restingHR: 52 }, null, noSrc],
+        ['a file with no resting rate', {}, null, 'the ECG file gives no resting rate']
+      ].forEach(function (c) {
+        var e = ecg({ personalization: c[1] }),
+          m = night({ hrv: { hrFloor: 51 } }),
+          F = cf(m, e),
+          X = blk(F).hrCrossCheck,
+          H = sec(m, e);
+        T.eq('FLOOR · ' + c[0] + ': the floor and the reason', [F.ecgFloor, F.ecgFloorReason], [c[2], c[3]]);
+        T.eq('FLOOR · ' + c[0] + ': the export gives the same', [X.ecgFloor, X.ecgFloorReason], [c[2], c[3]]);
+        T.ok('FLOOR · ' + c[0] + ': the card gives the same', H.indexOf('resting floor: OxyDex 51 vs ECG ' + (c[2] != null ? c[2] + ' bpm.' : '— (' + c[3] + ').')) >= 0);
+      });
     });
 
     group('OxyDex fusion · a sample rate the DSP assumed prints the em dash (Lark #25664 F1)', 'oxydex-fusion · absence · sample-rate', function (T) {
