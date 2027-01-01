@@ -37,6 +37,9 @@
     'fewer-than-3-windows-with-a-rate': 'fewer than 3 windows of 5 minutes have a heart rate'
   };
   const why = (code) => reasonText(WORDS, code);
+  /** The part of the recording behind the mean of the whole recording (#33375). Empty when no second is unread.
+   *  The share is cut and not rounded, so a part never reads as 100 %. */
+  const cover = (share) => (fin(share) ? `Covers ${Math.floor(share * 100 + 1e-9)} % of the recording. The heart rate elsewhere is not known.` : '');
 
   // ── time ─────────────────────────────────────────────────────────────────
   /** The recorded second of a sample: the inverse of `ECGUI.secToSample`, read from the nearest beat. */
@@ -374,6 +377,7 @@
       fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc((name === 'Heart rate' && r.dispHrReason && why(r.dispHrReason)) || r.hrvAbsentReason || NONE)}.`
     );
     if (same) out.push(`${wins ? 'Each one is' : 'Both are'} ${has[0][4]}.`);
+    if (!wins && fin(list[0][2]) && cover(r.hrReadShare)) out.push(cover(r.hrReadShare).replace('Covers', 'The heart rate covers'));
     if (has.length && r.hrvLowConfidence) out.push(`Low confidence: ${esc(r.hrvLowConfidenceReason || NONE)}.`);
     return { say: out.join(' '), tag: has.length ? 'Measured' : null, ev: has.flatMap((q) => [q[0], q[1]]) };
   }
@@ -470,6 +474,7 @@
     searched,
     hrGaps,
     why,
+    cover,
     second,
     bindSecond: TL.bindSecond,
     LANES

@@ -146,6 +146,11 @@ export function exportsOf(files, sel = 0) {
     epochsRate: () => (j.timeseries?.epochs || []).filter((e) => e.hr != null).length,
     epochsNoRate: () => (j.timeseries?.epochs || []).filter((e) => e.hrReason).length,
     epochsPartRate: () => (j.timeseries?.epochs || []).filter((e) => e.hr != null && e.hrReadSec != null).length,
+    /* The page cuts the share of the recording behind the whole-record mean to a whole percent, and does not round it. */
+    cover: () => {
+      const v = j.hrv?.time?.wholeRecordHRReadShare;
+      return v == null ? undefined : Math.floor(v * 100 + 1e-9);
+    },
     'events.length': () => ev.length,
     beatsFound: () => j.quality?.mainWave?.nBeats,
     'trend.length': () => (j.morphology?.qtcTrend || []).length,
@@ -306,7 +311,8 @@ export const pairs = (exp) => [
   ...(exp.r
     ? [
         ['c:Beats (NN)', 'r:n'],
-        ['c:Mean RR', 'r:mean']
+        /* The RR file holds each interval. With unread seconds the whole-record mean leaves some of them out. */
+        ...(exp.j.get('hrv.time.wholeRecordHRReadShare') == null ? [['c:Mean RR', 'r:mean']] : [])
       ]
     : []),
   ...(exp.y
@@ -408,6 +414,7 @@ export const rules = [
   { at: /#hvFreqBody/, t: R('^#N of #N minutes have a column'), none: 'count of the columns of a picture' },
   { at: /#sidebarDataInfo/, t: R('^#N beats used for HRV ·$'), to: ['j:recording.beats'] },
   { at: /#sidebarDataInfo.*side-val/, t: R('^#N bpm$'), to: [both('Mean HR')] },
+  { at: /#sidebarDataInfo/, t: R('\\(Covers #N % of the recording'), to: ['j:#cover'] },
   { at: /#said>\.rr/, t: R('exported: #N intervals\\. Left out: #N '), to: ['r:n', 'j:#leftOut'] },
   { at: /#nightSummary/, t: R('None of the #N beats'), to: ['j:#beatsFound'] },
   { at: /#nightSummary/, t: R('^The breathing rate is #N per minute'), to: [both('Resp rate')] },
@@ -557,6 +564,7 @@ export const rules = [
   { at: /\.pill$/, t: /^.*(?:below|or more|to \d).*$/, skip: 'limit of a grade' },
   { at: /nb-open|#nbCount/, skip: 'count of table rows' },
   // ── HRV page: rows with the names of the CSV ──
+  { at: /\.hv-t>.*small/, t: R('· Covers #N % of the recording'), to: ['j:#cover'] },
   { at: /\.hv-t>.*(\.hv-n|small)/, skip: 'name of a row' },
   { id: 'hv', at: /\.hv-v>b$/, t: /^(.+)$/, to: (x) => both(x.row) },
   { at: /\.hv-t>/, not: /nt-scroll/, skip: 'reference range or status' },
@@ -733,7 +741,9 @@ export const rules = [
   { at: /gang-pill>b/, box: /movement_onset/, t: R('^#N$'), to: ['j:#evn|^movement_onset$'] },
   { at: /gang-more|gangBody.*code/, skip: 'rest of a list, or the text of an example' },
   // ── companion files: no export holds the comparison ──
-  { at: /#valBody.*mono/, col: 1, row: /^(Mean RR|RMSSD|SDNN)$/, t: R('^#N'), to: (x) => both(x.row.replace('RMSSD', 'rMSSD')) },
+  { at: /#valBody.*mono/, col: 1, row: /^(RMSSD|SDNN)$/, t: R('^#N'), to: (x) => both(x.row.replace('RMSSD', 'rMSSD')) },
+  /* The strap comparison reads each interval, also where the whole-record mean leaves some out. */
+  { at: /#valBody.*mono/, col: 1, row: /^Mean RR$/, t: R('^#N'), to: ['r:mean'] },
   { at: /#hrBody.*mono/, col: 1, row: /^Mean HR/i, t: R('^#N'), to: () => both('Mean HR') },
   { id: 'companion', at: /#valBody.*mono/, t: R('#N(?:%| · #N%)?'), none: 'comparison with the RR file' },
   { id: 'companion', at: /#hrBody.*mono/, t: R('#N(?:–#N)?'), none: 'comparison with the HR file' },

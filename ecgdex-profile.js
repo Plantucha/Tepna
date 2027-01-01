@@ -304,6 +304,13 @@
     return null;
   }
 
+  /* A short record with no mean heart rate has no resting rate, and the reason says why the mean is absent
+     (Tern #33422). A record with no interval at all has no `hrReason`, and its other fields name the cause. */
+  function noMeanHold(r) {
+    if (!r.hrReason) return null;
+    return 'no mean heart rate, ' + (r.hrReason === 'too-few-beats' ? 'too few beats' : 'mostly replaced or removed beats');
+  }
+
   // ════════════════════════════════════════════════════════════════════════
   //  PERSONALIZE — derive person-specific values and attach to result r
   // ════════════════════════════════════════════════════════════════════════
@@ -334,7 +341,7 @@
     /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the held
        rate of this recording. A held rate is the floor plus 8 ('floor-held') or the mean of the record
        ('session-mean'). Neither one is a resting rate, and `rhrBasis` says so to each surface. */
-    const rhrHold = autoRHR == null && !r.longRec ? null : restingHold(r, autoRHR, hrFloorN);
+    const rhrHold = autoRHR == null && !r.longRec ? noMeanHold(r) : restingHold(r, autoRHR, hrFloorN);
     const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : hrFloor != null ? 'floor-held' : autoRHR != null ? 'session-mean' : null;
     const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
