@@ -25,6 +25,8 @@ p{margin:0}.dim{color:var(--text3)}.sm{font-size:12px}.sp{flex:1}.note{margin-to
 .i{display:inline-block;flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.3em}
 h2>.i{color:var(--act)}
 .ev{margin-right:6px}
+/* The word of a badge. The pages after the Overview show it (workbench-pages.css). */
+.evw{display:none}
 /* shell */
 .shell{display:grid;grid-template-columns:var(--wb-nav) minmax(0,1fr);min-height:100%}
 .nav{border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:3px;background:var(--surface)}
