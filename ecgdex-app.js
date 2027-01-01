@@ -3184,8 +3184,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
-            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '≥50', r.sdann == null ? 'neutral' : sc(r.sdann, 50, 30), 'SD of 5-min mean-RR'],
-            ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs']
+            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR'],
+            ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs']
           ]
         : []),
       ['CV', r.cv, '%', '5–12', 'neutral', 'SDNN/MeanRR×100'],
