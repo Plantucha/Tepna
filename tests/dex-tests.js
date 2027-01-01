@@ -255688,6 +255688,7 @@
         search(both).events.length + ' · ' + nearHole(search(both)) + ' · ' + spans(search(both)),
         '260 · 0 · 4928-5337 dropout'
       );
+      both.drops = []; // the seconds of a dropout are absent, and the rule for absent seconds would also remove these surges
       T.ok('ROW 4 · ANTI-VACUITY · the mask of all beats counts surges close to the hole', nearHole(search(both, both.raw)) > 0, nearHole(search(both, both.raw)));
 
       // the filter can remove the first beat after a hole, and the hole stays
@@ -255778,6 +255779,268 @@
       T.eq('EDGE · the first kept beat after more than 10 s is a hole', Array.from(D.surgeHoles([10.5, 11.5])).join(), '1,0');
       T.eq('no beats give an empty mask', D.surgeHoles([]).length, 0);
     });
+
+    group(
+      'ECGDex surge count — a surge beside a second with no reading leaves, and the hours lose the same seconds (Tern #33061)',
+      'ecgdex-dsp · detectCVHR · surgeEscalation · analyze · ∅',
+      function (T) {
+        var D = env.ECGDSP;
+        if (!(D && typeof D.detectCVHR === 'function')) {
+          T.ok('ECGDSP.detectCVHR is available', false);
+          return;
+        }
+        /* Three hours of beats. `per` is the time from one surge to the next, and 0 gives no surge. Where
+         `noisy(t)` holds, the interval is wrong, the filter replaced it and no beat has trust. */
+        var night = function (per, noisy) {
+          var x = { nn: [], tt: [], corrected: [], noTrust: [], removed: [], dropouts: [] },
+            seed = 7,
+            t = 0.5;
+          while (t < 10800) {
+            var d = 60 / (60 + (per ? 10 * Math.sin((2 * Math.PI * t) / per) : 0)),
+              bad = noisy ? noisy(t) : 0;
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            x.tt.push(t);
+            x.nn.push(d * 1000 * (bad === true ? 0.55 + (0.9 * seed) / 4294967296 : bad || 1));
+            x.corrected.push(bad ? 1 : 0);
+            x.noTrust.push(bad ? 1 : 0);
+            x.removed.push(0);
+            t += d;
+          }
+          return x;
+        };
+        var search = function (x, bare) {
+          return D.detectCVHR(x.nn, x.tt, undefined, undefined, bare ? undefined : x);
+        };
+        // a stretch of `long` s at the start of each `gap` s: the rate is too low in its first half, and too high in the second
+        var every = function (gap, long) {
+          return function (t) {
+            return t > 40 && t % gap < long ? (t % gap < long / 2 ? 1.5 : 0.6) : 0;
+          };
+        };
+
+        // 1 · noise in short stretches, and no surge in the record
+        [
+          [100, 15],
+          [200, 30],
+          [300, 30]
+        ].forEach(function (k) {
+          var flat = night(0, every(k[0], k[1])),
+            r = search(flat),
+            raw = search(flat, true).index,
+            name = k[1] + ' s of noise in each ' + k[0] + ' s';
+          T.ok('ANTI-VACUITY · no surge, ' + name + ': the bare search counts false surges', raw > 5, raw);
+          T.ok('NO SURGE · ' + name + ' gives no index, or an index near zero', r.index === null ? r.reason === 'cvhr-exclusion-covers-most-of-span' : r.index <= 1, r.index + ' ' + r.reason);
+        });
+        T.eq('NO SURGE · the record with the least noise keeps an index', search(night(0, every(300, 30))).index, 0);
+
+        // 2 · one stretch of noise, and true surges outside it
+        var clean = search(night(40)),
+          block = search(
+            night(40, function (t) {
+              return t > 4000 && t < 6000;
+            })
+          );
+        T.eq('CONTROL · a record with no noise has 90 surges in an hour', clean.index, 90);
+        T.ok('ONE STRETCH · the index stays near the truth', Math.abs(block.index - 90) <= 2, block.index);
+        T.eq(
+          'ONE STRETCH · no surge from 55 s before the noise to 30 s after it',
+          block.events.filter(function (e) {
+            return e.sec >= 3950 && e.sec <= 6025;
+          }).length,
+          0
+        );
+        T.ok('HOURS · they lose the 2,000 s of noise and the 85 s beside it', Math.abs(clean.denomSec - block.denomSec - 2085) <= 8, clean.denomSec - block.denomSec);
+        T.ok('HOURS · ANTI-VACUITY · with all hours the index is too low', block.events.length / (clean.denomSec / 3600) < 76, block.events.length);
+        T.eq(
+          'the page gets the stretch and its cause',
+          block.skipped
+            .map(function (k) {
+              return k.reason + ' ' + (Math.abs(k.from - 3945) <= 4) + ' ' + (Math.abs(k.to - 6030) <= 4);
+            })
+            .join(),
+          'untrusted-beats true true'
+        );
+
+        // 3 · the two limits, read from a short stretch at 90 places
+        var back = 0,
+          fwd = 0,
+          wrong = 0;
+        for (var at = 5000; at < 5090; at++) {
+          var x = night(40);
+          for (var i = 0; i < x.tt.length; i++) if (x.tt[i] >= at && x.tt[i] < at + 6) x.corrected[i] = x.noTrust[i] = 1;
+          var r = search(x),
+            gone = r.hrAbsent[0],
+            left = r.events.map(function (e) {
+              return e.sec;
+            });
+          clean.events.forEach(function (e) {
+            var out = left.indexOf(e.sec) < 0;
+            if (out && e.sec > gone.to) back = Math.max(back, e.sec - gone.to);
+            if (out && e.sec < gone.from) fwd = Math.max(fwd, gone.from - e.sec);
+            if (out !== (e.sec >= gone.from - 55 && e.sec <= gone.to + 30)) wrong++;
+          });
+        }
+        T.eq('LIMITS · 30 s before the trough and 55 s after it, both reached, and no other surge leaves', back + ' ' + fwd + ' ' + wrong, '30 55 0');
+
+        // 4 · a record with no absent second
+        var bare = search(night(40), true);
+        T.eq(
+          'NO NOISE · events, index, hours and spans are those of the bare search',
+          JSON.stringify([clean.events, clean.index, clean.denomSec, clean.excludedSec, clean.skipped]),
+          JSON.stringify([bare.events, bare.index, bare.denomSec, bare.excludedSec, bare.skipped])
+        );
+
+        // 5 · the change of the surges over the night uses the same seconds
+        var late = search(
+            night(40, function (t) {
+              return t > 8000 && t < 9500;
+            })
+          ),
+          axis = night(40).tt;
+        var esc = D.surgeEscalation(late.events, 10800, 0, axis, late.leftOut).escalationPct,
+          old = D.surgeEscalation(late.events, 10800, 0, axis).escalationPct;
+        T.ok('THIRDS · noise in the last third of an even night gives no fall', Math.abs(esc) <= 5, esc);
+        T.ok('THIRDS · ANTI-VACUITY · with all hours the same surges read as a fall', old < -20, old);
+        T.eq(
+          'THIRDS · a record with no noise keeps its value',
+          JSON.stringify(D.surgeEscalation(clean.events, 10800, 0, axis, clean.leftOut)),
+          JSON.stringify(D.surgeEscalation(clean.events, 10800, 0, axis))
+        );
+        var most = search(
+          night(40, function (t) {
+            return t > 7300 && t < 9800;
+          })
+        );
+        T.eq(
+          'THIRDS · a last third with less than 30 min left has a reason and no value',
+          JSON.stringify(
+            [D.surgeEscalation(most.events, 10800, 0, axis, most.leftOut)].map(function (e) {
+              return [e.escalationPct, e.escalationReason];
+            })[0]
+          ),
+          '[null,"under-30-min-of-beats-in-a-third"]'
+        );
+
+        /* A hole of 1,200 s in the last third, with noise across both of its edges. The thirds already
+           leave the hole out, so its seconds leave the hours one time only. */
+        var holed = { nn: [], tt: [], corrected: [], noTrust: [], removed: [], dropouts: [[8200, 9400]] };
+        var full = night(40, function (t) {
+          return (t > 8100 && t < 8200) || (t > 9400 && t < 9500);
+        });
+        full.tt.forEach(function (t, k) {
+          if (t > 8200 && t < 9400) return;
+          ['nn', 'tt', 'corrected', 'noTrust', 'removed'].forEach(function (f) {
+            holed[f].push(full[f][k]);
+          });
+        });
+        var hr = D.detectCVHR(holed.nn, holed.tt, undefined, D.surgeHoles(holed.tt), holed),
+          thirds = D.surgeEscalation(hr.events, 9600, 0, holed.tt, hr.leftOut).perHourThirds;
+        T.ok('THIRDS · noise across the edges of a hole: the last third keeps 90 surges in an hour', Math.abs(thirds[2] - 90) <= 5, thirds.join());
+
+        // 6 · the coupling inside and outside the surge windows, through `analyze` on made-up ECG
+        var coupled = function (noisy, flat) {
+          var rec = D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }),
+            seed = 9;
+          for (var k = 0; noisy && k < rec.int16.length; k++) {
+            if (!noisy(k / 130)) continue;
+            seed = (seed * 1664525 + 1013904223) >>> 0;
+            rec.int16[k] += Math.round(1600 * (seed / 4294967296 - 0.5));
+          }
+          for (var z = 0; flat && z < rec.int16.length; z++) if (flat(z / 130)) rec.int16[z] = 0;
+          var a = D.analyze(rec),
+            sums = { surge: [], none: [], all: [], strict: [], both: 0, unknown: 0, kept: 0 };
+          a.crc.epochCRC.forEach(function (w) {
+            var from = w.tMin * 60,
+              has = a.cvhr.events.some(function (e) {
+                return e.sec >= from && e.sec < from + 300;
+              }),
+              lost = 0;
+            for (var q = from; q < from + 300; q++)
+              if (
+                a.cvhr.skipped.some(function (s) {
+                  return q >= s.from && q <= s.to;
+                })
+              )
+                lost++;
+            if (has) {
+              sums.surge.push(w.plv);
+              if (lost) sums.both++;
+              return;
+            }
+            sums.all.push(w.plv);
+            if (!lost) sums.strict.push(w.plv);
+            if (lost > 150) sums.unknown++;
+            else {
+              sums.none.push(w.plv);
+              if (lost) sums.kept++;
+            }
+          });
+          var avg = function (v) {
+            return v.length
+              ? +(
+                  v.reduce(function (p, q) {
+                    return p + q;
+                  }, 0) / v.length
+                ).toFixed(3)
+              : null;
+          };
+          return {
+            got: a.crc.plvDuringSurges + ' ' + a.crc.plvBaseline,
+            want: avg(sums.surge) + ' ' + avg(sums.none),
+            all: avg(sums.surge) + ' ' + avg(sums.all),
+            strict: avg(sums.surge) + ' ' + avg(sums.strict),
+            kept: sums.kept,
+            both: sums.both,
+            unknown: sums.unknown
+          };
+        };
+        var calm = coupled(null);
+        T.eq('COUPLING · CONTROL · the record with no added noise follows the same rule', calm.got, calm.want);
+        var part = coupled(function (t) {
+          return t > 2400 && t < 5100 && (t % 300 < 8 || t % 900 < 120);
+        });
+        T.ok(
+          'COUPLING · ANTI-VACUITY · a surge stays in a window that lost seconds, and windows with no surge lost more and less than half',
+          part.both > 0 && part.unknown > 0 && part.kept > 0,
+          part.both + ' ' + part.unknown + ' ' + part.kept
+        );
+        T.eq('COUPLING · a window with a surge stays one, and a window with no surge stays when half of it was read', part.got, part.want);
+        T.ok(
+          'COUPLING · ANTI-VACUITY · with each window in the group, or with no loss permitted, the value is another one',
+          part.all !== part.want && part.strict !== part.want,
+          part.all + ' ' + part.strict
+        );
+        // a flat line, so no beat and no noise: a dropout alone takes a window out
+        var hole = coupled(null, function (t) {
+          return t > 2400 && t < 7500 && t % 900 < 90;
+        });
+        T.ok('COUPLING · A DROPOUT ALONE · ANTI-VACUITY · a window with no surge lost more than half, and its value counts', hole.unknown > 0 && hole.all !== hole.want, hole.unknown + ' ' + hole.all);
+        T.eq('COUPLING · A DROPOUT ALONE · the window leaves the group with no surge', hole.got, hole.want);
+
+        // 7 · the limit of one half, by hand: windows at 0, 5 and 10 minutes, and no surge
+        var three = [
+            { tMin: 0, plv: 0.2 },
+            { tMin: 5, plv: 0.4 },
+            { tMin: 10, plv: 0.9 }
+          ],
+          readOf = function (n) {
+            var m = new Uint8Array(900);
+            for (var k = 0; k < 900; k++) m[k] = k < 300 || (k >= 300 && k < 300 + n) ? 1 : 0;
+            return D.couplingBySurge(three, [], m).plvBaseline;
+          };
+        T.eq('HALF · 150 of 300 seconds read: the window stays', readOf(150), 0.3);
+        T.eq('HALF · 149 of 300 seconds read: the window leaves', readOf(149), 0.2);
+        T.eq('HALF · a dropout of 200 s and 60 s beside it leave 40 s read: the window leaves', readOf(40), 0.2);
+        T.eq('HALF · a mask that ends early: the seconds after the last beat are not read', D.couplingBySurge(three, [], new Uint8Array(420).fill(1)).plvBaseline, 0.2);
+        T.eq('HALF · each second read: each window stays', D.couplingBySurge(three, [], new Uint8Array(900).fill(1)).plvBaseline, 0.5);
+        T.eq('HALF · a surge in a window with 40 s read makes it a surge window', D.couplingBySurge(three, [{ sec: 310 }], new Uint8Array(340).fill(1)).plvDuringSurges, 0.4);
+        T.eq('HALF · no second read: no value, and never 0', D.couplingBySurge(three, [], new Uint8Array(900)).plvBaseline, null);
+        var empty = coupled(function (t) {
+          return (t < 2400 || (t > 4200 && t < 7200) || t > 9000) && t % 60 < 8;
+        });
+        T.ok('COUPLING · an empty group has no value, and never 0', /^0\.\d+ null$/.test(empty.got), empty.got);
+      }
+    );
 
     group('ECGDex synthetic — a PVC drops its P wave at the template centre (API sweep F046)', 'ecgdex-dsp · synthetic · morphology', function (T) {
       var D = env.ECGDSP;
