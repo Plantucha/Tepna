@@ -13,6 +13,7 @@
     body = doc.body,
     P = window.DexParts,
     { create, clock } = window.DexTimeline,
+    AR = window.DexAround,
     fin = Number.isFinite;
   const $ = (id) => doc.getElementById(id);
   const esc = (v) => window.escHTML(String(v));
@@ -638,12 +639,13 @@
   function nightPage() {
     if (!N.sp) {
       put('oxNightTime', none('The time line needs the value of each second. An export does not hold them for this night.'));
-      put('oxNightCards', '');
+      put('oxNightCards', grid());
     } else {
       put('oxNightTime', '<div id="oxTl"></div>');
       put(
         'oxNightCards',
-        `<div class="ox-g21">${card('oxNear', 'Oxygen, ten minutes around the blue line', 'Mean SpO₂', 'Amber: a counted dip of 4 %.')}${card('oxDip', 'Selected dip', '', 'The start is the first value 4 % below the usual level before the dip.')}</div>`
+        `<div class="ox-g21">${card('oxNear', 'Oxygen, ten minutes around the blue line', 'Mean SpO₂', 'Amber: a counted dip of 4 %.')}${card('oxDip', 'Selected dip', '', 'The start is the first value 4 % below the usual level before the dip.')}</div>` +
+          grid()
       );
       if (!TL)
         TL = create({
@@ -693,7 +695,100 @@
     bars('oxTrend', list, 'Dips of 4 % per hour on the last days', { every: Math.ceil(list.length / 5) });
   }
 
+  /* ── nights as rows ── */
+  const WHY = { 'no-measured-spo2': 'the file has no oxygen value', 'under-60-measured-seconds': 'under 60 seconds have an oxygen value' };
+  /** Why a night has no ODI-4. */
+  const noOdi = (n) => 'No result: ' + (WHY[(n.absentReasons || {}).odi4] || 'the night has no ODI-4 value') + '.';
+  const DAY = 864e5;
+  /** The part of the night that the numbers use, in seconds from its start. */
+  const scored = (x) => {
+    const s = x.n.settle;
+    return { from: Math.ceil(x.from), to: s && s.applied && fin(s.computeEndMs) ? Math.min(x.total, Math.floor((s.computeEndMs - x.t0) / 1000) + 1) : x.total };
+  };
+  /** The start of a day written YYYY-MM-DD, or null when the text is no day of the calendar. */
+  function dayMs(text) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text || '');
+    if (!m) return null;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return new Date(t).toISOString().slice(0, 10) === text ? t : null;
+  }
+  /** One row of the hour table: its cells by hour of the clock, or the reason that it has none. */
+  function hourRow(n) {
+    const x = read(n),
+      name = new Date(dayMs(n.date)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''),
+      row = { name, now: n === N.n, total: n.odi4 && fin(n.odi4.rate) ? n.odi4.rate.toFixed(1) : null, reason: '', by: new Map() };
+    if (x.noOx || row.total == null) row.reason = x.noOx ? NO_OX : noOdi(n);
+    else if (!x.sp) row.reason = 'An export does not hold the value of each second.';
+    else if (x.t0 == null) row.reason = 'The file has no start time.';
+    else {
+      const all = AR.hours({ t0: x.t0, series: x.sp, ...scored(x), at: x.ev.map((e) => ((fin(e.e.tMs) ? e.e.tMs : e.e.startTMs) - x.t0) / 1000) });
+      if (all.size > 24) row.reason = 'The recording has more than 24 hours of the clock.';
+      else for (const [k, c] of all) row.by.set(k % 24, c);
+    }
+    return row;
+  }
+  /** The order of two nights of one day. A night with no start time comes last. */
+  const byStart = (a, b) => (a.t0Ms == null || b.t0Ms == null ? (a.t0Ms == null) - (b.t0Ms == null) : a.t0Ms - b.t0Ms);
+  /** The dips of each hour, 14 days with the selected night. A day with no recording keeps its place. */
+  function grid() {
+    const dated = LIST.filter((x) => dayMs(x.date) != null);
+    if (LIST.length < 2) return '';
+    const shell = (html, foot) =>
+      `<div class="ox-g1">${card('oxHours', 'Oxygen dips of 4 % in each hour', 'ODI-4', foot).replace('<div id="oxHours"></div>', `<div id="oxHours">${html}</div>`)}</div>`;
+    if (!dated.includes(N.n)) return shell(none('The selected file has no date, so its night has no place in the table.'), '');
+    const at = (x) => dayMs(x.date),
+      days = dated.map(at),
+      last = Math.min(Math.max(...days), Math.max(at(N.n), Math.min(...days) + 13 * DAY)),
+      rows = [];
+    for (let t = last - 13 * DAY; t <= last; t += DAY) {
+      const own = dated.filter((x) => at(x) === t).sort(byStart);
+      if (own.length) for (const n of own) rows.push(hourRow(n));
+      else if (rows.length) rows.push({ name: hourRow({ date: new Date(t).toISOString().slice(0, 10) }).name, total: null, reason: 'Not recorded.', by: new Map() });
+    }
+    if (rows.filter((r) => r.reason !== 'Not recorded.').length < 2) return shell(none('No other night in these 14 days, so there is nothing to compare.'), '');
+    const used = new Set();
+    for (const r of rows) for (const h of r.by.keys()) used.add(h);
+    if (!used.size) return shell(none('No night in these 14 days has the value of each second. An export does not hold them.'), '');
+    const cols = AR.columns(used);
+    return shell(
+      '<p class="da-say">Each row is one night. Each cell is the count of dips in one hour of the clock.</p>' +
+        AR.grid({ cols, rows: rows.map((r) => ({ ...r, cells: cols.map((h) => r.by.get(h) || null) })), steps: [3, 6, 9, 12], digits: 0, unit: 'dips', total: 'ODI-4' }),
+      'A gray pattern marks an hour with less signal, as in the first and the last hour of a night. A dash is not a zero. The last column is the ODI-4 of the night, in dips per hour. It ends a dip and counts the time by its own rule, so the cells and the minutes do not always give the same value. All nights have the same color scale. The colors only show more or less, and they give no grade.'
+    );
+  }
+
   // ── Oxygen ──────────────────────────────────────────────────────────────
+  /** The signals around the lowest oxygen of each dip. */
+  function aroundDips() {
+    const ev = N.ev.filter((x) => fin(x.e.tMs)).sort((a, b) => a.e.tMs - b.e.tMs),
+      why = N.noOx
+        ? NO_OX
+        : !N.sp
+          ? 'This chart needs the value of each second. An export does not hold them for this night.'
+          : N.t0 == null
+            ? 'The file has no start time, so no dip has a place here.'
+            : !(N.n.odi4 && fin(N.n.odi4.rate))
+              ? noOdi(N.n)
+              : !N.ev.length
+                ? 'No dip of 4 % on this night.'
+                : !ev.length
+                  ? 'The result does not hold the time of the lowest oxygen.'
+                  : '';
+    const html = why
+      ? none(why)
+      : AR.drawAround(
+          AR.around({
+            at: ev.map((x) => Math.round((x.e.tMs - N.t0) / 1000)),
+            ends: ev.map((x) => x.b),
+            ox: N.sp,
+            hr: N.hr,
+            ...scored(N),
+            seams: (N.n.clockSeams || []).map((s) => (s.atMs - N.t0) / 1000)
+          }),
+          { measured: badge('Mean SpO₂'), weak: window.MetricRegistry ? window.MetricRegistry.badge('experimental') : '' }
+        );
+    return `<div class="ox-g1">${card('oxAround', 'Around each oxygen dip', '', why ? '' : '“Post-Dip HR Response” in the CSV file uses another rule: it compares the pulse 60 s after the lowest oxygen with the pulse at that second. The number here is the highest point of the average, so the two can differ.').replace('<div id="oxAround"></div>', `<div id="oxAround">${html}</div>`)}</div>`;
+  }
   let allDips = false;
   function oxygenPage() {
     const n = N.n,
@@ -730,7 +825,7 @@
     const src = doc.querySelector('[data-old="SBII"], [data-old="pRED-3p"]')
       ? '<p class="tl-foot">SBII and pRED-3p, with their five groups: Hui 2024, Respirology, 4,485 people of the SHHS study.</p>'
       : '';
-    put('oxOxyCards', src + g + l + t);
+    put('oxOxyCards', src + g + l + aroundDips() + t);
     const heur = window.MetricRegistry ? window.MetricRegistry.badge('heuristic') : '';
     if (ev.length) {
       const lo = Math.min(...ev.map((x) => x.e.nadir)) - 1,
