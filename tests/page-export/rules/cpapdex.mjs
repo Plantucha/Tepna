@@ -440,7 +440,27 @@ const CURVE = 'value of one minute, or a count of minutes';
 const FACT = 'signal quality fact of one channel',
   SIDE = 'count of side files';
 
+/** The night of one row of the hour table. The row shows `Mon 8 Jun`, the day of the evening: a start before noon belongs to the day before. */
+const hourNight = (x) => {
+  const n = CUR.nights.find((q) => dayS(q.recording.startEpochMs - 432e5) === x.row.split(' ').slice(1).join(' '));
+  return n ? day(n.recording.startEpochMs) : '';
+};
+const chartRules = [
+  // ── the signals around each dip ──
+  { at: /#oxMore\.cx-sum>\.card>\.da-say(>b)?$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
+  { at: /\.da-around>\.da-row>\.da-name>(p>b|small)$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
+  { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N, of #N\\)$'), none: 'count of the dips in the chart' },
+  { at: /#oxMore\.cx-sum>\.card>\.da-legend>span$/, skip: 'key of a chart' },
+  { at: /\.da-around>\.da-row>\.da-plot>\.da-(ticks|secs)>span$/, skip: 'scale of a chart' },
+  { at: /#oxMore\.cx-sum>\.card>\.tl-foot$/, t: /^(From 5 dips the card|The pulse is the change).*$/, skip: 'method of a chart' },
+  // ── the events of each hour by night ──
+  { at: /\.da-table>tbody>.*\.da-total>b$/, t: R('^#N$'), to: (x) => nightRefs(hourNight(x), M + 'residualAHI') },
+  { at: /\.da-table>tbody>.*\.da-(part>span|part>span>small|q\d|no)$/, t: R('^#N(?:\\s*min)?$'), none: 'count of the events in one hour with the mask on, or its minutes' },
+  { at: /\.da-table>tbody>.*(tr|\.da-now)>th$/, skip: 'name of a row' },
+  { at: /#nyMore\.cx-sum>\.card>\.da-legend>span(>\.da-no)?$/, skip: 'key of a chart' }
+];
 export const rules = [
+  ...chartRules,
   // ── the head of the page ──
   { at: /#ovNight/, t: /^(\d+ \w+ \d{4})$/, to: () => ['j:#longDay|' + CUR.k] },
   { at: /#ovRange/, t: /^(\d\d:\d\d) – (\d\d:\d\d) \((.*)\)$/, to: (x, m, T, g) => ['j:' + ['#hhmm|' + CUR.k, '#endClock', '#span'][g - 1]] },
