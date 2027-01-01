@@ -200641,6 +200641,11 @@
         );
         clean();
         T.eq('no rate at all has no basis', [strip({ hr: null }).rhrBasis, strip({ hr: null }).rhrEff], [null, null]);
+        var NO_MEAN = 'no mean heart rate, mostly replaced or removed beats';
+        var lostMean = strip({ hr: null, hrReason: 'untrusted-beats' });
+        T.eq('#33422 · a short record that noise left with no mean says so', [lostMean.rhrEff, lostMean.rhrBasis, lostMean.rhrHoldReason], [null, null, NO_MEAN]);
+        T.eq('#33422 · …and too few beats is a different cause', strip({ hr: null, hrReason: 'too-few-beats' }).rhrHoldReason, 'no mean heart rate, too few beats');
+        T.eq('#33422 · CONTROL · a record with no named cause keeps no reason', strip({ hr: null }).rhrHoldReason, null);
 
         /* Tern #25755 · a held long record is no session mean, and a walk gives no resting rate. */
         var basisOf = function (r) {
@@ -200673,6 +200678,7 @@
             });
           };
           T.eq('🔴 A · the export of the doubted night has the basis and the reason', out(doubted), [58, 'floor-held', 'low-confidence record']);
+          T.eq('#33422 · the export of a record with no mean has the reason', out(lostMean), [null, null, NO_MEAN]);
           T.eq('🔴 B · the export of the walk has them too', out(walk), [78, 'floor-held', 'record of a walk']);
           clean();
           T.eq('CONTROL · the export of a good night has no reason', out(night(50)), [58, 'record', null]);
@@ -200714,7 +200720,8 @@
             page.src({ rhrBasis: 'detected', rhrHoldReason: 'record under 5 min' }),
             page.src({ rhrBasis: 'session-mean', rhrHoldReason: 'record under 5 min' }),
             page.src({ rhrBasis: 'floor-held', rhrHoldReason: 'record of a walk' }),
-            page.src({ rhrBasis: null })
+            page.src({ rhrBasis: null }),
+            page.src({ rhrBasis: null, rhrHoldReason: lostMean.rhrHoldReason })
           ],
           [
             'nocturnal floor + 8 (awake est)',
@@ -200723,7 +200730,8 @@
             'a rate from an earlier recording · this one: record under 5 min',
             'session mean, not a resting rate · record under 5 min',
             'HR floor plus 8, not a resting rate · record of a walk',
-            'no heart rate'
+            'no heart rate',
+            'no heart rate · ' + NO_MEAN
           ]
         );
         T.eq(
@@ -257969,6 +257977,19 @@
       T.eq('an interval 3 s before it is in', rule([q(100, 103)], { odd: [97] })[0] < 1000, true);
       T.eq('an interval 3 s after it is in', rule([q(100, 103)], { odd: [106] })[0] < 1000, true);
       T.eq('199 unread seconds of 1000 give a mean', rule([q(100, 298)]), [1000, null, 0.797]);
+      T.eq(
+        'one unread second of 28,800 never reads as the whole recording',
+        (function () {
+          var iv = [],
+            at = [];
+          for (var i = 0; i < 28800; i++) {
+            iv.push(1000);
+            at.push(i + 0.5);
+          }
+          return D.recordRate(iv, at, [q(500, 500)], 28800, 28800).readShare;
+        })(),
+        0.999
+      );
       T.eq('200 of 1000 give none, and the share stays', rule([q(100, 299)]), [null, 'untrusted-beats', 0.796]);
       // The condition of Tern #33384: the share divides by all seconds, the limit by the seconds with beats.
       var hole = q(0, 499, 'dropout');
@@ -258050,6 +258071,7 @@
       T.ok('`cv` keeps the intervals of SDNN, so it does not divide by the shown mean', Math.abs(part.cv - (100 * part.sdnn) / part.meanRR) < 1 && part.cv > 0 && part.sdnn > 0, part.cv);
       T.eq('8 min of noise: no mean, and the cause has a name', [lost.hr, lost.meanRR, lost.hrReason], [null, null, 'untrusted-beats']);
       T.eq('…and the rate of a short recording is absent too, with the cause', [lost.dispHr, lost.dispHrReason], [null, 'untrusted-beats']);
+      T.ok('…and `cv` is a number, because it divides by the intervals of SDNN', lost.meanRR === null && lost.cv > 0, lost.cv);
       T.ok('…while SDNN and rMSSD stay', lost.sdnn > 0 && lost.rmssd > 0, [lost.sdnn, lost.rmssd]);
       T.eq(
         '…and both exports say so',

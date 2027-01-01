@@ -3125,12 +3125,13 @@
    *  seconds of the surge search, and `recSec` the length of the recording. `readShare` is the part of the
    *  WHOLE recording behind the mean, so a dropout and the 2 s beside an unread second are not in it. It is
    *  null when no unread second touches the recording, and the mean is then the mean of all intervals.
+   *  It is cut and not rounded, so a part never reads as 1 (Tern #33422).
    *  The mean cannot name a fast stretch that the beat filter removed: it reads too low by that stretch,
    *  and the share is the only sign of it. */
   function recordRate(iv, ivT, hrAbsent, M, recSec) {
     const q = _epRate(iv, ivT, 0, M, M, _epUnreadSecs(hrAbsent, M), REC_RATE_MAX_UNREAD);
     const len = Math.max(recSec > 0 ? recSec : 0, M);
-    return { m: q.m, reason: q.reason, readShare: q.readSec == null || !(len > 0) ? null : +(q.readSec / len).toFixed(3) };
+    return { m: q.m, reason: q.reason, readShare: q.readSec == null || !(len > 0) ? null : Math.floor((q.readSec / len) * 1000 + 1e-9) / 1000 };
   }
   /** The seconds of `hrAbsent`, one flag each. Null when no second is `untrusted-beats`. */
   function _epUnreadSecs(hrAbsent, M) {
