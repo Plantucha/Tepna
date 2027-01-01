@@ -224,11 +224,13 @@ function rerender() {
    `dir: 'in'`   — good between `lo` and `hi`, else warn.
    `incl` puts a value that equals a limit in the better band, and `inclWarn` does it for `warn` only. `mid` replaces `warn` as the name of
    the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
-   An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit. */
+   An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit.
+   SDNN has no grade: its 50 ms limit is for 24-hour records of cardiac patients (Shaffer 2017,
+   doi:10.3389/fpubh.2017.00258), and no published limit fits a short record. */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
   _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
-  _sdnn: { dir: 'up', dp: 1, above: 0, good: 60, warn: 40 },
+  _sdnn: { dp: 1, above: 0 },
   _stress: { dir: 'down', dp: 1, trim: true, good: 45, warn: 65 },
   _energy: { dir: 'up', dp: 1, trim: true, good: 55, warn: 35 },
   _coherence: { dir: 'up', dp: 1, trim: true, good: 60, warn: 30 },
@@ -630,7 +632,7 @@ function renderHrvBench(r) {
     `<div class="proj-header"><span class="proj-icon">💓</span><span class="proj-title">HRV Bench · Time-Domain</span></div>` +
     `<div class="proj-main"><div class="proj-value ${vc}">${rm != null ? hrvShow('_rmssd', rm) : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD</div></div>` +
     `<div class="proj-waterfall">` +
-    f('SDNN', 'SDNN', `reference range from ${HRV_BANDS._sdnn.good} ms`, sd != null ? hrvShow('_sdnn', sd) : null, 'ms', hrvTone('_sdnn', sd)) +
+    f('SDNN', 'SDNN', '', sd != null ? hrvShow('_sdnn', sd) : null, 'ms', hrvTone('_sdnn', sd)) +
     f('CAI', '√(SD1 × SD2)', '', cai != null ? hrvShow('d_cai', cai) : null, 'ms', hrvTone('d_cai', cai)) +
     f('HF n.u.', 'HF share of power without VLF', '', hf != null ? hrvShow('d_hfnu', hf) : null, '%', hrvTone('d_hfnu', hf)) +
     `</div>` +
