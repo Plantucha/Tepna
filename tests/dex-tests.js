@@ -21870,6 +21870,8 @@
         'segments',
         'spanMs',
         'spanPpm',
+        /* A step near an end of the file (2027-01-01): `spanPpm` is null there and `ppm` stays. */
+        'spanPpmReason',
         'spreadMs',
         'stability',
         /* The differential start correction, PpgDex only (2026-11-26): `relSec` is host-elapsed time
@@ -22003,7 +22005,7 @@
         'totalMs'
       ]);
       T.eq('ECGDex alone publishes the four fields only it has', onlyIn(DECLARED_ECG, DECLARED_PPG, DECLARED_MOTION), ['drawnGridShare', 'note', 'ppmUncertainty', 'tMsCorrected']);
-      T.eq('MotionDex alone publishes the five fields only it has', onlyIn(DECLARED_MOTION, DECLARED_PPG, DECLARED_ECG), ['anchorsDroppedPreResync', 'reason', 'resyncs', 'spanPpmReason', 'stream']);
+      T.eq('MotionDex alone publishes the four fields only it has', onlyIn(DECLARED_MOTION, DECLARED_PPG, DECLARED_ECG), ['anchorsDroppedPreResync', 'reason', 'resyncs', 'stream']);
       T.ok(
         'ANTI-VACUITY · the declared sets are long enough to be sets',
         DECLARED_PPG.length >= 14 && DECLARED_ECG.length >= 14 && DECLARED_MOTION.length >= 14,
@@ -113106,6 +113108,189 @@
       T.eq('…and does not say that the file has no time', count(apart, 'the file gives no time'), 0);
       T.eq('CONTROL · the page of the clean file does not say it', count(fine, SAY), 0);
       T.ok('CONTROL · …and it draws the curve that the stepped file leaves out', count(fine, '<svg') > count(apart, '<svg'), count(fine, '<svg') + ' · ' + count(apart, '<svg'));
+    });
+
+    group('PpgDex clock step — a step leaves no rate and divides nothing, and a pause that the two sides explain keeps both', 'ppgdex-dsp · host-axis · absence · clock-apart', function (T) {
+      var D = env.PPGDSP;
+      if (!D || typeof D.analyze !== 'function' || typeof D.parsePPG !== 'function' || typeof D.buildNodeExport !== 'function') {
+        T.ok('PPGDSP analyze, parsePPG and buildNodeExport are available', false, 'not loaded');
+        return;
+      }
+      var T0 = Date.UTC(2026, 0, 2, 22, 0, 0),
+        HZ = 55,
+        N = HZ * 900;
+      /* Fifteen minutes at 55 Hz. From row `at` on, `dev` and `host` are the step of each clock in ms and
+         `pauseH` is a pause in hours, and `dev2` a second step of the counter at three quarters. `ppm` is the planted rate of the sensor counter, `noise` the
+         delivery jitter of the host stamp in ms, and `drawn` takes the jitter off the counter. */
+      var file = function (o) {
+        var s = 7,
+          r = function () {
+            s = (s * 1103515245 + 12345) % 2147483648;
+            return s / 2147483648;
+          },
+          out = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'],
+          at = o.at == null ? N / 2 : o.at;
+        for (var i = 0; i < N; i++) {
+          var on = i >= at,
+            ms = (i * 1000) / HZ + (on ? (o.pauseH || 0) * 3.6e6 : 0),
+            x = (i / HZ) % 1,
+            w = Math.exp(-((x - 0.25) * (x - 0.25)) / 0.008) + 0.35 * Math.exp(-((x - 0.55) * (x - 0.55)) / 0.01),
+            dev = o.drawn
+              ? i * 18181818 + (on ? (o.dev || 0) * 1e6 : 0)
+              : Math.round((ms * (1 + (o.ppm == null ? 20 : o.ppm) / 1e6) + (on ? o.dev || 0 : 0) + (o.dev2 && i >= (N * 3) / 4 ? o.dev2 : 0) + r() * 0.02) * 1e6),
+            v = function (k) {
+              return Math.round(-500000 - k * 9000 - 900 * w + (r() - 0.5) * 20);
+            };
+          out.push(
+            [new Date(T0 + ms + (on ? o.host || 0 : 0) + Math.floor(r() * (o.noise || 30))).toISOString().slice(0, 23), 600000000000 + dev, v(0), v(1), v(2), -650690 + Math.round(r() * 4)].join(';') +
+              ';'
+          );
+        }
+        return out.join('\n') + '\n';
+      };
+      var parse = function (o) {
+        return D.parsePPG(file(o));
+      };
+      var near = function (v, want, tol) {
+        return typeof v === 'number' && Math.abs(v - want) <= tol;
+      };
+
+      /* ── the parse: the rate, the division and the two reasons ── */
+      var clean = parse({});
+      T.eq('PRECONDITION · the clean file has a real counter and two clocks', JSON.stringify([clean.hostAxis.ok, clean.hostAxis.drawn, clean.hostAxis.independent]), '[true,false,true]');
+      T.ok('CONTROL · the clean file keeps a rate near the planted 20 ppm', near(clean.hostAxis.ppm, -20, 25) && near(clean.hostAxis.spanPpm, -20, 40), JSON.stringify(clean.hostAxis.ppm));
+      T.eq('CONTROL · …with no reason of a step or a pause', JSON.stringify([clean.hostAxis.ppmReason, clean.hostAxis.spanPpmReason]), '[null,null]');
+      [
+        ['the sensor counter steps +40 s', { dev: 40000 }],
+        ['the sensor counter steps -20 s', { dev: -20000 }],
+        ['the sensor counter steps +1.5 s', { dev: 1500 }],
+        ['the host clock steps +40 s', { host: 40000 }],
+        ['the sensor counter steps +5 s in a pause of 6 hours', { dev: 5000, pauseH: 6, ppm: 50 }],
+        ['the host clock steps +40 s in a pause of 6 hours', { host: 40000, pauseH: 6, ppm: 50 }],
+        ['the host stamps of two short sides are too noisy to judge a pause', { pauseH: 6, ppm: 500, noise: 900 }],
+        ['a pause explains the larger jump, and a smaller step hides behind it', { pauseH: 1 / 15, ppm: -5000, dev2: -1200 }],
+        ['a pause near the start leaves a side too short for a sure rate', { pauseH: 6, ppm: 500, at: 5900 }]
+      ].forEach(function (c) {
+        var r = parse(c[1]),
+          h = r.hostAxis;
+        T.eq(c[0] + ' · PRECONDITION · the axis holds, and its step is over the limit', JSON.stringify([h.ok, h.drawn, h.maxStepMs > 1000]), '[true,false,true]');
+        T.eq(c[0] + ' · no rate, no estimator and no curve', JSON.stringify([h.ppm, h.spanPpm, h.ppmEstimator, h.stability]), '[null,null,null,null]');
+        T.ok(c[0] + ' · the reason names the two clocks', /^clock-apart — the two clocks move apart by \d+ ms/.test(h.ppmReason || ''), h.ppmReason);
+        T.eq(c[0] + ' · the sample rate takes no division, and says why', JSON.stringify([r.fsRateApplied, h.rateApplied, r.fsRateReason === h.ppmReason]), '[false,false,true]');
+        T.ok(c[0] + ' · the sample rate stays at the one of the sensor counter', near(r.fs, HZ / (1 + (c[1].ppm || 20) / 1e6), 0.02), String(r.fs));
+      });
+      [
+        ['500 ppm', 500],
+        ['-500 ppm', -500],
+        ['2500 ppm', 2500],
+        ['-5000 ppm', -5000]
+      ].forEach(function (c) {
+        var r = parse({ pauseH: 6, ppm: c[1] }),
+          h = r.hostAxis;
+        T.ok('a pause of 6 hours at ' + c[0] + ' · PRECONDITION · the step is over the limit', h.maxStepMs > 1000, String(h.maxStepMs));
+        T.ok('a pause of 6 hours at ' + c[0] + ' · the rate stays', near(h.ppm, -c[1], Math.abs(c[1]) * 0.02 + 10) && h.spanPpm !== null && !!h.ppmEstimator, String(h.ppm));
+        T.ok('a pause of 6 hours at ' + c[0] + ' · the reason names the pause and its length', /^clock-pause — the recording has a pause of 21[4-7]\d\d s/.test(h.ppmReason || ''), h.ppmReason);
+        T.eq('a pause of 6 hours at ' + c[0] + ' · the division stays, and the sample rate is the planted one', JSON.stringify([r.fsRateApplied, r.fs]), '[true,' + HZ + ']');
+      });
+      var resync = parse({ pauseH: 6, ppm: 5000 });
+      T.ok(
+        'a pause of 6 hours at 5000 ppm takes the road of a resync, and the rate after it is right',
+        near(resync.hostAxis.ppm, -5000, 110) && resync.hostAxis.anchorsDroppedPreResync > 0 && resync.fs === HZ,
+        JSON.stringify([resync.hostAxis.ppm, resync.fs])
+      );
+
+      /* ── a drawn counter: no rate is published there, and the division must stop all the same ── */
+      var ring = parse({ drawn: true }),
+        ringStep = parse({ drawn: true, dev: 40000 });
+      T.eq(
+        'PRECONDITION · the drawn file reads drawn, with and without the step',
+        JSON.stringify([ring.hostAxis.drawn, ringStep.hostAxis.drawn, ringStep.hostAxis.maxStepMs > 1000]),
+        '[true,true,true]'
+      );
+      T.ok(
+        'a drawn counter with a step divides nothing',
+        ringStep.fsRateApplied === false && /^clock-apart/.test(ringStep.fsRateReason || '') && near(ringStep.fs, HZ, 0.03),
+        JSON.stringify([ringStep.fs, ringStep.fsRateReason])
+      );
+      T.ok('…and its rate keeps the reason of a drawn counter', /^drawn-column/.test(ringStep.hostAxis.ppmReason || ''), ringStep.hostAxis.ppmReason);
+
+      /* ── a step at an end: the running median hides it, so only the rate between the ends goes ── */
+      var end = parse({ dev: 40000, at: N - 1200 });
+      T.ok(
+        'a step at the end leaves the rate and takes the rate between the ends',
+        near(end.hostAxis.ppm, -20, 25) && end.hostAxis.spanPpm === null && end.hostAxis.ppmReason === undefined,
+        JSON.stringify([end.hostAxis.ppm, end.hostAxis.spanPpm])
+      );
+      T.ok('…and the reason of it says so', /^clock-apart — the first or the last anchor/.test(end.hostAxis.spanPpmReason || ''), end.hostAxis.spanPpmReason);
+
+      /* ── the surfaces of the export ── */
+      var full = function (o) {
+        var r = D.analyze(D.parsePPG(file(o))),
+          x = JSON.parse(JSON.stringify(D.buildNodeExport(r, { rich: true })));
+        return { r: r, x: x.recording.hostAxis, tim: x.recording.timing, cell: x.signalQuality.channels.ppg.timing, dur: x.recording.durSec };
+      };
+      var fc = full({}),
+        fs_ = full({ dev: 40000 }),
+        fp = full({ pauseH: 6, ppm: 500 }),
+        fe = full({ dev: 40000, at: N - 1200 });
+      T.ok(
+        'EXPORT · CONTROL · the clean file has its rate on each surface and no new key',
+        [fc.x.ppm, fc.tim.ppm, fc.cell.value].every(function (v) {
+          return near(v, -20, 25);
+        }) &&
+          !('ppmReason' in fc.x) &&
+          !('spanPpmReason' in fc.x) &&
+          !/clock-/.test(JSON.stringify([fc.x, fc.tim, fc.cell])),
+        JSON.stringify(fc.tim)
+      );
+      T.eq(
+        'EXPORT · a step leaves no rate on any surface',
+        JSON.stringify([fs_.x.ppm, fs_.x.spanPpm, fs_.x.stability, fs_.tim.ppm, fs_.tim.spanPpm, fs_.tim.ppmEstimator, fs_.tim.ppmUncertainty, fs_.cell.value]),
+        '[null,null,null,null,null,null,null,null]'
+      );
+      T.ok(
+        'EXPORT · …and each surface names the cause',
+        [fs_.x.ppmReason, fs_.tim.reason, fs_.cell.reason].every(function (v) {
+          return /clock-apart — the two clocks move apart/.test(v || '');
+        }),
+        JSON.stringify([fs_.x.ppmReason, fs_.tim.reason, fs_.cell.reason])
+      );
+      T.eq('EXPORT · …once in the timing block', (fs_.tim.reason.match(/clock-apart/g) || []).length, 1);
+      T.ok('EXPORT · the length of the file does not take the step', near(fs_.dur, 900, 0.6), String(fs_.dur));
+      T.ok(
+        'EXPORT · a pause keeps the rate on each surface, and the timing block names the pause',
+        [fp.x.ppm, fp.tim.ppm, fp.cell.value].every(function (v) {
+          return near(v, -500, 20);
+        }) &&
+          /clock-pause/.test(fp.tim.reason || '') &&
+          /clock-pause/.test(fp.x.ppmReason || ''),
+        JSON.stringify([fp.x.ppm, fp.tim])
+      );
+      T.ok(
+        'EXPORT · a step at the end keeps the rate, and the timing block names why the other one is absent',
+        near(fe.x.ppm, -20, 25) &&
+          fe.x.spanPpm === null &&
+          fe.tim.spanPpm === null &&
+          /the first or the last anchor/.test(fe.tim.reason || '') &&
+          /the first or the last anchor/.test(fe.x.spanPpmReason || ''),
+        JSON.stringify([fe.x.ppm, fe.tim])
+      );
+      /* A caller can hand the export a RAW spine axis. It has no anchors, so nothing can show a pause. */
+      var raw = function (over) {
+        var ax = Object.assign(
+          { ok: true, n: 99, anchors: 99, ppm: -1700, spanPpm: -1700, spanMs: 9e6, maxStepMs: 1500, deviceDrawn: false, independent: true, stability: { ppmUncertainty: 1 } },
+          over
+        );
+        return JSON.parse(JSON.stringify(D.buildNodeExport(Object.assign({}, fc.r, { hostAxis: ax }), { rich: true }))).recording.hostAxis;
+      };
+      var rs = raw({}),
+        ro = raw({ maxStepMs: 1000 });
+      T.eq(
+        'EXPORT · a raw axis over the limit gives no rate',
+        JSON.stringify([rs.ppm, rs.spanPpm, rs.stability, rs.rate, /^clock-apart/.test(rs.ppmReason || ''), rs.rateReason === rs.ppmReason]),
+        '[null,null,null,"unknown",true,true]'
+      );
+      T.eq('EXPORT · CONTROL · a raw axis at the limit keeps it', JSON.stringify([ro.ppm, ro.spanPpm, !!ro.stability, ro.rate]), '[-1700,-1700,true,"measured"]');
     });
 
     group('MotionDex audit repairs — a refused axis has no rate, a loaded export has its positions, and no stamp gives null', 'motiondex-dsp · host-axis · self-ingest · absence', function (T) {
