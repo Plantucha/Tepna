@@ -41,6 +41,7 @@ import nightarchive
 import storage_targets
 import stitch_31d as _stitch
 import alerts
+import archive_nights as _archive_nights
 import battery_history
 import timeline as _timeline
 import nights_index as _nights
@@ -2456,6 +2457,14 @@ def make_app(
             return web.json_response({"error": "the daily fold has not written the timing yet"}, status=404)
         return web.FileResponse(path, headers={"Cache-Control": "no-cache, must-revalidate"})
 
+    async def archive_nights_get(_req):
+        """The size, the copy mark and the seal check of each night, for the Archive page."""
+        try:
+            out = await asyncio.to_thread(_archive_nights.listing, cfg, cfg.get("root", "/srv/tepna"))
+        except Exception as e:  # noqa: BLE001 — the page names the cause, and an empty list would hide it
+            return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
+        return web.json_response(out)
+
     async def timeline_get(req):
         night = req.query.get("night") or ""
         try:
@@ -3027,6 +3036,7 @@ def make_app(
             web.get("/api/battery", battery_get),
             web.get("/api/nights", nights_get),
             web.get("/api/night-files", night_files_get),
+            web.get("/api/archive-nights", archive_nights_get),
             web.get("/api/trends", trends_get),
             web.get("/api/timing", timing_get),
             web.get("/api/probe-night", probe_night_get),
