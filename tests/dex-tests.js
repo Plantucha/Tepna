@@ -237614,7 +237614,7 @@
           }
         })()
       );
-      T.eq('3 · eleven charts take it', (app.match(/[^.\w]nightX\(r, /g) || []).length, 12);
+      T.eq('3 · eleven charts and the list of partly read windows take it', (app.match(/[^.\w]nightX\(r, /g) || []).length, 13);
       /* The unit of each chart, in minutes for one step of x. Two charts count hours or seconds, and each other chart counts minutes. */
       var UNITS = (s) =>
         ['function renderHRValidation(', 'function renderSleep(', 'function renderCharts(']
