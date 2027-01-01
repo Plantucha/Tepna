@@ -96852,6 +96852,7 @@
           -1
         );
         T.eq('each cell counts the dips of its hour of the clock, and the last column is the ODI-4 of the night', rowOf(table, 'Thu 1 Jan'), '|Thu 1 Jan|2|2|1|2|2|1|1.5|');
+        T.ok('the title of a cell says 1 dip and 2 dips', / 1 dip in /.test(table) && / 2 dips in /.test(table) && !/ 1 dips/.test(table), (table.match(/title="[^"]*"/g) || []).join(' '));
         T.ok('a day with no recording keeps its row, with words and no zero', /Not recorded\./.test(rowOf(table, 'Fri 2 Jan')) && !/0/.test(rowOf(table, 'Fri 2 Jan')), rowOf(table, 'Fri 2 Jan'));
         var noRate = rowOf(drawn([long(0, ten), long(1, [], { odi4: { rate: null, count: null }, absentReasons: { odi4: 'under-60-measured-seconds' } })]).html('oxNightCards'), 'Fri 2 Jan');
         T.ok('a night with no ODI-4 shows its reason and no number', /No result: under 60 seconds have an oxygen value\./.test(noRate) && !/\|\d/.test(noRate), noRate);
@@ -234263,6 +234264,20 @@
       T.eq('7b · PLANT · a pale gray of the sheet is found', dimmest(oxyPage, sheet.replace('--dim: #' + tone(sheet, 'dim', 0), '--dim: #4a5866')), 'dim');
       T.ok('7b · the legend and the faint notes of OxyDex have their full ink in the dark theme too', unfaded(oxyPage));
       T.ok('7b · PLANT · a rule for the light theme only is found', !unfaded(oxyPage.replace('\nbody #profileSaveNote', '\nbody.light #profileSaveNote')));
+      /* The file button: its ink on its blue, in each theme. The dark blue stands in the base sheet and the light blue in the shared one. */
+      var fileButton = (page) => {
+        var base = page.match(/\n\.upload-cta\s*\{[^}]*background:var\(--accent2\); color:#([0-9a-f]{3,6});/);
+        var own = page.match(/\nbody:not\(\.light\) \.upload-cta \{ color:#([0-9a-f]{6}); \}/);
+        var blue = [(env.sources || {})['ans-design.css'], sheet].map((t) => String(t).match(/--blue:\s*#([0-9a-fA-F]{6})/));
+        if (!base || !blue[0] || !blue[1]) return 'not found';
+        var ink = base[1].length === 3 ? base[1].replace(/./g, '$&$&') : base[1];
+        return [ratio(own ? own[1] : ink, blue[0][1]) < 4.5 ? 'dark' : '', ratio(ink, blue[1][1]) < 4.5 ? 'light' : ''].filter(Boolean).join();
+      };
+      var darkInk = '\nbody:not(.light) .upload-cta { color:#041014; }';
+      var allDark = oxyPage.replace('background:var(--accent2); color:#fff;', 'background:var(--accent2); color:#041014;');
+      T.eq('7b · the file button of OxyDex has a contrast of 4.5 or more in both themes', fileButton(oxyPage), '');
+      T.eq('7b · PLANT · white on the pale blue of the dark theme is found', fileButton(oxyPage.replace(darkInk, '')), 'dark');
+      T.eq('7b · PLANT · the dark ink in the light theme is found', fileButton(allDark), 'light');
       var solid = (t) => /\.mobile-nav, body\.light \.mobile-nav \{[^}]*background: var\(--surface\);[^}]*border-top: 1px solid var\(--border2\);/.test(t);
       T.ok('7b · the phone menu is solid and has a line on top', solid(sheet));
       T.ok('7b · PLANT · a menu with no line is found', !solid(sheet.replace('border-top: 1px solid var(--border2);', '')));
