@@ -720,7 +720,25 @@ const boxOf = (l) => new RegExp('^' + l.replace(/[()]/g, '\\$&') + ' \\|');
 const dipAt = (T) => (T.find((y) => /#oxDip(?!s)/.test(y.at) && /^\d\d:\d\d:\d\d$/.test(y.t)) || {}).t;
 const dipRow = (f) => (x, m, T) => ['j:#dip|n' + night(x, T) + '|' + x.row + '|' + f];
 const BIN = { '> 91': 'above91', '90–91': 'b90_91', '88–89': 'b88_89', '85–87': 'b85_87', '< 85': 'below85' };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** The night of one row of the hour table. The row shows `Wed 13 May`, and no night of this input shares a day of the year. */
+const hourNight = (x) => {
+  const [, d, m] = x.row.split(' ');
+  return CUR.nights.findIndex((n) => n.date.slice(5) === String(MONTHS.indexOf(m) + 1).padStart(2, '0') + '-' + d.padStart(2, '0'));
+};
 const lookRules = [
+  // ── the signals around each dip ──
+  { at: /#oxArounddiv>\.da-(say|around>\.da-row>\.da-name>p)>b$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
+  { at: /#oxArounddiv>\.da-say$/, t: /^(.+)$/, none: 'result of the chart of the dips, which no export holds' },
+  { at: /#oxArounddiv>\.da-legend>span$/, t: R('^one dip \\(oxygen #N, pulse #N, of #N\\)$'), none: 'count of the dips in the chart' },
+  { at: /#oxArounddiv>\.da-around>\.da-row>\.da-plot>\.da-(ticks|secs)>span$/, skip: 'scale of a chart' },
+  { at: /#oxArounddiv>/, skip: 'title or method of a chart' },
+  // ── the dips of each hour by night ──
+  { at: /#oxHoursdiv>.*\.da-total>b$/, t: R('^#N$'), to: (x) => both(hourNight(x), 'odi4.rate') },
+  { at: /\.da-table>tbody>.*\.da-(part>span|part>span>small|q\d|no)$/, t: R('^#N(?:\\s*min)?$'), none: 'count of the dips in one hour of the clock, or its minutes of signal' },
+  { at: /#oxHoursdiv>.*thead>tr>/, skip: 'scale of a chart' },
+  { at: /#oxHoursdiv>.*tbody>.*tr>th$|#oxHoursdiv>.*\.da-now>th$/, skip: 'name of a row, or its method' },
+  { at: /#oxHoursdiv>/, skip: 'title or method of a chart' },
   { at: /#ovNight\b/, t: /^(\d{4}-\d\d-\d\d)$/, to: n1('date') },
   { at: /#ovRange/, t: /^(\d\d:\d\d) – (\d\d:\d\d)/, to: (x, m, T, g) => fl(night(x, T), g === 1 ? 'stats.start' : 'stats.end') },
   { at: /#ov(Range|Cover)/, t: R('#N h(?:\\)$| from start)'), to: n1('stats.durationMin*' + 1 / 60) },
