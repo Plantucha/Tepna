@@ -334,7 +334,7 @@ export const rules = [
   { at: /#deviceLine.*dev-part$/, skip: 'name of a file' },
   // ── the tiles ──
   { at: /proj-value$/, t: R('^#N$'), to: () => f('rMSSD') },
-  { at: /pf-val$/, when: (x) => /app limit 50–100 ms$|needs ≥5 min$/.test(x.before), t: R('^#N(?: ms)?$'), to: () => f('SDNN'), name: 'j:hrv.time.sdnn' },
+  { at: /pf-val$/, when: (x) => /no limit with a source$|needs ≥5 min$/.test(x.before), t: R('^#N(?: ms)?$'), to: () => f('SDNN'), name: 'j:hrv.time.sdnn' },
   { id: 'none', at: TV, box: /^(Rate doubt|Start and top agree|Signal to noise)/, t: R('^#N(?: %| dB)?$'), none: 'no export has a name for it' },
   { id: 'tile', at: TV, t: R('^#N(?: ?%| ms| bpm| ms²| mL/kg/min| ml/kg/min)?$'), to: boxed, name: 'j:hrv.time.sdnn' },
   { at: /(#puTiles|#ovTiles|#kpiGrid)/, t: R('#N of #N s$'), to: j('#acSec', '#spanSec') },
