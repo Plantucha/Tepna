@@ -95449,7 +95449,6 @@
       var note = (k) => w.HrvLook.CARDS[k][6]({ profile: {} });
       var has = {
         rm: 'good',
-        sd: 'good',
         stress: 'good',
         energy: 'good',
         coh: 'good',
@@ -95491,7 +95490,7 @@
           note('vh') === 'app limits: ' + bands.d_vlf_hf.good + ' and ' + bands.d_vlf_hf.warn
       );
       T.eq(
-        'only the five numbers with a source say "reference range"',
+        'only the four numbers with a range say "reference range"',
         Object.keys(w.HrvLook.CARDS).filter((k) => {
           try {
             return /reference range/.test(note(k));
@@ -95499,8 +95498,16 @@
             return false;
           }
         }),
-        ['rm', 'sd', 'lfhf', 'si', 'bap']
+        ['rm', 'lfhf', 'si', 'bap']
       );
+      /* #33164: no published limit fits an SDNN of a short record. */
+      [20, 45, 70].forEach((v) => {
+        draw([row(3, { _sdnn: v })]);
+        var sum = text(el('hxSummary').innerHTML),
+          sdCard = one('overview', 'SDNN') || '';
+        T.ok('#33164 · an SDNN of ' + v + ' ms stands on its card with no range word', text(sdCard).indexOf(v) >= 0 && !/range|limit|normal|healthy/i.test(text(sdCard)), sdCard);
+        T.ok('#33164 · …and the summary does not name it', /rMSSD/.test(sum) && !/SDNN/.test(sum), sum);
+      });
 
       /* The graphs draw into a made-up card. */
       var graph = function (id) {
@@ -244972,8 +244979,8 @@
             return m && m[1];
           };
           var hs = hero({ _hrv: 50, _sdnn: 60, _date: d0 });
-          T.eq('hrvdex R4 · an SDNN of exactly 60 ms sits in the warn band (the ok band starts above it)', cls(hs, 'SDNN'), 'warn');
-          T.eq('hrvdex R4 · 61 ms is ok', cls(hero({ _hrv: 50, _sdnn: 61, _date: d0 }), 'SDNN'), 'ok');
+          T.eq('#33164 · the hero gives an SDNN no colour at 60 ms', cls(hs, 'SDNN'), 'neutral');
+          T.eq('#33164 CONTROL · the hero grades the rMSSD beside it', cls(hero({ _hrv: 50, _rmssd: 41, _sdnn: 61, _date: d0 }), 'rMSSD'), 'ok');
           var bench = function (rm) {
             H.sb.__rm = rm;
             H.run('renderHrvBench({ _rmssd: __rm, _sdnn: 50 })');
@@ -245005,7 +245012,8 @@
             ids
               .filter(function (id) {
                 // HF n.u. has decimals and no band (board #22724), and its own leg holds that.
-                if (id === 'd_hfnu') return false;
+                // SDNN has none either (#33164), and the legs of #33164 hold that.
+                if (id === 'd_hfnu' || id === '_sdnn') return false;
                 // A band with `above` states where a measurement starts (JAY-HRV-2), so its low probe sits over it.
                 return !H.run(
                   '(HRV_BANDS[' +
@@ -245052,7 +245060,20 @@
             return { tile: tile, tileBand: (l) => tile(l).split('"')[0], cell: cell, heroSub: heroSub, pill: pill, hero: H.doc.els.heroWrap.innerHTML };
           };
           var full = surfaces({});
-          T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('SDNN'), full.cell('SDNN'), full.heroSub('SDNN')].join(','), 'good,good,ok');
+          T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('CAI'), full.cell('√(SD1 × SD2)'), full.heroSub('rMSSD')].join(','), 'good,good,ok');
+          [20, 45, 70].forEach(function (v) {
+            var x = surfaces({ _sdnn: v });
+            T.eq(
+              '#33164 · an SDNN of ' + v + ' ms has no colour in the tile, the bench card and the hero',
+              [x.tileBand('SDNN'), x.cell('SDNN'), x.heroSub('SDNN')].join(','),
+              'neutral,neutral,neutral'
+            );
+            T.ok(
+              '#33164 · …and the bench card names no range for it',
+              !/reference range/.test(H.doc.els.heroBenchHrv.innerHTML) && H.doc.els.heroBenchHrv.innerHTML.indexOf(v) >= 0,
+              H.doc.els.heroBenchHrv.innerHTML
+            );
+          });
           var gone = surfaces({ _sdnn: null, d_cai: NaN, d_hfnu: null });
           T.eq(
             'bands · an absent SDNN, CAI and HF have no band on the bench card',
@@ -245062,11 +245083,11 @@
           T.eq('bands · and none in their tiles', [gone.tileBand('SDNN'), gone.tileBand('CAI'), gone.tileBand('HF n.u.')].join(','), 'neutral,neutral,neutral');
           var mid = surfaces({ _sdnn: 55, d_cai: 45, d_hfnu: 35, _rmssd: 32 });
           T.eq(
-            'bands · SDNN 55 and CAI 45 are amber on the bench card, as in the tiles, and HF 35 has no colour',
+            'bands · CAI 45 is amber on the bench card, as in the tile, and SDNN 55 and HF 35 have no colour',
             [mid.cell('SDNN'), mid.cell('√(SD1 × SD2)'), mid.cell('HF share of power without VLF')].join(','),
-            'warn,warn,neutral'
+            'neutral,warn,neutral'
           );
-          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'warn,warn,neutral,warn');
+          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'neutral,warn,neutral,warn');
           [
             [45, 'good', 'in the app band 45 to below 55'],
             [44, 'warn', 'in the app band 33 to below 45'],
@@ -245081,33 +245102,34 @@
           T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
           T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('app band 33 to below 45') >= 0);
           /* THE PLANT: one moved limit moves each surface that shows the metric. */
-          var probe = { _sdnn: 66, d_ari: 1.1, d_lfhf: 2.4 };
+          var probe = { _rmssd: 50, d_cai: 50, d_ari: 1.1, d_lfhf: 2.4 };
           var before = surfaces(probe);
           var was = [
-            before.heroSub('SDNN'),
-            before.tileBand('SDNN'),
-            before.cell('SDNN'),
+            before.heroSub('rMSSD'),
+            before.tileBand('rMSSD'),
+            before.cell('√(SD1 × SD2)'),
             before.heroSub('rMSSD vs baseline'),
             before.tileBand('rMSSD vs baseline'),
             before.pill('d_ari'),
             before.tileBand('LF/HF')
           ].join(',');
-          H.run('HRV_BANDS._sdnn.good = 68; HRV_BANDS.d_lfhf.hi = 2.3;');
+          var own = JSON.parse(H.run('JSON.stringify([HRV_BANDS._rmssd.good, HRV_BANDS.d_cai.good])'));
+          H.run('HRV_BANDS._rmssd.good = 68; HRV_BANDS.d_cai.good = 68; HRV_BANDS.d_lfhf.hi = 2.3;');
           var after = surfaces(probe);
           var now = [
-            after.heroSub('SDNN'),
-            after.tileBand('SDNN'),
-            after.cell('SDNN'),
+            after.heroSub('rMSSD'),
+            after.tileBand('rMSSD'),
+            after.cell('√(SD1 × SD2)'),
             after.heroSub('rMSSD vs baseline'),
             after.tileBand('rMSSD vs baseline'),
             after.pill('d_ari'),
             after.tileBand('LF/HF')
           ].join(',');
-          var caps = [after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0, H.doc.els.heroBenchHrv.innerHTML.indexOf('reference range from 68 ms') >= 0].join(',');
-          H.run('HRV_BANDS._sdnn.good = 60; HRV_BANDS.d_lfhf.hi = 2.5;');
+          var caps = after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0;
+          H.run('HRV_BANDS._rmssd.good = ' + own[0] + '; HRV_BANDS.d_cai.good = ' + own[1] + '; HRV_BANDS.d_lfhf.hi = 2.5;');
           T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,neutral,neutral,none,good');
           T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,neutral,neutral,none,warn');
-          T.eq('bands · PLANT: and so do the two captions', caps, 'true,true');
+          T.ok('bands · PLANT: and so does the caption', caps);
           /* ── THE GUIDE, THE PAGE CAPTIONS AND THE DRAWN LIMITS · board #19212 F1–F4, #19191 F1–F3 ──
              The guide held its own limits (rMSSD 42 beside a tile at 35) and a formula for scores that the
              source app supplies. Each limit below is built from the live table, so a moved limit reds. */
@@ -245202,7 +245224,7 @@
             return 'ok > ' + mn(b.good) + ' | nm ' + mn(b.warn) + sep + mn(b.good) + ' | cr ≤ ' + mn(b.warn);
           };
           T.eq('guide · rMSSD limits are the tile limits', gRows('rMSSD (ms)'), upRows(B._rmssd, '–'));
-          T.eq('guide · SDNN limits are the tile limits', gRows('SDNN (ms)'), upRows(B._sdnn, '–'));
+          T.ok('#33164 · the guide has no table of limits for SDNN, and says so', guide.indexOf('<th>SDNN (ms)</th>') < 0 && /The app gives no color to the SDNN\./.test(guide));
           T.eq('guide · SDNN Z limits are the tile limits', gRows('SDNN Z'), upRows(B.d_sdnn_z, ' to '));
           T.eq('guide · LF/HF limits are the tile limits', gRows('LF/HF'), 'ok ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi + ' | wn ≥ ' + B.d_lfhf.hi + ' | wn ≤ ' + B.d_lfhf.lo);
           T.eq('guide · Baevsky limits are the tile limits', gRows('Baevsky SI'), 'ok < ' + B.d_si.good + ' | wn ' + B.d_si.good + '–' + B.d_si.warn + ' | cr ≥ ' + B.d_si.warn);
@@ -246518,8 +246540,8 @@
             for (var i = 0; i < all.length; i++) if (all[i][0] === label) return all[i][4];
             return 'row-missing:' + label;
           };
-          T.eq('pulsedex R2 · an SDNN exactly at the ok floor (50) grades ok', rowOf({ sdnn: 50 }, 'SDNN'), 'ok');
-          T.eq('pulsedex R2 · 49 grades warn', rowOf({ sdnn: 49 }, 'SDNN'), 'warn');
+          T.eq('pulsedex R2 · an rMSSD exactly at the ok floor (35) grades ok', rowOf({ rmssd: 35 }, 'rMSSD'), 'ok');
+          T.eq('pulsedex R2 · 34 grades warn', rowOf({ rmssd: 34 }, 'rMSSD'), 'warn');
           T.eq('pulsedex R3 · an HR of exactly 80 bpm grades ok', rowOf({ hr: 80 }, 'HR'), 'ok');
           T.eq('pulsedex R3 · 81 grades warn', rowOf({ hr: 81 }, 'HR'), 'warn');
           T.eq('pulsedex R6 · a coverage of 87 % grades warn, not bad', rowOf({ coverage: 87 }, 'Coverage'), 'warn');
@@ -246562,7 +246584,7 @@
           T.ok('pulsedex F1 · …with the same named reason', !!_rmShort && / · needs ≥5 min$/.test(_rmShort[5]), JSON.stringify(_rmShort));
           T.eq('pulsedex F1 · HR keeps its grade on a short reading, because a mean HR over 54 s is a real reading', _hrShort && _hrShort[4], 'warn');
           T.ok('pulsedex F1 · …and carries no gate note', !!_hrShort && !/needs ≥5 min/.test(_hrShort[5]), JSON.stringify(_hrShort));
-          T.eq('pulsedex F1 control · the same record at 8 min grades SDNN again', _sdLong && _sdLong[4], 'ok');
+          T.eq('pulsedex F1 control · the same record at 8 min gives SDNN no grade either (#33164)', _sdLong && _sdLong[4], 'neutral');
           T.ok('pulsedex F1 control · …and says nothing about a gate', !!_sdLong && !/needs ≥5 min/.test(_sdLong[5]), JSON.stringify(_sdLong));
           var _durRefused = rowIn(
             Object.assign({}, SHORT, {
@@ -246714,7 +246736,7 @@
             var BAND = /in range \(from 35 ms\)/,
               VAL58 = />58<small>ms</;
             T.ok('PULSE-1 control · a 30 min reading prints its rMSSD and the reference band', VAL58.test(full.card('rMSSD')) && BAND.test(full.card('rMSSD')), full.card('rMSSD'));
-            T.eq('PULSE-1 control · …its cards keep their grades, and the page shows no note', [full.tile('SDNN'), full.tile('rMSSD'), full.hero].join(' '), 'good good ');
+            T.eq('PULSE-1 control · …its cards keep their grades, and the page shows no note', [full.tile('Coverage'), full.tile('rMSSD'), full.hero].join(' '), 'good good ');
             var brief = page({ durMin: 0.2, N: 12 });
             T.ok(
               'PULSE-1 · a 12-beat reading keeps its value and loses its band',
@@ -247018,9 +247040,7 @@
                 .join(' | ');
             };
             [
-              ['SDNN (ms)', 'sdnn', ''],
               ['rMSSD (ms)', 'rmssd', ''],
-              ['pNN50', 'pnn50', '%'],
               ['Baevsky SI', 'si', '']
             ].forEach(function (g) {
               var b = bands[g[1]],
@@ -247040,9 +247060,29 @@
               'ok 0.9–1.2 | wn 0.75–0.9 / 1.2–1.5 | cr <0.75 / >1.5 : bad warn warn ok ok warn warn bad'
             );
 
+            // ── #33164 · no published limit fits SDNN, pNN50, SDANN and the SDNN index ──
+            T.ok(
+              '#33164 · the guide has no table of limits for SDNN and pNN50, and says so',
+              !/<th>(SDNN \(ms\)|pNN50)<\/th>/.test(pdGuide) && /no color to the SDNN\./.test(pdGuide) && /no color to the pNN50\./.test(pdGuide)
+            );
+            T.eq('#33164 · the table of limits has no row for them', ['sdnn', 'pnn50', 'sdann', 'rmssd'].filter((k) => k in bands).join(), 'rmssd');
+            [20, 45, 70].forEach(function (v) {
+              [false, true].forEach(function (long) {
+                var p = page({ sdnn: v, dispSd: v, pnn50: v / 5, dispPn: v / 5, sdann: v, sdnnIdx: v, longRec: long }),
+                  where = ' at ' + v + (long ? ' in a long record' : ''),
+                  names = long ? ['SDNN', 'pNN50', 'SDANN', 'SDNN index'] : ['SDNN', 'pNN50'];
+                names.forEach(function (n) {
+                  var row = p.row(n);
+                  T.eq('#33164 · the row ' + n + where + ' has its number, no limit and no grade', [row[1], /\d/.test(row[3]), row[4]].join(' '), (n === 'pNN50' ? v / 5 : v) + ' false neutral');
+                  if (n === 'SDNN index') return;
+                  T.ok('#33164 · …and its card has no grade and no range word', p.tile(n) === 'neutral' && !/range|limit|from \d/.test(p.card(n)), p.card(n));
+                });
+                T.ok('#33164 · the summary compares none of them' + where, /rMSSD/.test(p.sum) && !/SDNN|pNN50|SDANN/.test(p.sum.split('Limits of this reading')[0]), p.sum);
+              });
+            });
+
             // ── #19413 · one limit pair per metric: the table and the tile grade one value alike ──
             [
-              ['sdnn', 'dispSd', 'SDNN', 'SDNN', '≥50', [50, 35, 32]],
               ['rmssd', 'dispRm', 'rMSSD', 'rMSSD', '≥35', [35, 32, 19]],
               ['si', 'si', 'Baevsky SI', 'Baevsky SI', '≤150', [150, 200, 220]]
             ].forEach(function (m) {
@@ -247194,6 +247234,52 @@
               ['HR', 'Mean RR', 'Median RR', 'SDNN', 'rMSSD', 'pNN50', 'NN50', 'SD1', 'SD2', 'SD1/SD2', 'Ellipse Area'].sort().join(', ')
             );
             T.eq('#31431 CONTROL · …and for a short record no note does', notes({ longRec: false }).join(), '');
+
+            // ── #33164 · the result CSV and the SDNN Z ──
+            var csv33 = function (o) {
+              page(o);
+              return new Function('window', 'lastResult', 'pdCsvNote', 'csvDoc', fnOf('_summaryCSV') + 'return _summaryCSV();')(
+                { __summaryRows: Q.sb.__summaryRows },
+                Q.sb.__r,
+                Q.run('pdCsvNote'),
+                (rows) => rows
+              ).filter((x) => /^(SDNN|pNN50|SDANN|SDNN index|rMSSD)$/.test(x[0]));
+            };
+            T.eq(
+              '#33164 · the result CSV keeps each number and leaves the limit and the grade word empty',
+              csv33({ sdnn: 45, rmssd: 41, pnn50: 9, sdann: 33, sdnnIdx: 31, longRec: true }).map((x) => [x[0], x[1], x[3], x[4]].join('|')),
+              ['SDNN|45|long-rec|', 'rMSSD|41|≥35|Good', 'pNN50|9||', 'SDANN|33||', 'SDNN index|31||']
+            );
+            T.eq(
+              '#33164 · …and a short record has no limit for SDNN',
+              csv33({ sdnn: 45 })
+                .filter((x) => x[0] === 'SDNN')
+                .map((x) => [x[1], x[3], x[4]].join('|')),
+              ['45||']
+            );
+            T.eq(
+              '#33164 · a held record keeps the reason in the notes of the CSV',
+              csv33({ durMin: 0.2, N: 12, sdnn: 45, pnn50: 9, sdann: 33, sdnnIdx: 31, longRec: true })
+                .filter((x) => / · needs ≥5 min/.test(x[6]))
+                .map((x) => x[0]),
+              ['pNN50', 'SDANN', 'SDNN index']
+            );
+            T.ok('#33164 · …and not where no value stands', !/needs ≥5 min/.test(csv33({ durMin: 0.2, N: 12, pnn50: null }).filter((x) => x[0] === 'pNN50')[0][6]));
+            var zOwn,
+              zPub = page({ dispSd: 20 });
+            Q.sb.welltoryData = LOG([40, 40, 40]);
+            [48, 50, 52].forEach((v, i) => (Q.sb.welltoryData.rows[i][2] = v));
+            zOwn = page({ dispSd: 20 });
+            Q.sb.welltoryData = null;
+            T.ok('#33164 · SDNN Z has a colour and its limit against own records', zOwn.tile('SDNN Z') === 'bad' && /above −0\.5/.test(zOwn.card('SDNN Z')), zOwn.card('SDNN Z'));
+            T.ok(
+              '#33164 · …and against the published mean the number, the source and no colour',
+              zPub.tile('SDNN Z') === 'neutral' &&
+                />−1\.88</.test(zPub.card('SDNN Z')) &&
+                /against a published mean of 50 ms \(Nunan 2010\), not your own records/.test(zPub.card('SDNN Z')) &&
+                !/0\.5|range/.test(zPub.card('SDNN Z')),
+              zPub.card('SDNN Z')
+            );
 
             // ── PULSE-4 · removed rows are a loss, with or without a clock ──
             T.eq('PULSE-4 control · no loss reads clean', full.line, 'clean signal');

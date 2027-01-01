@@ -432,12 +432,11 @@ function pdNotScored(reason) {
    each held their own literals, so one value took two bands on one page: an SDNN of 32 ms was amber in
    the table and red in the hero. Every surface grades here, and the table prints `norm` from here.
    `up`: ok at or above the first limit, warn at or above the second. `down`: ok at or below the first.
-   `in`: ok inside the first pair, warn outside it (no worse band is claimed). */
+   `in`: ok inside the first pair, warn outside it (no worse band is claimed).
+   SDNN, pNN50, SDANN and the SDNN index have no row, because no published limit fits them. The 50 ms limit
+   of SDNN is for 24-hour records of cardiac patients (Shaffer 2017, doi:10.3389/fpubh.2017.00258). */
 const PD_BANDS = {
-  sdnn: { dir: 'up', ok: 50, warn: 35 },
   rmssd: { dir: 'up', ok: 35, warn: 20 },
-  pnn50: { dir: 'up', ok: 15, warn: 5 },
-  sdann: { dir: 'up', ok: 50, warn: 30 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -539,7 +538,7 @@ function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
   const hold = pdGradeHold(r);
-  const sdnnRange = r.longRec ? 'long-rec' : pdNorm('sdnn');
+  const sdnnRange = r.longRec ? 'long-rec' : '—';
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
      said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
@@ -570,21 +569,14 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    [
-      'SDNN',
-      r.sdnn,
-      'ms',
-      sdnnRange,
-      r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn),
-      r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'
-    ],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, 'neutral', r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'],
     ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
-    ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
+    ['pNN50', r.pnn50, '%', '—', 'neutral', 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
     ...(r.longRec
       ? [
-          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', pdNorm('sdann'), pdBand('sdann', r.sdann), 'SD of 5-min mean-RR (long-recording index)'],
-          ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs (long-recording index)']
+          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR (long-recording index)'],
+          ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs (long-recording index)']
         ]
       : []),
     ['CV', r.cv, '%', '5–12 rest', 'neutral', 'SDNN/MeanRR×100'],
@@ -744,11 +736,13 @@ function renderTable(r) {
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
   /* The same pass serves the two quality holds. There the Clean signal row keeps its grade: it is the row
      that reports the fault. */
+  /* The values with no published limit keep the reason in their note: a short record also limits the value. */
+  const noLimit = (row) => (row[0] === 'pNN50' || row[0] === 'SDANN' || row[0] === 'SDNN index' || (row[0] === 'SDNN' && !r.longRec)) && row[1] != null && row[1] !== '—';
   if (hold)
     for (const row of rows) {
       if (row[0] === 'Clean signal' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
-      if (!row[4] || row[4] === 'neutral') continue;
+      if ((!row[4] || row[4] === 'neutral') && !noLimit(row)) continue;
       row[4] = 'neutral';
       row[5] = row[5] + ' · ' + hold.note;
     }

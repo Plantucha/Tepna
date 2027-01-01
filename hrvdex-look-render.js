@@ -33,7 +33,7 @@
   const CARDS = {
     hrv: ['heart', 'HRV Score', 'HRV Score', '_hrv', 1, '', (r) => file + ', ' + global.hrvHeroTier(r._hrv).tier, { delta: 1 }],
     rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'reference range from 35 ms', { delta: 1, kind: 1 }],
-    sd: ['wave', 'SDNN', 'SDNN', '_sdnn', 1, 'ms', () => 'reference range from 60 ms', { delta: 1, kind: 1 }],
+    sd: ['wave', 'SDNN', 'SDNN', '_sdnn', 1, 'ms', () => 'spread of the beat intervals', { delta: 1, kind: 1 }],
     ari: ['arrow', 'rMSSD vs baseline', 'rMSSD vs baseline', 'd_ari', 2, '', (r) => 'mean of ' + count(r.d_ari_n, 'days before') + ' = 1'],
     mom: ['arrow', 'HRV Momentum', 'HRV Momentum', 'd_hrv_momentum', 4, '/day', (r) => 'slope over 14 days, ' + count(r.d_hrv_momentum_n, 'with a value'), { plus: 1 }],
     stress: ['bars', 'Stress', 'Stress', '_stress', 1, '', () => file + ', ' + app(45), { delta: 1 }],
@@ -766,10 +766,9 @@
     );
   }
 
-  /* ── The Measurement Summary: five numbers with a published range, by fixed rules ─────────────── */
+  /* ── The Measurement Summary: four numbers with a published range, by fixed rules ─────────────── */
   const RANGE = [
     ['rMSSD', 'rMSSD', '_rmssd', 1, 'ms', (v) => v >= band('_rmssd').good, 'range from 35 ms', (v) => v < band('_rmssd').warn],
-    ['SDNN', 'SDNN', '_sdnn', 1, 'ms', (v) => v >= band('_sdnn').good, 'range from 60 ms', (v) => v < band('_sdnn').warn],
     ['LF/HF', 'LF/HF', 'd_lfhf', 2, '', (v) => v > band('d_lfhf').lo && v < band('d_lfhf').hi, 'range 0.4–2.5', () => false],
     ['Baevsky stress index', 'Baevsky SI', 'd_si', 0, '', (v) => v < band('d_si').good, 'range below 150', (v) => v >= band('d_si').warn],
     ['Baevsky adaptation potential', 'BAP (full)', 'd_bap', 2, '', (v) => v <= band('d_bap').good, 'range to 2.10', (v) => v > band('d_bap').warn]

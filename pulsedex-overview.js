@@ -452,6 +452,7 @@ function pxKpiList(r) {
   const prev = hist ? hist.prev : null;
   const vsBase = pxVsBaseline(r, hist);
   let sdz = null,
+    sdzOwn = true,
     sdzSub = 'vs rolling baseline';
   if (hist) {
     const r7 = hist.rows.slice(-7);
@@ -466,9 +467,11 @@ function pxKpiList(r) {
     }
   }
   if (sdz == null) {
-    // population z-score: adult SDNN norm ≈ 50 ms, SD ≈ 16 (Task Force / Nunan 2010)
+    /* The mean of 50 ms and the SD of 16 ms are the short-term norms of Nunan 2010, as Table 6 of Shaffer 2017
+       gives them (doi:10.3389/fpubh.2017.00258). They are no limit for one person, so this z takes no color. */
+    sdzOwn = false;
     sdz = r.dispSd == null ? null : +((r.dispSd - 50) / 16).toFixed(2);
-    sdzSub = 'vs population norm';
+    sdzSub = 'against a published mean of 50 ms (Nunan 2010), not your own records';
   }
   const vei = r.dispRm == null ? null : +(r.dispRm / r.dispHr).toFixed(2);
   /* ∅ `isFinite(null)` is TRUE — the global coerces, and `null`, `''` and `false` all become 0.
@@ -491,12 +494,19 @@ function pxKpiList(r) {
   const left = ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows'].reduce((n, q) => n + (Array.isArray(r[q]) ? r[q].length : 0), 0);
   const pbStrong = !!(r.pb && r.pb.strong);
   const K = [
-    { l: 'SDNN', v: _kn(r.dispSd), s: mid, ref: pxRef('sdnn', 'ms'), c: _triCls(pdBand('sdnn', r.dispSd)), why: r.hrvReason, delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'SDNN', v: _kn(r.dispSd), s: mid, ref: '', c: 'neutral', why: r.hrvReason, delta: D(r.dispSd, 'sdnn'), u: 'ms' },
     { l: 'rMSSD', v: _kn(r.dispRm), s: share || mid, ref: pxRef('rmssd', 'ms'), c: _triCls(pdBand('rmssd', r.dispRm)), why: pair, delta: D(r.dispRm, 'rmssd'), u: 'ms' },
     { l: 'Baevsky SI', v: r.si, s: '', ref: pxRef('si'), c: _triCls(pdBand('si', r.si)), why: rep },
     { l: 'LF/HF', v: r.lfhf, s: '', ref: pxRef('lfhf'), c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)), why: spec },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, ref: 'above 1', c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, ref: 'above −0.5', c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad', why: r.hrvReason },
+    {
+      l: 'SDNN Z',
+      v: sdz != null ? sdz : '—',
+      s: sdzSub,
+      ref: sdzOwn ? 'above −0.5' : '',
+      c: sdz == null || !sdzOwn ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad',
+      why: r.hrvReason
+    },
     {
       l: 'SD1/SD2',
       v: r.sd1sd2,
@@ -554,7 +564,7 @@ function pxKpiList(r) {
       why: spec || 'no-breath-peak',
       u: '/min'
     },
-    { l: 'pNN50', v: _kn(_kpn), s: mid, ref: pxRef('pnn50', '%'), c: _triCls(pdBand('pnn50', _kpn)), why: pair, u: '%' },
+    { l: 'pNN50', v: _kn(_kpn), s: mid, ref: '', c: 'neutral', why: pair, u: '%' },
     {
       l: 'Coverage',
       v: _kn(r.coverage),
@@ -582,7 +592,7 @@ function pxKpiList(r) {
     { l: 'N (beats)', v: r.N == null ? null : Number(r.N).toLocaleString('en-US'), s: 'after the cleaning', c: 'neutral' },
     { l: 'Clean signal', v: r.health, s: 'from the corrected beats only, not from the gaps. About the data, not your health.', c: 'neutral', u: '/100' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'spread of the 5-minute means', ref: pxRef('sdann', 'ms'), c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'spread of the 5-minute means', ref: '', c: 'neutral', u: 'ms' });
 
   // One pass over the built cards, so a card that a later unit adds inherits the hold (the table's shape).
   const hold = pdGradeHold(r);
@@ -717,7 +727,8 @@ function renderKpiGridPx(r) {
 }
 
 // ── MEASUREMENT SUMMARY ────────────────────────────────────────────────────────
-/* Nine values against the ranges of `PD_BANDS`. The words come from the grade of the card, so the summary and
+/* Five values against the ranges of `PD_BANDS`. SDNN, pNN50 and SDANN have no range: the summary names them only
+   when they are absent, with the cause. The words come from the grade of the card, so the summary and
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
 const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };
