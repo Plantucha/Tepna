@@ -565,7 +565,7 @@ export const rules = [
   },
   { at: /\.now>small$/, when: (x) => DOTS[title(x)], t: R('^at #N$'), to: (x) => ['s:#dot|' + DOTS[title(x)].join('|') + '|-1|' + DOTS[title(x)][0]] },
   { at: /(\.lg>span|tl-foot)$/, skip: LIMIT },
-  { at: /\.bars>text$/, skip: 'axis of a chart' },
+  { at: /\.bars>(?:text|\.ax-d2?)$/, skip: 'axis of a chart' },
   { at: /\.how>p$/, skip: LIT },
   { at: /\.scale>span$/, skip: 'axis of a chart' },
   // ── the lines about the loaded rows ──
