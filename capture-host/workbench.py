@@ -284,9 +284,9 @@ def _cut(html: str, name: str) -> str:
     """The text of one top-level function or constant. It ends at the first line that closes it: at
     column 0, or at the end of a line whose next line starts a new one."""
     n = re.escape(name)
-    m = re.search(rf"^(?:async )?function {n}\((?:[^\n]*\}}$|.*?(?:^\}}$| \}}$(?=\n[^\s}}])))", html, re.M | re.S) or re.search(
-        rf"^const {n} *= *(?:[\[{{]$.*?^[\]}}];|.*?;[ \t]*(?://[^\n]*)?$)", html, re.M | re.S
-    )
+    m = re.search(
+        rf"^(?:async )?function {n}\((?:[^\n]*\}}$|.*?(?:^\}}$| \}}$(?=\n[^\s}}])))", html, re.M | re.S
+    ) or re.search(rf"^const {n} *= *(?:[\[{{]$.*?^[\]}}];|.*?;[ \t]*(?://[^\n]*)?$)", html, re.M | re.S)
     if not m:
         raise LookupError(f"monitor.html has no top-level {name}")
     # The monitor keeps the reason for each rule beside it. The page does not send that text to a phone.
