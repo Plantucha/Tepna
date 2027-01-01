@@ -148366,10 +148366,12 @@
         var profWin = { ECGDSP: E, ECGUI: EU };
         var profText = (env.sources && env.sources['ecgdex-profile.js']) || '';
         T.ok('ANTI-VACUITY · the profile source reaches this lane', profText.length > 1000, String(profText.length));
+        var askedBadge = [];
         new Function('window', 'document', 'evBadge', 'localStorage', profText)(
           profWin,
           { getElementById: profEl, addEventListener: noop },
-          function () {
+          function (label) {
+            askedBadge.push(label);
             return '<span class="ev">b</span>';
           },
           win.localStorage
@@ -148429,6 +148431,18 @@
           'neutral',
           'neutral'
         ]);
+        /* Tern #33104 · a card with the name of its source is no registry label, so the badge reads 'Rest HR'. */
+        ['record', 'detected', 'session-mean', 'floor-held'].forEach(function (basis) {
+          askedBadge.length = 0;
+          rmPage(45, true, { rhrEff: 60, hrFloor: 52, hrFloorEpochs: 30, rhrBasis: basis, rhrHoldReason: null });
+          var card = profEl('heroWrap').innerHTML,
+            named = profWin.ECGProfile.restHrLabel({ rhrBasis: basis, hrFloor: 52, hrFloorEpochs: 30, profile: {} });
+          T.eq(
+            'the rest-HR card of the basis ' + basis + ' asks for the badge of "Rest HR" and prints its own name',
+            [askedBadge.indexOf('Rest HR') >= 0, askedBadge.indexOf(named) >= 0, card.indexOf('<div class="rs-label">' + named + '</div>') >= 0],
+            [true, false, true]
+          );
+        });
         /* Tern #21070 — the class of the stability trend is a grade in words, and it names a glycemic risk. */
         var stabPage = function (sev, cls, slope, low) {
           var rr = Object.assign({}, ctrl, {
@@ -199417,6 +199431,11 @@
         var after = strip();
         T.eq('3 · a held strip after a night uses the rate of that night, and says so', [after.rhrEff, after.rhrBasis], [58, 'detected']);
         T.eq('3 · the held strip leaves the saved rate as it was', rec.detected.hrRest, 58);
+        clean();
+        night(50);
+        T.eq('CONTROL · a good night hands on its floor', DPr.getDetected()._floor, 50);
+        night(50, { hrvLowConfidence: true });
+        T.eq('3 · a held night hands on no floor (Tern #33104)', [DPr.getDetected()._floor, DPr.getDetected().hrRest], [undefined, null]);
         clean();
         T.eq(
           '3 · each condition holds the record, and names itself',
