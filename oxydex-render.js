@@ -2575,16 +2575,10 @@ function renderSmartSummary(n) {
   }
   if (n.lcsp) html += ssKPI('Longest still period', cv(n.lcsp.lcspMin, 'min'), 'neutral');
   if (n.stageProxy && n.stageProxy.remProxyMin != null) {
-    // DEEP-AUDIT §7: an IMPLAUSIBLE REM proxy (>30% of the recording — the estimator over-firing on quiet
-    // sleep) must never render as 'good'. The more minutes it claims, the LESS trustworthy it is, so the
-    // old `remProxyMin>=45 ? 'good'` rule graded the failure mode as the healthiest result.
+    /* The minutes have no color: no source gives a limit, and minutes grow with the length of the night.
+       The words "unreliable" and the note are no grade. They stay for a share above 30 % (DEEP-AUDIT §7). */
     var _remImplausible = n.stageProxy.plausible === false;
-    html += ssKPI(
-      'REM ~est',
-      cv(n.stageProxy.remProxyMin, 'min'),
-      _remImplausible ? 'bad' : n.stageProxy.remProxyMin >= 45 ? 'good' : n.stageProxy.remProxyMin >= 20 ? 'warn' : 'bad',
-      _remImplausible ? 'unreliable — see note' : null
-    );
+    html += ssKPI('REM ~est', cv(n.stageProxy.remProxyMin, 'min'), 'neutral', _remImplausible ? 'unreliable — see note' : null);
     /* No page shows an amount of deep sleep (#29889). The row stays with its reason, and the export keeps the field. */
     html += ssKPI('Deep ~est', '—', 'neutral', 'not shown: this app gives no count of deep sleep');
     if (_remImplausible && n.stageProxy.plausibilityNote) {
@@ -2895,24 +2889,10 @@ function nightRowInner(n) {
      holds here for SBII, pRED, DFA, SSI, CDI, RecIdx and OxyCrash, and for the tiles of `nightDetail` and the summary. */
   if (n.sbii) chipsArr.push(nrChip('SBII', nzv(n.sbii.sbii), ''));
   if (n.pred3p) chipsArr.push(nrChip('pRED', nzv(n.pred3p.pred3p, '%'), ''));
-  // DEEP-AUDIT-II §2.2 — ONE band set for DesSev: <5 good · <15 warn · else bad. This chip
-  // carried {10,25} while the metric card used {5,15} and the score used {5,15,30}, so the
-  // same night could read green on the chip and warn on the card beside it. {5,15,30} is
-  // canonical: on the corrected 37-night scale (0.24–17.6 %-min/hr) it separates 26 good /
-  // 10 warn / 1 high, whereas {10,25} collapses the entire corpus into green-or-warn.
-  /* §∅: `null < 5` is TRUE, so a REFUSED desaturation severity painted the reassuring GREEN
-     band — the one answer the night had not earned. `computeDesSev` names its refusal
-     (`record-too-short`, `no-duration`, `event-seconds-absent`), so the chip shows the em-dash
-     under a neutral class and carries that name. A MEASURED 0 keeps its number and its green. */
-  if (n.desSev)
-    chipsArr.push(
-      nrChip(
-        'DesSev',
-        n.desSev.desSev != null ? n.desSev.desSev : '—',
-        n.desSev.desSev == null ? '' : n.desSev.desSev < 5 ? 'g' : n.desSev.desSev < 15 ? 'w' : 'r',
-        n.desSev.desSev == null ? 'refused · ' + (n.desSev.desSevReason || 'reason-absent') : ''
-      )
-    );
+  /* DesSev has no color here and on its tile: 5 and 15 are limits of the AHI, in events per hour, and DesSev is
+     in %-min/hr. §∅: `computeDesSev` names its refusal (`record-too-short`, `no-duration`,
+     `event-seconds-absent`), so the chip then shows the em-dash and carries that name. */
+  if (n.desSev) chipsArr.push(nrChip('DesSev', n.desSev.desSev != null ? n.desSev.desSev : '—', '', n.desSev.desSev == null ? 'refused · ' + (n.desSev.desSevReason || 'reason-absent') : ''));
   // Research-tier chips
   /* §∅: `computeDFA` returns `alpha1: null` on a degenerate fit (fewer than two scales, or a non-finite log
      term), which is its one null path, so the chip shows the em-dash and names it. */
@@ -4271,14 +4251,14 @@ function nightDetail(n, idx) {
     html += metric('pRED-3p', nzv(n.pred3p.pred3p, '%'), '% rec time w/ desat events', '', 'research');
     html += metric('pRED Quintile', n.pred3p.pred3pQ, 'CVD morbidity risk', '', 'research');
   }
-  /* §∅: the twin of the chip above — `null < 5` graded a refusal "good". The tile states the
-     refusal where the unit would go, so the reason is on the surface and not only in the export. */
+  /* §∅: the twin of the chip, with no color. The tile states the refusal where the unit would go, so the
+     reason is on the surface and not only in the export. */
   if (n.desSev)
     html += metric(
       'DesSev',
       n.desSev.desSev != null ? n.desSev.desSev : '—',
       n.desSev.desSev != null ? '%-min/hr (Kulkas)' : 'refused · ' + (n.desSev.desSevReason || 'reason-absent'),
-      n.desSev.desSev == null ? '' : n.desSev.desSev < 5 ? 'good' : n.desSev.desSev < 15 ? 'warn' : 'bad',
+      '',
       'research'
     );
   html += '</div>';

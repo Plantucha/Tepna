@@ -16812,9 +16812,9 @@
         );
         T.ok('SURFACE · and both NAME the refusal they draw, so the em-dash is not mute', (_flat.match(/desSevReason/g) || []).length >= 2, 'fewer than two surfaces read desSevReason');
         T.ok(
-          'SURFACE CONTROL · the measured bands SURVIVE — the fix guards the grading, it does not delete it',
-          /n\.desSev\.desSev < 5 \? 'g'/.test(_flat) && /n\.desSev\.desSev < 5 \? 'good'/.test(_flat),
-          'a measured DesSev lost its good/warn/bad banding'
+          'SURFACE · neither DesSev site compares the value with a limit: 5 and 15 are limits of the AHI',
+          !/desSev\.desSev (?:<|>)/.test(_flat),
+          'a DesSev surface colors the value by a limit again'
         );
       }
     });
@@ -137177,6 +137177,31 @@
           [1, true]
         ]
       );
+      var remTile = (n) => (/<div class="ss-kpi ([a-z]*)"(?:(?!ss-kpi ).)*?REM ~est<\/div>.*?<\/div>(?:<div class="ss-kpi-sub">([^<]*))?/.exec(M.summary(n).replace(/\n/g, ' ')) || []).slice(1);
+      var remNight = (ok) =>
+        night(function (n) {
+          n.stageProxyReason = null;
+          n.stageProxy = Object.assign({}, n.stageProxy, { remProxyMin: 300, plausible: ok, plausibilityNote: ok ? null : 'made-up note' });
+        });
+      T.eq(
+        'the REM minutes have no color, and an unlikely share keeps the word "unreliable" and its note',
+        [remTile(remNight(true)), remTile(remNight(false)), [true, false].map((ok) => M.summary(remNight(ok)).indexOf('⚠ made-up note') > 0)],
+        [
+          ['neutral', undefined],
+          ['neutral', 'unreliable — see note'],
+          [false, true]
+        ]
+      );
+      var guideText = (env.docs && env.docs['OxyDex Reference.html']) || '';
+      T.eq(
+        'the guide calls the pulse limits and the 10 seconds choices of this app, and it gives no bands for DesSev or the O₂-HR efficiency',
+        [
+          guideText.indexOf('The two rates and the 10 seconds are choices of this app.') > 0,
+          /Bands: &lt;5 good/.test(guideText),
+          guideText.indexOf('bands are internal to this app; no published band') >= 0
+        ],
+        [true, false, false]
+      );
       var ownPart = (n) => M.detail(n, 0).slice(M.detail(n, 0).lastIndexOf('<div class="sec-label">Recording</div>'));
       T.eq(
         'the page of a night has the line once under its own tiles, at a low and at a high value',
@@ -137229,18 +137254,38 @@
           n.recIdx = { recoveryIndex: v, riLabel: ['Abrupt', 'Symmetric'][k] };
           n.oxyCrash = Object.assign({}, n.oxyCrash, { oxyCrashRate: v });
           n.rolling = Object.assign({}, n.rolling, { cdi: v });
+          n.stageProxyReason = null;
+          n.stageProxy = Object.assign({}, n.stageProxy, { remProxyMin: [5, 90][k], plausible: true, plausibilityNote: null });
+          n.desSev = { desSev: [1, 40][k], desSevReason: null };
         });
       var noLimit = {
-        summary: ['T88 Time', 'Max HR', 'HR Spikes', 'Duration', 'SOL', 'WASO', 'Osc Windows', 'Mean SpO₂', 'Min SpO₂', 'T95% Time', 'HD94/hr', 'SpO₂ Skew', 'Mean HR', 'Min HR', 'Perfusion Idx'],
+        summary: [
+          'REM ~est',
+          'T88 Time',
+          'Max HR',
+          'HR Spikes',
+          'Duration',
+          'SOL',
+          'WASO',
+          'Osc Windows',
+          'Mean SpO₂',
+          'Min SpO₂',
+          'T95% Time',
+          'HD94/hr',
+          'SpO₂ Skew',
+          'Mean HR',
+          'Min HR',
+          'Perfusion Idx'
+        ],
         // the summary draws these three only for a night with no sleep block from the pulse
         motion: ['Sleep Eff', 'WASO %', 'Pos Shifts'],
         detail: (
           'Δ-Index|SpO₂ CoV|AUC-90 Rate|Pos Shifts|Sleep Eff|WASO|SOL|Ultradian Cycles|AAI|Diverge %|WtDSI|SpO₂ IQR|HR IQR|PB HR Δ|' +
-          'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows|' +
+          'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows|DesSev|' +
           'Mean SpO₂|Min SpO₂|T95|Dip-3/hr|Nadir Count|Nadir Depth|Nadir Recov|Decel Cap|ApEn|Bradycardia|Tachycardia|CRC Index|PB Diverge|' +
           'Coupling|Cond Mean|Cond %|Nadir ›91%|Nadir 90-91%|Nadir 88-89%|Nadir ‹88%|CT‹85|Peak Crossings|Breaths/min'
         ).split('|'),
-        row: ['SBII', 'pRED', 'DFA', 'SSI', 'CDI', 'RecIdx', 'OxyCrash'],
+        row: ['SBII', 'pRED', 'DFA', 'SSI', 'CDI', 'RecIdx', 'OxyCrash', 'DesSev'],
         table: [
           'Mean SpO₂',
           'Min SpO₂',
