@@ -234450,12 +234450,13 @@
       var SRC = env.sources || {},
         js = SRC['glucodex-pages-render.js'] || '',
         parts = SRC['dex-parts-render.js'] || '',
+        around = SRC['dex-around-render.js'] || '',
         D = env.GLUDSP;
       if (!env.GLUUI) {
         T.skip('env.GLUUI wired', 'Node-lane only (run-tests.mjs executes *-render.js headless); the browser lane runs render in iframe rigs so it SKIPs');
         return;
       }
-      var ready = js.length > 5000 && parts.length > 1000 && !!D && !!env.GluDisp && !!env.DexTimeline && !!env.GlucoRegistry && !!env.escapeHTML;
+      var ready = js.length > 5000 && parts.length > 1000 && around.length > 1000 && !!D && !!env.GluDisp && !!env.DexTimeline && !!env.GlucoRegistry && !!env.escapeHTML;
       T.ok('control · the script was read, and its shared parts are here', ready, String(js.length));
       if (!ready) return;
       var UNIT = env.GluDisp.isMmol() ? 'mmol' : 'mgdl';
@@ -234468,7 +234469,9 @@
           title: '',
           body: { dataset: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: (c) => onPaper && c === 'dx-paper' } },
           documentElement: { dataset: {} },
-          addEventListener: function () {},
+          addEventListener: function (k, fn) {
+            (lanes.on = lanes.on || {})[k] = fn;
+          },
           getElementById: function (id) {
             return (els[id] = els[id] || {
               id: id,
@@ -234514,6 +234517,7 @@
           })
         };
         new Function('window', 'document', parts)(w, doc); // it takes the mark of this window
+        new Function('window', 'document', around)(w, doc);
         new Function('window', 'document', src)(w, doc);
         return { P: w.GluPages, els: els, lanes: lanes };
       }
@@ -234635,6 +234639,220 @@
           ['glDays', 'glDayCards', 'glDayNear', 'glDayCharts', 'glDayTables', 'glSwings', 'glMeals', 'glFood', 'glQuality'].map((id) => C.els[id].innerHTML).join(''),
           ''
         );
+
+        /* The mean of each hour of the clock. Day 3 of this record lacks the readings of 14:05, 14:20, 14:35
+           and 14:50. The app fills these four gaps in, so the hour holds 40 minutes of readings. */
+        (function () {
+          var HR = (r, src) => (/id="glHoursHost">([\s\S]*?)<div class="gl-g3"/.exec(draw(src || js, r, MEALS).els.glDays.innerHTML) || ['', ''])[1],
+            rowsIn = (h) =>
+              (h.match(/<tr[ >][\s\S]*?<\/tr>/g) || [])
+                .filter((x) => x.indexOf('scope="row"') > 0)
+                .map((x) => ({
+                  now: x.indexOf('aria-current') > 0,
+                  cells: (x.match(/<t[dh][\s\S]*?<\/t[dh]>/g) || []).map((c) => ({ c: (/class="([^"]*)"/.exec(c) || [])[1] || '', t: text(c.replace(/<small>/g, ' ')).trim() }))
+                })),
+            keep = rec.tMs.map((_, i) => i).filter((i) => [5, 20, 35, 50].indexOf((rec.tMs[i] - T0) / 60000 - (48 + 14) * 60) < 0),
+            rec18 = Object.assign({}, rec, { tMs: keep.map((i) => rec.tMs[i]), vMgdl: keep.map((i) => rec.vMgdl[i]) }),
+            R18 = D.analyze(rec18, null, { mealMarkers: MEALS }),
+            h18 = HR(R18),
+            r18 = rowsIn(h18),
+            want = function (day, hour) {
+              var v = rec18.vMgdl.filter((_, i) => Math.floor((rec18.tMs[i] - T0) / 3600000) === day * 24 + hour);
+              return Math.round(v.reduce((a, b) => a + b, 0) / v.length);
+            };
+          T.eq('18 · one row for each day, with 24 hours and the mean of the day', r18.map((r) => r.cells.length).join(), '26,26,26,26');
+          T.eq('18 · the columns go from 00 to 23', (h18.match(/scope="col">\d\d</g) || []).map((x) => x.slice(-3, -1)).join(), Array.from({ length: 24 }, (_, i) => (i < 10 ? '0' : '') + i).join());
+          T.eq(
+            '18 · each cell of day 1 is the mean of its readings',
+            r18[0].cells
+              .slice(1, 25)
+              .map((c) => c.t)
+              .join(),
+            Array.from({ length: 24 }, (_, i) => want(0, i)).join()
+          );
+          T.eq(
+            '18 · an hour in the hole of day 2 is a dash',
+            r18[1].cells
+              .slice(10, 15)
+              .map((c) => c.t)
+              .join(),
+            [want(1, 9), '–', '–', '–', want(1, 13)].join()
+          );
+          T.ok('18 · CONTROL · the app fills the short gap of day 3', R18.series.gF.indexOf(R18.series.FLAG.GAP) >= 0, '');
+          T.eq('18 · a filled-in gap is no reading: that hour has 40 min and no color', r18[2].cells[15].c + '|' + r18[2].cells[15].t, 'da-part|' + want(2, 14) + ' 40 min');
+          T.eq('18 · the last column is the mean of the day from the result', r18.map((r) => parseInt(r.cells[25].t, 10)).join(), R18.daily.map((d) => Math.round(d.mean)).join());
+          T.eq('18 · only a day with under 23 hours of readings shows its hours', r18.map((r) => (/ (\d+ h)$/.exec(r.cells[25].t) || [])[1] || '-').join(), '-,21 h,-,-');
+          T.eq('18 · one row is the selected day', r18.filter((r) => r.now).length, 1);
+          T.ok('18 · the card has the mark of the mean', h18.indexOf('[Mean glucose]') > 0, '');
+
+          var hot = (v) => (v < 90 ? 0 : v < 108 ? 1 : v < 126 ? 2 : v < 144 ? 3 : 4),
+            full = r18[0].cells.slice(1, 25);
+          T.ok('18 · the color follows the printed mean', full.every((c) => c.c === 'da-q' + hot(+c.t)) && full.some((c) => c.c !== full[0].c), full.map((c) => c.c).join());
+
+          // twelve readings with the mean 89.58: the page prints 90, so the color is that of 90
+          var near18 = Object.assign({}, rec, { vMgdl: rec.vMgdl.map((v, i) => (i >= 36 && i < 48 ? (i < 43 ? 90 : 89) : v)) }),
+            cell18 = rowsIn(HR(D.analyze(near18, null, { mealMarkers: MEALS })))[0].cells[4];
+          T.eq('18 · a mean that prints as a step has the color of that step', cell18.t + ' ' + cell18.c, '90 da-q1');
+
+          var key = R18.daily[2].day,
+            RR = Object.assign({}, R18, { daily: R18.daily.filter((d) => d.day !== key), dailyRefused: { count: 1, days: [{ day: key, n: 283, reason: 'clock-seam' }] } }),
+            rr = rowsIn(HR(RR))[2].cells;
+          T.ok('18 · a refused day gives its reason, no cell and no mean', rr.length === 3 && /clock repeated or skipped an hour/.test(rr[1].t) && rr[2].t === '—', JSON.stringify(rr));
+
+          env.GluDisp.set('mmol');
+          var hm18 = HR(R18),
+            m18 = rowsIn(hm18);
+          env.GluDisp.set('mgdl');
+          T.ok(
+            '18 · in mmol/L each cell has one decimal, and no mg/dL stays',
+            m18[0].cells.slice(1, 25).every((c) => /^\d+\.\d$/.test(c.t)) && hm18.indexOf('mg/dL') < 0 && /under 5 /.test(text(hm18)),
+            m18[0].cells.map((c) => c.t).join()
+          );
+          T.ok('18 · the mean of the day is converted too', /^\d+\.\d$/.test(m18[0].cells[25].t), m18[0].cells[25].t);
+
+          var day1 = rec.tMs.map((_, i) => i).filter((i) => rec.tMs[i] < T0 + 86400000),
+            one18 = HR(D.analyze(Object.assign({}, rec, { tMs: day1.map((i) => rec.tMs[i]), vMgdl: day1.map((i) => rec.vMgdl[i]) }), null, {}));
+          T.ok('18 · one day alone gives the reason and no table', /nothing to compare/.test(one18) && one18.indexOf('<table') < 0, '');
+
+          var page18 = (env.srcHtml || {})['GlucoDex.src.html'] || '';
+          var paper18 = ((env.docs || {})['dex-around.css'] || '').split('@media print')[1] || '';
+          if (!(env.docs || {})['dex-around.css']) T.skip('18 · the table on paper', 'the style file is not in this runner');
+          else
+            T.ok(
+              '18 · on paper no number breaks over two lines',
+              /\.da-table :is\(th, td\) \{[^}]*white-space: nowrap !important/.test(paper18) && /\.da-wide :is\(th, td\) \{[^}]*font-size: 9px !important/.test(paper18),
+              ''
+            );
+          T.ok('18 · the page loads the shared table and its style', page18.indexOf('src="dex-around-render.js"') > 0 && page18.indexOf('href="dex-around.css"') > 0, '');
+          var swap = function (a, b) {
+            if (js.split(a).length !== 2) throw new Error('the planted text is not one time in the file: ' + a);
+            return js.replace(a, b);
+          };
+          /* Low and High (Tern #32909): a word of the sensor is a reading. Day 2 says Low from 02:00 to 04:00 and three
+             times after 05:00, and day 3 says High from 20:00 to 21:00. */
+          var at18 = (d, h) => T0 + (d * 24 + h) * 3600000,
+            say = function (spans) {
+              var side = (ms) => (spans.find((x) => ms >= x[0] && ms < x[1]) || [])[2],
+                left = rec.tMs.map((_, i) => i).filter((i) => !side(rec.tMs[i]));
+              return Object.assign({}, rec, {
+                tMs: left.map((i) => rec.tMs[i]),
+                vMgdl: left.map((i) => rec.vMgdl[i]),
+                censored: rec.tMs.filter(side).map((ms) => ({ tMs: ms, side: side(ms) }))
+              });
+            },
+            SAY = [
+              [at18(1, 2), at18(1, 4), 'low'],
+              [at18(1, 5), at18(1, 5.25), 'low'],
+              [at18(2, 20), at18(2, 21), 'high']
+            ],
+            RL = D.analyze(say(SAY), null, { mealMarkers: MEALS }),
+            hl = HR(RL),
+            low18 = rowsIn(hl),
+            tip = (h, when) => (new RegExp('title="[^"]*' + when + ' · ([^"]*)"').exec(h) || [])[1];
+          T.eq(
+            '18 · an hour of only Low, or only High, shows that word and no color',
+            [low18[1].cells[3], low18[1].cells[4], low18[2].cells[21]].map((c) => c.t + ' ' + c.c).join(),
+            'Low da-word,Low da-word,High da-word'
+          );
+          T.eq('18 · its tip does not say that there is no signal', tip(hl, 'Tue 9 Jun, 02:00'), 'the sensor said Low, with no number');
+          T.ok(
+            '18 · an hour with numbers and Low keeps its mean, shows the word, and has no color',
+            low18[1].cells[6].c === 'da-word' && /^\d+ Low$/.test(low18[1].cells[6].t),
+            JSON.stringify(low18[1].cells[6])
+          );
+          T.ok('18 · its tip gives the minutes of the numbers', /45 min of numbers; the sensor also said Low/.test(tip(hl, 'Tue 9 Jun, 05:00')), tip(hl, 'Tue 9 Jun, 05:00'));
+          T.ok('18 · the legend explains the word, and only when the table has one', /Low or High: the sensor gave this word/.test(hl) && !/the sensor gave this word/.test(h18), '');
+          T.ok('18 · High alone brings the legend too', /the sensor gave this word/.test(HR(D.analyze(say([SAY[2]]), null, {}))), '');
+          var all18 = rowsIn(HR(D.analyze(say([[at18(1, 0), at18(2, 0), 'low']]), null, {})))[1].cells;
+          T.ok(
+            '18 · a day of only Low is not a day with no reading',
+            all18.length === 3 ? /The sensor said Low/.test(all18[1].t) : all18.slice(1, 25).every((c) => c.t === 'Low'),
+            JSON.stringify(all18).slice(0, 200)
+          );
+
+          var cut18 = (r, from, to) => {
+              var k = r.tMs.map((_, i) => i).filter((i) => r.tMs[i] >= from && r.tMs[i] < to);
+              return Object.assign({}, r, { tMs: k.map((i) => r.tMs[i]), vMgdl: k.map((i) => r.vMgdl[i]), t0Ms: r.tMs[k[0]] });
+            },
+            two18 = HR(D.analyze(Object.assign(cut18(rec, T0, at18(1, 0)), { censored: say([[at18(1, 0), at18(2, 0), 'low']]).censored }), null, {}));
+          T.ok('18 · a day of only Low counts as a day with a reading', two18.indexOf('<table') > 0, text(two18).slice(0, 120));
+          var few18 = rowsIn(HR(D.analyze(say([[at18(1, 0.25), at18(2, 0), 'low']]), null, {})))[1].cells;
+          T.ok(
+            '18 · a day with too few numbers says that the sensor also said Low',
+            few18.length === 3 && /^No result: .*\. The sensor also said Low\.$/.test(few18[1].t),
+            JSON.stringify(few18).slice(0, 300)
+          );
+          var none18 = (function () {
+              var k = rec.tMs.map((_, i) => i).filter((i) => rec.tMs[i] < at18(1, 0) || rec.tMs[i] >= at18(2, 0));
+              return HR(D.analyze(Object.assign({}, rec, { tMs: k.map((i) => rec.tMs[i]), vMgdl: k.map((i) => rec.vMgdl[i]) }), null, {}));
+            })(),
+            noneRow = rowsIn(none18)[1].cells;
+          T.eq('18 · an empty day names its cause', noneRow.length + ' ' + noneRow[1].t, '3 No value on this day: the sensor gave no reading.');
+          T.ok('18 · the legend names no cause when no dash is in the table', /no value in this hour</.test(none18), '');
+          var half18 = D.analyze(cut18(rec, at18(0, 12), at18(4, 0)), null, {}),
+            warmDay = rowsIn(
+              HR(
+                Object.assign({}, half18, {
+                  daily: half18.daily.slice(1),
+                  series: Object.assign({}, half18.series, { gF: Array.from(half18.series.gF, (f, i) => (i < 144 ? half18.series.FLAG.WARMUP : f)) })
+                })
+              )
+            )[0].cells;
+          T.eq('18 · the cause of an empty day is not the start of the record', warmDay[1].t, 'No value on this day: warm-up of the sensor, left out.');
+
+          /* Each other dash names its own cause, in its tip and in the legend. */
+          T.eq('18 · a dash in a hole says that the sensor gave no reading', tip(h18, 'Tue 9 Jun, 11:00'), 'the sensor gave no reading');
+          var warm18 = Object.assign({}, R18, {
+              series: Object.assign({}, R18.series, { gF: Array.from(R18.series.gF, (f, i) => (i < 12 ? R18.series.FLAG.WARMUP : i < 24 ? R18.series.FLAG.COMPRESSION : f)) })
+            }),
+            hw = HR(warm18);
+          T.eq(
+            '18 · a warm-up and a pressure low have their own causes',
+            [tip(hw, 'Mon 8 Jun, 00:00'), tip(hw, 'Mon 8 Jun, 01:00')].join(),
+            'warm-up of the sensor, left out,possible pressure low, left out'
+          );
+          T.ok(
+            '18 · the legend names the causes, and no dash says "no signal"',
+            /warm-up of the sensor, left out; possible pressure low, left out; the sensor gave no reading/.test(hw) && !/no signal, or not recorded/.test(hw + h18 + hl),
+            ''
+          );
+
+          /* A record that is longer than one page of rows: the table shows the days of the rows above. */
+          var long18 = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+          for (var q18 = 0; q18 < 20 * 96; q18++) {
+            long18.tMs.push(T0 + q18 * 900000);
+            long18.vMgdl.push(100 + Math.round(8 * Math.sin(q18 / 9)));
+          }
+          var pg = draw(js, D.analyze(long18, null, {}), []),
+            hoursOf = (x) => rowsIn(x).map((r) => r.cells[0].t),
+            above = (x) => (x.match(/<span class="gl-date">[^<]*/g) || []).map((y) => y.split('>')[1]),
+            days18 = () => pg.els.glDays.innerHTML;
+          pg.P.select(2, 40000);
+          var first18 = hoursOf(days18());
+          pg.P.select(18, 40000);
+          var last18 = hoursOf(days18());
+          T.ok('18 · the table follows the days of the rows above', first18.length === 14 && last18.join() === above(days18()).join() && last18.join() !== first18.join(), first18 + ' | ' + last18);
+          pg.lanes.on.click({ target: { closest: (q) => (q === '[data-gl-rows]' ? { dataset: { glRows: '-1' } } : null) } });
+          T.eq('18 · the button of the rows moves the table with them', hoursOf(pg.els.glHoursHost.innerHTML).join(), above(pg.els.glRowsHost.innerHTML).join());
+          T.ok('18 · CONTROL · that button moved the rows', above(pg.els.glRowsHost.innerHTML).join() !== last18.join(), '');
+
+          /* A reading each 7 minutes can put nine readings in one hour. The hour still has 60 minutes. */
+          var seven = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+          for (var s18 = 0; s18 < 700; s18++) {
+            seven.tMs.push(T0 + s18 * 420000);
+            seven.vMgdl.push(100 + (s18 % 5));
+          }
+          T.eq('18 · no hour holds more than 60 min', Math.max(...(HR(D.analyze(seven, null, {})).match(/in (\d+) min/g) || []).map((x) => +x.slice(3, -4))), 60);
+
+          T.ok(
+            '18 · PLANT · a mean over the wrong hour is found',
+            rowsIn(HR(R18, swap('const a = h * 3600,', 'const a = h * 3600 + 3600,')))[0]
+              .cells.slice(1, 25)
+              .map((c) => c.t)
+              .join() !== full.map((c) => c.t).join(),
+            ''
+          );
+        })();
 
         /* The words of the second reader (2026-12-29). Each leg was red on the page before the repair. */
         var foodC = text(draw(js, D.analyze(rec, null, { mealMarkers: [] }), []).els.glFood.innerHTML);
