@@ -267,6 +267,7 @@ ROOT_ANCHORS = {
     "test_verdict.py",
     "test_webmon_nights.py",
     "test_workbench_analysis.py",
+    "test_workbench_evidence.py",
     "test_worn_precedence.py",
     "test_writers_sidecars.py",
 }
