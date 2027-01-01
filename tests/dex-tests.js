@@ -257985,7 +257985,7 @@
           iv.push((o.odd || []).indexOf(i) >= 0 ? 500 : 1000);
           t.push(i + 0.5);
         }
-        var r = D.recordRate(iv, t, absent, 1000, o.rec || 1000);
+        var r = D.recordRate(iv, t, absent, 1000, 'rec' in o ? o.rec : 1000);
         return [r.m, r.reason, r.readShare];
       };
       T.eq('no unread second: the mean holds each interval, and there is no share', rule([], { odd: [5] }), [999.5, null, null]);
@@ -258013,6 +258013,7 @@
       T.eq('…and 99 of 500 is a mean, which covers 40 % of all 1000 seconds', rule([hole, q(700, 798)], { hole: [0, 500] }), [1000, null, 0.397]);
       T.eq('a dropout alone gives no share', rule([hole], { hole: [0, 500] }), [1000, null, null]);
       T.eq('the share divides by the length of the recording, also after the last beat', rule([q(100, 103)], { rec: 2000 })[2], 0.496);
+      T.eq('a recording with no known length: the share divides by the searched seconds', rule([q(100, 103)], { rec: null }), [1000, null, 0.992]);
 
       /* PART 2 · through `analyze` and both exports, on made-up ECG of 30 min. */
       var FS = 130,

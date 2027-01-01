@@ -5906,7 +5906,7 @@
     /* `hr` and the shown `meanRR` leave out the seconds that noise made unreadable (#33258, #33375).
        `meanRR` itself keeps every interval of `_base`, because `cv` divides by it: `cv` then reads the
        same intervals as `sdnn`. So with unread seconds `cv` is NOT `sdnn` / the shown `meanRR`. */
-    const recRate = noInterval ? { m: meanRR, reason: null, readShare: null } : recordRate(_rrMeasured, _rrMeasuredT, cvhrRaw.hrAbsent, (cvhrRaw.hrSeries || []).length, fileSpanSec ?? 0);
+    const recRate = noInterval ? { m: meanRR, reason: null, readShare: null } : recordRate(_rrMeasured, _rrMeasuredT, cvhrRaw.hrAbsent, (cvhrRaw.hrSeries || []).length, fileSpanSec);
     const hr = recRate.m == null ? null : +(60000 / recRate.m).toFixed(1),
       meanRRShown = recRate.m == null ? null : +recRate.m.toFixed(1);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
