@@ -42,6 +42,7 @@
         "epoch": 0,
         "tMs": 1767308400000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -49,6 +50,7 @@
         "epoch": 1,
         "tMs": 1767308430002,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       }
@@ -126,7 +128,7 @@
         "deep": 0
       },
       "excludedByHole": 0,
-      "detections": 0,
+      "detections": null,
       "stagedEpochs": 0,
       "shortEpochs": 0,
       "noBaselineEpochs": 0,
@@ -136,7 +138,7 @@
     "swaReason": "no-staged-epoch",
     "swaPeriods": [],
     "swaPopulation": {
-      "stretches": 0,
+      "stretches": null,
       "measured": 0,
       "excluded": 0
     },

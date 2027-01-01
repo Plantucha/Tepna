@@ -83,6 +83,8 @@
     'every-staged-epoch-too-short': 'every light or deep epoch is too short to hold a spindle',
     'no-eligible-staged-epoch': 'each light or deep epoch is too short or has no signal level to compare with',
     'no-spindle-answer': 'this summary carries no spindle answer',
+    'no-epoch-of-stage': 'this night has no epoch of this stage',
+    'no-spectrum-in-stage': 'no epoch of this stage has a spectrum',
     'no-epoch-bands': 'the band powers and the stages do not cover the same epochs',
     'no-sleep-onset': 'sleep never began in this recording',
     'under-two-nrem-stretches': 'under two NREM stretches are long enough to measure, so there is no trend',
