@@ -235200,6 +235200,134 @@
             )[0].cells;
           T.eq('18 · the cause of an empty day is not the start of the record', warmDay[1].t, 'No value on this day: warm-up of the sensor, left out.');
 
+          /* 19 · A usual day (Tern #32924): a Low or High value that hides an edge breaks the band there. Twelve days at
+             15 minutes, so each half hour holds 24 readings. */
+          var card19 = (h, title) => h.split('<div class="card gl-card">').filter((c) => c.indexOf('<div class="card-h">' + title) === 0)[0] || '';
+          var usual19 = function (spans, src, file) {
+              var r = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic', censored: [] };
+              for (var i = 0; i < 12 * 96; i++) {
+                var h = (i % 96) / 4,
+                  hit = spans.find((s) => h >= s[0] && h < s[1] && Math.floor(i / 96) < s[2]);
+                if (hit) r.censored.push({ tMs: T0 + i * 900000, side: hit[3] });
+                else {
+                  r.tMs.push(T0 + i * 900000);
+                  r.vMgdl.push(110 + Math.round(9 * Math.sin(i / 7) + 6 * Math.sin(i / 31)));
+                }
+              }
+              var p = draw(src || js, Object.assign(D.analyze(r, null, {}), file || {}), []);
+              return {
+                p: p,
+                days: card19(p.els.glDays.innerHTML, 'A usual day'),
+                one: card19(p.els.glDayCharts.innerHTML, 'This day on a usual day')
+              };
+            },
+            /* The half hours that a class of path covers, and the lowest place of its points. */
+            cover = function (h, cls) {
+              var on = [],
+                low = 0;
+              (h.match(new RegExp('<path class="' + cls + '" d="[^"]*"', 'g')) || []).forEach((d) => {
+                var pts = d
+                    .replace(/.* d="M|Z?"$/g, '')
+                    .split('L')
+                    .map((q) => q.split(' ').map(Number)),
+                  xs = pts.slice(0, cls === 'ln' ? pts.length : pts.length / 2).map((q) => ((q[0] - 40) / W19) * 48),
+                  one = xs.length === 2 && Math.abs(xs[0] - Math.round(xs[0])) < 0.2;
+                low = Math.max.apply(null, [low].concat(pts.map((q) => q[1])));
+                (one ? xs.slice(0, 1) : xs.map((x) => x - 0.5)).forEach((x) => on.push(Math.round(x)));
+              });
+              return { off: Array.from({ length: 48 }, (_, k) => k).filter((k) => on.indexOf(k) < 0), low: low };
+            },
+            clean19 = usual19([]),
+            W19 = +(/<svg[^>]*viewBox="0 0 (\d+)/.exec(clean19.days) || [])[1] - 50,
+            LOW19 = [
+              [2, 4, 2, 'low'],
+              [5, 5.5, 4, 'low'],
+              [6, 6.5, 7, 'low'],
+              [7, 7.5, 12, 'low']
+            ],
+            HIGH19 = [
+              [20, 21, 2, 'high'],
+              [22, 22.5, 4, 'high']
+            ],
+            lo19 = usual19(LOW19),
+            hi19 = usual19(HIGH19);
+          T.eq('19 · control · with no such value the line and the two bands cover the day', ['ln', 'band', 'band2'].map((c) => cover(clean19.days, c).off.length).join(), '0,0,0');
+          T.eq(
+            '19 · Low: the light band, the dark band and the line each break only where one of their numbers is absent',
+            ['band', 'band2', 'ln'].map((c) => cover(lo19.days, c).off.join()),
+            ['4,5,6,7,10,12,14', '10,12,14', '12,14']
+          );
+          T.eq(
+            '19 · High: the same at the upper edge',
+            ['band', 'band2', 'ln'].map((c) => cover(hi19.days, c).off.join()),
+            ['40,41,44', '44', '']
+          );
+          T.eq(
+            '19 · One Day has the same two bands',
+            [lo19, hi19].map((x) => ['band', 'band2'].map((c) => cover(x.one, c).off.join()).join('|')),
+            ['4,5,6,7,10,12,14|10,12,14', '40,41,44|44']
+          );
+          var pieces = (h, cls) =>
+            (h.match(new RegExp('<path class="' + cls + '" d="[^"]*"', 'g')) || []).map((d) => {
+              var xs = (d.match(/[ML][\d.]+/g) || []).map((q) => +q.slice(1));
+              return ((Math.max.apply(null, xs) - Math.min.apply(null, xs)) / W19) * 48;
+            });
+          T.eq('19 · a break is a break: no piece runs over an absent half hour', ['band', 'band2', 'ln'].map((c) => pieces(lo19.days, c).length).join(), '5,4,3');
+          T.ok(
+            '19 · one half hour between two breaks has the width of that half hour',
+            ['band', 'band2', 'ln'].every((c) => Math.abs(Math.min.apply(null, pieces(lo19.days, c)) - 1) < 0.05),
+            JSON.stringify(pieces(lo19.days, 'ln'))
+          );
+          T.ok(
+            '19 · no point of a band lies below the axis',
+            [lo19.days, lo19.one, hi19.days, hi19.one].every((h) => ['band', 'band2'].every((c) => cover(h, c).low > 0 && cover(h, c).low <= 174)),
+            [lo19.days, hi19.days].map((h) => cover(h, 'band').low).join()
+          );
+          T.eq(
+            '19 · the caption names the word that hides the number, and only when one does',
+            [lo19.days, hi19.days, usual19(LOW19.concat(HIGH19)).days, lo19.one, hi19.one, clean19.days, clean19.one].map((h) => (/A band[^.]*\./.exec(text(h)) || [''])[0]),
+            [
+              'A band or the line breaks where a Low value of the sensor hides its number.',
+              'A band or the line breaks where a High value of the sensor hides its number.',
+              'A band or the line breaks where a Low or High value of the sensor hides its number.',
+              'A band breaks where a Low value of the sensor hides its number.',
+              'A band breaks where a High value of the sensor hides its number.',
+              '',
+              ''
+            ]
+          );
+          T.ok('19 · one Low value that hides no number brings no such sentence', !/A band/.test(text(usual19([[3, 3.25, 1, 'low']]).days)), '');
+          var noBand = (x) => (/No bands\.[^.]*\./.exec(text(x)) || [''])[0],
+            few19 = Array.from({ length: 48 }, (_, b) => ({ h: b / 2, n: 4, p10: 90, p25: 95, p50: 100, p75: 105, p90: 110 })),
+            lowAll = usual19([[0, 24, 7, 'low']]);
+          T.eq(
+            '19 · a day with no band names its true cause',
+            [noBand(lowAll.days), noBand(lowAll.one), noBand(usual19([], js, { hourly: few19 }).days)],
+            [
+              'No bands. In each half hour, a Low value of the sensor hides the numbers, or there are fewer than 10 readings.',
+              'No bands. In each half hour, a Low value of the sensor hides the numbers, or there are fewer than 10 readings.',
+              'No bands. Each half hour of the day has fewer than 10 readings.'
+            ]
+          );
+          var lineOnly = usual19([[0, 24, 4, 'low']]);
+          T.ok(
+            '19 · when only the line is left, All Days draws it and One Day gives the reason',
+            cover(lineOnly.days, 'ln').off.length === 0 && noBand(lineOnly.days) === '' && /^No bands\. In each half hour, a Low/.test(noBand(lineOnly.one)),
+            noBand(lineOnly.one)
+          );
+          var lane19 = (x) => x.p.lanes.at('u').absent.map((q) => q.a / 1800 + ' ' + q.reason);
+          T.eq(
+            '19 · the time line names the word where the middle value is absent',
+            [lane19(lo19), lane19(hi19), lane19(usual19([[22, 22.5, 7, 'high']]))],
+            [['12 hidLow', '14 hidLow'], [], ['44 hidHigh']]
+          );
+          T.eq('19 · and it keeps the reason of a half hour with few readings', lane19(usual19([], js, { hourly: few19 })).slice(0, 2), ['0 few', '1 few']);
+          T.ok(
+            '19 · the page has words for the two reasons',
+            ['hidLow', 'hidHigh'].every((k) => js.indexOf(k + ": '") > 0),
+            ''
+          );
+
           /* Each other dash names its own cause, in its tip and in the legend. */
           T.eq('18 · a dash in a hole says that the sensor gave no reading', tip(h18, 'Tue 9 Jun, 11:00'), 'the sensor gave no reading');
           var warm18 = Object.assign({}, R18, {
