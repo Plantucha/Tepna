@@ -331,11 +331,13 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
     var why =
       r === 'no-overlap'
         ? 'no recorded overlap to score'
-        : r === 'no-surge-population'
-          ? 'no autonomic surge in the overlap'
-          : a && a.total && a.total.desat === 0
-            ? 'no desaturation in the overlap'
-            : 'below the chance null';
+        : r === 'overlap-length-unknown'
+          ? 'the length of the shared time is not known'
+          : r === 'no-surge-population'
+            ? 'no autonomic surge in the overlap'
+            : a && a.total && a.total.desat === 0
+              ? 'no desaturation in the overlap'
+              : 'below the chance null';
     return { value: '—', why: why };
   }
 
@@ -722,7 +724,7 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
   function _confirmedEventsTile(a) {
     var below = !!(a.nullModel && a.nullModel.belowChance);
     var hours = a.overlapHours != null ? a.overlapHours + ' h overlap' : 'overlap not stated';
-    if (a.confirmedAHIReason != null) return { value: String(a.findings.length), sub: _ahiText(a).why + ' · ' + hours };
+    if (a.confirmedAHIReason != null) return { value: String(a.findings.length), sub: _ahiText(a).why + (a.confirmedAHIReason === 'overlap-length-unknown' ? '' : ' · ' + hours) };
     var p = a.nullModel && a.nullModel.pAtLeastObserved != null ? a.nullModel.pAtLeastObserved : null;
     if (!below) return { value: String(a.findings.length), sub: hours };
     return { value: a.findings.length + ' (unconfirmed)', sub: (p != null ? 'p(spurious)=' + p : 'p(spurious) not published') + ' · ' + hours };
@@ -780,7 +782,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
         var frac = oc.recordedFrac;
         var ocVal = frac == null ? '—' : Math.round(100 * frac) + '%';
         var ocSub =
-          oc.recordedHours + ' of ' + oc.envelopeHours + ' h · ' + (oc.basis === 'recorded' ? 'declared by ' + (oc.declaredBy || []).join(' + ') : 'envelope basis — no node declared coverage');
+          (oc.recordedHours == null ? 'unknown' : oc.recordedHours) +
+          ' of ' +
+          oc.envelopeHours +
+          ' h · ' +
+          (oc.basis === 'recorded' ? 'declared by ' + (oc.declaredBy || []).join(' + ') : 'envelope basis — no node declared coverage');
         // warn only when the denominator is materially incomplete; the index rests on that much data.
         var ocTone = frac == null ? 'neutral' : frac < 0.5 ? 'warn' : 'neutral';
         k.push(kpi('Overlap coverage', ocVal, ocSub, ocTone, 'overlap_coverage'));
@@ -1397,9 +1403,11 @@ body.light #exportBtn{ background:rgba(88,166,255,.12); color:#2563eb; border-co
                  or the figure did not clear the chance null and is withheld from the reconciliation. */
                   a.confirmedAHIReason === 'no-surge-population'
                   ? 'The overlap held no autonomic surge, so no desaturation could be confirmed and there is nothing to reconcile; the device figure stands alone.'
-                  : a.confirmedAHI != null
-                    ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
-                    : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
+                  : a.confirmedAHIReason === 'overlap-length-unknown'
+                    ? 'The length of the shared time is not known, so there is no confirmed index to reconcile; the device figure stands alone.'
+                    : a.confirmedAHI != null
+                      ? 'The confirmed index (' + a.confirmedAHI + '/h) did not clear the chance null, so it is withheld from this reconciliation; the device figure stands alone.'
+                      : 'No desat⟷surge confirmation overlapped this night; the device figure stands alone as the apnea reference.';
         cards.push(
           findingCard(
             'Device-scored AHI (reference)',

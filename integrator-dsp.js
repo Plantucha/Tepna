@@ -3130,11 +3130,11 @@ function _overlapCoverage(oxyRecs, cardiacRecs, u, totHrs) {
   var envHrs = declaredBy.length ? _desatUnion(oxyRecs, cardiacRecs, { envelopeOnly: true }).hours : totHrs;
   return {
     basis: declaredBy.length ? 'recorded' : 'envelope',
-    recordedHours: +totHrs.toFixed(2),
-    envelopeHours: +envHrs.toFixed(2),
+    recordedHours: totHrs == null ? null : +totHrs.toFixed(2), // null: shared time of unknown length
+    envelopeHours: envHrs == null ? null : +envHrs.toFixed(2),
     // How much of the bracket was actually recorded. Null rather than 1 when the envelope is zero —
     // a ratio with no denominator is unknown, not complete.
-    recordedFrac: envHrs > 0 ? +(totHrs / envHrs).toFixed(3) : null,
+    recordedFrac: totHrs != null && envHrs > 0 ? +(totHrs / envHrs).toFixed(3) : null,
     segments: u && u.merged ? u.merged.length : 0,
     declaredBy: declaredBy.sort()
   };
@@ -3266,21 +3266,33 @@ function fuseApneaEvents(recs, dtMs, gate) {
   //    night overlapping two cardiac recordings is counted ONCE — no
   //    double-counting of events and no inflated AHI denominator. ────────────
   var _u = _desatUnion(oxy, cardiac);
+  /* ∅ An oximeter file with one reading has no length. When that reading lies inside the heart recording, the
+     two share time of unknown length (`pairOverlap` gives `overlapMin: null`). That is not "no overlap", so it
+     has its own reason, and its hours are null and not 0. */
+  var _lengthUnknown =
+    !_u.merged.length &&
+    oxy.some(function (o) {
+      return cardiac.some(function (c) {
+        var p = pairOverlap(o, c);
+        return !!p && p.overlapMin == null;
+      });
+    });
+  var _noHoursReason = _lengthUnknown ? 'overlap-length-unknown' : 'no-overlap';
   if (!_u.merged.length)
     return {
       findings: [],
       confirmedAHI: null,
       /* ∅ A1 (Tern batch 73) — a null index says WHY on every path, so the card and the KPI can
          explain the dash instead of printing a 0 or inventing a verdict. */
-      confirmedAHIReason: 'no-overlap',
+      confirmedAHIReason: _noHoursReason,
       confirmedAHIReportable: false,
       // Same key on this path as on the fused one, so a reader never branches on its presence.
       contributions: null,
-      overlapHours: 0,
+      overlapHours: _lengthUnknown ? null : 0,
       // Same block on the no-overlap path so a reader never has to branch on its presence. A zero
       // recorded union with a NON-zero envelope is exactly the case worth seeing: the recordings
       // bracketed each other but never ran at the same time.
-      overlapCoverage: _overlapCoverage(oxy, cardiac, _u, 0),
+      overlapCoverage: _overlapCoverage(oxy, cardiac, _u, _lengthUnknown ? null : 0),
       apneaAuthority: _deviceScoredAuthority(recs, null, oxy),
       desatObserver: desatObserver,
       matched: { desat: 0, surge: 0 },
@@ -3296,7 +3308,7 @@ function fuseApneaEvents(recs, dtMs, gate) {
         belowChance: true,
         surgeRatePerHr: null,
         directionalWindowSec: leadMaxSec + trailMaxSec,
-        reason: 'no-overlap'
+        reason: _noHoursReason
       },
       coupling: null
     };

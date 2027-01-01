@@ -19469,6 +19469,26 @@
       T.eq('AR-1 · no common time: the reason is no-overlap', apart && apart.confirmedAHIReason, 'no-overlap');
       T.eq('AR-1 · …and the p-value is null, not 1', nm(apart).pAtLeastObserved, null);
       T.eq('AR-1 · …and belowChance does not change', nm(apart).belowChance, true);
+      /* An oximeter file with one reading, inside the heart recording: shared time of unknown length, and not
+         "no overlap". `apart` above is the control, with a measured 0. */
+      var oneAt = function (ms) {
+        var o = rec('OxyDex', [ds[0]]);
+        o.t0Ms = o.endMs = ms;
+        o.coverage = { kind: 'sparse', segments: [{ startMs: ms, durSec: null }] };
+        return o;
+      };
+      var heart = rec('ECGDex', []);
+      var one = RF([oneAt(t0 + H), heart, rec('MotionDex', [])], {}).apnea;
+      T.eq('one reading inside the heart recording: the length is unknown', one && one.confirmedAHIReason, 'overlap-length-unknown');
+      T.eq('…the null model gives the same reason', nm(one).reason, 'overlap-length-unknown');
+      T.eq('…the hours are null, and not 0', JSON.stringify([one.overlapHours, one.overlapCoverage.recordedHours, one.overlapCoverage.recordedFrac]), '[null,null,null]');
+      T.eq('…and no index', JSON.stringify([one.confirmedAHI, one.confirmedAHIReportable, one.findings.length]), '[null,false,0]');
+      var outside = RF([oneAt(t0 + 20 * H), heart, rec('MotionDex', [])], {}).apnea;
+      T.eq(
+        'CONTROL · one reading outside the heart recording is a measured 0',
+        JSON.stringify(outside && [outside.confirmedAHIReason, outside.overlapHours, outside.overlapCoverage.recordedHours]),
+        '["no-overlap",0,0]'
+      );
       // CONTROL — surges 5 min after each desat confirm nothing, and the null still ran: the p stays.
       var far = [];
       for (i = 0; i < 12; i++) far.push(surge(t0 + i * 600000 + 300000));
@@ -19489,6 +19509,7 @@
         tNone = CT(none);
       T.eq('AR-1 · tile · no surge prints the reason, and no p-value', tNo.sub, 'no autonomic surge in the overlap · ' + noSurge.overlapHours + ' h overlap');
       T.eq('AR-1 · tile · no common time prints the reason, and no p-value', tApart.sub, 'no recorded overlap to score · 0 h overlap');
+      T.eq('one reading · tile · the reason once, and no hours', CT(one).sub, 'the length of the shared time is not known');
       T.ok('AR-1 · tile · a refused index is not "unconfirmed"', tNo.value === '0' && tApart.value === '0', tNo.value + ' / ' + tApart.value);
       T.ok('AR-1 · tile · CONTROL · a night that ran the null prints its p', /^p\(spurious\)=0?\.?\d/.test(tNone.sub) && tNone.value === '0 (unconfirmed)', tNone.value + ' | ' + tNone.sub);
     });
