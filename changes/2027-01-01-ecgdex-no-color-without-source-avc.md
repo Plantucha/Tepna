@@ -16,3 +16,4 @@ date: 2027-01-01
 - The guide has no color bands for rMSSD now.
 - The guide gives no apnea likelihood for the surges index now. Our own test did not confirm that link.
 - The page now says "app estimate" in place of "age norm" and "typical for age".
+- The summary CSV copies these rows. So its range and status cells change for the same eight numbers, and each number in the file stays.
