@@ -52998,7 +52998,7 @@
       var lane = new Function('TrioGPU', 'ranLane', 'window', page.slice(page.indexOf('  window.__trioLane = '), page.indexOf('  window.__trioRunSync = ')) + '\nreturn window.__trioLane();');
       T.eq('🔴 a device lost after the run does not rename its lane', lane({ ready: false }, 'webgpu', {}), 'webgpu');
       T.eq('before a run the device answers', JSON.stringify([lane({ ready: true }, null, {}), lane({ ready: false }, null, {})]), JSON.stringify(['webgpu', 'cpu-pool']));
-      T.ok('the GPU lane is named after the result is built', /assembleResult\(dyn, rest, rhoS, real\); if \(GPU_OK\) ranLane = 'webgpu';/.test(flat));
+      T.ok('the GPU lane is named after the result is built', /assembleResult\(dyn, rest, rhoS, real, GPU_OK\); if \(GPU_OK\) ranLane = 'webgpu';/.test(flat));
     });
 
     group('sensor-trio pages · the worker sends its full answer, a companion is kept, and a resume mixes no two sweeps (Avocet #26088)', 'sensor-trio · power-repairs', function (T) {
