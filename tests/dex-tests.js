@@ -231357,6 +231357,11 @@
       var at = (text) => js.indexOf(text);
       T.eq('2p · the charts hear about the paper colors one time before the print and one time after it', js.split("new Event('dx-ink')").length - 1, 2);
       T.ok('2p · CONTROL · the first of the two comes after the paper class', at("classList.add('dx-paper')") > 0 && at("new Event('dx-ink')") > at("classList.add('dx-paper')"));
+
+      /* Letter paper is 67 px shorter than A4. The cards above the night chart give up their empty space, or the chart goes to page 2. */
+      var page1 = (/@media print \{\s*body\.dx-paper main #ovTiles[\s\S]*?\n\}/.exec(env.srcHtml['ECGDex.src.html'] || '') || [''])[0];
+      T.ok('2p · ECGDex prints its number cards at the height of their text', /#ovTiles \{[^}]*grid-auto-rows:\s*auto/.test(page1) && /#ovTiles \.ov-tile \{[^}]*min-height:\s*0/.test(page1));
+      T.ok('2p · ECGDex prints the rows of the night chart close together', /#nightTl \.tl-name \{[^}]*padding-top:\s*3px;[^}]*padding-bottom:\s*3px/.test(page1));
       [
         ['cpapdex-app.js', /addEventListener\('dx-ink'[\s\S]{0,80}drawOlderCharts\(document\.body\)/],
         ['glucodex-app.js', /addEventListener\('dx-ink'[\s\S]{0,260}SCOPE\.draw\(\);\s*SCOPE\.drawMini\(\)/]
