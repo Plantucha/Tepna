@@ -416,7 +416,7 @@ time-domain blend weight 0.3 (per Charlton 2016) &#xB7; abstains below conf 0.28
 <tr class="nm"><td>MAE</td><td class="nr">1.10 br/min (95% CI 0.96&#x2013;1.27), at 100% coverage</td></tr>
 <tr class="nm"><td>Within 2 br/min</td><td class="nr">90.8% of epochs (97.2% at 70% coverage, MAE 0.63)</td></tr>
 <tr class="nm"><td>Null baseline</td><td class="nr">Predicting the corpus median scores MAE 1.64 on the same epochs</td></tr>
-</table></div><div class="fn">Validated on a <strong>single subject</strong> &#x2014; that is why the tier is <em>emerging</em>, not validated. Posture robustness is untested: the validation corpus spans essentially one posture, and no posture claim is made.</div>
+</table></div><div class="fn">Validated on a <strong>single subject</strong> &#x2014; that is why the tier is <em>emerging</em>, not validated. Posture robustness is untested: the validation corpus spans essentially one posture, and no posture claim is made. The comparison used the ridge rate for all epochs. Below 12 br/min, MotionDex now gives the rate of the autocorrelation peak, and the comparison does not cover it.</div>
 <span class="ev-corner ev-emerging" title="Emerging &#x2014; Respiratory rate &#x2014; chest-ACC spectral ridge tracking (Viterbi), validated against CPAP flow on 14 scored nights of 49 paired; single subject"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh"><div class="mi"><span class="ma">Effort amplitude</span><span class="mf">Effort Waveform RMS</span></div><span class="mt tr">Research</span></div>
@@ -455,7 +455,7 @@ epochs with &lt; 3 samples read null and leave the denominator</div></div><div c
   <tbody>
     <tr><td class="fmt-m">Activity counts, movement index, immobile time</td><td><span style="color:var(--teal)">&#x25CF; Measured</span></td><td>Direct statistics on the magnitude of the recorded stream. They do not change with the sensor frame. A turn at constant magnitude gives no count</td></tr>
     <tr><td class="fmt-m">Signal quality (SQI)</td><td><span style="color:var(--teal)">&#x25CF; Measured</span></td><td>Direct detector fractions (clip / flatline / sensor-off)</td></tr>
-    <tr><td class="fmt-m">Respiratory rate</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Validated against CPAP flow: 14 scored nights of 49 paired, 8,057 epochs, MAE 1.10 br/min &#x2014; single subject</td></tr>
+    <tr><td class="fmt-m">Respiratory rate</td><td><span style="color:var(--amber,#F5A623)">&#x25D0; Emerging</span></td><td>Validated against CPAP flow: 14 scored nights of 49 paired, 8,057 epochs, MAE 1.10 br/min &#x2014; single subject. The comparison used the older rate below 12 br/min</td></tr>
     <tr><td class="fmt-m">Supine time (body position)</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental</span></td><td>Gravity angles measured; posture names an uncalibrated-frame convention</td></tr>
     <tr><td class="fmt-m">Effort amplitude, effort present</td><td><span style="color:var(--orange,#E8714A)">&#x25CB; Experimental</span></td><td>Accelerometer surrogate; uncalibrated floor and scale</td></tr>
     <tr><td class="fmt-m">Upright time, lateral time</td><td><span style="color:var(--text3)">&#x2014; Declared, not implemented</span></td><td>Registry declarations with no compute site; they reach no export and no surface</td></tr>
