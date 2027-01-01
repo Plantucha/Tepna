@@ -451,7 +451,7 @@
          apneas at AHI's thresholds. Now 'CVHR/h', the quantity actually computed, and `neutral`:
          colouring it would need a validated cut-point, which is exactly what §9 could not find. */
       r.longRec && !r.ambulatory
-        ? { v: r.cvhr.index, why: r.cvhr.reason, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
+        ? { v: r.cvhr.index, why: r.cvhr.reason, code: r.cvhr.reason, fmt: (v) => v.toFixed(0), label: 'CVHR/h', cls: () => 'neutral' }
         : { v: r.dfa1, why: r.dfa1Reason, fmt: (v) => v.toFixed(2), label: 'DFA α1', cls: (v) => (v >= 0.9 && v <= 1.2 ? 'ok' : 'warn') }
     ];
     if (r.hrvLowConfidence) for (const s of subs) s.cls = () => 'neutral';
@@ -461,7 +461,9 @@
       /* Owner ruling 2026-11-27: a measurement that FAILED draws its chip with a dash and the reason.
          A value that does not exist has no reason, and it draws no chip. */
       if (absent && !s.why) return;
-      const why = absent ? `<div class="rs-label">${escTxt(s.why)}</div>` : '';
+      /* A cause that is a code shows in the words of the night card, which escapes them. */
+      const said = s.code && window.ECGNight ? window.ECGNight.why(s.code) : escTxt(s.why);
+      const why = absent ? `<div class="rs-label">${said}</div>` : '';
       subsHtml += `<div class="readiness-subscore">${typeof evBadge === 'function' ? evBadge(s.label) : ''}<div class="rs-val ${absent ? 'neutral' : s.cls(s.v)}">${absent ? '—' : s.fmt(s.v)}</div><div class="rs-label">${s.label}</div>${why}</div>`;
     });
 

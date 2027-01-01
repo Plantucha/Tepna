@@ -28,7 +28,7 @@
     'untrusted-beats': 'mostly replaced or removed beats',
     'settling-edge': 'start of the recording while the sensor settles',
     'end-cut': 'end of the recording, left out as a precaution',
-    'cvhr-exclusion-covers-most-of-span': 'too much of the recording is close to a dropout',
+    'cvhr-exclusion-covers-most-of-span': 'more than half of the recording is too close to a stretch with no usable beat',
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
     'clock-seam': 'the clock jumps here'

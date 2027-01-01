@@ -88100,9 +88100,9 @@
       var src = String((env.sources || {})['ecgdex-profile.js'] || '');
       T.ok('ANTI-VACUITY · ecgdex-profile.js reaches this lane as text', src.length > 5000, src.length + ' chars');
       if (!src) return;
-      var hero = function (over) {
+      var hero = function (over, night) {
         var wrap = { innerHTML: '', style: {}, classList: { add: function () {}, remove: function () {} } };
-        var w = { ECGUI: env.ECGUI, addEventListener: function () {} };
+        var w = { ECGUI: env.ECGUI, addEventListener: function () {}, ECGNight: night };
         new Function('window', 'document', 'localStorage', src)(
           w,
           {
@@ -88183,6 +88183,13 @@
         T.ok(f[0] + ' that failed draws a dash with no grade', /<div class="rs-val neutral">—<\/div>/.test(c), c || 'no chip');
         T.ok('…and its reason, escaped', c.indexOf('<div class="rs-label">' + f[2] + '</div>') >= 0, c || 'no chip');
       });
+      var inWords = {
+        why: function (c) {
+          return 'WORDS(' + c + ')';
+        }
+      };
+      var coded = chip(hero(Object.assign({ cvhr: { index: null, events: [], reason: 'implausible-span' } }, night), inWords), 'CVHR/h') || '';
+      T.ok('a CVHR/h that failed gives its cause in words, not as a code', coded.indexOf('<div class="rs-label">WORDS(implausible-span)</div>') >= 0, coded || 'no chip');
       T.eq('a CVHR/h with no reason draws no chip', chip(hero(Object.assign({ cvhr: { index: null, events: [] } }, night)), 'CVHR/h'), null);
       T.eq('a DFA α1 with no reason draws no chip', chip(hero({ dfa1: null, dfa1Reason: null }), 'DFA α1'), null);
       T.ok('CONTROL · a CVHR/h of 0 is a measurement', /rs-val neutral">0</.test(chip(hero(Object.assign({ cvhr: { index: 0, events: [] } }, night)), 'CVHR/h') || ''), 'no 0');
@@ -88851,6 +88858,28 @@
       };
       T.eq('JAY-ECG-5 · a breathing rate of 11.1 is outside 12-20, so no green mark', (rowOf({ respRate: 11.1 }, 'Resp rate') || [])[4], 'neutral');
       T.eq('CONTROL · 12 is inside', (rowOf({ respRate: 12 }, 'Resp rate') || [])[4], 'ok');
+      /* An absent surges index states its cause in the tile and in the table, as the sleep card does. */
+      win.ECGNight = {
+        why: function (c) {
+          return 'WORDS(' + c + ')';
+        }
+      };
+      var cvOf = function (cvhr, over) {
+        var rec = Object.assign({ longRec: true, cvhr: cvhr }, over);
+        var t = tileOf(tiles(Object.assign(baseR(), rec)), 'CVHR Index');
+        var row = rowOf(rec, 'CVHR index') || [];
+        return [(/kpi-val \w+">([^<]*)/.exec(t) || [])[1], (/kpi-sub">([^<]*)/.exec(t) || [])[1], row[1], row[5]];
+      };
+      var gone = { index: null, events: [], reason: 'cvhr-exclusion-covers-most-of-span' };
+      var goneWhy = 'unmeasured · WORDS(cvhr-exclusion-covers-most-of-span)';
+      var asNote = 'Cyclic variation of HR — an autonomic signature, not an apnea count';
+      T.eq('CVHR · an absent index is a dash with its cause in the tile and in the table', cvOf(gone), ['—', goneWhy, '—', goneWhy]);
+      T.eq('CVHR · …also on CPAP', cvOf(gone, { profile: { age: 40, cpap: true } })[1], goneWhy);
+      T.eq('CONTROL · a measured zero stays a number with its usual text', cvOf({ index: 0, events: [], reason: null }), ['0', 'surges/h · not an apnea count', '0', asNote]);
+      T.eq('CVHR · no cause in the record is said in words', cvOf({ index: null, events: [] })[1], 'unmeasured · WORDS(the analysis stated no reason)');
+      T.eq('CVHR · a short recording names its length as the cause', cvOf(null, { longRec: false })[1], 'unmeasured · the recording is too short for the surge search');
+      delete win.ECGNight;
+      T.eq('CVHR · with no night card the code itself shows, and a < is escaped', cvOf({ index: null, events: [], reason: '45 beats < 60' })[1], 'unmeasured · 45 beats &lt; 60');
       var se = rowOf({ sampen: 2.612 }, 'SampEn') || [];
       T.eq('JAY-ECG-5 · SampEn has no published band, so its row has no range and no grade', [se[3], se[4]], ['—', 'neutral']);
       var crcOf = function (v) {
@@ -151808,6 +151837,12 @@
           )
         );
         T.ok('CONTROL · a CVHR line with no gap states none', /This index is/.test(cvhrSeen([])) && !/leaves out \d+ s/.test(cvhrSeen([])));
+        var cvhrHead = function (index, reason) {
+          cvhrCard({ hrSeries: hrs, events: [], index: index, reason: reason });
+          return (/0 surges · index ([^<]*) · 1 Hz/.exec(String((els.cvhrBody || {}).innerHTML || '')) || [])[1];
+        };
+        T.eq('the CVHR card prints no "null/h": an absent index is a dash with its cause', cvhrHead(null, 'implausible-span'), '— unmeasured · the times of the recording are not plausible');
+        T.eq('CONTROL · a measured index keeps its unit', cvhrHead(4.2, null), '4.2/h');
         T.eq('XN-8 · a long record with no CVHR block hides the card (the render stopped there)', cvhrCard(undefined), 'none');
         /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
            whole-record values and the caption now says so. Each leg below still reads the UNIT beside a
@@ -235930,7 +235965,11 @@
       T.ok('1 · the phase lock stands beside the highest chance value', /0\.94\|highest value by chance: 0\.4 \/ \{Coupling link\}link shown, one night proves nothing\|/.test(got[0]), got[0]);
       T.eq('1 · with nothing measured each tile is a dash', (got[1].match(/\|—/g) || []).length, 5);
       T.eq('1 · …and each one has its reason', (got[1].match(/unmeasured · [a-z]/g) || []).length, 5);
-      T.ok('1 · the reasons are words and no codes', /too much of the recording is close to a dropout/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]), got[1]);
+      T.ok(
+        '1 · the reasons are words and no codes',
+        /more than half of the recording is too close to a stretch with no usable beat/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]),
+        got[1]
+      );
       T.eq('1 · a recording in motion has no surge and no sleep number', (got[2].match(/recording made in motion/g) || []).length, 3);
       T.eq(
         '1 · each tile carries its evidence mark',
