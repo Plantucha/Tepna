@@ -235,6 +235,13 @@ export function exportsOf(files) {
       return raw.timeseries.agpHourly.filter((q) => q.n >= 10).length;
     },
     agpN: () => raw.timeseries.agpHourly.length,
+    /* The time with readings of one day, in units of `u` minutes. The page rounds it down. */
+    dayTime: (i, u) => {
+      use('timeseries.perDay.*.nMeasured');
+      use('timeseries.cadenceMin');
+      const n = raw.timeseries.perDay[+i]?.nMeasured;
+      return n == null ? null : Math.floor((n * raw.timeseries.cadenceMin) / +u);
+    },
     hhmmH: (i) => {
       const h = raw.timeseries.agpHourly[+i].h;
       return `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
@@ -650,7 +657,7 @@ const CTX = /(ctx-why|#sidebarDataInfo.*|#aOKmsg.*|readiness-date-badge)$/;
 export const rules = [
   // ── the mean of each hour, by day ──
   { at: /\.da-table>tbody>.*\.da-total>b$/, t: /^(.+)$/, to: (x) => dayOf(dayNo(x.row), 'mean', 1) },
-  { at: /\.da-table>tbody>.*\.da-total>small$/, t: R('^#N\\s*(?:h|min)$'), none: 'time with readings in one day, for the day row of the hour table' },
+  { at: /\.da-table>tbody>.*\.da-total>small$/, t: R('^#N\\s*(?:h|min)$'), to: (x) => ['j:#dayTime|' + resOf(dayNo(x.row)) + '|' + (/h$/.test(x.t) ? 60 : 1)] },
   { at: /\.da-table>tbody>.*\.da-(part>span|part>span>small|q\d|no|word)$/, t: R('^#N(?:\\s*min)?$'), none: 'mean of the readings in one hour of the clock, or its minutes of readings' },
   { at: /\.da-table>tbody>.*(tr|\.da-now)>th$/, skip: 'name of a row' },
   { at: /\.da-table>thead>/, skip: 'scale of a chart' },
