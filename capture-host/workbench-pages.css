@@ -70,3 +70,11 @@ section[id]{scroll-margin-top:12px}
 .ml{max-height:430px;overflow:auto}.ml tr{cursor:pointer}.ml button{all:unset;cursor:pointer;color:var(--act)}.ml button:focus-visible{outline:2px solid var(--act)}
 .pr{padding:9px 0;border-bottom:1px solid var(--border)}.pr:last-child{border:0}.pr svg{display:block;width:100%;height:18px}
 @media(max-width:980px){.pair{grid-template-columns:minmax(0,1fr)}}
+/* the archive: the form of the second copy */
+.frm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.frm label{font-size:12px;color:var(--text2);display:block;min-width:0}.frm .w{grid-column:1/-1}
+.frm input:not([type=checkbox]),.frm select{display:block;box-sizing:border-box;width:100%;margin-top:3px;background:var(--well);color:var(--text);border:1px solid var(--border2);border-radius:var(--wb-r);padding:6px 9px;font:13px/1.45 var(--font-sans);min-width:0}
+.frm .ck{display:flex;gap:8px;align-items:center}
+#stMsg .ok{color:var(--st-ok)}#stMsg .bad{color:var(--st-low)}#stMsg .ok::before{content:"✓ "}#stMsg .bad::before{content:"✕ "}
+#stUnit{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--well);border:1px solid var(--border);border-radius:var(--wb-r);padding:10px;font:11px/1.5 var(--font-mono)}#stSteps{font:12px/1.6 var(--font-mono);overflow-wrap:anywhere}
+.rec>div{flex-wrap:wrap;margin-top:6px}.rec>div>span{min-width:180px;overflow-wrap:anywhere}.mc:disabled{opacity:1;cursor:default}#nights .lab span{white-space:nowrap}
+@media(max-width:640px){.frm{grid-template-columns:minmax(0,1fr)}.frm input:not([type=checkbox]),.frm select{font-size:16px}}
