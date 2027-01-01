@@ -831,7 +831,11 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     Counted again 2027-01-01: 40 static, 81 declared, 81 staged. ONE path arrives, and both instruments find
     it: `tools/build-analysis.mjs` (0.047 MB). `tests/test_workbench_analysis.py` reads the list of the
     pages that the box serves, so a link of the page cannot go to an address that is not there. Only that
-    file was traced on this day, and its read was added to the manifest."""
+    file was traced on this day, and its read was added to the manifest.
+
+    Counted a third time 2027-01-01: 49 static, 90 declared, 90 staged. NINE paths arrive, and both instruments
+    find each one: the registry of each analyzer (0.39 MB together). `workbench.registries_script` serves their
+    entries, and `tests/test_workbench_evidence.py` compares the served entries with the whole files."""
     from pathlib import Path
     import pytest
 
@@ -843,7 +847,7 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (40, 81, 81), counts
+    assert counts == (49, 90, 90), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged
@@ -960,19 +964,28 @@ def test_the_REAL_suite_has_exactly_the_root_reads_we_know_about():
         "briefs/RESIDUE.md",
         "briefs/SOLID-NIGHT-2026-09-23-BRIEF.md",
         "clock.js",
+        "codegen/generated/eegdex-registry.js",
         "cpapdex-dsp.js",
+        "cpapdex-registry.js",
         "dex-badges.css",
         "ecgdex-dsp.js",
+        "ecgdex-registry.js",
         "glucodex-dsp.js",
+        "glucodex-registry.js",
         "hrvdex-dsp.js",
+        "hrvdex-registry.js",
         "index.html",
         "motiondex-dsp.js",
+        "motiondex-registry.js",
         "mutation-survivors.json",
+        "oxydex-registry.js",
         "pat-feasibility.js",
         "ppgdex-dsp.js",
+        "ppgdex-registry.js",
         "provenance/_meta.json",
         "provenance/index.json",
         "pulsedex-dsp.js",
+        "pulsedex-registry.js",
         "sensor-trio-night.js",
         "sensor-trio-power-analysis.js",
         "sigma-no-reference-analysis.js",

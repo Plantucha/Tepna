@@ -692,6 +692,8 @@ const WB = (() => {
     st,
     plain,
     chipsOf,
+    chipWhy,
+    PILL,
     shiftOf,
     clockOf,
     LANE,

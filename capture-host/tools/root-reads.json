@@ -316,7 +316,27 @@
       ]
     },
     {
+      "path": "codegen/generated/eegdex-registry.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "cpapdex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "cpapdex-registry.js",
       "found": [
         "traced",
         "named"
@@ -333,6 +353,16 @@
     },
     {
       "path": "ecgdex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "ecgdex-registry.js",
       "found": [
         "traced",
         "named"
@@ -361,7 +391,27 @@
       ]
     },
     {
+      "path": "glucodex-registry.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "hrvdex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "hrvdex-registry.js",
       "found": [
         "traced",
         "named"
@@ -387,6 +437,16 @@
     },
     {
       "path": "motiondex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "motiondex-registry.js",
       "found": [
         "traced",
         "named"
@@ -433,6 +493,16 @@
       ]
     },
     {
+      "path": "oxydex-registry.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "pat-feasibility.js",
       "found": [
         "traced",
@@ -444,6 +514,16 @@
     },
     {
       "path": "ppgdex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "ppgdex-registry.js",
       "found": [
         "traced",
         "named"
@@ -466,6 +546,16 @@
     },
     {
       "path": "pulsedex-dsp.js",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
+      "path": "pulsedex-registry.js",
       "found": [
         "traced",
         "named"
