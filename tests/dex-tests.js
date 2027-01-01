@@ -96187,6 +96187,22 @@
           noDay.every((h) => (h.match(/<tr/g) || []).length === 3 && !/Mar<|Invalid|NaN/.test(h)),
           noDay.map((h) => (h.match(/<tr/g) || []).length).join()
         );
+        /* Two nights of one day: the earlier start comes first, and a night with no start time comes last. */
+        var sameDay = (list) =>
+          (
+            drawn(list)
+              .html('oxNightCards')
+              .split('<tr')
+              .filter((x) => x.indexOf('>Fri 2 Jan<') > 0) || []
+          )
+            .map((x) => (/An export does not hold/.test(x) ? 'export' : 'night'))
+            .join();
+        var bare = { spo2Series: null, hrSeries: null },
+          sooner = long(1, ten, bare),
+          bareNight = long(1, ten, Object.assign({ t0Ms: null }, bare));
+        sooner.t0Ms -= 3600e3;
+        T.eq('of two nights of one day, the earlier start comes first', sameDay([long(0, ten), long(1, ten), sooner]), 'export,night');
+        T.eq('a night with no start time comes after the other night of its day', sameDay([long(0, ten), bareNight, long(1, ten)]), 'night,export');
         T.eq('the first column follows the longest stretch with no recording', F.columns(new Set([22, 23, 0, 1, 2])).join(), '22,23,0,1,2');
         T.eq('and an hour between two used hours keeps its column', F.columns(new Set([22, 0, 9])).join(), '22,23,0,1,2,3,4,5,6,7,8,9');
         var gridCss = ((env.docs || {})['dex-around.css'] || '').split('\n').filter((l) => /\.da-table|td\.da-/.test(l));

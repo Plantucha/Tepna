@@ -727,6 +727,8 @@
     }
     return row;
   }
+  /** The order of two nights of one day. A night with no start time comes last. */
+  const byStart = (a, b) => (a.t0Ms == null || b.t0Ms == null ? (a.t0Ms == null) - (b.t0Ms == null) : a.t0Ms - b.t0Ms);
   /** The dips of each hour, 14 days with the selected night. A day with no recording keeps its place. */
   function grid() {
     const dated = LIST.filter((x) => dayMs(x.date) != null);
@@ -739,7 +741,7 @@
       last = Math.min(Math.max(...days), Math.max(at(N.n), Math.min(...days) + 13 * DAY)),
       rows = [];
     for (let t = last - 13 * DAY; t <= last; t += DAY) {
-      const own = dated.filter((x) => at(x) === t).sort((a, b) => (a.t0Ms ?? 0) - (b.t0Ms ?? 0)); // absence-ok: only the order of two rows of one day
+      const own = dated.filter((x) => at(x) === t).sort(byStart);
       if (own.length) for (const n of own) rows.push(hourRow(n));
       else if (rows.length) rows.push({ name: hourRow({ date: new Date(t).toISOString().slice(0, 10) }).name, total: null, reason: 'Not recorded.', by: new Map() });
     }
