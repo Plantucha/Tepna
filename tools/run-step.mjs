@@ -75,7 +75,7 @@ function stopGroup(pgid, done) {
 
 function main({ runner, step }) {
   if (process.ppid !== runner) process.exit(1); // the runner ended before this process looked
-  const child = spawn('npm', ['run', step], { stdio: 'inherit', detached: true });
+  let child;
   let ending = false;
   const end = (code) => {
     if (ending) return;
@@ -84,6 +84,8 @@ function main({ runner, step }) {
     stopGroup(child.pid, () => process.exit(code));
   };
   for (const [sig, n] of Object.entries(HANDED_DOWN)) process.on(sig, () => end(128 + n));
+  // After the handlers: a signal between the two would end this process and leave the step alone.
+  child = spawn('npm', ['run', step], { stdio: 'inherit', detached: true });
   child.on('error', () => end(1));
   child.on('exit', (code) => end(code === null ? 1 : code));
   setInterval(() => {
@@ -118,13 +120,13 @@ async function selftest() {
   const left = new Set();
   let k = 0;
   /* `body` is the made-up `npm`; `$W` is where it writes the pid of its worker. */
-  const start = (body, { stdio = 'ignore', direct = false } = {}) => {
+  const start = (body, { stdio = 'ignore', direct = false, preload = null } = {}) => {
     const bin = join(dir, `bin${++k}`);
     const w = join(dir, `worker${k}`);
     spawnSync('mkdir', ['-p', bin]);
     writeFileSync(join(bin, 'npm'), `#!/bin/bash\nW='${w}'\n${body}\n`);
     chmodSync(join(bin, 'npm'), 0o755);
-    const args = direct ? [SELF, String(process.pid), 'typecheck'] : [join(dirname(SELF), 'run-check.mjs'), '--steps=typecheck'];
+    const args = direct ? [...(preload ? ['--require', preload] : []), SELF, String(process.pid), 'typecheck'] : [join(dirname(SELF), 'run-check.mjs'), '--steps=typecheck'];
     const p = spawn(process.execPath, args, {
       cwd: join(dirname(SELF), '..'),
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
@@ -157,6 +159,21 @@ async function selftest() {
       s.p.kill(sig);
       const r = await s.ended;
       ok(`${sig} to the step process is handed down to the group`, r.code === 128 + num && !alive(pid), JSON.stringify(r));
+    }
+    {
+      /* A signal can land right after the start of the step. The preload holds the process there for 300 ms,
+         and the step sends the signal at its first line. Without handlers by then, the step stays alone. */
+      const hold = join(dir, 'hold.cjs');
+      writeFileSync(
+        hold,
+        "const cp = require('node:child_process'); const real = cp.spawn;\n" +
+          'cp.spawn = (...a) => { const c = real(...a); const t = Date.now(); while (Date.now() - t < 300); return c; };\n' +
+          "require('node:module').syncBuiltinESMExports();\n"
+      );
+      const s = start('echo $$ > "$W.t"; mv "$W.t" "$W"; kill -TERM $PPID; exec sleep 60', { direct: true, preload: hold });
+      const pid = await s.worker();
+      const r = await s.ended;
+      ok('a signal right after the start of the step still stops the step', r.code === 143 && !alive(pid), JSON.stringify(r));
     }
     {
       /* `npm` as ONE process: it ends on the signal at once, so its own exit arrives while the stop runs. */
