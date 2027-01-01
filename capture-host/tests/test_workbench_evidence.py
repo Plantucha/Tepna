@@ -127,6 +127,22 @@ def test_the_routes_serve_the_page_in_the_frame_of_the_overview(tmp_path):
     assert used and used <= set(ids)
 
 
+def test_the_script_holds_the_rules_of_the_clocks():
+    """Called in the test, so the mutation check sees the call."""
+    text = workbench.evidence_script(MONITOR)
+    for name in ("function nTmAnswer(", "function hostClockChip(", "let _clkChrony = null;", "function loadChrony("):
+        assert name in text and name not in workbench.shared_script(MONITOR), name
+
+
+def test_the_link_of_the_packet_delays_goes_to_the_table_of_this_page():
+    to = re.search(r'href="workbench-evidence#(\w+)">what happens beside them', _read("workbench-sessions.html"))
+    part = _read(PAGE + ".html").split(f'id="{to and to[1]}"')
+    assert len(part) == 2 and 'id="kd"' in part[1].split("</section>")[0]
+    look = f"CALLS.filter(c => c === 'scroll {to[1]}').length"
+    assert _page(look, hash_=f"#{to[1]}") == 2, "after the metrics and after the table"
+    assert _page(look) == 0 == _page(look, hash_="#/OxyDex/odi4")
+
+
 def test_the_page_asks_for_nothing_from_outside():
     for name in (PAGE + ".html", PAGE + ".js"):
         assert not re.search(r"https?://|@import|//cdn", _read(name)), name

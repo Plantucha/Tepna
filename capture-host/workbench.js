@@ -447,6 +447,23 @@ const WB = (() => {
   }
 
   /* ── The page ── */
+  /** An address `#name` goes to that part of the page. The page grows above the part when its data arrives, so a page
+   *  calls the result after each such step. It goes there again until the person moves the page. */
+  function lander() {
+    let to = /^#\w+$/.test(location.hash) ? location.hash.slice(1) : '';
+    for (const k of ['wheel', 'touchstart', 'keydown', 'pointerdown'])
+      addEventListener(
+        k,
+        () => {
+          to = '';
+        },
+        { passive: true }
+      );
+    return () => {
+      const part = to && document.getElementById(to);
+      if (part) part.scrollIntoView();
+    };
+  }
   const POLL_MS = 5000,
     SLOW_MS = 300000,
     WAIT_MS = 60000;
@@ -687,6 +704,7 @@ const WB = (() => {
     stripHtml,
     legHtml,
     battHtml,
+    lander,
     shell,
     start,
     st,

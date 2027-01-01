@@ -192,6 +192,7 @@ const EVI = (() => {
       age = 0,
       late = 0;
     const { $, put, get, fail, run, state } = WB.shell({ draw: drawClocks, own: 'The grades below come from the registries, and they stay.' });
+    const land = WB.lander();
     function drawClocks(s) {
       $('hostTime').textContent = (s.host_time || '').replace('T', ' ');
       put('ct', clocksHtml(s.devices));
@@ -268,6 +269,7 @@ const EVI = (() => {
         again = true;
       }
       if (state()) drawClocks(state());
+      land();
       if (again && !document.hidden) late = setTimeout(load, ERR_MS);
     }
 
@@ -275,6 +277,7 @@ const EVI = (() => {
     put('sd', studiesHtml());
     put('gt', gatesHtml());
     drawMetrics();
+    land();
     $('q').oninput = drawList;
     $('mt').onclick = (ev) => {
       const r = ev.target.closest('[data-m]');

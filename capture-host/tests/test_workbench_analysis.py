@@ -23,6 +23,12 @@ from test_workbench_sessions import _DOM, _STUB, H10, NIGHT, P, RING, VER, VERDI
 
 PAGE = "workbench-analysis"
 MUSE = P + "Muse_S_x_RAW.txt"
+# The full address of an opened window, without the stamp `v` of the clock: only its part after `?` separates two fused
+# pages.
+_DOM = _DOM.replace("u.split('?')[0]), {})", r"u.replace(/([?&])v=\d+&?/, '$1')), {})").replace(
+    "dataset.page = 'sessions'", "dataset.page = 'analysis'"
+)
+assert "'open ' + u.replace" in _DOM and "'analysis'" in _DOM
 _SCRIPTS = workbench.analysis_script(MONITOR) + _read("workbench.js") + _read(PAGE + ".js")
 # The fields that the index derives for the fused tab.
 DERIVED = ("3 corner hat", "PAT", "PAT fused", "Event response", "Mask leak", "Breathing rate", "Clocks")
@@ -32,8 +38,8 @@ def _night(**kw):
     """A night with each input, a start of its own and each derived field."""
     return _row(
         **{
-            "arrival": [H10 + "ARRIVAL.csv"],
-            "host_clock": [P + "HOSTCLOCK.csv"],
+            "arrival": [H10 + "PMDARRIVAL.csv"],
+            "host_clock": [P + "Tepna_x_CLOCK.csv"],
             "OxyDex": _node([RING + "SPO2.csv"]),
             "MotionDex": _node([H10 + "ACC.txt", VER + "ACC.txt"]),
             "EEGDex": _node([MUSE]),
@@ -136,7 +142,7 @@ def _page(look, *steps, hash_="", plant="", **answers):
     body = "".join(f"{s}; await wait(60);" for s in steps)
     return _run(
         f"const ANSWERS = {json.dumps(a)}, HASH = {json.dumps(hash_)};\n"
-        + _DOM.replace("dataset.page = 'sessions'", "dataset.page = 'analysis'")
+        + _DOM
         + plant
         + _SCRIPTS
         + f"(async () => {{ await wait(200); {body} console.log(JSON.stringify({look})); process.exit(0); }})();"
@@ -174,6 +180,13 @@ def test_the_routes_serve_the_page_in_the_frame_of_the_overview(tmp_path):
 def test_the_page_asks_for_nothing_from_outside():
     for name in (PAGE + ".html", PAGE + ".js"):
         assert not re.search(r"https?://|@import|//cdn", _read(name)), name
+
+
+def test_the_script_holds_the_rules_of_the_fused_tab():
+    """Called in the test, so the mutation check sees the call. Only the tuple of this page holds these names."""
+    text = workbench.analysis_script(MONITOR)
+    assert "function nFusCell(" in text and "function nTrHtml(" in text
+    assert "nFusCell" not in workbench.nights_script(MONITOR)
 
 
 def test_the_rules_are_the_text_of_the_monitor():
@@ -250,6 +263,7 @@ def test_a_click_gives_each_page_the_files_of_the_monitor(name):
             api__nights=nights,
         )
         assert [files, opened] == theirs and len(opened) == 1, ident
+        assert (f"view={view}" in opened[0]) == bool(view), ident
 
 
 def test_the_text_names_the_lines_that_a_page_reads():
@@ -258,10 +272,49 @@ def test_the_text_names_the_lines_that_a_page_reads():
     assert say["ECGDex"].startswith("ECGDex reads ECG. Open")
     assert say["PPGDex"].startswith("PpgDex reads PPG of the Verity, PPG of the O2Ring. Open")
     assert say["Corner hat"].startswith("Corner hat reads ECG, PPG of the Verity, PPG of the O2Ring, SpO₂")
-    assert "log of the packets" in say["Clocks"]
+    assert say["Clocks"].startswith("Clocks reads the log of the packets that has no line here. Open")
     assert say["GlucoDex"] == "GlucoDex: needs a different input. It cannot open with this night."
     assert "Welltory" in say["HRVDex"] or "different input" in say["HRVDex"]
     assert _js("ANA.sayHtml(n, undefined)", n=_night()).startswith("Select an analyzer")
+
+
+VPPI, RACC, MLOG = VER + "PPI.txt", RING + "ACCRAW.txt", P + "Muse_S_x_PMDARRIVAL.csv"
+
+
+def _says(**kw):
+    look = "ANA.cardsOf(n).flat().map(c => [c.id, ANA.sayHtml(n, c)])"
+    return {k: _text(v).split(". ")[0] for k, v in _js(look, n=_night(**kw))}
+
+
+def test_only_the_clocks_page_reads_the_log_of_the_packets():
+    """PulseDex and MotionDex open with the files of the wrist or the ring alone, and the page names those files."""
+    say = _says(PulseDex=_node([VPPI]), MotionDex=_node([VER + "ACC.txt"]))
+    assert (say["PulseDex"], say["MotionDex"]) == (
+        "PulseDex reads RR of the Verity",
+        "MotionDex reads Motion of the Verity",
+    )
+    assert _says(MotionDex=_node([RACC]))["MotionDex"] == "MotionDex reads Motion of the O2Ring"
+    other = _says(OxyDex=_node([P + "New_device_SPO2.csv"]))
+    assert other["OxyDex"] == "OxyDex reads a file that has no line here"
+    assert [k for k, v in other.items() if "packets" in v] == ["Clocks"]
+
+
+def test_each_page_reads_its_own_signal_of_the_headband():
+    """The box has one file of the headband, in the list of EEGDex and in the list of PpgDex."""
+    say = _says(
+        PPGDex=_node([VER + "PPG.txt", RING + "PPG.txt", MUSE]),
+        arrival=[H10 + "PMDARRIVAL.csv", MLOG],
+        sidecars=[P + "Muse_S_x_RAWRUNS.txt"],
+    )
+    assert say["EEGDex"] == "EEGDex reads EEG"
+    for name in ("PPGDex", "Corner hat", "Hat fused", "PAT", "PAT fused"):
+        assert "PPG of the Muse" in say[name] and "EEG" not in say[name], name
+    assert say["Clocks"] == "Clocks reads the log of the packets that has no line here"
+    assert all(
+        "EEG" not in v and "Muse" not in v
+        for k, v in _says(sidecars=[P + "Muse_S_x_RAWRUNS.txt"]).items()
+        if k != "EEGDex"
+    )
 
 
 # ── the picture of the inputs ───────────────────────────────────────────────────────────────────────────
@@ -271,14 +324,14 @@ def test_each_input_has_one_line_with_its_state():
     pic = _js("ANA.inputsHtml(n, t, 900, null)", n=NIGHTS["each input"], t=_timeline("floating"))
     titles = re.findall(r"<title>([^<]*)</title>", pic)
     assert titles == [
-        "ECG H10: recorded", "RR H10: recorded, times not known", "Motion H10: recorded, times not known",
-        "PPG Verity: recorded, times not known", "PPG O2Ring: recorded, times not known",
+        "ECG H10: recorded", "RR H10: recorded, times not known", "RR Verity: recorded, times not known", "Motion H10: recorded, times not known",
+        "Motion Verity: recorded, times not known", "PPG Verity: recorded, times not known", "PPG O2Ring: recorded, times not known",
         "SpO₂ O2Ring: recorded, times not known", "CPAP AirSense: recorded, times not known",
         "EEG Muse: recorded, times not known", "Glucose CGM: no data",
     ]  # fmt: skip
     ecg = pic.split("<title>")[1]
     assert ecg.count('fill="var(--sig)"') == 2, "the silence between two parts stays open"
-    assert pic.count("stroke-dasharray") == 7 and ">23:00<" in pic and ">06:00<" in pic
+    assert pic.count("stroke-dasharray") == 9 and ">23:00<" in pic and ">06:00<" in pic
 
 
 def test_a_part_with_losses_is_recorded_and_not_a_hole():
@@ -301,7 +354,7 @@ def test_a_page_without_the_times_does_not_draw_a_whole_night():
 def test_a_selected_page_makes_the_other_lines_faint():
     look = "(c => ANA.inputsHtml(n, t, 900, ANA.readsOf(n, c)))(ANA.cardsOf(n)[0][0])"
     pic = _js(look, n=NIGHTS["each input"], t=_timeline("floating"))
-    assert re.findall(r'<g opacity="([\d.]+)">', pic) == ["1"] + ["0.25"] * 8
+    assert re.findall(r'<g opacity="([\d.]+)">', pic) == ["1"] + ["0.25"] * 10
     for name in ("no chest strap", "files that do not load"):
         assert _js("ANA.readsOf(n, ANA.cardsOf(n)[0][0])", n=NIGHTS[name]) == [], name
 
@@ -358,6 +411,12 @@ def test_an_old_result_is_never_the_result_of_a_refused_run():
 def test_each_stitched_result_has_its_tool_of_the_monitor():
     links = set(re.findall(r"stitched-31d\.html\?tool=(\w+)", _js("ANA.stitchHtml({})")))
     assert links == set(re.findall(r"stitch:'(\w+)'", MONITOR)) | {"pat_h10_o2ring", "pat_verity_o2ring"}
+
+
+def test_a_classic_result_is_not_called_fused():
+    names = dict(_js("ANA.STITCHED"))
+    assert all(("fused" in name) == k.endswith("_fused") for k, name in names.items())
+    assert names["3corner"].endswith("classic")
 
 
 def test_a_tool_has_a_link_only_when_the_box_serves_it():
@@ -429,13 +488,41 @@ def test_the_page_holds_one_request_for_the_times():
     body = "; ".join(steps)
     asked, most = _run(
         f"const ANSWERS = {json.dumps(a)}, HASH = '';\n"
-        + _DOM.replace("dataset.page = 'sessions'", "dataset.page = 'analysis'")
+        + _DOM
         + _SLOW
         + _SCRIPTS.replace("await fetch(", "await fetch2(")
         + f"(async () => {{ await wait(60); {body}; await wait(500);"
         " console.log(JSON.stringify([CALLS.filter(c => c.includes('timeline')).map(c => c.match(/night=([\\d-]+)/)[1]), most])); process.exit(0); })();"
     )
     assert asked == [NIGHT, days[0]] and most == 1
+
+
+def test_a_new_night_does_not_keep_the_times_of_the_last_night():
+    nights = {"nights": [_night(night="2031-03-13"), _night()], "pending": 0}
+    a = {"/api/summary": _state(), "/api/nights": nights, "/api/timeline": _timeline("floating"), "/api/trends": TRENDS}
+    drawn = "drawn.push([ELS.cNight.innerHTML, ELS.inp.innerHTML.includes('>23:00<'), ELS.inp.innerHTML.includes('the page reads the times')])"
+    assert _run(
+        f"const ANSWERS = {json.dumps(a)}, HASH = '';\n"
+        + _DOM
+        + _SLOW
+        + _SCRIPTS.replace("await fetch(", "await fetch2(")
+        + f"(async () => {{ const drawn = []; await wait(400); {drawn}; location.hash = '#/2031-03-13/22:40'; {drawn};"
+        f" await wait(400); {drawn}; console.log(JSON.stringify(drawn)); process.exit(0); }})();"
+    ) == [[NIGHT, True, False], ["2031-03-13", False, True], ["2031-03-13", True, False]]
+
+
+def test_the_address_of_the_trends_is_found_again_when_the_page_has_grown():
+    look = "CALLS.filter(c => c === 'scroll trends').length"
+    assert _page(look, hash_="#trends") == 2, "after the list and after the trends"
+    assert _page(look) == 0
+    for move in ("wheel", "touchstart", "keydown", "pointerdown"):
+        again = (
+            "const n0 = "
+            + look
+            + f"; fire('{move}', {{target: {{tagName: 'BODY', closest: () => null}}}}); document.hidden = true; fire('visibilitychange', {{}})"
+        )
+        again += "; const now0 = Date.now; Date.now = () => now0() + 9e5; document.hidden = false; fire('visibilitychange', {})"
+        assert _page(f"[n0, {look}]", again, hash_="#trends") == [2, 2], move
 
 
 def test_times_that_did_not_arrive_are_asked_again_but_not_after_an_absent_night():
@@ -467,6 +554,16 @@ def test_a_hidden_page_asks_nothing_and_a_pending_index_is_read_again():
     assert _page(f"{look} - before", stop, mark, "await wait(200)", plant=plant, api__nights=row) == 0
     times = "CALLS.filter(c => c.includes('timeline')).length"
     assert _page(times, stop, "location.hash = '#/2031-03-13/22:40'") == 1
+
+
+def test_a_verdict_that_did_not_arrive_is_asked_again():
+    path = f"/captures/{NIGHT}/SOLID-VERDICT.json"
+    plant = "const st0 = setTimeout; globalThis.setTimeout = (f, ms) => st0(f, ms === 60000 ? 50 : ms);\n"
+    row = {"nights": [_night()], "pending": 1}
+    look = f"[CALLS.filter(c => c.includes('{path}')).length, ELS.cSolid.innerHTML]"
+    nights = [row, {**row, "pending": 0}]
+    n, says = _page(look, "await wait(300)", plant=plant, api__nights=nights, **{path[1:]: [500, VERDICT]})
+    assert n == 2 and "not solid" in says
 
 
 def test_a_text_from_the_box_cannot_become_markup():
