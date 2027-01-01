@@ -3079,7 +3079,60 @@
     return n ? +s.toFixed(1) : null;
   }
 
-  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut) {
+  /* ── THE RATE OF A WINDOW LEAVES OUT THE SECONDS THAT THE SURGE SEARCH COULD NOT READ (#33310) ────
+     `hrAbsent` of `detectCVHR` names each second with no heart rate. In an `untrusted-beats` second most
+     of the rate came from replaced or removed beats. The mean of all beats of a window kept those beats,
+     so a short stretch of noise moved the rate of the window.
+     A beat counts here when no such second lies from 2 s before its own second to 2 s after it, also
+     across the edge of the window. The rate is 60000 / the mean interval of these beats.
+     No rate: unread seconds are 10 % or more of the seconds that have beats (`untrusted-beats`), or fewer
+     than 20 beats count (`too-few-beats`). A dropout second has no beat and is in neither number.
+     `readSec` counts the seconds behind the rate. It is null for a window that no unread second touches,
+     and such a window keeps the mean of all its beats. The limits come from made-up records only. */
+  const EP_RATE_EDGE_S = 2,
+    EP_RATE_MAX_UNREAD = 0.1,
+    EP_RATE_MIN_BEATS = 20;
+  function _epRate(seg, segT, w0, w1, M, secs) {
+    const all = { m: mean(seg), readSec: null, reason: null };
+    if (!secs) return all;
+    let withBeats = 0,
+      unread = 0,
+      readSec = 0,
+      touched = false;
+    for (let q = Math.ceil(w0); q < w1 && q < M; q++) {
+      if (secs.unread[q]) unread++;
+      if (secs.near[q]) touched = true;
+      if (secs.dropout[q]) continue;
+      withBeats++;
+      if (!secs.near[q]) readSec++;
+    }
+    const used = seg.filter((_, k) => !secs.near[Math.floor(segT[k])]);
+    if (!touched && used.length === seg.length) return all;
+    const reason = unread >= EP_RATE_MAX_UNREAD * withBeats ? 'untrusted-beats' : used.length < EP_RATE_MIN_BEATS ? 'too-few-beats' : null;
+    return { m: reason ? null : mean(used), readSec, reason };
+  }
+  /** The two fields of a partly read window, for both exports. A window that reads all its beats has neither. */
+  function epRateNote(e) {
+    return { ...(e.hrReadSec == null ? {} : { hrReadSec: e.hrReadSec }), ...(e.hrReason ? { hrReason: e.hrReason } : {}) };
+  }
+  /** The seconds of `hrAbsent`, one flag each. Null when no second is `untrusted-beats`. */
+  function _epUnreadSecs(hrAbsent, M) {
+    const spans = Array.isArray(hrAbsent) ? hrAbsent : [];
+    if (!spans.some((a) => a.reason === 'untrusted-beats')) return null;
+    const len = M + EP_RATE_EDGE_S + 1;
+    const unread = new Uint8Array(len),
+      near = new Uint8Array(len),
+      dropout = new Uint8Array(len);
+    for (const a of spans) {
+      if (a.reason === 'dropout') dropout.fill(1, a.from, a.to + 1);
+      if (a.reason !== 'untrusted-beats') continue;
+      unread.fill(1, a.from, a.to + 1);
+      near.fill(1, Math.max(0, a.from - EP_RATE_EDGE_S), a.to + EP_RATE_EDGE_S + 1);
+    }
+    return { unread, near, dropout };
+  }
+
+  function epochEngine(nn, tt, winSec, sqiPerBeat, spansGap, seamSec, refusedOut, blankSec, sqiFloor, grid, psdOut, hrAbsent) {
     winSec = winSec || 300;
     /* WHERE THE GRID OPENS (EDGE-SETTLE-FLOOR-2026-10-18 §4.2). LAST and optional: absent, the grid
        opens at second 0. `endSec` is the common end of a fusion window, and no window runs past it. */
@@ -3087,6 +3140,8 @@
     const _gEnd = grid && Number.isFinite(grid.endSec) ? grid.endSec : Infinity;
     const N = nn.length,
       tEnd = tt[N - 1];
+    const _M = Number.isFinite(tEnd) ? Math.max(0, Math.floor(tEnd)) : 0;
+    const _secs = _epUnreadSecs(hrAbsent, _M);
     const epochs = [];
     const _seams = Array.isArray(seamSec) ? seamSec.filter((v) => Number.isFinite(v)) : [];
     /* §∅ — A RECORDED BLANKING RUN IS A DISCONTINUITY, SO THE WINDOW REFUSES. `blankSec` is the
@@ -3156,7 +3211,7 @@
         continue;
       }
       {
-        const m = mean(seg);
+        const rate = _epRate(seg, segT, w0, w1, _M, _secs);
         const ls = lombScargle(seg, segT, 160);
         if (psdOut && ls.psd) psdOut.push(ls.psd); // the curves stay out of the epochs, which are exported
         epochs.push({
@@ -3180,14 +3235,14 @@
              this epoch — an absent measurement, never a default 1, which would read as "clean" and be
              exactly the fabricated-absence the Clock Contract §2.6 forbids one signal over. */
           sqi: epSqi,
-          hr: +(60000 / m).toFixed(1),
+          hr: rate.m == null ? null : +(60000 / rate.m).toFixed(1),
           /* WHICH STATISTIC THIS IS (R5-HR-TRIPLET-FOLLOWUPS). The three hat corners summarise an
              epoch differently — OxyDex publishes median(1 Hz rate), which sits 0.299 bpm below this
              one on real RR, and that gap is the whole of the "OxyDex under-reads by 0.36 bpm"
              finding. A consumer differencing two epochs was measuring the choice. Now it can see it.
              `rate-of-mean` = 60000 / mean(RR); the alternatives are `median-rate` and `mean-rate`. */
           hrStat: 'rate-of-mean',
-          meanRR: +m.toFixed(1),
+          meanRR: rate.m == null ? null : +rate.m.toFixed(1),
           rmssd: _rmOrNull(rmssd(seg, segSkip), 1),
           sdnn: +(/** @type {number} */ (std(seg)).toFixed(1)), // >= 20 scorable beats (refused below that)
           // vlf/tp carried too (DEEP-AUDIT §10): the exported spectrum is the 5-min epoch median, and it
@@ -3206,6 +3261,9 @@
         });
         // present only when drawn (the `anchorsDroppedPreResync` discipline): a clean epoch keeps its bytes
         if (gaps) Object.assign(epochs[epochs.length - 1], { gaps });
+        // the same discipline: only a window that an unread second touches carries the two fields
+        if (rate.readSec != null) Object.assign(epochs[epochs.length - 1], { hrReadSec: rate.readSec });
+        if (rate.reason) Object.assign(epochs[epochs.length - 1], { hrReason: rate.reason });
       }
     }
     return epochs;
@@ -5809,11 +5867,23 @@
     const _zs = (v) => (zeroSpan ? null : v);
     const ZERO_SPAN_NONLINEAR_REASON = 'zero-span — the beats of the record span no time';
 
+    /* The surge search runs before the window engine: the rate of a window reads its `hrAbsent`. */
+    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
+    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
+    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
+      corrected: nnCorr,
+      noTrust: nnNoTrust,
+      dropouts: dropoutSpans,
+      removed: nnRemoved,
+      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
+      edgeSec: rec.indexBaseSec
+    });
+
     prog(72, '5-min epoch engine…');
     const epochsRefused = [];
     /** @type {any[]} */
     const _epPsd = [];
-    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd);
+    const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd, cvhrRaw.hrAbsent);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -5958,10 +6028,12 @@
     // aggregate display values (long rec → per-epoch medians)
     let dispRm = _rmOrNull(rm, 1),
       dispSd = +sdnn.toFixed(1),
-      dispHr = hr,
+      dispHr = /** @type {number | null} */ (hr),
       dispPn = _rmOrNull(pn, 1),
       dispPn20 = _rmOrNull(pn20, 1),
+      dispHrReason = /** @type {string | null} */ (null),
       sdann = null,
+      sdannReason = /** @type {string | null} */ (null),
       sdnnIdx = null;
     /* ∅ S1 (Tern batch 156) — THE LABEL IS PART OF THE NUMBER. The branch below publishes per-epoch
        medians, and the tiles read `longRec` to add "(med)" to the label. The two are not the same
@@ -5979,7 +6051,11 @@
       const _epRm = epochs.map((e) => e.rmssd).filter((v) => v != null);
       dispRm = _epRm.length ? +median(_epRm).toFixed(1) : null;
       dispSd = +median(epochs.map((e) => e.sdnn)).toFixed(1);
-      dispHr = +median(epochs.map((e) => e.hr)).toFixed(1);
+      /* A window with too many unread seconds has no rate, and it does not vote. With no rate in any
+         window the night has none: the mean of the whole record holds the same noise. */
+      const _epHr = epochs.map((e) => e.hr).filter((v) => v != null);
+      dispHr = _epHr.length ? +median(_epHr).toFixed(1) : null;
+      if (!_epHr.length) dispHrReason = 'untrusted-beats';
       /* The same discipline as `_epRm`: an epoch with no eligible pair reports `pnn: null`, and it
          must not vote. median() over nulls sorts them as neither high nor low, so a filter is the
          only way the night's median stays a median of what was measured. */
@@ -5987,7 +6063,9 @@
       dispPn = _epPn.length ? +median(_epPn).toFixed(1) : null;
       const _epPn20 = epochs.map((e) => e.pnn20).filter((v) => v != null);
       dispPn20 = _epPn20.length ? +median(_epPn20).toFixed(1) : null;
-      sdann = +(/** @type {number} */ (std(epochs.map((e) => e.meanRR))).toFixed(1)); // epochs.length >= 3
+      const _epRR = epochs.map((e) => e.meanRR).filter((v) => v != null);
+      if (_epRR.length >= 3) sdann = +(/** @type {number} */ (std(_epRR)).toFixed(1));
+      else sdannReason = 'fewer-than-3-windows-with-a-rate';
       sdnnIdx = +mean(epochs.map((e) => e.sdnn)).toFixed(1);
     }
     /* ∅ F1 — THE FAMILY THAT READS `_base` REFUSES UNDER EITHER NAME. `_zs` keeps the rows that
@@ -6221,6 +6299,7 @@
     /* The four figures below are final here. The page shows them while the rest of the analysis runs. */
     prog(92, 'Heart rate swings (CVHR)…', {
       dispHr: _dw(dispHr),
+      ...(dispHrReason ? { dispHrReason } : {}),
       dispRm: _zs(dispRm),
       dispSd: _dw(dispSd),
       dispBasis,
@@ -6228,16 +6307,6 @@
       hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       analyzablePct: nnRes.analyzablePct,
       analyzablePctReason: nnRes.analyzablePctReason
-    });
-    // Denominator = the same ACTIVE seconds `durSec` is built from (F3): dead time is not observed time.
-    /* §∅ — the mask is in the frame of the kept beats, as `nn` and `tt` are. See `surgeHoles`. */
-    const cvhrRaw = detectCVHR(nn, tt, nnRes.activeSec, surgeHoles(tt), {
-      corrected: nnCorr,
-      noTrust: nnNoTrust,
-      dropouts: dropoutSpans,
-      removed: nnRemoved,
-      span: nnRes.tt.length ? [nnRes.tt[0], nnRes.tt[nnRes.tt.length - 1]] : undefined,
-      edgeSec: rec.indexBaseSec
     });
     /* §∅ — the ACC placement is computed ONCE here as well, so the reason behind a refusal reaches the
        reader exactly once beside the four features it withdraws (`_accPlace`). The four producers
@@ -6639,9 +6708,11 @@
       dispEpochsScored: epochs.length,
       dispSd: _dw(dispSd),
       dispHr: _dw(dispHr),
+      dispHrReason,
       dispPn: _zs(dispPn),
       dispPn20: _zs(dispPn20),
       sdann,
+      sdannReason,
       sdnnIdx,
       // poincaré
       sd1: _zs(sd1v),
@@ -9075,6 +9146,7 @@
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: r.dispHr,
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: r.meanRR,
           medianRR: r.medianRR,
           sdnn: r.dispSd,
@@ -9092,6 +9164,7 @@
           q25RR: r.q25,
           q75RR: r.q75,
           sdann: r.sdann,
+          ...(r.sdannReason ? { sdannReason: r.sdannReason } : {}),
           sdnnIndex: r.sdnnIdx,
           lnRMSSD: r.lnrmssd,
           triangularIndex: r.triIdx,
@@ -9597,6 +9670,7 @@
             respRate: e.resp,
             position: e.position || 'unknown'
           };
+          Object.assign(o, epRateNote(e));
           // `mount-unknown` is a measured "not supine", so a reader needs the reason here too.
           if (e.positionReason) o.positionReason = e.positionReason;
           if (r.morph && r.morph.qtcTrend) {
@@ -13896,6 +13970,7 @@
           /* The key exists only on a record that doubts its own HRV; the Integrator already reads it. */
           ...(r.hrvLowConfidence ? { lowConfidence: true, lowConfidenceReason: r.hrvLowConfidenceReason } : {}),
           hr: nz(r.dispHr),
+          ...(r.dispHrReason ? { hrReason: r.dispHrReason } : {}),
           meanRR: nz(r.meanRR),
           sdnn: nz(r.dispSd),
           rmssd: nz(r.dispRm),
@@ -14045,6 +14120,7 @@
             tMin: e.tMin,
             tMs: ecgEpochMs(r, e),
             hr: nz(e.hr),
+            ...epRateNote(e),
             rmssd: nz(e.rmssd),
             sdnn: nz(e.sdnn),
             vlf: nz(e.vlf),
