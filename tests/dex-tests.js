@@ -87036,6 +87036,16 @@
         clean();
         rec.manual = { hrMax: 139 };
         T.eq('#33105 · …also beside the session mean', P.vo2Sub(run(150)), 'from the session mean · rate outside 40 to 100 bpm · your HRmax is not used: under 140 bpm');
+        clean();
+        run(52);
+        rec.manual = { hrMax: 139 };
+        T.eq(
+          '#33172 · …also beside the rate of an earlier recording',
+          P.vo2Sub(run(150)),
+          'from the rate of an earlier recording · this one: rate outside 40 to 100 bpm · your HRmax is not used: under 140 bpm'
+        );
+        clean();
+        rec.manual = { hrMax: 139 };
         rec.age = null;
         rec.ageSet = false;
         T.eq('🔴 #33105 · with no age, the tile does not ask for the HRmax that the user entered', P.vo2Sub(run(150)), 'your HRmax is not used: under 140 bpm · enter your age');
