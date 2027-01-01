@@ -17,6 +17,11 @@ const wide = async (p) => {
     for (const d of document.querySelectorAll('details')) d.open = true;
   });
   await p.waitForTimeout(1500);
+  /* The stages of each night come after the other figures. `data-late` marks a night that still waits. */
+  for (let i = 0; await p.evaluate(() => !!document.querySelector('[id^="oxStageNet"][data-late]')); i++) {
+    if (i > 400) throw Error('the sleep stages did not end');
+    await p.waitForTimeout(1000);
+  }
 };
 const flat = (g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v[0]?.text]));
 const names = (g) => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, v.map((x) => x.name)]));
