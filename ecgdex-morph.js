@@ -404,7 +404,7 @@
     if (!spans.length) return false;
     return global.ECGDSP.intersectsRun(spans, i0, len);
   }
-  /** @param {any} opt @returns {{first:number,n:number}[]} the runs, in SAMPLES as the box wrote them */
+  /** @param {any} opt @returns {{first:number,n:number,reason?:string}[]} the runs, in SAMPLES as the box wrote them */
   function _blankSpans(opt) {
     if (!Array.isArray(opt)) return [];
     return opt.filter((b) => b && Number.isFinite(b.first) && b.n > 0);
@@ -585,8 +585,10 @@
          This test comes before the beat count, because a long run also takes the beats away.
          The end of the record cuts the last window, and a cut window with few beats is no refusal. */
       const _ws0 = Math.round(w0 * fs);
-      if ((idxs.length >= 40 || w1 <= tN) && _runHit(_blank, _ws0, Math.round(w1 * fs) - _ws0)) {
-        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: 'blanking-run' });
+      const _wl = Math.round(w1 * fs) - _ws0;
+      const _hit = idxs.length >= 40 || w1 <= tN ? _blank.find((b) => _runHit([b], _ws0, _wl)) : null;
+      if (_hit) {
+        _refused.push({ tMin: at(w0), nBeats: idxs.length, reason: _hit.reason || 'blanking-run' });
         continue;
       }
       if (idxs.length >= 40) {
