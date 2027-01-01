@@ -148788,6 +148788,42 @@
         var HR_ROWS = [{ hr: 60 }, { hr: 61 }, { hr: null, hrReason: 'untrusted-beats' }];
         var kNoHr = kpi(Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 3, epochs: HR_ROWS, epochsRefused: [] }));
         T.eq('#33310 · a window with no rate leaves the numerator too', (tile(kNoHr, 'Mean HR') || [])[2], 'median of 2 of 3 windows');
+        win.ECGNight = {
+          why: function (c) {
+            return 'cause ' + c;
+          },
+          cover: function (v) {
+            return typeof v === 'number' ? 'Covers ' + Math.floor(v * 100) + ' %.' : '';
+          }
+        };
+        var short = Object.assign({}, ctrl, { longRec: false, dispBasis: 'whole-record', hrReadShare: 0.834, hrReason: null });
+        T.eq('#33375 · the tile of a whole-record mean names its share', (tile(kpi(short), 'Mean HR') || [])[2], 'whole record · Covers 83 %.');
+        T.eq(
+          '#33375 · a median of windows does not take the share of the whole record',
+          /Covers/.test((tile(kpi(Object.assign({}, short, { longRec: true, dispBasis: 'epoch-median', dispEpochsScored: 3, epochs: HR_ROWS, epochsRefused: [] })), 'Mean HR') || [])[2]),
+          false
+        );
+        var inTable = function (r) {
+          cap.renderTable(r);
+          return ['Mean HR', 'Mean RR'].map(function (name) {
+            var m = new RegExp('<tr[^>]*>(?:(?!</tr>)[\\s\\S])*?' + name + '(?:(?!</tr>)[\\s\\S])*</tr>').exec(String(el('tblBody').innerHTML));
+            var t = m ? m[0].replace(/<[^>]+>/g, '|') : '';
+            return [/Covers 83 %/.test(t), /unmeasured · cause untrusted-beats/.test(t), /null|NaN/.test(t)];
+          });
+        };
+        T.eq('#33375 · the rows Mean HR and Mean RR name the share', inTable(short), [
+          [true, false, false],
+          [true, false, false]
+        ]);
+        T.eq('#33375 · …and an absent mean names its cause', inTable(Object.assign({}, short, { hr: null, meanRR: null, hrReason: 'untrusted-beats', hrReadShare: 0.6 })), [
+          [false, true, false],
+          [false, true, false]
+        ]);
+        T.eq('#33375 · …and a recording with no unread second has neither', inTable(Object.assign({}, short, { hrReadShare: null })), [
+          [false, false, false],
+          [false, false, false]
+        ]);
+        delete win.ECGNight;
         var kAbs = kpi(Object.assign({}, ctrl, { longRec: true, dispBasis: 'epoch-median', dispHr: null, dispHrReason: 'untrusted-beats' }));
         T.ok(
           '#33310 · a night with no rate shows a dash and its cause',
@@ -150668,6 +150704,21 @@
           }),
           [1, 1, 1, 1]
         );
+        var own = {};
+        ['dex-parts-render.js', 'sq-table.js', 'ecgdex-render.js'].forEach(function (f) {
+          var text = String((env.sources || {})[f] || (env.docs || {})[f] || '').replace(/^export /gm, '');
+          new Function('window', 'document', text)(own, { getElementById: () => null, body: null });
+        });
+        own.ECGNight = {
+          why: String,
+          cover: function (v) {
+            return v == null ? '' : 'Covers ' + v;
+          }
+        };
+        var shares = [{ dispBasis: 'whole-record', hrReadShare: 0.83 }, { hrReadShare: 0.83 }, { dispBasis: 'whole-record' }].map(function (o) {
+          return tilesOf(own.ECGUI.overviewTiles(Object.assign({}, full, o)))[0].sub;
+        });
+        T.eq('#33375 · the tile names the share of a whole-record mean only', shares, ['whole recording · Covers 0.83', 'median of 5-min epochs', 'whole recording']);
         T.ok(
           '#33310 · a night with no rate in any window shows no mean of the whole recording',
           view({ dispHr: null, dispHrReason: 'untrusted-beats' })[0].v === '—' &&
@@ -151272,6 +151323,24 @@
         );
         T.ok('#33310 · a cause from the file is escaped', noHr('<img src=x>')[2], noHr('<img src=x>').join(' ; '));
         T.eq('#33310 · an older export with no cause keeps its dash', noHr(undefined).slice(0, 2), ['\u2014 bpm', '\u2014|bpm']);
+        var covers = function (time) {
+          return (
+            cap.ecgReviewView(Object.assign({}, review, { hrv: { time: Object.assign({ hr: 58, sdnn: 81, rmssd: 42, pnn50: 12 }, time), frequency: {} } })).split('Covers 83 % of the recording')
+              .length - 1
+          );
+        };
+        // The words come from a stand-in here. The group of the Measurement Summary reads the real ones.
+        win.ECGNight = {
+          why: function (c) {
+            return String(c);
+          },
+          cover: function (v) {
+            return typeof v === 'number' ? 'Covers ' + Math.floor(v * 100) + ' % of the recording.' : '';
+          }
+        };
+        var covered = [covers({ wholeRecordHRReadShare: 0.834 }), covers({ wholeRecordHRReadShare: 0.834, sdnnIndex: 50 }), covers({}), covers({ wholeRecordHRReadShare: '<img src=x>' })];
+        delete win.ECGNight;
+        T.eq('#33375 · a saved export names the share of a whole-record mean, and not of a median of windows', covered, [2, 0, 0, 0]);
         var whole = cap.ecgReviewView(Object.assign({}, review, { events: [{ t: '01:00:00', impulse: 'movement_onset', conf: 0.6 }] }));
         T.ok('review view · each card label stands one space after its evidence word', whole.indexOf('<div class="k-lab">' + B + 'Mean HR</div>') > 0, whole.slice(0, 200));
         T.ok('review view · a movement event reads as a word, not as its code', whole.indexOf('<span>Movement</span>') > 0 && whole.indexOf('movement_onset') < 0);
@@ -236720,6 +236789,8 @@
         ['the reason of an absent share', 0, { analyzablePct: null, analyzablePctReason: 'no <beat>' }, 'unmeasured: no &lt;beat&gt;.'],
         ['two counts of windows', 1, { epochs: windows(12, 9) }, '60.5 bpm, the median of 12 five-minute windows. rMSSD is 30.2 ms, the median of 9 five-minute windows.'],
         ['the whole recording', 1, { dispBasis: 'whole-record' }, 'Both are from the whole recording.'],
+        ['a part of the recording behind the heart rate', 1, { dispBasis: 'whole-record', hrReadShare: 0.8399 }, 'The heart rate covers 83 % of the recording. The heart rate elsewhere is not known.'],
+        ['a share that is almost all', 1, { dispBasis: 'whole-record', hrReadShare: 0.999 }, 'The heart rate covers 99 % of the recording.'],
         ['an absent rMSSD beside a heart rate', 1, { dispRm: null, hrvAbsentReason: 'too short' }, 'rMSSD is unmeasured: too short.'],
         ['no window with a heart rate', 1, { dispHr: null, dispHrReason: 'untrusted-beats' }, 'Heart rate is unmeasured: mostly replaced or removed beats.'],
         ['low confidence', 1, { hrvLowConfidence: true, hrvLowConfidenceReason: 'few beats' }, 'Low confidence: few beats.'],
@@ -239262,6 +239333,13 @@
         return (w.ECGNights.table([row], [], []).match(/no value: [^<]*/g) || []).join('|');
       };
       T.eq('6 · #33310 · a night with no heart rate names the cause, in words and escaped', noHr(nig), 'no value: &lt;untrusted-beats&gt;');
+      var share = (s) => {
+        var w = load(s, { ECGNight: { why: (c) => c, cover: (v) => (v == null ? '' : '<' + v + '>') } }),
+          row = (o) => Object.assign(rec(1, 23, 40), { dispHr: 60, dispBasis: 'whole-record', hrReadShare: null }, o);
+        return [{ hrReadShare: 0.83 }, { hrReadShare: 0.83, dispBasis: 'epoch-median' }, {}].map((o) => w.ECGNights.table([row(o)], [], []).split('&lt;0.83&gt;').length - 1);
+      };
+      T.eq('6 · #33375 · the table names the share of a whole-record mean only, and escaped', share(nig), [1, 0, 0]);
+      plant('a table that hides the share', nig, 'c.note && c.note(r)', 'false', share);
       plant('a table that hides the cause', nig, 'why: (r) => r.dispHrReason', 'why: null', noHr);
       T.ok('6 · the first tile counts nights and names the one with no date', /5<small>of 12<\/small>/.test(v.tiles) && /1 with no date/.test(v.tiles), v.tiles);
       T.ok('6 · a recording with no share is named', /1 of 6 recordings hold no share/.test(v.tiles));
@@ -257836,13 +257914,151 @@
           }),
         all.epochs.length
       );
-      T.eq('no window with a rate: the night has no heart rate, and not the mean of the record', [all.dispHr, all.dispHrReason, all.hr > 0], [null, 'untrusted-beats', true]);
+      T.eq(
+        'no window with a rate: the night has no heart rate, and the mean of the record is absent too',
+        [all.dispHr, all.dispHrReason, all.hr, all.meanRR, all.hrReason],
+        [null, 'untrusted-beats', null, null, 'untrusted-beats']
+      );
       T.eq('…and no SDANN, with its cause', [all.sdann, all.sdannReason], [null, 'fewer-than-3-windows-with-a-rate']);
+      var half = night([[600, 2400]]);
+      T.ok(
+        '#33375 · with 30 min of noise the record has no mean, and the median of the clean windows stays with no cause',
+        half.hr === null && half.hrReason === 'untrusted-beats' && half.dispBasis === 'epoch-median' && half.dispHr > 0 && half.dispHrReason === null,
+        JSON.stringify([half.hr, half.hrReason, half.dispBasis, half.dispHr, half.dispHrReason])
+      );
       T.eq('…and the node export says so', [D.buildNodeExport(all, { rich: true }).hrv.time.hr, D.buildNodeExport(all, { rich: true }).hrv.time.hrReason], [null, 'untrusted-beats']);
       T.ok(
         '…and the summary export too',
         /"hrReason":"untrusted-beats"/.test(JSON.stringify(D.buildSummaryExport(all, {}))) && /"sdannReason":"fewer-than-3-windows-with-a-rate"/.test(JSON.stringify(D.buildSummaryExport(all, {})))
       );
+    });
+
+    group('ECGDex mean heart rate of the whole recording — it leaves out the unread seconds and names its share (#33375)', 'ecgdex-dsp · recordRate · analyze · exports · ∅', function (T) {
+      var D = env.ECGDSP;
+      if (!(D && typeof D.recordRate === 'function' && typeof D.analyze === 'function')) {
+        T.skip('ECGDSP.recordRate available', 'ecgdex-dsp not wired in this lane');
+        return;
+      }
+      /* PART 1 · the rule alone: one interval each second, and the spans come from this test. */
+      var q = function (from, to, why) {
+        return { from: from, to: to, reason: why || 'untrusted-beats' };
+      };
+      var rule = function (absent, o) {
+        o = o || {};
+        var iv = [],
+          t = [];
+        for (var i = 0; i < 1000; i++) {
+          if (o.hole && i >= o.hole[0] && i < o.hole[1]) continue;
+          iv.push((o.odd || []).indexOf(i) >= 0 ? 500 : 1000);
+          t.push(i + 0.5);
+        }
+        var r = D.recordRate(iv, t, absent, 1000, o.rec || 1000);
+        return [r.m, r.reason, r.readShare];
+      };
+      T.eq('no unread second: the mean holds each interval, and there is no share', rule([], { odd: [5] }), [999.5, null, null]);
+      T.eq('an unread second and 2 s on each side are out', rule([q(100, 103)], { odd: [98, 101, 105] }), [1000, null, 0.992]);
+      T.eq('an interval 3 s before it is in', rule([q(100, 103)], { odd: [97] })[0] < 1000, true);
+      T.eq('an interval 3 s after it is in', rule([q(100, 103)], { odd: [106] })[0] < 1000, true);
+      T.eq('199 unread seconds of 1000 give a mean', rule([q(100, 298)]), [1000, null, 0.797]);
+      T.eq('200 of 1000 give none, and the share stays', rule([q(100, 299)]), [null, 'untrusted-beats', 0.796]);
+      // The condition of Tern #33384: the share divides by all seconds, the limit by the seconds with beats.
+      var hole = q(0, 499, 'dropout');
+      T.eq('a dropout is not in the limit: 100 unread of 500 seconds with beats is no mean', rule([hole, q(700, 799)], { hole: [0, 500] }), [null, 'untrusted-beats', 0.396]);
+      T.eq('…and 99 of 500 is a mean, which covers 40 % of all 1000 seconds', rule([hole, q(700, 798)], { hole: [0, 500] }), [1000, null, 0.397]);
+      T.eq('a dropout alone gives no share', rule([hole], { hole: [0, 500] }), [1000, null, null]);
+      T.eq('the share divides by the length of the recording, also after the last beat', rule([q(100, 103)], { rec: 2000 })[2], 0.496);
+
+      /* PART 2 · through `analyze` and both exports, on made-up ECG of 30 min. */
+      var FS = 130,
+        DUR = 1800;
+      var night = function (noise, off) {
+        var seed = 7;
+        var R = function () {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        var G = function () {
+          return Math.sqrt(-2 * Math.log(R() + 1e-12)) * Math.cos(2 * Math.PI * R());
+        };
+        var n = DUR * FS,
+          x = new Float64Array(n),
+          W = [
+            [-0.17, 0.02, 90],
+            [0, 0.011, 1000],
+            [0.03, 0.01, -200],
+            [0.26, 0.045, 220]
+          ];
+        for (var t = 0.5; t < DUR - 1; t += (60 / (60 + 2.5 * Math.sin((2 * Math.PI * t) / 300))) * (1 + 0.02 * G()))
+          W.forEach(function (w) {
+            var c = t + w[0],
+              hi = Math.min(n, (c + 4 * w[1]) * FS);
+            for (var i = Math.max(0, Math.floor((c - 4 * w[1]) * FS)); i < hi; i++) x[i] += w[2] * Math.exp(-Math.pow((i / FS - c) / w[1], 2) / 2);
+          });
+        var y = new Int16Array(n);
+        var inside = function (list, sec) {
+          return list.some(function (z) {
+            return sec >= z[0] && sec < z[1];
+          });
+        };
+        for (var k = 0; k < n; k++) y[k] = inside(off || [], k / FS) ? 0 : Math.round(x[k] + (inside(noise, k / FS) ? 500 : 12) * G());
+        return D.analyze({ int16: y, fs: FS, t0Ms: Date.UTC(2026, 0, 2, 22), source: 'synthetic', durSec: DUR, n: n });
+      };
+      var time = function (r) {
+        return [JSON.parse(JSON.stringify(D.buildNodeExport(r, { rich: true }))).hrv.time, JSON.parse(JSON.stringify(D.buildSummaryExport(r, {}))).hrv.time];
+      };
+      var secs = function (r, why) {
+        return r.cvhr.hrAbsent.reduce(function (a, z) {
+          return a + (z.reason === why ? z.to - z.from + 1 : 0);
+        }, 0);
+      };
+      var clean = night([]),
+        part = night([[600, 720]]),
+        lost = night([[600, 1100]]),
+        both = night([[600, 720]], [[1200, 1500]]);
+      T.eq('control · a clean recording has no unread second', secs(clean, 'untrusted-beats'), 0);
+      T.eq(
+        '…so no field joins either export',
+        time(clean).map(function (t) {
+          return Object.keys(t).filter(function (k) {
+            return /^wholeRecordHR./.test(k);
+          });
+        }),
+        [[], []]
+      );
+      T.ok('control · the noise leaves unread seconds under the limit', secs(part, 'untrusted-beats') >= 100 && secs(part, 'untrusted-beats') < 360, secs(part, 'untrusted-beats'));
+      T.ok('2 min of noise: the mean is within 0.5 bpm of the clean recording', Math.abs(part.hr - clean.hr) < 0.5 && part.hrReason === null, part.hr + ' · ' + clean.hr);
+      T.ok('…its share is the recording without these seconds and their edges', part.hrReadShare > 0.8 && part.hrReadShare <= 1 - secs(part, 'untrusted-beats') / DUR, part.hrReadShare);
+      T.eq(
+        '…and both exports hold the share and no reason',
+        time(part).map(function (t) {
+          return [t.wholeRecordHR, t.wholeRecordHRReadShare, 'wholeRecordHRReason' in t];
+        }),
+        [
+          [part.hr, part.hrReadShare, false],
+          [part.hr, part.hrReadShare, false]
+        ]
+      );
+      T.ok('`cv` keeps the intervals of SDNN, so it does not divide by the shown mean', Math.abs(part.cv - (100 * part.sdnn) / part.meanRR) < 1 && part.cv > 0 && part.sdnn > 0, part.cv);
+      T.eq('8 min of noise: no mean, and the cause has a name', [lost.hr, lost.meanRR, lost.hrReason], [null, null, 'untrusted-beats']);
+      T.eq('…and the rate of a short recording is absent too, with the cause', [lost.dispHr, lost.dispHrReason], [null, 'untrusted-beats']);
+      T.ok('…while SDNN and rMSSD stay', lost.sdnn > 0 && lost.rmssd > 0, [lost.sdnn, lost.rmssd]);
+      T.eq(
+        '…and both exports say so',
+        time(lost).map(function (t) {
+          return [t.hr, t.hrReason, t.meanRR, t.wholeRecordHR, t.wholeRecordHRReason, t.wholeRecordHRReadShare === lost.hrReadShare];
+        }),
+        [
+          [null, 'untrusted-beats', null, null, 'untrusted-beats', true],
+          [null, 'untrusted-beats', null, null, 'untrusted-beats', true]
+        ]
+      );
+      T.ok('control · the recording with a dropout and noise has both', secs(both, 'dropout') >= 290 && secs(both, 'untrusted-beats') >= 100, [secs(both, 'dropout'), secs(both, 'untrusted-beats')]);
+      T.ok(
+        'a dropout is not covered: the share is under the recording without both spans',
+        both.hrReadShare !== null && both.hrReadShare <= 1 - (secs(both, 'dropout') + secs(both, 'untrusted-beats')) / DUR && both.hrReadShare > 0.6,
+        both.hrReadShare
+      );
+      T.ok('…and its mean stays within 0.5 bpm', Math.abs(both.hr - clean.hr) < 0.5, both.hr);
     });
 
     group('Surge search — the peak belongs to its own dip, and fast surges have no index (Tern #33061)', 'ecgdex-dsp · ppgdex-dsp · detectCVHR · cvhrFromNN · known-answer', function (T) {

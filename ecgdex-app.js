@@ -1264,7 +1264,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       '<br>' +
       r.nBeats.toLocaleString() +
       ' beats used for HRV · ' +
-      pv(r.hr, ' bpm') +
+      (r.hr == null && r.hrReason ? 'no mean heart rate (' + codeWords(r.hrReason) + ')' : pv(r.hr, ' bpm') + (coverWords(r.hrReadShare) && ' (' + coverWords(r.hrReadShare) + ')')) +
       ' · ' +
       durTxt(r.durSec) +
       '<br>' +
@@ -1341,6 +1341,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : sub;
 
   /* An absent surges index states its cause at each place that shows it. The words are those of the sleep card. */
+  /** The part of the recording behind the whole-record mean, in words. Empty when no second is unread. */
+  const coverWords = (share) => (window.ECGNight && window.ECGNight.cover ? window.ECGNight.cover(share) : '');
+  const recRateSub = (r) => (r.hr == null && r.hrReason ? ' · unmeasured · ' + codeWords(r.hrReason) : coverWords(r.hrReadShare) && ' · ' + coverWords(r.hrReadShare));
   const codeWords = (code) => (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
   const cvhrWhy = (r, sub) => {
     if (r.cvhr && Number.isFinite(r.cvhr.index) && r.longRec) return sub;
@@ -1499,7 +1502,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* A scored window can have no rate (`hrReason`), and it does not count in this median. */
     const _nHrAbsent = (r.epochs || []).filter((e) => e && e.hrReason).length;
     const _hrSub = !_epMed
-      ? 'whole record'
+      ? 'whole record' + recRateSub(r)
       : _nEpScored == null || _nEpRefused == null
         ? 'median · windows not counted'
         : 'median of ' + (_nEpScored - _nHrAbsent) + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
@@ -3222,8 +3225,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           ]
         : []),
       ['— Cardiac / HRV —', '', '', '', 'neutral', 'full suite below'],
-      ['Mean HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Whole-record mean'],
-      ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
+      ['Mean HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Whole-record mean' + recRateSub(r)],
+      ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval' + recRateSub(r)],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
       ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '—', 'neutral', r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
       ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Whole record · parasympathetic HRV · ' + _rmRow.tier],
@@ -4095,11 +4098,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     };
     // #33310: the file names why it has no heart rate. The text comes from a file, so `_eesc` guards it.
     var _noHr = t.hr == null && typeof t.hrReason === 'string' ? codeWords(t.hrReason) : '';
+    // An SDNN index is there only when the rate is a median of windows. Without it the rate is the whole-record mean.
+    var _hrCover = t.hr != null && t.sdnnIndex == null && typeof t.wholeRecordHRReadShare === 'number' ? coverWords(t.wholeRecordHRReadShare) : '';
     h +=
       '<div class="erv-imp">' +
       _evBadge('Mean HR') +
       'Mean HR ' +
-      (_noHr ? 'unmeasured (' + _eesc(_noHr) + ')' : _eesc(nv(t.hr)) + ' bpm') +
+      (_noHr ? 'unmeasured (' + _eesc(_noHr) + ')' : _eesc(nv(t.hr)) + ' bpm' + (_hrCover && ' (' + _eesc(_hrCover) + ')')) +
       ' \u00b7 ' +
       _evBadge('SDNN') +
       'SDNN ' +
@@ -4112,7 +4117,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (q.analyzablePct != null ? ' \u00b7 ' + _evBadge('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
-      ['Mean HR', nv(t.hr), _noHr || 'bpm'],
+      ['Mean HR', nv(t.hr), _noHr || 'bpm' + (_hrCover && ' · ' + _hrCover)],
       ['SDNN', nv(t.sdnn), 'ms'],
       ['rMSSD', nv(t.rmssd), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],
