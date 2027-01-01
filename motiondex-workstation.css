@@ -148,6 +148,12 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
   .card-h, .dx-print-title, .mx-block > .section-title { break-after: avoid; }
   .mx-cards.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.has-data [data-view="files"], .tl-head button, .tl-head details, #mxStatusHere, main details.how > summary { display: none !important; }
+  /* The night chart stays on page 1 of Letter paper, which is 18 mm shorter than A4. Wide names take fewer lines. */
+  body.dx-paper main #homeTiles .ov-tiles { grid-auto-rows: auto; gap: 10px; margin-bottom: 12px; }
+  body.dx-paper main #homeTiles .ov-tile { min-height: 0; padding: 9px 12px; }
+  body.dx-paper main #nightTl { margin-top: 0; padding-top: 12px; padding-bottom: 10px; }
+  body.dx-paper main #nightTl .tl-body { --nw: 208px; }
+  body.dx-paper main #nightTl .tl-name { padding-top: 3px; padding-bottom: 3px; }
   .mx-t.mx-t th { color: var(--text); }
   /* The old position bar keeps its screen colors in the page style, so paper takes the set above. */
   .mx-seg-supine.mx-seg-supine { background: var(--p-supine); }
