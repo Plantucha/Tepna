@@ -12044,6 +12044,10 @@
         _spanMs = accAnchors[accAnchors.length - 1].devMs - accAnchors[0].devMs;
       if (_jit != null && _spanMs > 0) accJitPpm = +((1e6 * _jit) / _spanMs).toFixed(2);
     }
+    /* The rate passes the same check as the axis block of the export. A drawn counter has no
+       oscillator, so a rate against it is no rate, also when the host is a second clock. */
+    var accRefusal = /** @type {any} */ (_ecgPubRate(accAx)).ppmReason;
+    var accHasRate = accAx.ok === true && accAx.independent !== false && accRefusal === undefined;
     var accTiming = {
       ok: accAx.ok === true,
       reason:
@@ -12051,7 +12055,9 @@
           ? accAx.reason || 'the host axis refused and named no reason'
           : accAx.independent === false
             ? 'no second clock on this input: the host column is this device\u2019s own counter rounded, so it measures no rate against it'
-            : null,
+            : accRefusal !== undefined
+              ? accRefusal
+              : null,
       anchors: accAx.anchors != null ? accAx.anchors : accAnchors.length,
       anchorsEligible: accAnchorsEligible,
       anchorStride: accStride,
@@ -12063,21 +12069,23 @@
          number is arithmetic on one clock, so this block publishes NO rate for it and names the
          reason. The ECG channel's cell shows the rate with `independent` beside it; this one refuses
          it, because a reader who meets a number spends it. */
-      ppm: accAx.ok === true && accAx.independent !== false && accAx.ppm != null ? accAx.ppm : null,
+      ppm: accHasRate && accAx.ppm != null ? accAx.ppm : null,
       /* THE UNCERTAINTY FOLLOWS THE VALUE IT QUALIFIES. `ppm` above is null when this input carries
          no second clock, so a figure here would put an error bar beside a number the same cell
-         refused to publish, and the render would append it to a refusal. Gated on the same three
+         refused to publish, and the render would append it to a refusal. Gated on the same
          conditions as `ppm`, and READ from the module rather than recomputed. */
-      ppmUncertainty: accAx.ok === true && accAx.independent !== false && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
+      ppmUncertainty: accHasRate && accAx.stability && accAx.stability.ppmUncertainty != null ? accAx.stability.ppmUncertainty : null,
       /* The τ0 floor, under its own name, and gated exactly as the two figures above are. On a host
          column that is the device counter copied the divergence is identically zero, so an ungated
          floor publishes 0.00 ppm — the most confident number this cell can print, standing for the
          one thing it must never say. A column that is not a clock gets no floor either. */
-      hostJitterPpm: accAx.ok === true && accAx.independent !== false ? accJitPpm : null,
+      hostJitterPpm: accHasRate ? accJitPpm : null,
       spreadMs: accAx.spreadMs != null ? accAx.spreadMs : null,
       independent: accAx.independent != null ? accAx.independent : null,
       deviceDrawn: accAx.deviceDrawn != null ? accAx.deviceDrawn : null,
       drawnShare: accAx.drawnShare != null ? accAx.drawnShare : null,
+      // The second share of the spine, on a drawn counter only, as in the axis block of the export.
+      drawnGridShare: _accDrawn && accAx.drawnGridShare != null ? accAx.drawnGridShare : undefined,
       resyncs: accClockSteps,
       maxStepMs: accClockSteps ? Math.round(accMaxStepMs) : null,
       nAnchorsAbsent: accAnchorsAbsent > 0 ? accAnchorsAbsent : undefined,
@@ -12945,6 +12953,9 @@
        cell, and `applied` says whether the correction actually reached `fs`. The resync count is a
        SEPARATE fact this node always measures (it detects its own steps), so it sits beside the
        value rather than under its reason. */
+    // The same check as the axis block of the export, so the cell and the block never disagree.
+    var ecgRefusal = /** @type {any} */ (_ecgPubRate(ax)).ppmReason;
+    var ecgHasRate = !!(ax && ax.ok && ax.independent !== false && ecgRefusal === undefined);
     var ecgTiming = _sqCell(
       /* NO SECOND CLOCK MEANS NO RATE, AND THIS CELL PUBLISHED ONE ANYWAY. The gate is already in
          this file: the `fs` block one screen above refuses to divide `fs` when `independent === false`,
@@ -12978,10 +12989,16 @@
          (decision 2026-11-03): it publishes `ppm: null` on a drawn column, keeps both figures under
          `drawnColumn`, and leaves the `fs` correction alone — "this stops the QUOTE, not the
          correction". The two nodes gate on opposite sides of the same absence: PpgDex asks whether
-         the DEVICE column is a clock, this asks whether the HOST column is one. */
-      ax && ax.ok && ax.independent !== false ? ax.ppm : null,
+         the DEVICE column is a clock, this asks whether the HOST column is one.
+         SINCE 2027-01-01 THIS CELL ASKS BOTH (board #32929). On a drawn counter with a second clock,
+         the axis block refused the rate and this cell still showed it. */
+      ecgHasRate ? ax.ppm : null,
       'ppm of the device rate against the host axis',
-      ax && ax.inertReason ? ax.inertReason : 'no second clock on this input: one device clock, nothing to measure a rate against',
+      ax && ax.inertReason
+        ? ax.inertReason
+        : ax && ax.independent !== false && ecgRefusal !== undefined
+          ? ecgRefusal
+          : 'no second clock on this input: one device clock, nothing to measure a rate against',
       {
         independent: ax ? ax.independent : null,
         timingSource: ax && ax.timingSource ? ax.timingSource : r.hostAxis ? null : 'device',
@@ -13003,7 +13020,7 @@
         ppmUncertainty: ax && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
         /* A rate too, so it goes where the value goes. Beside a refused value it read as the answer.
            `hostAxis` keeps the figure. */
-        spanPpm: ax && ax.ok && ax.independent !== false && ax.spanPpm !== undefined ? ax.spanPpm : null,
+        spanPpm: ecgHasRate && ax.spanPpm !== undefined ? ax.spanPpm : null,
         maxStepMs: ax && ax.maxStepMs !== undefined ? ax.maxStepMs : null,
         resyncs: Array.isArray(r.clockResyncs) ? r.clockResyncs.length : null,
         fsRaw: r.fsRaw != null ? r.fsRaw : null,
@@ -13332,6 +13349,7 @@
             anchorsDroppedPreStep: accT ? accT.anchorsDroppedPreStep : null,
             deviceDrawn: accT ? accT.deviceDrawn : null,
             drawnShare: accT ? accT.drawnShare : null,
+            drawnGridShare: accT && accT.drawnGridShare != null ? accT.drawnGridShare : undefined,
             resyncs: accT ? accT.resyncs : null,
             maxStepMs: accT ? accT.maxStepMs : null,
             nAnchorsAbsent: accT && accT.nAnchorsAbsent > 0 ? accT.nAnchorsAbsent : undefined,
@@ -13544,7 +13562,7 @@
         out.recording.hostAxis.deviceDrawn = true;
         out.recording.hostAxis.drawnShare = r.hostAxis.drawnShare;
         /* The spine has two shares, and each one can find a drawn column. With one of them here, a
-           reader met 0.32 against a rule of 0.67. `drawnReason` names the one that decided. */
+           reader met 0.32 against a rule of 0.67 and could not see which share had decided. */
         out.recording.hostAxis.drawnGridShare = r.hostAxis.drawnGridShare;
       }
       /* THE TWO KEYS A DRAWN OR UNMEASURED COLUMN ADDS, and only such a column — the
