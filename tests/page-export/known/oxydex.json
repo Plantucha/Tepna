@@ -207,9 +207,9 @@
    "Oximeter only · lowest part: HRV from pulse rate # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
    "Oximeter only · lowest part: SpO₂ # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
    "Recovery or easy Zone # only. Prioritize sleep tonight.",
+   "Source: Latshang # It measured # healthy young men who live below # m, in their first nights at each altitude up to # m. A person who lives at a high place can have a higher value.",
    "The LTHR is an estimate of its own: # of the highest heart rate. It is not a limit of a zone. Confirm it with a field test (# minutes at maximum effort, average of the last # minutes).",
    "shared crossNight() engine — Mann–Kendall τ/p · bootstrap #% CI · z-scores · coverage-weighted",
-   "~#%/# m, Roach # / AMS guidance",
    "· Klimbat v# · weights CC-BY-#",
    "⚠ REM proxy implausible (#% of the recording; physiological ≈#–#%) — the HR-stability estimator over-fires on quiet sleep. Not a high-REM night; treat as unreliable.",
    "⚠️ Surrogate estimate ±# ml/kg/min — a band this app sets itself, not a figure from Uth # which reports an SEE of #–# ml/kg/min in # well-trained men. Trend tracking only."
@@ -233,6 +233,7 @@
    "Fri # Jun",
    "Low · Oximeter only · lowest part: HRV from pulse rate # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
    "Low · Oximeter only · lowest part: SpO₂ # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
+   "Lowest sample · no color: no source gives a limit at # m",
    "Mon # May",
    "ODI-# @ tbody>tr>.fmt-m ODI-#",
    "Pulse & HRV (# Hz proxy)",
@@ -244,7 +245,8 @@
    "Tue # May",
    "Very low · Oximeter only · lowest part: HRV from pulse rate # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
    "Very low · Oximeter only · lowest part: SpO₂ # of # · scored: HRV from pulse rate, SpO₂, sleep estimate, HR floor, HR slope",
-   "Wed # May"
+   "Wed # May",
+   "Whole-night average · limits # points lower at # m"
   ],
   "name of a value": [
    "# or more dips of # % per hour",
@@ -688,6 +690,7 @@
    "— @ tbody>tr>td Mean Up Bpm",
    "— @ tbody>tr>td Measured Hours",
    "— @ tbody>tr>td Min HR",
+   "— @ tbody>tr>td Min SpO₂",
    "— @ tbody>tr>td Modl",
    "— @ tbody>tr>td Mos",
    "— @ tbody>tr>td Mos Label",
@@ -969,6 +972,7 @@
    "— @ tr>td>span Mean Up Bpm",
    "— @ tr>td>span Measured Hours",
    "— @ tr>td>span Min HR",
+   "— @ tr>td>span Min SpO₂",
    "— @ tr>td>span Modl",
    "— @ tr>td>span Mos",
    "— @ tr>td>span Mos Label",
