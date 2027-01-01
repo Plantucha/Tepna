@@ -232490,6 +232490,29 @@
       var page1 = (/@media print \{\s*body\.dx-paper main #ovTiles[\s\S]*?\n\}/.exec(env.srcHtml['ECGDex.src.html'] || '') || [''])[0];
       T.ok('2p · ECGDex prints its number cards at the height of their text', /#ovTiles \{[^}]*grid-auto-rows:\s*auto/.test(page1) && /#ovTiles \.ov-tile \{[^}]*min-height:\s*0/.test(page1));
       T.ok('2p · ECGDex prints the rows of the night chart close together', /#nightTl \.tl-name \{[^}]*padding-top:\s*3px;[^}]*padding-bottom:\s*3px/.test(page1));
+      /* The night chart stays on page 1 of Letter paper, and the colors print with no browser option. */
+      T.ok(
+        '2p · the whole paper keeps its colors in a print without background graphics',
+        /@media print \{[\s\S]*?\n  html \{ -webkit-print-color-adjust: exact; print-color-adjust: exact; \}/.test((env.docs || {})['dex-ui.css'] || '')
+      );
+      [
+        ['eegdex-workstation.css', '#nightTiles'],
+        ['motiondex-workstation.css', '#homeTiles'],
+        ['cpapdex-workstation.css', '#homeTiles']
+      ].forEach((q) => {
+        var sheet = (env.docs || {})[q[0]] || env.sources[q[0]] || '',
+          rule = (sel, want) => sheet.slice(sheet.lastIndexOf('@media print')).indexOf('body.dx-paper main ' + sel + ' { ' + want) > 0;
+        T.ok(
+          '2p · ' + q[0] + ' prints its number cards at the height of their text',
+          rule(q[1] + ' .ov-tiles', 'grid-auto-rows: auto; gap: 10px;') && rule(q[1] + ' .ov-tile', 'min-height: 0; padding: 9px 12px;')
+        );
+        T.ok('2p · ' + q[0] + ' prints the rows of the night chart close together', rule('#nightTl .tl-body', '--nw: 208px;') && rule('#nightTl .tl-name', 'padding-top: 3px; padding-bottom: 3px;'));
+      });
+      T.ok(
+        '2p · CPAPDex prints four number cards in one row, and five without their pictures',
+        /main #homeTiles \.ov-tiles \{ grid-template-columns: repeat\(4, /.test(env.sources['cpapdex-workstation.css'] || '') &&
+          /main #homeTiles \.ov-tiles\.n5 \{ grid-template-columns: repeat\(5, [^}]*\}\n[^\n]*\.n5 \.ov-ti \{ display: none; \}/.test(env.sources['cpapdex-workstation.css'] || '')
+      );
       [
         ['cpapdex-app.js', /addEventListener\('dx-ink'[\s\S]{0,80}drawOlderCharts\(document\.body\)/],
         ['glucodex-app.js', /addEventListener\('dx-ink'[\s\S]{0,260}SCOPE\.draw\(\);\s*SCOPE\.drawMini\(\)/]
