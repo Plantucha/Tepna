@@ -31,7 +31,7 @@ SMALL = {
     "OxyDex": {
         "odi": {"label": "ODI", "unit": "/h", "goodDirection": "down", "depth": "basic", "evidence": "validated",
                 "cite": "A <b>source</b>"},
-        "old": {"label": "Old one", "unit": "", "depth": "research", "evidence": "heuristic", "cite": "c", "dormant": True},
+        "old": {"label": "Old <i>one", "unit": "", "depth": "research", "evidence": "heuristic", "cite": "c", "dormant": True},
     },
     "CPAPDex": {
         "odi": {"label": "ODI", "unit": "/h", "goodDirection": "up", "depth": "basic", "evidence": "measured", "cite": "c"},
@@ -235,7 +235,7 @@ def test_the_search_finds_a_name_an_analyzer_and_a_grade():
         ("CPAPDex/odi", ""),
     ]
     assert re.findall(r'tabindex="(-?\d)"', full) == ["-1", "0", "-1"]
-    assert "No metric has this name" in none
+    assert "No metric has this name" in none and "Old &lt;i&gt;one" in full and "<i>" not in full
 
 
 def test_one_metric_shows_its_entry_and_names_what_is_absent():
@@ -249,6 +249,7 @@ def test_one_metric_shows_its_entry_and_names_what_is_absent():
     facts = dict(re.findall(r"<tr><td>([^<]+)</td><td>(.*?)</td></tr>", old))
     assert (facts["Value"], facts["Unit"], facts["Better when"], facts["Same name in"]) == (
         "not calculated yet", "no unit", "no direction", "no other registry")  # fmt: skip
+    assert "<h2>Old &lt;i&gt;one" in old and "<i>" not in old
 
 
 # ── the clocks ──────────────────────────────────────────────────────────────────────────────────────────
@@ -444,10 +445,12 @@ def test_an_answer_that_did_not_arrive_is_asked_again_but_not_an_absent_one():
     look = "[CALLS.filter(c => c.includes('timing')).length, ELS.kd.innerHTML.includes('First')]"
     assert _page(look, "await wait(300)", plant=plant, api__timing=[500, TIMING]) == [2, True]
     assert _page(look, "await wait(300)", plant=plant, api__timing=404) == [1, False]
-    stop = "document.hidden = true; fire('visibilitychange', {})"
+    # The mark is in the same step: a timer that the page leaves behind fires after it, and the event asks nothing.
     n = "CALLS.filter(c => c.includes('timing')).length"
-    mark = f"globalThis.before = {n}"
-    assert _page(f"{n} - before", stop, mark, "await wait(300)", plant=plant, api__timing=500) == 0
+    stop = f"globalThis.before = {n}; document.hidden = true; fire('visibilitychange', {{}})"
+    assert _page(f"{n} - before", stop, "await wait(300)", plant=plant, api__timing=500) == 0
+    # A page that opens in the background asks one time.
+    assert _page(n, "await wait(300)", plant=plant + "document.hidden = true;\n", api__timing=500) == 1
 
 
 def test_a_page_that_comes_back_reads_old_figures_again():
