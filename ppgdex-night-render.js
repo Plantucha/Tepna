@@ -321,8 +321,7 @@
     const basis = !fin(v) ? whole(r, v) : r.sdnnRobust != null ? 'Median of the 5 min windows' : 'Whole recording';
     const raw = r.sdnnRobustBasis === 'ungated-fallback' ? 'Windows not checked for quality' : '';
     const hold = g.hold ? 'Not graded: ' + esc(g.hold.replace(/^not graded · /, '')) : '';
-    const ref = !fin(v) || hold ? hold || 'None set' : `50 to 100 ms. ${side(v, 50, 100)}. Source not checked`;
-    return card('wave', 'SDNN', 'SDNN', num(v), 'ms', basis, ref, raw);
+    return card('wave', 'SDNN', 'SDNN', num(v), 'ms', basis, hold || 'None with a source', raw);
   }
   function rmssdText(r) {
     const g = PROF().rmssdGrade(r, r.rmssd);
@@ -478,7 +477,7 @@
       'hvTiles',
       rmssdCard(r) +
         sdnnCard(r) +
-        card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None set') +
+        card('bars', 'pNN50', 'pNN50', num(r.dispPn != null ? r.dispPn : r.pnn50), '%', whole(r, r.dispPn != null ? r.dispPn : r.pnn50), 'None with a source') +
         card('bars', 'LF/HF', 'LF/HF', num(f.lfhf), '', whole(r, f.lfhf), 'None set') +
         card('wave', 'DFA α1', 'DFA α1', num(r.dfa1), '', dfa, fin(r.dfa1) && !hold ? `0.9 to 1.2. ${side(r.dfa1, 0.9, 1.2)}. Source not checked` : hold ? 'Not graded: ' + esc(hold) : 'None set')
     );

@@ -1163,8 +1163,8 @@ import { PPGUI } from './ppgdex-render.js';
       {
         l: 'SDNN',
         v: Number.isFinite(sdV) ? sdV + ' ms' : '—',
-        sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        s: sdG.hold ? 'neutral' : window.PPGProfile.sdnnBand(sdV)
+        sub: sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || 'no limit with a source',
+        s: 'neutral'
       },
       { l: 'Perfusion Idx', n: 'Perfusion index', v: r.perfusionIndex == null ? '—' : r.perfusionIndex + ' %', sub: piText + (pb.why ? ' · ' + pb.why : '') + piCover, s: pb.sev },
       {
@@ -1925,13 +1925,7 @@ import { PPGUI } from './ppgdex-render.js';
     html += sec('Variability in time (from the pulse intervals)', [
       ['Mean PPI', r.meanRR, 'ms', 'pulse to pulse'],
       ['Pulse rate', r.dispHr, 'bpm', '', hrStat(r.dispHr)],
-      [
-        'SDNN',
-        window.PPGProfile.sdnnShown(r),
-        'ms',
-        sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || '≥50 good',
-        sdG.hold ? '' : window.PPGProfile.sdnnBand(window.PPGProfile.sdnnShown(r))
-      ],
+      ['SDNN', window.PPGProfile.sdnnShown(r), 'ms', sdG.hold ? (sdG.basis && sdG.hold !== hold ? sdG.basis + ' · ' : '') + sdG.hold : sdG.basis || 'no limit with a source', ''],
       /* The tile above this table takes no class, and this row takes no pill: no limit of the rMSSD has
          a source (Tern #25157 section 3). The note is the text of the one rule `rmssdGrade` (#20193). */
       ['rMSSD', r.rmssd, 'ms', [rmG.text, window.PPGProfile.rmssdPulseNote(r.rmssd)].filter(Boolean).join(' · '), ''],

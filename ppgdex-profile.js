@@ -291,14 +291,10 @@
   function rateLabel(r) {
     return r.rhrBasis === 'profile' ? 'Rest HR · your entry' : r.rhrBasis === 'detected' ? 'Rest HR · earlier recording' : 'Pulse HR';
   }
-  /* ∅ pNN50 TAKES NO GRADE WITH NO VALUE (Tern #26204 P2). `null >= 3` is false, so an absent value
-     read `bad` in red beside its own dash. A refused record, a short record and a low-confidence
-     record keep the value and take no grade, as each other cell of the bench card does. */
-  function pnn50Sev(r) {
-    const pn = r.dispPn;
-    if (!Number.isFinite(pn) || r.hrvRefusal || r.hrvLowConfidence || gradeHold(r)) return 'neutral';
-    return pn >= 15 ? 'good' : pn >= 3 ? 'warn' : 'bad';
-  }
+  /* SDNN AND pNN50 HAVE NO COLOR (Kestrel #32975 and #33000). No published limit fits them. The 50 ms of the
+     literature is for SDNN over 24 hours in cardiac patients (Shaffer 2017, doi:10.3389/fpubh.2017.00258), and
+     30 ms has no source. In 5 min, the mean SDNN of healthy persons of 65 to 74 years is below 30 ms (Voss 2015,
+     doi:10.1371/journal.pone.0118308). That paper gives means of pNN50 by age and proposes no limit. */
   /* ∅ THE HRV TREND COMPARES MEASURED EPOCHS ONLY (Ibis #29073, the twin of ECGDex `hrvTrend`, #7294).
      A null rMSSD sorted as 0, so a flat record with lost epochs in the last third read "declining".
      Lost epochs are coverage: the ratio stands and the chip names both counts. With fewer than two
@@ -350,16 +346,6 @@
     if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
     return 'ml/kg/min · HR-ratio';
   }
-  /* ONE LIMIT PAIR FOR SDNN, from the band table of the registry. The hero, the bench card, the KPI
-     tile and the table row call this. An absent value or an absent table gives 'neutral': no grade
-     is better than a grade from a limit that this file would have to repeat. */
-  function sdnnBand(v) {
-    const reg = global.PpgRegistry;
-    const b = reg && reg.BANDS ? reg.BANDS.sdnn : null;
-    if (!b || !Number.isFinite(v)) return 'neutral';
-    return v >= b.ok ? 'ok' : v >= b.warn ? 'warn' : b.else;
-  }
-
   /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
      card and the KPI tile (review of Jay, board #20193). It gives NO grade: the only one was the value
      against the age estimate of the app, and that estimate has no source (Tern #25157 section 3). Each
@@ -390,7 +376,7 @@
     const hold = gradeHold(r) || (ungated && !Number.isFinite(r.rmssd) ? 'not graded · no rMSSD on these beats' : r.hrvLowConfidence ? 'not graded · low confidence' : null);
     return { hold: hold, basis: basis };
   }
-  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print and grade this
+  /* ONE SDNN FOR THE PAGE: the hero, the bench card, the KPI tile and the table row print this
      value. It is the median of the 5-minute values when the record has one, and the SDNN of the whole
      record when it has none. The hero read the whole-record value, which runs high on an optical
      record, so one page could show two values in two colours. */
@@ -517,7 +503,6 @@
     else if (rg.reason === 'not-positive') tier = 'Not graded · rMSSD is not above 0 ms';
     else if (rg.reason === 'above-limit') tier = 'Not graded · rMSSD is above ' + RMSSD_GRADE_MAX_MS + ' ms';
     else tier = 'ms · not graded · ' + rg.text;
-    const sdG = sdnnGrade(r);
     const css = 'var(--text2)';
     const ratio = Number.isFinite(r.dispRm) ? r.dispRm / r.expRmssd : null;
     let ageNote;
@@ -542,10 +527,9 @@
     ageNote += ` <span style="opacity:.75">Derived from wrist <b>PPI</b> (optical pulse intervals), not ECG RR. The app compares them only with the intervals of the same device.</span>`;
     const pb = perfusionBand(r.perfusionIndex, r.site);
     const subs = [
-      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), so the hero shows the number
-         that it grades. With no decimal, 49.6 ms read "50" in the warn colour beside a limit of 50.
-         The tile and the bench card show the same decimal. */
-      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: (v) => (sdG.hold ? 'neutral' : sdnnBand(v)) },
+      /* SDNN prints its one decimal (the DSP rounds it through `r1n`), and the tile and the
+         bench card show the same decimal. */
+      { v: sdnnShown(r), fmt: (v) => v.toFixed(1), label: 'SDNN', cls: () => 'neutral' },
       {
         v: r.rhrEff,
         fmt: (v) => v.toFixed(0),
@@ -633,8 +617,7 @@
        no colour where the rMSSD takes none, and the rMSSD takes none on any arm now (Tern #25157
        section 3). So the limits 20 and 10 of SD1, and 40 and 25 of SD2, left the card. */
     const sdG = sdnnGrade(r);
-    const sdHold = sdG.hold;
-    const sdSub = [sdG.basis, sdHold || 'app limit 50–100 ms'].filter(Boolean).join(' · ');
+    const sdSub = [sdG.basis, sdG.hold || 'no limit with a source'].filter(Boolean).join(' · ');
     const sevShown = '';
     const vcShown = '';
     const eb = (l) => (typeof bdg === 'function' ? bdg(l) : '');
@@ -658,12 +641,12 @@
             : `<span class="proj-badge proj-good">validated</span></div>`) +
       `<div class="proj-main"><div class="proj-value ${vcShown}">${rm != null && !isNaN(rm) ? rm : '—'}</div><div class="proj-unit">ms · ${eb('rMSSD')}rMSSD (vagal tone)</div></div>` +
       `<div class="proj-waterfall">` +
-      f('SDNN', sdSub, sd, 'ms', sdHold ? 'neutral' : sdnnBand(sd) === 'ok' ? 'good' : sdnnBand(sd)) +
+      f('SDNN', sdSub, sd, 'ms', 'neutral') +
       f('SD1', 'Poincaré short-axis', sd1 != null ? sd1.toFixed(1) : null, 'ms', 'neutral') +
       f('SD2', 'Poincaré long-axis' + (sdG.basis ? ' · whole record' : ''), sd2 != null ? sd2.toFixed(1) : null, 'ms', 'neutral') +
       `</div>` +
       `<div class="proj-extra">` +
-      st('pNN50', pn, '%', pnn50Sev(r)) +
+      st('pNN50', pn, '%', 'neutral') +
       st('Perfusion', pi != null ? pi.toFixed(1) : null, '%', piSev, piBand.why) +
       `</div>` +
       `<div class="proj-subline" style="margin-top:auto;opacity:.8">HRV numbers from the light pulse, not from an ECG (Task Force 1996; Schäfer 2013).</div>` +
@@ -844,7 +827,6 @@
     perfCoverText,
     perfAbsentText,
     rateLabel,
-    pnn50Sev,
     rateSub,
     hrvTrend,
     trendChip,
@@ -856,7 +838,6 @@
     rmssdPulseNote,
     sdnnGrade,
     sdnnShown,
-    sdnnBand,
     settleCut,
     durText,
     durMinText,
