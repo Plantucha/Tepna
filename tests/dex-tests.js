@@ -96226,6 +96226,79 @@
         var clean = F.change(F.cut({ from: 0, to: 9000, seams: [] }, bump, 1000), -50);
         T.eq('the level before leaves out the dip before', clean[F.B - F.A], 0);
 
+        T.eq('and a step of the clock before the lowest oxygen gives no line too', F.cut({ from: 0, to: 9000, seams: [950] }, base.ox, 1000), null);
+        var stepped = long(0, ten);
+        stepped.clockSeams = [{ atMs: stepped.t0Ms + (ten[0] - 20) * 1000 }];
+        T.ok('the card gives the steps of the clock to the drawing', /oxygen 9, pulse 9, of 10/.test(text(drawn([stepped]).html('oxOxyCards'))));
+        var cutNight = long(0, ten);
+        cutNight.settle = { applied: true, computeStartMs: cutNight.t0Ms + 1800e3, computeEndMs: cutNight.tEndMs - 1000 };
+        T.eq('the card uses the scored part only', (/oxygen \d+, pulse \d+, of \d+/.exec(text(drawn([cutNight]).html('oxOxyCards'))) || [])[0], 'oxygen 9, pulse 9, of 9');
+        var mute = text(drawn([long(0, ten, { hrSeries: null })]).html('oxOxyCards'));
+        T.ok(
+          'a file with no pulse gives that cause',
+          /The pulse has no average: the file has no pulse value\./.test(mute) && /No line: the file has no pulse value\./.test(mute) && mute.indexOf('No dip has a pulse level') < 0
+        );
+        var day = drawn([long(0, ten), long(3, ten, { spo2Series: Array.from({ length: 26 * H }, () => 96) })]).html('oxNightCards');
+        T.ok(
+          'a recording over more than 24 hours of the clock has a reason and no cells',
+          /\|The recording has more than 24 hours of the clock\.\|1\.5\|$/.test(rowOf(day, 'Sun 4 Jan')),
+          rowOf(day, 'Sun 4 Jan')
+        );
+
+        // the range of chance against a plain second calculation, with an uneven pulse that moves round the night
+        var wave = {
+            at: [400, 2100, 3350, 5200, 6900, 8500],
+            ends: [420, 2120, 3370, 5220, 6920, 8520],
+            ox: flat(9000, 96),
+            hr: Array.from({ length: 9000 }, (_x, i) => 60 + ((i * i) % 37) / 4 + (i > 6000 ? 9 * Math.sin(i / 40) : 0)),
+            from: 0,
+            to: 9000,
+            seams: []
+          },
+          got = F.around(wave),
+          moved = [];
+        for (q = 1; q <= 80; q++) {
+          var lines = wave.at
+            .map((t) => Math.round(t + (9000 * q) / 81) % 9000)
+            .map((t) => Array.from({ length: 151 }, (_x, i) => (t - 60 + i >= 0 && t - 60 + i < 9000 ? wave.hr[t - 60 + i] : null)))
+            .map(function (l) {
+              var before = l.slice(0, 31).filter((v) => v !== null);
+              return before.length < 15 ? null : l.map((v) => (v === null ? null : v - before.reduce((a, v2) => a + v2, 0) / before.length));
+            })
+            .filter(Boolean);
+          moved.push(
+            Array.from({ length: 151 }, function (_x, i) {
+              var c = lines.map((l) => l[i]).filter((v) => v !== null);
+              return c.length < 5 ? null : c.reduce((a, v) => a + v, 0) / c.length;
+            })
+          );
+        }
+        var rank = (list, share) => list.sort((a, b) => a - b)[Math.round(share * (list.length - 1))],
+          near = (a, b) => Math.abs(a - b) < 1e-9,
+          at30 = moved.map((l) => l[90]).filter((v) => v !== null);
+        T.ok('the moved dips wrap round the night, so each of the 80 places counts', got.chance.count === 80, String(got.chance.count));
+        T.ok(
+          'the value of chance is the 95th of 100 highest points',
+          near(
+            got.chance.peak,
+            rank(
+              moved.map((l) =>
+                Math.max.apply(
+                  null,
+                  l.filter((v) => v !== null)
+                )
+              ),
+              0.95
+            )
+          ),
+          String(got.chance.peak)
+        );
+        T.ok(
+          'the range goes from the 5th to the 95th of 100 places at each second',
+          near(got.chance.lo[90], rank(at30, 0.05)) && near(got.chance.hi[90], rank(at30, 0.95)),
+          [got.chance.lo[90], got.chance.hi[90]].join()
+        );
+
         // the rule of chance is the rule of the nights page
         var NW = (function () {
           var m = { exports: {} };

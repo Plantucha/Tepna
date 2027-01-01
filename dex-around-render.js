@@ -78,7 +78,10 @@
   }
   /* `x` is { at, ends, ox, hr, from, to, seams }: the second of each event and of its end, the two signals by second,
      the scored part, and the steps of the clock. */
-  function around(x) {
+  function around(all) {
+    /* An event outside the scored part has no signal, and the move round that part would give it a false place. */
+    const own = all.at.map((t, i) => i).filter((i) => all.at[i] >= all.from && all.at[i] < all.to),
+      x = { ...all, at: own.map((i) => all.at[i]), ends: own.map((i) => all.ends[i]) };
     const free = x.at.map((t, i) => (i && fin(x.ends[i - 1]) ? x.ends[i - 1] + REST - t : A));
     const ox = x.at.map((t) => cut(x, x.ox, t)).filter(Boolean);
     const pulse = (shift) => {
@@ -86,7 +89,7 @@
       return x.at.map((t, i) => change(cut(x, x.hr, x.from + ((((Math.round(t + shift) - x.from) % span) + span) % span)), free[i])).filter(Boolean);
     };
     const hr = x.hr ? pulse(0) : [];
-    const out = { dips: x.at.length, ox, hr, oxMean: null, hrMean: null, low: null, peak: null, chance: null };
+    const out = { dips: x.at.length, noHr: !x.hr || !x.hr.some(fin), ox, hr, oxMean: null, hrMean: null, low: null, peak: null, chance: null };
     if (ox.length >= LEAST) {
       out.oxMean = average(ox);
       out.low = top(out.oxMean, -1);
@@ -166,7 +169,9 @@
     else if (!p)
       say = r.hr.length
         ? `Only ${dips(r.hr.length)} ${r.hr.length === 1 ? 'has' : 'have'} a pulse level before. An average needs ${LEAST}.`
-        : 'No dip has a pulse level before, so the pulse has no average.';
+        : r.noHr
+          ? 'The pulse has no average: the file has no pulse value.'
+          : 'No dip has a pulse level before, so the pulse has no average.';
     else
       say =
         (p.s >= 0
@@ -203,7 +208,7 @@
         mid: r.hrMean,
         band: c && c.peak != null ? c : null,
         aria: `Change of the pulse around ${dips(r.hr.length)}`,
-        none: 'No dip has a pulse level before it, so this signal has no line.'
+        none: r.noHr ? 'No line: the file has no pulse value.' : 'No dip has a pulse level before it, so this signal has no line.'
       }) +
       `<div class="da-row da-foot"><div class="da-name"></div><div class="da-plot"><div class="da-secs">${ends}</div></div></div></div>` +
       `<p class="da-legend"><span><i class="da-k1"></i>one dip (oxygen ${r.ox.length}, pulse ${r.hr.length}, of ${r.dips})</span>` +
