@@ -6,7 +6,7 @@
     "node": "ECGDex",
     "nodeVersion": "1.0",
     "bus": "ganglior",
-    "generated": "2026-12-31T21:48:55.420Z",
+    "generated": "2027-01-01T03:39:09.718Z",
     "provenance": null,
     "doc": "ECGDex beat-derived events → Ganglior bus. tMs = floating wall-clock ms (UTC getters). null = unknown, never fabricated."
   },
@@ -63,6 +63,7 @@
       "note": "quote `ppm` WITH `ppmUncertainty`; `stability:null` means there was no second clock (host column ≡ device stamp), not that the clock was perfect",
       "deviceDrawn": true,
       "drawnShare": 0.3198051948051948,
+      "drawnGridShare": 0.9994588744588745,
       "ppmReason": "drawn-column — the device column is host-synthesised, so a rate against it describes a counter with no oscillator",
       "drawnColumn": {
         "ppm": 0.021762905284220826,
@@ -395,7 +396,7 @@
           "spanMs": 7107684.615385,
           "applied": false,
           "ppmUncertainty": null,
-          "spanPpm": -0.08658023434672393,
+          "spanPpm": null,
           "maxStepMs": 0.07692400005180389,
           "resyncs": 0,
           "fsRaw": 130.00000000000563,
