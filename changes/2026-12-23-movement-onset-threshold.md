@@ -15,7 +15,7 @@ One hour of strong movement still hides the other movements. A noisy sensor can 
 
 Inside 30 seconds the first candidate stands, as before. So a lower threshold can move a mark to a weaker peak in front. Two counts on open data with wrist sensors had their lines set before the run:
 
-- **First set, 30 nights, about 50 to 57 Hz:** the rate line passed, with a median of 13.4 onsets per hour. The line on kept onsets failed. In 21 of 29 judged nights, less than 95 % of the old onsets kept their time within 5 seconds. The 30-second rule caused each loss, not the threshold.
+- **First set, 30 nights, about 50 to 57 Hz:** the rate line passed, with a median of 13.4 onsets per hour. The line on kept onsets failed. The line asks that 95 % of the old onsets keep their time within 5 seconds. 21 of 29 judged nights were below it. The 30-second rule caused each loss, not the threshold.
 - **Second set, 25 people with a sensor on each wrist, 85.7 Hz:** the test of "strongest first" failed. The median agreement of the two wrists was 0.283 for it and 0.294 for "first wins". So "first wins" stays.
 
 Both counts took two neighbour samples. That is the form of this change below 75 Hz only. So the second count, at 85.7 Hz, does not test the 20 ms form.
