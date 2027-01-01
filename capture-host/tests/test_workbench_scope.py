@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html as html_lib
 import json
+import os
 import re
 from typing import Any
 
@@ -152,6 +153,28 @@ def test_the_routes_serve_the_page_in_the_frame_of_the_overview(tmp_path):
     assert len(ids) == len(set(ids)) and {"banner", "pill", "theme", "footHost", "footClock"} <= set(ids)
     used = set(re.findall(r"(?:put|\$)\(\s*'(\w+)'", _read(PAGE + ".js")))
     assert used and used <= set(ids)
+
+
+def test_the_parts_of_a_page_are_read_from_the_program_folder_as_utf8(tmp_path, monkeypatch):
+    # The box can start the program in another folder and with another locale.
+    app, *_ = _mk(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    real, seen = open, []
+
+    def spy(path, *a, **kw):
+        if str(path).endswith(".html"):
+            seen.append((os.path.basename(path), kw.get("encoding")))
+        return real(path, *a, **kw)
+
+    async def go(c):
+        monkeypatch.setattr("builtins.open", spy)
+        r = await c.get("/" + PAGE)
+        monkeypatch.setattr("builtins.open", real)
+        return r.status
+
+    assert _serve(app, go) == 200
+    assert ("workbench.html", "utf-8") in seen and (PAGE + ".html", "utf-8") in seen
+    assert {e for _, e in seen} == {"utf-8"}
 
 
 def test_the_page_asks_for_nothing_from_outside():
