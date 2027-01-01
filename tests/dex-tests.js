@@ -255721,6 +255721,22 @@
           '[null,"under-30-min-of-beats-in-a-third"]'
         );
 
+        /* A hole of 1,200 s in the last third, with noise across both of its edges. The thirds already
+           leave the hole out, so its seconds leave the hours one time only. */
+        var holed = { nn: [], tt: [], corrected: [], noTrust: [], removed: [], dropouts: [[8200, 9400]] };
+        var full = night(40, function (t) {
+          return (t > 8100 && t < 8200) || (t > 9400 && t < 9500);
+        });
+        full.tt.forEach(function (t, k) {
+          if (t > 8200 && t < 9400) return;
+          ['nn', 'tt', 'corrected', 'noTrust', 'removed'].forEach(function (f) {
+            holed[f].push(full[f][k]);
+          });
+        });
+        var hr = D.detectCVHR(holed.nn, holed.tt, undefined, D.surgeHoles(holed.tt), holed),
+          thirds = D.surgeEscalation(hr.events, 9600, 0, holed.tt, hr.leftOut).perHourThirds;
+        T.ok('THIRDS · noise across the edges of a hole: the last third keeps 90 surges in an hour', Math.abs(thirds[2] - 90) <= 5, thirds.join());
+
         // 6 · the coupling inside and outside the surge windows, through `analyze` on made-up ECG
         var coupled = function (noisy) {
           var rec = D.genSynthetic({ durationMin: 40, fs: 130, seed: 5 }),
