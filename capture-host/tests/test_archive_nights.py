@@ -171,6 +171,12 @@ def test_the_last_check_gives_its_time_and_its_entries(tmp_path):
     assert an.last_check(str(tmp_path)) == (T0_ISO, {"/x/box-2026-03-01.tepna": {"state": "verified"}})
 
 
+def test_the_check_is_read_as_bytes_and_not_in_the_text_encoding_of_the_host(tmp_path):
+    (tmp_path / "seal-audit").mkdir()
+    (tmp_path / "seal-audit" / "state.json").write_bytes(json.dumps({"at": T0_ISO, "seals": {}}).encode("utf-16"))
+    assert an.last_check(str(tmp_path)) == (T0_ISO, {})
+
+
 def test_each_seal_in_the_outbox_gets_the_state_of_its_last_check(tmp_path):
     a, b = _seal(tmp_path, N1), _seal(tmp_path, N2)
     checked = {a: {"state": "verified", "kind": None}, b: {"state": "refused", "kind": "name", "reason": "r"}}
@@ -316,9 +322,12 @@ def test_the_route_serves_the_list_with_no_folder_and_no_address(tmp_path):
 def test_the_route_names_the_error_and_serves_no_empty_list(tmp_path, monkeypatch):
     _night(tmp_path)
     app, *_ = _mk(tmp_path)
+    listdir, captures = os.listdir, str(tmp_path / "captures")
 
-    def refuse(path):
-        raise PermissionError("no read")
+    def refuse(path=None):
+        if path == captures:
+            raise PermissionError("no read")
+        return listdir(path)
 
     async def go(c):
         monkeypatch.setattr(an.os, "listdir", refuse)
