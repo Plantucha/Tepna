@@ -466,9 +466,11 @@
          ⚠ FIGURES RESTATED 2026-09-07. The previous 26 nights / 172 h / 19,193 epochs / MAE 1.01 /
          91.6% predate the cross-device alignment fix of #1042 and were never reproducible from
          committed code; a tier justified by an unreproducible number is the fabricated authority
-         §🎫 exists to prevent. See the correction notice in `papers/acc-respiratory-rate.html`. */
+         §🎫 exists to prevent. See the correction notice in `papers/acc-respiratory-rate.html`.
+         Each figure used the ridge rate. Since 2026-12-31 a rate under 12 /min comes from the autocorrelation
+         peak (`RR_PEAK_UNDER_BRPM`), and no comparison with the CPAP flow covers that part. */
       evidence: 'emerging',
-      cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
+      cite: 'Chest-ACC spectral ridge tracking (Viterbi) validated against CPAP flow, 49 nights — MAE 1.10 br/min. That comparison used the ridge rate also under 12 br/min, where the rate now comes from the autocorrelation peak; time-domain blend per Charlton 2016, Physiol Meas 37(4):610'
     },
     rateCoverage: {
       label: 'Rate coverage',
