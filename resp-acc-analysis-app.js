@@ -1319,7 +1319,7 @@
     var ta = $('tblAgree').querySelector('tbody');
     ta.innerHTML = '';
     row(ta, [
-      '<b>Spectral ridge (shipped), all epochs</b>',
+      '<b>Shipped estimator, all epochs</b>',
       ag.n,
       '<b>' + fmt(ag.mae) + '</b>',
       ci ? fmt(ci[0]) + '–' + fmt(ci[1]) : '—',
