@@ -1376,13 +1376,16 @@ import { PPGUI } from './ppgdex-render.js';
           ' windows used' +
           (tc.windowsFastPulse ? ', ' + tc.windowsFastPulse + ' had a fast pulse' : '') +
           (few ? ', ' + few + ' had fewer than 100 pairs' : '');
+    const no = tc.reason ? 'No second value: ' + (Object.hasOwn(none, tc.reason) ? none[tc.reason] : tc.reason) + '.' : '';
+    // The last part of a row is its note in All Numbers. A dash always has its reason there.
+    const note = no || 'not tested on a ring';
     return {
-      none: tc.reason ? 'No second value: ' + (Object.hasOwn(none, tc.reason) ? none[tc.reason] : tc.reason) + '.' : '',
+      none: no,
       used,
       rows: [
-        ['rMSSD from the whole pulse shape', tc.rmssdAligned, 'ms'],
-        ['rMSSD from the pulse ' + (tc.spine === 'peak' ? 'peak' : 'foot') + ', same beats', tc.rmssdSpine, 'ms'],
-        ['5 min windows used', tc.windows, '']
+        ['rMSSD from the whole pulse shape', tc.rmssdAligned, 'ms', note],
+        ['rMSSD from the pulse ' + (tc.spine === 'peak' ? 'peak' : 'foot') + ', same beats', tc.rmssdSpine, 'ms', note],
+        ['5 min windows used', tc.windows, '', used || note]
       ]
     };
   }
@@ -1938,10 +1941,7 @@ import { PPGUI } from './ppgdex-render.js';
     ]);
     if (r.timingCompare) {
       const v = secondTiming(r.timingCompare);
-      html += sec(
-        'A second way to time each pulse (a comparison)',
-        v.rows.map(([m, x, u], i) => [m, x, u, i === 2 ? v.used : v.none || 'not tested on a ring'])
-      );
+      html += sec('A second way to time each pulse (a comparison)', v.rows);
     }
     html += sec('Poincaré', [
       ['SD1', r.sd1, 'ms', 'short-term'],

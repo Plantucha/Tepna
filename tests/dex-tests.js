@@ -254555,6 +254555,13 @@
         T.ok('a real change of ' + ms + ' ms from beat to beat keeps its size: the slope is 0.95 to 1.05', x.length > 300 && s >= 0.95 && s <= 1.05, 'slope=' + s + ' n=' + x.length);
       });
 
+      // A PLACE FAR FROM THE START is no match. A hill before the rise pulls the start of this beat away, and the fit wants to go back over 0.05 s.
+      var pulled = C.wave(b, sec, fs),
+        hill = b[200] + 0.03;
+      for (var p = Math.ceil((hill - 0.3) * fs); p < (hill + 0.3) * fs; p++) pulled[p] += 0.5 * Math.exp(-0.5 * Math.pow((p / fs - hill) / 0.03, 2));
+      at = times(b, pulled);
+      T.ok('a beat that must move more than 0.05 s from its start has no time', at[200] === null && at[190] != null && at[210] != null, 'at=' + (at[200] - b[200]));
+
       // ABSENCE: the edge of the record, a hole, a beat that left, and a beat with no neighbors.
       var x0 = C.wave(b, sec, fs);
       var hole = 180;
@@ -254882,6 +254889,28 @@
       h = run(flat).timingCompare;
       T.ok('…and so does each flat stretch', h.beatsLeft >= c.beatsLeft + 12, h.beatsLeft + ' / ' + c.beatsLeft);
       T.ok('…so both values stay', C.near(h.rmssdAligned, c.rmssdAligned, 0.5) && C.near(h.rmssdSpine, c.rmssdSpine, 0.5) && h.pairs < c.pairs, JSON.stringify(h));
+      // EACH OTHER KIND OF BLOCKED SAMPLE, 19 times and after the top of a beat. So the beat stays in the main program, and it leaves here together with the next one.
+      var at19 = function (off, n) {
+        var v = [];
+        for (var k = 60; k < 1900; k += 100) v.push({ first: Math.round((b[k] + off) * fs), n: n });
+        return v;
+      };
+      var noStamp = new Uint8Array(steps.length),
+        level = steps.slice();
+      at19(0.44, 1).forEach(function (r) {
+        noStamp[r.first] = 1;
+      });
+      at19(0.45, Math.round(1.2 * fs)).forEach(function (r) {
+        level.fill(level[r.first], r.first, r.first + r.n);
+      });
+      [
+        ['a sample with no time step', run(steps, { stepAbsent: noStamp })],
+        ['a pinned range of 3 samples', run(steps, { spans: [{ eightBit: false, spans: at19(0.44, 3) }] })],
+        ['a flat stretch of 1.2 s in a ring file of 8 bits', run(level, { spans: [{ eightBit: true, spans: [] }] })]
+      ].forEach(function (q) {
+        var v = q[1].timingCompare;
+        T.ok(q[0] + ' takes the two beats beside it out', v.beatsLeft >= s.beatsLeft + 36 && C.near(v.rmssdAligned, s.rmssdAligned, 0.5), v.beatsLeft + ' / ' + s.beatsLeft + ' ' + v.rmssdAligned);
+      });
       // UPSIDE DOWN.
       var up = run(
         x.map(function (v) {
@@ -255006,6 +255035,15 @@
           }),
         said.join(' | ')
       );
+      var shortRow = { rmssdAligned: null, rmssdSpine: null, windows: null, windowsFull: 2, windowsFastPulse: null, reason: 'fewer-than-6-windows' };
+      T.ok(
+        'in All Numbers each dash of a short record has its reason',
+        U.words(shortRow).rows.every(function (r) {
+          return r[1] === null && r[3] === 'No second value: the record has 2 full windows of 5 min, and 6 are necessary.';
+        }),
+        JSON.stringify(U.words(shortRow).rows)
+      );
+      T.eq('…and with a value the row of the windows has the counts', U.words(tc).rows[2][3], '5 of 8 windows used, 3 had a fast pulse');
       T.eq('the peak as the spine is in the label', U.words(Object.assign({}, tc, { spine: 'peak' })).rows[1][0], 'rMSSD from the pulse peak, same beats');
       U.draw({});
       T.eq('a record with no second timing has no card, and the old text leaves', JSON.stringify([box.secondTimingCard.style.display, box.secondTimingBody.innerHTML]), '["none",""]');
