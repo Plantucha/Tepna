@@ -826,7 +826,12 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     arrive, all of them traced: `oxydex-dsp.js` (0.759 MB), `oxydex-fusion.js` (0.084 MB) and
     `oxydex-profile.js` (0.035 MB). `tests/test_equivalence_ledger.py` reads each file that the JS ledger
     names, and holds each `before` text to a line of it. The path is constructed from the ledger, so the
-    static instrument cannot see it."""
+    static instrument cannot see it.
+
+    Counted again 2027-01-01: 40 static, 81 declared, 81 staged. ONE path arrives, and both instruments find
+    it: `tools/build-analysis.mjs` (0.047 MB). `tests/test_workbench_analysis.py` reads the list of the
+    pages that the box serves, so a link of the page cannot go to an address that is not there. Only that
+    file was traced on this day, and its read was added to the manifest."""
     from pathlib import Path
     import pytest
 
@@ -838,7 +843,7 @@ def test_the_STAGED_set_is_THE_UNION_of_the_two_instruments():
     staged = mutation_diff.staged_root_reads(here)
     assert set(staged) == static | declared
     counts = (len(static), len(declared), len(staged))
-    assert counts == (39, 80, 80), counts
+    assert counts == (40, 81, 81), counts
     # A static read the manifest omits means the manifest is stale: re-run the trace and re-fold it.
     assert static - declared == set(), static - declared
     assert ".github/workflows/capture-host-ci.yml" in staged, staged
@@ -974,6 +979,7 @@ def test_the_REAL_suite_has_exactly_the_root_reads_we_know_about():
         "suite.manifest.json",
         "tests/dex-tests.js",
         "tools/argv-guard.mjs",
+        "tools/build-analysis.mjs",
         "tools/mutate-equivalence.json",
         "tools/mutate.mjs",
         "tools/o2ring-dat-timefit.mjs",

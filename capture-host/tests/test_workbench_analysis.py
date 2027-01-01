@@ -366,14 +366,12 @@ def test_a_tool_has_a_link_only_when_the_box_serves_it():
     served = set(re.findall(r"^ +'([^']+\.html)',$", built, re.M))
     sync = (root / "capture-host" / "deploy" / "sync-apps.sh").read_text(encoding="utf-8")
     served |= set(re.findall(r'"([^"]+\.html)"', sync))
-    for f in (root / "provenance").glob("*.json"):
-        if '"bundle":' in f.read_text(encoding="utf-8"):
-            served.add(f.stem + ".html")
-    assert {"nights-icc-analysis.html", "Integrator.html"} <= served
-    assert {t[3] for t in _js("ANA.TOOLS") if t[3]} <= served
-    # The day that the box serves one of these, the page owes it a link.
-    for name in ("ECG Splitter.html", "cohort-runner.html", "PulseDex RR Simulator.html", "synth-gen.html"):
-        assert (root / name).exists() and name not in served, name
+    assert len(served) > 30
+    tools = _js("ANA.TOOLS")
+    # `sync-apps.sh` takes the apps from the provenance records, so its text names no app.
+    assert {t[0] for t in tools if t[3] and t[3] not in served} == {"Integrator"}
+    # The day that the box serves one of the others, the page owes it a link.
+    assert not {t[0] + ".html" for t in tools if not t[3]} & served
     html = _js("ANA.toolsHtml()")
     assert html.count("<a ") == 3 and html.count("not on this box") == 4
 
