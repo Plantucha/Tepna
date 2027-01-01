@@ -209,6 +209,24 @@ def test_a_page_without_a_slot_or_a_link_is_named():
         workbench.page(shell.replace(' aria-current="page"', ""), part, PAGE)
 
 
+def test_the_frame_marks_its_own_link_only():
+    """A page can hold the same link, the same mark and the text `<body>`. The frame leaves them as they are."""
+    own = f'<a href="{PAGE}"></a><i aria-current="page"></i><body>'
+    part = f"<!--head-->h<!--/head--><!--ctx-->c<!--/ctx--><!--body-->{own}<!--/body--><!--scripts-->s<!--/scripts-->"
+    nav = '<a href="x"{}></a>' + f'<a href="{PAGE}"' + "{}></a>"
+    slots = "<!--ctx--><!--/ctx--><!--body--><!--/body--><!--scripts--><!--/scripts-->"
+    mark = ' aria-current="page"'
+    got = workbench.page("<!--head--><!--/head--><body>" + nav.format(mark, "") + slots, part, PAGE)
+    head, rest = part.split("<!--ctx-->")
+    assert got == head + '<body data-page="sessions">' + nav.format("", mark) + "<!--ctx-->" + rest
+
+
+def test_only_the_sessions_page_loads_the_rules_of_the_nights():
+    for name in ("nDrawer", "openNight"):
+        assert f"function {name}(" in workbench.nights_script(MONITOR)
+        assert f"function {name}(" not in workbench.shared_script(MONITOR)
+
+
 def test_the_page_asks_for_nothing_from_outside():
     for name in (PAGE + ".html", PAGE + ".js", "workbench-pages.css"):
         assert not re.search(r"https?://|@import|//cdn", _read(name)), name
@@ -408,6 +426,55 @@ def test_an_unknown_address_shows_the_newest_night_and_says_so():
     assert name == NIGHT and "no night 1999-01-01&lt;img&gt;" in say
 
 
+@pytest.mark.parametrize("bad", ["#/%", "#/%E0%A4%A", "#/2031-03-14%"])
+def test_a_damaged_address_is_an_unknown_night(bad):
+    name, say, fault = _page("[ELS.nName.innerHTML, ELS.nightMsg.innerHTML, ELS.listMsg.innerHTML]", hash_=bad)
+    assert name == NIGHT and f"no night {bad[2:]}" in say and fault == ""
+
+
+def test_the_title_counts_the_nights_and_names_the_daytime_rows():
+    day = _row(daytime=True, recording_start=NIGHT + "T13:05")
+    got = _js("[[n, n, d], [n], [n, d, d]].map(SESS.titleOf)", n=_row(), d=day)
+    assert got == [
+        "Last 2 nights and 1 daytime recording",
+        "Last 1 night",
+        "Last 1 night and 2 daytime recordings",
+    ]
+
+
+_TL = "CALLS.filter(c => c.includes('/api/timeline')).map(c => c.match(/night=([\\d-]+)/)[1])"
+
+
+def test_fast_steps_ask_for_the_last_night_only():
+    days = [f"2031-03-{d:02d}" for d in range(3, 15)]
+    nights = {"nights": [_row(night=d, recording_start=d + "T22:40") for d in days], "pending": 0}
+    fast = "for (let i = 0; i < 10; i++) key('[')"
+    look = f"[ELS.nName.innerHTML, {_TL}, CALLS.filter(c => c.includes('/api/probe-night')).length]"
+    assert _page(look, fast, "await wait(500)", api__nights=nights) == ["2031-03-04", [NIGHT, "2031-03-04"], 2]
+    assert _page(look, fast, api__nights=nights)[1] == [NIGHT], "a rest comes before the question"
+
+
+def test_a_reload_of_the_same_night_keeps_the_strip_until_the_new_answer():
+    plant = (
+        "const st0 = setTimeout; globalThis.setTimeout = (f, ms) => st0(f, ms === 60000 ? 50 : ms); const SEEN = [];\n"
+        "const g0 = document.getElementById; document.getElementById = id => { const e = g0(id);"
+        " if (id === 'tl' && !e.w) { e.w = 1; let v = ''; Object.defineProperty(e, 'innerHTML', {get: () => v, set: x => { v = x; SEEN.push(/skel/.test(x)); }}); } return e; };\n"
+    )
+    row = {"nights": [_row()], "pending": 1}
+    asked, seen = _page(f"[{_TL}.length, SEEN]", plant=plant, api__nights=[row, {**row, "pending": 0}])
+    assert asked == 2 and seen.count(True) == 1 and seen[0]
+
+
+def test_the_question_of_a_probe_night_stays_with_its_night():
+    """The Back key changes the night under an open question. The question closes, and a late click marks its own night."""
+    look = "[ELS.ask.open, ELS.askT.textContent, CALLS.filter(c => c.startsWith('POST')), ELS.nName.innerHTML]"
+    move = "location.hash = '#/2031-03-13/22:40'"
+    got = _page(look, "ELS.pnAsk.onclick()", move)
+    assert got == [False, f"Mark {NIGHT} as a probe night?", [], "2031-03-13"]
+    got = _page(look, "ELS.pnAsk.onclick()", move, "ELS.askYes.onclick()")
+    assert got[2] == [f'POST /api/probe-night {{"on":true,"night":"{NIGHT}"}}']
+
+
 def test_the_mark_of_a_probe_night_needs_a_second_click_and_names_the_night():
     look = "[ELS.ask.open, CALLS.filter(c => c.startsWith('POST'))]"
     assert _page(look, "ELS.pnAsk.onclick()") == [True, []]
@@ -479,8 +546,9 @@ def test_no_strip_file_is_a_wait_and_another_fault_is_a_fault():
     assert "This night has no strips" in _page("ELS.dl.innerHTML", api__timing=other)
 
 
-def test_a_late_answer_of_another_night_is_dropped():
-    """The strip of the first night comes after the click on the next one, so it must not draw there."""
+def test_one_strip_is_asked_at_a_time_and_a_late_answer_is_dropped():
+    """The strip of the first night comes after the step to the next one. It does not draw there, and the page asks
+    for the next night only then."""
     plant = (
         "const f1 = fetch; let held; globalThis.fetch = undefined;\n"
         "const slow = async (u, o) => { if (u.startsWith('/api/timeline?night=2031-03-14')) await new Promise(r => held = r); return f1(u, o); };\n"
@@ -492,16 +560,18 @@ def test_a_late_answer_of_another_night_is_dropped():
     a = {
         "/api/summary": _state(),
         "/api/nights": {"nights": [_row(night="2031-03-13"), _row()], "pending": 0},
-        "/api/timeline": [other, _timeline("floating")],
+        "/api/timeline": other,
         "/api/timing": 404,
         "/api/probe-night": {"error": "x"},
     }
     got = _run(
         f"const ANSWERS = {json.dumps(a)}, HASH = '';\n" + _DOM + plant + scripts
-        + "(async () => { await wait(200); key('['); await wait(60); const before = ELS.tl.innerHTML; held(); await wait(60);"
-        " console.log(JSON.stringify([before, ELS.tl.innerHTML])); process.exit(0); })();"
+        + "(async () => { await wait(200); key('['); await wait(500); const n = CALLS.filter(c => c.includes('timeline')).length, before = ELS.tl.innerHTML;"
+        " held(); await wait(100);"
+        " console.log(JSON.stringify([n, before, ELS.tl.innerHTML, CALLS.filter(c => c.includes('timeline'))])); process.exit(0); })();"
     )  # fmt: skip
-    assert got[0] == got[1] and "strip of 13" in got[0]
+    assert got[0] == 0 and "skel" in got[1], "the first request is still open, so no other one starts"
+    assert "strip of 13" in got[2] and [c.split("night=")[1][:10] for c in got[3]] == [NIGHT, "2031-03-13"]
 
 
 def test_a_text_from_the_box_cannot_become_markup():

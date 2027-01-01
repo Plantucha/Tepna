@@ -320,7 +320,21 @@ const SESS = (() => {
 
   /* ── The address: `#/2031-03-14/22:40` is the row `2031-03-14@22:40` of the monitor ── */
   const hashOf = (key) => '#/' + key.replace('@', '/');
-  const keyOf = (hash) => (hash.startsWith('#/') ? decodeURIComponent(hash.slice(2)).replace('/', '@') : '');
+  /** A damaged address (`#/%`) stays as it is written, so it is the name of a night that the box does not have. */
+  function keyOf(hash) {
+    if (!hash.startsWith('#/')) return '';
+    let key = hash.slice(2);
+    try {
+      key = decodeURIComponent(key);
+    } catch {}
+    return key.replace('/', '@');
+  }
+  /** A daytime recording has a row of its own, but it is not a night. */
+  function titleOf(some) {
+    const day = some.filter((n) => n.daytime).length,
+      nights = some.length - day;
+    return `Last ${nights} night${nights === 1 ? '' : 's'}${day ? ` and ${day} daytime recording${day === 1 ? '' : 's'}` : ''}`;
+  }
   /** The row of an address: {n, missing}. An address with a date only means the night, before a daytime row of it. */
   function find(rows, key) {
     const same = rows.filter((n) => n.night === key),
@@ -330,6 +344,7 @@ const SESS = (() => {
 
   const WAIT_MS = 60000,
     ERR_MS = 10000,
+    REST_MS = 350,
     OLD_MS = 300000;
   function start() {
     let rows = null,
@@ -340,7 +355,11 @@ const SESS = (() => {
       cur = '',
       night = '',
       turn = 0,
+      rest = 0,
+      rested = 0,
+      held = false,
       tl = null,
+      tlTurn = 0,
       timing = null,
       pn = null,
       toastT = 0;
@@ -368,7 +387,7 @@ const SESS = (() => {
     }
     function drawList() {
       const some = rows.slice(0, RECENT);
-      put('mxT', `Last ${some.length} nights`);
+      put('mxT', titleOf(some));
       put('sum', sumHtml(some));
       put('mg', matrixHtml(some, cur));
       put('hk', barKey(some));
@@ -425,31 +444,33 @@ const SESS = (() => {
       if (state()) drawBox(state());
     }
 
-    /** One answer for one night. An answer that comes after the next click is not for this page. */
-    function ask(my, id, what, url, use) {
-      return get(url)
+    /** The strip of the night. A build takes the box seconds, so the page holds one request at a time, and it asks for
+     * no night that a fast step only goes past. An answer for another night is not for this page. */
+    function readStrip() {
+      if (held || rested !== turn || tlTurn === turn) return;
+      const my = turn;
+      held = true;
+      get(`/api/timeline?night=${encodeURIComponent(night)}&buckets=240`)
         .then((j) => {
-          if (my === turn) use(j);
+          if (my !== turn) return;
+          tl = j;
+          tlTurn = my;
+          drawStrip();
         })
         .catch((e) => {
           if (my !== turn) return;
-          fail(id, what)(e);
+          fail('tl', 'The strip')(e);
           // A hidden page asks again when it comes back.
-          if (e.net) setTimeout(() => my === turn && !document.hidden && ask(my, id, what, url, use), ERR_MS);
+          if (e.net) setTimeout(() => !document.hidden && readStrip(), ERR_MS);
+        })
+        .then(() => {
+          held = false;
+          if (my !== turn) readStrip();
         });
     }
-    function readNight() {
-      const my = ++turn,
-        q = encodeURIComponent(night);
-      tl = null;
-      pn = null;
-      drawProbe();
-      put('tl', '<div class="skel"></div><div class="skel"></div>');
-      ask(my, 'tl', 'The strip', `/api/timeline?night=${q}&buckets=240`, (j) => {
-        tl = j;
-        drawStrip();
-      });
-      get(`/api/probe-night?night=${q}`)
+    function readProbe() {
+      const my = turn;
+      get(`/api/probe-night?night=${encodeURIComponent(night)}`)
         .catch((e) => ({ error: e.message }))
         .then((j) => {
           if (my !== turn) return;
@@ -457,18 +478,37 @@ const SESS = (() => {
           drawProbe();
         });
     }
+    /** `other` is a night that is new on the page. The same night keeps its strip until the new answer comes. */
+    function readNight(other, ms) {
+      const my = ++turn;
+      if (other) {
+        tl = null;
+        pn = null;
+        drawProbe();
+        put('tl', '<div class="skel"></div><div class="skel"></div>');
+      }
+      clearTimeout(rest);
+      rest = setTimeout(() => {
+        rested = my;
+        readStrip();
+        readProbe();
+      }, ms);
+    }
     /** The night of the address. `fresh` asks the box again for a night that is already on the page. */
     function show(fresh) {
       if (!rows || !rows.length) return;
       const { n, missing } = find(rows, keyOf(location.hash)),
         key = MON.nRowKey(n),
-        other = key !== cur || n.night !== night;
+        other = key !== cur || n.night !== night,
+        first = !night;
+      // The question names one night, so it does not stay open over another one.
+      if (n.night !== night) $('ask').close();
       cur = key;
       night = n.night;
       put('nightMsg', missing ? `<div class="msg old"><b>The box has no night ${esc(missing)}</b>The page shows the newest night.</div>` : '');
       drawList();
       drawNight();
-      if (other || fresh) readNight();
+      if (other || fresh) readNight(other, first || !other ? 0 : REST_MS);
       if (other) drawDelay();
       const b = other && [...document.querySelectorAll('.mc')].find((x) => x.dataset.key === key);
       if (b) $('ms').scrollLeft = Math.max(0, b.offsetLeft - $('ms').offsetLeft - $('ms').clientWidth + 80);
@@ -530,20 +570,20 @@ const SESS = (() => {
 
     /* ── The mark of a probe night ── */
     function askProbe() {
-      const on = pn.marker_on !== true;
-      $('askT').textContent = on ? `Mark ${night} as a probe night?` : `Clear the mark of ${night}?`;
+      const on = pn.marker_on !== true,
+        which = night;
+      $('askT').textContent = on ? `Mark ${which} as a probe night?` : `Clear the mark of ${which}?`;
       $('askP').textContent = on
         ? 'The 31-night run then skips this night, and nobody judges it as a night. No recording stops and no file changes. You can clear the mark later.'
         : 'The 31-night run can then judge this night again. A journal that shows the probe still declares it.';
       $('askYes').textContent = on ? 'Mark the night' : 'Clear the mark';
       $('askYes').onclick = () => {
         $('ask').close();
-        sendProbe(night, on);
+        sendProbe(which, on);
       };
       $('ask').showModal();
     }
     async function sendProbe(which, on) {
-      const my = turn;
       let j;
       try {
         const r = await fetch('/api/probe-night', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on, night: which }) });
@@ -554,7 +594,7 @@ const SESS = (() => {
         return;
       }
       toast(on ? `${which} is marked as a probe night.` : `The mark of ${which} is cleared.`);
-      if (my !== turn) return;
+      if (which !== night) return;
       pn = j.probe_night;
       drawProbe();
     }
@@ -608,10 +648,11 @@ const SESS = (() => {
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && Date.now() - age > (wait || OLD_MS)) load();
       else later();
+      if (!document.hidden) readStrip();
     });
     run();
     load();
   }
-  return { cell, solid, sumHtml, matrixHtml, barKey, cardsHtml, factsHtml, solidHtml, deviceChips, appsHtml, oneHtml, delayHtml, ringCopyHtml, tableHtml, hashOf, keyOf, find, start };
+  return { cell, solid, sumHtml, matrixHtml, barKey, cardsHtml, factsHtml, solidHtml, deviceChips, appsHtml, oneHtml, delayHtml, ringCopyHtml, tableHtml, titleOf, hashOf, keyOf, find, start };
 })();
 if (document.getElementById && document.body.dataset.page === 'sessions') SESS.start();
