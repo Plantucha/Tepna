@@ -2093,16 +2093,19 @@ body.light .tab { color: var(--text3); }
 body.light .tab.active { color: var(--blue); }
 
 /* Charts + legend */
-body.light .chart-legend,
-body.light .legend-item { color: var(--text3) !important; }
+body .chart-legend,
+body .legend-item { color: var(--text3) !important; }
 /* The charts of `oxydex-render.js` take the dark inks of the light theme. The dark theme keeps its own values there. */
 body.light {
   --cx-blue: var(--blue); --cx-green: var(--green); --cx-amber: var(--amber); --cx-orange: var(--orange);
   --cx-red: var(--red); --cx-purple: var(--purple); --cx-teal: var(--teal); --cx-axis: var(--text3);
   --cx-grid: var(--border); --cx-bg: var(--surface);
 }
-body.light #profileSaveNote { opacity: 1 !important; }
-body.light :is(.mode-hint, .hrv-proxy-note) { color: var(--text3) !important; opacity: 1; }
+body #profileSaveNote { opacity: 1 !important; }
+body.light .mode-hint,
+body .hrv-proxy-note { color: var(--text3) !important; opacity: 1; }
+/* A faded note inside a line: dex-ui.css does the same in the light theme. */
+body:not(.light) main span[style^="opacity:"] { opacity: 1 !important; color: var(--text3); }
 body.light .cat-tag.cat-ox { color: var(--blue); }
 body.light .cat-tag.cat-hr { color: var(--red); }
 body.light .cat-tag.cat-slp { color: var(--purple); }
@@ -2812,7 +2815,8 @@ th, .pill, .flag, .fpill, .badge, .text-muted-sm, .proj-badge {
 
 /* ── D · CONTRAST — lift dim text (dark theme only; light untouched) ────
    body:not(.light) outranks the :root tokens and the body.light overrides. */
-body:not(.light) { --text3:#8C9DB3; --text4:#6E7F94; --dim:#7A8DA4; }
+/* `--text4` and `--dim` come from dex-ui.css: the values that stood here gave small text a contrast of 4.0 to 4.5. */
+body:not(.light) { --text3:#8C9DB3; }
 body:not(.light) .prof-sublabel,
 body:not(.light) .chart-sub,
 body:not(.light) .mode-hint { color:#9DABBD !important; }
