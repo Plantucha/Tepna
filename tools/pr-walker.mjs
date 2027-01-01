@@ -163,6 +163,29 @@ export const QUEUE_BRANCH_PREFIX = 'mergify/merge-queue/';
 export const STALE_PENDING_MIN = 180;
 export const MAX_RERUNS_PER_SHA = 1;
 export const HOLD_LABEL = 'do-not-merge';
+/* A PR FROM A FORK IS NOT THE WALKER'S (Kestrel #33698). A person must read its code first, so the
+   walker only names it on the page. `isOutside` fails closed: a PR whose `isCrossRepository` GitHub did
+   not send is outside, because an unread field is not a `false`.
+   ONE EXCEPTION (Tern #33705): a label on a head with no `outside-read` status is old, so the walker
+   takes it off. That is only for order. The queue wants the status itself (`.mergify.yml`), and
+   `tools/outside-read.mjs` writes both. */
+export const OUTSIDE_LABEL = 'outside-reviewed';
+export const OUTSIDE_STATUS = 'outside-read';
+export const OUTSIDE_WHY = 'outside, needs a reader';
+export function isOutside(p) {
+  return !p || p.isCrossRepository !== false;
+}
+/** Our own merges. Only the body of our own PR closes a row or wakes a bird. */
+export const ownMerges = (merges) => (merges || []).filter((x) => !isOutside(x));
+/* true or false from the combined status of a commit; null when nobody could read it. */
+export function outsideRead(read) {
+  try {
+    const list = JSON.parse(read()).statuses;
+    return Array.isArray(list) ? list.some((s) => s.context === OUTSIDE_STATUS && s.state === 'success') : null;
+  } catch {
+    return null;
+  }
+}
 /* The `protect-main` required contexts, read 2026-10-31. A MIRROR, and a mirror lags: protection
    gained `secret-scan` and `test (py3.14)` between 2026-10-13 and 2026-10-31 while this list stood
    still, and nothing said so. Worse, the list was dead — `classify` substituted the REPORTED check
@@ -238,6 +261,8 @@ export function classify(pr, required, fallback = FALLBACK_REQUIRED) {
     runIds: [],
     queueTitle: pr.queueTitle ?? null
   };
+  /* Before the hold: a held PR still gets `update` and `rebase`. No bird owns the PR, whatever its text says. */
+  if (pr.outside) return { ...base, bird: null, state: 'outside', why: OUTSIDE_WHY, staleLabel: (pr.labels || []).includes(OUTSIDE_LABEL) && pr.outsideRead === false };
   if ((pr.labels || []).includes(HOLD_LABEL)) return { ...base, state: 'held', why: `${HOLD_LABEL} label` };
   if (pr.readable === false) return { ...base, state: 'unknown', why: 'checks unreadable (API error) — not an empty list' };
   if (pr.mergeState === 'DIRTY') return { ...base, state: 'conflict', why: 'conflicts with main' };
@@ -353,7 +378,13 @@ export function plan(classified, state, ctx) {
   const actions = [];
   const alerts = [];
   const kodiakRuns = (ctx.queueBot ?? 'kodiak') === 'kodiak';
-  const rows = [...classified].filter((r) => !String(r.branch || '').startsWith(QUEUE_BRANCH_PREFIX)).sort((a, b) => a.number - b.number);
+  /* An outside PR leaves here, before each test of a branch name: it holds no pool slot. */
+  for (const r of classified) {
+    if (r.state !== 'outside') continue;
+    alerts.push({ number: r.number, kind: 'outside', why: r.why });
+    if (r.staleLabel) actions.push({ op: 'unlabel', number: r.number, headSha: r.headSha, why: 'no reader has read the newest commit' });
+  }
+  const rows = classified.filter((r) => r.state !== 'outside' && !String(r.branch || '').startsWith(QUEUE_BRANCH_PREFIX)).sort((a, b) => a.number - b.number);
   let nonDraft = rows.filter((r) => !r.draft).length;
   const readiedJunior = new Set(); // a junior readied THIS pass counts against its cap at once
 
@@ -516,7 +547,7 @@ export function strictPolicy(rules = liveRules) {
 }
 
 export function snapshot() {
-  const list = JSON.parse(gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,isDraft,mergeStateStatus,labels,headRefOid,headRefName,updatedAt,title,body']));
+  const list = JSON.parse(gh(['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,isDraft,mergeStateStatus,labels,headRefOid,headRefName,updatedAt,title,body,isCrossRepository']));
   const prs = list.map((p) => {
     let checks = [];
     let readable = true;
@@ -539,6 +570,8 @@ export function snapshot() {
       labels: (p.labels || []).map((l) => l.name),
       headSha: p.headRefOid,
       branch: p.headRefName,
+      outside: isOutside(p),
+      outsideRead: isOutside(p) && (p.labels || []).some((l) => l.name === OUTSIDE_LABEL) ? outsideRead(() => gh(['api', `repos/{owner}/{repo}/commits/${p.headRefOid}/status?per_page=100`])) : null,
       bird: prBird(p.headRefName, p.body),
       updatedAtMs: stampMs(p.updatedAt),
       checks,
@@ -552,11 +585,11 @@ export function snapshot() {
   let merged = null;
   let older = null;
   try {
-    const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName']));
+    const all = JSON.parse(gh(['pr', 'list', '--state', 'merged', '--limit', String(MERGED_SCAN), '--json', 'number,body,mergedAt,headRefName,isCrossRepository']));
     mainMovedAtMs = newestMergeMs(all);
     const row = (x) => ({ number: x.number, body: x.body || '', branch: x.headRefName || '', mergedAtMs: stampMs(x.mergedAt) });
-    merged = newestMerges(all, MERGED_WINDOW).map(row);
-    older = newestMerges(all, MERGED_SCAN).slice(MERGED_WINDOW).map(row); // for `mergesToClose` only: no wake may read an old merge
+    merged = ownMerges(newestMerges(all, MERGED_WINDOW)).map(row);
+    older = ownMerges(newestMerges(all, MERGED_SCAN).slice(MERGED_WINDOW)).map(row); // for `mergesToClose` only: no wake may read an old merge
   } catch {
     mainMovedAtMs = null;
   }
@@ -1367,7 +1400,8 @@ export function act(actions, state, opts) {
         state.drafted ||= {};
         state.drafted[a.headSha] = true;
         run(['pr', 'ready', String(a.number), '--undo']);
-      } else if (a.op === 'merge') run(['pr', 'merge', String(a.number), '--squash', '--match-head-commit', a.headSha]);
+      } else if (a.op === 'unlabel') run(['pr', 'edit', String(a.number), '--remove-label', OUTSIDE_LABEL]);
+      else if (a.op === 'merge') run(['pr', 'merge', String(a.number), '--squash', '--match-head-commit', a.headSha]);
     } catch (e) {
       result = `failed: ${String(e.stderr || e.message || e)
         .split('\n')[0]
@@ -1397,6 +1431,7 @@ const SIGN_VERB = {
   rebase: 'rebased this branch onto main with `tools/rebase-safe.mjs` and pushed it',
   update: 'updated this branch from main',
   merge: 'squash-merged this PR',
+  unlabel: `removed the label \`${OUTSIDE_LABEL}\``,
   requeue: 'asked Mergify to queue this PR again',
   draft: 'returned this PR to draft, because Mergify dequeued it again and no requeue is left — push a new head to try again'
 };
@@ -1755,6 +1790,7 @@ export function pass(opts) {
   state.probed ||= {};
   state.drafted ||= {};
   const rows = snap.prs.map((p) => classify(p, snap.required));
+  const ownPrs = snap.prs.filter((p) => !p.outside); // the walker looks for its own branches here
   const now = Date.now();
   for (const r of rows) {
     if (r.state === 'pending') state.firstPending[r.number] ||= now;
@@ -1786,10 +1822,10 @@ export function pass(opts) {
       if (!opts.dryRun) state.closed[a.key] = `absent:no such row on main@${now}`;
     }
     if (pc.close.length) {
-      const inFlight = snap.prs.find((p) => (p.branch || '').startsWith(CLOSE_BRANCH_PREFIX));
+      const inFlight = ownPrs.find((p) => (p.branch || '').startsWith(CLOSE_BRANCH_PREFIX));
       const waitOn = closureWaitsOn(rows);
       /* One read for each open PR, so only a closure that nothing else holds pays for it. */
-      const ledgerPr = inFlight || waitOn ? null : residuePrInFlight(snap.prs, prFiles);
+      const ledgerPr = inFlight || waitOn ? null : residuePrInFlight(ownPrs, prFiles);
       if (inFlight) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: walker closure PR #${inFlight.number} is open`);
       else if (waitOn) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: #${waitOn.number} is out of draft and its required checks run`);
       else if (ledgerPr) resLines.push(`RESIDUE ${pc.close.length} closure(s) wait: #${ledgerPr.number} ${ledgerPr.unread ? 'gave no list of its files' : 'edits only briefs/RESIDUE.md and is open'}`);
@@ -1811,7 +1847,7 @@ export function pass(opts) {
   } catch {
     mainSha = null;
   }
-  const regenOpen = snap.prs.find((p) => (p.branch || '').startsWith(REGEN_BRANCH_PREFIX));
+  const regenOpen = ownPrs.find((p) => (p.branch || '').startsWith(REGEN_BRANCH_PREFIX));
   const later = laterMerges((c, args) => sh(c, args, { cwd: opts.worktree }), state.regen.main, mainSha);
   const rd = regenDecision({ mainSha, last: state.regen, regenOpen, dryRun: opts.dryRun, nowMs: now, later });
   if (rd.line) resLines.push(rd.line);
@@ -2156,6 +2192,92 @@ function selftest() {
     eq(src.split('if (!opts.dryRun) ' + 'state.closeWaiting = waitingAfter(').length, 2, 'the pass writes the memory, and a dry run does not');
   }
   eq(classify(mk({ labels: [HOLD_LABEL] }), req).state, 'held', 'held');
+  /* A PR from a fork: each state that gives one of ours an action gives an outside PR none. */
+  {
+    const src = readFileSync(new URL(import.meta.url), 'utf8');
+    eq(isOutside({ isCrossRepository: true }), true, 'outside: a fork');
+    eq(isOutside({ isCrossRepository: false }), false, 'outside: our own branch is not');
+    eq(isOutside({}), true, 'outside: an absent field counts as a fork');
+    eq(isOutside({ isCrossRepository: null }), true, 'outside: a null field counts as a fork');
+    const ctxO = { nowMs: 9e12, mainMovedAtMs: 0, cap: 4, queueBot: 'kodiak' };
+    const redO = [{ name: 'test', bucket: 'fail', link: 'https://github.com/x/y/actions/runs/42/job/7' }, G[1]];
+    for (const [op, o] of [
+      ['ready', {}],
+      ['rebase', { mergeState: 'DIRTY' }],
+      ['rebase', { mergeState: 'DIRTY', labels: [HOLD_LABEL] }],
+      ['update', { mergeState: 'BEHIND', isDraft: false }],
+      ['update', { mergeState: 'BEHIND', isDraft: false, labels: [HOLD_LABEL] }],
+      ['rerun', { checks: redO }],
+      ['rerun-all', { checks: redO.map((c) => ({ ...c, bucket: c.bucket === 'fail' ? 'cancel' : c.bucket })) }],
+      ['merge', { isDraft: false }],
+      ['requeue', { isDraft: false, queueTitle: 'Dequeued' }]
+    ]) {
+      const cx = op === 'requeue' ? { ...ctxO, queueBot: 'none' } : ctxO;
+      const ops = (x) =>
+        plan([classify(mk(x), req)], {}, cx)
+          .actions.map((a) => a.op)
+          .join(',');
+      eq(ops(o), op, `outside · control: our own PR gets ${op}`);
+      eq(ops({ ...o, outside: true }), '', `outside: a fork PR gets no ${op}`);
+    }
+    const copied = classify(mk({ number: 8, outside: true, isDraft: false, bird: 'heron', branch: `${QUEUE_BRANCH_PREFIX}x` }), req);
+    eq(copied.bird, null, 'outside: the text of a fork PR names no bird');
+    for (const [read, labels, want, m] of [
+      [false, [OUTSIDE_LABEL], 'unlabel', 'a label with no status on the head comes off'],
+      [true, [OUTSIDE_LABEL], '', 'a label with its status stays'],
+      [null, [OUTSIDE_LABEL], '', 'an unread status takes no label off'],
+      [false, [], '', 'no label, nothing to take off']
+    ])
+      eq(
+        plan([classify(mk({ outside: true, outsideRead: read, labels }), req)], {}, ctxO)
+          .actions.map((a) => a.op)
+          .join(','),
+        want,
+        `outside: ${m}`
+      );
+    eq(plan([classify(mk({ outsideRead: false, labels: [OUTSIDE_LABEL] }), req)], {}, ctxO).actions[0].op, 'ready', 'outside: the label on our own PR changes nothing');
+    const st = (context, state) => outsideRead(() => JSON.stringify({ statuses: [{ context, state }] }));
+    eq(st(OUTSIDE_STATUS, 'success'), true, 'outside: the status is read');
+    eq(st(OUTSIDE_STATUS, 'pending'), false, 'outside: a status that is not success does not count');
+    eq(st('other', 'success'), false, 'outside: another status does not count');
+    eq(
+      outsideRead(() => '{}'),
+      null,
+      'outside: no list is unread, not empty'
+    );
+    eq(
+      outsideRead(() => {
+        throw new Error('HTTP 502');
+      }),
+      null,
+      'outside: an API error is unread'
+    );
+    const calls = [];
+    const un = act([{ op: 'unlabel', number: 7, headSha: 'a', why: 'w' }], {}, { gh: (c) => calls.push(c.join(' ')) });
+    eq(calls[0], `pr edit 7 --remove-label ${OUTSIDE_LABEL}`, 'outside: the action takes off that one label');
+    eq(un[0].signed && /removed the label/.test(calls[1]), true, 'outside: and the walker signs it');
+    eq(src.split('commits/${p.headRefOid}' + '/status?per_page=100`').length, 2, 'outside: the snapshot reads the status of the head');
+    const plain = classify(mk({ number: 7, outside: true, isDraft: false }), req);
+    const po = plan([plain, copied, classify(mk({ number: 9 }), req)], {}, { ...ctxO, cap: 1 });
+    eq(po.nonDraft, 1, 'outside: a fork PR holds no pool slot');
+    eq(po.actions.map((a) => `${a.op}:${a.number}`).join(','), 'ready:9', 'outside: our own draft still gets the slot');
+    const pg = landingPage([copied], po, [], { at: 'x', requiredSource: 'y' });
+    eq(pg.includes('#8 ready outside  outside, needs a reader\n'), true, 'outside: the page names the PR');
+    eq(pg.includes('ALERT #8 outside: outside, needs a reader\n'), true, 'outside: the page carries the alert, whatever the branch name is');
+    eq(src.split('title,body,' + "isCrossRepository'").length, 2, 'outside: the open list asks GitHub for the field');
+    eq(src.split('outside: ' + 'isOutside(p),').length, 2, 'outside: the snapshot passes the field on');
+    eq(src.split('mergedAt,headRefName,' + "isCrossRepository'").length, 2, 'outside: the merged list asks for the field');
+    eq(
+      ownMerges([{ number: 1, isCrossRepository: true }, { number: 2, isCrossRepository: false }, { number: 3 }])
+        .map((x) => x.number)
+        .join(','),
+      '2',
+      'outside: a merged fork PR closes no row and wakes no bird'
+    );
+    eq(src.split('= ownMerges(' + 'newestMerges(all, ').length, 3, 'outside: both merge windows keep our own merges only');
+    for (const call of ['const inFlight = ' + 'ownPrs.find(', 'residuePrInFlight(' + 'ownPrs, ', 'const regenOpen = ' + 'ownPrs.find('])
+      eq(src.split(call).length, 2, `outside: ${call} reads our own PRs only`);
+  }
   eq(classify(mk({ mergeState: 'DIRTY' }), req).state, 'conflict', 'conflict');
   eq(classify(mk({ checks: [{ name: 'test', bucket: 'fail', link: 'https://github.com/x/y/actions/runs/42/job/7' }, G[1]] }), req).runIds[0], '42', 'run id');
   eq(classify(mk({ checks: [{ name: 'mutation', bucket: 'fail' }, ...G] }), req).state, 'green', 'advisory red');
