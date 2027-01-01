@@ -150715,10 +150715,10 @@
             return v == null ? '' : 'Covers ' + v;
           }
         };
-        var shares = [{ dispBasis: 'whole-record', hrReadShare: 0.83 }, { hrReadShare: 0.83 }, { dispBasis: 'whole-record' }].map(function (o) {
+        var tileSubs = [{ dispBasis: 'whole-record', hrReadShare: 0.83 }, { hrReadShare: 0.83 }, { dispBasis: 'whole-record' }].map(function (o) {
           return tilesOf(own.ECGUI.overviewTiles(Object.assign({}, full, o)))[0].sub;
         });
-        T.eq('#33375 · the tile names the share of a whole-record mean only', shares, ['whole recording · Covers 0.83', 'median of 5-min epochs', 'whole recording']);
+        T.eq('#33375 · the tile names the share of a whole-record mean only', tileSubs, ['whole recording · Covers 0.83', 'median of 5-min epochs', 'whole recording']);
         T.ok(
           '#33310 · a night with no rate in any window shows no mean of the whole recording',
           view({ dispHr: null, dispHrReason: 'untrusted-beats' })[0].v === '—' &&
