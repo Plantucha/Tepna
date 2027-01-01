@@ -247,6 +247,7 @@
     T0 = null;
   let paper = false,
     phone = false,
+    room = 62,
     W1 = 980,
     W2 = 660;
   const W3 = 430;
@@ -420,6 +421,12 @@
       `<span><i class="gl-sw" style="background:var(--amber)"></i>above ${G().tick(HIGH)}</span><span><i class="gl-sw" style="background:var(--red)"></i>below ${G().tick(LOW)}</span><span>Each row has the same scale, ${G().axis(M.lo)} to ${G().axis(M.hi)} ${G().label()}. The faint band is ${band()}.</span></div></div>`
     );
   }
+  /* The width that one day name needs in the units of the chart. The text keeps its size when the chart gets
+     smaller, so on paper and in a narrow window a name covers more units. */
+  function roomNow(onPaper) {
+    const w = global.innerWidth;
+    return onPaper ? 136 : w < 380 ? 112 : w < 600 ? 84 : w < 720 ? 176 : w < 1050 ? 136 : 62;
+  }
   function stripHtml() {
     const W = phone ? 430 : 1330,
       H = 120,
@@ -427,7 +434,8 @@
       X = (t) => L + ((t - M.d0) / (M.nd * DAY)) * (W - L - 6),
       Y = (v) => 8 + ((M.hi - v) / (M.hi - M.lo)) * (H - 34),
       sel = M.days[SEL],
-      every = Math.ceil(M.nd / (phone ? 4 : 14));
+      half = { 62: 36, 84: 40, 112: 50, 136: 60, 176: 78 }[room],
+      every = Math.ceil(Math.max(M.nd / (phone ? 4 : 14), room > 84 ? (room * M.nd) / (W - L - 6) : 0));
     let lastX = -1e9;
     let s = `<rect class="rng" x="${L}" width="${W - L - 6}" y="${Y(HIGH).toFixed(1)}" height="${(Y(LOW) - Y(HIGH)).toFixed(1)}"/><rect class="band2" x="${X(sel.t).toFixed(1)}" width="${(X(sel.t + DAY) - X(sel.t)).toFixed(1)}" y="8" height="${H - 34}"/>`,
       line = '';
@@ -435,10 +443,10 @@
       if (M.nd <= 60) s += `<path class="grid" d="M${X(d.t).toFixed(1)} 8V${H - 26}"/>`;
       if (d.k % every === (M.nd > every ? Math.floor(every / 2) : 0)) {
         const x = X(d.t + DAY / 2),
-          last = x > W - (phone ? 50 : 36),
-          at = last ? W - 6 - (phone ? 40 : 30) : x;
+          last = x > W - half - (phone ? 10 : 6),
+          at = last ? W - 6 - half : x;
         // a label that touches the one before it is left out
-        if (at - lastX >= (phone ? 84 : 62)) {
+        if (at - lastX >= room) {
           s += `<text x="${(last ? W - 6 : x).toFixed(1)}" y="${H - 8}" text-anchor="${last ? 'end' : 'middle'}">${dayName(d.t)}</text>`;
           lastX = at;
         }
@@ -1704,6 +1712,7 @@
     put($('glSideMark'), ev('Stability Score'));
     paper = document.body.classList.contains('dx-paper');
     phone = global.innerWidth < 600 && !paper;
+    room = roomNow(paper);
     W1 = phone ? 430 : 980;
     W2 = phone ? 430 : 660;
     pageDays();
@@ -1808,7 +1817,7 @@
       }).observe(document.body, { attributes: true, attributeFilter: ['data-dx'] });
     global.addEventListener('resize', () => {
       const onPaper = document.body.classList.contains('dx-paper');
-      if (R && (paper !== onPaper || phone !== (global.innerWidth < 600 && !onPaper))) drawAll();
+      if (R && (paper !== onPaper || room !== roomNow(onPaper))) drawAll();
     });
   }
 
