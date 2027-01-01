@@ -341,10 +341,13 @@
   function vo2Sub(r) {
     if (!(r.rhrEff > 0)) return 'no pulse rate in this record';
     if (r.vo2adj == null) return 'no rMSSD in this record';
-    if (!r.vo2Personal) return 'enter your age or HRmax';
-    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason;
-    if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason;
-    return 'ml/kg/min · HR-ratio';
+    /* A refused HRmax is an entry, so the page says that it does not use it (#33105). */
+    const refused = r.hrmaxRejectReason ? 'your HRmax is not used: ' + r.hrmaxRejectReason : '';
+    if (!r.vo2Personal) return refused ? refused + ' · enter your age' : 'enter your age or HRmax';
+    const tail = refused ? ' · ' + refused : '';
+    if (r.rhrBasis === 'session-mean') return 'from the session mean · ' + r.rhrHoldReason + tail;
+    if (r.rhrBasis === 'detected') return 'from the rate of an earlier recording · this one: ' + r.rhrHoldReason + tail;
+    return 'ml/kg/min · HR-ratio' + tail;
   }
   /* ONE RULE for the grade of the rMSSD, read by the hero, its age note, the sidebar badge, the bench
      card and the KPI tile (review of Jay, board #20193). It gives NO grade: the only one was the value
@@ -436,7 +439,12 @@
        record. The last one is a session mean, and `rhrBasis` says so to each surface. */
     const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : autoRHR != null ? 'session-mean' : null;
     const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
-    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && p.hrmax > rhrEff + 45;
+    /* THE MARGIN IS A MARGIN OVER A RESTING RATE (#33105). The mean of a held record is not one: on a
+       walk with a mean of 150 bpm the margin refused an entry of 180. The sibling is ecgdex-profile.js. */
+    const hrmaxMarginChecked = rhrEff != null && rhrBasis !== 'session-mean';
+    const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && (!hrmaxMarginChecked || p.hrmax > rhrEff + 45);
+    /* The entry that the page does not use has a reason, and the VO₂max tile prints it. */
+    const hrmaxRejectReason = !(p.hrmax > 0) || hrmaxValid ? null : p.hrmax < 140 ? 'under 140 bpm' : 'not more than 45 bpm above the resting HR';
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
     const lnrm = rmOk ? Math.log(Math.max(1, r.dispRm)) : null;
@@ -454,6 +462,8 @@
       rhrEff,
       hrmaxEff,
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
+      hrmaxMarginChecked,
+      hrmaxRejectReason,
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,

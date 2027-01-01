@@ -87002,6 +87002,55 @@
         T.eq('🔴 3 · a held record after a clean one uses the rate of that one, and says so', [after.rhrEff, after.rhrBasis, after.autoRHR], [52, 'detected', 150]);
         T.eq('3 · it keeps the reason of its own refusal', after.rhrHoldReason, 'rate outside 40 to 100 bpm');
         T.eq('3 · the held record leaves the saved rate as it was', rec.detected.hrRest, 52);
+        /* #33105 · the HRmax margin is a margin over a RESTING rate. */
+        const hrm = (v, fn) => {
+          clean();
+          rec.manual = { hrMax: v };
+          const q = fn();
+          return [q.hrmaxRejected, q.hrmaxEff === v, q.hrmaxMarginChecked];
+        };
+        const held = () => run(150);
+        const afterRest = () => {
+          run(100);
+          return run(150);
+        };
+        T.eq('🔴 #33105 · an entry of 180 stands on a record with a mean of 150, and no margin ran', hrm(180, held), [false, true, false]);
+        T.eq('#33105 · an entry of 139 is still under the floor on that record', hrm(139, held), [true, false, false]);
+        T.eq(
+          'CONTROL · #33105 · an own rate of 100 runs the margin: 145 falls',
+          hrm(145, () => run(100)),
+          [true, false, true]
+        );
+        T.eq(
+          'CONTROL · #33105 · …and 146 stands',
+          hrm(146, () => run(100)),
+          [false, true, true]
+        );
+        T.eq('#33105 · a held record after a rate of 100 runs the margin against it: 145 falls', hrm(145, afterRest), [true, false, true]);
+        T.eq('#33105 · …and 146 stands', hrm(146, afterRest), [false, true, true]);
+        clean();
+        rec.manual = { hrMax: 145, hrRest: 100 };
+        const typed = run(150);
+        T.eq('CONTROL · #33105 · an entered rate of 100 runs the margin on a held record also', [typed.hrmaxRejected, typed.hrmaxMarginChecked], [true, true]);
+        T.eq('🔴 #33105 · the VO₂max tile says that it does not use the entry, and why', P.vo2Sub(typed), 'ml/kg/min · HR-ratio · your HRmax is not used: not more than 45 bpm above the resting HR');
+        clean();
+        rec.manual = { hrMax: 139 };
+        T.eq('#33105 · …also beside the session mean', P.vo2Sub(run(150)), 'from the session mean · rate outside 40 to 100 bpm · your HRmax is not used: under 140 bpm');
+        clean();
+        run(52);
+        rec.manual = { hrMax: 139 };
+        T.eq(
+          '#33172 · …also beside the rate of an earlier recording',
+          P.vo2Sub(run(150)),
+          'from the rate of an earlier recording · this one: rate outside 40 to 100 bpm · your HRmax is not used: under 140 bpm'
+        );
+        clean();
+        rec.manual = { hrMax: 139 };
+        rec.age = null;
+        rec.ageSet = false;
+        T.eq('🔴 #33105 · with no age, the tile does not ask for the HRmax that the user entered', P.vo2Sub(run(150)), 'your HRmax is not used: under 140 bpm · enter your age');
+        clean();
+        run(52);
         const none = run(undefined);
         T.eq('🔴 3 · a record with no rate and an earlier rate says where its rate is from', [none.rhrEff, none.rhrBasis, none.rhrHoldReason], [52, 'detected', 'no pulse rate']);
         clean();
