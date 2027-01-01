@@ -112,8 +112,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "d13d475c7499",
-        "computeHash": "1b70a3a08323"
+        "manifestHash": "5531cb6a0fd4",
+        "computeHash": "63a3f51a34cc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -142,8 +142,8 @@
       },
       "sourceChannel": "O2Ring:ppg",
       "code": {
-        "manifestHash": "d13d475c7499",
-        "computeHash": "1b70a3a08323"
+        "manifestHash": "5531cb6a0fd4",
+        "computeHash": "63a3f51a34cc"
       },
       "evidence": {
         "envelopeRef": null,
@@ -601,6 +601,21 @@
     "timebaseSource": "default"
   },
   "hrv": {
+    "timingCompare": {
+      "method": "each pulse moves until it fits the mean shape of the 30 pulses on each side",
+      "rmssdAligned": null,
+      "rmssdSpine": null,
+      "spine": "foot",
+      "windows": null,
+      "windowsFull": 0,
+      "windowsFastPulse": null,
+      "pairs": null,
+      "beatsAligned": null,
+      "beatsLeft": null,
+      "reason": "fewer-than-6-windows",
+      "tier": "experimental",
+      "testedOn": "older adults, quiet sleep, wired finger sensor; not a ring"
+    },
     "time": {
       "meanRR": 1247,
       "hr": 48,
