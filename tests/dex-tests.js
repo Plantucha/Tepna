@@ -198524,6 +198524,20 @@
       T.eq('the SDANN and SDNN index rows have no limit and no colour', (appSrc.match(/\['(?:SDANN|SDNN index)', [^\n]*'ms', '—', 'neutral',/g) || []).length, 2);
       T.eq('SDNN has no limit text and no grade function', /'reference 50|\b(?:sdnnGrade|sdGrade)\b/.test(appSrc + profSrc), false);
       T.ok('the SDNN subscore has no colour', /label: 'SDNN', cls: \(\) => 'neutral'/.test(profSrc), 'SDNN subscore grades');
+      T.ok('the pNN50 subscore has no colour', /label: 'pNN50', cls: \(\) => 'neutral'/.test(profSrc), 'pNN50 subscore grades');
+      var shellSrc = (env.srcHtml && env.srcHtml['ECGDex.src.html']) || '';
+      T.ok('the profile title speaks of estimates, not of norms', /id="sec-profile"[^\n]*sets the estimates for/.test(shellSrc), shellSrc.length + ' chars');
+      var guideSrc = (env.docs && env.docs['ECGDex Reference.html']) || '';
+      var guideCard = (name) => (guideSrc.split('<div class="mc"').filter((c) => c.includes('<span class="ma">' + name + '</span>'))[0] || '').split('<span class="ev-corner')[0];
+      T.eq(
+        'the guide draws no bands for rMSSD and the surges index',
+        ['rMSSD', 'CVHR index'].map((n) => [guideCard(n).length > 300, /<table|likelihood<|apnea screen/.test(guideCard(n))]),
+        [
+          [true, false],
+          [true, false]
+        ]
+      );
+      T.ok('the guide says that our test did not confirm the surges index', /Our own test did not confirm/.test(guideCard('CVHR index')), 'sentence missing');
       T.ok('the SDNN row has no limit and no colour', /\['SDNN', r\.sdnn, 'ms', r\.longRec \? 'long-rec' : '—', 'neutral',/.test(appSrc), 'SDNN row grades');
       T.eq(
         'no page text calls the app estimate a norm, a median or typical',

@@ -13,4 +13,6 @@ date: 2027-01-01
 - The SDNN limit of 50 ms in the literature is for 24-hour recordings of cardiac patients.
 - The published limits of SDANN and the SDNN index are also for 24 hours. The app graded each record from 90 minutes.
 - Voss 2015 gives means of healthy persons by age and proposes no limit.
+- The guide has no color bands for rMSSD now.
+- The guide gives no apnea likelihood for the surges index now. Our own test did not confirm that link.
 - The page now says "app estimate" in place of "age norm" and "typical for age".
