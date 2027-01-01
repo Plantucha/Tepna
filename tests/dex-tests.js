@@ -198519,6 +198519,10 @@
       T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc), 'label guard missing');
       T.eq('no Rest-HR surface compares the rate with the app estimate or with 62', (appSrc.match(/r\.rhrEff <=/g) || []).length, 0);
       T.eq('the SD1, SD2 and pNN50 rows have no limit and no colour', (appSrc.match(/\['(?:SD1|SD2|pNN50)', [^\n]*'(?:ms|%)', '—', 'neutral',/g) || []).length, 3);
+      /* SDNN (#32975): the source of 50 ms is for 24-hour recordings of cardiac patients. */
+      T.eq('SDNN has no limit text and no grade function', /'reference 50|\b(?:sdnnGrade|sdGrade)\b/.test(appSrc + profSrc), false);
+      T.ok('the SDNN subscore has no colour', /label: 'SDNN', cls: \(\) => 'neutral'/.test(profSrc), 'SDNN subscore grades');
+      T.ok('the SDNN row has no limit and no colour', /\['SDNN', r\.sdnn, 'ms', r\.longRec \? 'long-rec' : '—', 'neutral',/.test(appSrc), 'SDNN row grades');
       T.eq(
         'no page text calls the app estimate a norm, a median or typical',
         [appSrc, profSrc].map((s) => /'age norm|Age-typical|age-typical|Nunan trend|typical for age/.test(s)),

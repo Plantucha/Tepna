@@ -258,13 +258,9 @@
        Voss 2015 (doi:10.1371/journal.pone.0118308) gives means by age and proposes no limit. */
     return { value: rm, cls: 'neutral', tier: 'App estimate ~' + r.expRmssd + ' ms · not graded', estimate: r.expRmssd };
   }
-  /* The one grade of an SDNN on this page: from 50 ms ok, from 30 ms warn. The hero, the bench card, the
-     tile and the table row call it. The limits are display conventions with no source. An absent SDNN or a
-     record under 5 min, or with no known length, has no grade (§∅). */
-  function sdnnGrade(sd, r) {
-    if (!Number.isFinite(sd) || r.tier === 'ultra-short' || r.tier === 'insufficient' || r.hrvLowConfidence) return 'neutral';
-    return sd >= 50 ? 'ok' : sd >= 30 ? 'warn' : 'bad';
-  }
+  /* SDNN HAS NO COLOUR (#32975). The limits 50 and 30 ms had no source for this quantity: the 50 ms of the
+     literature is for 24-hour recordings of cardiac patients (Shaffer 2017, doi:10.3389/fpubh.2017.00258).
+     The mean of healthy persons of 65 to 74 years is below 30 ms in 5 min (Voss 2015). */
   // The app estimate of rMSSD for an age (ms): a line of the app with no source. It grades nothing.
   function expectedRmssd(age) {
     return Math.max(12, Math.round(58 * Math.exp(-0.018 * (age - 20))));
@@ -441,7 +437,7 @@
     if (r.hrvLowConfidence) ageNote = 'The beats under this value are in doubt, so this card compares it with no norm.';
 
     const subs = [
-      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: (v) => sdnnGrade(v, r) },
+      { v: r.dispSd, fmt: (v) => v.toFixed(0), label: 'SDNN', cls: () => 'neutral' },
       { v: r.longRec ? r.dispPn : r.pnn50, fmt: (v) => v.toFixed(1) + ' %', label: 'pNN50', cls: () => 'neutral' },
       /* PFN-1 (Shrike 345 B2) · when the resting HR came from the nocturnal floor, the label names
          the epochs behind it; an entered or awake-measured value needs no such count. */
@@ -647,6 +643,6 @@
     }
   }
 
-  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, sdnnGrade, hrvTrend, restHrLabel };
+  global.ECGProfile = { init, render, hide, getProfile, personalize, renderHero, onInput, toggle, rmssdGrade, hrvTrend, restHrLabel };
   Object.assign(global, { ecgProfileInput: onInput, ecgProfileToggle: toggle });
 })(window);
