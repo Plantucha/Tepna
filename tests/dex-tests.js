@@ -199472,6 +199472,18 @@
           })(),
           [true, true, 'not more than 45 bpm above the resting HR']
         );
+        var afterNight = function () {
+          night(92);
+          return strip();
+        };
+        T.eq(
+          '#33105 · a held strip after a night with a resting rate of 100 runs the margin against it: 145 falls, 146 stands (Tern #33145)',
+          [hrm(145, afterNight), hrm(146, afterNight)],
+          [
+            [true, false, true],
+            [false, true, true]
+          ]
+        );
         T.eq(
           '#33105 · a refused entry has its reason, and an accepted one has none',
           (function () {
@@ -199614,6 +199626,19 @@
           }),
           [true, true, false, false, false, false]
         );
+        var rows = app.match(/\[\n\s*'VO₂max base',[\s\S]*?\n {6}\],\n\s*\[\n\s*'VO₂max adj',[\s\S]*?\n {6}\]/);
+        T.ok('ANTI-VACUITY · the two VO₂max rows of the table are readable', !!rows, String(app.length));
+        if (rows) {
+          var told = new Function('r', 'return [' + rows[0] + '].map(function (x) { return x[5]; });')({
+            vo2Personal: false,
+            altFactor: 1,
+            vo2Ask: 'your HRmax is not used: under 140 bpm · enter your age'
+          });
+          T.eq('#33145 · with a refused entry and no age, both VO₂max rows give the reason', told, [
+            'your HRmax is not used: under 140 bpm · enter your age · Uth–Sørensen HRmax/HRrest',
+            'your HRmax is not used: under 140 bpm · enter your age'
+          ]);
+        }
         var sub = app.match(/l: 'VO₂max Est',[\s\S]*?sub: ([\s\S]*?),\n\s*\/\/ No colour/);
         T.ok('ANTI-VACUITY · the text of the VO₂max card is readable', !!sub, String(app.length));
         if (sub) {
