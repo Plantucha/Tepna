@@ -3345,7 +3345,7 @@
      its beats cover. A third with less than 30 min of beats has no rate. Without `tt` the scored span
      has no hole that this function can see, and the two spans are one. */
   const SURGE_THIRD_MIN_S = 1800;
-  function surgeEscalation(cvhrEvents, durSec, startSec, tt) {
+  function surgeEscalation(cvhrEvents, durSec, startSec, tt, leftOut) {
     if (!cvhrEvents || cvhrEvents.length < 4 || durSec < 90 * 60) return null;
     const axis = tt && tt.length > 1 ? tt : null;
     const from = axis ? axis[0] : startSec > 0 ? startSec : 0; // the second the scored span opens on; a settled record opens past 0
@@ -3362,6 +3362,12 @@
           b = axis[i];
         if (!(b > a && b - a <= GAP_S)) continue;
         for (let k = 0; k < 3; k++) covered[k] += Math.max(0, Math.min(b, from + (k + 1) * third) - Math.max(a, from + k * third));
+      }
+    /* The count did not search these seconds, so the hours of each third lose them, as the index does. */
+    if (leftOut)
+      for (let s = 0; s < leftOut.length; s++) {
+        const k = Math.floor((s - from) / third);
+        if (leftOut[s] && k >= 0 && k < 3) covered[k] = Math.max(0, covered[k] - 1);
       }
     const perHour = counts.map((c, k) => (covered[k] >= SURGE_THIRD_MIN_S ? +(c / (covered[k] / 3600)).toFixed(1) : null));
     const first = perHour[0],
@@ -3911,8 +3917,8 @@
      usual case, because the filter leaves no beat there and the line repeated the last value.
      `marks` holds arrays aligned with `nn` (the kept beats). `removed[k]` speaks for the stretch
      BEFORE beat k, so it is read at the next beat. `dropouts` holds `[from, to]` spans in seconds. `marks` is OPTIONAL and LAST:
-     without it `hrSeries` is as before. The band-pass keeps the held values, so events and index do
-     not move. */
+     without it `hrSeries` is as before. The band-pass keeps the held values. The
+     count then leaves out each surge beside an absent second: see CVHR_UNREAD_BACK_S. */
   /* ── WHICH STRETCH IS A HOLE FOR THE SURGE SEARCH (board #29918 to #29920) ─────────────────────
      The search walks the KEPT beats, so its mask has one entry for each kept beat. `nnRes.spansGap` has
      one entry for each beat BEFORE the confidence filter, so one removed beat moved every later hole to
@@ -3927,6 +3933,31 @@
     const mask = new Uint8Array(tt.length);
     for (let k = 0; k < tt.length; k++) if (tt[k] - (k ? tt[k - 1] : 0) > GAP_S) mask[k] = 1;
     return mask;
+  }
+  /* The least share of a span that the surge search must read before "no surge" is an answer: for the
+     index of the whole record, and for a 5-minute window with no surge in the coupling. */
+  const CVHR_MIN_DECIDABLE_FRAC = 0.5;
+  /* The mean coupling of the 5-minute windows with a surge, and of the windows with no surge. "No surge"
+     and "not searched" are two answers (Tern #33114), so a window with no surge stays when the search
+     read at least half of its 300 seconds. A dropout, a second after the last beat and a second beside
+     noise are not read. A surge that stays still makes its window one with a surge. A group with no
+     window has no mean: null, and never 0. */
+  /** @param {{ tMin: number, plv: number }[]} epochCRC @param {{ sec: number }[]} events @param {ArrayLike<number>} [searched] */
+  function couplingBySurge(epochCRC, events, searched) {
+    /** @type {number[]} */
+    const sIn = [];
+    /** @type {number[]} */
+    const sOut = [];
+    for (const ec of epochCRC) {
+      const from = Math.round(ec.tMin * 60);
+      if (events.some((e) => e.sec / 60 >= ec.tMin && e.sec / 60 < ec.tMin + 5)) sIn.push(ec.plv);
+      else {
+        let read = 0;
+        for (let s = from; searched && s < from + 300; s++) if (searched[s]) read++;
+        if (!searched || read >= 300 * CVHR_MIN_DECIDABLE_FRAC) sOut.push(ec.plv);
+      }
+    }
+    return { plvDuringSurges: sIn.length ? +mean(sIn).toFixed(3) : null, plvBaseline: sOut.length ? +mean(sOut).toFixed(3) : null };
   }
   /* `marks.span` holds the first and the last beat BEFORE the filter, in seconds. `activeSec` counts the
      beats between those two, so the index needs them to leave out a run of removed beats at an end. */
@@ -4079,7 +4110,7 @@
     }
     const ENV_ON = 2.6; // bpm — sustained-oscillation gate
     // detect dip→rebound cycles ONLY where the envelope says a train is active
-    const events = [];
+    const found = [];
     /* A CYCLE IS MEASURED FROM TROUGH TO TROUGH, SO A FAST RISE IS A CYCLE TOO. The old test asked for
        14 to 46 s from the trough to the peak. The rise at the end of an apnoea takes 4 to 8 s, so 60
        such cycles in an hour gave an index of 0. A slow rise passes as before. A rise under 14 s passes
@@ -4132,9 +4163,56 @@
         if (prev && Math.max(len, prev) > CVHR_CYCLE_RATIO * Math.min(len, prev)) break;
         prev = len;
       }
-      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) events.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
+      for (let k = a; k < b; k++) if (!kept[k].fast || b - a >= CVHR_TRAIN) found.push({ sec: kept[k].s, ampBpm: +kept[k].amp.toFixed(1), periodSec: kept[k].period });
       a = b;
     }
+    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
+    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
+    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
+       that beat. Where the filter removed each beat before it, that value is not a measurement. */
+    /** @param {number} s */
+    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
+    /** @param {number} s */
+    const untrusted = (s) => {
+      if (!marks) return false;
+      if (unledStart(s)) return true;
+      const a = Math.max(0, s - 2),
+        b = Math.min(M - 1, s + 2);
+      let replaced = 0;
+      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
+      if (replaced * 2 <= b - a + 1) return false;
+      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
+      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
+      return false;
+    };
+    /* A SURGE BESIDE A SECOND WITH NO READING IS NOT A MEASURED SURGE (Tern #33061). In noise the line
+       holds replaced rates, and one wrong rate moves the mean of each second near it. So a surge leaves
+       the count when a second from CVHR_UNREAD_BACK_S before its trough to CVHR_UNREAD_FWD_S after it is
+       absent from `hrSeries`. The hours below lose the same seconds by the same rule. A dropout is a
+       hole already, and its own window is wider. The two limits come from made-up records only. No
+       source gives them. A record with no absent second keeps each surge and each hour. */
+    const CVHR_UNREAD_BACK_S = 30,
+      CVHR_UNREAD_FWD_S = 55;
+    const unread = new Uint8Array(M);
+    for (let s = 0; s < M; s++) unread[s] = lost[s] || untrusted(s) ? 1 : 0;
+    const unreadAt = new Int32Array(M + 1);
+    for (let s = 0; s < M; s++) unreadAt[s + 1] = unreadAt[s] + unread[s];
+    /* 1 where the count leaves a second out for this rule alone, so no second leaves the hours twice. */
+    const nearUnread = new Uint8Array(M);
+    let nearUnreadSec = 0;
+    for (let s = 0; s < M; s++) {
+      if (contam[s] || unreadAt[Math.min(M, s + CVHR_UNREAD_FWD_S + 1)] === unreadAt[Math.max(0, s - CVHR_UNREAD_BACK_S)]) continue;
+      nearUnread[s] = 1;
+      nearUnreadSec++;
+    }
+    const events = found.filter((e) => !nearUnread[e.sec]);
+    /* Each second with a beat that the count did not search, for the two readers of the same surges:
+       the thirds of the night, and the coupling inside and outside the surges. */
+    const leftOut = new Uint8Array(M);
+    for (let s = 0; s < M; s++) leftOut[s] = nearUnread[s] || (contam[s] && covered[s]) ? 1 : 0;
+    /* 1 where the search read the second. A dropout is not read, and `leftOut` does not hold it. */
+    const searched = new Uint8Array(M);
+    for (let s = 0; s < M; s++) searched[s] = contam[s] || nearUnread[s] ? 0 : 1;
     /* CVHR index = events per hour OF OBSERVED RECORDING (DEEP-AUDIT-VI F3). This divided by the
        wall span `tEnd` — the gap-folded end stamp — so sensor DEAD TIME sat in the denominator: a
        1.5 h strap-off in a 3 h night halved the shipped index (29.7 → 14.0, reproduced on planted
@@ -4162,7 +4240,7 @@
       tailSec = span[1] - tEnd;
       for (const d of (marks && marks.dropouts) || []) tailSec -= Math.max(0, Math.min(d[1], span[1]) - Math.max(d[0], tEnd));
     }
-    const excludedSec = Math.max(0, contamSec - neverActiveSec) + Math.max(0, tailSec);
+    const excludedSec = Math.max(0, contamSec - neverActiveSec) + nearUnreadSec + Math.max(0, tailSec);
     const baseSec = activeSec > 0 ? activeSec : tEnd;
     const denomSec = Math.max(0, baseSec - excludedSec);
     /* A RECORD THE EXCLUSION SWALLOWS OWES A NAMED REFUSAL, NOT A LOW NUMBER. Measured over 350
@@ -4171,7 +4249,6 @@
        3500 s. A record that short does not survive the widen, so an index over what is left would
        read as a physiological rate. The EVENTS stay: each one was decided on seconds the mask kept,
        and an empty list would state that no CVHR cycle occurred. */
-    const CVHR_MIN_DECIDABLE_FRAC = 0.5;
     const swallowed = !(baseSec > 0) || denomSec / baseSec < CVHR_MIN_DECIDABLE_FRAC;
     const hours = denomSec / 3600;
     const index = swallowed ? null : hours > 0 ? +(events.length / hours).toFixed(1) : 0;
@@ -4183,32 +4260,13 @@
        mix held and measured samples. Nulling those too would widen every gap by 4 s on the display;
        the boundary contamination is bounded and named instead. */
     const hrOut = new Array(M);
-    /** @param {ArrayLike<number> | undefined} mask @param {number} s */
-    const before = (mask, s) => !!(mask && mask[Math.min(servedBy[s] + 1, N - 1)]);
-    /* C6 — THE START HAS NO BEAT BEFORE IT. A second up to the first kept beat reads the interval of
-       that beat. Where the filter removed each beat before it, that value is not a measurement. */
-    /** @param {number} s */
-    const unledStart = (s) => !!(marks && marks.removed && marks.removed[0] && s <= tt[0]);
-    /** @param {number} s */
-    const untrusted = (s) => {
-      if (!marks) return false;
-      if (unledStart(s)) return true;
-      const a = Math.max(0, s - 2),
-        b = Math.min(M - 1, s + 2);
-      let replaced = 0;
-      for (let u = a; u <= b; u++) if (marks.corrected[servedBy[u]] || before(marks.removed, u) || unledStart(u)) replaced++;
-      if (replaced * 2 <= b - a + 1) return false;
-      for (let u = a; u <= b; u++) if (before(marks.removed, u) || unledStart(u)) return true;
-      for (let i = servedBy[a]; i <= servedBy[b]; i++) if (marks.noTrust[i]) return true;
-      return false;
-    };
     /* Why each second is absent: spans for a reader of the series, counts for the two cards. A
        dropout keeps its own cause where both apply. */
     /** @type {{ from: number, to: number, reason: string }[]} */
     const hrAbsent = [];
     const hrAbsentSec = { dropout: 0, 'untrusted-beats': 0 };
     for (let s = 0; s < M; s++) {
-      const why = lost[s] ? 'dropout' : untrusted(s) ? 'untrusted-beats' : null;
+      const why = lost[s] ? 'dropout' : unread[s] ? 'untrusted-beats' : null;
       hrOut[s] = why ? null : sm[s];
       if (!why) continue;
       hrAbsentSec[why]++;
@@ -4217,8 +4275,8 @@
       else hrAbsent.push({ from: s, to: s, reason: why });
     }
     /* THE SECONDS THAT THE SEARCH LEFT OUT, as spans, so the surge lane can show them. "No surge" and
-       "not searched" look the same without them. Each span holds a hole and the seconds beside it whose
-       decision reads the hole. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
+       "not searched" look the same without them. Each span holds a hole or a
+       second with no reading, and the seconds beside it that left the count. The cause is `dropout` where the span holds one, and `settling-edge` at the start of a cut record. A hole at the
        end of the night has no 72 s before it: the search treats that place as the end of the record. */
     /* The settle floor cut the start of the record, and the clock of the beats keeps running through it.
        So a hole that ends within 10 s of the cut is the floor. A later second of the hole gives the
@@ -4228,13 +4286,13 @@
     /** @type {{ from: number, to: number, reason: string }[]} */
     const skipped = [];
     for (let s = 0; s < M; s++) {
-      if (!contam[s]) continue;
+      if (!contam[s] && !nearUnread[s]) continue;
       const last = skipped[skipped.length - 1];
       if (last && last.to === s - 1) last.to = s;
       else skipped.push({ from: s, to: s, reason: s <= edgeTo ? 'settling-edge' : 'untrusted-beats' });
       const now = skipped[skipped.length - 1];
       if (s > edgeTo && lost[s]) now.reason = 'dropout';
-      else if (s > edgeTo && !covered[s] && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
+      else if (s > edgeTo && (!covered[s] || unread[s]) && now.reason === 'settling-edge') now.reason = 'untrusted-beats';
     }
     if (span && span[1] - tEnd > GAP_S) skipped.push({ from: M, to: Math.floor(span[1]), reason: tailSec < span[1] - tEnd ? 'dropout' : 'untrusted-beats' });
     /* `reason` is a REQUIRED key, never a conditional spread. Measured 2026-11-19 with the gate's
@@ -4253,7 +4311,9 @@
       reason: swallowed ? 'cvhr-exclusion-covers-most-of-span' : null,
       hrAbsent,
       hrAbsentSec,
-      skipped
+      skipped,
+      leftOut,
+      searched
     };
   }
 
@@ -6148,21 +6208,15 @@
     // is kept (heart rate IS valid for a walk); only the apnea interpretation is suppressed.
     const cvhr = ambulatory ? { index: null, events: [], hrSeries: cvhrRaw.hrSeries, resSeries: cvhrRaw.resSeries, M: cvhrRaw.M, suppressed: true, reason: null } : cvhrRaw;
     const hrvStab = longRec && !ambulatory ? hrvStability(epochs) : null; // Li/Kiyono 2026 (nocturnal-only)
-    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt) : null;
+    const surgeEsc = longRec && !ambulatory ? surgeEscalation(cvhrRaw.events, durSec, rec.indexBaseSec, tt, cvhrRaw.leftOut) : null;
 
     // Cardiorespiratory coupling (EDR ⟷ RR) — RSA efficiency · CRC PLV · coupling strength.
     // Zero new sensors: EDR comes from the same ECG. Per-epoch PLV cross-references CVHR.
     const crc = cardiorespCoupling(nn, tt, int16, nnRef, fs, spec.respRate, epochs, nnCorr);
     if (crc && crc.epochCRC.length && cvhr.events.length) {
-      const surgeMin = cvhr.events.map((e) => e.sec / 60);
-      const sIn = [],
-        sOut = [];
-      for (const ec of crc.epochCRC) {
-        const has = surgeMin.some((m) => m >= ec.tMin && m < ec.tMin + 5);
-        (has ? sIn : sOut).push(ec.plv);
-      }
-      crc.plvDuringSurges = /** @type {any} */ (sIn.length ? +mean(sIn).toFixed(3) : null);
-      crc.plvBaseline = /** @type {any} */ (sOut.length ? +mean(sOut).toFixed(3) : null);
+      const split = couplingBySurge(crc.epochCRC, cvhr.events, cvhrRaw.searched);
+      crc.plvDuringSurges = /** @type {any} */ (split.plvDuringSurges);
+      crc.plvBaseline = /** @type {any} */ (split.plvBaseline);
     }
     // per-epoch respiratory-rate spread (EDR) — CPAPDex can flag resp-rate instability without airflow
     const respVals = epochs.filter((e) => e.resp != null && e.resp > 0).map((e) => e.resp);
@@ -9687,6 +9741,7 @@
     ecgCaptureOrigin: _ecgCaptureOrigin, // which writer produced a file, decided from its name alone — the text of the two is identical
     attachEcgSidecars, // the one attach body for `_ECGRUNS` / `_ECGSEAMS` — the app's worker road calls it
     detectCVHR,
+    couplingBySurge,
     surgeHoles,
     beatHeights,
     mainWaveDirection,
