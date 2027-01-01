@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="b4697e597ca2" data-compute-hash="f062a16afe9a"><head>
+<html lang="en" data-manifest-hash="bee7563ac398" data-compute-hash="534e670bafa6"><head>
 <!--
   OverDex.html — Tepna
   Copyright 2026 Michal Planicka
@@ -20,7 +20,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-6OgFZdq00SDw/aZrfTyg2Bqp5Q+MZQVSSd5d6rSWD44=' 'sha256-72wMvT00r7T8byVqoxstyROcVw4RerZ90ZbkC1j7DYI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XTss/FJ6oKyPpl+otRA5rZeLL6HUNxRI3PrGOj8/AHg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-lGlKjdeClY1xlM2AQvBVqPluP0KWdezSbOhgeWhUU08=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zcj1tZ8KxLFbbQqCkWFtXdBBYKKujHOPkwl0ifVu6Tw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-0A+Xkar//8T3jmsa0D7v5qAoCSbtrPP+sy2gSo/XQCA=' 'sha256-1cfFJzRYakfJyDVQ0qYRPca0JFVMmqpoL0KS3Tn+XFI=' 'sha256-1hxObG54/VH2CBKd6r7tQPc0E1/PY+riX2OqnYOpwlc=' 'sha256-39PohFpvioDXUcJDPIIjbnHrvAxgxTUy1Z/i4Wvfni4=' 'sha256-3lYBslcq2a8jvuzHVa5Bku1IssQDsMyU4WgMyAaImro=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-6OgFZdq00SDw/aZrfTyg2Bqp5Q+MZQVSSd5d6rSWD44=' 'sha256-72wMvT00r7T8byVqoxstyROcVw4RerZ90ZbkC1j7DYI=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-ArZdvxxMRDSMYh8WPDRJMe1VZGifqAvj+vJ3xRyHylo=' 'sha256-BFyutLiMM+Ys+pUOqZ3KPTkBB7jke3xPOzjsp+6f+O0=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-CBnrQvdnNMtFQ9UasXtVbiuRZ8CHeTk0OxjdX4hyX/w=' 'sha256-CEwXBRHFe7p9mvmSgiITV+Zrb4dfobt9d+gVtZSoK/c=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-JV7UPoKJGj6pB7Uf8TXbfrLWCgCUlB3+N+htOsm5sXI=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-QEGbceYsWyAQJPk9TC8d4f196zg7OsB1N4u0g51K1Os=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-Vw+keQVH2mftoqR/Qq5Qp0jN4YTpRnHVT46QCICi3/o=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XTss/FJ6oKyPpl+otRA5rZeLL6HUNxRI3PrGOj8/AHg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aa2g+rBxXvg8UJ6S+zKYEM1AZa/zA9LsHeSAk2mFznI=' 'sha256-aeHHbntvK9yIYhI6Xt1XZ1mA746Q7YgaLoucrkZOcDQ=' 'sha256-bcFniK3V69/kD/DgfrKwDXaV3bS5LpbzYzp4B0nP3dE=' 'sha256-dcz2pbHV+Qja2WwYe1Z5J9ngtmpBVfIOG9fN7rLBmZA=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-i6MIaAbgH6cd3qSXfTpq34GfvyLFe7k5RHMhO/OMh/s=' 'sha256-iPob16jwQVQ3wMYggr+e1VWj2+gpYe2rbWQf97ssRL0=' 'sha256-iRUWhJNHqcHND5E3UcP8nwAzAYrkq/10czw8/Sy6o5A=' 'sha256-j91sv/462ia4mrI383LFLEAblRVdH5/xFUpvu6UAi4A=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kFehH3tFuboEej6xIrNRvZYxnUVYuHAf7bvJZvZU9B4=' 'sha256-kl2RZgEN9ZbRaXhb+Qt0Q7ur343xPEkWQv/UgrSNmE4=' 'sha256-koZcLXQCVwdH/mvUT93Du6PXoU5oCktQyaU7KB+2v+k=' 'sha256-nUtfVP4JIBuGtQTYY5dNZA0woDM2205zmDcRIkONHzY=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sTWQiFPfx/9YtM3e3L5RXZlL759YBr9c3dvDDX9ACxM=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-tyg+aJC7NejgUqz6h9FZWtYPUx0CMbJvZmNKD5g/y0o=' 'sha256-uPCq7jEfF5I6ldUpmk/EroiFR8WKmnJl15QOM2fiCTg=' 'sha256-vaQjiSEHZ/aP+csCzRjIi/k7elPqQLqN0K9JkSC2Ihw=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A=' 'sha256-zcj1tZ8KxLFbbQqCkWFtXdBBYKKujHOPkwl0ifVu6Tw='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>OverDex — one-drop folder → fused result</title>
 <style data-inline-src="inline:style:0">
@@ -70386,8 +70386,9 @@ __exports.PpgDex = window.PpgDex;
      and such a window keeps the mean of all its beats. The limits come from made-up records only. */
   const EP_RATE_EDGE_S = 2,
     EP_RATE_MAX_UNREAD = 0.1,
-    EP_RATE_MIN_BEATS = 20;
-  function _epRate(seg, segT, w0, w1, M, secs) {
+    EP_RATE_MIN_BEATS = 20,
+    REC_RATE_MAX_UNREAD = 0.2;
+  function _epRate(seg, segT, w0, w1, M, secs, maxUnread = EP_RATE_MAX_UNREAD) {
     const all = { m: mean(seg), readSec: null, reason: null };
     if (!secs) return all;
     let withBeats = 0,
@@ -70403,12 +70404,29 @@ __exports.PpgDex = window.PpgDex;
     }
     const used = seg.filter((_, k) => !secs.near[Math.floor(segT[k])]);
     if (!touched && used.length === seg.length) return all;
-    const reason = unread >= EP_RATE_MAX_UNREAD * withBeats ? 'untrusted-beats' : used.length < EP_RATE_MIN_BEATS ? 'too-few-beats' : null;
+    const reason = unread >= maxUnread * withBeats ? 'untrusted-beats' : used.length < EP_RATE_MIN_BEATS ? 'too-few-beats' : null;
     return { m: reason ? null : mean(used), readSec, reason };
+  }
+  /** The two fields of a partly read recording, for both exports. A recording with no unread second has neither. */
+  function recordRateNote(r) {
+    return { ...(r.hrReadShare == null ? {} : { wholeRecordHRReadShare: r.hrReadShare }), ...(r.hrReason ? { wholeRecordHRReason: r.hrReason } : {}) };
   }
   /** The two fields of a partly read window, for both exports. A window that reads all its beats has neither. */
   function epRateNote(e) {
     return { ...(e.hrReadSec == null ? {} : { hrReadSec: e.hrReadSec }), ...(e.hrReason ? { hrReason: e.hrReason } : {}) };
+  }
+  /** THE MEAN RATE OF THE WHOLE RECORDING, by the rule of `_epRate` with a limit of its own (#33375):
+   *  unread seconds are 20 % or more of the seconds that have beats → no mean. `M` is the number of
+   *  seconds of the surge search, and `recSec` the length of the recording. `readShare` is the part of the
+   *  WHOLE recording behind the mean, so a dropout and the 2 s beside an unread second are not in it. It is
+   *  null when no unread second touches the recording, and the mean is then the mean of all intervals.
+   *  It is cut and not rounded, so a part never reads as 1 (Tern #33422).
+   *  The mean cannot name a fast stretch that the beat filter removed: it reads too low by that stretch,
+   *  and the share is the only sign of it. */
+  function recordRate(iv, ivT, hrAbsent, M, recSec) {
+    const q = _epRate(iv, ivT, 0, M, M, _epUnreadSecs(hrAbsent, M), REC_RATE_MAX_UNREAD);
+    const len = Math.max(recSec > 0 ? recSec : 0, M);
+    return { m: q.m, reason: q.reason, readShare: q.readSec == null || !(len > 0) ? null : Math.floor((q.readSec / len) * 1000 + 1e-9) / 1000 };
   }
   /** The seconds of `hrAbsent`, one flag each. Null when no second is `untrusted-beats`. */
   function _epUnreadSecs(hrAbsent, M) {
@@ -73047,7 +73065,8 @@ __exports.PpgDex = window.PpgDex;
     /* ∅ F2 — one pass over the kept intervals, so each omission is counted under its own name. A
        blanking run and a clock seam are both discontinuities, and a reader owes the two populations
        apart: one says the box wrote no sample, and the other says the axis was re-anchored. */
-    const _rrMeasured = [];
+    const _rrMeasured = [],
+      _rrMeasuredT = [];
     let nBlankedIntervals = 0,
       nSeamIntervals = 0;
     let nKeptIntervals = 0;
@@ -73063,6 +73082,7 @@ __exports.PpgDex = window.PpgDex;
         continue;
       }
       _rrMeasured.push(nn[i]);
+      _rrMeasuredT.push(tt[i]);
     }
     /* Below two intervals the family refuses. The reason names its own cause: `blanking-span` when
        the spans alone emptied the set, `clock-seam` when the seams alone did, the pair when both
@@ -73084,7 +73104,6 @@ __exports.PpgDex = window.PpgDex;
       pn = pnn50(nn, _gapPair),
       pn20 = pnn20(nn, _gapPair),
       hra = hraIndices(nn, _gapPair);
-    const hr = +(60000 / meanRR).toFixed(1);
     // Duration = ACTIVE (beat-covered) time, not raw span. Stray beats detected in
     // noise hours after the strap comes off must NOT inflate duration or the tier.
     /* §∅ — A SPAN OF ZERO IS UNMEASURED, AND SO IS THE DURATION BUILT FROM IT. Both lines below
@@ -73179,6 +73198,12 @@ __exports.PpgDex = window.PpgDex;
     /** @type {any[]} */
     const _epPsd = [];
     const epochs = epochEngine(nn, tt, 300, nnSqi, nnSpansGap, _seamSec, epochsRefused, _blankSec, EC_SQI_FLOOR, rec.epochGrid, _epPsd, cvhrRaw.hrAbsent);
+    /* `hr` and the shown `meanRR` leave out the seconds that noise made unreadable (#33258, #33375).
+       `meanRR` itself keeps every interval of `_base`, because `cv` divides by it: `cv` then reads the
+       same intervals as `sdnn`. So with unread seconds `cv` is NOT `sdnn` / the shown `meanRR`. */
+    const recRate = noInterval ? { m: meanRR, reason: null, readShare: null } : recordRate(_rrMeasured, _rrMeasuredT, cvhrRaw.hrAbsent, (cvhrRaw.hrSeries || []).length, fileSpanSec);
+    const hr = recRate.m == null ? null : +(60000 / recRate.m).toFixed(1),
+      meanRRShown = recRate.m == null ? null : +recRate.m.toFixed(1);
     if (zeroSpan) for (const e of epochs.splice(0)) epochsRefused.push({ tMin: e.tMin, n: e.n, reason: 'zero-span' });
     /* THE SIDECAR EFFECT ON THE EPOCH POPULATION — §6 asks every fact a sidecar changes to show its
        value before and after the sidecar applies. MEASURED FIRST, over one synthetic 20-minute 130 Hz
@@ -73326,7 +73351,7 @@ __exports.PpgDex = window.PpgDex;
       dispHr = /** @type {number | null} */ (hr),
       dispPn = _rmOrNull(pn, 1),
       dispPn20 = _rmOrNull(pn20, 1),
-      dispHrReason = /** @type {string | null} */ (null),
+      dispHrReason = /** @type {string | null} */ (recRate.reason),
       sdann = null,
       sdannReason = /** @type {string | null} */ (null),
       sdnnIdx = null;
@@ -73350,7 +73375,7 @@ __exports.PpgDex = window.PpgDex;
          window the night has none: the mean of the whole record holds the same noise. */
       const _epHr = epochs.map((e) => e.hr).filter((v) => v != null);
       dispHr = _epHr.length ? +median(_epHr).toFixed(1) : null;
-      if (!_epHr.length) dispHrReason = 'untrusted-beats';
+      dispHrReason = _epHr.length ? null : 'untrusted-beats';
       /* The same discipline as `_epRm`: an epoch with no eligible pair reports `pnn: null`, and it
          must not vote. median() over nulls sorts them as neither high nor low, so a filter is the
          only way the night's median stays a median of what was measured. */
@@ -73975,7 +74000,9 @@ __exports.PpgDex = window.PpgDex;
          null on every record whose beats span time, so a reader tells that state from a measured 0. */
       hrvAbsentReason: zeroSpan ? 'zero-span' : noIntervalReason,
       hr: _iv(hr),
-      meanRR: _iv(+meanRR.toFixed(1)),
+      meanRR: _iv(meanRRShown),
+      hrReadShare: _iv(recRate.readShare), // null when no unread second touches the recording
+      hrReason: _iv(recRate.reason),
       sdnn: _iv(+sdnn.toFixed(1)),
       /* The rich `ganglior.node-export` already routed this through `nz()` (null-or-non-finite → null,
          :6561), so the export shape was protected while `analyze`'s OWN return — what the renderer
@@ -76465,6 +76492,7 @@ __exports.PpgDex = window.PpgDex;
           triangularIndex: r.triIdx,
           tinn: r.tinn ?? null,
           wholeRecordHR: r.hr,
+          ...recordRateNote(r),
           wholeRecordSDNN: r.sdnn,
           wholeRecordRMSSD: r.rmssd,
           wholeRecordPNN50: r.pnn50 ?? null,
@@ -77176,6 +77204,7 @@ __exports.PpgDex = window.PpgDex;
        reaches them through this surface, and the internal call sites are unchanged. */
     poincareGeo,
     prsaCapacity,
+    recordRate, // the whole-record mean without the unread seconds, gated directly
     epochEngine, // §∅ epoch gap-exclusion + seam refusal, gated directly
     parseEcgRuns, // exported for its own legs: the row rule of the runs sidecar (Tern #25055, D17)
     placeRecordedSeams, // SEAM-SIDECAR-CONSUMPTION §4 — box-recorded seams onto this node's beat axis
@@ -81273,6 +81302,7 @@ __exports.PpgDex = window.PpgDex;
           pnn20: nz(r.dispPn20),
           sdnnIndex: nz(r.sdnnIdx),
           wholeRecordHR: nz(r.hr),
+          ...recordRateNote(r),
           wholeRecordSDNN: nz(r.sdnn),
           wholeRecordRMSSD: nz(r.rmssd),
           // FOLLOWUP-FINDINGS P4 — the orchestrate path omitted these while ecgdex-app.js buildV2
