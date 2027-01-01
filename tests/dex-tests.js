@@ -95464,11 +95464,12 @@
       var src = env.sources || {},
         look = src['oxydex-look-render.js'] || '',
         parts = src['dex-parts-render.js'] || '',
+        forms = src['dex-around-render.js'] || '',
         page = (env.srcHtml || {})['OxyDex.src.html'] || '',
         dsp = src['oxydex-dsp.js'] || '',
         render = src['oxydex-render.js'] || '',
         sheet = ((env.docs || {})['oxydex-workstation.css'] || '').replace(/\/\*[\s\S]*?\*\//g, '');
-      if (!look || !parts || !page || !dsp || !render || !env.DexTimeline) {
+      if (!look || !parts || !forms || !page || !dsp || !render || !env.DexTimeline) {
         T.skip('the OxyDex page file, its parts and the time line', 'not loaded in this runner');
         return;
       }
@@ -95554,6 +95555,7 @@
           addEventListener: function () {}
         };
         new Function('window', 'document', parts)(w, doc);
+        new Function('window', 'document', forms)(w, doc);
         w.axisRoom = new Function(render.slice(render.indexOf('function axisRoom('), render.indexOf('function axisNum(')) + 'return axisRoom;')();
         new Function('window', 'document', 'MutationObserver', 'matchMedia', look)(
           w,
@@ -95565,6 +95567,7 @@
         );
         return {
           L: w.OxyLook,
+          F: w.DexAround,
           body: doc.body,
           html: (id) => (els[id] ? els[id].innerHTML : ''),
           text: (id) => (els[id] ? els[id].textContent : ''),
@@ -96102,6 +96105,163 @@
       var X = open();
       X.L.draw([night({ over: { date: '<img src=x>' } }), night({ over: { date: '2026-01-03', t0Ms: T0 + 2 * 864e5 } })]);
       T.ok('the date of a night is escaped in the list of nights', /&lt;img src=x&gt;/.test(X.html('oxNight')) && !/<img/.test(X.html('oxNight')), X.html('oxNight'));
+
+      // ── nights as rows, and the signals around a dip ──────────────────────
+      (function () {
+        var F = A.F,
+          DAYMS = 864e5,
+          /* A made-up dip with its lowest oxygen at second `s`, as the calculation gives it. */
+          dip = (s, t0) => ({ startTMs: (t0 || T0) + (s - 12) * 1000, endTMs: (t0 || T0) + (s + 20) * 1000, tMs: (t0 || T0) + s * 1000, nadir: 90, depth: 6, duration: 32, recovery: 4 }),
+          /* A made-up night of 6 hours from 22:00 of day `d`. The pulse goes up by 8 from 10 to 20 s after each dip. */
+          long = function (d, at, over) {
+            var t0 = T0 + d * DAYMS,
+              n = 6 * H,
+              sp = Array.from({ length: n }, () => 96),
+              hr = Array.from({ length: n }, (_x, i) => 58 + (i % 3));
+            at.forEach(function (s) {
+              for (var i = -5; i <= 5; i++) sp[s + i] = 90 + Math.abs(i);
+              for (i = 10; i <= 20; i++) hr[s + i] += 8;
+            });
+            return night({
+              over: Object.assign(
+                {
+                  t0Ms: t0,
+                  tEndMs: t0 + n * 1000,
+                  date: new Date(t0).toISOString().slice(0, 10),
+                  spo2Series: sp,
+                  hrSeries: hr,
+                  desat: { events: at.map((s) => dip(s, t0)) },
+                  odi4: { rate: 1.5, count: at.length }
+                },
+                over || {}
+              )
+            });
+          },
+          ten = Array.from({ length: 10 }, (_x, i) => 1000 + i * 1970),
+          drawn = function (list, at) {
+            var X = open();
+            if (at) X.L.open(at);
+            X.L.draw(list);
+            return X;
+          },
+          rowOf = (html, name) =>
+            (html.split('<tr').find((x) => x.indexOf('>' + name + '<') > 0) || '')
+              .split('</tr>')[0]
+              .replace(/<[^>]*>/g, '|')
+              .replace(/^[^|]*/, '')
+              .replace(/\|+/g, '|'),
+          text = (html) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+
+        var two = drawn([long(0, ten), long(2, ten.slice(0, 4))]),
+          table = two.html('oxNightCards');
+        T.ok('two nights give the hour table', table.indexOf('Oxygen dips of 4 % in each hour') > 0 && table.indexOf('da-table') > 0);
+        T.eq(
+          'one night gives no hour table',
+          drawn([long(0, ten)])
+            .html('oxNightCards')
+            .indexOf('oxHours'),
+          -1
+        );
+        T.eq('each cell counts the dips of its hour of the clock, and the last column is the ODI-4 of the night', rowOf(table, 'Thu 1 Jan'), '|Thu 1 Jan|2|2|1|2|2|1|1.5|');
+        T.ok('a day with no recording keeps its row, with words and no zero', /Not recorded\./.test(rowOf(table, 'Fri 2 Jan')) && !/0/.test(rowOf(table, 'Fri 2 Jan')), rowOf(table, 'Fri 2 Jan'));
+        var noRate = rowOf(drawn([long(0, ten), long(1, [], { odi4: { rate: null, count: null }, absentReasons: { odi4: 'under-60-measured-seconds' } })]).html('oxNightCards'), 'Fri 2 Jan');
+        T.ok('a night with no ODI-4 shows its reason and no number', /No result: under 60 seconds have an oxygen value\./.test(noRate) && !/\|\d/.test(noRate), noRate);
+        var late = long(1, ten);
+        late.settle = { applied: true, computeStartMs: late.t0Ms + 1800e3, computeEndMs: late.t0Ms + 5.5 * 3600e3 - 1000 };
+        var lateRow = rowOf(drawn([long(0, ten), late]).html('oxNightCards'), 'Fri 2 Jan');
+        T.ok('the minutes come from the scored part only, and a dip outside it has no cell', /\|Fri 2 Jan\|1\|30 min\|/.test(lateRow) && /\|30 min\|1\.5\|$/.test(lateRow), lateRow);
+        var holed = long(1, ten);
+        for (var q = H; q < 2 * H; q++) holed.spo2Series[q] = null;
+        holed.desat.events = holed.desat.events.filter((e) => e.tMs < holed.t0Ms + H * 1000 || e.tMs >= holed.t0Ms + 2 * H * 1000);
+        var holedRow = rowOf(drawn([long(0, ten), holed]).html('oxNightCards'), 'Fri 2 Jan');
+        T.ok('an hour with no oxygen value is a dash and not a zero', holedRow.indexOf('|Fri 2 Jan|2|–|1|') === 0, holedRow);
+        T.ok(
+          'a saved result with no value of each second says so',
+          /An export does not hold the value of each second\./.test(rowOf(drawn([long(0, ten), long(1, ten, { spo2Series: null, hrSeries: null })]).html('oxNightCards'), 'Fri 2 Jan'))
+        );
+        var badDate = drawn([long(0, ten), long(1, ten), long(2, ten, { date: '<img src=x>' })]).html('oxNightCards');
+        T.ok('the date of a saved file is no markup in the table', !/<img/.test(badDate));
+        T.eq('the first column follows the longest stretch with no recording', F.columns(new Set([22, 23, 0, 1, 2])).join(), '22,23,0,1,2');
+        T.eq('and an hour between two used hours keeps its column', F.columns(new Set([22, 0, 9])).join(), '22,23,0,1,2,3,4,5,6,7,8,9');
+        var gridCss = ((env.docs || {})['dex-around.css'] || '').split('\n').filter((l) => /\.da-table|td\.da-/.test(l));
+        T.ok(
+          'each rule of a cell is stronger than the table rules of the page',
+          gridCss.length > 8 && gridCss.every((l) => !/(^|[,}] ?)\.da-table/.test(l) && !/(^|, |\} )\.da-(q\d|part) \{/.test(l)),
+          gridCss.join('\n').slice(0, 300)
+        );
+
+        var ring = drawn([long(0, ten)]).html('oxOxyCards'),
+          said = text(ring);
+        T.ok(
+          'ten dips give the average, its second and the value of chance',
+          /The pulse rises by 8\.1 bpm on average, 10 s after the lowest oxygen\. In 95 of 100 chance placements, the highest point stays under \d\.\d bpm\./.test(said),
+          said.slice(said.indexOf('Around each'), said.indexOf('Around each') + 300)
+        );
+        T.ok('the oxygen line has its lowest point', /90\.0 ?%/.test(said));
+        var few = text(drawn([long(0, ten.slice(0, 4))]).html('oxOxyCards'));
+        T.ok('under five dips the card gives no average and no chance', /no average under 5 dips/.test(few) && !/on average/.test(few) && !/chance placements/.test(few));
+        [
+          ['a night with no dip', long(0, []), /No dip of 4 %|no dip/i],
+          ['a dip with no time of its lowest oxygen', night(), /The result does not hold the time of the lowest oxygen\./],
+          ['a saved result', long(0, ten, { spo2Series: null, hrSeries: null }), /An export does not hold them for this night\./]
+        ].forEach(function (c) {
+          var h = drawn([c[1]]).html('oxOxyCards'),
+            k = h.slice(h.indexOf('id="oxAround"'));
+          T.ok(c[0] + ' gives its reason and no drawing', c[2].test(k) && k.slice(0, 600).indexOf('<svg') < 0, k.slice(0, 300));
+        });
+
+        var flat = (n, v) => Array.from({ length: n }, () => v),
+          base = { ox: flat(9000, 96), hr: flat(9000, 60), from: 0, to: 9000, seams: [] };
+        T.eq('a window over a step of the clock gives no line', F.cut({ from: 0, to: 9000, seams: [1050] }, base.ox, 1000), null);
+        T.ok('and a step outside the window takes no line away', !!F.cut({ from: 0, to: 9000, seams: [1091] }, base.ox, 1000));
+        var edge = F.cut({ from: 980, to: 1030, seams: [] }, base.ox, 1000);
+        T.eq('a second outside the scored part is absent', [edge[39], edge[40], edge[89], edge[90]].join(), ',96,96,');
+        var half = flat(9000, 60);
+        for (q = 940; q < 956; q++) half[q] = null;
+        T.ok('a level from 15 values gives a line', !!F.change(F.cut({ from: 0, to: 9000, seams: [] }, half, 1000), F.A));
+        half[956] = null;
+        T.eq('a level from 14 values gives no line', F.change(F.cut({ from: 0, to: 9000, seams: [] }, half, 1000), F.A), null);
+        var bump = flat(9000, 60);
+        for (q = 940; q < 950; q++) bump[q] = 90;
+        var clean = F.change(F.cut({ from: 0, to: 9000, seams: [] }, bump, 1000), -50);
+        T.eq('the level before leaves out the dip before', clean[F.B - F.A], 0);
+
+        // the rule of chance is the rule of the nights page
+        var NW = (function () {
+          var m = { exports: {} };
+          new Function('module', 'exports', 'window', src['night-windows.js'] || '')(m, m.exports, {});
+          return m.exports;
+        })();
+        T.eq('both files move the events to the same number of places, with the same minimum', [F.SHIFTS, F.MIN_SHIFTS].join(), [NW.SHIFTS, NW.MIN_SHIFTS].join());
+        var places = function (used) {
+          var a = [],
+            b = [],
+            pass = (out) => (s) => {
+              var m = { n: Math.round(s / 1000) % 13, s: s };
+              out.push(s);
+              return m;
+            };
+          var own = F.placements(21600, used, pass(a)).map((m) => m.s),
+            ref = NW.placements(21600, used, F.LEAST, pass(b)).map((m) => m.s);
+          return [a.length, own.length > 0 && own.length < a.length, a.join() === b.join(), own.join() === ref.join()].join();
+        };
+        T.eq('on one made-up night both files use the same places and count the same places', [places(4), places(16), places(22)].join(' '), '80,true,true,true 80,true,true,true 80,true,true,true');
+        var broken = { at: [], ends: [], ox: flat(9000, 96), hr: flat(9000, null), from: 0, to: 9000, seams: [] };
+        for (q = 0; q < 6; q++) {
+          broken.at.push(700 + q * 1500);
+          broken.ends.push(720 + q * 1500);
+          for (var z = -60; z <= 90; z++) broken.hr[700 + q * 1500 + z] = 60;
+        }
+        var lost = F.around(broken);
+        T.ok('with too few places the result has a count and no value of chance', lost.hr.length === 6 && lost.chance.count < 40 && lost.chance.peak === null, JSON.stringify(lost.chance));
+        var lostText = text(F.drawAround(lost, { measured: '', weak: '' }));
+        T.ok('and the card gives the reason', lostText.indexOf('chance placements') < 0 && /40/.test(lostText), lostText.slice(0, 300));
+        T.ok(
+          'a name or a reason of a row is text',
+          !/<img/.test(F.grid({ cols: [0], rows: [{ name: '<img src=x>', reason: '<img src=y>', total: '<img src=z>', cells: [] }], steps: [3, 6, 9, 12], digits: 0, unit: 'dips', total: 'ODI-4' }))
+        );
+      })();
+
       A.L.clear();
       T.eq('Clear empties each place', ids.filter((id) => A.html(id) !== '').join(), '');
       T.eq('…and the head, and the mark of a loaded night', [A.text('ovCover'), A.text('ovNight'), A.body.classList.contains('has-data')].join(), ',,false');

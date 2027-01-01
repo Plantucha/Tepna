@@ -1,0 +1,66 @@
+/* dex-around.css: the look of dex-around-render.js (a signal around an event, and nights as rows).
+   Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 */
+:root { --da-thin: rgba(169, 186, 203, .26); --da-chance: rgba(255, 190, 92, .5); --da-mid: #3de0d0; --da-q0: #17212c; --da-q1: #14414a; --da-q2: #17646a; --da-q3: #1f9490; --da-q4: #3de0d0; --da-i0: #a9bacb; --da-i1: #eaf4fb; --da-i2: #fff; --da-i3: #041820; --da-i4: #041820; }
+body.light { --da-thin: rgba(58, 78, 101, .24); --da-chance: rgba(190, 120, 10, .45); --da-mid: #0d8077; --da-q0: #edf2f7; --da-q1: #c5e3e1; --da-q2: #86c5c1; --da-q3: #1d7f79; --da-q4: #07484a; --da-i0: #3a4e65; --da-i1: #0f1923; --da-i2: #0f1923; --da-i3: #fff; --da-i4: #fff; }
+.da-say { margin: 0 0 12px; color: var(--text2); font-size: 14px; }
+.da-say b { color: var(--text); font-variant-numeric: tabular-nums; }
+.da-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.da-row > .tl-foot { margin: 0; align-self: center; }
+.da-name { font-size: 13px; }
+.da-name > b { display: block; font-weight: 600; }
+.da-name p { margin: 6px 0 0; color: var(--text2); }
+.da-name p b { color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.da-name small { color: var(--text3); font-size: 11.5px; }
+.da-plot { position: relative; padding-left: 40px; }
+.da-plot svg { display: block; width: 100%; height: 170px; overflow: hidden; }
+.da-plot svg path { fill: none; vector-effect: non-scaling-stroke; }
+.da-ticks { position: absolute; top: 0; left: 0; width: 32px; height: 170px; }
+.da-ticks span { position: absolute; right: 0; transform: translateY(-50%); color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.da-plot svg .da-grid { stroke: var(--chart-grid); }
+.da-plot svg .da-thin { stroke: var(--da-thin); stroke-width: 1; }
+.da-few .da-plot svg .da-thin { stroke: var(--text3); }
+.da-plot svg .da-mid { stroke: var(--da-mid); stroke-width: 2.5; }
+.da-plot svg .da-chance { fill: var(--da-chance); }
+.da-plot svg .da-zero { stroke: var(--chart-axis); stroke-dasharray: 4 4; }
+.da-foot { padding: 0; border: 0; }
+.da-secs { position: relative; height: 18px; color: var(--text3); font-size: 11px; }
+.da-secs span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.da-secs span:last-child { transform: translateX(-100%); }
+.da-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; color: var(--text2); font-size: 12px; }
+.da-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.da-legend i { font-style: normal; }
+.da-k1 { width: 20px; border-top: 1px solid var(--text3); }
+.da-k2 { width: 20px; border-top: 3px solid var(--da-mid); }
+.da-k3 { width: 20px; height: 12px; border-radius: 2px; background: var(--da-chance); }
+.da-sq { width: 16px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--border2); }
+.da-scroll { overflow-x: auto; }
+.da-scroll .da-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.da-scroll .da-wide { min-width: 900px; }
+.da-scroll .da-table :is(th, td) { height: 32px; padding: 0; border: 0; border-radius: 3px; color: var(--text3); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1.15; text-align: center; text-transform: none; }
+.da-scroll .da-table th:first-child { position: sticky; left: 0; width: 82px; background: var(--surface); color: var(--text2); text-align: left; white-space: nowrap; }
+.da-scroll .da-table .da-now th { color: var(--text); font-weight: 700; }
+.da-scroll .da-table td small { display: block; white-space: nowrap; color: var(--text2); font-size: 10px; }
+.da-scroll .da-table .da-total { width: 72px; padding-right: 2px; color: var(--text); text-align: right; }
+.da-scroll .da-table td.da-why { padding: 0 8px; color: var(--text2); text-align: left; }
+.da-sq.da-part, .da-scroll .da-table td.da-part { background: repeating-linear-gradient(135deg, var(--border2) 0 1px, transparent 1px 6px); }
+.da-scroll .da-table td.da-part { color: var(--text); }
+.da-part > span { display: inline-block; padding: 0 3px; border-radius: 3px; background: var(--surface); }
+.da-sq.da-q0, .da-scroll .da-table td.da-q0 { background: var(--da-q0); } .da-sq.da-q1, .da-scroll .da-table td.da-q1 { background: var(--da-q1); } .da-sq.da-q2, .da-scroll .da-table td.da-q2 { background: var(--da-q2); } .da-sq.da-q3, .da-scroll .da-table td.da-q3 { background: var(--da-q3); } .da-sq.da-q4, .da-scroll .da-table td.da-q4 { background: var(--da-q4); }
+.da-scroll .da-table td.da-q0 { color: var(--da-i0); } .da-scroll .da-table td.da-q1 { color: var(--da-i1); } .da-scroll .da-table td.da-q2 { color: var(--da-i2); } .da-scroll .da-table td.da-q3 { color: var(--da-i3); } .da-scroll .da-table td.da-q4 { color: var(--da-i4); }
+@media (max-width: 760px) {
+  .da-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .da-foot .da-name { display: none; }
+  .da-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .da-name p { margin: 0; }
+  .da-plot svg, .da-ticks { height: 140px; }
+  .da-secs span:nth-child(2), .da-secs span:nth-child(4) { display: none; }
+  /* The page sets the padding of each table cell on a phone with `!important`. */
+  .da-scroll .da-table :is(th, td) { padding: 0 !important; letter-spacing: 0 !important; }
+  .da-scroll .da-table td.da-why { padding: 0 8px !important; }
+  .da-scroll .da-table th:first-child { width: 76px; }
+  .da-scroll .da-table .da-total { width: 46px; }
+}
+@media print {
+  .da-scroll .da-table td, .da-legend i, .da-plot svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .da-row, .da-scroll .da-table tr { break-inside: avoid; }
+}
