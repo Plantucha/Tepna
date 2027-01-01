@@ -223986,6 +223986,28 @@
         ]),
         '[["right","n=0"],59]'
       );
+      // The filter starts from zero, and the rows carry 1 g. So a stretch that is filtered from its own first
+      // row has a step there, and the windows beside the change lose the breath. RR_STRETCH_MARGIN keeps it out.
+      function seamConf(hzA, hzB) {
+        var rows = [];
+        [hzA, hzB].forEach(function (hz, part) {
+          for (var k = 0; k < 600 * hz; k++) {
+            var t = part * 600 + k / hz;
+            rows.push({ tMs: T0 + t * 1000, x: 0, y: 0, z: 1000 + 3 * Math.sin((2 * Math.PI * 9 * t) / 60) });
+          }
+        });
+        var near = MD.respiratoryRate(rows, T0, 'mg').series.filter(function (q) {
+          return Math.abs((q.tMs - T0) / 1000 - 600) < 60;
+        });
+        return JSON.stringify([
+          near.length,
+          near.every(function (q) {
+            return q.brpm != null && Math.abs(q.brpm - 9) <= 0.5 && q.conf >= 0.9;
+          })
+        ]);
+      }
+      T.eq('one breath across a change from 200 to 25 rows/s: the windows beside the change stay clear', seamConf(200, 25), '[3,true]');
+      T.eq('…and from 25 to 200 rows/s', seamConf(25, 200), '[3,true]');
       var two = twoRates(2, 900, 1, 0);
       [
         ['one row with no stamp at 2 rows/s', two, (k) => k === 900, 'chest-rate-too-low'],
