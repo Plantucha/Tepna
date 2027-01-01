@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="41cdc0180ed6" data-compute-hash="1127c075f1d8">
+<html lang="en" data-manifest-hash="2762c06427e1" data-compute-hash="26007786bce0">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BZp6UW3Vp0+vzMORna2lIafAq/sdiUdYOW5GSVH3eNg=' 'sha256-C8fFGVS5BuvdnGGVs7lgOrEqUbGPvvmOiOxEqdxjWjU=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-LvtRR9zGSCHrw7zQBzkoj8xhJYdM88US9bcdTYICn9A=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-82/x7u+oGNOpCGnNudcWv9St04xGntz2qldc9e7C+tQ=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-C8fFGVS5BuvdnGGVs7lgOrEqUbGPvvmOiOxEqdxjWjU=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UcKfQPhz5VrJc3oBci+BmbJ2gsVO5yOrXYVnt9BgJfo=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v6.0.0</title>
@@ -13481,6 +13481,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     ['device axis is DRAWN', 'This stream has no clock of its own, so it has no rate.'],
     ['drawn-column', 'This stream has no clock of its own, so it has no rate.'],
     ['UNMEASURED', 'The file does not show whether this stream has its own clock, so it has no rate.'],
+    ['clock-apart', 'The two clocks move apart at one place by more than one second. A step of a clock or a long pause does this, so it has no rate.'],
     ['one-clock', 'The file holds one clock only, so it has no rate.'],
     ['no-axis', 'The clocks of this stream were not compared, so it has no rate.'],
     ['no row carried a host stamp', 'The file holds no time of the recording device, so it has no rate.'],
@@ -14407,8 +14408,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       return noCard(
         title,
         'Axis rate',
-        ax.deviceDrawn === true || ax.independent === false || ax.reason
-          ? checkWords(ax.deviceDrawn === true ? 'device axis is DRAWN' : ax.independent === false ? 'one-clock' : ax.reason)
+        ax.deviceDrawn === true || ax.independent === false || ax.reason || ax.ppmReason
+          ? checkWords(ax.deviceDrawn === true ? 'device axis is DRAWN' : ax.independent === false ? 'one-clock' : ax.reason || ax.ppmReason)
           : why('no-time')
       );
     const lg = Math.log10,
@@ -15489,6 +15490,11 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
      (`ECG_RESYNC_BOUND_MS` / `ECG_GAP_CEIL_MS`), because the two nodes are reading the same step in
      the same device's two files and a second constant would eventually disagree with the first. */
   var MOTION_RESYNC_BOUND_MS = 60000;
+  /* A STEP THE BOUND ABOVE LETS PASS STILL SPOILS A RATE. Under 60 s the axis is not split, and the
+     rate then reads the step divided by the span. This is `ECG_AXIS_MAX_STEP_MS` with the same value,
+     and its derivation stands beside it in ecgdex-dsp.js. It withholds the quoted rate only:
+     `correctionAt` interpolates, so no sample moves. */
+  var MOTION_AXIS_MAX_STEP_MS = 1000;
   var MOTION_GAP_CEIL_MS = 86400000;
   /* A COUNTER THAT LOSES TIME (`_mdCounterWatch`). The two clocks are compared over blocks of host
      time, because Bluetooth delivers rows in bursts and one row pair says little. A block counts only
@@ -19193,6 +19199,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       /* `undefined` wherever the rate above IS the measurement, so a measured axis moves no byte of
          JSON — the `anchorsDroppedPreResync` discipline one field up, and PpgDex's in #4306. */
       ppmReason: rate.ppmReason,
+      spanPpmReason: rate.spanPpmReason,
       drawnColumn: rate.drawnColumn,
       spanMs: ax.spanMs != null ? ax.spanMs : null,
       maxStepMs: ax.maxStepMs != null ? ax.maxStepMs : null,
@@ -19204,7 +19211,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       timingSource: ax.timingSource || null,
       /* Null on a drawn axis by the spine's own rule: sigma_y(tau) over `index x rate` describes the
          writer's arithmetic rather than a clock. Forwarded, never recomputed. */
-      stability: ax.deviceDrawn === true ? null : ax.stability || null,
+      stability: ax.deviceDrawn === true || _mdAxisStep(ax) !== null ? null : ax.stability || null,
       reason: ax.reason || null,
       resyncs: seams && seams.length ? seams : null
     };
@@ -19243,7 +19250,27 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
-    if (drawn === false) return raw;
+    if (drawn === false) {
+      var step = _mdAxisStep(ax);
+      return step === null
+        ? _mdEndStep(ax)
+          ? {
+              ppm: raw.ppm,
+              spanPpm: null,
+              spanPpmReason: 'clock-apart — the first or the last anchor stands more than ' + MOTION_AXIS_MAX_STEP_MS + ' ms away from the rate, so the rate between the two ends is not given'
+            }
+          : raw
+        : {
+            ppm: null,
+            spanPpm: null,
+            ppmReason:
+              'clock-apart — the two clocks move apart by ' +
+              Math.round(step) +
+              ' ms between two neighbour anchors (limit ' +
+              MOTION_AXIS_MAX_STEP_MS +
+              ' ms). A step of a clock or a long pause does this, so there is no rate'
+          };
+    }
     return {
       ppm: null,
       spanPpm: null,
@@ -19254,6 +19281,18 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       drawnColumn: raw
     };
   }
+  /* The step that refuses the rate, or null. It reads the SMOOTHED step: one wild anchor moves the raw
+     one and leaves the rate alone. A step within ten anchors of an end is hidden by the same median,
+     and there the rate is right too. THE REASON NAMES WHAT WAS SEEN, NOT A STEP: a pause of 6 hours at
+     50 ppm moves the clocks 1,080 ms apart with no step at all, and its right rate is withheld too. */
+  function _mdAxisStep(ax) {
+    return ax && ax.ok === true && isFinite(ax.maxStepMs) && ax.maxStepMs > MOTION_AXIS_MAX_STEP_MS ? ax.maxStepMs : null;
+  }
+  /* A STEP NEAR AN END. The median hides it from `ppm`, and `spanPpm` reads the raw first and last
+     anchor, so it takes the whole step (Tern #33092). The two figures differ there by the step. */
+  function _mdEndStep(ax) {
+    return ax.ppm != null && ax.spanPpm != null && ax.spanMs != null && (Math.abs(ax.spanPpm - ax.ppm) * ax.spanMs) / 1e6 > MOTION_AXIS_MAX_STEP_MS;
+  }
   // The publication view of the axis: every quoted field as published, the rest of the spine's object as it stands.
   function _mdPubAxis(ax) {
     if (!ax) return null;
@@ -19263,8 +19302,18 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     out.ppm = rate.ppm;
     out.spanPpm = rate.spanPpm;
     if (rate.ppmReason !== undefined) out.ppmReason = rate.ppmReason;
+    if (rate.spanPpmReason !== undefined) out.spanPpmReason = rate.spanPpmReason;
     if (rate.drawnColumn !== undefined) out.drawnColumn = rate.drawnColumn;
+    // The estimator and the noise curve qualify the rate, and the step is in both.
+    if (_mdAxisStep(ax) !== null) out.ppmEstimator = out.stability = null;
     return out;
+  }
+  /* The shared block states why an axis refused, and a stepped axis holds. So its empty figure had
+     no reason there. This node made it empty, and this node names the cause. */
+  function _mdNameStep(block, ax) {
+    var why = ax && ax.deviceDrawn === false ? ax.ppmReason || ax.spanPpmReason : null;
+    if (why) block.reason = block.reason ? block.reason + '; ' + why : why;
+    return block;
   }
   function _mdResyncCount(streams) {
     var looked = false,
@@ -19732,8 +19781,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         anchorsDroppedPreResync: ax && ax.anchorsDroppedPreResync != null ? ax.anchorsDroppedPreResync : null,
         spanMs: ax && ax.spanMs != null ? ax.spanMs : null,
         spreadMs: ax && ax.spreadMs != null ? ax.spreadMs : null,
-        ppmEstimator: ax ? ax.ppmEstimator || null : null,
-        ppmUncertainty: ax && ax.deviceDrawn !== true && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
+        ppmEstimator: ax && _mdAxisStep(ax) === null ? ax.ppmEstimator || null : null,
+        ppmUncertainty: ax && ax.deviceDrawn !== true && _mdAxisStep(ax) === null && ax.stability && ax.stability.ppmUncertainty != null ? ax.stability.ppmUncertainty : null,
         applied: ax ? ax.applied === true : null
       });
     }
@@ -19917,13 +19966,16 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
             ? // TWO INSTRUMENTS, TWO COUNTS. `resyncs` is the counter-step scan of the parser. `seams` is
               // the count of the `…_ACCSEAMS.txt` sidecar, the one `recording.validity` publishes, so one
               // export never states two seam counts. With no sidecar the count is null and says why.
-              DexExport.timingBlock({
-                hostAxis: summary.hostAxis,
-                timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
-                resyncs: summary.clockResyncs,
-                seams: summary.seams ? summary.seams.seams : null,
-                seamsReason: summary.seams ? summary.seams.reason : null
-              })
+              _mdNameStep(
+                DexExport.timingBlock({
+                  hostAxis: summary.hostAxis,
+                  timingSource: summary.hostAxis ? summary.hostAxis.timingSource : undefined,
+                  resyncs: summary.clockResyncs,
+                  seams: summary.seams ? summary.seams.seams : null,
+                  seamsReason: summary.seams ? summary.seams.reason : null
+                }),
+                summary.hostAxis
+              )
             : null
       },
       motion: {
