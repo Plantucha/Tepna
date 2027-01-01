@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="61f324b66642" data-compute-hash="bcf0c84e3f78">
+<html lang="en" data-manifest-hash="bdd29709406e" data-compute-hash="8d4069d4fc41">
 <head>
 <!--
   ECGDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-U5iSFjl0temXlMVQIgSdWVrORteVc6xOdq9/LlXqvfQ=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qXwrcJHUj/WNFBELcCyimhwq81wPNE2DOSvIHMYtUr8=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-t5rmmJ0v8SOT7dU91T/+7Y2bRNbbQ4OaJjb6aowYpck=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/QprZZNkgPA+TUYL1y3T/8HOq9yAvaMHahjcHs/bJys=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-1aHATEFR734fVdnpBOiaMwv05z90HuQA7xMPddtHJUw=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-Aj0JqnzbhuYFF5Rl6mh21rZiiB0DoUtZh6id/nE4UdQ=' 'sha256-CfeRLrVsR9Ev1h0yp7EiPqHJOGNRRQDSJUSf4p+K5+k=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EoftkBlTbBPpIugSc3rkB1STMnz7OHkehFBFiExbw8o=' 'sha256-JHuNTUXsNarNAlDzM2bHhgyhgJUiPIBbsoHICBnkvDY=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Qf/BSiHZRHySHJp9qQMLyzbiWkFuE0RCBBBhU5n6XYE=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TVWQl/hKo+eN5NBO0IOmWI8UyA0UK+dV0gBLhdUS8c0=' 'sha256-U5dHCx3u1Dcc7l4gNn+DX43ImWT/mE8WgRWUHVrVGuM=' 'sha256-UgrGH15iS7pn1I7aMyFMD0VFcwyOnXNA8xsBKOTj4JE=' 'sha256-Uv78fA/E0iuQQUUcezpcG0Vf2ZrnWNXTBPvmACa0yl4=' 'sha256-WWq66wkGAv2W276SLqOAOMBfhHju2f3dQPqux9Ijcy4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-b5DvOabVRLvq+//3dYbl+RfZr2e6X58I1JzLPDCh3mY=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-dfQK/24Wjqj+nKvsItwTVMQnAgh3RYcyZYb3ACeabe4=' 'sha256-gKSNx8j++EMrJvPgVB4a+0y2dVtEmwPIitdPWqCOmeU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-isvSW+PwdlijqPOwaW0ESAHLbkxMaQBUGwmAD0KMRMI=' 'sha256-iu8UEpr5+pOq3Csp51xRjq/XNnaIPTTnuP2RZeVoI+o=' 'sha256-jjvV4CcbjPBVpqM8MvukLRnGcrBLkt+Y+kzLLJPFum8=' 'sha256-kJkY6eR7RB50EA7D2PVGmzwWKefkv1vvDmIDRmLhmIA=' 'sha256-lFnLevjJqH4cYFJUDGM5GLJl1VdGO7lHHYYMgo34l5Y=' 'sha256-oMaBb0pDBEu7fmLmxfNNTI5DEC7kOsasCAd1t1zBy6M=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-r+3YfFEBmXP22l/mdedZVX49UOcNi3Uu+O6r5npxDEI=' 'sha256-shmddk37wJTAXkyh5UMXOvW1QjY5eABS+iQIdn3qs+c=' 'sha256-tBO/GijwA5xJDPzgwcKxOv8s4otixZ5M0kWnvnZV/DA=' 'sha256-ucGeMitKWTq47wpi+YqIGF4lu750RufzpkAYWHutxRg=' 'sha256-veOvQ9Z+/bbrkvaMaA1ethbGtNZoSoEsU1mqt1IsdJI=' 'sha256-x0lNsUDesKU+Le5E9u+EgCVKt2WA1Zx2wTlf68KwikI='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>ECGDex — Raw ECG Analyzer · v6.0.0</title>
@@ -2837,6 +2837,13 @@ body.light #ecgCanvas{background:linear-gradient(180deg,#fbfdff,#f2f6fb)}
 .scope-legend span{display:inline-flex;align-items:center;gap:5px}
 .lg-sw{width:12px;height:3px;border-radius:2px;display:inline-block}
 .lg-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+/* On paper the key shows the forms of the lanes: open dot, thin line, full bar, upper part and lower part. */
+body.dx-paper .scope-legend .lg-open{box-sizing:border-box;border:1.5px solid var(--red);background:none !important}
+body.dx-paper .scope-legend :is(.lc-n,.lc-v,.lc-s,.lc-u){height:14px;border-radius:0;background-color:transparent !important;background-repeat:no-repeat !important}
+body.dx-paper .scope-legend .lc-n{background-image:linear-gradient(var(--cls-n),var(--cls-n)) !important;background-size:100% 2px !important;background-position:50% 50% !important}
+body.dx-paper .scope-legend .lc-v{background-image:linear-gradient(var(--cls-v),var(--cls-v)) !important}
+body.dx-paper .scope-legend .lc-s{background-image:linear-gradient(var(--cls-s),var(--cls-s)) !important;background-size:100% 40% !important;background-position:0 0 !important}
+body.dx-paper .scope-legend .lc-u{background-image:linear-gradient(var(--cls-u),var(--cls-u)) !important;background-size:100% 40% !important;background-position:0 100% !important}
 
 /* ── context banner ── */
 .ctx-banner{display:none;flex-direction:column;gap:8px;background:linear-gradient(135deg,var(--surface),rgba(88,166,255,.05));border:var(--b);border-left:3px solid var(--blue);border-radius:var(--r-md);padding:14px 18px;margin-bottom:18px}
@@ -3834,7 +3841,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -4095,7 +4197,17 @@ main .val-card td:first-child { color: var(--text2); font-weight: 550; }
 @keyframes ld-turn { to { transform: rotate(360deg); } }
 @keyframes ld-sweep { to { transform: translateX(100%); } }
 /* ── The load panel: page outline, ring, first figures, time left when this page measured a pace. ── */
-#ovLoad[hidden] { display: none; }
+#ovLoad[hidden], #ovAsk[hidden] { display: none; }
+#ovAsk .ld-main { min-height: 0; margin: 0 0 14px; padding: 22px 18px; }
+.ld-ask { max-width: 46ch; line-height: 1.5; }
+.ld-two { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.ld-main .dx-btn { margin-top: 12px; }
+@media print {
+  #ovAsk, #ovLoad { display: none !important; }
+  body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
+}
+/* On a phone the Stop button stands above the menu bar: the outline of the tiles leaves its place to it. */
+@media (max-width: 900px) { body.is-loading:not(.has-data) #ovLoad #ldTiles { display: none; } }
 body.is-loading :is(#prog, #proc) { display: none !important; }
 body.is-loading:not(.has-data) :is(#aInfo, #sec-input, .input-row, .synth-line, .xcheck, .action-row, #ecgChip) { display: none !important; }
 #ovLoad u { display: block; height: 10px; border-radius: 5px; background: var(--surface3); text-decoration: none; }
@@ -4516,6 +4628,17 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
 .doctor-note .doctor-why span { margin-right: 6px; }
 .doctor-note .doctor-why + p:not([class]) { margin-top: 6px; }
 .doctor-note .doctor-now { margin-top: 6px; color: var(--text3); font-size: 12px; }
+/* The printed word of each grade: the words that this app writes on the screen. `dex-ui.css` puts them beside the values. */
+body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad: 'far outside the range'; }
+/* A count of 0 does not show that none occurred, so these cards print no "in range". */
+body.dx-paper main #ectopyBody .q-val.ok::after { content: none; }
+/* A row that has a status cell holds its word there. */
+body.dx-paper main td.warn:not(:has(~ td.warn)):not(td.warn ~ td.warn)::after { content: ' ' var(--say-warn); }
+body.dx-paper main td.bad:not(:has(~ td.bad)):not(td.bad ~ td.bad)::after { content: ' ' var(--say-bad); }
+/* A gray print shows no hue: the line of the strap has dashes, in the key too. */
+body.dx-paper #hrBody path[stroke-width="1.4"] { stroke-dasharray: 5 4; }
+body.dx-paper #hrBody .mini-sub > span:nth-of-type(2) { font-size: 0; }
+body.dx-paper #hrBody .mini-sub > span:nth-of-type(2)::before { content: '- - '; font-size: 12px; font-weight: 700; }
 </style>
 <!-- meta:auto — roster-derived by tools/build-docs.mjs (REPO-DISCOVERABILITY-FOLLOWUPS §5.3/§5.6); do not hand-edit, re-run the builder -->
 <meta name="description" content="~130 Hz ECG → QRS, QTc, HRV. ECGDex is the local Raw ECG analyzer for Polar H10: open your own file and read evidence-graded metrics in your browser, with no upload and no account.">
@@ -4600,7 +4723,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="Night report">
+    <nav class="dx-nav" aria-label="Pages" data-home="night" data-files="files" data-print="ECGDex · Night report">
       <div class="sec-label" id="dxg-night">This Night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="night" href="#scopeSection"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
@@ -4708,6 +4831,7 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
     <!-- THE FIRST SCREEN: five tiles, the plot with its lanes and the selected beat, three panels.
          `renderOverview` (ecgdex-render.js) fills it from the result that the cards below also read. -->
     <!-- The page outline and the ring that stand here while a recording is read (`loadPanel`, ecgdex-render.js). -->
+    <div id="ovAsk" role="group" aria-labelledby="ldAskT" aria-describedby="ldAskS" hidden></div>
     <div id="ovLoad" role="status" hidden></div>
     <a id="tlChip" class="tl-chip" href="#nightTl" data-view="hrv beats sleep" hidden>Selected time <b></b> <span>back to the timeline</span></a>
     <div id="scopeSection" data-view="night beats quality" style="display:none">
@@ -4743,12 +4867,12 @@ main #tblWrap tr.nb-more td { padding: 12px 14px 14px; background: var(--surface
         <div class="scope-legend">
           <span><span class="lg-sw" style="background:var(--teal)"></span>ECG (µV)</span>
           <span><span class="lg-dot" style="background:var(--amber)"></span>R peak</span>
-          <span><span class="lg-dot" style="background:var(--red)"></span>R peak, low SQI</span>
+          <span><span class="lg-dot lg-open" style="background:var(--red)"></span>R peak, low SQI</span>
           <span><span class="lg-sw" style="background:var(--scope-low,rgba(255,107,122,.4));box-shadow:inset 0 0 0 1px var(--red)"></span>Excluded (SQI)</span>
-          <span><span class="lg-sw" style="background:var(--cls-n)"></span>Normal</span>
-          <span><span class="lg-sw" style="background:var(--cls-v)"></span>PVC</span>
-          <span><span class="lg-sw" style="background:var(--cls-s)"></span>PAC</span>
-          <span><span class="lg-sw" style="background:var(--cls-u)"></span>Not assessed</span>
+          <span><span class="lg-sw lc-n" style="background:var(--cls-n)"></span>Normal</span>
+          <span><span class="lg-sw lc-v" style="background:var(--cls-v)"></span>PVC</span>
+          <span><span class="lg-sw lc-s" style="background:var(--cls-s)"></span>PAC</span>
+          <span><span class="lg-sw lc-u" style="background:var(--cls-u)"></span>Not assessed</span>
           <span class="dx-screen" style="color:var(--text4)">scroll zooms · drag pans · click selects a beat</span>
         </div>
       </div>
@@ -27485,6 +27609,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       lastRelMs = null;
     var prevNsMs = null,
       firstNsMs = null,
+      firstNsInt = null,
       nsStepSum = 0,
       nsStepN = 0;
     var headStamps = [],
@@ -27592,8 +27717,22 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           var nsRaw = p[nsCol];
           var rawNs = nsRaw === '' || nsRaw == null ? NaN : Number(nsRaw);
           if (isFinite(rawNs)) {
-            nsMs = rawNs / 1e6;
-            if (firstNsMs === null) firstNsMs = nsMs;
+            /* A DEVICE STAMP IS AN INTEGER, AND `Number` CANNOT HOLD IT. The stamps count nanoseconds
+               from 2000-01-01, about 8e17, where a double steps by 128 ns. That rounding changes
+               each step by its own amount, so a column that was DRAWN from a sample rate shows many
+               different steps and `hostAxis` reads it as a clock (Clock Contract §7). So the first
+               stamp is subtracted as an integer, and only the difference becomes a number.
+               `firstNsMs` stays the absolute value: the device-epoch check compares it at 48 h. A
+               cell with a zero fraction (`…000.0`, as a second program can save it) is still a whole
+               number. A cell with a real fraction or an exponent keeps the float path, and a drawn
+               column of such cells can read as a clock. */
+            var nsWhole = /^\s*(\d+)(?:\.0*)?\s*$/.exec(nsRaw);
+            var nsInt = nsWhole ? BigInt(nsWhole[1]) : null;
+            if (firstNsMs === null) {
+              firstNsMs = rawNs / 1e6;
+              firstNsInt = nsInt;
+            }
+            nsMs = nsInt !== null && firstNsInt !== null ? Number(nsInt - firstNsInt) / 1e6 : rawNs / 1e6 - firstNsMs;
             if (prevNsMs !== null) {
               var dn = nsMs - prevNsMs;
               // The ns column carries no float noise, so it needs no `msStep * 2.5` slack — the same
@@ -27611,8 +27750,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           }
         }
         /* The millisecond chain: the named `[ms]` column; else the ns counter, when the header names one;
-           else the third of four or more columns, which is the layout of a file with no header. */
-        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null ? nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
+           else the third of four or more columns, which is the layout of a file with no header.
+           The ns counter is absolute here, as the `[ms]` column is, so the parts of one recording compare. */
+        var ms = msCol !== null ? parseFloat(p[msCol]) : nsCol !== null ? (nsMs !== null && firstNsMs !== null ? firstNsMs + nsMs : NaN) : p.length > 3 ? parseFloat(p[2]) : NaN;
         if (isFinite(ms)) {
           if (openBack !== null) {
             openBack.nextRawMs = ms;
@@ -27628,7 +27768,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                 /* A CANDIDATE, not a verdict. Which clock says so is `ecgTimingResolve`'s
                      question, and answering it needs the phone stamps parsed — so both stamps
                      travel out and nothing here decides. */
-                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, rawNsMs: nsMs, prevRawNsMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
+                candidates.push({ idx: sampleIdx - 1, d: d, rawMs: ms, prevRawMs: prevMs, nsRelMs: nsMs, prevNsRelMs: prevNsOfRow, stamp: stamp, prevStamp: prevStamp });
               } else if (d < SAMPLE_MAX_MS && !spansDrop) {
                 stepSum += d;
                 stepN++;
@@ -27641,8 +27781,8 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
                 d: d,
                 rawMs: ms,
                 prevRawMs: prevMs,
-                rawNsMs: nsMs,
-                prevRawNsMs: prevNsOfRow,
+                nsRelMs: nsMs,
+                prevNsRelMs: prevNsOfRow,
                 stamp: stamp,
                 prevStamp: prevStamp,
                 nextRawMs: /** @type {number|null} */ (null)
@@ -27661,7 +27801,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
            there, and a non-zero start would double-count it. */
         if (firstRelMs !== null && (sampleIdx === 1 || sampleIdx % AXIS_EVERY === 0) && stamp !== null) {
           var aRel = ms;
-          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, rawNsMs: nsMs, stamp: stamp });
+          if (isFinite(aRel) || nsMs !== null) anchors.push({ idx: sampleIdx - 1, rawMs: isFinite(aRel) ? aRel : null, nsRelMs: nsMs, stamp: stamp });
         }
       },
       done: function () {
@@ -27780,10 +27920,10 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
       if (c.d > 0) {
         var rawBefore = rawNsOffsetMs;
         if (pdc != null ? c.d - pdc > ECG_RESYNC_BOUND_MS : c.d > ECG_GAP_CEIL_MS) rawLastResyncRow = c.idx;
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
-          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.rawNsMs - c.prevRawNsMs - pdc : 0;
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
+          var rawAdj = pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS ? c.nsRelMs - c.prevNsRelMs - pdc : 0;
           if (Math.abs(rawAdj) > ECG_RESYNC_BOUND_MS) rawNsOffsetMs -= rawAdj;
-          rawSeams.push({ idx: c.idx - 1, ns: c.prevRawNsMs + rawBefore }, { idx: c.idx, ns: c.rawNsMs + rawNsOffsetMs });
+          rawSeams.push({ idx: c.idx - 1, ns: c.prevNsRelMs + rawBefore }, { idx: c.idx, ns: c.nsRelMs + rawNsOffsetMs });
         }
         rawOffsetAt.push({ idx: c.idx, nsOffsetMs: rawNsOffsetMs });
         if (c.idx === badRowIdx + 1 && badRowIdx >= 0) continue;
@@ -27806,7 +27946,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         if (rsPd != null && rsPd < -ECG_HOST_JITTER_MS && Math.abs(rsPd - c.d) <= ECG_HOST_JITTER_MS) continue;
         var goesOn = hole && pdc != null ? pdc : step;
         relOffsetMs -= c.d - goesOn;
-        if (c.rawNsMs != null && c.prevRawNsMs != null && c.rawNsMs < c.prevRawNsMs) nsOffsetMs -= c.rawNsMs - c.prevRawNsMs - goesOn;
+        if (c.nsRelMs != null && c.prevNsRelMs != null && c.nsRelMs < c.prevNsRelMs) nsOffsetMs -= c.nsRelMs - c.prevNsRelMs - goesOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: pdc != null ? Math.round(pdc) : null, atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
         if (hole) gaps.push({ idx: c.idx, ms: goesOn, atRelMs: prevAdj, endRelMs: prevAdj + goesOn });
       } else if (pdc != null && c.d - pdc > ECG_RESYNC_BOUND_MS) {
@@ -27815,9 +27955,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
         var fwdOn = fwdHole ? pdc : msStep || 0; // absence-ok: with no normal sample step in the file, the axis adds no time
         relOffsetMs -= c.d - fwdOn;
         clockResyncs.push({ idx: c.idx, deviceStepMs: Math.round(c.d), phoneDeltaMs: Math.round(Number(pdc)), atRelMs: prevAdj, hostOffsetMs: /** @type {number|null} */ (null) });
-        if (c.rawNsMs != null && c.prevRawNsMs != null) {
+        if (c.nsRelMs != null && c.prevNsRelMs != null) {
           // the ns chain stepped at the same seam — re-anchor it identically
-          var nsAdj = c.rawNsMs - c.prevRawNsMs - fwdOn;
+          var nsAdj = c.nsRelMs - c.prevNsRelMs - fwdOn;
           if (Math.abs(nsAdj) > ECG_RESYNC_BOUND_MS) nsOffsetMs -= nsAdj;
         }
         if (fwdHole) gaps.push({ idx: c.idx, ms: pdc, atRelMs: prevAdj, endRelMs: prevAdj + pdc });
@@ -27841,9 +27981,9 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          must not interpolate across it is the same. */
       // the same test as `_placeOnAxis` uses for a sidecar row
       if (rsPd != null && (c.d < -ECG_RESYNC_BOUND_MS || c.d - Math.max(0, rsPd) > ECG_RESYNC_BOUND_MS)) clockMarks.push({ idx: c.idx, tMs: rsCurMs, dev: true, stepMs: c.d });
-      if (c.rawNsMs != null && c.prevRawNsMs != null) {
-        seamAnchors.push({ idx: c.idx - 1, ns: c.prevRawNsMs + nsOffsetBefore });
-        seamAnchors.push({ idx: c.idx, ns: c.rawNsMs + nsOffsetMs });
+      if (c.nsRelMs != null && c.prevNsRelMs != null) {
+        seamAnchors.push({ idx: c.idx - 1, ns: c.prevNsRelMs + nsOffsetBefore });
+        seamAnchors.push({ idx: c.idx, ns: c.nsRelMs + nsOffsetMs });
       }
       offsetAt.push({ idx: c.idx, relOffsetMs: relOffsetMs, nsOffsetMs: nsOffsetMs });
     }
@@ -27932,17 +28072,11 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
          literal `0` placeholder — is not a clock (Clock Contract §7: "a device whose axis was DRAWN
          is not a clock"), and preferring it collapses every anchor onto devMs = 0, which hands
          hostAxis a degenerate axis and silently inverts `independent`. */
-      var devVal = nsUsable
-        ? a.rawNsMs != null && scan.firstNsMs != null
-          ? a.rawNsMs + nsOff - scan.firstNsMs
-          : null
-        : a.rawMs != null && scan.firstRelMs != null
-          ? a.rawMs + relOff - scan.firstRelMs
-          : null;
+      var devVal = nsUsable ? (a.nsRelMs != null ? a.nsRelMs + nsOff : null) : a.rawMs != null && scan.firstRelMs != null ? a.rawMs + relOff - scan.firstRelMs : null;
       var rawOff = 0;
       for (var ri = 0; ri < rawOffsetAt.length; ri++) if (rawOffsetAt[ri].idx <= a.idx) rawOff = rawOffsetAt[ri].nsOffsetMs;
       // `rawDevMs` is the counter before a step back is put right: the tallies of a refused counter read it
-      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.rawNsMs + rawOff - scan.firstNsMs : null, hostMs: aTs.tMs - t0Ms });
+      parsedAnchors.push({ idx: a.idx, devMs: devVal, rawDevMs: nsUsable && devVal !== null ? a.nsRelMs + rawOff : null, hostMs: aTs.tMs - t0Ms });
     }
     /* ── THE DEVICE ABSCISSA — where a sample SITS, read from the counter instead of counted ────────
        `fs` above is ONE mean period for the whole file, and a sample's position was derived from it as
@@ -27971,7 +28105,7 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
     var devAnchorIdx = null,
       devAnchorMs = null,
       nonMonotone = false;
-    if (nsUsable && scan.firstNsMs != null) {
+    if (nsUsable) {
       // stride anchors carry the drift; seam anchors carry the steps. Merged and sorted, because a
       // step between two stride anchors is exactly what a linear interpolation cannot represent.
       var _axis = function (/** @type {any[]} */ offs, /** @type {any[]} */ seams) {
@@ -27980,17 +28114,17 @@ __exports.ECG_NET_FORMAT = ECG_NET_FORMAT; __exports.ECG_NET_EPOCH_S = ECG_NET_E
           ms = [];
         for (var da = 0; da < scan.anchors.length; da++) {
           var an = scan.anchors[da];
-          if (an.rawNsMs == null) continue;
+          if (an.nsRelMs == null) continue;
           var dOff = 0;
           for (var doi = 0; doi < offs.length; doi++) if (offs[doi].idx <= an.idx) dOff = offs[doi].nsOffsetMs;
-          cand.push({ idx: an.idx, ns: an.rawNsMs + dOff });
+          cand.push({ idx: an.idx, ns: an.nsRelMs + dOff });
         }
         for (var sa = 0; sa < seams.length; sa++) cand.push(seams[sa]);
         cand.sort(function (x, y) {
           return x.idx - y.idx;
         });
         for (var ca = 0; ca < cand.length; ca++) {
-          var dv = cand[ca].ns - scan.firstNsMs;
+          var dv = cand[ca].ns;
           if (idx.length && !(dv > ms[ms.length - 1] && cand[ca].idx > idx[idx.length - 1])) {
             // an anchor at the SAME index is a duplicate (a seam row also sampled by the stride), not a
             // reversal — skip it silently; anything that moves BACKWARD disqualifies the column.
@@ -32768,10 +32902,14 @@ window.evBadge = evBadge;
   // ════════════════════════════════════════════════════════════════════════
   /* A canvas does not resolve `var()`, so its inks are read from the tokens at draw time. With no page
      (the headless harness) each ink takes its dark value. */
+  /* On paper the place of a bar in its lane gives the class: [top, height] in parts of the lane. PVC fills it, PAC is
+     the upper part, a beat that nobody could assess is the lower part, and a normal beat is a thin line. */
+  const CLASS_FORM = { N: [0.46, 0.08], V: [0.12, 0.76], S: [0.12, 0.3], U: [0.58, 0.3] };
   function canvasInks() {
     const cs = typeof getComputedStyle === 'function' && typeof document !== 'undefined' && document.body ? getComputedStyle(document.body) : null;
     const v = (name, dark) => (cs && typeof cs.getPropertyValue === 'function' ? String(cs.getPropertyValue(name) || '').trim() : '') || dark;
     return {
+      paper: !!cs && document.body.classList.contains('dx-paper'), // the forms tell the classes apart there, for a gray print
       teal: v('--teal', '#3DE0D0'),
       blue: v('--blue', '#58A6FF'),
       amber: v('--amber', '#FFB84D'),
@@ -33205,7 +33343,11 @@ window.evBadge = evBadge;
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.arc(x, yTop, (typ === 'N' ? 3.4 : 4) * dpr, 0, 2 * Math.PI);
-          ctx.fill();
+          if (K.paper && !good) {
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.5 * dpr;
+            ctx.stroke(); // an open dot: a peak of low quality
+          } else ctx.fill();
           /* ∅ S3 (Tern batch 156) — "NOT NORMAL" IS NOT A DIAGNOSIS. The classifier owns four
              labels, and 'U' is the one it writes for a beat it could not assess at all — low SQI, no
              plausible width, or a template it cannot match. The test here was `typ !== 'N'`, and the
@@ -33278,7 +33420,8 @@ window.evBadge = evBadge;
       for (const k of vis) {
         ctx.fillStyle = low(k) ? K.red : K.amber;
         const tip = span < 40 * this.fs ? peakTip(this.data.int16, P[k], this.fs) : null;
-        ctx.fillRect(x(tip == null ? P[k] : tip) - dpr, rowH * 0.22, 2 * dpr, rowH * 0.56);
+        const half = K.paper && low(k); // a short mark: a peak of low quality
+        ctx.fillRect(x(tip == null ? P[k] : tip) - dpr, rowH * (half ? 0.5 : 0.22), 2 * dpr, rowH * (half ? 0.28 : 0.56));
       }
       // rare classes last, and never under 2 px, so a wide window does not paint over them
       if (this.types)
@@ -33287,7 +33430,8 @@ window.evBadge = evBadge;
             if (this.types[k] !== cls) continue;
             const [a, b] = seg(k);
             ctx.fillStyle = col[cls];
-            ctx.fillRect(a, rowH * 1.24, Math.max(b - a - gap, (cls === 'N' ? 0.5 : 2) * dpr), rowH * 0.52);
+            const [top, tall] = K.paper ? CLASS_FORM[cls] : [0.24, 0.52];
+            ctx.fillRect(a, rowH * (1 + top), Math.max(b - a - gap, (cls === 'N' ? 0.5 : 2) * dpr), rowH * tall);
           }
       if (this.sqi.length)
         for (const pass of [false, true])
@@ -34485,6 +34629,45 @@ window.evBadge = evBadge;
   }
   let _partRead = (_at) => {};
   const loadPart = (/** @type {number} */ at) => _partRead(at);
+  /* The app ends the work, and it calls `onLoadStop` once to say how. */
+  let _stopWork = () => {};
+  const onLoadStop = (/** @type {() => void} */ f) => {
+    _stopWork = f;
+  };
+  /* The question before a very large load, in the words of the other apps. It stands above the ring of a load
+     that runs, and nothing of its files is read before the answer. */
+  let _asked = null;
+  function endAsk() {
+    const box = ovEl('ovAsk'),
+      was = _asked;
+    _asked = null;
+    if (box) {
+      box.hidden = true;
+      box.innerHTML = '';
+    }
+    return was;
+  }
+  function askLoad(/** @type {{ mb: number, sec: number, go: () => void, stop: (other?: boolean) => void }} */ o) {
+    const box = ovEl('ovAsk');
+    if (!box) return o.go(); // a page with no box cannot ask
+    const was = endAsk();
+    _asked = o;
+    const askHtml =
+      '<div class="card ld-main"><div class="ld-t" id="ldAskT">These files are very large</div>' +
+      `<div class="ld-s ld-ask" id="ldAskS">They hold ${Math.round(o.mb)} MB. The work can need more than ${Math.round(o.sec)} seconds and much memory. You can stop it at any time.</div>` +
+      '<div class="ld-two"><button class="dx-btn" type="button" id="ldYes">Read the files</button><button class="dx-btn" type="button" id="ldNo">Do not read them</button></div></div>';
+    box.innerHTML = askHtml;
+    box.hidden = false;
+    const press = (id, then) =>
+      ovEl(id).addEventListener('click', () => {
+        endAsk();
+        then();
+      });
+    press('ldYes', o.go);
+    press('ldNo', () => o.stop(false));
+    ovEl('ldYes').focus();
+    if (was) was.stop(true); // the second question takes the place of the first, and the first files are named
+  }
   function loadPanel() {
     const el = ovEl('ovLoad'),
       prog = ovEl('prog'),
@@ -34534,7 +34717,7 @@ window.evBadge = evBadge;
       const wait = '<div class="ld-wait"></div>';
       const loadHtml =
         `<div class="ov-tiles ld-sk" id="ldTiles">${'<div class="ov-tile ld-tile"><u></u><u></u><u></u></div>'.repeat(5)}</div>` +
-        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div></div><div class="card ld-sk ld-c">${wait}</div></div>` +
+        `<div class="ov-main"><div class="scope-card ld-main"><div class="ld-ring" id="ldRing" aria-hidden="true"><div class="ld-spin"></div><b id="ldAt"></b></div><div class="ld-t">${title}</div><div class="ld-s" id="ldStep"></div><div class="ld-s" id="ldLeft"></div><div class="ld-s">All of it runs on this device.</div><button class="dx-btn" type="button" id="ldStop">Stop</button></div><div class="card ld-sk ld-c">${wait}</div></div>` +
         `<div class="ov-panels ld-sk">${`<div class="card ld-c">${wait}</div>`.repeat(3)}</div>`;
       el.innerHTML = loadHtml;
       el.hidden = false;
@@ -34556,6 +34739,11 @@ window.evBadge = evBadge;
       el.innerHTML = '';
       document.body.classList.remove('is-loading');
     };
+    el.addEventListener('click', (e) => {
+      if (!e.target.closest('#ldStop')) return;
+      stop(false); // the panel goes first, so the app finds a page with no load
+      _stopWork();
+    });
     const sync = () => {
       const msg = proc.textContent,
         on = prog.classList.contains('show') && msg !== '' && msg !== 'Done';
@@ -34639,6 +34827,9 @@ window.evBadge = evBadge;
     loadMark,
     loadPart,
     loadNumbers,
+    onLoadStop,
+    askLoad,
+    endAsk,
     scopeGridSteps,
     scopeGridNote,
     overviewTiles,
@@ -40352,7 +40543,7 @@ const { ECGUI } = __require('ecgdex-render.js');
        for the same reason. A SEPARATE list, not a field on the runs entries: the two sidecars are
        separate files with separate stamps, and a drop may carry either one alone. */
     _seamsFiles = [],
-    _replaceMode = false;
+    _replaceMode = false; // the Replace button was the last one pressed; the next drop takes this order with it
 
   /* ════════════════════════════════════════════════════════════════════════
      STREAMING PARSE WORKER  (zero-copy Int16Array transfer + the DSP's own timing scan)
@@ -40625,13 +40816,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
 
   /* The motion file of a night is long, and its parse stopped the page for some seconds. The same parser
      runs in the worker, and the rows come back as columns. null: the page parses the text itself. */
+  const _motions = new Set(); // the end of each motion parse that runs
   function _motionAway(/** @type {string} */ text, /** @type {any} */ runsText) {
     return new Promise((res) => {
       let w = null;
       const end = (/** @type {any} */ out) => {
+        _motions.delete(end);
         if (w) w.terminate();
         res(out);
       };
+      _motions.add(end);
       try {
         w = _laneWorker();
         if (!w) {
@@ -40782,6 +40976,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     _laneNow = null;
     _lane = [];
     _draw = null;
+    for (const end of [..._motions]) end(null);
   }
 
   // ════════════════════════════════════════════════════════════════════════
@@ -40823,11 +41018,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     for (const f of all) _known.add(f);
     _filesOf.set(what, all);
   }
-  function _leaveFiles() {
-    if (_loadQueue.length || _running) return;
+  function _filesHeld() {
     const holders = [DEVICE_RR, DEVICE_HR, DEVICE_ACC];
     for (const r of [RESULT, ...Object.values(allRecordings)]) if (r) holders.push(r, ..._ROWS.map((k) => r[k]));
-    const used = new Set(holders.flatMap((x) => _filesOf.get(x) || [])),
+    return new Set(holders.flatMap((x) => _filesOf.get(x) || []));
+  }
+  function _leaveFiles() {
+    if (_loadQueue.length || _running) return;
+    const used = _filesHeld(),
       out = [..._known].filter((f) => !used.has(f));
     for (const f of out) _known.delete(f);
     if (out.length && window.GangliorProvenance) window.GangliorProvenance.takeBack(out);
@@ -41088,6 +41286,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      a finished result, and `c.say` is the text of its load card. */
   /** @type {any} */
   let _running = null; // an analysis with no queue entry: a made-up recording
+  const _fileOf = new WeakMap(); // the rows of a companion → its entry `c`
+  const _reading = new Set(); // the companion files whose read has not ended
   const _waitSay = new WeakMap(); // rows that wait → the text of their load card, for the time when they are taken
   /* The analysis of a recording reads the motion file of its drop, so it waits while that file is read.
      Each reader holds the job once, and the call that comes back lets it go. The last one starts the run. */
@@ -41105,8 +41305,16 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       go();
     };
   }
+  /* A companion file is read now. The call that comes back says that its read ended. */
+  function _reads(...files) {
+    for (const f of files) if (f) _reading.add(f);
+    return () => {
+      for (const f of files) _reading.delete(f);
+    };
+  }
   function _companion(c, job) {
     c.own = !!job;
+    _fileOf.set(c.data.deviceRR || c.data.deviceHR || c.data.deviceACC, c);
     const at = job || _loadQueue[0] || _running;
     if (at && !at.result) {
       (at.files = at.files || []).push(c);
@@ -41150,6 +41358,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function loadDeviceRR(file, job) {
     const fr = new FileReader();
+    const ends = _reads(file);
+    fr.onloadend = ends;
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -41175,6 +41385,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   }
   function loadDeviceHR(file, job) {
     const fr = new FileReader();
+    const ends = _reads(file);
+    fr.onloadend = ends;
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -41201,7 +41413,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   // `runsFile` is the ACC's `_ACCRUNS.txt` when the pick carried one (§3.2); absent, the parse is unchanged.
   function loadDeviceACC(file, runsFile, job) {
     const fr = new FileReader();
-    const taken = _hold(job);
+    const free = _hold(job),
+      ends = _reads(file, runsFile);
+    const taken = () => {
+      ends();
+      free();
+    };
     // ∅ MSX-27 (Shrike 2585 A2) — a device file the browser will not read names itself
     const gen = _clearGen;
     fr.onerror = () => {
@@ -41354,8 +41571,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       DEVICE_ACC = _cg.remaining.deviceACC;
       ACC_FS = _cg.remaining.accFs;
       _park(wait);
-      for (const rows of [_cg.graft.deviceRR, _cg.graft.deviceHR, _cg.graft.deviceACC]) {
-        const say = rows && _waitSay.get(rows);
+      at.took = [_cg.graft.deviceRR, _cg.graft.deviceHR, _cg.graft.deviceACC].filter(Boolean);
+      for (const rows of at.took) {
+        const say = _waitSay.get(rows);
         if (say) setLoad(say[0], say[1]); // its card no longer says that it waits
       }
       clearAlerts();
@@ -41363,7 +41581,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const onFail = (/** @type {any} */ err) => {
         progress(0, '');
         $('prog').classList.remove('show');
-        if (at.first && !RESULT) document.body.classList.remove('has-data'); // the page that opened early has no result
+        if (at.first && !RESULT) _blank(); // the page that opened early has no result
         failRun(err);
       };
       /* The page opens before the sleep stages are ready. `RESULT` stays empty until the whole result is here,
@@ -41385,6 +41603,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         RESULT = r;
         at.result = r;
         _holdResult(r, rec, primaryName, job);
+        r._chip = $('ecgChipName').textContent;
         // what came during the analysis: the page draws after this, and the table of the worker is too old
         const late = (at.files || []).splice(0);
         if (late.length) {
@@ -43892,15 +44111,125 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   /* DROPS LOAD IN THE ORDER OF THE DROPS. A drop reads file headers before it joins the load queue, so
      a slow older drop could join after a newer one and take the screen. Each drop now waits for the
      one before it. The list is copied at once, because the file input empties it after the event. */
+  const _drops = new Set(); // the files of each drop that has not joined the queue
+  /* THE QUESTION BEFORE A VERY LARGE LOAD. Measured on made-up recordings: 45 MB each second. One night of 8 h
+     with its motion file holds 307 MB, and 24 h hold 923 MB. Those 24 h needed 3.4 GB of memory. */
+  const ASK_MB = 1000,
+    MB_PER_SEC = 45;
+  function askFiles(files, go) {
+    const mb = files.reduce((a, f) => a + f.size, 0) / 1e6;
+    if (!(mb > ASK_MB) || !UI.askLoad) return go();
+    UI.askLoad({
+      mb,
+      sec: mb / MB_PER_SEC,
+      go,
+      stop: (/** @type {boolean} */ other) => showErr('Not read, because you ' + (other ? 'chose other files' : 'answered no') + ': ' + _namesOf(files) + '.')
+    });
+  }
+  /* The names of some files, with one name for the parts of a split recording. */
+  function _namesOf(/** @type {File[]} */ files) {
+    const n = new Map();
+    for (const f of files) {
+      const pk = DSP.partKey ? DSP.partKey(f.name) : null,
+        name = pk ? pk.base : f.name;
+      n.set(name, (n.get(name) || []).concat(f));
+    }
+    return [...n].map(([name, list]) => (list.length > 1 ? name + ' (' + list.length + ' files)' : list[0].name)).join(', ');
+  }
+  /* A drop that replaces a recording holds it until a file of the drop gives a result. With no result, the
+     recording is still the one of the page. */
+  function _putBack(drop) {
+    const old = drop.replaced;
+    if (!old) return;
+    drop.replaced = null;
+    allRecordings[old.key] = old.r;
+    edfSources[old.key] = old.edf;
+    if (!activeKey) activeKey = old.key;
+  }
+  /* STOP. Each recording that is ready stays, and the page names each file whose work did not end. A companion
+     that came alone was ready, so it looks for its place again. No late answer of a stopped read shows. */
+  function stopLoad() {
+    const drew = !!_draw && !_draw.first;
+    if (drew) drawRest(); // a recording that is ready gets all of its cards
+    const jobs = _loadQueue,
+      made = _running,
+      held = _filesHeld(),
+      open = [..._drops].flat().concat(
+        jobs.flatMap((j) => [...j.parts, ...j.with]),
+        [..._reading].flatMap((f) => _partsOf.get(f) || [f])
+      ),
+      files = [...new Set(open)].filter((f) => !held.has(f));
+    if (drew && !files.length && !made) return; // the work was done, and only its cards were missing
+    if (jobs.length && jobs[0].worker) jobs[0].worker.terminate();
+    _loadQueue = [];
+    _running = null;
+    _clearGen++;
+    _laneStop();
+    _drops.clear();
+    _reading.clear();
+    for (const j of jobs) _putBack(j.drop);
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBack(files);
+    for (const at of [...jobs, made]) {
+      if (!at) continue;
+      _handBack(at);
+      for (const rows of at.took || []) {
+        const c = _fileOf.get(rows);
+        if (c && !c.own) _companion(c);
+      }
+    }
+    _cardsNow();
+    if (RESULT && RESULT._chip) showChip(RESULT._chip);
+    else if (!RESULT) {
+      _blank(); // the page that opened early has no result
+      $('aInfo').classList.add('show');
+    }
+    $('prog').classList.remove('show');
+    $('proc').textContent = '';
+    $('aOK').classList.remove('show'); // it names the load before this one
+    const were = _queueFails.splice(0);
+    showErr(
+      ['The load was stopped.', ...were, files.length ? 'Not read to the end: ' + _namesOf(files) + '.' : '', RESULT ? 'Each recording that was ready stays on the page.' : 'No recording was added.']
+        .filter(Boolean)
+        .join(' ')
+    );
+  }
+  /* The three load cards say what the page holds now, after a stop took some files away. */
+  function _cardsNow() {
+    const slot = { rr: DEVICE_RR, hr: DEVICE_HR, acc: DEVICE_ACC },
+      kept = { rr: RESULT && RESULT.deviceRR, hr: RESULT && RESULT.deviceHR, acc: RESULT && RESULT.deviceACC };
+    for (const w of ['rr', 'hr', 'acc']) {
+      const c = _fileOf.get(slot[w] || kept[w]);
+      if (c) setLoad(w, c.say[1] + (slot[w] && RESULT ? ' · waits for its ECG file' : ''));
+      else if (!slot[w] && !kept[w]) _cardOff(w);
+    }
+  }
+  function _cardOff(/** @type {string} */ w) {
+    const st = $(w + 'Status'),
+      card = $(w + 'Load');
+    if (st) {
+      st.textContent = 'No ' + w.toUpperCase() + ' file';
+      st.classList.remove('ok');
+    }
+    if (card) card.classList.remove('loaded');
+  }
   function loadFiles(fileList) {
-    const files = Array.from(fileList || []);
+    const files = Array.from(fileList || []),
+      swap = _replaceMode ? activeKey : null; // the recording of the page at the drop, not at the answer
+    _replaceMode = false;
+    return askFiles(files, () => _takeDrop(files, swap));
+  }
+  function _takeDrop(files, swap) {
     const gen = _clearGen;
-    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files) : undefined));
-    const next = () => {};
+    if (!_drops.size && !_loadQueue.length) $('aErr').classList.remove('show'); // it names the load before this one
+    _drops.add(files);
+    const turn = _dropTurn.then(() => (gen === _clearGen ? _loadDrop(files, swap) : undefined));
+    const next = () => {
+      _drops.delete(files);
+    };
     _dropTurn = turn.then(next, next); // a drop that fails does not hold the next one
     return turn;
   }
-  async function _loadDrop(files) {
+  async function _loadDrop(files, swap) {
     if (!files.length) return;
     const gen = _clearGen;
     // SELF-INGEST: a dropped ECGDex ganglior.node-export → review mode (a faithful VIEW of the stored
@@ -43948,18 +44277,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       partKey: DSP.partKey
     });
     const ecgGroups = plan.ecgGroups; // ordered part-groups, dup-night already set aside by planIngest
-    const drop = { runs: [], seams: [], ready: false };
-    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, stampMs: ING.stampMs(parts[0].name) }));
+    const drop = { runs: [], seams: [], ready: false, replaced: null };
+    const jobs = ecgGroups.map((parts) => ({ parts, drop, started: false, reads: 0, with: [], stampMs: ING.stampMs(parts[0].name) }));
     // the ECG of this drop that a companion belongs to: the only one, or the nearest by filename stamp
     const jobOf = (name) => (jobs.length > 1 && ING.pickNearestByStamp(jobs, ING.stampMs(name))) || jobs[0];
     const joinParts = (parts, loader, job) => {
       const free = _hold(job);
+      const ends = _reads(...parts);
       mergeFileParts(parts).then(
         (file) => {
+          ends();
           if (file && gen === _clearGen) loader(file, job); // concatenated multi-part stream
           free();
         },
         (err) => {
+          ends();
           free();
           throw err;
         }
@@ -43974,6 +44306,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     ].forEach(([kind, loader]) => {
       plan.companionLanes[kind].forEach((parts) => {
         const job = jobOf(parts[0].name);
+        if (job) job.with.push(...parts);
         if (parts.length === 1)
           loader(parts[0], job); // unchanged single-file path
         else joinParts(parts, loader, job);
@@ -43982,11 +44315,11 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     showPartGap(DSP.partsAbsentText([].concat(...plan.ecgGroups, ...['rr', 'hr', 'acc'].map((k) => [].concat(...plan.companionLanes[k]))).map((f) => f.name)));
     if (plan.skipped.length) reportSkipped(plan.skipped, ecgGroups.length);
     if (!ecgGroups.length) return; // companions only — applied to current/next ECG
-    if (_replaceMode && activeKey) {
-      delete allRecordings[activeKey];
-      delete edfSources[activeKey];
-      activeKey = null;
-      _replaceMode = false;
+    if (swap && allRecordings[swap]) {
+      drop.replaced = { key: swap, r: allRecordings[swap], edf: edfSources[swap] };
+      delete allRecordings[swap];
+      delete edfSources[swap];
+      if (activeKey === swap) activeKey = null;
     }
     if (!_loadQueue.length) _queueFails = [];
     _loadQueue = _loadQueue.concat(jobs);
@@ -43997,6 +44330,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        (byte-identical). */
     const _runsGroups = (plan.companionLanes && plan.companionLanes.runs) || [];
     const _seamsGroups = (plan.companionLanes && plan.companionLanes.seams) || [];
+    for (const parts of [..._runsGroups, ..._seamsGroups]) jobOf(parts[0].name).with.push(...parts);
     if (!_runsGroups.length && !_seamsGroups.length) {
       drop.ready = true;
       _processQueue();
@@ -44434,6 +44768,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     // each good recording clears the alerts when it starts, so the files that failed are named again
     if (_queueFails.length) showErr(_queueFails.join(' '));
     _loadQueue.shift();
+    if (!failMsg) job.drop.replaced = null;
+    else if (!_loadQueue.some((j) => j.drop === job.drop)) _putBack(job.drop);
     if (failMsg) _handBack(job);
     _leaveFiles();
     if (_loadQueue.length) setTimeout(_processQueue, 40);
@@ -44673,28 +45009,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     }
   }
 
-  function resetAll() {
+  /* The page shows no recording: each card, the switcher and the sidebar are empty. */
+  function _blank() {
     document.body.classList.remove('has-data');
-    RESULT = null;
-    /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
-       so a late answer of the old night finds no card to write. */
-    DEVICE_RR = null;
-    DEVICE_HR = null;
-    DEVICE_ACC = null;
-    ACC_FS = null;
-    allRecordings = {};
-    edfSources = {};
-    activeKey = null;
-    _known.clear();
-    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
-    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
-    _loadQueue = [];
-    _queueFails = [];
-    _clearGen++;
-    _laneStop();
-    _running = null;
-    $('prog').classList.remove('show');
-    _replaceMode = false;
     {
       const w = $('recSwitcher');
       if (w) {
@@ -44736,18 +45053,34 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     $('exportBar').classList.remove('show');
     $('sidebarDataCard').style.display = 'none';
     $('ecgChip').classList.remove('show');
-    ['rr', 'hr', 'acc'].forEach((w) => {
-      const st = $(w + 'Status'),
-        card = $(w + 'Load');
-      if (st) {
-        st.textContent = 'No ' + w.toUpperCase() + ' file';
-        st.classList.remove('ok');
-      }
-      if (card) {
-        card.classList.remove('loaded');
-      }
-    });
     if (window.ECGProfile) window.ECGProfile.hide();
+  }
+  function resetAll() {
+    RESULT = null;
+    /* The network's answers are keyed weakly on the result, so they go with it; the slot is cleared
+       so a late answer of the old night finds no card to write. */
+    DEVICE_RR = null;
+    DEVICE_HR = null;
+    DEVICE_ACC = null;
+    ACC_FS = null;
+    allRecordings = {};
+    edfSources = {};
+    activeKey = null;
+    _known.clear();
+    if (window.GangliorProvenance) window.GangliorProvenance.takeBackAll(); // the page holds no file
+    if (_loadQueue.length && _loadQueue[0].worker) _loadQueue[0].worker.terminate();
+    _loadQueue = [];
+    _queueFails = [];
+    _clearGen++;
+    _laneStop();
+    _running = null;
+    $('prog').classList.remove('show');
+    _replaceMode = false;
+    _drops.clear();
+    _reading.clear();
+    if (UI.endAsk) UI.endAsk(); // a question about files goes with the page
+    _blank();
+    ['rr', 'hr', 'acc'].forEach(_cardOff);
     $('aInfo').classList.add('show');
     clearAlertsExceptInfo();
   }
@@ -44828,6 +45161,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     });
 
     // ecg input
+    if (UI.onLoadStop) UI.onLoadStop(stopLoad);
     const zone = $('ecgZone'),
       input = $('ecgInput');
     // skip clicks on interactive children (the Choose-File button is now data-act="clickEl";
@@ -44840,6 +45174,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const fs = e.target.files;
       if (fs && fs.length) loadFiles(fs);
       e.target.value = '';
+    });
+    input.addEventListener('cancel', () => {
+      _replaceMode = false; // no file was chosen, so the next drop replaces none
     });
     zone.addEventListener('dragover', (e) => {
       e.preventDefault();
@@ -44885,7 +45222,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       const fs = Array.from(e.target.files || []);
       const isRuns = (f) => /_ACCRUNS\b|_ACCRUNS\./i.test(f.name);
       const f = fs.find((x) => !isRuns(x));
-      if (f) loadDeviceACC(f, fs.find(isRuns) || null);
+      if (f) askFiles(fs, () => loadDeviceACC(f, fs.find(isRuns) || null));
     });
 
     // scope controls
@@ -48515,6 +48852,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -48768,7 +49108,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -48784,6 +49124,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -48811,16 +49158,21 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;

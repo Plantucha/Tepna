@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="0ce005fd2b1a" data-compute-hash="8981b68688ee">
+<html lang="en" data-manifest-hash="06d4eae078b5" data-compute-hash="a288f5c9d7a3">
 <head>
 <!--
   MotionDex.src.html — Tepna
@@ -12,7 +12,7 @@
 <!-- CSP: browser-enforces the no-network invariant. connect-src 'none' blocks every outbound request;
      script-src is STRICT ('self' + per-inline-script sha256, NO 'unsafe-inline'). MotionDex ships zero
      inline scripts (all init lives in motiondex-app.js), so the hash list is empty by construction. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-5WZD8zSb682EY9qNlxNRiGwYSXQSLk3AqHBgcCtQFSw=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-EGWOZB48y2C8x5gUDX3MY75aJxPWCqFILkt6oOiT0cY=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-O1Q23KGFiaPgWtnn2JG6OgLZpvHrVPo/44uuIwKeSZA=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-kAOpvhxm4WNETKidoFdyOkl7oVO0qunAbiQ4YM4Y6Qw=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-qxjFNl39gmyjG8KRjTg1INxEDk6nevEKKZmRgt/WN2Q=' 'sha256-zoxmnW1hVR8jCn/VzuYH1o9fMRJJosQtzJmg7ihdWEo='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-7C3eBXnA9K2d/DyHEwDguYgLuGQi4tSilMYu+oRFZM0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BZp6UW3Vp0+vzMORna2lIafAq/sdiUdYOW5GSVH3eNg=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-YILIq1YOC5yZUSW59Vbd6Mdjax921OTCDir9PRhLLIM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-gLshf8/KquRYjE3FHQ8410tM74nEPQCIGvcgkuxBlCM=' 'sha256-hGk5i5DbZbI9IxeXaPB4gJRuR7Wn9PfeTBFwhsGYYRU=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-jQy5FgIWQxRUjP1RvY9DKiW3wFDWX4tw6hNK5NU10E0=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-xZ9Tdkj3QQ7Qor/t2bdKKOKL/dZwptomB3FBDLKeahc='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>MotionDex — Motion / IMU Analyzer · v6.0.0</title>
@@ -2736,6 +2736,7 @@ body.light .eb-div{background:rgba(0,0,0,.10)}
 /* effort sparkline — per-epoch presence track */
 .mx-spark{display:flex;align-items:flex-end;gap:2px;height:46px;margin:10px 0 8px}
 .mx-sp{flex:1 1 0;min-width:2px;border-radius:2px 2px 0 0;background:#3DE0D0}
+body.dx-paper .mx-sp:not(.mx-sp-off){background:var(--teal)}
 .mx-sp-off{background:rgba(255,255,255,.20)}
 .mx-sp-nul{background:repeating-linear-gradient(45deg,rgba(255,255,255,.12),rgba(255,255,255,.12) 2px,transparent 2px,transparent 4px)}
 .mx-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;padding:7px 0;border-top:1px solid var(--line,rgba(255,255,255,.07))}
@@ -3601,7 +3602,102 @@ main .ov-tv small { font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', 
 body.dx-paper, body.dx-paper * { transition: none !important; }
 /* The PDF draws a canvas inside its border, so a border moves the picture off the marks below it. */
 body.dx-paper main canvas { border: 0 !important; }
+body.dx-paper main .ev-corner { opacity: 1; }
 body.dx-paper main { width: 700px !important; max-width: 700px !important; padding-left: 0 !important; padding-right: 0 !important; }
+/* Ink: black text, and each color darker than on the light screen, so the report also reads in gray. The rule stands
+   outside `@media print`, so a canvas takes these colors when it is drawn for the paper. */
+body.light.dx-paper {
+  --text: #000;
+  --text2: #000;
+  --text3: #000;
+  --text4: #000;
+  --dim: #000;
+  --ev-ink: #000;
+  --teal: #06443f;
+  --cyan: #06443f;
+  --blue: #123a7a;
+  --green: #0a5027;
+  --amber: #6a3e00;
+  --yellow: #6a3e00;
+  --orange: #7c3408;
+  --red: #96182a;
+  --purple: #4d2d98;
+  --border: #8497ab;
+  --border2: #5f7489;
+  --chart-grid: rgba(0, 0, 0, .22);
+  --chart-axis: rgba(0, 0, 0, .55);
+}
+/* A word beside each graded value, for a reader with no color. The class holds the grade that the app gave, and the sheet
+   of the app holds its three words. An app that gives no words prints none. `said` marks a value that already has its word. */
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px):not(.said)::after,
+body.dx-paper main .opc-kpi .opc-kpi-v::after, body.dx-paper main .proj-factor .pf-val::after,
+body.dx-paper main .proj-main .proj-value::after, body.dx-paper main .ov-tile .ov-tv::after {
+  margin-left: 6px; font: 600 10px/1.2 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif; letter-spacing: 0; white-space: normal;
+}
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).ok:not(.said)::after, body.dx-paper main .m-val.good:not(.said)::after,
+body.dx-paper main .opc-good > .opc-kpi-v::after, body.dx-paper main .proj-val-good:not(.said)::after { content: var(--say-ok); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).warn:not(.said)::after,
+body.dx-paper main .opc-warn > .opc-kpi-v::after, body.dx-paper main .proj-val-warn:not(.said)::after { content: var(--say-warn); }
+body.dx-paper main :is(.m-val, .q-val, .rs-val, .nr-kpi-val, .cn-z-px).bad:not(.said)::after,
+body.dx-paper main .opc-bad > .opc-kpi-v::after, body.dx-paper main .proj-val-bad:not(.said)::after { content: var(--say-bad); }
+/* An earlier chart and a tag write an ink of the dark screen into the page. The paper gives each one its darker color, so no
+   line, dot or name prints pale on white. A new ink of this kind joins the list. */
+body.dx-paper main :is([fill="#3DE0D0" i], [fill="rgb(61,224,208)" i]) { fill: var(--teal); }
+body.dx-paper main :is([stroke="#3DE0D0" i], [stroke="rgb(61,224,208)" i]) { stroke: var(--teal); }
+body.dx-paper main :is([style*="background:#3DE0D0" i], [style*="background:rgb(61,224,208)" i]) { background-color: var(--teal) !important; }
+body.dx-paper main :is([style*="--c:#3DE0D0" i], [style*="--c:rgb(61,224,208)" i]) { --c: var(--teal) !important; }
+body.dx-paper main :is([style^="color:#3DE0D0" i], [style*=";color:#3DE0D0" i], [style^="color:rgb(61,224,208)" i], [style*=";color:rgb(61,224,208)" i]) { color: var(--teal) !important; }
+body.dx-paper main :is([fill="#58A6FF" i], [fill="#60a5fa" i]) { fill: var(--blue); }
+body.dx-paper main :is([stroke="#58A6FF" i], [stroke="#60a5fa" i]) { stroke: var(--blue); }
+body.dx-paper main :is([style*="background:#58A6FF" i], [style*="background:#60a5fa" i]) { background-color: var(--blue) !important; }
+body.dx-paper main :is([style*="--c:#58A6FF" i], [style*="--c:#60a5fa" i]) { --c: var(--blue) !important; }
+body.dx-paper main :is([style^="color:#58A6FF" i], [style*=";color:#58A6FF" i], [style^="color:#60a5fa" i], [style*=";color:#60a5fa" i]) { color: var(--blue) !important; }
+body.dx-paper main :is([fill="#39D98A" i]) { fill: var(--green); }
+body.dx-paper main :is([stroke="#39D98A" i]) { stroke: var(--green); }
+body.dx-paper main :is([style*="background:#39D98A" i]) { background-color: var(--green) !important; }
+body.dx-paper main :is([style*="--c:#39D98A" i]) { --c: var(--green) !important; }
+body.dx-paper main :is([style^="color:#39D98A" i], [style*=";color:#39D98A" i]) { color: var(--green) !important; }
+body.dx-paper main :is([fill="#FFB84D" i], [fill="rgba(255,184,77,.4)" i]) { fill: var(--amber); }
+body.dx-paper main :is([stroke="#FFB84D" i], [stroke="rgba(255,184,77,.4)" i]) { stroke: var(--amber); }
+body.dx-paper main :is([style*="background:#FFB84D" i], [style*="background:rgba(255,184,77,.4)" i]) { background-color: var(--amber) !important; }
+body.dx-paper main :is([style*="--c:#FFB84D" i], [style*="--c:rgba(255,184,77,.4)" i]) { --c: var(--amber) !important; }
+body.dx-paper main :is([style^="color:#FFB84D" i], [style*=";color:#FFB84D" i], [style^="color:rgba(255,184,77,.4)" i], [style*=";color:rgba(255,184,77,.4)" i]) { color: var(--amber) !important; }
+body.dx-paper main :is([fill="#F0A860" i], [fill="#E08A3C" i]) { fill: var(--orange); }
+body.dx-paper main :is([stroke="#F0A860" i], [stroke="#E08A3C" i]) { stroke: var(--orange); }
+body.dx-paper main :is([style*="background:#F0A860" i], [style*="background:#E08A3C" i]) { background-color: var(--orange) !important; }
+body.dx-paper main :is([style*="--c:#F0A860" i], [style*="--c:#E08A3C" i]) { --c: var(--orange) !important; }
+body.dx-paper main :is([style^="color:#F0A860" i], [style*=";color:#F0A860" i], [style^="color:#E08A3C" i], [style*=";color:#E08A3C" i]) { color: var(--orange) !important; }
+body.dx-paper main :is([fill="#FF6B7A" i], [fill="#B0454E" i], [fill="rgba(255,107,122,.55)" i]) { fill: var(--red); }
+body.dx-paper main :is([stroke="#FF6B7A" i], [stroke="#B0454E" i], [stroke="rgba(255,107,122,.55)" i]) { stroke: var(--red); }
+body.dx-paper main :is([style*="background:#FF6B7A" i], [style*="background:#B0454E" i], [style*="background:rgba(255,107,122,.55)" i]) { background-color: var(--red) !important; }
+body.dx-paper main :is([style*="--c:#FF6B7A" i], [style*="--c:#B0454E" i], [style*="--c:rgba(255,107,122,.55)" i]) { --c: var(--red) !important; }
+body.dx-paper main :is([style^="color:#FF6B7A" i], [style*=";color:#FF6B7A" i], [style^="color:#B0454E" i], [style*=";color:#B0454E" i], [style^="color:rgba(255,107,122,.55)" i], [style*=";color:rgba(255,107,122,.55)" i]) { color: var(--red) !important; }
+body.dx-paper main :is([fill="#A78BFA" i], [fill="#B98AFF" i]) { fill: var(--purple); }
+body.dx-paper main :is([stroke="#A78BFA" i], [stroke="#B98AFF" i]) { stroke: var(--purple); }
+body.dx-paper main :is([style*="background:#A78BFA" i], [style*="background:#B98AFF" i]) { background-color: var(--purple) !important; }
+body.dx-paper main :is([style*="--c:#A78BFA" i], [style*="--c:#B98AFF" i]) { --c: var(--purple) !important; }
+body.dx-paper main :is([style^="color:#A78BFA" i], [style*=";color:#A78BFA" i], [style^="color:#B98AFF" i], [style*=";color:#B98AFF" i]) { color: var(--purple) !important; }
+body.dx-paper main :is([fill="#5EC8B0" i], [fill="#14B8A6" i]) { fill: #1c7560; }
+body.dx-paper main :is([stroke="#5EC8B0" i], [stroke="#14B8A6" i]) { stroke: #1c7560; }
+body.dx-paper main :is([style*="background:#5EC8B0" i], [style*="background:#14B8A6" i]) { background-color: #1c7560 !important; }
+body.dx-paper main :is([style*="--c:#5EC8B0" i], [style*="--c:#14B8A6" i]) { --c: #1c7560 !important; }
+body.dx-paper main :is([style^="color:#5EC8B0" i], [style*=";color:#5EC8B0" i], [style^="color:#14B8A6" i], [style*=";color:#14B8A6" i]) { color: #1c7560 !important; }
+body.dx-paper main :is([fill="#6F8096" i], [fill="#8C9DB3" i]) { fill: #000; }
+body.dx-paper main :is([stroke="#6F8096" i], [stroke="#8C9DB3" i]) { stroke: #000; }
+body.dx-paper main :is([style*="background:#6F8096" i], [style*="background:#8C9DB3" i]) { background-color: #000 !important; }
+body.dx-paper main :is([style*="--c:#6F8096" i], [style*="--c:#8C9DB3" i]) { --c: #000 !important; }
+body.dx-paper main :is([style^="color:#6F8096" i], [style*=";color:#6F8096" i], [style^="color:#8C9DB3" i], [style*=";color:#8C9DB3" i]) { color: #000 !important; }
+/* A value with no limit of its own, or with its word in the heading, prints black. */
+body.dx-paper main .said { color: #000 !important; }
+body.dx-paper main .m-val.said + * > .ss-bar { background: #000 !important; }
+body.light.dx-paper .fm-card { --fm-on: #06443f; --fm-low: #8a6a10; }
+/* A sentence for the paper only. `.dx-screen` is its other half. */
+.dx-on-paper { display: none; }
+body.dx-paper .dx-on-paper { display: inline; }
+/* These rules of the light screen write a color and not a token. */
+body.light.dx-paper :is(.rs-label, .st-note, #recSwitcher span, .loaded-card, #heroTop span), body.light.dx-paper main > span { color: #000 !important; }
+@media print { html body.light.dx-paper, html body.light.dx-paper main :is(h1, h2, h3, h4) { color: #000 !important; } }
+.dx-note { margin: 10px 0 14px; padding: 8px 12px; border: 1px solid #000; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.45; color: #000; }
 /* The report is as wide as the paper: one card in a row. The rule stands outside `@media print`, so a chart is measured at its printed width. */
 body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: block !important; }
 
@@ -3936,7 +4032,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     </div>
     <hr class="sidebar-logo-rule">
 
-    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files">
+    <nav class="dx-nav" aria-label="Pages" data-home="home" data-files="files" data-print="MotionDex · Report">
       <div class="sec-label" id="dxg-night">This Night</div>
       <ul aria-labelledby="dxg-night">
         <li><a class="dx-item" data-page="home" href="#nightTl"><svg class="ic" aria-hidden="true"><use href="#i-home"/></svg><span>Whole Night</span></a></li>
@@ -8305,11 +8401,12 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
        — the exact Σ this cite claims, computed and SURFACED, bound to `totalCounts`. I had searched for
        a night-level sum, found only the MEAN (`movementIndex`), and concluded absence: #1455's error
        reproduced by me, in the file that carries the warning. The `dormant` flag was removed again.
-       The binding is a NAME mismatch (`activityCounts` ↔ `totalCounts`) and `totalCounts` reaches no
-       committed export, so `emittedAt` cannot be validated against one either — see the brief; the id
-       stays in the resolvability baseline with THIS reason rather than a flag that is false. */
+       The binding is a NAME mismatch (`activityCounts` ↔ `totalCounts`). The export carries the total as
+       `motion.activityTotalCounts` since Tern #32588, so the id has a declared path and left the
+       resolvability baseline. */
     activityCounts: {
       label: 'Activity counts',
+      emittedAt: 'motion.activityTotalCounts',
       unit: '',
       goodDirection: 'down',
       depth: 'advanced',
@@ -8669,6 +8766,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     },
     effortAmp: {
       label: 'Effort amplitude',
+      emittedAt: 'motion.effortAmplitudeG',
       unit: 'g',
       goodDirection: 'up',
       depth: 'research',
@@ -11141,11 +11239,10 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
      MOTION_REGISTRY and reds on a drift, with the registry winning.
      WHAT IS IN THIS TABLE, AND WHY FIVE OF THE TEN GRADED IDS ARE NOT. A metric qualifies only if it
      is (a) graded in `motiondex-registry.js` and (b) carried by the `motion` block of the per-session
-     node-export, which is the item this file folds. `activityCounts` fails (b) and the registry says
-     so in its own comment — `totalCounts` is rendered but reaches no committed export. `uprightFrac`,
-     `lateralFrac`, `effortAmp` and `effortPresent` fail (b) as well: the export publishes `supineFrac`
-     and `dwellFrac` for position and no amplitude for effort, so a series of them does not exist.
-     Adding any of them is a change to `buildNodeExport` first and to this table second. */
+     node-export, which is the item this file folds. `uprightFrac`, `lateralFrac` and `effortPresent`
+     fail (b). `activityCounts` and `effortAmp` met (b) with Tern #32588 (`activityTotalCounts`,
+     `effortAmplitudeG`), and no one has judged a night series of them, so they are not here.
+     Adding one of the other three is a change to `buildNodeExport` first and to this table second. */
   /* A covered share as a fold weight: clamped to [0.05, 1]. An absent share answers null
      (unmeasured), never 1 and never the floor. */
   const _share = (f) => (typeof f === 'number' && isFinite(f) ? Math.max(0.05, Math.min(1, f)) : null);
@@ -13561,7 +13658,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
   /** The top of a lane that starts at 0: the first multiple of `step` that holds each value. */
   const topOf = (step) => (ys) => ({ lo: 0, hi: Math.max(step, Math.ceil(ys.reduce((m, y) => Math.max(m, y), 0) / step) * step) });
   /* The sensor recorded these epochs, and the rule found no position. So they are a gray value and not a gap. */
-  const seenUnknown = (e) => e.pos === 'unknown' && (!e.reason || e.reason === 'mount-unknown');
+  const seenUnknown = (e) => e.pos === 'unknown' && (!e.reason || e.reason === 'mount-unknown' || e.reason === 'no-posture-label');
   const posWord = (e) => (!e.pos || (e.pos === 'unknown' && !seenUnknown(e)) ? null : POS[e.pos] || null);
   const hasUnknown = (n) => n.track.some((x) => seenUnknown(x.e));
   const LANES = {
@@ -14045,7 +14142,14 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       const v = n.act.hasData ? n.act.totalCounts : null,
         sum = n.epochs.filter((x) => fin(x.e.count));
       if (fin(v)) return tile('pulse', 'Activity counts', 'Activity counts', num(v, 1), '', `sum of dynamic g over ${many(sum.length, 'epoch', 'epochs')}<br>${moveSensor(n)}`);
-      return tile('pulse', 'Activity counts', 'Activity counts', '—', '', n.r._fromExport ? why('not-stored') : esc(UI().actNote(n.act, null, n.act.totalCountsReason, '')));
+      return tile(
+        'pulse',
+        'Activity counts',
+        'Activity counts',
+        '—',
+        '',
+        n.r._fromExport && n.act.hasData && !n.act.totalCountsReason ? why('not-stored') : esc(UI().actNote(n.act, null, n.act.totalCountsReason, ''))
+      );
     },
     nonwear: (n) => {
       const v = n.act.hasData ? n.act.nonwearFrac : null;
@@ -14496,6 +14600,9 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
  *   has-data     while a result is on the page. Without it each page that is not `data-always` stays empty, and
  *                the report and export buttons stay off
  *   is-loading   from the start of a load to its end, also when the load fails
+ * and `data-source="synthetic"` while one made-up file is in the result: the printed note then says so.
+ * ON PAPER the shell sends `dx-ink` on `window` two times: after it sets the class `dx-paper`, and after it removes
+ * the class. An app that draws on a canvas draws again at each one, so the chart has the colors of the paper.
  * The page also holds #dxTitle and #dxEmpty. #dxExport with #dxExportBtn, #dxReport and #dxReady are optional.
  */
 (() => {
@@ -14749,7 +14856,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
   const shownWords = [];
   /** Paper has no click: the rows of a closed list print, and no title asks the reader to open it. */
   function unfold() {
-    for (const list of main.querySelectorAll('.acc-details:not([open])')) {
+    for (const list of main.querySelectorAll(':is(.acc-details, .adv-trends, .sq-sc-more):not([open])')) {
       list.open = true;
       unfolded.push(list);
     }
@@ -14765,6 +14872,13 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     for (const list of unfolded.splice(0)) list.open = false;
     for (const [text, was] of shownWords.splice(0)) text.data = was;
   }
+  /** The note at the top of page 1. The app sets `body[data-source]`, and "synthetic" is its word for made-up data. */
+  const paperNote = () => {
+    const mark = body.dataset.source === 'synthetic' ? 'Made-up data, not a recording. ' : '';
+    return mark + 'Not a medical device · does not diagnose or treat · not FDA/CE cleared · research & personal use only';
+  };
+  const note = doc.createElement('p');
+  note.className = 'dx-note';
   /* Paper is white, so a dark page prints in the light theme and is dark again after it. An app that has its own
      print code asks for the light theme two times and then forgets that it was dark. The listeners of a window run in
      the order of the scripts, so this part can come second and find a page that is already light. It keeps the theme
@@ -14792,16 +14906,21 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     /* The class sets the width of the paper, so a chart takes its size from the paper and not from the window. */
     body.classList.add('dx-paper');
     if (nav.dataset.print) $('dxTitle').textContent = nav.dataset.print;
+    note.textContent = paperNote();
+    ($('dxTitle').closest('.topbar') || $('dxTitle')).after(note);
     lend();
     unfold();
+    window.dispatchEvent(new Event('dx-ink')); // the colors of the paper stand now: an app draws its canvas again
     window.dispatchEvent(new Event('resize'));
     fitCharts();
   });
   window.addEventListener('afterprint', () => {
+    note.remove();
     for (const [mark, el] of lent.splice(0)) mark.replaceWith(el);
     fold();
     body.classList.remove('dx-paper');
     show(screenPage || page);
+    window.dispatchEvent(new Event('dx-ink'));
     window.dispatchEvent(new Event('resize'));
     if (held && held !== body && held !== doc.activeElement && held.focus) held.focus({ preventScroll: true });
     held = null;
@@ -16824,6 +16943,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     if (!(medG < MD_STUCK_GRAVITY_FLOOR)) return null;
     return { reason: 'axis-stuck', stuckAxes: stuck, medianG: Math.round(medG * 1000) / 1000 };
   }
+  var MD_POSTURE_EPOCH_SEC = 30; // s: one posture for each epoch, in the engine and in a loaded export
   function postureRuns(position) {
     var track = position && position.hasData ? position.track : null;
     if (!track || !track.length || track[0].tStartMs == null) return null;
@@ -16857,7 +16977,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     var stuckP = axisStuckRefusal(accRows, unit);
     if (stuckP) return { hasData: false, reason: stuckP.reason, stuckAxes: stuckP.stuckAxes, medianG: stuckP.medianG };
     var baseMs = streamBaseMs(accRows); // §7.2 anchor
-    var epoch = 30; // s
+    var epoch = MD_POSTURE_EPOCH_SEC;
     var nE = Math.max(1, Math.ceil(durSec / epoch));
     // bucket gravity (slow-averaged XYZ) per epoch via component medians
     var bx = [],
@@ -19081,11 +19201,13 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
      as it re-cuts its own fixtures, which is why PpgDex did it inside PpgDex and this does it here.
      The shared block needs no edit: it reads `ppm` off the object passed to it, so a disciplined
      view reaches `recording.timing` through the spine unchanged.
-     A REFUSED AXIS PASSES THROUGH UNTOUCHED. Its `ppm` is already absent, so a `drawnColumn` of two
-     nulls would be an empty container standing in for an absence — the very shape §∅ forbids. */
+     A REFUSED AXIS PUBLISHES NO RATE (Tern #32588, 1). `clock.js` refuses a pair of columns over its
+     bound and leaves the rejected figure in `ppm`, so the page and the export quoted a rate that the
+     node had refused. Both figures are null here, and the `reason` of the axis states the cause. There
+     is no `drawnColumn`: this column was not drawn, and an empty container would stand for an absence. */
   function _mdPubRate(ax) {
     var raw = { ppm: ax && ax.ppm != null ? ax.ppm : null, spanPpm: ax && ax.spanPpm != null ? ax.spanPpm : null };
-    if (!(ax && ax.ok === true)) return raw;
+    if (!(ax && ax.ok === true)) return { ppm: null, spanPpm: null };
     // TRI-STATE: an axis that published no verdict is UNMEASURED, and that cannot collapse into "it is a clock".
     var drawn = ax.deviceDrawn !== undefined ? ax.deviceDrawn : null;
     if (drawn === false) return raw;
@@ -19774,13 +19896,16 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       motion: {
         streams: summary.streams,
         ingest: summary.ingest,
-        supineFrac: summary.position ? summary.position.supineFrac : null,
+        /* A BLOCK THAT REFUSED WHOLE holds a `reason` and none of the values below, and JSON drops an
+           undefined key (Tern #32588, 6). `motionKeep` writes each one as null, and the reason of the
+           block goes into the reason beside it. */
+        supineFrac: summary.position ? motionKeep(summary.position.supineFrac) : null,
         // present only on a refused share, so a measured night keeps its bytes
         ...(summary.position && summary.position.supineFracReason ? { supineFracReason: summary.position.supineFracReason } : {}),
-        dwellFrac: summary.position ? summary.position.dwellFrac : null,
+        dwellFrac: summary.position ? motionKeep(summary.position.dwellFrac) : null,
         /* MP-1 (Tern batch 117 M3) — the epochs that carry both shares above, and the epochs the
            coverage floor refused, so a reader sees the denominator beside the fraction. */
-        dwellCoveredEpochs: summary.position ? summary.position.coveredEpochs : null,
+        dwellCoveredEpochs: summary.position ? motionKeep(summary.position.coveredEpochs) : null,
         /* INTEGRATOR-COMPARATORS A4 — THE POSTURE TRACK WITH ITS GAPS. The `posture_change` events drop an
            epoch that holds no posture, so a reader of the events cannot tell a held posture from a sensor
            that stopped. One run covers equal neighbours, and a run without a posture is null with a reason. */
@@ -19788,7 +19913,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         postureStream: summary.positionStream || null,
         // Present only when the rule read an epoch.
         ...(summary.position && summary.position.postureRule != null ? { postureRule: summary.position.postureRule, postureMount: summary.position.mount || null } : {}),
-        dwellLowCoverageEpochs: summary.position ? summary.position.lowCoverageEpochs : null,
+        dwellLowCoverageEpochs: summary.position ? motionKeep(summary.position.lowCoverageEpochs) : null,
         /* MX-4 (Tern batch 196 M1) — the share of the posture grid the posture floor kept. The
            posture block can read the chest while the activity block reads the wrist, so
            `coveredFrac` below does not describe it. The cross-session fold weighs `supineFrac` by
@@ -19799,12 +19924,12 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
            every fraction when no epoch held a sample, and a null with no reason reads as "MotionDex
            had no wrist ACC". The stream arrived; no epoch of it carried a readable stamp. The
            `immobileFracReason` discipline five keys up: unconditional, and null on a measured night. */
-        dwellFracReason: summary.position ? summary.position.dwellFracReason || null : null,
+        dwellFracReason: summary.position ? summary.position.dwellFracReason || summary.position.reason || null : null,
         /* MX-3 (Tern batch 175 F2) — the share of the night's 30 s epochs the actigraphy floor kept, so
            the cross-session fold can weight a night by what it measured. Null when no epoch grid
            exists (no activity block, or a refused duration): an absent grid is not a covered 0. */
         coveredFrac: summary.activity && summary.activity.epochs && summary.activity.epochs.length ? summary.activity.coveredEpochs / summary.activity.epochs.length : null,
-        immobileFrac: summary.activity ? summary.activity.immobileFrac : null,
+        immobileFrac: summary.activity ? motionKeep(summary.activity.immobileFrac) : null,
         /* THE REASON BESIDE THE REFUSAL (row
            `2026-11-08-the-motiondex-clock-seam-reason-is-lost-in-the-export`). `:1089` nulls
            `immobileFrac` on a device-clock seam and writes `immobileFracReason: 'clock-seam'` beside
@@ -19819,8 +19944,11 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
            separate those two absences. The render note above it tells the seam story in prose, so a
            second token needs its own sentence there. I state that in the PR body rather than borrow
            the seam's words for it. */
-        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || null : null,
-        movementIndex: summary.activity ? summary.activity.movementIndex : null,
+        immobileFracReason: summary.activity ? summary.activity.immobileFracReason || summary.activity.reason || null : null,
+        movementIndex: summary.activity ? motionKeep(summary.activity.movementIndex) : null,
+        /* The night total of the counts (Tern #32588, 4). It is null only when no epoch was covered, or
+           when the block refused, and `accelStatsReason` below names the cause of both. */
+        activityTotalCounts: summary.activity ? motionKeep(summary.activity.totalCounts) : null,
         /* MET-3 · ENMO, MAD and the mean vector magnitude, in g, over the covered epochs that
            `coveredFrac` counts. `accelStatsReason` is unconditional, and null on a measured night. */
         meanEnmoG: summary.activity && summary.activity.hasData ? summary.activity.meanEnmoG : null,
@@ -19887,7 +20015,11 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         ...(summary.activity && summary.activity.unreadableGapRows != null ? { unreadableGapRows: summary.activity.unreadableGapRows } : {}),
         constantMagnitudeEpochs: summary.activity && summary.activity.hasData ? summary.activity.constantMagnitudeEpochs : null,
         ...(summary.activity && summary.activity.sensorOffEpochs ? { sensorOffEpochs: summary.activity.sensorOffEpochs } : {}),
-        respRateBrpm: summary.effort ? summary.effort.rateBrpm : null,
+        respRateBrpm: summary.effort ? motionKeep(summary.effort.rateBrpm) : null,
+        /* The breath count and the effort RMS of the whole chest recording (Tern #32588, 5). The count is
+           null with the rate, and `respRateReason` names the cause. */
+        respBreathCount: summary.effort ? motionKeep(summary.effort.nBreaths) : null,
+        effortAmplitudeG: summary.effort ? motionKeep(summary.effort.amplitudeG) : null,
         /* THE METHOD THAT PRODUCED THE RATE (residue `2026-09-02-motiondex-respratemethod-unexported`).
            The estimator has set `respRateMethod` since it shipped — and this reshape never named it, so
            it never left the node and the Integrator hardcoded a string over it. A rate whose estimator
@@ -19911,8 +20043,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         // effort-presence series — a MotionDex standalone read AND the Integrator apnea-typing input (§1.1).
         // Coverage-honest: an epoch's `present` is null where chest ACC was not recording, never a false absent.
         effortSeries: summary.effort && summary.effort.series ? summary.effort.series : null,
-        effortCadenceSec: summary.effort ? summary.effort.cadenceSec : null,
-        effortFloorG: summary.effort ? summary.effort.floorG : null,
+        effortCadenceSec: summary.effort ? motionKeep(summary.effort.cadenceSec) : null,
+        effortFloorG: summary.effort ? motionKeep(summary.effort.floorG) : null,
         /* INTEGRATOR-COMPARATORS A1 — the chest rate over the night. `tMs` is the START of a window of
            `respRateWindowSec`, one window each `respRateEpochSec`. A null `brpm` beside a `conf` is a
            recorded window with no clear rate; a null `conf` is a window the sensor did not record. */
@@ -19921,7 +20053,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
               return { tMs: e.tMs, brpm: e.brpm, conf: e.conf, ...(e.reason ? { reason: e.reason } : {}) };
             })
           : null,
-        respRateEpochSec: summary.effort ? summary.effort.rateEpochSec : null,
+        respRateEpochSec: summary.effort ? motionKeep(summary.effort.rateEpochSec) : null,
         respRateWindowSec: summary.effort ? RR_WIN_SEC : null,
         sqi: sqiPos.value,
         // the reason beside the value, UNCONDITIONALLY and `null` on a measured night (§∅, see sqiExportPair)
@@ -20025,12 +20157,13 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
 
      PURE AND DOM-FREE. `motionReviewSummary` is the INVERSE of the field map in `buildNodeExport`
      above: it puts each stored value back under the key the renderer reads, and it computes
-     nothing. A key the export does not carry stays `null` (§∅). The export carries no posture
-     track, no night total of the activity counts, no covered-epoch count for the activity grid, no
-     breath count, no effort RMS and no SQI flag list, so the review names each as absent.
+     nothing. A key the export does not carry stays `null` (§∅). The export carries no covered-epoch
+     count for the activity grid and no SQI flag list, so the review names each as absent. The posture
+     track comes back from `postureRuns`. An export from before those runs, the night total of the
+     counts, the breath count or the effort RMS lacks the key, and the review keeps its dash.
 
-     `hasData` states whether the export STORES an answer for the block. A block the node refused
-     wrote no key for it, and the refusal reason did not leave the node, so it reads back absent.
+     `hasData` states whether the export STORES an answer for the block. A block that the node refused
+     has a reason and a null series, so the review keeps it without data and with that reason.
 
      THE STORED TREE IS NOT TOUCHED. The review flags sit on the view objects this function builds,
      and `raw` is the reader's own JSON as parsed. */
@@ -20038,14 +20171,30 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
     return v == null ? null : v;
   }
 
+  /* The epoch track that `postureRuns` folded. A run with no position gives epochs with no position,
+     and each one keeps the reason of its run. Null when the export holds no run. */
+  function motionTrackOf(list) {
+    if (!Array.isArray(list) || !list.length) return null;
+    var step = MD_POSTURE_EPOCH_SEC * 1000,
+      out = [];
+    list.forEach(function (r) {
+      if (!r || typeof r.startMs !== 'number' || typeof r.endMs !== 'number' || !isFinite(r.startMs) || !isFinite(r.endMs)) return;
+      var n = Math.round((r.endMs - r.startMs) / step);
+      for (var i = 0; i < n; i++) out.push(r.pos == null ? { tStartMs: r.startMs + i * step, pos: 'unknown', reason: motionKeep(r.reason) } : { tStartMs: r.startMs + i * step, pos: r.pos });
+    });
+    return out.length ? out : null;
+  }
+
   function motionReviewSummary(el) {
     var rec = (el && el.recording) || {},
       m = (el && el.motion) || {},
       val = rec.validity || null,
       tim = rec.timing || null;
-    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellFracReason != null || m.dwellCoveredEpochs != null;
-    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || m.immobileFracReason != null;
-    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || m.respRateReason != null;
+    /* A reason alone proves a stored answer only in an export that lacks the key beside it. A key that is
+       there and null, with a reason, is a block that the node refused whole. */
+    var hasPos = m.dwellFrac != null || m.supineFrac != null || m.dwellCoveredEpochs != null || (m.dwellFracReason != null && m.dwellCoveredEpochs === undefined);
+    var hasAct = Array.isArray(m.activitySeries) || m.immobileFrac != null || m.movementIndex != null || (m.immobileFracReason != null && m.activitySeries === undefined);
+    var hasEff = Array.isArray(m.effortSeries) || m.respRateBrpm != null || (m.respRateReason != null && m.effortSeries === undefined);
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -20056,6 +20205,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       positionStream: motionKeep(m.postureStream),
       position: {
         hasData: hasPos,
+        ...(!hasPos && m.dwellFracReason != null ? { reason: m.dwellFracReason } : {}),
         mount: motionKeep(m.postureMount),
         postureRule: motionKeep(m.postureRule), // null for an export of the first rule
         supineFrac: motionKeep(m.supineFrac),
@@ -20066,10 +20216,12 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         coveredEpochs: motionKeep(m.dwellCoveredEpochs),
         lowCoverageEpochs: motionKeep(m.dwellLowCoverageEpochs),
         coveredFrac: motionKeep(m.dwellCoveredFrac),
-        track: null
+        epochSec: hasPos ? MD_POSTURE_EPOCH_SEC : null,
+        track: motionTrackOf(m.postureRuns)
       },
       activity: {
         hasData: hasAct,
+        ...(!hasAct && m.immobileFracReason != null ? { reason: m.immobileFracReason } : {}),
         immobileFrac: motionKeep(m.immobileFrac),
         immobileFracReason: motionKeep(m.immobileFracReason),
         movementIndex: motionKeep(m.movementIndex),
@@ -20102,7 +20254,9 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         epochSec: motionKeep(m.activityCadenceSec),
         coveredFrac: motionKeep(m.coveredFrac),
         coveredEpochs: null,
-        totalCounts: null,
+        totalCounts: motionKeep(m.activityTotalCounts),
+        // a stored null has a cause, and an absent key has none
+        totalCountsReason: m.activityTotalCounts === null ? motionKeep(m.accelStatsReason) : null,
         lowCoverageEpochs: motionKeep(m.lowCoverageEpochs),
         blankedEpochs: motionKeep(m.blankedEpochs),
         blankedEpochsReason: motionKeep(m.blankedEpochsReason),
@@ -20112,6 +20266,7 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
       },
       effort: {
         hasData: hasEff,
+        ...(!hasEff && m.respRateReason != null ? { reason: m.respRateReason } : {}),
         rateBrpm: motionKeep(m.respRateBrpm),
         respRateMethod: motionKeep(m.respRateMethod),
         respRateReason: motionKeep(m.respRateReason),
@@ -20123,8 +20278,8 @@ body.is-loading:not(.has-data) #mxStatusHere { display: none; } /* the ring says
         floorG: motionKeep(m.effortFloorG),
         rateSeries: Array.isArray(m.respRateSeries) ? m.respRateSeries : null,
         rateEpochSec: motionKeep(m.respRateEpochSec),
-        nBreaths: null,
-        amplitudeG: null
+        nBreaths: motionKeep(m.respBreathCount),
+        amplitudeG: motionKeep(m.effortAmplitudeG)
       },
       sqi: { conf: motionKeep(m.sqi), reason: motionKeep(m.sqiReason), flags: null },
       sqiActivity: { conf: motionKeep(m.sqiActivity), reason: motionKeep(m.sqiActivityReason), flags: null },
@@ -20398,7 +20553,9 @@ __exports.MotionDex = window.MotionDex;
     'mount-unknown': 'the file does not say how the sensor sat on the body',
     'no-covered-epoch': 'no epoch holds a recorded sample',
     'unit-unknown': 'ACC unit unknown',
-    'no-acc-rows': 'too few ACC rows'
+    'no-acc-rows': 'too few ACC rows',
+    'counter-lost-time': 'the counter of the sensor lost time',
+    'duration-unknown': 'the length of the recording is unknown'
   };
   // The words of one posture or actigraphy reason. A token without words prints itself.
   function absentWhyWords(token) {
@@ -20675,7 +20832,7 @@ __exports.MotionDex = window.MotionDex;
       out += mxNote('⏱ Actigraphy block refused', act.reason, 'The node published no epoch track for this recording. The absent Actigraphy card is a refusal, not a stream that never arrived.');
 
     // ── a refused FIGURE beside the figures that stand ──
-    if (act.immobileFracReason)
+    if (act.hasData !== false && act.immobileFracReason)
       out += mxNote(
         '⏱ Immobile time refused',
         act.immobileFracReason,
@@ -20940,7 +21097,11 @@ __exports.MotionDex = window.MotionDex;
       // the block's own reason left the node as `accelStatsReason` (Tern #26425 R4)
       noAct = act.accelStatsReason ? absentWhyWords(act.accelStatsReason) : 'no actigraphy answer in this export',
       k = '';
-    k += kpi('Supine time', pct(pos.supineFrac), pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : 'no posture answer in this export');
+    k += kpi(
+      'Supine time',
+      pct(pos.supineFrac),
+      pos.hasData ? pos.dwellFracReason || supineNote(pos, supineCaption(v.positionStream)) : pos.reason ? absentWhyWords(pos.reason) : 'no posture answer in this export'
+    );
     k += kpi('Immobile time', pct(act.immobileFrac), act.hasData ? actNote(act, act.immobileFrac, act.immobileFracReason, 'below movement threshold') : noAct);
     k += kpi('Movement index', num(act.movementIndex, 2), act.hasData ? actNote(act, act.movementIndex, act.accelStatsReason, 'per-epoch activity') : noAct);
     k += kpi(
@@ -20954,6 +21115,10 @@ __exports.MotionDex = window.MotionDex;
     return k;
   }
 
+  // the row of the night RMS, for the live card and for the card of a loaded export
+  function effortAmpRow(eff) {
+    return row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+  }
   /* One HTML string per card, and `null` for a card the export stores no answer for. Pure, so the
      node lane can read the markup without a document. */
   function reviewCardsHtml(v) {
@@ -20976,13 +21141,15 @@ __exports.MotionDex = window.MotionDex;
           eff.rateBrpm == null ? '—' : num(eff.rateBrpm, 1) + ' br/min',
           eff.rateBrpm == null ? respWhyWithheld(eff, respWhyWords(eff.respRateReason)) || '' : respKeptNote(eff, eff.respRateMethod || '')
         ) +
-        mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) +
+        (eff.amplitudeG == null ? mxNote('Effort amplitude', null, 'night RMS ' + NOT_STORED) : effortAmpRow(eff)) +
         effortPresentRow(eff.series);
     }
     if (act.hasData) {
       out.activity =
         activitySpark(act.epochs) +
-        mxNote('Activity counts', null, 'night total ' + NOT_STORED) +
+        (act.totalCounts == null && !act.totalCountsReason
+          ? mxNote('Activity counts', null, 'night total ' + NOT_STORED)
+          : row('Activity counts', num(act.totalCounts, 1), act.totalCountsReason || 'Σ dynamic g')) +
         row('Movement index', num(act.movementIndex, 2), 'per ' + (act.epochSec == null ? '—' : act.epochSec) + ' s epoch') +
         row('Immobile time', pct(act.immobileFrac), reviewActPop(act));
     }
@@ -21126,7 +21293,7 @@ __exports.MotionDex = window.MotionDex;
     if (eff.hasData) {
       var e = effortSpark(eff.series);
       e += eff.rateBrpm == null ? row('Respiratory rate', '—', respAbsenceWhy(eff)) : row('Respiratory rate', num(eff.rateBrpm, 1) + ' br/min', respKeptNote(eff, ''));
-      e += row('Effort amplitude', num(eff.amplitudeG, 4) + ' g', 'RMS, 0.1–0.6 Hz band');
+      e += effortAmpRow(eff);
       // Was a SECOND row labelled 'Effort amplitude' — a coverage percentage under an amplitude
       // label and its 'RMS, 0.1–0.6 Hz band' unit context. Distinct quantity, so it gets its own
       // registry id rather than a relabel onto effortAmp.
