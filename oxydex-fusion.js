@@ -354,8 +354,8 @@ function oxyHeroBenchCard(n, ecg) {
     return '<div class="opc-kpi opc-' + _oxyAdult(cls) + '"><div class="opc-kpi-v">' + escHTML(val) + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
   };
   var kpis = '';
-  if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', st.minSpo2 >= 90 ? 'good' : st.minSpo2 >= 85 ? 'warn' : 'bad');
-  if (st.meanSpo2 != null) kpis += kpi('Mean SpO₂', st.meanSpo2 + '%', st.meanSpo2 >= 95 ? 'good' : st.meanSpo2 >= 92 ? 'warn' : 'bad');
+  if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', oxySpo2Grade('min', st.minSpo2));
+  if (st.meanSpo2 != null) kpis += kpi('Mean SpO₂', st.meanSpo2 + '%', oxySpo2Grade('mean', st.meanSpo2));
   if (st.t90pct != null) kpis += kpi('T90 time', st.t90pct + '%', '');
   return (
     '<div class="oxy-projcard ' +
@@ -1208,8 +1208,12 @@ function buildFullMetricsTable(n) {
 
   // ── SpO₂ ──
   sec('Oxygen Saturation (SpO₂)');
-  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '≥95', _oxySev(95, 92, s.meanSpo2), 'Whole-night average');
-  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '≥90', _oxySev(90, 85, s.minSpo2), 'Lowest sample');
+  var spo2Row = function (label, kind, v, dec, note) {
+    var lim = oxySpo2Limits(kind);
+    r(label, _oxyFmt(v, dec), '%', lim ? '≥' + lim.good : '—', oxySpo2Grade(kind, v).replace('good', 'ok'), oxySpo2Note(kind, note));
+  };
+  spo2Row('Mean SpO₂', 'mean', s.meanSpo2, 1, 'Whole-night average');
+  spo2Row('Min SpO₂', 'min', s.minSpo2, null, 'Lowest sample');
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
   r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '≤1', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
   // The guide and the T95 cards start a warning at 5 and the bad band at 15, so the limits here are exclusive.
