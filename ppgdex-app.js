@@ -1674,7 +1674,7 @@ import { PPGUI } from './ppgdex-render.js';
       <tr><td>Pulses${MetricRegistry.badge('measured', 'Beat counts — self from the waveform, firmware from the device file; each a direct count')}</td><td class="mono">${v.nSelf}</td><td class="mono">${v.nDevice}</td><td class="mono dim">${((100 * Math.abs(v.nSelf - v.nDevice)) / v.nDevice).toFixed(1)}%</td><td>${nPill}</td></tr>
       <tr><td>Mean interval${evBadge('Mean PPI')}</td><td class="mono">${v.selfMean} ms</td><td class="mono">${v.devMean} ms</td>${cell(v.dMean)}<td>${v.dMean < 2 ? `<span class="pill pill-green">Match</span>` : `<span class="pill pill-yellow">Drift</span>`}</td></tr>
       <tr><td>rMSSD${evBadge('rMSSD')}</td><td class="mono">${v.selfRMSSD} ms</td><td class="mono">${v.devRMSSD} ms</td>${cell(v.dRMSSD)}<td>${pill(v.dRMSSD, 5, 12)}</td></tr>
-      <tr><td>SDNN${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
+      <tr><td>SDNN, whole record${evBadge('SDNN')}</td><td class="mono">${v.selfSDNN} ms</td><td class="mono">${v.devSDNN} ms</td>${cell(v.dSDNN)}<td>${pill(v.dSDNN, 5, 12)}</td></tr>
     </table></div>
     <div class="q-note">Pulses: Match is below 3 %, Check is 3 % or more. Mean interval: Match is below 2 %, Drift is 2 % or more. rMSSD and SDNN: Within 5 % is below 5 %, Close is from 5 % to less than 12 %, Off is 12 % or more. Both series get the same correction here. These values can thus differ from the values on the other pages.</div>
     <div class="q-note">This is a validation lane only: self-PPI is never replaced by firmware PPI.</div>
@@ -2386,6 +2386,9 @@ import { PPGUI } from './ppgdex-render.js';
     var nv = function (v, d) {
       return v == null || Number.isNaN(v) ? d || '\u2014' : v;
     };
+    /* An export can hold several sessions. The figures are those of the first one, and the events are
+       those of all of them, so each part says which sessions it shows. */
+    var many = Array.isArray(review.elements) && review.elements.length > 1 ? review.elements.length : null;
     var h =
       '<div class="pgrv-banner" role="status">' +
       '<span class="pgrv-tag"><span class="pgrv-dot"></span>Review mode</span>' +
@@ -2405,6 +2408,7 @@ import { PPGUI } from './ppgdex-render.js';
       _pgesc(rec.source || 'ppg') +
       (rec.durationMin != null ? ' \u00b7 ' + Math.round(rec.durationMin) + ' min' : '') +
       (rec.beats != null ? ' \u00b7 ' + rec.beats + ' beats' : '') +
+      (many ? ' \u00b7 <strong>session 1 of ' + many + '</strong>' : '') +
       '</span></div>';
     h += '<div class="pgrv-sec">Impression</div>';
     h +=
@@ -2412,7 +2416,7 @@ import { PPGUI } from './ppgdex-render.js';
       nv(t.hr) +
       ' bpm \u00b7 rMSSD ' +
       nv(t.rmssd) +
-      ' ms \u00b7 SDNN ' +
+      ' ms \u00b7 SDNN, whole record ' +
       nv(t.sdnn) +
       ' ms' +
       (q.analyzablePct != null ? ' \u00b7 analyzable ' + window.PPGProfile.withBeatCount(q.analyzablePct + '%', q) : '') +
@@ -2421,7 +2425,7 @@ import { PPGUI } from './ppgdex-render.js';
     var kpis = [
       ['Mean HR', nv(t.hr), 'bpm'],
       ['rMSSD', nv(t.rmssd), 'ms'],
-      ['SDNN', nv(t.sdnn), 'ms'],
+      ['SDNN', nv(t.sdnn), 'ms', 'SDNN, whole record'],
       ['pNN50', nv(t.pnn50), '%'],
       ['LF/HF', nv(fq.lfhf), 'ratio'],
       ['Analyzable', nv(q.analyzablePct), q.analyzablePct != null ? window.PPGProfile.withBeatCount('%', q) : '%'],
@@ -2435,7 +2439,7 @@ import { PPGUI } from './ppgdex-render.js';
           return (
             '<div class="pgrv-kpi"><div class="k-lab">' +
             (typeof evBadge === 'function' ? evBadge(k[0]) : '') +
-            _pgesc(k[0]) +
+            _pgesc(k[3] || k[0]) +
             '</div><div class="k-val">' +
             _pgesc(k[1]) +
             '</div><div class="k-sub">' +
@@ -2445,7 +2449,7 @@ import { PPGUI } from './ppgdex-render.js';
         })
         .join('') +
       '</div>';
-    h += '<div class="pgrv-sec">Event timeline</div>' + ppgReviewTimeline(review.events, review.recording && review.recording.startEpochMs);
+    h += '<div class="pgrv-sec">Event timeline' + (many ? ', all ' + many + ' sessions' : '') + '</div>' + ppgReviewTimeline(review.events, review.recording && review.recording.startEpochMs);
     h +=
       '<div class="pgrv-sec">Raw signal</div>' +
       '<div class="pgrv-greyed"><strong>Optical waveform, LED-agreement ribbon &amp; Poincaré not included</strong>Raw optical samples are not carried in the export \u2014 review mode shows the derived HRV/quality layer only. Re-run the original *_PPG.txt for the waveform + morphology charts.</div>';
@@ -2543,7 +2547,7 @@ import { PPGUI } from './ppgdex-render.js';
         DSP.ppgEpochBandMs2(e.lf),
         DSP.ppgEpochBandMs2(e.hf),
         _round(e.lfhf, 3),
-        _round(e.pi, 1),
+        _round(e.pi, 2),
         _round(e.motionIndex, 3)
       ]);
     });
