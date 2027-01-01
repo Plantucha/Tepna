@@ -1154,6 +1154,13 @@ var OXY_RESEARCH_GROUPS = [
   ['Derived Indices & Recording QA', ['mos', 'ahiEst', 'extras', 'dataGaps', 'sbii', 'pred3p', 'desSev', 'ctPrec', 'tIdx', 'period', 'cross', 'spo2Adv', 'hrAdv', 'comp']]
 ];
 
+/* The families whose numbers have no published limit for a night (#32948). Each word of such a row comes from a limit of
+   the app, so the word gives no color and no status. The value and the word stay. */
+var OXY_NO_LIMIT_KEYS = ['t88t85', 'ctPrec', 'rolling', 'oxyCrash', 'ssi', 'dfa', 'recIdx', 'sbii', 'pred3p', 'cross', 'spo2Adv', 'hrAdv'];
+function oxyNoLimitKey(key) {
+  return OXY_NO_LIMIT_KEYS.indexOf(key) >= 0;
+}
+
 /* A READER TABLE IS NOT A JSON DUMP (residue 2026-11-11). The research dump stringified every
    nested object, so `tIdx` and `nadirBins` — both threshold-keyed maps of scalars — printed their
    braces and quotes into a table cell. A map whose every value is a scalar now reads as
@@ -1192,7 +1199,7 @@ function buildFullMetricsTable(n) {
   sec('Recording');
   r('Source', n.fname || 'O2Ring CSV', '', '—', '', 'Raw 1 Hz SpO₂ · pulse · motion');
   r('Date', n.date || '—');
-  r('Duration', _oxyFmt(s.durationMin, 1), 'min', '≥360', _oxySev(360, 300, s.durationMin), 'Recording span');
+  r('Duration', _oxyFmt(s.durationMin, 1), 'min', '—', '', 'Recording span');
   r('Start', s.start || '—');
   r('End', s.end || '—');
   /* Residue 2026-09-29-oxydex-counts-rows-as-seconds, the surfaced half: this row published a
@@ -1256,12 +1263,12 @@ function buildFullMetricsTable(n) {
   if (hrv.hrSdnn != null || (n.hrv && hrvNote)) r('HR-Var proxy', _oxyFmt(hrv.hrSdnn, 2), 'SD bpm', '—', '', ['Pulse-rate variability (proxy, not RR)', hrvNote].filter(Boolean).join(' · '));
   if (hrv.rsaProxy != null) r('RSA proxy', _oxyFmt(hrv.rsaProxy, 2), '', '—');
   if (!n.spikes && n.shownLimits && n.shownLimits.hrv.action === 'refuse') r('HR spikes', '—', '', '—', '', hrvNote);
-  if (n.spikes) r('HR spikes', n.spikes.length, '', '—', _oxySev(5, 15, n.spikes.length, true), 'Pulse rises of 20 bpm or more, read at 1 Hz');
+  if (n.spikes) r('HR spikes', n.spikes.length, '', '—', '', 'Pulse rises of 20 bpm or more, read at 1 Hz');
 
   // ── Periodic breathing / oscillation ──
   if (n.osc) {
     sec('Periodic Breathing');
-    r('Oscillation windows', _oxyFmt(n.osc.episodeCount), '5-min', '0', _oxySev(0, 3, n.osc.episodeCount, true), 'PB/CSR pattern windows');
+    r('Oscillation windows', _oxyFmt(n.osc.episodeCount), '5-min', '—', '', 'PB/CSR pattern windows');
     if (n.osc.totalCrossings != null) r('Total crossings', _oxyFmt(n.osc.totalCrossings), '', '—', '', 'PB burden');
   }
 
@@ -1377,7 +1384,7 @@ function buildFullMetricsTable(n) {
            a red flag. A negation now withholds the severe grade only: the benign words keep theirs,
            so a value of `None` still reads green and an ungraded row still prints its own text. */
         var st = '';
-        if (typeof v === 'string') {
+        if (typeof v === 'string' && !oxyNoLimitKey(key)) {
           var _neg = /\b(?:no|not|never|without|insufficient|non)\b/i.test(v);
           if (!_neg && /\b(high|severe|abrupt|worsening|critical|significant)\b/i.test(v)) st = 'bad';
           else if (/\b(low|normal|stable|mild|none|regular|symmetric)\b/i.test(v)) st = 'ok';
@@ -1674,6 +1681,7 @@ Object.assign(window, {
   oxySeriesNight,
   oxyShownNight,
   oxyLimitNote,
+  oxyNoLimitKey,
   oxyHeroBenchCard,
   oxyComputeFusion,
   oxyEcgFusionBlock,
