@@ -99481,7 +99481,7 @@
          it — that one read `r.cvhr.events.length` with no guard at all and threw on a night with
          staging but no CVHR. */
       T.eq('the renderTable rows carry ONE CVHR index row literal', R.split("['CVHR index',").length - 1, 1);
-      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', r.cvhr ? r.cvhr.index : '—'") !== -1);
+      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', pv(r.cvhr && r.cvhr.index),") !== -1);
       T.ok('the events row reads events.length under the same guard', R.indexOf("['CVHR events', r.cvhr ? r.cvhr.events.length") !== -1);
     });
 
