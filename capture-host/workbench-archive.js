@@ -103,8 +103,9 @@ const ARCH = (() => {
       const bare = rest ? `${many(rest, 'closed night has', 'closed nights have')} no seal` : '';
       out.push(tile(sign(rest ? 'part' : seals.length ? 'ok' : 'none'), `${seals.length} sealed`, [waits, bare].filter(Boolean).join(' · ') || 'each night has a seal'));
       const say = [L.seal_check_at ? `last check ${when(L.seal_check_at)}` : 'no check has run yet', dark ? `${dark} with no verdict` : ''].filter(Boolean).join(' · ');
-      // With no check there is no count of broken seals, so the tile shows none.
-      out.push(tile(sign(broken ? 'low' : !L.seal_check_at || dark ? 'unk' : 'ok'), L.seal_check_at ? many(broken, 'broken seal') : 'Not checked', say));
+      // With no seal, or with no check, there is no count of broken seals, so the tile shows none.
+      if (!seals.length) out.push(tile(sign('none'), 'No seal to check', say));
+      else out.push(tile(sign(broken ? 'low' : !L.seal_check_at || dark ? 'unk' : 'ok'), L.seal_check_at ? many(broken, 'broken seal') : 'Not checked', say));
     }
     return out.join('');
   }
@@ -209,9 +210,11 @@ const ARCH = (() => {
       ? 'not available yet'
       : !L.seals_read
         ? st('unk', 'the folder of the seals did not open')
-        : !L.seal_check_at
-          ? st('unk', 'no check has run yet')
-          : st(seals.some((n) => n.seal.state === 'refused') ? 'low' : same === seals.length ? 'ok' : 'unk', `${same} of ${seals.length} hold the same bytes`);
+        : !seals.length
+          ? st('none', 'no seal to check')
+          : !L.seal_check_at
+            ? st('unk', 'no check has run yet')
+            : st(seals.some((n) => n.seal.state === 'refused') ? 'low' : same === seals.length ? 'ok' : 'unk', `${same} of ${seals.length} hold the same bytes`);
     const facts = [
       row('Box name', esc(seal.box_id)),
       row('Card key', `number ${esc(seal.key_id)}`),
@@ -348,7 +351,9 @@ const ARCH = (() => {
     }
     async function readNights() {
       try {
-        L = await get('/api/archive-nights');
+        const a = await get('/api/archive-nights');
+        if (!a || !Array.isArray(a.nights)) throw new Error('the answer has no list of nights');
+        L = a;
         put('listMsg', L.nights.length ? '' : '<div class="msg"><b>No night is on the box yet</b>The box works, but it has no recording.</div>');
         return true;
       } catch (e) {
@@ -357,7 +362,7 @@ const ARCH = (() => {
           'listMsg',
           e.message === 'status 404'
             ? '<div class="msg"><b>The state of each night is not available yet</b>This box does not have the route for the size, the copy and the seal of a night. Its next update brings it.</div>'
-            : `<div class="msg old"><b>The state of each night did not arrive</b>${/^status/.test(e.message) ? `The box could not read its folders (${esc(e.message)}).` : esc(e.message)} The page asks again.</div>`
+            : `<div class="msg old"><b>The state of each night did not arrive</b>${/^status/.test(e.message) ? `The box could not read its folders (${esc(e.message)}).` : `${esc(e.message)}.`}${L && L.nights.length ? ' The nights below are from an earlier answer.' : ''} The page asks again.</div>`
         );
         return e.message === 'status 404';
       }
@@ -387,11 +392,14 @@ const ARCH = (() => {
       more = false;
       clearTimeout(timer);
       age = Date.now();
-      let good = await readForm();
-      good = (await readNights()) && good;
+      let good = await readNights();
       drawNights();
       good = (await readState()) && good;
       drawNights();
+      // The form is last: its route waits some seconds for a target that is away.
+      good = (await readForm()) && good;
+      // The rules of the form also lock the buttons of the card.
+      drawSeal();
       busy = false;
       if (more) return load();
       // A hidden page asks again when it comes back.

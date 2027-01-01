@@ -250,6 +250,9 @@ def test_the_tiles_say_what_nobody_knows():
     assert got[2] == ("ok", "2 sealed", "each night has a seal")
     assert got[3] == ("unk", "0 broken seals", "last check 2031-03-14 14:30 UTC · 1 with no verdict")
     # With no check, a count of 0 broken seals would be a claim that nobody made.
+    for at, say in (("2031-03-14T14:30:00+00:00", "last check 2031-03-14 14:30 UTC"), (None, "no check has run yet")):
+        bare = {**LIST, "nights": [_night("2031-03-13", seal=None)], "seal_check_at": at}
+        assert _tiles(bare)[3] == ("none", "No seal to check", say)
     dark = [_night("2031-03-13", seal={"state": "not-checked"})]
     assert _tiles({**LIST, "nights": dark, "seal_check_at": None})[3] == (
         "unk",
@@ -371,6 +374,11 @@ def test_the_seal_job_says_each_state():
     assert head(SEAL, {**LIST, "seal_check_at": None})[3]["Check each day"] == "no check has run yet"
     none = head(SEAL, {**LIST, "nights": [_night("2031-03-12", seal=None)]})[3]
     assert none["Last seal"] == "no night has a seal yet"
+    for at in ("2031-03-14T14:30:00+00:00", None):
+        bare = {**LIST, "nights": [_night("2031-03-12", seal=None)], "seal_check_at": at}
+        assert '<td>Check each day</td><td><span class="st none">no seal to check</span>' in _js(
+            "ARCH.sealHtml(J, L)[2]", J=SEAL, L=bare
+        )
     assert head(SEAL, None)[3]["Last seal"] == "not available yet"
     for state, k in (("refused", "low"), ("unreadable", "unk"), ("verified", "ok")):
         f = _js("ARCH.sealHtml(J, L)[2]", J=SEAL, L={**LIST, "nights": [_night("2031-03-12", seal={"state": state})]})
@@ -383,11 +391,47 @@ def test_the_seal_job_says_each_state():
 def test_the_page_reads_each_route_one_time_and_sends_nothing_by_itself():
     calls = _page("[CALLS, posts()]", "await wait(400)")
     assert [c for c in calls[0] if "summary" not in c] == [
-        "GET /api/storage",
         "GET /api/archive-nights",
         "GET /api/state",
+        "GET /api/storage",
     ]
     assert calls[1] == []
+
+
+def test_a_target_that_is_away_does_not_delay_the_nights():
+    plant = (
+        "const f1 = fetch; const away = async (u, o) => "
+        "{ if (u.startsWith('/api/storage')) { CALLS.push('asked'); await wait(60000); } return f1(u, o); };\n"
+    )
+    look = "[CALLS.includes('asked'), ELS.nights.hidden, ELS.tiles.innerHTML.includes('1 of 3'), ELS.rc.innerHTML.includes('Strap'), ELS.form.hidden]"
+    got = _page(look, plant=plant, scripts=re.sub(r"\bfetch\(", "away(", _SCRIPTS))
+    assert got == [True, False, True, True, True]
+
+
+def test_the_head_of_each_card_says_its_state():
+    look = "[ELS.dState.innerHTML, ELS.cpState.innerHTML]"
+    done = '<span class="st ok">done</span>'
+    for disk, want in (
+        ({}, ""),
+        ({"retention_held": ["a"]}, '<span class="st part">nights are held</span>'),
+        ({"retention_held": ["a"], "low": True}, '<span class="st part">low</span>'),
+    ):
+        assert _page(look, api__summary=_state(storage={**DISK, **disk})) == [want, done]
+    bad = {"last": "2031-03-12", "failed": {"2031-03-13": "no route"}}
+    got = _page("[ELS.cpState.innerHTML, ELS.cpWhy.innerHTML]", api__summary=_state(storage=DISK, archive=bad))
+    assert re.search(r'class="st (\w+)"', got[0])[1] != "ok" and "not copied: 2031-03-13" in got[1]
+
+
+def test_a_new_width_of_the_window_draws_the_disk_again():
+    look = "ELS.dk.innerHTML.match(/viewBox=.0 0 (\\d+)/)[1]"
+    assert _page(look) == "882"
+    assert _page(look, "ELS.dk.clientWidth = 518; fire('resize', {})") == "500"
+
+
+def test_the_legend_names_each_mark():
+    want = [["ok", "confirmed"], ["part", "not confirmed"], ["rec", "waits"], ["unk", "not known"], ["low", "fault"],
+            ["none", "none"]]  # fmt: skip
+    assert _page(r"[...ELS.lg.innerHTML.matchAll(/class=.st (\w+).>([^<]+)</g)].map(m => [m[1], m[2]])") == want
 
 
 def test_the_form_opens_with_the_target_of_the_box():
@@ -534,6 +578,12 @@ def test_an_absent_answer_gets_a_second_question_and_a_missing_route_does_not():
     assert _page(n, "await wait(300)", plant=_FAST, api__archive_nights=404) == 1
     first = _page("ELS.listMsg.innerHTML", api__archive_nights=500)
     assert "could not read its folders (status 500)" in first
+    assert "earlier answer" not in first
+    for bad in ({}, {"nights": None}):
+        got = _page(f"[{n}, ELS.listMsg.innerHTML, ELS.nights.hidden]", "await wait(300)", plant=_FAST,
+                    api__archive_nights=[bad, LIST])  # fmt: skip
+        assert got == [2, "", False]
+        assert "has no list of nights" in _page("ELS.listMsg.innerHTML", api__archive_nights=bad)
     got = _page("[ELS.form.hidden, ELS.cpMsg.innerHTML]", api__storage={"error": "x"})
     assert got[0] is True and "did not arrive" in got[1]
     got = _page(
@@ -562,6 +612,9 @@ def test_a_hidden_page_does_not_ask_again_and_a_late_return_does():
     assert _page(n, "await wait(300)", plant=opens, api__archive_nights=500) == 1
     late = "const d0 = Date.now; Date.now = () => d0() + 400000; " + back
     assert _page(f"[{n}, CALLS.filter(c => c === 'GET /api/storage').length]", late) == [2, 1]
+    # A failed second reading keeps the nights, and the message says that they are old.
+    got = _page("[ELS.nights.hidden, ELS.listMsg.innerHTML]", late, api__archive_nights=[LIST, 500])
+    assert got[0] is False and "The nights below are from an earlier answer." in got[1]
 
 
 def test_the_page_has_one_open_request_and_a_save_meanwhile_gets_a_new_reading():
@@ -573,9 +626,10 @@ def test_the_page_has_one_open_request_and_a_save_meanwhile_gets_a_new_reading()
     scripts = _SCRIPTS.replace("await fetch(", "await slow(")
     look = "[most, CALLS.filter(c => c.includes('archive-nights')).length, posts().length]"
     assert _page(look, "await wait(1000)", plant=plant, scripts=scripts) == [1, 1, 0]
-    # The form is there, and the nights are not: the answer of the nights can still name the old target.
-    saves = "await wait(150)", "press('save')", "yes()", "await wait(1600)"
-    assert _page(look, *saves, plant=plant, scripts=scripts) == [1, 2, 1]
+    # A save during a second reading: the answer of the nights can still name the old target.
+    late = "const d0 = Date.now; Date.now = () => d0() + 400000; fire('visibilitychange', {}); Date.now = d0"
+    saves = "await wait(1000)", late, "press('save')", "yes()", "await wait(1600)"
+    assert _page(look, *saves, plant=plant, scripts=scripts) == [1, 3, 1]
 
 
 def test_the_largest_night_is_a_known_size_or_not_known():
