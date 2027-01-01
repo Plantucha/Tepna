@@ -5,9 +5,8 @@
 // pages agree. This file decides the place of a fact and never its verdict.
 const SESS = (() => {
   const { esc } = MON,
-    { st, plain, MEASURED } = WB;
+    { st, plain, MEASURED, SOLID, solid, startOf, hashOf, keyOf, find } = WB;
   const WORD = { ok: 'Few rows lost', part: 'Incomplete', low: 'Mostly lost', rec: 'Recorded, coverage not measured', unworn: 'Not worn', unk: 'No figure yet', none: 'Not recorded' };
-  const SOLID = { ok: 'solid', low: 'not solid', unk: 'unknown', probe: 'probe night', none: 'not judged' };
   // What an analyzer reads, for a night that does not have it.
   const NEEDS = {
     ECGDex: 'H10 · ECG',
@@ -46,15 +45,6 @@ const SESS = (() => {
     // The texts of a cell are already escaped.
     return { k, glyph: m[2], hours: m[3], sub: sub[1].replace(/\b1 frag\b/, '1 fragment').replace(/ frag\b/, ' fragments'), alt, word, has: k !== 'none' && !alt && !MON.nIsErr(n), v };
   }
-
-  /** The verdict of one row: [status, word, reason]. A daytime recording has none of its own. */
-  function solid(n) {
-    if (n.daytime) return ['none', SOLID.none, 'a daytime recording'];
-    const k = MON.nSolidCls(n.night),
-      [t, why] = MON.nSolidTxt(n.night);
-    return [k, t === '…' ? '…' : SOLID[k] || SOLID.unk, why];
-  }
-  const startOf = (n) => (typeof n.recording_start === 'string' ? n.recording_start.slice(11, 16) : '');
 
   function sumHtml(rows) {
     const s = rows.filter((n) => !n.daytime).map(solid),
@@ -318,30 +308,12 @@ const SESS = (() => {
     );
   }
 
-  /* ── The address: `#/2031-03-14/22:40` is the row `2031-03-14@22:40` of the monitor ── */
-  const hashOf = (key) => '#/' + key.replace('@', '/');
-  /** A damaged address (`#/%`) stays as it is written, so it is the name of a night that the box does not have. */
-  function keyOf(hash) {
-    if (!hash.startsWith('#/')) return '';
-    let key = hash.slice(2);
-    try {
-      key = decodeURIComponent(key);
-    } catch {}
-    return key.replace('/', '@');
-  }
   /** A daytime recording has a row of its own, but it is not a night. */
   function titleOf(some) {
     const day = some.filter((n) => n.daytime).length,
       nights = some.length - day;
     return `Last ${nights} night${nights === 1 ? '' : 's'}${day ? ` and ${day} daytime recording${day === 1 ? '' : 's'}` : ''}`;
   }
-  /** The row of an address: {n, missing}. An address with a date only means the night, before a daytime row of it. */
-  function find(rows, key) {
-    const same = rows.filter((n) => n.night === key),
-      n = rows.find((x) => MON.nRowKey(x) === key) || same.find((x) => !x.daytime) || same[0];
-    return { n: n || rows[0], missing: key && !n ? key.replace('@', ' ') : '' };
-  }
-
   const WAIT_MS = 60000,
     ERR_MS = 10000,
     REST_MS = 350,
@@ -431,6 +403,7 @@ const SESS = (() => {
       put('cStart', esc(startOf(n)) || 'none');
       put('cRange', esc(parts) || 'no time in the files');
       put('nName', esc(n.night));
+      for (const id of ['toEv', 'toFu']) $(id).href = 'workbench-analysis' + hashOf(cur);
       put('nParts', esc([MON.nWd(n.night), n.daytime ? 'daytime, outside the night' : '', MON.nWaits(n)].filter(Boolean).join(' · ')));
       $('old').disabled = i === rows.length - 1;
       $('new').disabled = i === 0;
