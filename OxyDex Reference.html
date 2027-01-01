@@ -901,17 +901,14 @@ body.light .ev-measured { border-color:var(--surface); }
   <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15%</td><td class="nr">Elevated</td></tr>
   <tr class="bd"><td>15&#x202F;&#x2013;&#x202F;30%</td><td class="nr">Significant</td></tr>
   <tr class="cr"><td>&gt;&#x202F;30%</td><td class="nr">Severe</td></tr></table></div>
+<div class="no-norm-note">The app gives no color to the times below 90&#x202F;%, 89&#x202F;% and 88&#x202F;%. A level of 88&#x202F;% is of interest because the Medicare rule for oxygen at home (NCD 240.2) names it. That rule decides a payment. It does not grade a night, and it gives no number of minutes.</div>
 <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 
 <div class="mc" data-tier="secondary" data-id="auc90Rate">
   <div class="mh"><div class="mi"><span class="ma">AUC-90</span><span class="mf">Hypoxic Burden &#x2014; Area Under Curve below 90%</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">The integral of SpO&#x2082; deficit below 90% over the recording, normalized per hour. Captures both depth and duration &#x2014; a brief dip to 85% contributes 5&#xD7; more than a dip to 89%.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">AUC-90 (%-min/hr) = &#x2211; max(0, 90 &#x2212; SpO&#x2082;[t]) / 60 / recording_hours</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>AUC-90 (%-min/hr)</th><th>Classification</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;0.5</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>0.5&#x202F;&#x2013;&#x202F;3</td><td class="nr">Mild hypoxic burden</td></tr>
-  <tr class="bd"><td>3&#x202F;&#x2013;&#x202F;10</td><td class="nr">Moderate</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;10</td><td class="nr">Severe</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
 </div><!-- /spo2-thresh -->
 
@@ -925,6 +922,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Full cycles of SpO&#x2082; between a high level and a low level, per hour. The high level is the recording mean + 2&#x202F;SD and the low level is the mean &#x2212; 2&#x202F;SD, over the measured samples.</p>
 <div class="fn" style="color:var(--text4);font-style:italic;font-size:11px;margin-top:4px;">Citation pending independent verification. CDI is used in oximetry literature (cf. Netzer 2001, Chiner 1999) — full attribution being confirmed.</div>
   <div class="fb"><div class="fl">Formula</div><div class="ft">CDI = level_changes(mean &#xB1; 2&#xB7;SD) / 2 / recording_hours</div><div class="fn">A level change is a move from one side of the band to the other side. Two level changes make one cycle.</div></div>
+<div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — a node composite, not externally validated"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -949,10 +947,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">&#x394;-Index</span><span class="mf">Delta SpO&#x2082; Instability Index</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Mean absolute difference between the SpO&#x2082; means of adjacent 12&#x202F;s windows. Quantifies short-term signal instability.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">&#x394; = mean |mean&#x2081;&#x2082;&#x209B;[w+1] &#x2212; mean&#x2081;&#x2082;&#x209B;[w]|</div><div class="fn">A pair counts only when the two 12&#x202F;s windows are adjacent. A window with no measured sample breaks the pair.</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>&#x394;-Index</th><th>Grade</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;0.5</td><td class="nr">Stable baseline</td></tr>
-  <tr class="wn"><td>0.5&#x202F;&#x2013;&#x202F;1.5</td><td class="nr">Mildly unstable</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;1.5</td><td class="nr">Highly unstable</td></tr></table></div>
+  <div class="no-norm-note">The app gives this number no color. Olson 1999 (<em>J Sleep Res</em>, doi: <a href="https://doi.org/10.1046/j.1365-2869.1999.00134.x" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1046/j.1365-2869.1999.00134.x</a>) gives a limit of 0.4. That limit screens patients with suspected sleep apnea, and it does not grade one night. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -966,11 +961,11 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Fraction of recording spent inside ODI-3 events. Independent predictor of cardiovascular morbidity. Displayed with 5-quintile CVD risk grade.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">pRED-3p (%) = &#x2211; event_duration_s / total_recording_s &#xD7; 100</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>Quintile</th><th>pRED-3p</th><th>CVD morbidity risk</th></tr>
-  <tr class="ok"><td>Q1</td><td class="nr">&lt;&#x202F;2.78%</td><td>Lowest</td></tr>
+  <tr class="nm"><td>Q1</td><td class="nr">&lt;&#x202F;2.78%</td><td>Lowest</td></tr>
   <tr class="nm"><td>Q2</td><td class="nr">2.78&#x202F;&#x2013;&#x202F;6.19%</td><td>Below median</td></tr>
   <tr class="nm"><td>Q3</td><td class="nr">6.19&#x202F;&#x2013;&#x202F;10.84%</td><td>Median</td></tr>
-  <tr class="wn"><td>Q4</td><td class="nr">10.84&#x202F;&#x2013;&#x202F;19.04%</td><td>Elevated</td></tr>
-  <tr class="cr"><td>Q5</td><td class="nr">&gt;&#x202F;19.04%</td><td>Highest</td></tr></table></div>
+  <tr class="nm"><td>Q4</td><td class="nr">10.84&#x202F;&#x2013;&#x202F;19.04%</td><td>Elevated</td></tr>
+  <tr class="nm"><td>Q5</td><td class="nr">&gt;&#x202F;19.04%</td><td>Highest</td></tr></table></div>
   <div class="fn">Quintile cut-points (2.78 / 6.19 / 10.84 / 19.04%) are this app&#x2019;s internal boundaries calibrated on its own recording set; they are <em>not</em> a published SHHS partition. Kulkas 2013 supplies the pRED-3p concept, not these exact cut-points, and not a CVD-morbidity association &#x2014; the diabetes and cardiovascular association is Karhu 2022 (cited on the DesSev card) &#x2014; treat the grade bands as relative, not absolute clinical thresholds.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
@@ -1015,12 +1010,9 @@ body.light .ev-measured { border-color:var(--surface); }
 
 <div class="mc" data-tier="research" data-id="dfaAlpha1">
   <div class="mh"><div class="mi"><span class="ma">DFA &#x3B1;1</span><span class="mf">Detrended Fluctuation Analysis &#x3B1;1</span></div><span class="mt tr">Research</span></div>
-  <p class="md">Self-similarity of SpO&#x2082; fluctuations on short timescales (4&#x202F;&#x2013;&#x202F;16&#x202F;s). &#x3B1;1 near 0.5 = random; near 1.0 = long-range correlated (OSA/PB); &gt;1.0 = non-stationary.</p>
+  <p class="md">Self-similarity of SpO&#x2082; fluctuations on short timescales (4&#x202F;&#x2013;&#x202F;16&#x202F;s). &#x3B1;1 near 0.5 = random; near 1.0 = long-range correlated (OSA/PB); &gt;1.0 = non-stationary. These are properties of the method and not grades of a night.</p>
   <div class="fb"><div class="fl">Method</div><div class="ft">1. Integrate mean-subtracted SpO&#x2082;&#x0A;2. Detrend windows of size n&#x0A;3. F(n) = &#x221A;(mean squared residual)&#x0A;4. &#x3B1;1 = slope of log F(n) vs log n (n=4&#x202F;&#x2013;&#x202F;16&#x202F;s)</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>&#x3B1;1</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>0.5&#x202F;&#x2013;&#x202F;0.75</td><td class="nr">Normal (mild correlations)</td></tr>
-  <tr class="wn"><td>0.75&#x202F;&#x2013;&#x202F;1.0</td><td class="nr">PB/OSA pattern</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;1.0</td><td class="nr">Non-stationary &#x2014; severe cyclic hypoxemia</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for DFA on SpO&#x2082;, so the app gives this number no color. The limits of DFA on heart rate do not apply. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-emerging" title="Emerging — derived from other metrics or uses approximation"></span></div>
 
 <div class="mc" data-tier="research">
@@ -1063,7 +1055,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">SD / mean &times; 100 for the whole-night SpO&#x2082; signal. Captures intra-night fluctuation amplitude independent of absolute level. Elevated CoV with near-normal mean may indicate periodic breathing not yet severe enough to flag via ODI.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">CoV = SD(SpO&#x2082;) / mean(SpO&#x2082;) &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>CoV (%)</th><th>Interpretation</th></tr><tr class="ok"><td>< 1.0</td><td class="nr">Stable signal</td></tr><tr class="wn"><td>1.0 &#x2013; 3.0</td><td class="nr">Mild fluctuation</td></tr><tr class="bd"><td>3.0 &#x2013; 6.0</td><td class="nr">Moderate cycling</td></tr><tr class="cr"><td>> 6.0</td><td class="nr">High variability &#x2014; likely cyclic PB/OSA</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1111,7 +1103,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">p75 &#x2212; p25 of the whole-night SpO&#x2082; distribution. Robust to extreme outliers unlike SD. A narrow IQR (1&#x2013;2%) with a low median indicates consistently poor saturation; a wide IQR suggests cyclic oscillation.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">IQR = p75(SpO&#x2082;) &#x2212; p25(SpO&#x2082;)</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>IQR (%)</th><th>Interpretation</th></tr><tr class="ok"><td>1 &#x2013; 3</td><td class="nr">Normal spread</td></tr><tr class="wn"><td>3 &#x2013; 6</td><td class="nr">Moderate oscillation</td></tr><tr class="cr"><td>> 6</td><td class="nr">High cyclic variability</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-measured" title="Measured — direct sensor reading or raw statistic of the recorded signal"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1187,7 +1179,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Count and per-hour rate of rapid SpO&#x2082; drops where the signal falls &ge;5 percentage points within any 30-second window, with a 30-second refractory cooldown to prevent re-counting sustained drops. Captures acute, fast-onset desaturations that may not meet the 10-second ODI minimum-duration criterion.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">Crash if SpO&#x2082;[t&#x2212;30] &#x2212; SpO&#x2082;[t] &ge; 5&#x000A;Rate = count / recHrs</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>OxyCrash rate (/hr)</th><th>Grade</th></tr><tr class="ok"><td>< 2</td><td class="nr">Normal</td></tr><tr class="wn"><td>2 &#x2013; 8</td><td class="nr">Mildly elevated</td></tr><tr class="bd"><td>8 &#x2013; 20</td><td class="nr">Significant rapid desaturation</td></tr><tr class="cr"><td>> 20</td><td class="nr">Severe &#x2014; markedly elevated for this metric</td></tr></table><div class="no-norm-note">These cut-points are internal to OxyDex and have <strong>no published equivalent</strong> &#x2014; OxyCrash is a heuristic built on a 5&#x202F;pp/30&#x202F;s rule of our own choosing, not a scored clinical index. Read the bands <strong>relative to your own nights</strong>, not as diagnostic thresholds.</div></div>
+  <div class="no-norm-note">The rule of 5&#x202F;points in 30&#x202F;s is a choice of this app, with <strong>no published equivalent</strong>. So the app gives this number no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="secondary" data-id="ahiLapatA2a">
   <div class="mh">
@@ -1237,11 +1229,11 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">An internally-calibrated approximation of the published Sleep Breathing Impairment Index (Hui et al., <em>Respirology</em> 2024), which was validated in 4,485 SHHS participants &#x2014; there its top quintile carried roughly double the CVD-mortality risk of the lowest. This card is an internal depth&#xB2;&#xD7;duration estimate, <strong>not</strong> the validated algorithm &#x2014; directional, not diagnostic.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">SBII = &#x2211; (D&#x1D62;&#xB2; &#xD7; T&#x1D62;_min) / TRT_hr&#x0A;D&#x1D62; = event nadir depth below baseline (% pts)&#x0A;T&#x1D62;_min = event duration in minutes&#x0A;TRT_hr = total recording time in hours</div><div class="fn">Depth is squared to reflect the super-linear dose&#x2013;response to CVD mortality seen in the SHHS cohort (n&#x202F;=&#x202F;4,485). Units: %&#xB2;&#x00B7;min/hr.</div></div>
   <div class="nt-wrap"><table class="nt"><tr><th>Quintile</th><th>CVD Mortality Risk</th><th>Published SBII range (Hui 2024)</th></tr>
-  <tr class="ok"><td>Q1</td><td class="nr">Lowest (reference)</td><td>SBII &lt;&#x202F;2.58</td></tr>
+  <tr class="nm"><td>Q1</td><td class="nr">Lowest (reference)</td><td>SBII &lt;&#x202F;2.58</td></tr>
   <tr class="nm"><td>Q2</td><td class="nr">Low</td><td>SBII 2.58&#x202F;&#x2013;&#x202F;6.49</td></tr>
   <tr class="nm"><td>Q3</td><td class="nr">Median</td><td>SBII 6.49&#x202F;&#x2013;&#x202F;12.8</td></tr>
-  <tr class="wn"><td>Q4</td><td class="nr">Elevated</td><td>SBII 12.8&#x202F;&#x2013;&#x202F;25.54</td></tr>
-  <tr class="cr"><td>Q5</td><td class="nr">Highest (~2.5&#xD7; vs Q1)</td><td>SBII &gt;&#x202F;25.54</td></tr></table></div>
+  <tr class="nm"><td>Q4</td><td class="nr">Elevated</td><td>SBII 12.8&#x202F;&#x2013;&#x202F;25.54</td></tr>
+  <tr class="nm"><td>Q5</td><td class="nr">Highest (~2.5&#xD7; vs Q1)</td><td>SBII &gt;&#x202F;25.54</td></tr></table></div>
 <span class="ev-corner ev-emerging" title="Emerging — faithful implementation of the published Hui 2024 SBII (Respirology 29:825, SHHS-calibrated); oximetry-derived, single-cohort, not yet consensus-standard"></span></div>
 
 <div class="mc" data-tier="secondary">
@@ -1381,7 +1373,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">p75 &#x2212; p25 of all motion-free HR values. A robust spread metric less sensitive to artifact spikes than SDNN. Wide HR IQR reflects strong HR variability across the night; narrow IQR with elevated mean may indicate sustained sympathetic activation.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">HR_IQR = p75(HR | motion=0) &#x2212; p25(HR | motion=0)</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>HR IQR (bpm)</th><th>Interpretation</th></tr><tr class="ok"><td>> 10</td><td class="nr">High variability &#x2014; good autonomic range</td></tr><tr class="wn"><td>5 &#x2013; 10</td><td class="nr">Moderate</td></tr><tr class="bd"><td>< 5</td><td class="nr">Low variability &#x2014; suppressed autonomic range</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 <div class="mc" data-tier="research" data-id="hrPbContrast">
   <div class="mh">
@@ -1391,7 +1383,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Difference between mean HR inside detected periodic breathing oscillation windows and mean HR outside those windows. A positive contrast (HR higher during PB) reflects the sympathetic activation associated with cyclic apneas. A near-zero contrast suggests the autonomic arousal pathway is blunted.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">PB_contrast = meanHR(PB windows) &#x2212; meanHR(non-PB windows)</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>PB HR Contrast (bpm)</th><th>Interpretation</th></tr><tr class="ok"><td>< 3</td><td class="nr">Low contrast &#x2014; minimal PB arousal</td></tr><tr class="wn"><td>3 &#x2013; 8</td><td class="nr">Moderate arousal coupling</td></tr><tr class="bd"><td>> 8</td><td class="nr">Strong sympathetic surge during PB</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 <div class="mc" data-tier="research" data-id="breathsPerMin">
   <div class="mh">
@@ -1470,7 +1462,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="fb"><div class="fl">Formula</div><div class="ft">SSI = (spikeRate&times;0.4 + postDipNorm&times;0.4 + aaiLoad&times;0.2) / weight of the measured terms</div>
   <div class="fn">spikeRate normalised to 0&#x2013;1 on 0&#x2013;10 spikes/hr scale. postDipNorm = post-dip HR change / 10 bpm (capped). aaiLoad = AAI / 5 (capped). A term that was not measured leaves the sum and its weight. SSI gets no word below half of the weight.</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SSI</th><th>Interpretation</th></tr><tr class="ok"><td>< 0.5</td><td class="nr">Low sympathetic burden</td></tr><tr class="wn"><td>0.5 &#x2013; 1</td><td class="nr">Moderate arousal load</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1502,17 +1494,14 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="sm-card"><div class="sm-lbl">Periodicity</div><div class="sm-txt">If 3+ spikes show inter-event intervals within &#xB1;20% CV, pattern is flagged. ~90&#x202F;&#x2013;&#x202F;120&#x202F;min intervals may suggest REM cycling; ~20&#x202F;&#x2013;&#x202F;40&#x202F;s may suggest PLM candidate.</div></div>
   </div>
 
-  <table class="nt" style="margin-top:14px"><tr><th>Spikes/hr</th><th>Classification</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;5</td><td class="nr">Normal (infrequent arousals)</td></tr>
-  <tr class="wn"><td>5&#x202F;&#x2013;&#x202F;15</td><td class="nr">Mildly elevated &#x2014; UARS, positional, environmental</td></tr>
-  <tr class="bd"><td>15&#x202F;&#x2013;&#x202F;30</td><td class="nr">Moderate &#x2014; significant fragmentation</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;30</td><td class="nr">Severe &#x2014; evaluate for UARS/OSA</td></tr></table>
+  <div class="no-norm-note">The app shows a count for the night. We found no published limit for a pulse rise of this size, so the app gives the count no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-emerging" title="Emerging — autonomic-arousal surrogate from HR rises (1 Hz adapted, not beat-to-beat HRV)"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">AAI</span><span class="mf">Autonomic Arousal Index (events/hr)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Combined rate of HR spikes and ODI-4 events per hour. High AAI with low ODI-4 &#x2192; non-apneic arousal causes (UARS, PLMS, environmental). High AAI tracking closely with ODI-4 &#x2192; arousal driven by obstructive events.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">AAI = (spike_count + ODI-4_count) / recording_hours</div><div class="fn">&#x26A0; <strong>Not a cortical arousal index &#x2014; do not read it against clinical arousal-index thresholds.</strong> AAI counts autonomic arousals visible in heart rate, which are a <em>subset</em> of the cortical arousals an EEG scorer marks. Measured against expert-scored arousals on 492 SHHS1 PSG records: AAI runs at <strong>0.236&#xD7;</strong> the scored arousal index (median 4.53/hr vs 19.46/hr) and ranks nights only moderately (Spearman r&#x202F;=&#x202F;0.41) &#x2014; directional, not interchangeable. A later held-out run, over 494 records of a different slice of the same corpus (&#xB1;0.0299, 6 of 500 excluded), read the ratio at <strong>0.3047</strong> against a band of [0.8,&#x202F;1.25] frozen before the run &#x2014; a FAIL. The two runs cover different record sets and agree on the finding: AAI reads about a third of the expert index, so the two indices are not the same quantity.</div></div>
+<div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — 1 Hz adapted; not beat-to-beat equivalent to clinical HRV norms"></span></div>
 </div><!-- /spikes -->
 
@@ -1525,27 +1514,21 @@ body.light .ev-measured { border-color:var(--surface); }
   <div class="mh"><div class="mi"><span class="ma">SOL</span><span class="mf">Sleep Onset Latency (minutes)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Time to the first 60-second window where HR standard deviation drops below 5&#x202F;bpm &#x2014; proxy for stable cardiac activity co-occurring with light NREM onset. Returns null (&#x2014;) when no stable window is found.</p>
   <div class="fb"><div class="fl">Method</div><div class="ft">SOL = first i/60 min where SD(HR[i..i+60]) &lt;&#x202F;5&#x202F;bpm</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>SOL (min)</th><th>Classification</th></tr>
-  <tr class="ok"><td>&lt;&#x202F;20</td><td class="nr">Normal</td></tr>
-  <tr class="wn"><td>20&#x202F;&#x2013;&#x202F;30</td><td class="nr">Mildly extended</td></tr>
-  <tr class="bd"><td>30&#x202F;&#x2013;&#x202F;45</td><td class="nr">Extended</td></tr>
-  <tr class="cr"><td>&gt;&#x202F;45</td><td class="nr">Significantly extended</td></tr></table></div>
+  <div class="no-norm-note">Ohayon 2017 gives limits for the time to sleep onset, but those limits need measured sleep. This app uses the first minute with a steady pulse, and a calm person who is awake can meet that test. So the limits do not apply here, and the app gives this number no color.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">WASO</span><span class="mf">Wake After Sleep Onset (minutes)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Total time with motion&gt;0 after sleep onset. Proxy for nocturnal wakefulness. Returns null when SOL is undetectable (so it is not inflated by pre-onset recording time).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">WASO = &#x2211;(motion&gt;0 samples after onsetIdx) / 60 min&#x0A;Returns null if SOL = null</div></div>
+<div class="no-norm-note">Ohayon 2017 gives limits for the time awake after sleep onset and for sleep efficiency, but those limits need measured sleep. This app reads only movement, and a person can be awake and lie still. So the limits do not apply here, and the app gives these two numbers no color.</div>
 <span class="ev-corner ev-emerging" title="Emerging — published and promising, but less standardized or device-dependent"></span></div>
 
 <div class="mc" data-tier="secondary">
   <div class="mh"><div class="mi"><span class="ma">Ultradian Cycles</span><span class="mf">HR Valley Count (90-min cycle proxy)</span></div><span class="mt ta">Advanced</span></div>
   <p class="md">Valleys in the 5-min centered-smoothed HR signal, separated by &#x2265;&#x202F;60&#x202F;min. Normal adult sleep has 4&#x202F;&#x2013;&#x202F;6 cycles of ~90&#x202F;min. HR dips at NREM&#x2192;REM transitions create detectable valleys. The smoothing window is <strong>centered</strong>, so valleys are not displaced in time.</p><!-- dim6: revision history removed 2026-08-19 (REFERENCE-GUIDE-AUDIT). Was: "Centered window corrected in v22.15 (prior trailing window displaced valleys ~2.5 min forward)." -->
   <div class="fb"><div class="fl">Method (centered)</div><div class="ft">hrSmooth[i] = mean(HR[i&#x2212;150..i+150]) (centered 300-s)&#x0A;Valley: hrSmooth[i] &lt; hrSmooth[i&#xB1;150]&#x0A;Min gap: 3600&#x202F;s; Cycles = valleys &#x2212; 1</div></div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Cycles</th><th>Interpretation</th></tr>
-  <tr class="ok"><td>4&#x202F;&#x2013;&#x202F;6</td><td class="nr">Normal adult sleep structure</td></tr>
-  <tr class="wn"><td>2&#x202F;&#x2013;&#x202F;3</td><td class="nr">Reduced cycling &#x2014; truncation or fragmentation</td></tr>
-  <tr class="bd"><td>0&#x202F;&#x2013;&#x202F;1</td><td class="nr">Flat &#x2014; severely disrupted architecture</td></tr></table></div>
+  <div class="no-norm-note">The app counts low points of the pulse and not sleep cycles from an EEG. We found no published limit for that count, so the app gives it no color.</div>
 <span class="ev-corner ev-heuristic" title="Heuristic — derived from other metrics or uses approximation"></span></div>
 
 </div></div><!-- /sleep-timing -->
@@ -1601,8 +1584,8 @@ body.light .ev-measured { border-color:var(--surface); }
     <div class="mi"><span class="ma">Positional Shifts</span><span class="mf">Count of Body-Position Change Proxies</span></div>
     <span class="mt ta">Advanced</span>
   </div>
-  <p class="md">Number of abrupt motion bursts (&ge;3 seconds of motion signal after a &ge;5-minute quiet period) detected across the night. Proxy for major position changes. Very high counts may indicate restless legs syndrome or periodic limb movements. Very low counts (&lt;2) in a long recording suggest complete immobility.</p>
-  <div class="nt-wrap"><table class="nt"><tr><th>Positional Shifts</th><th>Interpretation</th></tr><tr class="ok"><td>3 &#x2013; 12</td><td class="nr">Normal sleep repositioning</td></tr><tr class="wn"><td>> 20</td><td class="nr">Restless &#x2014; frequent repositioning</td></tr><tr class="wn"><td>< 2</td><td class="nr">Immobility &#x2014; possible deep sedation or artifact</td></tr></table><div class="no-norm-note">A motion-burst proxy, not actigraphy: the 3/12/20 boundaries are internal to OxyDex with <strong>no published equivalent</strong>. Read relative to your own nights.</div></div>
+  <p class="md">Number of abrupt motion bursts (&ge;3 seconds of motion signal after a &ge;5-minute quiet period) detected across the night. Proxy for major position changes. Very high counts may indicate restless legs syndrome or periodic limb movements.</p>
+  <div class="no-norm-note">The count comes from bursts of movement and not from actigraphy. We found no published limit for it, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -1647,7 +1630,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Ratio of mean absolute recovery slope to mean absolute dip slope. Values near 1.0 indicate symmetric events. Values &gt;1.5 mean the SpO&#x2082; recovers faster than it drops (fast recovery &#x2014; typically obstructive events with intact arousal). Values &lt;0.8 indicate slow recovery (possible impaired cardiac output or central pattern).</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">RI = |meanRecSlope| / |meanDipSlope|</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Recovery Index</th><th>Pattern</th></tr><tr class="bd"><td>> 1.5</td><td class="nr">Fast recovery &#x2014; brisk arousal</td></tr><tr class="ok"><td>0.8 &#x2013; 1.5</td><td class="nr">Symmetric &#x2014; normal</td></tr><tr class="wn"><td>< 0.8</td><td class="nr">Slow recovery &#x2014; impaired resaturation</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 </div><!-- /sleep-stage -->
 
@@ -1711,7 +1694,7 @@ body.light .ev-measured { border-color:var(--surface); }
   <p class="md">Count and percentage of detected periodic breathing (PB) oscillation windows that occur <em>without</em> a corresponding HR spike within 60 seconds. High diverge % means PB is present but arousals are absent &#x2014; the BLUNTED AROUSAL pattern associated with central sleep apnea and heart failure.</p>
   <div class="fb"><div class="fl">Formula</div><div class="ft">DivergePct = divergeWindows / totalOscWindows &times; 100</div>
   </div>
-  <div class="nt-wrap"><table class="nt"><tr><th>Diverge %</th><th>Interpretation</th></tr><tr class="ok"><td>< 25</td><td class="nr">Most PB windows have arousal coupling</td></tr><tr class="wn"><td>25 &#x2013; 50</td><td class="nr">Partial blunting</td></tr><tr class="bd"><td>50 &#x2013; 75</td><td class="nr">Majority uncoupled</td></tr><tr class="cr"><td>> 75</td><td class="nr">Severe blunting &#x2014; CS pattern screen</td></tr></table></div>
+  <div class="no-norm-note">We found no published limit for this number, so the app gives it no color. Compare it only across your own recordings.</div>
 <span class="ev-corner ev-experimental" title="Experimental — derived from other metrics or uses approximation"></span></div>
 <div class="mc" data-tier="research">
   <div class="mh">
@@ -2104,11 +2087,11 @@ body.light .ev-measured { border-color:var(--surface); }
         <div class="nt-wrap">
           <table class="nt">
             <tr><th>Quintile</th><th>SBII range</th><th>CVD mortality risk</th></tr>
-            <tr class="ok"><td>Q1</td><td class="nr">&lt;2.58</td><td>Lowest (reference)</td></tr>
+            <tr class="nm"><td>Q1</td><td class="nr">&lt;2.58</td><td>Lowest (reference)</td></tr>
             <tr class="nm"><td>Q2</td><td class="nr">2.58&#x2013;6.49</td><td>Low</td></tr>
             <tr class="nm"><td>Q3</td><td class="nr">6.49&#x2013;12.8</td><td>Median</td></tr>
-            <tr class="wn"><td>Q4</td><td class="nr">12.8&#x2013;25.54</td><td>Elevated</td></tr>
-            <tr class="cr"><td>Q5</td><td class="nr">&gt;25.54</td><td>Highest (2.5&#xD7; vs Q1)</td></tr>
+            <tr class="nm"><td>Q4</td><td class="nr">12.8&#x2013;25.54</td><td>Elevated</td></tr>
+            <tr class="nm"><td>Q5</td><td class="nr">&gt;25.54</td><td>Highest (2.5&#xD7; vs Q1)</td></tr>
           </table>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
@@ -2128,6 +2111,21 @@ body.light .ev-measured { border-color:var(--surface); }
           <div class="ft">The mean SpO&#x2082; of the night in 51 healthy men with a median age of 24 who live below 800&#x202F;m. The median was 96% at 490&#x202F;m and 94% at 1630&#x202F;m. At 2590&#x202F;m it was 90% in the first night and 91% in the second. OxyDex uses it for the limits of the mean at altitude. The study gives no lowest value. A person who lives at a high place can have a higher value.</div>
         </div>
       <span class="ev-corner ev-validated" title="Validated — established, externally validated, clinically meaningful derived metric"></span></div>
+
+      <div class="mc" data-tier="secondary" data-kind="citation">
+        <div class="mh">
+          <div class="mi">
+            <span class="ma">Ohayon 2017 / Sleep quality</span>
+            <span class="mf">Sleep Health</span>
+          </div>
+          <span class="mt ta">Advanced</span>
+        </div>
+        <p class="md"><strong>Ohayon M, et al.</strong> National Sleep Foundation&#x2019;s sleep quality recommendations: first report. <em>Sleep Health.</em> 2017;3(1):6&#x2013;19. doi: <a href="https://doi.org/10.1016/j.sleh.2016.11.006" target="_blank" rel="noopener" style="color:var(--teal);text-decoration:none">10.1016/j.sleh.2016.11.006</a></p>
+        <div class="fb">
+          <div class="fl">Metrics covered</div>
+          <div class="ft">A panel voted on signs of good sleep. It gives limits for the time to sleep onset, the time awake after sleep onset and sleep efficiency. Those limits need measured sleep. This app estimates the three numbers from the pulse and the movement, so the limits do not apply, and the app gives the three numbers no color.</div>
+        </div>
+      <span class="ev-corner ev-emerging" title="Emerging — a vote of a panel about measured sleep; context for SOL and WASO, not an OxyDex threshold"></span></div>
 
 
       <div class="mc" data-tier="secondary" data-kind="citation">

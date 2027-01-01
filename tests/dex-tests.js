@@ -134764,7 +134764,7 @@
           gradedChips.push(i + 1 + ': ' + ln.trim().slice(0, 72));
         });
       });
-      T.ok('ANTI-VACUITY · the chip scan still finds both graded fields', chipSeen >= 2, chipSeen + ' graded line(s)');
+      T.ok('ANTI-VACUITY · the chip scan still finds the graded Lapat chip', chipSeen >= 1, chipSeen + ' graded line(s)');
       T.eq('no night-row chip computes a class from a REFUSED research metric', gradedChips, []);
       T.ok(
         '…and each refused chip shows the em-dash, never the literal text null',
@@ -134778,11 +134778,9 @@
       );
       T.eq('…because `null > 0.85` is FALSE, so DFA would have read the ALARM band', null > 0.85, false);
       T.eq('…and `null > 0.6` is FALSE too, so no comparison can rescue it', null > 0.6, false);
-      T.ok(
-        'CONTROL · a MEASURED value still grades on the published thresholds',
-        /lapatAhi < 5 \? 'g' : lapatAhi < 15 \? 'w' : 'r'/.test(_cflat) && /n\.dfa\.alpha1 > 0\.85 \? 'g' : n\.dfa\.alpha1 > 0\.6 \? 'w' : 'r'/.test(_cflat),
-        'the measured thresholds moved with the fix'
-      );
+      T.ok('CONTROL · a MEASURED value still grades on the published thresholds', /lapatAhi < 5 \? 'g' : lapatAhi < 15 \? 'w' : 'r'/.test(_cflat), 'the measured thresholds moved with the fix');
+      // DFA α1 has no published limit for a night of pulse, so its chip takes no class (#32948)
+      T.ok('the DFA chip compares its value with no limit', !/alpha1\s*(?:>=|<=|>|<)/.test(_cflat));
       T.eq('no night surface reads the superseded ODI-4 estimate', (_cflat.match(/ahiEst\.ahiODI4/g) || []).length, 0);
       T.ok(
         'the AHI chip names the three limits of the estimate',
@@ -134852,7 +134850,7 @@
         }
       }
       // 48 since the ODI-4 tiles take their class from `_oxyOdiSev`, which names no `.rate` at the site.
-      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 48, refSeen + ' reference(s) examined');
+      T.ok('ANTI-VACUITY · the census still reaches the whole population', refSeen >= 46, refSeen + ' reference(s) examined');
       T.eq('no ABSENT night-row or card field is ordered against a threshold or reaches a sink raw', _fab, []);
       /* ── THE TWO HELPERS THE 17 SITES ROUTE THROUGH, EXTRACTED AND RUN ───────────────────────────
          A source match proves the call shape. It cannot prove the helper still answers absence, and
@@ -135535,13 +135533,11 @@
       // each row with a printed range and a status: the limits of its status, one step apart
       var stat = (k) => (v) => ({ stats: { [k]: v } });
       var graded = {
-        Duration: [stat('durationMin'), '≥360', [360, 359, 300, 299]],
         'Mean SpO₂': [stat('meanSpo2'), '≥95', [95, 94.9, 92, 91.9]],
         'Min SpO₂': [stat('minSpo2'), '≥90', [90, 89, 85, 84]],
         'SpO₂ Std Dev': [stat('spo2Std'), '≤1', [1, 1.01, 1.5, 1.51]],
         'T95 (time <95%)': [stat('t95pct'), '<5', [4.9, 5, 14.9, 15]],
         'ODI-4': [(v) => ({ odi4: { rate: v, count: 40 } }), '<5', [4.9, 5, 14.9, 15]],
-        'Oscillation windows': [(v) => ({ osc: { episodeCount: v } }), '0', [0, 1, 3, 4]],
         'Sleep stability': [(v) => ({ stab: { score: v } }), '≥80', [80, 79, 60, 59]]
       };
       var plain = (h) => h.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
@@ -135553,6 +135549,15 @@
           ['OK', 'WATCH', 'WATCH', 'FLAG'].map((x) => [graded[label][1], x])
         );
       });
+      // two rows with no published limit: the value at each former limit, no range and no status (#32948)
+      T.eq(
+        'Duration and Oscillation windows: no printed range and no status at any value',
+        [360, 359, 300, 299]
+          .map((v) => rowOf(table(night(stat('durationMin')(v))), 'Duration'))
+          .concat([0, 1, 3, 4].map((v) => rowOf(table(night({ osc: { episodeCount: v } })), 'Oscillation windows')))
+          .map((r) => r && r.slice(1, 4).filter((c) => /[≥≤<]|OK|WATCH|FLAG|^0$/.test(c))),
+        [[], [], [], [], [], [], [], []]
+      );
       var inRange = function (range, v) {
         var m = range.match(/^([≥≤<]?)([\d.]+)$/);
         return m[1] === '≥' ? v >= +m[2] : m[1] === '≤' ? v <= +m[2] : m[1] === '<' ? v < +m[2] : v === +m[2];
@@ -135959,11 +135964,7 @@
           }),
           'HR IQR'
         );
-      T.eq(
-        'the pulse spread: up to 8 good, up to 15 a warning',
-        [8, 9, 15, 16].map(iqr),
-        ['good', 'warn', 'warn', 'bad'].map((c) => 'metric-secondary ' + c)
-      );
+      T.eq('the pulse spread has no published limit, so no value of it has a color', [8, 9, 15, 16].map(iqr), ['metric-secondary', 'metric-secondary', 'metric-secondary', 'metric-secondary']);
       var stab = function (v) {
         var h = detail({}, (n) => {
           Object.keys(n.stab.components).forEach((k) => {
@@ -136471,6 +136472,91 @@
           [1, 1],
           [0, 0]
         ]
+      );
+
+      /* ── a number with no published limit has no color (#32948, unit 2) ──
+         Two nights hold values far apart. Each place of the page shows each number with no class, and the text rows of
+         the full table give no status. ODI-4 is the control: the same places still color it. */
+      var apart = (k) =>
+        night(function (n) {
+          var v = [0, 99][k],
+            q = ['Q1(low)', 'Q5(high)'][k];
+          n.stats.maxHr = [60, 180][k];
+          n.stats.durationMin = [60, 600][k];
+          n.odi4.rate = [1, 40][k];
+          n.odi4.artifactExcluded = 0;
+          n.desat.deltaIndex = n.desat.spo2CoV = n.desat.auc90Rate = v;
+          n.spikes = k ? Array.from({ length: 40 }, () => ({ time: '01:00:00', peak: 90, baseline: 60, rise: 30, duration: 5, spo2: 95 })) : [];
+          n.osc = Object.assign({}, n.osc, { episodeCount: [1, 99][k], peakCrossings: 1 });
+          n.sleepArch = Object.assign({}, n.sleepArch, { solMin: v, wasoMin: v, ultradianCycles: [0, 6][k] });
+          n.motSleep = Object.assign({}, n.motSleep, { posShifts: v, sleepEff: [1, 99][k], wasoPct: v });
+          n.cross = Object.assign({}, n.cross, { autoArousalIdx: v, divergePct: v, divergeCount: 1 });
+          n.spo2Adv = Object.assign({ nadirBins: {} }, n.spo2Adv, { wtdsi: v, spo2IQR: v });
+          n.hrAdv = Object.assign({}, n.hrAdv, { hrIQR: v, hrPbContrast: [0, -20][k] });
+          n.sbii = { sbii: v, sbiiQ: q };
+          n.pred3p = { pred3p: v, pred3pQ: q };
+          n.ctPrec = Object.assign({}, n.ctPrec, { ct90s: v, ct90m: v, ct89s: v, ct89m: v, ct88s: v, ct88m: v });
+          n.t88t85 = Object.assign({}, n.t88t85, { t88Min: v, t88Label: ['None', 'Severe hypoxemia (>1%)'][k] });
+          n.dfa = { alpha1: [0.1, 1.5][k], dfaLabel: ['Low', 'High'][k] };
+          n.ssi = { ssi: v, ssiLabel: ['Low', 'High'][k] };
+          n.recIdx = { recoveryIndex: v, riLabel: ['Abrupt', 'Symmetric'][k] };
+          n.oxyCrash = Object.assign({}, n.oxyCrash, { oxyCrashRate: v });
+          n.rolling = Object.assign({}, n.rolling, { cdi: v });
+        });
+      var noLimit = {
+        summary: ['T88 Time', 'Max HR', 'HR Spikes', 'Duration', 'SOL', 'WASO', 'Osc Windows'],
+        detail: (
+          'Δ-Index|SpO₂ CoV|AUC-90 Rate|Pos Shifts|Sleep Eff|WASO|SOL|Ultradian Cycles|AAI|Diverge %|WtDSI|SpO₂ IQR|HR IQR|PB HR Δ|' +
+          'SBII|SBII Quintile|pRED-3p|pRED Quintile|CT‹90|CT‹89|CT‹88|HR Range|Flagged Windows'
+        ).split('|'),
+        row: ['SBII', 'pRED', 'DFA', 'SSI', 'CDI', 'RecIdx', 'OxyCrash'],
+        table: ['Duration', 'Max HR', 'HR spikes', 'Oscillation windows', 'T88 Label', 'Sbii Q', 'Pred3p Q', 'Dfa Label', 'Ssi Label', 'Ri Label']
+      };
+      var draw = { summary: M.summary, detail: (n) => M.detail(n, 0), row: M.row, table: (n) => win.buildFullMetricsTable(n) };
+      var opener = { summary: '<div class="ss-kpi ', detail: '<div class="metric ', row: '<span class="nr-chip ' };
+      // the label `CT<90` looks like the start of a tag
+      var clean = (s) => s.replace(/CT(?:&lt;|<)(\d)/g, 'CT‹$1');
+      var bandOf = function (place, html, label) {
+        if (place === 'table') return WORD[cellsOf(html, label)[3]];
+        var part = partOf(html, opener[place], label);
+        var hit = (part || '').match(/^([^"]*)"/);
+        if (!hit) return 'NOT FOUND';
+        // a tile has the class of its color on its box, and a second time on the value
+        return ((hit[1] + ' ' + ((part.match(/class="m-val ([^"]*)"/) || [])[1] || '')).match(/\b(?:good|warn|bad|ok)\b/) || [''])[0];
+      };
+      var colored = (k) =>
+        [].concat.apply(
+          [],
+          Object.keys(noLimit).map(function (place) {
+            var html = clean(draw[place](apart(k)));
+            return noLimit[place].map((label) => [place + ' ' + label, bandOf(place, html, label)]).filter((x) => x[1] !== '');
+          })
+        );
+      T.eq('each number with no published limit is in its places, and has no color at a low value', colored(0), []);
+      T.eq('…and none at a high value', colored(1), []);
+      T.eq(
+        'CONTROL · ODI-4 has a color in the same four places, at both ends',
+        [0, 1].map((k) => [
+          bandOf('summary', draw.summary(apart(k)), 'ODI-4 Rate'),
+          bandOf('detail', draw.detail(apart(k)), 'ODI-4'),
+          kpi(draw.row(apart(k)), 'ODI-4'),
+          bandOf('table', draw.table(apart(k)), 'ODI-4')
+        ]),
+        [
+          ['good', 'good', 'ok', 'good'],
+          ['bad', 'bad', 'bad', 'bad']
+        ]
+      );
+      T.eq(
+        'the group name stays beside SBII and pRED-3p, and the table names no limit for these rows',
+        [/Q5\(high\)/.test(draw.detail(apart(1))), cellsOf(draw.table(apart(1)), 'Sbii Q')[0], cellsOf(draw.table(apart(1)), 'Duration')[2], cellsOf(draw.table(apart(1)), 'Oscillation windows')[2]],
+        [true, 'Q5(high)', '—', '—']
+      );
+      T.ok('the tile of the delta index names no normal range', /mean change between 12-second averages/.test(draw.detail(apart(0))) && !/1\.0 normal/.test(draw.detail(apart(0))), '');
+      T.eq(
+        'the second list of the page follows the same rule: its words stay small and have no color',
+        ['t88t85', 'dfa', 'ssi', 'recIdx', 'oxyCrash', 'rolling', 'spo2Drift', 'hrnDip'].map((k) => win.oxyNoLimitKey(k)),
+        [true, true, true, true, true, true, false, false]
       );
     });
 
@@ -137257,9 +137343,9 @@
         return at < 0 || open < 0 ? 'no KPI' : h.slice(open + 14, h.indexOf('"', open + 14));
       };
       T.eq('MSX-25 · T88 Time over no measured sample takes the neutral colour', kpiClass({ t88t85: { t88Min: null } }, 'T88 Time'), 'neutral');
-      T.eq('MSX-25 · CONTROL · a measured 0 min of T88 is good', kpiClass({ t88t85: { t88Min: 0 } }, 'T88 Time'), 'good');
+      T.eq('a measured 0 min of T88 has no color: no published limit (#32948)', kpiClass({ t88t85: { t88Min: 0 } }, 'T88 Time'), 'neutral');
       T.eq('MSX-25 · HR Spikes over no list takes the neutral colour', kpiClass({ spikes: null }, 'HR Spikes'), 'neutral');
-      T.eq('MSX-25 · CONTROL · a measured 0 spikes is good', kpiClass({ spikes: [] }, 'HR Spikes'), 'good');
+      T.eq('a measured 0 spikes has no color: no published limit (#32948)', kpiClass({ spikes: [] }, 'HR Spikes'), 'neutral');
       /* The CSV writer reads the same list. Its spike block is cut from exportCSV and run. */
       var appSrc25 = String((env.sources || {})['oxydex-app.js'] || '');
       var csvCut = (appSrc25.match(/ {4}lines\.push\('', 'DEEP ANALYSIS'[\s\S]*?SpO2 \(%\)'\]\);\n/) || [''])[0];
@@ -147060,7 +147146,7 @@
         var want = OR.badgeForLabel('Max HR', false);
         T.ok('ANTI-VACUITY · the registry grades Max HR, and holds no badge for the label HR Range', /ev-measured/.test(want) && OR.badgeForLabel('HR Range', true) === '');
         T.ok('HR Range · the card carries the disc of its two ends', both.indexOf('<div class="m-label">' + want + 'HR Range</div>') >= 0, both.slice(0, 260));
-        T.eq('HR Range · both ends measured, max above 95, is warn', (/^<div class="metric metric-primary ([a-z]*)"/.exec(both) || [])[1], 'warn');
+        T.eq('HR Range · a max of 102 has no published limit, so the card has no color', (/^<div class="metric metric-primary ([a-z]*)"/.exec(both) || [])[1], '');
         T.ok('HR Range · …and prints both ends', both.indexOf('>48–102<') >= 0);
         var calm = hrCard(st(48, 90)) || '';
         T.eq('CONTROL · a max of 90 is neutral', (/^<div class="metric metric-primary ([a-z]*)"/.exec(calm) || [])[1], '');
@@ -198527,7 +198613,7 @@
           '🔴 the page shows a dash and the reason for a refused stage estimate',
           /if \(n\.stageProxyReason\) \{\s*html \+= ssKPI\('REM ~est', cv\(null, 'min'\), 'neutral'\)[\s\S]{0,300}shownLimits\.hrv\.text/.test(ren)
         );
-        T.ok('🔴 …and a refused spread has no class', /ha\.hrIQR == null \? '' :/.test(ren));
+        T.ok('🔴 …and no spread has a class, refused or not', /metric\('HR IQR', ha\.hrIQR != null \? ha\.hrIQR : '—', 'bpm spread', '', 'secondary'\)/.test(ren));
         T.ok('🔴 the CSV export reads the shown view', /oxyShownNight/.test(app.slice(app.indexOf('function exportCSV'))));
         T.ok(
           '🔴 the JSON export gives the limits of each night',
@@ -227033,15 +227119,21 @@
         T.eq('R · no night computed in the window ⇒ null, not 0', JSON.stringify(roll([{}, {}, {}])), '[null,null,null]');
         T.ok('R · the PB chart reads the shared window', /var _r7p = oxyRoll7\(/.test(R) && /x\.osc \? x\.osc\.totalCrossings : null/.test(R));
       }
-      // 1f2b2af07670 — an unmeasured AAI prints a dash and earns no colour
-      var aai = R.match(/metric\(\s*'AAI',[\s\S]*?'bad'\s*\)/);
+      // 1f2b2af07670 — an unmeasured AAI prints a dash; no AAI has a color, because no limit for it is published (#32948)
+      var aai = R.match(/metric\(\s*'AAI',[^\n]*?'\/hr \(spikes\+ODI4\)', [^\n]*?\)(?= \+)/);
       T.ok('R · the AAI tile extracted', !!aai);
       if (aai) {
         var tile = new Function('cx', 'var escHTML = String; var metric = function (l, v, u, c) { return [v, c]; }; return ' + aai[0] + ';');
         T.eq('R · AAI null ⇒ a dash and no class, not "null" coloured good', JSON.stringify(tile({ autoArousalIdx: null })), '["—",""]');
-        T.eq('R · CONTROL · AAI 1.5 ⇒ good', JSON.stringify(tile({ autoArousalIdx: 1.5 })), '[1.5,"good"]');
-        T.eq('R · AAI 2 ⇒ warn (< 2 is strict)', JSON.stringify(tile({ autoArousalIdx: 2 })), '[2,"warn"]');
-        T.eq('R · AAI 5 ⇒ bad (< 5 is strict)', JSON.stringify(tile({ autoArousalIdx: 5 })), '[5,"bad"]');
+        T.eq(
+          'R · a measured AAI prints its value with no class, at the former limits too',
+          [1.5, 2, 5].map((v) => tile({ autoArousalIdx: v })),
+          [
+            [1.5, ''],
+            [2, ''],
+            [5, '']
+          ]
+        );
       }
       // e8e638a9f50d — an unmeasured threshold row reads "not measured", not a green 0 %
       var tix = block('[95, 94, 93, 92, 91, 90, 89, 88, 85, 80].forEach(function (t) {', '});');
