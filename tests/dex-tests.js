@@ -91628,8 +91628,8 @@
       // 25 → 22 (board #19172, #19175): CVI, CSI and the DFA proxy have no published band, so no rule.
       // 22 → 21 (board #25469): the ANS Load has no sourced limit either.
       // 21 → 19 (Tern #25122): the rMSSD ratio and the count of low days have no verdict.
-      // 19 → 18 (Tern #25222): SNS/PSNS over pNN50 has no published limit.
-      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 18, 'graded column count ' + graded.length);
+      // 19 → 18 (Tern #25222): SNS/PSNS over pNN50 has no published limit. 18 → 17 (#33459): nor has CV.
+      T.ok('ANTI-VACUITY · the table still carries its own ladders', graded.length >= 17, 'graded column count ' + graded.length);
 
       var painted = { nan: [], nul: [], und: [] };
       graded.forEach(function (c) {
@@ -95819,12 +95819,10 @@
       /* A limit on a card is text, so each one is read against the table. */
       var note = (k) => w.HrvLook.CARDS[k][6]({ profile: {} });
       var has = {
-        rm: 'good',
         stress: 'good',
         energy: 'good',
         coh: 'good',
         si: 'good',
-        cv: 'good',
         vei: 'good',
         cai: 'good',
         z: 'good',
@@ -95861,7 +95859,7 @@
           note('vh') === 'app limits: ' + bands.d_vlf_hf.good + ' and ' + bands.d_vlf_hf.warn
       );
       T.eq(
-        'only the four numbers with a range say "reference range"',
+        'only the three numbers with a range say "reference range"',
         Object.keys(w.HrvLook.CARDS).filter((k) => {
           try {
             return /reference range/.test(note(k));
@@ -95869,7 +95867,7 @@
             return false;
           }
         }),
-        ['rm', 'lfhf', 'si', 'bap']
+        ['lfhf', 'si', 'bap']
       );
       /* #33164: no published limit fits an SDNN of a short record. */
       [20, 45, 70].forEach((v) => {
@@ -95879,6 +95877,29 @@
         T.ok('#33164 · an SDNN of ' + v + ' ms stands on its card with no range word', text(sdCard).indexOf(v) >= 0 && !/range|limit|normal|healthy/i.test(text(sdCard)), sdCard);
         T.ok('#33164 · …and the summary does not name it', /rMSSD/.test(sum) && !/SDNN/.test(sum), sum);
       });
+
+      /* #33459: no published limit fits an rMSSD or a CV at each age. rMSSD stays in the summary as a plain value. */
+      [15, 25, 50].forEach((v) => {
+        draw([row(3, { _rmssd: v })]);
+        var h = el('hxSummary').innerHTML,
+          at = h.indexOf('<h4>Main number</h4>'),
+          own = at < 0 ? '' : h.slice(at, h.indexOf('<h4>Limits of these days</h4>')),
+          card = one('overview', 'rMSSD') || '';
+        T.ok('#33459 · an rMSSD of ' + v + ' ms stands on its card with no range word', text(card).indexOf(v) >= 0 && !/range|limit|normal|healthy/i.test(text(card)), card);
+        T.ok(
+          '#33459 · …and in the summary as a plain value with its badge',
+          text(own).indexOf(v.toFixed(1) + ' ms') >= 0 && /data-l="rMSSD"/.test(own) && !/range|outside|limit/i.test(text(own)),
+          own
+        );
+        T.eq('#33459 · …and only there, so no range holds it', (text(h).match(/rMSSD/g) || []).length, 1);
+      });
+      draw([row(3, { _rmssd: null })]);
+      T.ok(
+        '#33459 · an absent rMSSD is named as absent, with no empty row',
+        /No value in this row: rMSSD/.test(text(el('hxSummary').innerHTML)) && !/Main number/.test(el('hxSummary').innerHTML),
+        el('hxSummary').innerHTML
+      );
+      T.ok('#33459 · the card of CV names no limit', !/range|limit|\d/i.test(note('cv')), note('cv'));
 
       /* The graphs draw into a made-up card. */
       var graph = function (id) {
@@ -194033,10 +194054,8 @@
         T.eq('tanakaHRmax(null) refuses instead of returning a 208 bpm HRmax', env.PulseDex.tanakaHRmax(null), null);
         T.eq('tanakaHRmax(undefined) refuses', env.PulseDex.tanakaHRmax(undefined), null);
         T.eq('tanakaHRmax(NaN) refuses', env.PulseDex.tanakaHRmax(NaN), null);
-        // HRVDex rMSSD readiness KPI color: ok > 35 / warn > 20 / bad (MED — a healthy 45 ms must not read bad).
-        T.eq('HRVDex rMSSD 45 ms → ok (a >65 cut mutation would paint it bad)', env.HrvRmssdClass(45), 'ok');
-        T.eq('HRVDex rMSSD 28 ms → warn (>20 band)', env.HrvRmssdClass(28), 'warn');
-        T.eq('HRVDex rMSSD 15 ms → bad', env.HrvRmssdClass(15), 'bad');
+        // #33459: no published limit fits an rMSSD at each age, so the class is neutral at each value.
+        T.eq('HRVDex rMSSD 15, 25 and 50 ms → no colour', [15, 25, 50].map(env.HrvRmssdClass).join(','), 'neutral,neutral,neutral');
         // OxyDex SpO₂ night CV = (SD/mean)·100 % (MED — a ·10 scale slip is 10× too small + flips coloring).
         T.approx('OxyDex oxySpo2NightCV(4.5, 95) = (4.5/95)·100 = 4.74 (a ·10 slip → 0.47)', env.OxySpo2NightCV(4.5, 95), 4.74, 0.01);
         T.approx('OxyDex oxySpo2NightCV(0.95, 95) = 1.0', env.OxySpo2NightCV(0.95, 95), 1.0, 0.01);
@@ -246016,20 +246035,18 @@
           };
           var hs = hero({ _hrv: 50, _sdnn: 60, _date: d0 });
           T.eq('#33164 · the hero gives an SDNN no colour at 60 ms', cls(hs, 'SDNN'), 'neutral');
-          T.eq('#33164 CONTROL · the hero grades the rMSSD beside it', cls(hero({ _hrv: 50, _rmssd: 41, _sdnn: 61, _date: d0 }), 'rMSSD'), 'ok');
-          var bench = function (rm) {
-            H.sb.__rm = rm;
+          T.eq('#33164 CONTROL · the hero still grades a Stress score', cls(hero({ _hrv: 50, _stress: 30, _date: d0 }), 'Stress'), 'ok');
+          /* #33459: the card of the rMSSD takes no class from its value, and it still shows the value. */
+          [15, 25, 50].forEach(function (v) {
+            H.sb.__rm = v;
             H.run('renderHrvBench({ _rmssd: __rm, _sdnn: 50 })');
-            var m = /proj-card (proj-\w+)"[^]*?proj-value (proj-val-\w+)"/.exec(H.doc.els.heroBenchHrv.innerHTML);
-            return m && m[1] + ' ' + m[2];
-          };
-          /* Board #19107: the bench card had its own rMSSD limits (30, and 70 % of 30), so 32 ms was green
-             here and amber in the tile. It now reads the limits of the tile. */
-          T.eq('hrvdex R5 · an rMSSD of 18 ms is a bad projection', bench(18), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · at the warn limit (20 ms) it is still bad', bench(20), 'proj-bad proj-val-bad');
-          T.eq('hrvdex R5 · just above it (20.1 ms) it is a warning', bench(20.1), 'proj-warn proj-val-warn');
-          T.eq('hrvdex R5 · 32 ms is a warning, as in the tile', bench(32), 'proj-warn proj-val-warn');
-          T.eq('hrvdex R5 · above the good limit (35.1 ms) it is good', bench(35.1), 'proj-good proj-val-good');
+            var b = H.doc.els.heroBenchHrv.innerHTML;
+            T.ok(
+              '#33459 · an rMSSD of ' + v + ' ms has no colour on the bench card',
+              b.indexOf('>' + v.toFixed(1) + '</div>') >= 0 && !/proj-(val-)?(good|warn|bad|null|undefined)/.test(b),
+              b.slice(0, 400)
+            );
+          });
 
           /* ── ONE BAND TABLE · board #19107, #19111 ── */
           var ids = H.run('Object.keys(HRV_BANDS)');
@@ -246048,8 +246065,8 @@
             ids
               .filter(function (id) {
                 // HF n.u. has decimals and no band (board #22724), and its own leg holds that.
-                // SDNN has none either (#33164), and the legs of #33164 hold that.
-                if (id === 'd_hfnu' || id === '_sdnn') return false;
+                // SDNN has none either (#33164), and the legs of #33164 hold that. rMSSD and CV: #33459.
+                if (['d_hfnu', '_sdnn', '_rmssd', 'd_cv_calc'].indexOf(id) >= 0) return false;
                 // A band with `above` states where a measurement starts (JAY-HRV-2), so its low probe sits over it.
                 return !H.run(
                   '(HRV_BANDS[' +
@@ -246096,7 +246113,11 @@
             return { tile: tile, tileBand: (l) => tile(l).split('"')[0], cell: cell, heroSub: heroSub, pill: pill, hero: H.doc.els.heroWrap.innerHTML };
           };
           var full = surfaces({});
-          T.eq('bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore', [full.tileBand('CAI'), full.cell('√(SD1 × SD2)'), full.heroSub('rMSSD')].join(','), 'good,good,ok');
+          T.eq(
+            'bands · ANTI-VACUITY the probe finds a tile, a bench cell and a hero subscore',
+            [full.tileBand('CAI'), full.cell('√(SD1 × SD2)'), full.heroSub('rMSSD')].join(','),
+            'good,good,neutral'
+          );
           [20, 45, 70].forEach(function (v) {
             var x = surfaces({ _sdnn: v });
             T.eq(
@@ -246110,6 +246131,19 @@
               H.doc.els.heroBenchHrv.innerHTML
             );
           });
+          [15, 25, 50].forEach(function (v) {
+            var x = surfaces({ _rmssd: v });
+            T.eq('#33459 · an rMSSD of ' + v + ' ms has no colour in the tile and the hero', [x.tileBand('rMSSD'), x.heroSub('rMSSD')].join(','), 'neutral,neutral');
+          });
+          T.eq(
+            '#33459 · a CV of 3, 5 and 8 % has no colour in the table',
+            [3, 5, 8]
+              .map(function (v) {
+                return surfaces({ d_cv_calc: v }).pill('d_cv_calc') + H.run('hrvGrade("d_cv_calc", ' + v + ')');
+              })
+              .join(','),
+            'nonenull,nonenull,nonenull'
+          );
           var gone = surfaces({ _sdnn: null, d_cai: NaN, d_hfnu: null });
           T.eq(
             'bands · an absent SDNN, CAI and HF have no band on the bench card',
@@ -246123,7 +246157,7 @@
             [mid.cell('SDNN'), mid.cell('√(SD1 × SD2)'), mid.cell('HF share of power without VLF')].join(','),
             'neutral,warn,neutral'
           );
-          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'neutral,warn,neutral,warn');
+          T.eq('bands · and the tiles agree', [mid.tileBand('SDNN'), mid.tileBand('CAI'), mid.tileBand('HF n.u.'), mid.tileBand('rMSSD')].join(','), 'neutral,warn,neutral,neutral');
           [
             [45, 'good', 'in the app band 45 to below 55'],
             [44, 'warn', 'in the app band 33 to below 45'],
@@ -246138,23 +246172,23 @@
           T.ok('bands · the SDNN tile prints the day of its row, not "today"', full.tile('SDNN').indexOf('ms — 2026-01-05') >= 0, full.tile('SDNN').slice(0, 300));
           T.ok('bands · the moderate note names the band and no baseline', surfaces({ _hrv: 40 }).hero.indexOf('app band 33 to below 45') >= 0);
           /* THE PLANT: one moved limit moves each surface that shows the metric. */
-          var probe = { _rmssd: 50, d_cai: 50, d_ari: 1.1, d_lfhf: 2.4 };
+          var probe = { _stress: 30, d_cai: 50, d_ari: 1.1, d_lfhf: 2.4 };
           var before = surfaces(probe);
           var was = [
-            before.heroSub('rMSSD'),
-            before.tileBand('rMSSD'),
+            before.heroSub('Stress'),
+            before.tileBand('Stress'),
             before.cell('√(SD1 × SD2)'),
             before.heroSub('rMSSD vs baseline'),
             before.tileBand('rMSSD vs baseline'),
             before.pill('d_ari'),
             before.tileBand('LF/HF')
           ].join(',');
-          var own = JSON.parse(H.run('JSON.stringify([HRV_BANDS._rmssd.good, HRV_BANDS.d_cai.good])'));
-          H.run('HRV_BANDS._rmssd.good = 68; HRV_BANDS.d_cai.good = 68; HRV_BANDS.d_lfhf.hi = 2.3;');
+          var own = JSON.parse(H.run('JSON.stringify([HRV_BANDS._stress.good, HRV_BANDS.d_cai.good])'));
+          H.run('HRV_BANDS._stress.good = 20; HRV_BANDS.d_cai.good = 68; HRV_BANDS.d_lfhf.hi = 2.3;');
           var after = surfaces(probe);
           var now = [
-            after.heroSub('rMSSD'),
-            after.tileBand('rMSSD'),
+            after.heroSub('Stress'),
+            after.tileBand('Stress'),
             after.cell('√(SD1 × SD2)'),
             after.heroSub('rMSSD vs baseline'),
             after.tileBand('rMSSD vs baseline'),
@@ -246162,7 +246196,7 @@
             after.tileBand('LF/HF')
           ].join(',');
           var caps = after.tile('LF/HF').indexOf('0.4–2.3 optimal') >= 0;
-          H.run('HRV_BANDS._rmssd.good = ' + own[0] + '; HRV_BANDS.d_cai.good = ' + own[1] + '; HRV_BANDS.d_lfhf.hi = 2.5;');
+          H.run('HRV_BANDS._stress.good = ' + own[0] + '; HRV_BANDS.d_cai.good = ' + own[1] + '; HRV_BANDS.d_lfhf.hi = 2.5;');
           T.eq('bands · PLANT control: all good before the limits move', was, 'ok,good,good,neutral,neutral,none,good');
           T.eq('bands · PLANT: hero, tile, bench card and table all follow the moved limit', now, 'warn,warn,warn,neutral,neutral,none,warn');
           T.ok('bands · PLANT: and so does the caption', caps);
@@ -246259,7 +246293,14 @@
           var upRows = function (b, sep) {
             return 'ok > ' + mn(b.good) + ' | nm ' + mn(b.warn) + sep + mn(b.good) + ' | cr ≤ ' + mn(b.warn);
           };
-          T.eq('guide · rMSSD limits are the tile limits', gRows('rMSSD (ms)'), upRows(B._rmssd, '–'));
+          /* #33459: the guide names no limit for rMSSD. Each median says whose it is and for how long. */
+          var gRm = plain((guide.split('<tr><th>Age of the men</th>')[1] || '').split('Tegegne 2020')[0]);
+          T.ok(
+            'guide · rMSSD has medians by age, with the persons and the time beside them',
+            /Median rMSSD, healthy adults, 10 seconds/.test(gRm) && /47\.6 ms/.test(gRm) && /19\.1 ms/.test(gRm) && /falls with age/.test(gRm),
+            gRm
+          );
+          T.ok('guide · …and no limit of 35 or 20 ms', !('good' in B._rmssd) && !('warn' in B._rmssd) && gRows('rMSSD (ms)') === 'NO TABLE' && !/(>|≤|from|under) ?(35|20) ?ms/.test(gRm), gRm);
           T.ok('#33164 · the guide has no table of limits for SDNN, and says so', guide.indexOf('<th>SDNN (ms)</th>') < 0 && /The app gives no color to the SDNN\./.test(guide));
           T.eq('guide · SDNN Z limits are the tile limits', gRows('SDNN Z'), upRows(B.d_sdnn_z, ' to '));
           T.eq('guide · LF/HF limits are the tile limits', gRows('LF/HF'), 'ok ' + B.d_lfhf.lo + '–' + B.d_lfhf.hi + ' | wn ≥ ' + B.d_lfhf.hi + ' | wn ≤ ' + B.d_lfhf.lo);
@@ -246338,7 +246379,8 @@
           var hZ = hero(zeros);
           T.ok('HRV-2 · a row of zeros shows a dash and no tier', hZ.indexOf('class="readiness-score">—<') >= 0 && hZ.indexOf('in the low band') < 0, hZ.slice(0, 300));
           T.ok('HRV-2 · …and no zero rMSSD, SDNN or Stress', hZ.indexOf('rs-val') < 0, hZ.slice(0, 600));
-          T.eq('HRV-2 · the bench card takes no colour', bench(0), null);
+          H.run('renderHrvBench({ _rmssd: 0, _sdnn: 50 })');
+          T.ok('HRV-2 · the bench card shows a dash for a zero rMSSD', /proj-value ?"[^>]*>—</.test(H.doc.els.heroBenchHrv.innerHTML), H.doc.els.heroBenchHrv.innerHTML.slice(0, 300));
           H.sb.__rec = { _hrv: 0, _rmssd: 42, _sdnn: 55, _stress: 0 };
           T.eq('HRV-2 CONTROL · a score of 0 beside real dispersions stays', H.run('JSON.stringify(hrvCardRow(__rec))'), JSON.stringify(H.sb.__rec));
           H.sb.__rec = { _hrv: 60, _rmssd: 42, _sdnn: 0, _stress: 30 };
@@ -246496,7 +246538,7 @@
           /* HR-3 F1 (Tern batch 192, board #12641). A row this node REFUSED (`_valueReason`) is not an
              import short one column: its tier names the refusal, and its bench card takes no band class.
              Controls: the same call with no reason keeps the Welltory sentence, and a measured rMSSD
-             keeps its band. */
+             shows its value. */
           var heroRef = hero({ _hrv: null, _valueReason: 'clock-seam', _upReason: 'no-upstream-export', _date: d0 });
           T.ok(
             'HR-3 F1 · a clock-seam row of a Welltory file names the refusal in its tier',
@@ -246513,7 +246555,7 @@
             return m && m[1];
           };
           T.eq('HR-3 F1 · a refused row (null rMSSD) gets no band class on the bench card', benchCls({ _rmssd: null, _valueReason: 'clock-seam' }), '');
-          T.eq('CONTROL · a measured rMSSD of 40 keeps proj-good', benchCls({ _rmssd: 40, _sdnn: 50 }), 'proj-good');
+          T.ok('CONTROL · a measured rMSSD of 40 shows its value, and no band class (#33459)', benchCls({ _rmssd: 40, _sdnn: 50 }) === '' && H.doc.els.heroBenchHrv.innerHTML.indexOf('>40.0<') >= 0);
           /* HR-3 F2, render leg. An absent Baevsky SI with the flag set raises no unit alert and the tile reads —. */
           var alertsFor = function (rec) {
             H.sb.allRows = [rec];
