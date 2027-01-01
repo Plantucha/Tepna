@@ -708,8 +708,11 @@ main .gc .now { position: absolute; top: 14px; right: 16px; white-space: nowrap;
 /* The words of a small chart are large against its lines (`--k` is its scale), so the words below the plot go down and the name above it goes up. At full size they stay. */
 .gr text.ax-d { transform: translateY(max(0px, calc(13px / var(--k, 1) - 14px))); }
 .gr text.ax-d2 { transform: translateY(max(0px, calc(26px / var(--k, 1) - 28px))); }
+/* The name below the numbers of a dot chart goes further, so it stays clear of them. */
+.gr text.ax-n { transform: translateY(max(0px, calc(26px / var(--k, 1) - 33px))); }
 .gr text.ax-u { transform: translateY(min(0px, calc(13px - 13px / var(--k, 1)))); }
 .gr svg:has(.ax-d) { margin-bottom: max(0px, calc(13px - 14px * var(--k, 1))); }
+.gr svg:has(.ax-n) { margin-bottom: max(0px, calc(26px - 33px * var(--k, 1))); }
 .gr svg:has(.ax-d2) { margin-bottom: max(0px, calc(26px - 28px * var(--k, 1))); }
 .gc .tl-foot { margin: 6px 0 0; }
 .hx-line { margin: 10px 2px 0; }

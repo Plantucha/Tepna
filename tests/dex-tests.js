@@ -230708,13 +230708,17 @@
       /* A chart in a half-width card is drawn small and its words keep their size, so a word below the plot must go down by what the scale takes. */
       var hxl = env.sources['hrvdex-look-render.js'] || '',
         hxh = env.srcHtml['HRVDex.src.html'] || '';
-      T.eq('2p · HRVDex marks each word below a plot, and the name above it', ['ax-d', 'ax-d2', 'ax-u'].map((c) => hxl.split('<text class="' + c + '"').length - 1).join(), '5,1,1');
+      T.eq('2p · HRVDex marks each word below a plot, and the name above it', ['ax-d', 'ax-d2', 'ax-n', 'ax-u'].map((c) => hxl.split('<text class="' + c + '"').length - 1).join(), '4,1,1,1');
       var drop = (k, c) => {
         var m = new RegExp('\\.gr text\\.' + c + ' \\{ transform: translateY\\(max\\(0px, calc\\((\\d+)px / var\\(--k, 1\\) - (\\d+)px\\)\\)\\)').exec(hxh);
         return m ? Math.max(0, m[1] / k - m[2]) : null;
       };
       T.ok('2p · HRVDex leaves the words of a full-size chart in place', drop(1, 'ax-d') === 0 && drop(1, 'ax-d2') === 0);
       T.ok('2p · HRVDex moves them clear of the lowest axis number in a small chart', drop(0.6, 'ax-d') + 14 >= 12 / 0.6 && drop(0.6, 'ax-d2') - drop(0.6, 'ax-d') + 15 >= 12 / 0.6);
+      T.ok(
+        '2p · HRVDex keeps the name of a dot chart clear of the numbers above it',
+        drop(1, 'ax-n') === 0 && [0.54, 0.6, 0.7, 0.8, 0.9].every((k) => (19 + drop(k, 'ax-n') - drop(k, 'ax-d')) * k >= 12)
+      );
       T.ok(
         '2p · HRVDex keeps room below the words that moved',
         /\.gr svg:has\(\.ax-d\) \{ margin-bottom: max\(/.test(hxh) &&

@@ -581,7 +581,7 @@
       svg(
         W,
         H,
-        `<text class="ax-u" x="4" y="13">${esc(yl)}</text><text class="ax-d" x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
+        `<text class="ax-u" x="4" y="13">${esc(yl)}</text><text class="ax-n" x="${W - 10}" y="${H - 3}" text-anchor="end">${esc(xl)}</text><path d="M${X0} ${H - 38}H${W - 10}M${X0} 18V${H - 38}"/>` +
           steps(lo, hi, 3)
             .map((v) => `<text x="${X0 - 6}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${minus(v)}</text>`)
             .join('') +
