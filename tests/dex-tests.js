@@ -224054,6 +224054,107 @@
       T.approx('2 rows/s for 20 min, then 25 rows/s for 1 h: the fast hour keeps its rate', slowStart.medianBrpm, 15, 0.5, String(slowStart.reason));
       T.eq('…and the slow windows are not recording', JSON.stringify([slowStart.windowsUncovered, slowStart.windowsTotal]), '[40,159]');
       T.eq('8 rows/s for 10 min, then 2 rows/s for 1 h: refused by name', JSON.stringify(rateOf(twoRates(8, 600, 2, 3600), 4200)), '[null,null,null,"chest-rate-too-low"]');
+      // Row 2026-12-23-a-short-fast-part-removes-the-slower-hours-of-the-breathing-rate: each stretch of one
+      // rate has its own filter and its own limit in the mask. Each part breathes at its own rate here.
+      function partsOf(parts, noise) {
+        var rows = [],
+          from = 0,
+          ns = 7919,
+          next = function () {
+            ns = (ns * 16807) % 2147483647;
+            return (noise || 0) * (ns / 2147483647 - 0.5);
+          };
+        parts.forEach(function (p) {
+          for (var k = 0; k < p[0] * p[1]; k++) rows.push({ tMs: T0 + (from + k / p[0]) * 1000, x: next(), y: next(), z: 1000 + sine(p[2])(k / p[0]) + next() });
+          from += p[1];
+        });
+        var r = MD.respiratoryRate(rows, T0, 'mg'),
+          end = 0;
+        var perPart = parts.map(function (p) {
+          var lo = T0 + (end + 90) * 1000, // the tracker blends two rates for 90 s, at a constant sample rate too
+            hi = T0 + (end + p[1] - 90) * 1000;
+          end += p[1];
+          var w = (r.series || []).filter((q) => q.tMs >= lo && q.tMs <= hi && q.brpm != null);
+          return w.length >= 10 && w.every((q) => Math.abs(q.brpm - p[2]) <= 0.7) ? 'right' : 'n=' + w.length;
+        });
+        return JSON.stringify([perPart, r.windowsUncovered]);
+      }
+      T.eq(
+        '25 rows/s for 1 h, then 200 rows/s for 20 min: each part has its rate',
+        partsOf([
+          [25, 3600, 14],
+          [200, 1200, 20]
+        ]),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        '…and with the fast part first',
+        partsOf([
+          [200, 1200, 20],
+          [25, 3600, 14]
+        ]),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        '…and with the fast part between two slow parts',
+        partsOf([
+          [25, 1200, 14],
+          [200, 1200, 20],
+          [25, 1200, 14]
+        ]),
+        '[["right","right","right"],0]'
+      );
+      T.eq(
+        'a slow part with fewer rows at 6 rows/s has its rate',
+        partsOf([
+          [25, 1800, 15],
+          [6, 1800, 12]
+        ]),
+        '[["right","right"],0]'
+      );
+      // The filter of the fast part removes a breath of 24 /min from the slow part, and noise is left: with the
+      // repair of the mask alone this read 11.8 /min (Tern, in the row).
+      T.eq(
+        'in noise, a slow hour at 24 /min keeps its rate beside a fast part',
+        partsOf(
+          [
+            [25, 3600, 24],
+            [200, 900, 15]
+          ],
+          10
+        ),
+        '[["right","right"],0]'
+      );
+      T.eq(
+        'a part at 2 rows/s is under the limit of the filter: not recording',
+        partsOf([
+          [200, 900, 15],
+          [2, 1800, 12]
+        ]),
+        '[["right","n=0"],59]'
+      );
+      // The filter starts from zero, and the rows carry 1 g. So a stretch that is filtered from its own first
+      // row has a step there, and the windows beside the change lose the breath. RR_STRETCH_MARGIN keeps it out.
+      function seamConf(hzA, hzB) {
+        var rows = [];
+        [hzA, hzB].forEach(function (hz, part) {
+          for (var k = 0; k < 600 * hz; k++) {
+            var t = part * 600 + k / hz;
+            rows.push({ tMs: T0 + t * 1000, x: 0, y: 0, z: 1000 + 3 * Math.sin((2 * Math.PI * 9 * t) / 60) });
+          }
+        });
+        var near = MD.respiratoryRate(rows, T0, 'mg').series.filter(function (q) {
+          return Math.abs((q.tMs - T0) / 1000 - 600) < 60;
+        });
+        return JSON.stringify([
+          near.length,
+          near.every(function (q) {
+            return q.brpm != null && Math.abs(q.brpm - 9) <= 0.5 && q.conf >= 0.9;
+          })
+        ]);
+      }
+      T.eq('one breath across a change from 200 to 25 rows/s: the windows beside the change stay clear', seamConf(200, 25), '[3,true]');
+      T.eq('…and from 25 to 200 rows/s', seamConf(25, 200), '[3,true]');
       var two = twoRates(2, 900, 1, 0);
       [
         ['one row with no stamp at 2 rows/s', two, (k) => k === 900, 'chest-rate-too-low'],
@@ -224081,6 +224182,35 @@
         'mg'
       );
       T.approx('…and one row with no stamp does not refuse them', fourHole.rateBrpm, 15, 0.5, String(fourHole.respRateReason));
+      // Stamp jitter moves the median step to either side of 250 ms; the limit has a tolerance of 2 % for it.
+      function jittered(perSec, jitMs, bpm, seed, noise) {
+        var js = seed * 7919,
+          next = function () {
+            js = (js * 16807) % 2147483647;
+            return js / 2147483647 - 0.5;
+          };
+        return Array.from({ length: Math.round(900 * perSec) }, function (_, k) {
+          var t = k / perSec + (2 * jitMs * next()) / 1000;
+          return { tMs: T0 + t * 1000, x: noise * next(), y: noise * next(), z: 1000 + (bpm ? sine(bpm)(t) : 0) + noise * next() };
+        });
+      }
+      function jitterRates(perSec, jitMs, bpm, noise) {
+        return [1, 2, 3, 4, 5, 6].map(function (seed) {
+          var e = MD.respiratoryEffort(jittered(perSec, jitMs, bpm, seed, noise), T0, 900, 'mg');
+          return e.rateBrpm == null ? e.respRateReason : Math.abs(e.rateBrpm - bpm) <= 0.5 ? 'right' : 'wrong ' + e.rateBrpm;
+        });
+      }
+      var all6 = (w) => JSON.stringify([w, w, w, w, w, w]);
+      [12, 15, 20].forEach(function (b) {
+        T.eq('4 rows in each second with 20 ms of stamp jitter keep ' + b + ' /min, 6 seeds', JSON.stringify(jitterRates(4, 20, b, 2)), all6('right'));
+      });
+      T.eq('…and with 40 ms of jitter', JSON.stringify(jitterRates(4, 40, 15, 2)), all6('right'));
+      // 3.95 is inside the tolerance and under twice the corner: a filter designed at that rate gives a wrong rate.
+      T.eq('3.95 rows in each second give the correct rate, not a wrong one', JSON.stringify(jitterRates(3.95, 20, 15, 2)), all6('right'));
+      [3.8, 2, 1].forEach(function (f) {
+        T.eq(f + ' rows in each second stay refused', JSON.stringify(jitterRates(f, 20, 15, 2)), all6('chest-rate-too-low'));
+      });
+      T.eq('jittered noise at 4 rows in each second has no rate', JSON.stringify(jitterRates(4, 20, 0, 20)), all6('no-periodicity'));
       var quick = night.slice(0, 2000).map((r, k) => ({ tMs: T0 + k * 5, x: r.x, y: r.y, z: r.z }));
       T.eq('10 s at 200 Hz is too short, not unstamped', JSON.stringify(rateOf(quick, 10)), '[null,null,null,"span-shorter-than-window"]');
 
