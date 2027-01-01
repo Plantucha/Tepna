@@ -343,6 +343,12 @@ td.ok{color:var(--green)!important}td.warn{color:var(--amber)!important}td.bad{c
 .hx-pop { display:none; margin-top:4px; padding:8px 10px; border:1px solid var(--border, #8884); border-radius:6px; }
 .hx-info:hover .hx-pop, .hx-info:focus .hx-pop, .hx-info:focus-within .hx-pop { display:block; }
 @media print { .hx-pop { display:block; } .hx-info-how { display:none; } }
+/* The five number cards and the night chart stay together on page 1. Letter paper is 67 px shorter than A4, so the cards and the row names lose their empty space here. */
+@media print {
+  body.dx-paper main #ovTiles { grid-auto-rows:auto; gap:10px; margin-bottom:12px; }
+  body.dx-paper main #ovTiles .ov-tile { min-height:0; padding:9px 12px; }
+  body.dx-paper main #nightTl .tl-name { padding-top:3px; padding-bottom:3px; }
+}
 </style>
 <link rel="stylesheet" href="dex-ui.css">
 <link rel="stylesheet" href="dex-forms.css">
