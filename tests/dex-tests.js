@@ -256628,6 +256628,24 @@
           var r = run(mixed(c[0], c[1]));
           T.eq(d[0] + ' · ' + c[0] + ' dips each 20 s and ' + c[1] + ' surges each 60 s', r.events.length + ' surges, ' + r.index + ' ' + r.reason, c[2]);
         });
+        // four dips with steps of 15, 24 and 15 s are no train: 24 is more than 1.5 times 15
+        var steps = function (gaps) {
+          var starts = [600];
+          gaps.forEach(function (g) {
+            starts.push(starts[starts.length - 1] + g);
+          });
+          return beats(function (t) {
+            for (var i = 0; i < starts.length; i++) {
+              var x = t - starts[i];
+              if (x >= 0 && x < 15) return 62 - 14 * Math.sin((2 * Math.PI * x) / 15);
+            }
+            return 62;
+          });
+        };
+        var evenSteps = run(steps([18, 18, 18])),
+          uneven = run(steps([15, 24, 15]));
+        T.eq(d[0] + ' · CONTROL · four dips with steps of 18 s are a fast train', evenSteps.index + ' ' + evenSteps.reason, 'null surges-less-than-25-s-apart');
+        T.eq(d[0] + ' · four dips with steps of 15, 24 and 15 s are no train', uneven.index + ' ' + uneven.reason, '0 null');
         // the two known limits compare with the truth, so a later repair must change the guide
         var a = run(even(8, 18)),
           b = run(even(5, 24));
@@ -256689,6 +256707,19 @@
       );
       T.ok('CHANGE · the text of the card does not say that the surges ease', !/eases|stable|escalates/.test(E.surgeEscalation(slow, 10800, 0, axis, null, dips.concat(8200)).label));
 
+      // an axis that opens at 1,800 s: its thirds are 3,000 s long and end at 4,800, 7,800 and 10,800 s
+      var late = axis.slice(1800),
+        lateSlow = at(1900, 4700, 40).concat(at(4900, 5300, 40), at(7900, 10700, 40)),
+        lateChange = function (fast) {
+          var c = E.surgeEscalation(lateSlow, 9000, 1800, late, null, fast);
+          return c.perHourThirds
+            .map(function (v) {
+              return v === null ? 'none' : 'rate';
+            })
+            .join();
+        };
+      T.eq('CHANGE · an axis that opens late: a fast train at the end of the middle third belongs to the middle third', lateChange(secs(at(7400, 7790, 20))), 'rate,none,rate');
+
       // a real count: surges each 40 s, and dips each 20 s for 30 minutes of the last third
       var long = { nn: [], tt: [] };
       for (var u = 0.5; u < 10800; ) {
@@ -256707,6 +256738,29 @@
       };
       T.ok('CHANGE · CONTROL · in the last third the fast dips outnumber the surges', inLast(count.fastDips) > inLast(secs(count.events)), inLast(count.fastDips) + ' ' + inLast(secs(count.events)));
       T.eq('CHANGE · …so the night keeps its index and has no change', esc.escalationPct + ' ' + esc.escalationReason + ' ' + esc.perHourThirds[2], 'null surges-less-than-25-s-apart null');
+
+      // the same beats, and the rate has no usable value for 60 s inside the fast train
+      var marksOf = function (bad) {
+          var none = function () {
+            return long.tt.map(function () {
+              return 0;
+            });
+          };
+          var lost = long.tt.map(function (x) {
+            return bad && x > 9300 && x < 9360 ? 1 : 0;
+          });
+          return { corrected: lost, noTrust: lost, removed: none(), dropouts: [] };
+        },
+        near = function (v) {
+          return v.filter(function (x) {
+            return x >= 9300 - 55 && x < 9360 + 30;
+          }).length;
+        },
+        readAll = E.detectCVHR(long.nn, long.tt, u, null, marksOf(false)),
+        readPart = E.detectCVHR(long.nn, long.tt, u, null, marksOf(true));
+      T.ok('NOISE · CONTROL · with each second read, fast dips lie there', near(readAll.fastDips) >= 5, near(readAll.fastDips));
+      T.eq('NOISE · a fast dip beside a second with no usable rate does not count', near(readPart.fastDips), 0);
+      T.ok('NOISE · …and the fast dips far from it still count', readPart.fastDips.length > 40, readPart.fastDips.length);
 
       var windows = [
           { tMin: 0, plv: 0.2 },
