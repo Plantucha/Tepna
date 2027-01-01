@@ -947,9 +947,7 @@
     hr: { label: 'Pulse HR', unit: 'bpm', badBelow: 40, okHi: 90, warnHi: 100, else: 'bad' },
     analyzablePct: { label: '% Analyzable', unit: '%', ok: 90, warn: 75, else: 'bad' },
     correctionRate: { label: 'Correction', unit: '%', okBelow: 5, warnBelow: 12, else: 'bad' },
-    /* SDNN had two limit pairs: from 50 and from 30 on the tile and the table, above 50 and above 35
-       on the hero and the bench card. One pair now, read by `PPGProfile.sdnnBand` (Lark M1, #20332). */
-    sdnn: { label: 'SDNN', unit: 'ms', ok: 50, warn: 30, else: 'bad' },
+    /* SDNN and pNN50 have no row, because no published limit fits them (#32975, #33000). */
     /* The rMSSD has NO flat limit. It takes no grade at all: `PPGProfile.rmssdGrade` names
        why, and the age estimate of the app has no source (Tern #25157 section 3). The pair 30 and 20 stood here
        until the HRV Score left the page, and after that no line read it (Tern #20964). */

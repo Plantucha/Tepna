@@ -1208,6 +1208,13 @@
       "container": "Scientific Data",
       "verifiedOn": "2026-12-19"
     },
+    "10.1371/journal.pone.0118308": {
+      "firstAuthor": "Voss",
+      "year": "2015",
+      "container": "PLOS ONE",
+      "verifiedOn": "2026-12-31",
+      "resolver": "api.crossref.org (author-time, by hand)"
+    },
     "10.1371/journal.pdig.0000585": {
       "firstAuthor": "Charlton",
       "year": "2025",
