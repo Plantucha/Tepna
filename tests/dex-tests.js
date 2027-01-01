@@ -256637,7 +256637,7 @@
           return beats(function (t) {
             for (var i = 0; i < starts.length; i++) {
               var x = t - starts[i];
-              if (x >= 0 && x < 15) return 62 - 14 * Math.sin((2 * Math.PI * x) / 15);
+              if (x >= 0 && x < 13) return 62 - 18 * Math.sin((2 * Math.PI * x) / 13);
             }
             return 62;
           });
