@@ -70101,6 +70101,11 @@
       T.eq('epoch 24 sits on the record clock, 720 s after the start', rD.hypnogram[24] ? rD.hypnogram[24].tMs - rD.hypnogram[0].tMs : null, 720000);
       var xD = D.buildNodeExport(rD);
       T.eq('the export states the placement and the gap', JSON.stringify(xD.quality.recordTime), JSON.stringify({ placed: 'onsets', reason: null, gapCount: 1, gapSec: 637 }));
+      T.eq(
+        'a loaded export keeps the declared gap',
+        JSON.stringify(D.loadOwnExport(xD).view.recordTime),
+        JSON.stringify({ continuity: 'D', placed: 'onsets', reason: null, gapCount: 1, gapSec: 637 })
+      );
 
       /* The start of a continuous file has a fraction too (row
          2026-12-24-a-continuous-edf-loses-the-start-fraction-in-eegdex). */
@@ -231941,6 +231946,126 @@
         return [l.blocks.map((b) => b.a / H + '-' + b.b / H).join(), l.absent.map((g) => g.a / H + '-' + g.b / H + ' ' + g.reason).join(), l.value(41 * H + 5), l.value(45 * H + 5)].join(' | ');
       };
       T.eq('9 · the bar of a stretch stops at each gap, and the line reads no number there', bars(js), '10-40,44-71,91-110 | 115-118 no-stretch-power,40-44 signal-absent,71-91 no-link |  | 50.0');
+
+      /* The five audit repairs (board #32601). Each made night goes through the export and back, so the loaded
+         page is held to the live one. */
+      var E = env.EEGDSP;
+      if (!E || typeof E.loadOwnExport !== 'function') T.skip('11 · the audit repairs', 'eegdex-dsp.js is not executed by this lane');
+      else {
+        var reload = (src, s) => {
+          var q = page(src);
+          q.P.render(E.loadOwnExport(JSON.parse(JSON.stringify(E.buildNodeExport(s)))).view, null, true);
+          return q;
+        };
+        var titleAndRow = (q) => q.els.ovCover.textContent + ' | ' + (/It has [^.]*\.\d min[^.]*\./.exec(row(q, NAMES[0])) || [''])[0];
+        /* Two declared gaps of 110 s in all. Only three whole epochs hold no sample, and they are neighbours. */
+        var twoGaps = (time) => {
+          var s = made({ recordTime: time });
+          s.hypnogram.forEach((e, i) => {
+            e.tMs = t0 + i * H * 1000;
+            if (i === 43) Object.assign(e, { stage: 'light', conf: 0.5, deepScore: 0.25, absentReason: null });
+          });
+          return s;
+        };
+        var declared = { continuity: 'D', placed: 'onsets', reason: null, gapCount: 2, gapSec: 110 };
+        T.eq('11 · the title line and the summary use the two declared gaps', titleAndRow(facts(js, twoGaps(declared))), '48.2 min with signal · 1.8 min without | It has 2 gaps, 1.8 min in all.');
+        T.eq('11 · a loaded export says the same', titleAndRow(reload(js, twoGaps(declared))), titleAndRow(facts(js, twoGaps(declared))));
+        T.eq('11 · a file that declares no gap keeps the count of its epochs', titleAndRow(facts(js, twoGaps(null))), '48.5 min with signal · 1.5 min without | It has one gap of 1.5 min.');
+        T.eq(
+          '11 · a file whose record times are unreadable keeps the count of its epochs',
+          titleAndRow(facts(js, twoGaps({ continuity: 'D', placed: 'end-to-end', reason: 'record-onset-unreadable', gapCount: 0, gapSec: 0 }))),
+          titleAndRow(facts(js, twoGaps(null)))
+        );
+
+        /* A night of one stage word (or none), with the answers of the engine itself. */
+        var oneStage = (word) => {
+          var s = made(),
+            sig = new Float64Array(100 * H * 100);
+          for (var i = 0; i < sig.length; i++) sig[i] = 20 * Math.sin((2 * Math.PI * 10 * i) / 100) + 15 * Math.sin((2 * Math.PI * 2 * i) / 100);
+          s.hypnogram.forEach((e) => {
+            e.stage = word;
+            e.absentReason = word ? null : 'stage-net-refused';
+          });
+          s.spindles = E.detectSpindles(sig, 100, s.hypnogram);
+          s.swa = E.swaTrend(
+            s.hypnogram.map(() => ({ abs: { delta: 10 } })),
+            s.hypnogram.map((e) => e.stage)
+          );
+          return s;
+        };
+        var counted = (s) => {
+          var x = E.buildNodeExport(s).sleep;
+          return [x.spindlePopulation.detections, x.swaPopulation.stretches, x.spindlePopulation.coveredMin, x.spindleReason, x.swaReason];
+        };
+        var waveCards = (q) => text(q.els.wavesTiles.innerHTML);
+        var bare0 = oneStage(null),
+          awake = oneStage('wake');
+        T.eq('12 · with no stage, no epoch was searched and no stretch was counted', counted(bare0), [null, null, 0, 'no-staged-epoch', 'no-staged-epoch']);
+        T.eq('12 · with stages and no NREM sleep, the search is absent and the stretches are a counted 0', counted(awake), [null, 0, 0, 'no-staged-nrem-epoch', 'no-sleep-onset']);
+        T.eq(
+          '12 · CONTROL · a searched night with no spindle keeps its counted 0',
+          E.detectSpindles(
+            new Float64Array(3000).map((_, i) => 20 * Math.sin((2 * Math.PI * 2 * i) / 100)),
+            100,
+            [{ stage: 'light' }]
+          ).population.detections,
+          0
+        );
+        T.ok(
+          '12 · the page shows a dash with its reason for the search, and 0 min with the same reason for the time',
+          /Spindle detections\[Spindles\] — [^[]*no epoch was scored light or deep/.test(waveCards(facts(js, awake))) &&
+            /NREM time used\[Hypnogram\] 0\.0 min [^[]*no epoch was scored light or deep/.test(waveCards(facts(js, awake))) &&
+            /NREM stretches\[SWA Decay\] 0 /.test(waveCards(facts(js, awake))),
+          waveCards(facts(js, awake))
+        );
+        T.ok('12 · with no stage the stretches are a dash with their reason', /NREM stretches\[SWA Decay\] — [^[]*no epoch has a stage/.test(waveCards(facts(js, bare0))), waveCards(facts(js, bare0)));
+        T.eq(
+          '12 · a loaded export keeps each number and the reason of each absent one',
+          [bare0, awake].map((s) => waveCards(reload(js, s))),
+          [bare0, awake].map((s) => waveCards(facts(js, s)))
+        );
+
+        /* An export of an earlier build wrote 0 where nobody searched or counted. */
+        var fromOlder = (s, reason) => {
+          var x = JSON.parse(JSON.stringify(E.buildNodeExport(s)));
+          x.sleep.spindlePopulation.detections = 0;
+          x.sleep.swaPopulation.stretches = 0;
+          if (reason) x.sleep.swaReason = reason;
+          var q = page(js);
+          q.P.render(E.loadOwnExport(x).view, null, true);
+          return waveCards(q);
+        };
+        T.eq(
+          '12 · an older file with no stage shows the two dashes with their reasons',
+          [fromOlder(bare0), fromOlder(bare0, 'no-sleep-onset')],
+          [waveCards(facts(js, bare0)), waveCards(facts(js, bare0))]
+        );
+        T.eq('12 · an older file of a night of wake keeps its counted 0 stretches', fromOlder(awake), waveCards(facts(js, awake)));
+        var searched = oneStage('light');
+        searched.spindles = Object.assign({}, searched.spindles, { spindles: [], population: Object.assign({}, searched.spindles.population, { detections: 0 }) });
+        T.ok(
+          '12 · an older file with a search and no spindle keeps its 0',
+          searched.spindles.population.eligibleEpochs === 100 && /Spindle detections\[Spindles\] 0 /.test(fromOlder(searched)),
+          fromOlder(searched)
+        );
+
+        /* The confidence lane of a loaded export. Epochs 40 to 43 have no stage and no confidence. */
+        var confLane = (q) => {
+          var l = q.made.stagesTl.lanes.filter((x) => x.id === 'conf')[0].make();
+          return [l.value(5), l.value(41 * H + 5), l.absent.map((g) => g.reason).join()].join(' | ');
+        };
+        T.eq('13 · the confidence lane of a loaded export is the live lane', confLane(reload(js, made())), confLane(facts(js)));
+        T.eq('13 · it has its number, and a dash in the lost epochs', confLane(reload(js, made())), '0.50 |  | signal-absent,no-link');
+        var older = JSON.parse(JSON.stringify(E.buildNodeExport(made())));
+        older.sleep.hypnogram.forEach((e) => {
+          delete e.conf;
+        });
+        var old = page(js);
+        old.P.render(E.loadOwnExport(older).view, null, true);
+        T.eq('13 · an older export has no confidence, and its lane says so', confLane(old).split(' | ').slice(0, 2), ['', '']);
+        T.ok('13 · the reason of the older lane has words', /not-in-export/.test(confLane(old)) && !!old.made.stagesTl.words['not-in-export'], confLane(old));
+        T.eq('14 · a stage that the night does not hold has its reason in words', env.EEGUI.RESULT_WHY['no-epoch-of-stage'], 'this night has no epoch of this stage');
+      }
 
       /* The spectrogram: a column averages some epochs, so a short gap needs its own mark. */
       var spectro = (gapAt, len, jump) => {

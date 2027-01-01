@@ -693,7 +693,9 @@
   var SWA_MIN_EPOCHS = 4; // 2 min of staged NREM, under which a stretch's median is not a stretch
 
   function swaTrend(bands, stages) {
-    var out = { periods: [], decayPctPerPeriod: null, fit: null, reason: null, population: { stretches: 0, measured: 0, excluded: 0 } };
+    var out = { periods: [], decayPctPerPeriod: null, fit: null, reason: null, population: { stretches: null, measured: 0, excluded: 0 } };
+    /* A count of stretches needs stages. With no stage at all the count is absent, and a night of wake or of
+       REM alone holds 0 stretches, which is a count. */
     if (!bands || !bands.length || !stages || stages.length !== bands.length) {
       out.reason = 'no-epoch-bands';
       return out;
@@ -715,6 +717,7 @@
       })
         ? 'no-sleep-onset'
         : 'no-staged-epoch';
+      if (out.reason === 'no-sleep-onset') out.population.stretches = 0;
       return out;
     }
     /* The stretch boundaries: onset, then every REM period's end, closing at the next REM start or
@@ -1724,7 +1727,8 @@
         stageCoveredMin: { light: 0, deep: 0 },
         stageEpochs: { light: 0, deep: 0 },
         excludedByHole: 0,
-        detections: 0,
+        /* Null until an epoch is searched: a 0 says that the search ran and found none. */
+        detections: null,
         stagedEpochs: 0,
         shortEpochs: 0,
         noBaselineEpochs: 0,
@@ -1862,7 +1866,7 @@
       }
     }
     flushRuns();
-    out.population.detections = out.spindles.length;
+    if (out.population.eligibleEpochs) out.population.detections = out.spindles.length;
     out.population.eligibleMin = +((out.population.eligibleEpochs * EPOCH_SEC) / 60).toFixed(2);
     out.population.coveredMin = +(coveredN / fs / 60).toFixed(2);
     out.population.stageCoveredMin.light = +(stageCoveredN.light / fs / 60).toFixed(2);
@@ -3412,6 +3416,8 @@
             epoch: e.epoch == null ? null : e.epoch,
             tMs: e.tMs,
             stage: e.stage,
+            /* The confidence of the model in its stage, so a re-loaded export draws the same lane. */
+            conf: e.conf == null ? null : e.conf,
             deepScore: e.deepScore == null ? null : e.deepScore,
             absentReason: e.absentReason || null
           };
@@ -3534,7 +3540,17 @@
       q = (el && el.quality) || {},
       spm = sl.spindlesPerMin || null,
       /* Three counts, or nothing: a changed file can hold a number or a text here. */
-      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null;
+      swp = sl.swaPopulation && typeof sl.swaPopulation === 'object' && !Array.isArray(sl.swaPopulation) ? sl.swaPopulation : null,
+      /* An older export wrote 0 for a search that never ran and for stretches that nobody counted. Such a
+         0 is an absent value here. Before `no-staged-epoch` existed, a night with no stage said
+         `no-sleep-onset`, so its own stages decide. */
+      spp = sl.spindlePopulation,
+      staged =
+        Array.isArray(sl.hypnogram) &&
+        sl.hypnogram.some(function (e) {
+          return !!e && e.stage != null;
+        }),
+      noStretchCount = sl.swaReason === 'no-staged-epoch' || sl.swaReason === 'no-epoch-bands' || (sl.swaReason === 'no-sleep-onset' && !staged);
     return {
       _reviewMode: true,
       _fromExport: true,
@@ -3573,7 +3589,7 @@
         density: eegKeep(sl.spindleDensity),
         byStage: spm ? { light: eegKeep(spm.light), deep: eegKeep(spm.deep) } : null,
         reason: eegKeep(sl.spindleReason),
-        population: eegKeep(sl.spindlePopulation)
+        population: spp && spp.eligibleEpochs === 0 ? Object.assign({}, spp, { detections: null }) : eegKeep(spp)
       },
       swa: {
         decayPctPerPeriod: eegKeep(sl.swaDecayPctPerPeriod),
@@ -3582,7 +3598,7 @@
         /* An older export holds the measured stretches and not their population. The number of measured
            stretches is the length of that list. Nobody wrote how many were excluded, so that stays null. */
         population: swp
-          ? { stretches: eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
+          ? { stretches: noStretchCount ? null : eegKeep(swp.stretches), measured: eegKeep(swp.measured), excluded: eegKeep(swp.excluded) }
           : Array.isArray(sl.swaPeriods)
             ? { stretches: null, measured: sl.swaPeriods.length, excluded: null }
             : null
@@ -3601,6 +3617,8 @@
       recordsRead: eegKeep(q.recordsRead),
       numRecords: eegKeep(q.numRecords),
       t0Reason: eegKeep(q.t0Reason),
+      /* The gaps that an EDF+D file declared. The export carries this key for such a file only. */
+      recordTime: q.recordTime && typeof q.recordTime === 'object' && !Array.isArray(q.recordTime) ? Object.assign({ continuity: 'D' }, q.recordTime) : null,
       clockSeams: Array.isArray(q.clockSeams) ? q.clockSeams : null,
       streamLoss: q.streamLoss && typeof q.streamLoss === 'object' ? q.streamLoss : null,
       channelRule: eegKeep(q.channelRule),

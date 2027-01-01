@@ -42,6 +42,7 @@
         "epoch": 0,
         "tMs": 1767308400000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -49,6 +50,7 @@
         "epoch": 1,
         "tMs": 1767308430000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -56,6 +58,7 @@
         "epoch": 2,
         "tMs": 1767308460000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -63,6 +66,7 @@
         "epoch": 3,
         "tMs": 1767308490000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -70,6 +74,7 @@
         "epoch": 4,
         "tMs": 1767308520000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -77,6 +82,7 @@
         "epoch": 5,
         "tMs": 1767308550000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -84,6 +90,7 @@
         "epoch": 6,
         "tMs": 1767308580000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -91,6 +98,7 @@
         "epoch": 7,
         "tMs": 1767308610000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -98,6 +106,7 @@
         "epoch": 8,
         "tMs": 1767308640000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -105,6 +114,7 @@
         "epoch": 9,
         "tMs": 1767308670000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -112,6 +122,7 @@
         "epoch": 10,
         "tMs": 1767308700000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -119,6 +130,7 @@
         "epoch": 11,
         "tMs": 1767308730000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -126,6 +138,7 @@
         "epoch": 12,
         "tMs": 1767308760000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -133,6 +146,7 @@
         "epoch": 13,
         "tMs": 1767308790000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -140,6 +154,7 @@
         "epoch": 14,
         "tMs": 1767308820000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -147,6 +162,7 @@
         "epoch": 15,
         "tMs": 1767308850000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -154,6 +170,7 @@
         "epoch": 16,
         "tMs": 1767308880000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -161,6 +178,7 @@
         "epoch": 17,
         "tMs": 1767308910000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -168,6 +186,7 @@
         "epoch": 18,
         "tMs": 1767308940000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -175,6 +194,7 @@
         "epoch": 19,
         "tMs": 1767308970000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -182,6 +202,7 @@
         "epoch": 20,
         "tMs": 1767309000000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -189,6 +210,7 @@
         "epoch": 21,
         "tMs": 1767309030000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -196,6 +218,7 @@
         "epoch": 22,
         "tMs": 1767309060000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -203,6 +226,7 @@
         "epoch": 23,
         "tMs": 1767309090000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -210,6 +234,7 @@
         "epoch": 24,
         "tMs": 1767309120000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -217,6 +242,7 @@
         "epoch": 25,
         "tMs": 1767309150000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -224,6 +250,7 @@
         "epoch": 26,
         "tMs": 1767309180000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -231,6 +258,7 @@
         "epoch": 27,
         "tMs": 1767309210000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -238,6 +266,7 @@
         "epoch": 28,
         "tMs": 1767309240000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -245,6 +274,7 @@
         "epoch": 29,
         "tMs": 1767309270000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -252,6 +282,7 @@
         "epoch": 30,
         "tMs": 1767309300000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -259,6 +290,7 @@
         "epoch": 31,
         "tMs": 1767309330000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -266,6 +298,7 @@
         "epoch": 32,
         "tMs": 1767309360000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -273,6 +306,7 @@
         "epoch": 33,
         "tMs": 1767309390000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -280,6 +314,7 @@
         "epoch": 34,
         "tMs": 1767309420000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -287,6 +322,7 @@
         "epoch": 35,
         "tMs": 1767309450000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -294,6 +330,7 @@
         "epoch": 36,
         "tMs": 1767309480000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -301,6 +338,7 @@
         "epoch": 37,
         "tMs": 1767309510000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -308,6 +346,7 @@
         "epoch": 38,
         "tMs": 1767309540000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -315,6 +354,7 @@
         "epoch": 39,
         "tMs": 1767309570000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -322,6 +362,7 @@
         "epoch": 40,
         "tMs": 1767309600000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -329,6 +370,7 @@
         "epoch": 41,
         "tMs": 1767309630000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -336,6 +378,7 @@
         "epoch": 42,
         "tMs": 1767309660000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -343,6 +386,7 @@
         "epoch": 43,
         "tMs": 1767309690000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -350,6 +394,7 @@
         "epoch": 44,
         "tMs": 1767309720000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -357,6 +402,7 @@
         "epoch": 45,
         "tMs": 1767309750000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -364,6 +410,7 @@
         "epoch": 46,
         "tMs": 1767309780000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -371,6 +418,7 @@
         "epoch": 47,
         "tMs": 1767309810000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -378,6 +426,7 @@
         "epoch": 48,
         "tMs": 1767309840000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -385,6 +434,7 @@
         "epoch": 49,
         "tMs": 1767309870000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -392,6 +442,7 @@
         "epoch": 50,
         "tMs": 1767309900000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -399,6 +450,7 @@
         "epoch": 51,
         "tMs": 1767309930000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -406,6 +458,7 @@
         "epoch": 52,
         "tMs": 1767309960000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -413,6 +466,7 @@
         "epoch": 53,
         "tMs": 1767309990000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -420,6 +474,7 @@
         "epoch": 54,
         "tMs": 1767310020000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -427,6 +482,7 @@
         "epoch": 55,
         "tMs": 1767310050000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -434,6 +490,7 @@
         "epoch": 56,
         "tMs": 1767310080000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -441,6 +498,7 @@
         "epoch": 57,
         "tMs": 1767310110000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -448,6 +506,7 @@
         "epoch": 58,
         "tMs": 1767310140000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       },
@@ -455,6 +514,7 @@
         "epoch": 59,
         "tMs": 1767310170000,
         "stage": null,
+        "conf": null,
         "deepScore": null,
         "absentReason": "stage-net-refused"
       }
@@ -532,7 +592,7 @@
         "deep": 0
       },
       "excludedByHole": 0,
-      "detections": 0,
+      "detections": null,
       "stagedEpochs": 0,
       "shortEpochs": 0,
       "noBaselineEpochs": 0,
@@ -542,7 +602,7 @@
     "swaReason": "no-staged-epoch",
     "swaPeriods": [],
     "swaPopulation": {
-      "stretches": 0,
+      "stretches": null,
       "measured": 0,
       "excluded": 0
     },
