@@ -29105,8 +29105,15 @@
         c = String(c || '').replace(/'/g, '');
         if (c && codes.indexOf(c) < 0) codes.push(c);
       }
-      var ecReason = /dispHrReason = '([a-z-]+)'/.exec((env.sources || {})['ecgdex-dsp.js'] || '');
-      add(ecReason && ecReason[1]);
+      /* `hrv.time.hrReason` of ECGDex has two writers: the whole-record rate, by the line of `_epRate`, and
+         the rate of a long recording. Each one has to be found, or this leg reds. */
+      var ecLines = ((env.sources || {})['ecgdex-dsp.js'] || '').split('\n').filter(function (l) {
+        return /const reason = unread >= maxUnread|^ *dispHrReason = .*'/.test(l);
+      });
+      T.eq('reason codes · the two writers of the ECGDex heart rate reason are found', ecLines.length, 2);
+      ecLines.forEach(function (l) {
+        (l.match(/'[a-z]+(-[a-z]+)*'/g) || []).forEach(add);
+      });
       T.eq('reason codes · the page has words for each code of CPAPDex, MotionDex and the heart rate of ECGDex, and for no other', codes.sort(), Object.keys(P.REASONS).sort());
       var noRate = only('ECGDex', function (j) {
         j.hrv.time.hr = null;
@@ -29116,6 +29123,15 @@
         '#33310 · an ECGDex file with no heart rate: the page names the cause and prints no number',
         /most beats were replaced or removed/.test(noRate) && !/^\d/.test(cardOf(noRate, 'Heart rate') || ''),
         cardOf(noRate, 'Heart rate')
+      );
+      var fewBeats = only('ECGDex', function (j) {
+        j.hrv.time.hr = null;
+        j.hrv.time.hrReason = 'too-few-beats';
+      });
+      T.ok(
+        'an ECGDex file with too few readable beats: the page says so in words and prints no code',
+        /the ECG holds too few beats/.test(fewBeats) && !/too-few-beats/.test(fewBeats) && !/^\d/.test(cardOf(fewBeats, 'Heart rate') || ''),
+        cardOf(fewBeats, 'Heart rate')
       );
       var coded = function (node, block, key, c) {
         return only(node, function (j) {

@@ -81,6 +81,7 @@
     'slower-period': 'the chest movement repeats too slowly',
     'low-confidence': 'the app was not sure of a rate',
     'untrusted-beats': 'most beats were replaced or removed',
+    'too-few-beats': 'the ECG holds too few beats',
     'too-few-chest-rows': 'the chest recording has too few rows',
     'chest-stamps-absent': 'too few chest rows have a time',
     'chest-stamps-not-increasing': 'the chest times do not go forward',
