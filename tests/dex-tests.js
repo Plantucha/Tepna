@@ -234861,8 +234861,10 @@
       if (!ready) return;
       var UNIT = env.GluDisp.isMmol() ? 'mmol' : 'mgdl';
       var onPaper = false;
+      var wide = 0;
       function page(src) {
-        var els = {},
+        var resized = [],
+          els = {},
           lanes = {};
         var doc = {
           readyState: 'complete',
@@ -234899,9 +234901,11 @@
           GlucoRegistry: env.GlucoRegistry,
           escapeHTML: env.escapeHTML,
           evBadge: (l) => '[' + l + ']',
-          innerWidth: 1400,
+          innerWidth: wide || 1400,
           location: { hash: '' },
-          addEventListener: function () {},
+          addEventListener: (k, fn) => {
+            if (k === 'resize') resized.push(fn);
+          },
           matchMedia: () => ({ matches: false, addEventListener: function () {} }),
           DexTimeline: Object.assign({}, env.DexTimeline, {
             create: function (o) {
@@ -234919,7 +234923,7 @@
         new Function('window', 'document', parts)(w, doc); // it takes the mark of this window
         new Function('window', 'document', around)(w, doc);
         new Function('window', 'document', src)(w, doc);
-        return { P: w.GluPages, els: els, lanes: lanes };
+        return { P: w.GluPages, els: els, lanes: lanes, win: w, resized: resized };
       }
       /* Four days at 5 minutes from 2026-06-08 00:00. Day 2 has no reading from 10:00 to 13:00. Each day has
          a rise after 08:00 and one after 19:00. */
@@ -235363,6 +235367,48 @@
           pg.lanes.on.click({ target: { closest: (q) => (q === '[data-gl-rows]' ? { dataset: { glRows: '-1' } } : null) } });
           T.eq('18 · the button of the rows moves the table with them', hoursOf(pg.els.glHoursHost.innerHTML).join(), above(pg.els.glRowsHost.innerHTML).join());
           T.ok('18 · CONTROL · that button moved the rows', above(pg.els.glRowsHost.innerHTML).join() !== last18.join(), '');
+
+          /* The day names under the whole record. The text is 11 px, and 12 px below 720 px, at each width of the chart.
+             So a name of 62 px covers more units of a smaller chart. The widths are those of the built page. */
+          var days19 = (n) => {
+            var x = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
+            for (var i19 = 0; i19 < n * 96; i19++) {
+              x.tMs.push(T0 + i19 * 900000);
+              x.vMgdl.push(100 + Math.round(8 * Math.sin(i19 / 9)));
+            }
+            return D.analyze(x, null, {});
+          };
+          var names19 = (h) => (h.match(/<text[^>]*>[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}</g) || []).map((x) => [+x.match(/x="([\d.]+)"/)[1], /anchor="end"/.test(x)]);
+          // the smallest space between two names, and the space to the right edge, in px of the page
+          var gap19 = (h, px) => {
+            var W19 = +h.match(/data-gl-strip="\S+ \S+ (\d+)/)[1],
+              half = (31 * W19) / px,
+              c = names19(h).map((x) => (x[1] ? x[0] - half : x[0]));
+            return c.length < 2 ? -99 : (Math.min(W19 - c[c.length - 1] - half, ...c.slice(1).map((x, j) => x - c[j] - 2 * half)) * px) / W19;
+          };
+          var strip19 = (x) => x.els.glDays.innerHTML.match(/data-gl-strip=[\s\S]*?<\/svg>/)[0];
+          var R19 = [9, 10, 12, 14, 20, 30, 45, 60, 90].map((n) => [n, days19(n)]);
+          var tight19 = (px) => R19.map((x) => [x[0], Math.round(gap19(strip19(draw(js, x[1], [])), px))]).filter((x) => x[1] < 2);
+          onPaper = true;
+          T.eq('19 · on paper no two day names touch, from 9 to 90 days', JSON.stringify(tight19(662)), '[]');
+          onPaper = false;
+          for (var v19 of [
+            [320, 258],
+            [390, 328],
+            [600, 538],
+            [720, 646],
+            [1050, 976],
+            [1440, 1107]
+          ]) {
+            wide = v19[0];
+            T.eq('19 · in a window of ' + v19[0] + ' px no two day names touch', JSON.stringify(tight19(v19[1])), '[]');
+          }
+          var p19 = draw(js, R19[3][1], []),
+            wide19 = names19(strip19(p19)).length;
+          p19.win.innerWidth = 800;
+          for (var f19 of p19.resized) f19();
+          T.eq('19 · a window of 14 days that gets narrower shows each second name', wide19 + ' ' + names19(strip19(p19)).length, '14 7');
+          wide = 0;
 
           /* A reading each 7 minutes can put nine readings in one hour. The hour still has 60 minutes. */
           var seven = { tMs: [], vMgdl: [], unit: 'mg/dL', t0Ms: T0, source: 'synthetic' };
