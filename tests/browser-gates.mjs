@@ -958,11 +958,18 @@ const paintedShapes = (pdf) => {
   return n;
 };
 async function lostInk(page) {
-  const sheet = (printBackground) => page.pdf({ format: 'Letter', printBackground });
-  const full = paintedShapes(await sheet(true)),
-    plain = paintedShapes(await sheet(false));
-  if (!full) return ['the print holds no painted shape to count'];
-  return plain === full ? [] : [`a print without background graphics loses ${full - plain} of ${full} painted shapes`];
+  const count = async (printBackground) => paintedShapes(await page.pdf({ format: 'Letter', printBackground }));
+  /* The census before this ends at the width of the paper, and the next print can draw the charts again for the screen.
+     So the plain print stands between two full prints, and it counts only when those two agree. */
+  let full = await count(true);
+  for (let i = 0; i < 4; i++) {
+    const plain = await count(false),
+      again = await count(true);
+    if (!again) return ['the print holds no painted shape to count'];
+    if (again === full) return plain === full ? [] : [`a print without background graphics loses ${full - plain} of ${full} painted shapes`];
+    full = again;
+  }
+  return ['the page changes from print to print, so no count of its painted shapes stands'];
 }
 
 /* THE PAGE SWITCH of an app with a menu. Each entry of the phone rail must open its own page, show
