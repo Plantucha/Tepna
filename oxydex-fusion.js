@@ -487,15 +487,16 @@ function _oxyChanceText(expected, p, reason, sep) {
 function _oxyNum(v) {
   return typeof v === 'number' && isFinite(v) ? v : null;
 }
-/* Kestrel #33105, Tern #33115 — the ECG resting floor and, when there is none, why, for the card and the
-   export. A night floor counts with or without a named source. `restingHR` counts only when the file names
-   this record as its source (`restingHRBasis: 'record'`): a typed rate, a rate of an earlier recording, a
-   held floor plus 8 and a session mean are not a floor of this night. The reasons are fixed texts. */
+/* Kestrel #33292, Tern #33291 — the ECG resting floor and, when there is none, why, for the card and the
+   export. Only the night floor of the file counts. `restingHR` is never a floor: without a night floor,
+   even a rate of this record (`restingHRBasis: 'record'`) is the mean of a short recording. The source
+   that the file names picks the reason. The reasons are fixed texts, so no word of the file is printed. */
 function _oxyEcgFloor(pz) {
   var p = pz || {},
     night = _oxyNum(p.restingHRNocturnalFloor),
     rest = _oxyNum(p.restingHR),
     why = {
+      record: 'the ECG file gives the mean rate of its recording, not a floor',
       profile: 'the resting rate of the ECG file is a typed value',
       detected: 'the resting rate of the ECG file comes from an earlier recording',
       'floor-held': 'the ECG file gives its HR floor plus 8, not a resting rate',
@@ -503,7 +504,6 @@ function _oxyEcgFloor(pz) {
     };
   if (night > 0) return { floor: night, reason: null };
   if (!(rest > 0)) return { floor: null, reason: 'the ECG file gives no resting rate' };
-  if (p.restingHRBasis === 'record') return { floor: rest, reason: null };
   if (p.restingHRBasis == null) return { floor: null, reason: 'the ECG file does not name the source of its resting rate' };
   return {
     floor: null,
