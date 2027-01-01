@@ -33,7 +33,8 @@
     'implausible-span': 'the times of the recording are not plausible',
     'low-sqi': 'beat quality too low',
     'clock-seam': 'the clock jumps here',
-    'non-finite-samples': 'samples that are not numbers'
+    'non-finite-samples': 'samples that are not numbers',
+    'fewer-than-3-windows-with-a-rate': 'fewer than 3 windows of 5 minutes have a heart rate'
   };
   const why = (code) => reasonText(WORDS, code);
 
@@ -60,7 +61,7 @@
     const ep = r.epochs || [];
     const has = ep.filter((e) => fin(e[key])).map((e) => win(e));
     /* A window with other values but not this one, and a window that the analysis refused with its reason. */
-    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, 'no value for this window'));
+    const out = ep.filter((e) => !fin(e[key])).map((e) => win(e, (key === 'hr' && e.hrReason) || 'no value for this window'));
     for (const e of r.epochsRefused || []) out.push(win(e, e.reason));
     return out.concat(gaps(has.concat(out), total, () => 'no full 5-minute window')).sort((x, y) => x.a - y.a);
   }
@@ -362,14 +363,16 @@
     const wins = r.dispBasis === 'epoch-median',
       n = (k) => (r.epochs || []).filter((e) => fin(e[k])).length,
       from = (k) => (wins ? `the median of ${some(n(k), 'five-minute window', 'five-minute windows')}` : 'from the whole recording');
-    const own = fin(r.dispHr),
+    const own = fin(r.dispHr) || !!r.dispHrReason,
       list = [
         ['Heart rate', 'Mean HR', own ? r.dispHr : r.hr, 'bpm', own ? from('hr') : 'from the whole recording'],
         ['rMSSD', 'rMSSD', r.dispRm, 'ms', from('rmssd')]
       ];
     const has = list.filter((q) => fin(q[2])),
       same = has.length === 2 && has[0][4] === has[1][4];
-    const out = list.map(([name, , v, unit, basis]) => (fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc(r.hrvAbsentReason || NONE)}.`));
+    const out = list.map(([name, , v, unit, basis]) =>
+      fin(v) ? `${name} is ${v} ${unit}${same ? '' : `, ${basis}`}.` : `${name} is unmeasured: ${esc((name === 'Heart rate' && r.dispHrReason && why(r.dispHrReason)) || r.hrvAbsentReason || NONE)}.`
+    );
     if (same) out.push(`${wins ? 'Each one is' : 'Both are'} ${has[0][4]}.`);
     if (has.length && r.hrvLowConfidence) out.push(`Low confidence: ${esc(r.hrvLowConfidenceReason || NONE)}.`);
     return { say: out.join(' '), tag: has.length ? 'Measured' : null, ev: has.flatMap((q) => [q[0], q[1]]) };

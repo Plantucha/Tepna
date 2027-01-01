@@ -142,6 +142,10 @@ export function exportsOf(files, sel = 0) {
   const ev = j.ganglior_events || [];
   const special = {
     epochs: () => (j.timeseries?.epochs || []).length,
+    /* A window with too many unread seconds has no rate, and a partly read window names its seconds. */
+    epochsRate: () => (j.timeseries?.epochs || []).filter((e) => e.hr != null).length,
+    epochsNoRate: () => (j.timeseries?.epochs || []).filter((e) => e.hrReason).length,
+    epochsPartRate: () => (j.timeseries?.epochs || []).filter((e) => e.hr != null && e.hrReadSec != null).length,
     'events.length': () => ev.length,
     beatsFound: () => j.quality?.mainWave?.nBeats,
     'trend.length': () => (j.morphology?.qtcTrend || []).length,
@@ -384,8 +388,8 @@ export const rules = [
   { at: /#nightSummary/, t: /longer than (\d+) s/, skip: 'limit' },
   {
     at: /#nightSummary/,
-    t: R('^Heart rate is #N bpm\\. rMSSD is #N ms\\.(?: Each one is the median of #N five-minute windows)?'),
-    to: ['j:hrv.time.hr', 'j:hrv.time.rmssd', 'j:recording.epochs5min']
+    t: R('^Heart rate is #N bpm(?:, the median of #N five-minute windows?)?\\. rMSSD is #N ms(?:, the median of #N five-minute windows?)?\\.(?: Each one is the median of #N five-minute windows?)?'),
+    to: ['j:hrv.time.hr', 'j:#epochsRate', 'j:hrv.time.rmssd', 'j:recording.epochs5min', 'j:#epochsRate']
   },
   { at: /#nightSummary/, t: R('only #N% of the record is analyzable'), to: [both('Analyzable')] },
   { at: /#nightSummary/, t: /limit (\d+)%/, skip: 'limit' },
@@ -659,6 +663,9 @@ export const rules = [
   // ── tiles of all metrics ──
   { at: /#trendBody.*mini-sub/, t: R('^median #N ms(?=$| · )'), to: ['j:hrv.time.rmssd'] },
   { at: /#trendBody.*mini-sub/, t: R('^median #N bpm(?=$| · )'), to: ['j:hrv.time.hr'] },
+  { at: /#trendBody.*mini-sub/, t: R('no rate in #N windows?:'), to: ['j:#epochsNoRate'] },
+  { at: /#trendBody.*how>summary/, t: R('^#N windows? with a rate from a part'), to: ['j:#epochsPartRate'] },
+  { at: /#trendBody.*how>p/, t: /(\d\d:\d\d): (\d+) s/, to: (x, m, T, g) => ['j:#epm|' + m[1] + '|' + (g === 1 ? 'hhmm' : 'hrReadSec')] },
   ...[
     [/^Rest HR/, ['j:personalization.restingHR', 'c:Resting HR']],
     [/^VO₂max/, both('VO₂max adj')],
@@ -680,7 +687,7 @@ export const rules = [
   ]
     .filter((x) => x[1])
     .map(([b, to]) => tile(/#kpiGrid.*kpi-val/, b, to)),
-  { at: /#kpiGrid/, box: /^Mean HR/, t: /^median of (\d+) of \d+ windows/, to: ['j:recording.epochs5min'] },
+  { at: /#kpiGrid/, box: /^Mean HR/, t: /^median of (\d+) of \d+ windows/, to: ['j:#epochsRate'] },
   { at: /#kpiGrid/, box: /^Ectopy/, t: R('^#N% · #N PVC, #N PAC'), to: ['j:#pvcpac%', 'j:morphology.ectopy.pvc', 'j:morphology.ectopy.pac'] },
   { at: /#kpiQuality/, box: /mean SQI/, t: R('^#N$'), to: [both('Mean SQI')] },
   { at: /#kpiQuality/, box: /beat coverage/, t: R('^#N%$'), to: ['j:quality.coveragePct'] },

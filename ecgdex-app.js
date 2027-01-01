@@ -1341,11 +1341,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         : sub;
 
   /* An absent surges index states its cause at each place that shows it. The words are those of the sleep card. */
+  const codeWords = (code) => (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
   const cvhrWhy = (r, sub) => {
     if (r.cvhr && Number.isFinite(r.cvhr.index) && r.longRec) return sub;
     if (!r.longRec) return 'unmeasured · the recording is too short for the surge search';
     const code = (r.cvhr && r.cvhr.reason) || 'the analysis stated no reason';
-    return 'unmeasured · ' + (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
+    return 'unmeasured · ' + codeWords(code);
   };
 
   function renderContext(r) {
@@ -1409,7 +1410,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     if (r.rhrBasis === 'floor-held') return 'HR floor plus 8, not a resting rate · ' + r.rhrHoldReason;
     if (r.rhrBasis === 'session-mean') return 'session mean, not a resting rate · ' + r.rhrHoldReason;
     if (r.rhrBasis === 'profile') return 'entered in the profile';
-    if (r.rhrBasis !== 'record') return 'no heart rate';
+    if (r.rhrBasis !== 'record') return 'no heart rate' + (r.rhrHoldReason ? ' · ' + r.rhrHoldReason : '');
     return r.hrFloor != null ? 'nocturnal floor + 8 (awake est)' : 'mean HR of the record';
   }
   /* True when this recording gave the rate, or the user entered it. */
@@ -1495,14 +1496,26 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
        value still rests on windows that were measured. A result that carries no refusal list states
        that, rather than letting a missing array read as a complete census. */
     const _nEpRefused = Array.isArray(r.epochsRefused) ? r.epochsRefused.length : null;
-    const _hrSub = !_epMed ? 'whole record' : _nEpScored == null || _nEpRefused == null ? 'median · windows not counted' : 'median of ' + _nEpScored + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
+    /* A scored window can have no rate (`hrReason`), and it does not count in this median. */
+    const _nHrAbsent = (r.epochs || []).filter((e) => e && e.hrReason).length;
+    const _hrSub = !_epMed
+      ? 'whole record'
+      : _nEpScored == null || _nEpRefused == null
+        ? 'median · windows not counted'
+        : 'median of ' + (_nEpScored - _nHrAbsent) + ' of ' + (_nEpScored + _nEpRefused) + ' windows';
     const _rmTile = rmGrade(r, r.dispRm);
     const items = personalized.concat([
       /* ∅ EVERY VALUE BELOW GOES THROUGH `pv` (Tern batch 68, rows A2 and A5). The tiles concatenated
          the raw field, so a refusal printed `nullms` or the word `null`, and a ladder with no null
          arm graded it `bad`. A tile of the HRV family carries its raw value in `hv`, and the grid prints the refusal's
          name as that tile's sub-line when `analyze` named one. */
-      { l: 'Mean HR', v: pv(r.dispHr, ' bpm'), hv: r.dispHr, sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · the analysis stated no reason', s: hrStat(r.dispHr) },
+      {
+        l: 'Mean HR',
+        v: pv(r.dispHr, ' bpm'),
+        hv: r.dispHr,
+        sub: Number.isFinite(r.dispHr) ? _hrSub : 'unmeasured · ' + (r.dispHrReason ? codeWords(r.dispHrReason) : 'the analysis stated no reason'),
+        s: hrStat(r.dispHr)
+      },
       {
         l: 'rMSSD' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispRm, ' ms'),
@@ -1775,6 +1788,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             .map((k) => `${k} ${_ser.byReason[k]}`)
             .join(', ')})`
         : '';
+      /* The rate has two causes of its own, beside the refused windows: no rate, and a rate from a part of the seconds. */
+      const _noHr = Object.keys(_ser.hrAbsent)
+        .sort()
+        .map((k) => `no rate in ${_ser.hrAbsent[k]} window${_ser.hrAbsent[k] === 1 ? '' : 's'}: ${codeWords(k)}`);
+      const _hrNote = _noHr.length ? ' · ' + _noHr.join(' · ') : '';
+      const _hrPart = _ser.hrPart.length
+        ? `<details class="how"><summary>${_ser.hrPart.length} window${_ser.hrPart.length === 1 ? '' : 's'} with a rate from a part of the seconds</summary><p>The rate leaves out beats near a second where most beats are replaced or removed. Start of each window, and the seconds behind its rate: ${_ser.hrPart.map((p) => `${nightX(r, (x) => (x / 60).toFixed(1) + 'h')(p.x)}: ${p.sec} s`).join(' · ')}.</p></details>`
+        : '';
       const _medWord = r.dispBasis === 'epoch-median' ? 'median' : 'whole record';
       $('trendBody').innerHTML =
         `<div class="mini-h">${evBadge('rMSSD')}rMSSD per 5-min epoch <span class="mini-sub">${_medWord} ${pv(r.dispRm, ' ms')}${_refNote}</span></div>` +
@@ -1787,7 +1808,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
           yfmt: (y) => y.toFixed(0) + ' ms'
         }) +
-        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}</span></div>` +
+        `<div class="mini-h" style="margin-top:10px">${evBadge('Mean HR')}Heart rate per epoch <span class="mini-sub">${_medWord} ${pv(r.dispHr, ' bpm')}${_refNote}${_hrNote}</span></div>` +
         UI.lineChart(hrPts, UI.COLORS.blue, {
           W: 680,
           H: 140,
@@ -1795,7 +1816,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
           med: r.dispHr,
           xfmt: nightX(r, (x) => (x / 60).toFixed(1) + 'h'),
           yfmt: (y) => y.toFixed(0) + ' bpm'
-        });
+        }) +
+        _hrPart;
       $('trendCard').style.display = 'block';
     } else $('trendCard').style.display = 'none';
     // CVHR
@@ -3209,7 +3231,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
-            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR'],
+            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', r.sdannReason ? 'unmeasured · ' + codeWords(r.sdannReason) : 'SD of 5-min mean-RR'],
             ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs']
           ]
         : []),
@@ -4071,12 +4093,14 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     var _evBadge = function (label) {
       return typeof evBadge === 'function' ? evBadge(label) + ' ' : '';
     };
+    // #33310: the file names why it has no heart rate. The text comes from a file, so `_eesc` guards it.
+    var _noHr = t.hr == null && typeof t.hrReason === 'string' ? codeWords(t.hrReason) : '';
     h +=
       '<div class="erv-imp">' +
       _evBadge('Mean HR') +
       'Mean HR ' +
-      _eesc(nv(t.hr)) +
-      ' bpm \u00b7 ' +
+      (_noHr ? 'unmeasured (' + _eesc(_noHr) + ')' : _eesc(nv(t.hr)) + ' bpm') +
+      ' \u00b7 ' +
       _evBadge('SDNN') +
       'SDNN ' +
       _eesc(nv(t.sdnn)) +
@@ -4088,7 +4112,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       (q.analyzablePct != null ? ' \u00b7 ' + _evBadge('Analyzable') + 'analyzable ' + _eesc(q.analyzablePct) + '%' : '') +
       '. These numbers come from the export file. This page calculated none of them again.</div>';
     var kpis = [
-      ['Mean HR', nv(t.hr), 'bpm'],
+      ['Mean HR', nv(t.hr), _noHr || 'bpm'],
       ['SDNN', nv(t.sdnn), 'ms'],
       ['rMSSD', nv(t.rmssd), 'ms'],
       ['pNN50', nv(t.pnn50), '%'],
@@ -4345,7 +4369,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
             durTxt(s.durSec) +
             ' · ' +
             // ∅ — the unit rides inside the measured arm: an absent median reads `—`, never `null bpm`.
-            pv(s.dispHr, ' bpm') +
+            (s.dispHrReason ? 'no heart rate (' + codeWords(s.dispHrReason) + ')' : pv(s.dispHr, ' bpm')) +
             ' · rMSSD ' +
             pv(s.dispRm) +
             (s.dispBasis === 'epoch-median' ? ' · medians of 5-minute windows' : '') +

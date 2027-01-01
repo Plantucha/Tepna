@@ -80,6 +80,7 @@
     'no-periodicity': 'no regular breathing was found',
     'slower-period': 'the chest movement repeats too slowly',
     'low-confidence': 'the app was not sure of a rate',
+    'untrusted-beats': 'most beats were replaced or removed',
     'too-few-chest-rows': 'the chest recording has too few rows',
     'chest-stamps-absent': 'too few chest rows have a time',
     'chest-stamps-not-increasing': 'the chest times do not go forward',
@@ -195,6 +196,7 @@
         var whole = fin(tm.wholeRecordSDNN);
         n.hrvWindow = n.sdnn == null || whole == null ? null : n.sdnn === whole ? 'whole record' : 'middle of the 5-minute windows';
       } else n.hrvWindow = tm.window === 'wholeRecord' ? 'whole record' : null;
+      if (n.hr == null && typeof tm.hrReason === 'string') why.hr = tm.hrReason;
       // The export itself marks a doubtful HRV. The page repeats the mark with the number.
       if (tm.lowConfidence === true) why.low = typeof tm.lowConfidenceReason === 'string' ? tm.lowConfidenceReason : '';
       s.hr = rows(ts.epochs, 'hr');
