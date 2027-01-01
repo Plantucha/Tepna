@@ -24,7 +24,7 @@
   const staged = (r, k) => (rested(r) && r.stageNet && r.stageMin ? (k === 'sleep' ? r.totSleep : r.stageMin[k]) : null);
   /* `label` is the name in the registry, so each chart has the evidence word of its number. */
   const CHARTS = [
-    { group: 'Heart rate and HRV', name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 1, get: (r) => r.dispHr },
+    { group: 'Heart rate and HRV', name: 'Heart rate', label: 'Mean HR', unit: 'bpm', digits: 1, get: (r) => r.dispHr, why: (r) => r.dispHrReason },
     { group: 'Heart rate and HRV', name: 'rMSSD', label: 'rMSSD', unit: 'ms', digits: 1, get: (r) => r.dispRm },
     { group: 'Heart rate and HRV', name: 'SDNN', label: 'SDNN', unit: 'ms', digits: 1, get: (r) => r.dispSd },
     { group: 'Heart rate and HRV', name: 'DFA α1', label: 'DFA α1', unit: '', digits: 2, get: (r) => r.dfa1 },
@@ -237,7 +237,8 @@
       const name = r._key == null ? d : `<button type="button" class="nb-open" data-night-key="${esc(r._key)}">${d}</button>`;
       const cells = CHARTS.map((c, i) => {
         const v = valueOf(c, r);
-        return `<td>${v == null ? '<span class="nt-none">no value</span>' : v.toFixed(digits[i])}</td>`;
+        const code = v == null && c.why ? c.why(r) : null;
+        return `<td>${v == null ? `<span class="nt-none">no value${code ? ': ' + esc(window.ECGNight ? window.ECGNight.why(code) : code) : ''}</span>` : v.toFixed(digits[i])}</td>`;
       });
       return `<tr><th scope="row">${name}</th><td>${fin(r.t0Ms) ? new Date(r.t0Ms).toISOString().slice(11, 16) : '—'}</td><td>${fin(r.durMin) ? span(r.durMin) : '<span class="nt-none">no value</span>'}</td>${cells.join('')}</tr>`;
     };

@@ -1019,11 +1019,14 @@ window.evBadge = evBadge;
     const basis = r.dispBasis === 'epoch-median' ? 'median of 5-min epochs' : 'whole recording';
     const absent = (reason) => 'unmeasured · ' + (reason || r.hrvAbsentReason || 'the analysis stated no reason');
     /* Without an epoch median the figure is the whole recording, and the label says so. */
-    const hr = Number.isFinite(r.dispHr) ? r.dispHr : r.hr,
-      hrBasis = Number.isFinite(r.dispHr) ? basis : 'whole recording';
+    /* A night with no rate in any window stays absent: the mean of the whole recording holds the same noise. */
+    const own = Number.isFinite(r.dispHr) || !!r.dispHrReason,
+      hr = own ? r.dispHr : r.hr,
+      hrBasis = own ? basis : 'whole recording',
+      hrWhy = r.dispHrReason && window.ECGNight ? window.ECGNight.why(r.dispHrReason) : r.dispHrReason;
     const an = r.analyzablePct;
     return (
-      tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(), sparkline(ser('hr'))) +
+      tile('heart', 'Heart rate', 'Mean HR', ovNum(hr), 'bpm', Number.isFinite(hr) ? hrBasis : absent(hrWhy), sparkline(ser('hr'))) +
       tile('pulse', 'rMSSD', 'rMSSD', ovNum(r.dispRm), 'ms', Number.isFinite(r.dispRm) ? basis : absent(), sparkline(ser('rmssd'))) +
       tile('pulse', 'SDNN', 'SDNN', ovNum(r.dispSd), 'ms', Number.isFinite(r.dispSd) ? basis : absent(), sparkline(ser('sdnn'))) +
       tile(
@@ -1377,7 +1380,17 @@ window.evBadge = evBadge;
         merged.map((p) => ({ x: p.x, y: p[k] })),
         { win: 5 }
       );
+    /* A kept window can have no rate, or a rate from a part of its seconds (`hrReadSec`, `hrReason` of the
+       engine). Both are beside the refused windows: the other values of such a window stand. */
+    const hrAbsent = {},
+      hrPart = [];
+    for (const e of ep) {
+      if (e.hr == null && e.hrReason) hrAbsent[e.hrReason] = (hrAbsent[e.hrReason] || 0) + 1; // absence-ok: a tally starts at zero occurrences, as `byReason` above
+      if (e.hr != null && e.hrReadSec != null) hrPart.push({ x: e.tMin, sec: e.hrReadSec });
+    }
     return {
+      hrAbsent,
+      hrPart,
       rm: series('rm'),
       hr: series('hr'),
       sdnn: series('sdnn'),
