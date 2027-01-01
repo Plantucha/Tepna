@@ -199802,6 +199802,49 @@
         var ex = strip();
         T.eq('🔴 3 · a strip at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
         T.eq('🔴 3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        /* #33250, #33252 · a long record gives a resting rate only from 3 windows with a rate. */
+        var WHY3W = 'fewer than 3 windows with a rate';
+        var few = function (n, rate, over) {
+          return night(
+            rate,
+            Object.assign(
+              {
+                epochs: eps(rate).map(function (e, i) {
+                  return i < n ? e : { hr: null, rmssd: 40 };
+                })
+              },
+              over
+            )
+          );
+        };
+        var toldW = function (q) {
+          return [q.rhrEff, q.rhrBasis, q.rhrHoldReason];
+        };
+        [0, 1, 2].forEach(function (n) {
+          clean();
+          T.eq('🔴 #33250 · ' + n + ' windows of a long record have a rate: its mean is no resting rate', toldW(few(n, 60)), [65, 'session-mean', WHY3W]);
+          T.eq('🔴 ...and the record hands nothing on', JSON.stringify(rec.detected), '{}');
+        });
+        clean();
+        T.eq('CONTROL · #33250 · three windows with a rate give the floor plus 8', toldW(few(3, 60)), [68, 'record', null]);
+        clean();
+        T.eq('#33250 · a long record with no window list has the same reason', toldW(night(60, { epochs: null })), [65, 'session-mean', WHY3W]);
+        clean();
+        T.eq(
+          '🔴 #33252 · the reason comes before the range, low confidence and the walk',
+          [few(2, 130), few(2, 60, { hrvLowConfidence: true }), few(2, 60, { ambulatory: true })].map(function (q) {
+            return q.rhrHoldReason;
+          }),
+          [WHY3W, WHY3W, WHY3W]
+        );
+        clean();
+        T.eq('🔴 #33252 · a long record with no rate at all also names the reason', toldW(few(0, 60, { hr: null })), [null, null, WHY3W]);
+        clean();
+        night(50);
+        T.eq('🔴 #33252 · an earlier recording gives the rate in its place', toldW(few(2, 60)), [58, 'detected', WHY3W]);
+        clean();
+        T.eq('CONTROL · #33250 · a short record needs no three windows', toldW(strip({ hr: 60, epochs: [{ hr: 60 }] })), [60, 'record', null]);
+
         /* #33105 · the HRmax margin is a margin over a RESTING rate. */
         var hrm = function (v, fn) {
           clean();

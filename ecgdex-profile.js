@@ -291,8 +291,12 @@
      ppgdex-profile.js: a record gives a resting rate only with 5 minutes or more, no low-confidence
      flag, and a rate from 40 to 100 bpm. A walk gives none either: the 8 bpm is the step from sleep to
      awake, and a walk has no sleep floor (#25755). `ambulatory: null` means that no motion stream
-     reported, and it does not hold the record. The answer is the reason of the refusal, or null. */
-  function restingHold(r, rate) {
+     reported, and it does not hold the record. The answer is the reason of the refusal, or null.
+     A long record takes its resting rate from its 5-minute windows. With fewer than 3 windows that have
+     a rate there is no floor, and the mean of the whole record stands in its place. That mean is no
+     resting rate, so this reason comes first (#33250, #33252). */
+  function restingHold(r, rate, windows) {
+    if (r.longRec && windows < 3) return 'fewer than 3 windows with a rate';
     if (!(r.durSec >= 300)) return 'record under 5 min';
     if (r.hrvLowConfidence) return 'low-confidence record';
     if (r.ambulatory === true) return 'record of a walk';
@@ -330,7 +334,7 @@
     /* THE ORDER OF THE RATE: the entry, then this recording, then a detected rate, then the held
        rate of this recording. A held rate is the floor plus 8 ('floor-held') or the mean of the record
        ('session-mean'). Neither one is a resting rate, and `rhrBasis` says so to each surface. */
-    const rhrHold = autoRHR == null ? null : restingHold(r, autoRHR);
+    const rhrHold = autoRHR == null && !r.longRec ? null : restingHold(r, autoRHR, hrFloorN);
     const rhrBasis = p.rhr > 0 ? 'profile' : autoRHR != null && !rhrHold ? 'record' : p.rhrDetected > 0 ? 'detected' : hrFloor != null ? 'floor-held' : autoRHR != null ? 'session-mean' : null;
     const rhrEff = rhrBasis === 'profile' ? p.rhr : rhrBasis === 'detected' ? p.rhrDetected : autoRHR;
     /* PFN-1 (Shrike 345 B1) · THE MARGIN TEST CANNOT RUN WITHOUT A RESTING HR, AND IT SAYS SO.
