@@ -231019,6 +231019,167 @@
       });
     });
 
+    /* The audit of the PpgDex pages (#32574, #32581). The record is made up: 40 min of samples, and 10 min that
+       a hole or a step of the clock adds. The real parser and the real page file run on it. */
+    group('PpgDex pages: the end time, the names and the decimals agree with the export (#32581)', 'ppgdex · night · review · export · clock', function (T) {
+      var S = env.sources || {},
+        js = S['ppgdex-night-render.js'] || '',
+        app = S['ppgdex-app.js'] || '',
+        P = env.PPGDSP;
+      T.ok('control · the files and the parts were read', js.length > 5000 && app.length > 5000 && !!P && !!P.settleRecord && !!env.DexTimeline && !!env.DexParts && !!env.PPGUI && !!env.PPGProfile);
+      if (!js || !app || !P || !env.DexTimeline || !env.DexParts || !env.PPGUI || !env.PPGProfile) return;
+      var FS = 25,
+        MIN = 60,
+        t0 = Date.UTC(2026, 6, 1, 23, 0, 0);
+      /** 40 min of samples. After minute 20 the host clock is `host` s later and the sensor clock `dev` s later. */
+      function record(host, dev) {
+        var file = ['Phone timestamp;sensor timestamp [ns];channel 0;channel 1;channel 2;ambient'];
+        for (var i = 0; i <= 40 * MIN * FS; i++) {
+          var sec = i / FS,
+            late = sec >= 20 * MIN ? 1 : 0,
+            ph = sec % 1,
+            wave = 3e5 - 3000 * (Math.exp(-(((ph - 0.15) / 0.07) ** 2)) + 0.35 * Math.exp(-(((ph - 0.42) / 0.1) ** 2)));
+          file.push(
+            new Date(t0 + Math.round((sec + late * host) * 1000)).toISOString().slice(0, 23) +
+              ';' +
+              Math.round((sec + late * dev) * 1000) * 1e6 +
+              ';' +
+              [1, 1.02, 1.04].map((g) => Math.round(wave * g + ((i * 7919) % 13))).join(';') +
+              ';' +
+              (1000 + (i % 3))
+          );
+        }
+        return P.analyze(P.settleRecord(P.parsePPG(file.join('\n'), undefined), null), null);
+      }
+      function page(src, rec) {
+        var els = {};
+        var el = (id) =>
+          (els[id] = els[id] || {
+            id: id,
+            style: {},
+            dataset: {},
+            classList: { add: () => {}, remove: () => {}, toggle: () => {} },
+            addEventListener: () => {},
+            querySelectorAll: () => [],
+            querySelector: () => null,
+            setAttribute: () => {},
+            innerHTML: '',
+            textContent: ''
+          });
+        /* The chart itself: what the page file gives to each lane, and the length that it opens. */
+        var made = [],
+          opened = [],
+          lanes = [];
+        var DT = Object.assign({}, env.DexTimeline, {
+          create: (o) => (made.push(o), { open: (x) => opened.push(x), setTime: () => {}, time: () => 0 })
+        });
+        var w = { DexTimeline: DT, DexParts: env.DexParts, PPGProfile: env.PPGProfile, PPGUI: env.PPGUI, evBadge: () => '', addEventListener: () => {} };
+        new Function('window', 'document', 'MutationObserver', src)(
+          w,
+          { getElementById: el, addEventListener: () => {}, querySelectorAll: () => [], body: { dataset: { dx: 'night' }, classList: { contains: () => false } } },
+          function () {
+            this.observe = () => {};
+          }
+        );
+        var N = w.PPGNight;
+        try {
+          N.render(null, rec);
+        } catch (_e) {
+          /* The stub page has no real lanes. The head is written before them, and the legs read the head. */
+        }
+        made.slice(0, 1).forEach((o) => o.lane({ make: (_r, t) => lanes.push(t) }));
+        var total = N.totalSec(rec),
+          lane = N.epochLane(rec, total, 'rmssd', 1, 20),
+          last = lane.blocks[lane.blocks.length - 1],
+          cut = N.ends(rec, total);
+        var fact = (k) => (new RegExp('<small>' + k + '</small><span><b>([^<]*)</b>').exec(String(el('ppId').innerHTML)) || [])[1];
+        return {
+          range: String(el('ovRange').textContent),
+          head: String(el('ppId').innerHTML),
+          recorded: fact('Recorded'),
+          left: fact('Left out'),
+          ends: cut.map((c) => c.reason).join(),
+          axis: total,
+          opened: opened.map((x) => Math.round(x.total / 60)).join(),
+          lanes: lanes.map((t) => Math.round(t / 60)).join(),
+          lastBlock: last ? last.b : null
+        };
+      }
+      var MADE = { 'a hole': record(600, 600), 'a clock step': record(600, 0), 'no hole': record(0, 0) },
+        got = {};
+      Object.keys(MADE).forEach(function (name) {
+        var rec = MADE[name],
+          far = name === 'no hole' ? 40 : 50,
+          p = (got[name] = page(js, rec));
+        T.ok('control · ' + name + ' · the analysis left out the two ends', !!rec.settle && rec.settle.applied === true && rec.epochs.length > 2, JSON.stringify(rec.settle));
+        T.eq(name + ' · the end time is the time of the last sample', p.range, '23:00 to 23:' + far);
+        T.eq(name + ' · the recorded length counts the samples', p.recorded, '40.0 min');
+        T.eq(name + ' · the analysed length does not claim the hole', /, one gap of 10\.0 min not counted</.test(p.head), name !== 'no hole');
+        T.eq(name + ' · the two ends are both on the page', p.ends, 'settling-edge,end-cut');
+        T.eq(name + ' · the time left out is that of the two ends', p.left, ((rec.settle.startSec + rec.settle.endFloorSec) / 60).toFixed(1) + ' min');
+        T.ok(name + ' · the axis ends at the last sample', Math.abs(p.axis - far * 60) < 2, String(p.axis));
+        T.eq(name + ' · the chart opens with the time to the last sample', p.opened, String(far));
+        T.eq(name + ' · each lane of the chart gets the same time', p.lanes, String(far));
+        var e = rec.epochs.filter((x) => Number.isFinite(x.rmssd)).pop();
+        T.ok(
+          name + ' · the last window with a value is on the axis to its end',
+          !!e && Math.abs(p.lastBlock - Math.min(p.axis, e.startSec + (rec.epochSec || 300))) < 1,
+          p.lastBlock + ' of ' + (e && e.startSec)
+        );
+      });
+      /* PLANT: the recorded length as the axis again, which is the fault of the audit. */
+      var bad = js.replace('  function totalSec(r) {', '  function totalSec(r) {\n    return recordedSec(r);');
+      ['a hole', 'a clock step'].forEach(function (name) {
+        var b = page(bad, MADE[name]);
+        T.ok('PLANT · ' + name + ' · the recorded length as the axis is found', bad !== js && b.range !== got[name].range && b.ends !== got[name].ends, JSON.stringify(b));
+      });
+      /* PLANT: the old length in the chart only, with the right end time above it (Tern #32595). */
+      [
+        ['in the lanes', 'def.make(rec, totalSec(rec))', 'def.make(rec, recordedSec(rec))', 'lanes'],
+        ['where the chart opens', '    const total = totalSec(r);\n    if (total > 0)', '    const total = recordedSec(r);\n    if (total > 0)', 'opened']
+      ].forEach(function (x) {
+        var src = js.replace(x[1], x[2]),
+          b = page(src, MADE['a hole']);
+        T.ok('PLANT · the old length ' + x[0] + ' is found', src !== js && b.range === got['a hole'].range && b[x[3]] !== got['a hole'][x[3]], JSON.stringify([b.lanes, b.opened]));
+      });
+      /* A short record has no cut, and its last time gives the end. An absent axis falls back to the length. */
+      var N0 = (function () {
+        var w = { DexTimeline: env.DexTimeline, DexParts: env.DexParts, PPGProfile: env.PPGProfile, evBadge: () => '' };
+        new Function('window', 'document', 'MutationObserver', js)(w, { getElementById: () => null, addEventListener: () => {}, body: null }, function () {
+          this.observe = () => {};
+        });
+        return w.PPGNight;
+      })();
+      T.eq('a record with no cut ends at its last time', N0.totalSec({ durSec: 100, relSec: [0, 50, 160], settle: { applied: false, endSec: 160 } }), 160);
+      T.eq('with no time axis the length stands in', [{ durSec: 100 }, { durSec: 100, relSec: [] }, { durSec: 100, relSec: [0, NaN] }].map(N0.totalSec).join(), '100,100,100');
+
+      /* The perfusion index of a window keeps two decimals, as the page prints it. */
+      var hole = MADE['no hole'],
+        out = P.buildEpochSeries ? P.buildEpochSeries(hole) : ((env.PpgDex.buildSummaryExport(hole, {}) || {}).timeseries || {}).epochs || [];
+      var withPi = hole.epochs.filter((e) => Number.isFinite(e.pi));
+      T.ok('control · the windows have an index that one decimal changes', withPi.length > 0 && withPi.some((e) => Math.abs(e.pi * 10 - Math.round(e.pi * 10)) > 1e-6), withPi.map((e) => e.pi).join());
+      T.eq('the JSON gives each window index with two decimals', out.map((e) => e.pi).join(), hole.epochs.map((e) => (Number.isFinite(e.pi) ? +e.pi.toFixed(2) : null)).join());
+      T.ok('the CSV writes the same two decimals', /_round\(e\.pi, 2\)/.test(app) && !/_round\(e\.pi, 1\)/.test(app));
+
+      /* The page of a loaded export: the real view, on an export with one session and on one with five. */
+      var at = app.indexOf('  function _pgesc(s) {'),
+        end = app.indexOf('  function ppgRenderReview(review) {');
+      T.ok('control · the review page was read', at > 0 && end > at);
+      if (at > 0 && end > at) {
+        var view = new Function('window', 'evBadge', app.slice(at, end) + '\nreturn ppgReviewView;')({ PPGProfile: env.PPGProfile }, (k) => '[' + k + ']');
+        var one = { recording: { beats: 9, durationMin: 5, startEpochMs: t0 }, hrv: { time: { hr: 60, rmssd: 30, sdnn: 45 } }, quality: {}, events: [], elements: [{}] },
+          h1 = view(one),
+          h5 = view(Object.assign({}, one, { elements: [{}, {}, {}, {}, {}] })),
+          top = (h) => h.slice(h.indexOf('pgrv-head'), h.indexOf('Impression'));
+        T.ok('an export of five sessions says "session 1 of 5" at its top', top(h5).indexOf('session 1 of 5') > 0);
+        T.ok('its event list says that it holds all of them', h5.indexOf('Event timeline, all 5 sessions') > 0);
+        T.ok('an export of one session says neither', h1.indexOf('session 1 of') < 0 && h1.indexOf('Event timeline<') > 0);
+        T.eq('the SDNN of the review page has its full name in both places', h1.split('SDNN, whole record').length - 1, 2);
+        T.ok('and its badge is still that of SDNN', h1.indexOf('[SDNN]SDNN, whole record') > 0);
+      }
+      T.ok('the comparison table names it the same way', app.indexOf("<td>SDNN, whole record${evBadge('SDNN')}</td>") > 0);
+    });
+
     /* Owner request, board #31670 point 4: a pulse sensor can read the rMSSD too high, and the page says it
        beside the value. The words live in `ppgdex-profile.js` only. */
     group('PpgDex says beside the pulse rMSSD that a pulse sensor can read it too high (#31670)', 'ppgdex · night · profile · text', function (T) {

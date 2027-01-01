@@ -13336,7 +13336,7 @@
       hf: ppgEpochBandMs2(e.hf),
       lfhf: _round(e.lfhf, 3),
       respRate: _round(e.respRate, 1),
-      pi: _round(e.pi, 1),
+      pi: _round(e.pi, 2),
       // The key is present only beside a refused index, so an epoch with a value keeps its shape.
       ...(e.piReason ? { piReason: e.piReason } : {}),
       motionIndex: _round(e.motionIndex, 3),
