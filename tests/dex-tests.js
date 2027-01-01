@@ -70803,6 +70803,16 @@
         rowsOf(hoursOf([made(T0, [1]), made(T0 + 3 * H, [2])])).map((r) => r.slice(0, 2).join(' ')),
         ['Sat 13 Jun 1', 'Sat 13 Jun 2']
       );
+      var pastTwelve = hoursOf([made(T0, [1]), made(T0 + DAY + 4 * H, [2])]);
+      T.eq(
+        'a night that starts after midnight has the date of the evening before',
+        rowsOf(pastTwelve).map((r) => r[0]),
+        ['Sat 13 Jun', 'Sun 14 Jun']
+      );
+      T.ok(
+        'the foot says that the other cards give the date of the start',
+        /starts between midnight and noon has the date of the day before\. The other cards give the date of its start\./.test(flatText(pastTwelve))
+      );
       var blindOld = [made(T0, [1], { maskOnSpans: null })].concat(many.slice(3));
       T.ok('a note counts only the nights that the table holds', !/does not tell when the mask was on/.test(flatText(hoursOf(blindOld))));
 

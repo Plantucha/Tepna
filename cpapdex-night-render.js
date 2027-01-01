@@ -841,7 +841,7 @@
     const sum = (k) => drawn.reduce((s, r) => s + r.B[k], 0),
       blind = list.filter((x) => keys[list.indexOf(x)] > last - 14 && keys[list.indexOf(x)] <= last && x.sessions.some((s) => !Array.isArray(s.maskOnSpans))).length;
     const foot = [
-      'Hour 1 starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening.',
+      'Hour 1 starts with the recording of its night, so it is no hour of the clock. A night has the date of its evening. A night that starts between midnight and noon has the date of the day before. The other cards give the date of its start.',
       `A dash is not a zero. The last column is the Residual AHI ${badge('residualAHI')}, in events per hour of mask-on time.`,
       blind ? `${many(blind, 'night has', 'nights have')} a session that does not tell when the mask was on. All minutes of that session count there.` : '',
       ...hourNotes({ offMask: sum('offMask'), outside: sum('outside'), untimed: sum('untimed'), cell: 'cell' })
