@@ -77,7 +77,11 @@ const load = async (p, d, s) => {
   for (const f of l) {
     const n = await p.evaluate(() => window.__ends);
     await p.setInputFiles('#fileInput', f);
-    await p.waitForFunction((k) => window.__ends > k, n);
+    /* The content rule of the page refuses `waitForFunction` from its second look on. */
+    for (let t = 0; !(await p.evaluate((k) => window.__ends > k, n)); t += 50) {
+      if (t >= 30000) throw Error('the page did not read the file ' + path.basename(f));
+      await p.waitForTimeout(50);
+    }
   }
   await settle(p);
   return l;

@@ -215,6 +215,7 @@ const legs = {
       const s = text(f);
       ok(!/\/(home|srv|mnt)\/|[\w.]+@[\w-]+\.(com|net|org|edu|io|dev)\b/.test(s), f + ' holds no path of a machine and no address');
       ok(!/board #\d|#\d{5}\b/.test(s), f + ' names no message number');
+      if (f.endsWith('.mjs')) ok(!/\.waitForFunction\(/.test(s), f + ' has no wait that the content rule of a page refuses');
       if (f.startsWith('inputs')) ok(!/Math\.random|Date\.now|new Date\(\)|randomBytes|randomUUID/.test(s), f + ' makes the same bytes each time');
     }
   },
