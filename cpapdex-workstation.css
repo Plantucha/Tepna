@@ -87,6 +87,7 @@ body[data-mode="advanced"] .ov-tile[data-tier="secondary"], body[data-mode="rese
 .cx-cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cx-cards > .card, .cx-sum > .card { margin: 0; min-width: 0; }
 .cx-sum { margin-top: 12px; }
+.cx-sum > .card + .card { margin-top: 12px; }
 .cx-sum:empty { display: none; }
 .cx-more { max-width: none; margin-top: 14px; }
 /* The rule of the detail level makes a card a flex row, so its parts stand side by side and leave the card. */
