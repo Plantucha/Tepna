@@ -544,6 +544,16 @@
       ]
     },
     {
+      "path": "tools/build-analysis.mjs",
+      "found": [
+        "traced",
+        "named"
+      ],
+      "how": [
+        "read"
+      ]
+    },
+    {
       "path": "tools/mutate-equivalence.json",
       "found": [
         "traced",

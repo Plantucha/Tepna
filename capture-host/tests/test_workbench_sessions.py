@@ -90,7 +90,9 @@ const window = {open: u => (CALLS.push('open ' + u.split('?')[0]), {})};
 const fire = (n, e) => { for (const f of ON[n] || []) f(e) };
 const key = k => fire('keydown', {key: k, target: {tagName: 'BODY'}, preventDefault(){}});
 const click = (sel, data) => fire('click', {target: {closest: s => s === sel ? {dataset: data} : null}, preventDefault(){}});
-const wait = ms => new Promise(r => setTimeout(r, ms));
+// In ten parts: a busy machine that stops the program for a moment then loses one part, and a timer that the page set
+// after the stop still ends first.
+const wait = async ms => { for (let i = 0; i < 10; i++) await new Promise(r => setTimeout(r, ms / 10)); };
 const fetch = async (url, opt) => {
   const path = url.split('?')[0];
   CALLS.push((opt && opt.method || 'GET') + ' ' + url + (opt && opt.body ? ' ' + opt.body : ''));

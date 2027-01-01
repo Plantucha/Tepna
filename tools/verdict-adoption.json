@@ -676,6 +676,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_workbench_analysis.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tests/test_workbench_sessions.py": {
    "bin": "test",
    "status": "exempt"

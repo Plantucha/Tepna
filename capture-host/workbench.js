@@ -413,7 +413,57 @@ const WB = (() => {
       .join('')}</tbody></table>`;
   }
 
+  /** The badge of a grade, with its word. */
+  const evOf = (e) => {
+    const w = e === 'heuristic' ? 'rule of thumb' : esc(e);
+    return `<span class="ev ev-${esc(e)}" role="img" aria-label="${w}" title="${w}"></span><span class="evw">${w}</span>`;
+  };
+  /* ── The night of a page ── */
+  const SOLID = { ok: 'solid', low: 'not solid', unk: 'unknown', probe: 'probe night', none: 'not judged' };
+  /** The verdict of one row: [status, word, reason]. A daytime recording has none of its own. */
+  function solid(n) {
+    if (n.daytime) return ['none', SOLID.none, 'a daytime recording'];
+    const k = MON.nSolidCls(n.night),
+      [t, why] = MON.nSolidTxt(n.night);
+    return [k, t === '…' ? '…' : SOLID[k] || SOLID.unk, why];
+  }
+  const startOf = (n) => (typeof n.recording_start === 'string' ? n.recording_start.slice(11, 16) : '');
+  /* ── The address: `#/2031-03-14/22:40` is the row `2031-03-14@22:40` of the monitor ── */
+  const hashOf = (key) => '#/' + key.replace('@', '/');
+  /** A damaged address (`#/%`) stays as it is written, so it is the name of a night that the box does not have. */
+  function keyOf(hash) {
+    if (!hash.startsWith('#/')) return '';
+    let key = hash.slice(2);
+    try {
+      key = decodeURIComponent(key);
+    } catch {}
+    return key.replace('/', '@');
+  }
+  /** The row of an address: {n, missing}. An address with a date only means the night, before a daytime row of it. */
+  function find(rows, key) {
+    const same = rows.filter((n) => n.night === key),
+      n = rows.find((x) => MON.nRowKey(x) === key) || same.find((x) => !x.daytime) || same[0];
+    return { n: n || rows[0], missing: key && !n ? key.replace('@', ' ') : '' };
+  }
+
   /* ── The page ── */
+  /** An address `#name` goes to that part of the page. The page grows above the part when its data arrives, so a page
+   *  calls the result after each such step. It goes there again until the person moves the page. */
+  function lander() {
+    let to = /^#\w+$/.test(location.hash) ? location.hash.slice(1) : '';
+    for (const k of ['wheel', 'touchstart', 'keydown', 'pointerdown'])
+      addEventListener(
+        k,
+        () => {
+          to = '';
+        },
+        { passive: true }
+      );
+    return () => {
+      const part = to && document.getElementById(to);
+      if (part) part.scrollIntoView();
+    };
+  }
   const POLL_MS = 5000,
     SLOW_MS = 300000,
     WAIT_MS = 60000;
@@ -654,6 +704,7 @@ const WB = (() => {
     stripHtml,
     legHtml,
     battHtml,
+    lander,
     shell,
     start,
     st,
@@ -663,7 +714,14 @@ const WB = (() => {
     clockOf,
     LANE,
     MEASURED,
-    AUDIT
+    AUDIT,
+    evOf,
+    SOLID,
+    solid,
+    startOf,
+    hashOf,
+    keyOf,
+    find
   };
 })();
 // A page of its own names itself on the body and starts its own script.
