@@ -20794,6 +20794,8 @@
         mDrawn.cell.value === null && /^drawn-column/.test(String(mDrawn.cell.reason)),
         JSON.stringify([mDrawn.cell.value, mDrawn.cell.reason])
       );
+      T.eq('…and neither the uncertainty nor the jitter of that rate', JSON.stringify([mDrawn.cell.ppmUncertainty, mDrawn.cell.hostJitterPpm]), '[null,null]');
+      T.ok('control · a real counter has both', mReal.cell.ppmUncertainty > 0 && mReal.cell.hostJitterPpm > 0, JSON.stringify([mReal.cell.ppmUncertainty, mReal.cell.hostJitterPpm]));
       T.ok('…and its state is not `measured`', mDrawn.cell.state !== 'measured', String(mDrawn.cell.state));
       T.ok(
         '…and it holds both shares',
@@ -153318,9 +153320,12 @@
         T.ok('the table sits beside out.quality, inside the rich branch', /out\.signalQuality = ecgSignalQuality\(/.test(src));
         T.ok('the ledger is one literal table, which the census gate holds against its registry', /var _ECG_SIDECAR_LEDGER = \[/.test(src));
         T.ok('CONTROL · no cell builder defaults a value to 0', !/_sqCell\(\s*0\s*,/.test(src) && !/_sqCell\(\s*0\s*,/.test(spine));
-        /* The gate itself, pinned: the value reads the independence verdict and not `ok` alone. A
-           revert of the one ternary reds here as well as on the cell above. */
-        T.ok('the rate cell gates its value on the independence verdict, not on ok alone', /ax && ax\.ok && ax\.independent !== false \? ax\.ppm : null/.test(src));
+        /* The gate itself, pinned: the value reads the independence verdict and the verdict of the
+           axis block on a drawn counter, and not `ok` alone. */
+        T.ok(
+          'the rate cell gates its value on the independence verdict, not on ok alone',
+          /ax && ax\.ok && ax\.independent !== false && ecgRefusal === undefined/.test(src) && /ecgHasRate \? ax\.ppm : null/.test(src)
+        );
         /* CONTROL · the three OTHER refusal arms of the `fs` block stay out of the cell. A span-limited
            or step-limited rate is a real rate this node cannot resolve at this span, and the cell
            qualifies it (anchors, span, uncertainty) rather than deleting it. */
