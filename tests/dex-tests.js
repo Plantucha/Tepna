@@ -56435,6 +56435,54 @@
       T.ok('…both counters', /sentinelKept: rec\.sentinelKept != null \? rec\.sentinelKept : null/.test(dsp), 'the kept counter still reads `|| 0`');
     });
 
+    group('ECGDex — no page text calls the event confidence the signal quality, and the review timeline marks it', 'ecgdex-app · event-confidence · evidence mark · absence', function (T) {
+      /* Three page texts tied `conf` to the signal quality. `gangliorEvents` takes a rule on the surge
+         amplitude, or a fixed value. The review timeline printed `conf` with no evidence mark. */
+      var app = String((env.sources || {})['ecgdex-app.js'] || '');
+      var shell = String((env.srcHtml || {})['ECGDex.src.html'] || '');
+      var ready = app.length > 50000 && shell.length > 5000;
+      T.ok('ANTI-VACUITY · the app and the page source reach this group as text', ready, app.length + ' / ' + shell.length);
+      if (!ready) return;
+      var CLAIM = /→ Ganglior conf|conf\s*=\s*SQI|title="signal quality"/;
+      T.ok('CONTROL · the pattern finds each old text', CLAIM.test('→ Ganglior conf') && CLAIM.test('<span class="ge-conf" title="signal quality">'));
+      T.eq('the app and the page source do not say it', [CLAIM.test(app), CLAIM.test(shell)], [false, false]);
+      T.eq('the quality tile and the table row name the mean of all beats', (app.match(/mean score of all beats/g) || []).length, 2);
+      T.ok('the tooltip of the conf cell names the rule', app.indexOf('class="ge-conf" title="a score from a simple rule, not the signal quality"') > 0);
+
+      var src = /  function _ervConfMark\(\) \{[\s\S]*?\n  \}\n  function ecgReviewTimeline\([\s\S]*?\n  \}\n/.exec(app);
+      T.ok('the timeline and its mark were found in the app', !!src);
+      if (!src) return;
+      var asked = [];
+      var make = function (win) {
+        return new Function('window', 'DexClock', '_eesc', src[0] + 'return ecgReviewTimeline;')(
+          win,
+          {
+            sortEventsByClock: function (a) {
+              return a;
+            }
+          },
+          String
+        );
+      };
+      var engine = {
+        MetricRegistry: {
+          badge: function (tier) {
+            asked.push(tier);
+            return '<i>mark</i>';
+          }
+        }
+      };
+      var two = [
+        { t: '01:00:00', impulse: 'autonomic_surge', conf: 0.6 },
+        { t: '02:00:00', impulse: 'movement_onset', conf: null }
+      ];
+      var out = make(engine)(two, null);
+      T.eq('one heuristic mark stands on the list, not one on each row', asked, ['heuristic']);
+      T.ok('the mark stands before the first row', out.indexOf('<i>mark</i>') > 0 && out.indexOf('<i>mark</i>') < out.indexOf('01:00:00'), out.slice(0, 300));
+      T.ok('CONTROL · each row keeps its value, and an absent one is an em dash', out.indexOf('conf 0.6<') > 0 && out.indexOf('conf \u2014<') > 0, out);
+      T.ok('with no engine the head row says that the evidence is not stated', make({})(two, null).indexOf('evidence not stated') > 0);
+      T.ok('a list with no event has no head row and no mark', make(engine)([], null).indexOf('conf') < 0 && asked.length === 1);
+    });
     group('Neither cardiac node states a confidence for a surge it did not measure', 'ppgdex-dsp · ecgdex-dsp · surge-conf-absence', function (T) {
       /* ∅ Row `2026-12-01-three-ppgdex-and-ecgdex-sites-publish-a-floor-for-an-unmeasured-input`.
          `surgeConf(ampBpm)` read `Math.min(ampBpm || 0, 24)` in BOTH nodes, so an absent amplitude
@@ -87702,19 +87750,19 @@
       if (P && typeof P.rmssdGrade === 'function') {
         /* #20243 · the two states that hold the class, each over an entered age and a value that has a colour. */
         T.eq(
-          '#20243 · a correction rate of 20 % has a grade, 20.1 % and an unknown rate have none',
+          '#20243 · a correction rate of 20 % shows the app estimate, 20.1 % and an unknown rate show the reason',
           [20, 20.1, null, undefined].map((c) => P.rmssdGrade(58, gr(true, { correctionRate: c }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
           [
-            '58 | ok | Age reference ~40 ms',
+            '58 | neutral | App estimate ~40 ms · not graded',
             '58 | neutral | Not graded · correction rate 20.1 %, above 20 %',
             '58 | neutral | Not graded · correction rate not known',
             '58 | neutral | Not graded · correction rate not known'
           ]
         );
         T.eq(
-          '#20243 · a record too short has no grade, and the overnight tier has one',
+          '#20243 · a record too short shows the reason, and the overnight tier shows the app estimate',
           ['ultra-short', 'insufficient', 'overnight'].map((t) => P.rmssdGrade(58, gr(true, { tier: t }))).map((g) => g.value + ' | ' + g.cls + ' | ' + g.tier),
-          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | ok | Age reference ~40 ms']
+          ['58 | neutral | Not graded · needs ≥5 min', '58 | neutral | Not graded · needs ≥5 min', '58 | neutral | App estimate ~40 ms · not graded']
         );
         T.eq(
           '#20243 · the order of the reasons: no value, short record, correction, above 250 ms, no age',
@@ -87728,11 +87776,16 @@
           ['No value for rMSSD', 'Not graded · needs ≥5 min', 'Not graded · correction rate 30 %, above 20 %', 'Not graded · rMSSD above 250 ms', 'Not graded · no age entered']
         );
         T.eq('#19924 · ECGProfile has no HRV Score to call', typeof P.hrvScore, 'undefined');
-        T.eq('#19924 · the hero value is the measured rMSSD, against the age reference', P.rmssdGrade(58, gr(true)), { value: 58, cls: 'ok', tier: 'Age reference ~40 ms' });
+        T.eq('#19924 · the hero value is the measured rMSSD, beside the app estimate', P.rmssdGrade(58, gr(true)), {
+          value: 58,
+          cls: 'neutral',
+          tier: 'App estimate ~40 ms · not graded',
+          estimate: 40
+        });
         T.eq(
-          '#19924 · the three colours at 40, 39, 29, 28 and 27 ms against 40 ms',
+          '#19924 · #32974 · no value takes a colour from the app estimate of 40 ms',
           [40, 39, 29, 28, 27].map((v) => P.rmssdGrade(v, gr(true)).cls),
-          ['ok', 'warn', 'warn', 'bad', 'bad']
+          ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']
         );
         T.eq('#19924 · with no entered age the value stays and has no colour', P.rmssdGrade(58, gr(false)), { value: 58, cls: 'neutral', tier: 'Not graded · no age entered' });
         T.eq(
@@ -87745,7 +87798,7 @@
           ]
             .map((c) => P.rmssdGrade(c[0], gr(c[1])))
             .map((g) => g.cls + ' | ' + g.tier),
-          ['ok | Age reference ~40 ms', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
+          ['neutral | App estimate ~40 ms · not graded', 'neutral | Not graded · rMSSD above 250 ms', 'neutral | Not graded · no age entered', 'neutral | Not graded · rMSSD above 250 ms']
         );
         T.eq('#19924 · 10608.5 ms (the 2026-09-21 value) stays on the page and has no grade', P.rmssdGrade(10608.5, gr(true)), {
           value: 10608.5,
@@ -88059,9 +88112,9 @@
       var src = String((env.sources || {})['ecgdex-profile.js'] || '');
       T.ok('ANTI-VACUITY · ecgdex-profile.js reaches this lane as text', src.length > 5000, src.length + ' chars');
       if (!src) return;
-      var hero = function (over) {
+      var hero = function (over, night) {
         var wrap = { innerHTML: '', style: {}, classList: { add: function () {}, remove: function () {} } };
-        var w = { ECGUI: env.ECGUI, addEventListener: function () {} };
+        var w = { ECGUI: env.ECGUI, addEventListener: function () {}, ECGNight: night };
         new Function('window', 'document', 'localStorage', src)(
           w,
           {
@@ -88103,11 +88156,11 @@
       var good = hero({ hrvLowConfidence: false });
       var bad = hero({ hrvLowConfidence: true, hrvLowConfidenceReason: '61.22% of the intervals were replaced (limit 20%)' });
       T.ok(
-        'CONTROL · a clean record names its age reference and has a colour',
-        /Age reference ~35 ms/.test(good) && /--readiness-color:var\(--status-ok\)/.test(good) && /rs-val ok/.test(good),
+        'CONTROL · a clean record names the app estimate, and the estimate gives no colour',
+        /App estimate ~35 ms · not graded/.test(good) && /--readiness-color:var\(--text3\)/.test(good) && !/typical for age/.test(good),
         good.slice(0, 900)
       );
-      T.ok('the doubted record has no colour and names no age reference', /--readiness-color:var\(--text3\)/.test(bad) && !/Age reference/.test(bad), bad.slice(0, 900));
+      T.ok('the doubted record has no colour and names no app estimate', /--readiness-color:var\(--text3\)/.test(bad) && !/[Aa]pp estimate/.test(bad), bad.slice(0, 900));
       T.ok('…it names the cause, and the number stays', /Low confidence · 61\.22%/.test(bad) && />72 ms</.test(bad), bad.slice(0, 500));
       var badge = function (over) {
         return (/readiness-quality-badge ?(\w*)"[^>]*>([^<]*)</.exec(hero(Object.assign({ durMin: 5 }, over))) || []).slice(1);
@@ -88142,6 +88195,13 @@
         T.ok(f[0] + ' that failed draws a dash with no grade', /<div class="rs-val neutral">—<\/div>/.test(c), c || 'no chip');
         T.ok('…and its reason, escaped', c.indexOf('<div class="rs-label">' + f[2] + '</div>') >= 0, c || 'no chip');
       });
+      var inWords = {
+        why: function (c) {
+          return 'WORDS(' + c + ')';
+        }
+      };
+      var coded = chip(hero(Object.assign({ cvhr: { index: null, events: [], reason: 'implausible-span' } }, night), inWords), 'CVHR/h') || '';
+      T.ok('a CVHR/h that failed gives its cause in words, not as a code', coded.indexOf('<div class="rs-label">WORDS(implausible-span)</div>') >= 0, coded || 'no chip');
       T.eq('a CVHR/h with no reason draws no chip', chip(hero(Object.assign({ cvhr: { index: null, events: [] } }, night)), 'CVHR/h'), null);
       T.eq('a DFA α1 with no reason draws no chip', chip(hero({ dfa1: null, dfa1Reason: null }), 'DFA α1'), null);
       T.ok('CONTROL · a CVHR/h of 0 is a measurement', /rs-val neutral">0</.test(chip(hero(Object.assign({ cvhr: { index: 0, events: [] } }, night)), 'CVHR/h') || ''), 'no 0');
@@ -88810,6 +88870,28 @@
       };
       T.eq('JAY-ECG-5 · a breathing rate of 11.1 is outside 12-20, so no green mark', (rowOf({ respRate: 11.1 }, 'Resp rate') || [])[4], 'neutral');
       T.eq('CONTROL · 12 is inside', (rowOf({ respRate: 12 }, 'Resp rate') || [])[4], 'ok');
+      /* An absent surges index states its cause in the tile and in the table, as the sleep card does. */
+      win.ECGNight = {
+        why: function (c) {
+          return 'WORDS(' + c + ')';
+        }
+      };
+      var cvOf = function (cvhr, over) {
+        var rec = Object.assign({ longRec: true, cvhr: cvhr }, over);
+        var t = tileOf(tiles(Object.assign(baseR(), rec)), 'CVHR Index');
+        var row = rowOf(rec, 'CVHR index') || [];
+        return [(/kpi-val \w+">([^<]*)/.exec(t) || [])[1], (/kpi-sub">([^<]*)/.exec(t) || [])[1], row[1], row[5]];
+      };
+      var gone = { index: null, events: [], reason: 'cvhr-exclusion-covers-most-of-span' };
+      var goneWhy = 'unmeasured · WORDS(cvhr-exclusion-covers-most-of-span)';
+      var asNote = 'Cyclic variation of HR — an autonomic signature, not an apnea count';
+      T.eq('CVHR · an absent index is a dash with its cause in the tile and in the table', cvOf(gone), ['—', goneWhy, '—', goneWhy]);
+      T.eq('CVHR · …also on CPAP', cvOf(gone, { profile: { age: 40, cpap: true } })[1], goneWhy);
+      T.eq('CONTROL · a measured zero stays a number with its usual text', cvOf({ index: 0, events: [], reason: null }), ['0', 'surges/h · not an apnea count', '0', asNote]);
+      T.eq('CVHR · no cause in the record is said in words', cvOf({ index: null, events: [] })[1], 'unmeasured · WORDS(the analysis stated no reason)');
+      T.eq('CVHR · a short recording names its length as the cause', cvOf(null, { longRec: false })[1], 'unmeasured · the recording is too short for the surge search');
+      delete win.ECGNight;
+      T.eq('CVHR · with no night card the code itself shows, and a < is escaped', cvOf({ index: null, events: [], reason: '45 beats < 60' })[1], 'unmeasured · 45 beats &lt; 60');
       var se = rowOf({ sampen: 2.612 }, 'SampEn') || [];
       T.eq('JAY-ECG-5 · SampEn has no published band, so its row has no range and no grade', [se[3], se[4]], ['—', 'neutral']);
       var crcOf = function (v) {
@@ -99679,7 +99761,7 @@
          it — that one read `r.cvhr.events.length` with no guard at all and threw on a night with
          staging but no CVHR. */
       T.eq('the renderTable rows carry ONE CVHR index row literal', R.split("['CVHR index',").length - 1, 1);
-      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', r.cvhr ? r.cvhr.index : '—'") !== -1);
+      T.ok('the surviving index row reads cvhr under a guard', R.indexOf("['CVHR index', pv(r.cvhr && r.cvhr.index),") !== -1);
       T.ok('the events row reads events.length under the same guard', R.indexOf("['CVHR events', r.cvhr ? r.cvhr.events.length") !== -1);
     });
 
@@ -148041,7 +148123,7 @@
         var kA = kpi(Object.assign({}, bare, { ageEntered: true, expRmssd: 40 }));
         T.eq('KPI · a null rMSSD grades neutral against an entered age norm too', JSON.stringify(tile(kA, 'rMSSD')), '["neutral","—","No value for rMSSD"]');
         var kA2 = kpi(Object.assign({}, ctrl, { tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 1, dispRm: 5 }));
-        T.eq('KPI · CONTROL a measured rMSSD still grades against that norm', (tile(kA2, 'rMSSD') || [])[0], 'ok');
+        T.eq('KPI · a measured rMSSD keeps its value and takes no colour from that norm', (tile(kA2, 'rMSSD') || []).slice(0, 2), ['neutral', '5 ms']);
         T.eq(
           'hrStat · a null grades neutral, and a measured 0 still grades',
           JSON.stringify([cap.hrStat(null), cap.hrStat(NaN), cap.hrStat(0), cap.hrStat(60), cap.hrStat(90), cap.hrStat(120)]),
@@ -148141,8 +148223,12 @@
           T.eq('page at 300 ms · each place names the limit' + who, pg.note, [why250, why250, 'Whole record · parasympathetic HRV · ' + why250, 'Natural log of rMSSD · ' + why250]);
           T.eq('page at 300 ms · the badge stays in each place' + who, pg.badge, [true, true, true]);
         });
-        T.eq('CONTROL · page at 45 ms with an age has one colour in all four places', rmPage(45, true).colour, ['--status-ok', 'ok', 'ok', 'ok']);
-        T.eq('CONTROL · page at 20 ms with an age is `bad` in all four places', rmPage(20, true).colour, ['--status-concern', 'bad', 'bad', 'bad']);
+        /* Tern #32975 · no published limit fits a short-record rMSSD, so no value of it has a colour. */
+        [45, 20].forEach(function (v) {
+          var pg = rmPage(v, true);
+          T.eq('page at ' + v + ' ms with an age · no place has a colour', pg.colour, ['--text3', 'neutral', 'neutral', 'neutral']);
+          T.eq('page at ' + v + ' ms with an age · each place keeps the value', pg.value, [v + ' ms', v + ' ms', String(v)]);
+        });
         T.eq('page at 45 ms with no age · no place has a colour', rmPage(45, false).colour, ['--text3', 'neutral', 'neutral', 'neutral']);
         T.eq('page at 45 ms with 30 % corrected beats · no place has a colour', rmPage(45, true, { correctionRate: 30 }).colour, ['--text3', 'neutral', 'neutral', 'neutral']);
         T.eq('page at 45 ms in a record that doubts its beats · no place has a colour', rmPage(45, true, { hrvLowConfidence: true, hrvLowConfidenceReason: 'R' }).colour, [
@@ -148234,18 +148320,18 @@
           return [(tile(kpi(rr), 'SDNN') || [])[0], (rowOf(rr, 'SDNN') || [])[0], (/rs-val (\w+)">[^<]*<\/div><div class="rs-label">SDNN</.exec(profEl('heroWrap').innerHTML) || [])[1]].join(' ');
         };
         T.eq(
-          '#20332 · SDNN has one limit pair on the tile, the row and the hero',
+          'SDNN has no colour on the tile, the row and the hero, at each side of the two old limits',
           [29.9, 30, 32, 49.9, 50].map((v) => sdPage(v)),
-          ['bad bad bad', 'warn warn warn', 'warn warn warn', 'warn warn warn', 'ok ok ok']
+          Array(5).fill('neutral neutral neutral')
         );
         T.eq('#20332 · a record that is too short gives an SDNN no colour in the three places', sdPage(32, 'ultra-short'), 'neutral neutral neutral');
         T.eq('#20465 · a record under 2 min, or with no known length, gives it none either', sdPage(32, 'insufficient'), 'neutral neutral neutral');
-        T.eq('#20465 · in a whole night the row has no colour and the tile keeps its class', sdPage(50, 'full', true).split(' ').slice(0, 2), ['ok', 'neutral']);
+        T.eq('#20465 · in a whole night the row and the tile have no colour', sdPage(50, 'full', true).split(' ').slice(0, 2), ['neutral', 'neutral']);
         T.eq('#20332 · an absent SDNN is not a bad one, and the hero leaves it out', sdPage(null), 'neutral neutral ');
-        /* #20251 F4 · an rMSSD of 0 is a legal value and grades `bad`. Its logarithm does not exist, so
+        /* #20251 F4 · an rMSSD of 0 is a legal value, so the row prints it. Its logarithm does not exist, so
            the ln(rMSSD) row prints a dash, takes no class and names no age reference. */
         var pgZ = Object.assign({}, ctrl, { rmssd: 0, dispRm: 0, lnrmssd: null, tier: 'short', correctionRate: 1, ageEntered: true, expRmssd: 39 });
-        T.eq('page at 0 ms · the rMSSD row grades it', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['bad', '0']);
+        T.eq('page at 0 ms · the rMSSD row prints it and gives it no colour', (rowOf(pgZ, 'rMSSD') || []).slice(0, 2), ['neutral', '0']);
         T.eq(
           'page at 0 ms · the ln(rMSSD) row has no value and no class',
           [0, 1, 3].map((i) => (rowOf(pgZ, 'ln(rMSSD)') || [])[i]),
@@ -152166,6 +152252,12 @@
           )
         );
         T.ok('CONTROL · a CVHR line with no gap states none', /This index is/.test(cvhrSeen([])) && !/leaves out \d+ s/.test(cvhrSeen([])));
+        var cvhrHead = function (index, reason) {
+          cvhrCard({ hrSeries: hrs, events: [], index: index, reason: reason });
+          return (/0 surges · index ([^<]*) · 1 Hz/.exec(String((els.cvhrBody || {}).innerHTML || '')) || [])[1];
+        };
+        T.eq('the CVHR card prints no "null/h": an absent index is a dash with its cause', cvhrHead(null, 'implausible-span'), '— unmeasured · the times of the recording are not plausible');
+        T.eq('CONTROL · a measured index keeps its unit', cvhrHead(4.2, null), '4.2/h');
         T.eq('XN-8 · a long record with no CVHR block hides the card (the render stopped there)', cvhrCard(undefined), 'none');
         /* Batch 156 S1 moved the word: this `ctrl` is a 60 s record, so `dispRm` and `dispHr` ARE the
            whole-record values and the caption now says so. Each leg below still reads the UNIT beside a
@@ -198876,18 +198968,45 @@
         'predicate shape moved'
       );
       /* The rMSSD subscore became the hero value (#19924), and `rmssdGrade` holds its guard. */
-      T.eq('the resting-HR subscore routes to neutral over an unentered age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 1);
+      /* DELIBERATE UPDATE (#32974): the resting HR, rMSSD, SD1, SD2 and pNN50 take no colour at all. */
+      T.eq('no subscore takes a colour from an age', (profSrc.match(/cls: r\.ageEntered \?/g) || []).length, 0);
       T.ok('and the hero reads its grade from `rmssdGrade` with the same guard', /const hero = rmssdGrade\(r\.dispRm, r\);/.test(profSrc), 'hero grade guard missing');
       T.eq('both detail rows disclose the prior by name', (profSrc.match(/population default, age not entered/g) || []).length, 2);
-      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'age norm ~'/.test(appSrc), 'label guard missing');
-      T.eq('both Rest-HR grades read neutral otherwise (KPI + table row)', (appSrc.match(/!r\.rhrEff \|\| !r\.ageEntered \? 'neutral'/g) || []).length, 2);
+      T.ok('the Rest-HR tile labels the prior only when the age was entered', /sub: r\.ageEntered && r\.expRHR \? 'app estimate ~'/.test(appSrc), 'label guard missing');
+      T.eq('no Rest-HR surface compares the rate with the app estimate or with 62', (appSrc.match(/r\.rhrEff <=/g) || []).length, 0);
+      T.eq('the SD1, SD2 and pNN50 rows have no limit and no colour', (appSrc.match(/\['(?:SD1|SD2|pNN50)', [^\n]*'(?:ms|%)', '—', 'neutral',/g) || []).length, 3);
+      /* SDNN (#32975): the source of 50 ms is for 24-hour recordings of cardiac patients. */
+      /* SDANN and the SDNN index (#32991): the published cutpoints are for 24 hours, a long record starts at 90 minutes. */
+      T.eq('the SDANN and SDNN index rows have no limit and no colour', (appSrc.match(/\['(?:SDANN|SDNN index)', [^\n]*'ms', '—', 'neutral',/g) || []).length, 2);
+      T.eq('SDNN has no limit text and no grade function', /'reference 50|\b(?:sdnnGrade|sdGrade)\b/.test(appSrc + profSrc), false);
+      T.ok('the SDNN subscore has no colour', /label: 'SDNN', cls: \(\) => 'neutral'/.test(profSrc), 'SDNN subscore grades');
+      T.ok('the pNN50 subscore has no colour', /label: 'pNN50', cls: \(\) => 'neutral'/.test(profSrc), 'pNN50 subscore grades');
+      var shellSrc = (env.srcHtml && env.srcHtml['ECGDex.src.html']) || '';
+      T.ok('the profile title speaks of estimates, not of norms', /id="sec-profile"[^\n]*sets the estimates for/.test(shellSrc), shellSrc.length + ' chars');
+      var guideSrc = (env.docs && env.docs['ECGDex Reference.html']) || '';
+      var guideCard = (name) => (guideSrc.split('<div class="mc"').filter((c) => c.includes('<span class="ma">' + name + '</span>'))[0] || '').split('<span class="ev-corner')[0];
+      T.eq(
+        'the guide draws no bands for rMSSD and the surges index',
+        ['rMSSD', 'CVHR index'].map((n) => [guideCard(n).length > 300, /<table|likelihood<|apnea screen/.test(guideCard(n))]),
+        [
+          [true, false],
+          [true, false]
+        ]
+      );
+      T.ok('the guide says that our test did not confirm the surges index', /Our own test did not confirm/.test(guideCard('CVHR index')), 'sentence missing');
+      T.ok('the SDNN row has no limit and no colour', /\['SDNN', r\.sdnn, 'ms', r\.longRec \? 'long-rec' : '—', 'neutral',/.test(appSrc), 'SDNN row grades');
+      T.eq(
+        'no page text calls the app estimate a norm, a median or typical',
+        [appSrc, profSrc].map((s) => /'age norm|Age-typical|age-typical|Nunan trend|typical for age/.test(s)),
+        [false, false]
+      );
       /* The `sub:` prefix left this pin when the tile learned to name its display basis (Tern batch
          156 S1): the sub-line is now `_basisSub` plus the age-norm clause. The GUARD is what this
          leg is about, so it reads the clause and not the property it sits on — the leg below still
          refuses the unguarded label in either position. */
       /* DELIBERATE UPDATE (#20220 §3): the guard now lives in `rmssdGrade`, which the tile and both table rows call. */
       T.ok('the rMSSD tile takes its colour and its sub-line from one grade', /sub: _basisSub \+ _rmTile\.tier,/.test(appSrc) && /s: _rmTile\.cls/.test(appSrc), 'rMSSD tile grade missing');
-      T.ok('the Rest-HR table row prints no target over an unentered age', /r\.ageEntered && r\.expRHR \? '~' \+ r\.expRHR : '—'/.test(appSrc), 'table target guard missing');
+      T.ok('the Rest-HR table row prints no target over an unentered age', /r\.ageEntered && r\.expRHR \? 'app estimate ' \+ r\.expRHR : '—'/.test(appSrc), 'table target guard missing');
       T.ok('the rMSSD table row prints no prior as a target either', /r\.ageEntered \? r\.expRmssd : '—'/.test(appSrc), 'rMSSD row guard missing');
       T.ok('no card surface reintroduces the unguarded age-norm label', !/sub: r\.expRHR \? 'age norm/.test(appSrc) && !/sub: r\.expRmssd \? 'age norm/.test(appSrc), 'unguarded label present');
       /* The export road left the app for `ecgdex-dsp.js ecgBuildSummaryExport`. The two priors are
@@ -236278,7 +236397,11 @@
       T.ok('1 · the phase lock stands beside the highest chance value', /0\.94\|highest value by chance: 0\.4 \/ \{Coupling link\}link shown, one night proves nothing\|/.test(got[0]), got[0]);
       T.eq('1 · with nothing measured each tile is a dash', (got[1].match(/\|—/g) || []).length, 5);
       T.eq('1 · …and each one has its reason', (got[1].match(/unmeasured · [a-z]/g) || []).length, 5);
-      T.ok('1 · the reasons are words and no codes', /too much of the recording is close to a dropout/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]), got[1]);
+      T.ok(
+        '1 · the reasons are words and no codes',
+        /more than half of the recording is too close to a stretch with no usable beat/.test(got[1]) && /beat quality too low/.test(got[1]) && !/low-sqi|cvhr-/.test(got[1]),
+        got[1]
+      );
       T.eq('1 · a recording in motion has no surge and no sleep number', (got[2].match(/recording made in motion/g) || []).length, 3);
       T.eq(
         '1 · each tile carries its evidence mark',

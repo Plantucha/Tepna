@@ -1333,13 +1333,20 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      A page without the profile module has no reference, so it has no colour either. */
   const rmGrade = (r, v) =>
     window.ECGProfile && window.ECGProfile.rmssdGrade ? window.ECGProfile.rmssdGrade(v, r) : { value: v == null ? null : v, cls: 'neutral', tier: 'Not graded · no age reference' };
-  const sdGrade = (r, v) => (window.ECGProfile && window.ECGProfile.sdnnGrade ? window.ECGProfile.sdnnGrade(v, r) : 'neutral');
   const hrvWhy = (r, v, sub, label) =>
     (v == null || !isFinite(v)) && hrvFamilyWhy(r, label)
       ? 'unmeasured · ' + hrvFamilyWhy(r, label)
       : (v == null || !isFinite(v)) && SPEC_ROWS.has(label) && r.bandsAbsentReason
         ? r.bandsAbsentReason
         : sub;
+
+  /* An absent surges index states its cause at each place that shows it. The words are those of the sleep card. */
+  const cvhrWhy = (r, sub) => {
+    if (r.cvhr && Number.isFinite(r.cvhr.index) && r.longRec) return sub;
+    if (!r.longRec) return 'unmeasured · the recording is too short for the surge search';
+    const code = (r.cvhr && r.cvhr.reason) || 'the analysis stated no reason';
+    return 'unmeasured · ' + (window.ECGNight ? window.ECGNight.why(code) : String(code).replace(/</g, '&lt;'));
+  };
 
   function renderContext(r) {
     const tierColor = { insufficient: 'bad', 'ultra-short': 'warn', short: 'ok', overnight: 'ok' }[r.tier] || 'neutral';
@@ -1406,8 +1413,10 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* Over an age nobody entered the prior is a default, not this person's norm (§∅, residue
            2026-11-16-the-profile-card-grades-against-a-prior-only-the-export-discloses). `ageEntered`
            comes from `ECGProfile.personalize` and is the export's own `_ent` predicate. */
-        sub: r.ageEntered && r.expRHR ? 'age norm ~' + r.expRHR : 'awake est',
-        s: !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad'
+        sub: r.ageEntered && r.expRHR ? 'app estimate ~' + r.expRHR + ' bpm' : 'awake est',
+        /* NO COLOUR FROM THE AGE ESTIMATE (Tern #25230 section 2). `expectedRHR` is a line of the app with no
+           source, and it rises with age. The median of the CDC report NHSR 41 does not. */
+        s: 'neutral'
       },
       {
         l: 'VO₂max Est',
@@ -1488,8 +1497,8 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         l: 'SDNN' + (_epMed ? ' (med)' : ''),
         v: pv(r.dispSd, ' ms'),
         hv: r.dispSd,
-        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + 'reference 50 or more',
-        s: sdGrade(r, r.dispSd)
+        sub: r.tier === 'ultra-short' ? 'needs ≥5min' : _basisSub + 'spread of the intervals',
+        s: 'neutral'
       },
       {
         l: '% Analyzable',
@@ -1530,7 +1539,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         /* §10 retirement, second copy (residue 2026-11-08-ecgdex-cvhr-keeps-ahi-cut-points-in-two-render-copies):
            no validated cut-point exists for a CVHR index (r = −0.151 against device AHI), so the tile is
            neutral and names no apnea. The <5 / <15 ladder was AHI's. */
-        sub: r.ambulatory ? 'suppressed · ambulatory' : r.longRec && r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count',
+        sub: r.ambulatory ? 'suppressed · ambulatory' : cvhrWhy(r, r.profile && r.profile.cpap ? 'surges/h · on CPAP' : 'surges/h · not an apnea count'),
         s: 'neutral'
       },
       { l: 'DFA α1', v: r.dfa1 == null ? '—' : r.dfa1, sub: 'usual 0.9–1.2', s: r.dfa1 == null ? 'neutral' : r.dfa1 >= 0.9 && r.dfa1 <= 1.2 ? 'ok' : r.dfa1 < 0.75 || r.dfa1 > 1.5 ? 'bad' : 'warn' },
@@ -1582,7 +1591,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       <div class="q-stat">${evBadge('Analyzable')}<div class="q-val ${sc(r.analyzablePct, 90, 75)}">${pv(r.analyzablePct, '%')}</div><div class="q-lbl">Analyzable</div><div class="q-sub">clean-beat × coverage</div></div>
       <div class="q-stat">${evBadge('Beat coverage')}<div class="q-val ${sc(r.coveragePct, 90, 75)}">${pv(r.coveragePct, '%')}</div><div class="q-lbl">Beat coverage</div><div class="q-sub">${r.spanMin == null ? pv(r.activeMin, ' min') + ' covered · span unmeasured' : pv(r.activeMin) + ' of ' + r.spanMin + ' min beat span'}${r.fileSpanMin != null && r.uncoveredEdgeMin != null && r.uncoveredEdgeMin >= 1 ? ` · ${_fileWord(r)}, ${r.uncoveredEdgeMin} min with no beat` : ''}${r.nGaps ? ` · ${r.nGaps} gap${r.nGaps === 1 ? '' : 's'}` : ''}</div></div>
       <div class="q-stat">${evBadge('Correction rate')}<div class="q-val ${scLo(r.correctionRate, 3, 8)}">${pv(r.correctionRate, '%')}</div><div class="q-lbl" title="The interval filter's own count of corrected intervals that looked ectopic (a jump from the local median). The Ectopy card counts beats the N / PVC / PAC classifier labelled, so the two counts measure different things and are not expected to agree.">Correction rate</div><div class="q-sub">${r.nCorrected.toLocaleString()} replaced, as a share of all found intervals${r.nEctopyCorrected ? ' · ' + r.nEctopyCorrected + ' interval-filter ectopy' : ''}${UI.correctionCause(r) ? '<br>' + UI.correctionCause(r) : ''}</div></div>
-      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">→ Ganglior conf</div></div>
+      <div class="q-stat">${evBadge('Mean SQI')}<div class="q-val ${sc(r.meanSQI, 0.7, 0.5)}">${pv(r.meanSQI)}</div><div class="q-lbl">Mean SQI</div><div class="q-sub">mean score of all beats</div></div>
     </div>
     ${r.lowCoverage ? `<div class="q-note" style="color:var(--amber);border:1px solid rgba(255,184,77,.25);background:rgba(255,184,77,.06);border-radius:8px;padding:10px 12px;margin-bottom:10px">⚠ <b>Low coverage:</b> ${_covShortfall(r)} All metrics describe the usable signal only; duration and tier use active time, not the raw span.</div>` : ''}
     <div class="q-note">Each beat gets a quality score (SQI) from 0 to 1. Greyed spans on the waveform are excluded. <details class="how"><summary>Details</summary>The score reads five things: kurtosis (kSQI), the agreement of two detectors within ±50 ms (bSQI), RR plausibility (300–2000 ms), flat or railed signal, and the amplitude range. Coverage is the time with beats ÷ the raw span. The score is the <b>conf</b> of every Ganglior event. Motion does not enter it.</details></div>`;
@@ -1780,7 +1789,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       for (let i = 0; i < hs.length; i += stepC) pts.push({ x: i / 60, y: hs[i] });
       const marks = r.cvhr.events.map((e) => e.sec / 60);
       $('cvhrBody').innerHTML =
-        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${r.cvhr.index}/h · 1 Hz, smoothed</span></div>` +
+        `<div class="mini-h">Smoothed HR with cyclic-variation events <span class="mini-sub">${r.cvhr.events.length} surges · index ${Number.isFinite(r.cvhr.index) ? r.cvhr.index + '/h' : '— ' + cvhrWhy(r, '')} · 1 Hz, smoothed</span></div>` +
         UI.lineChart(pts, UI.COLORS.amber, {
           W: 680,
           H: 420,
@@ -2996,7 +3005,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       .slice(0, 160)
       .map((e) => {
         const isS = e.impulse === 'autonomic_surge';
-        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
+        return `<div class="gang-ev ${isS ? 'surge' : ''}"><span class="ge-t">${evTime(e)}</span><span class="ge-imp">${e.impulse}</span><span class="ge-meta">${e.meta && e.meta.ampBpm ? 'Δ' + e.meta.ampBpm + ' bpm / ' + e.meta.periodSec + 's' + (e.meta.position && e.meta.position !== 'unknown' ? ' · ' + e.meta.position : '') : ''}</span><span class="ge-conf" title="a score from a simple rule, not the signal quality">conf ${e.conf == null ? '—' : e.conf}</span></div>`;
       })
       .join('')}${ev.length > 160 ? `<div class="gang-more">+ ${ev.length - 160} more in JSON export</div>` : ''}</div>
     <div class="q-note">${sample ? `Canonical bus shape: <code>{ "t":${sample.t == null ? 'null' : `"${sample.t}"`}, "impulse":"${sample.impulse}", "node":"ECGDex", "conf":${sample.conf == null ? 'null' : sample.conf} }</code>.` : ''}${noClock ? ' The file has no start time, so each time above counts from the first sample.' : ''} The Integrator compares these events with oxygen desaturations from OxyDex. Neither shows sleep apnea alone.</div>`;
@@ -3061,12 +3070,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
     const _stabS = r.hrvStab && r.hrvStab.severity === 'good' ? 'ok' : r.hrvStab && r.hrvStab.severity;
     const D = r.morph ? r.morph.delin : null;
     /* The rMSSD row grades the whole record. `lnrmssd` is the log of the displayed rMSSD, so its row
-       takes the class of that one. Both show the age reference, or a dash when there is none. */
+       takes the class of that one. Both show the app estimate, or a dash when there is none. */
     const _rmRow = rmGrade(r, r.rmssd);
     const _lnRow = r.lnrmssd == null ? { cls: 'neutral', tier: 'no value' } : rmGrade(r, r.dispRm);
     const _hasRef = !!(r.ageEntered && r.expRmssd > 0);
-    const _rmRef = _hasRef ? '≥' + r.expRmssd : '—';
-    const _lnRef = _hasRef ? '≥' + Math.log(r.expRmssd).toFixed(2) : '—';
+    const _rmRef = _hasRef ? 'app estimate ' + r.expRmssd : '—';
+    const _lnRef = _hasRef ? 'app estimate ' + Math.log(r.expRmssd).toFixed(2) : '—';
     const rows = [
       ['Source', r.source === 'synthetic' ? 'Synthetic ECG (demo)' : 'Raw ECG file', '—', '—', 'neutral', 'Single signal in — RR computed from ECG'],
       ['Tier', r.tier, '—', '—', 'neutral', tierText(r)],
@@ -3091,20 +3100,13 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         scLo(r.correctionRate, 3, 8),
         'Share of all found intervals that the filter replaced' + (UI.correctionCause(r) ? ' · ' + UI.correctionCause(r) : '')
       ],
-      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), '→ Ganglior conf'],
+      ['Mean SQI', r.meanSQI, '0–1', '≥0.7', sc(r.meanSQI, 0.7, 0.5), 'mean score of all beats'],
       ['— Personalised —', '', '', '', 'neutral', r.ageEntered && r.profile ? 'derived against your profile (age ' + r.profile.age + ')' : 'no age entered, so no row here is graded by age'],
       /* ANS Age table row REMOVED 2026-06-23 (BADGE-COVERAGE-AUDIT-FOLLOWUPS R9, WP-A) — see renderKPI note. */
-      [
-        'Resting HR',
-        r.rhrEff || '—',
-        'bpm',
-        r.ageEntered && r.expRHR ? '~' + r.expRHR : '—',
-        !r.rhrEff || !r.ageEntered ? 'neutral' : r.rhrEff <= (r.expRHR || 62) ? 'ok' : r.rhrEff <= (r.expRHR || 62) + 8 ? 'warn' : 'bad',
-        r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'
-      ],
+      ['Resting HR', r.rhrEff || '—', 'bpm', r.ageEntered && r.expRHR ? 'app estimate ' + r.expRHR : '—', 'neutral', r.longRec ? 'Nocturnal floor + 8 (awake est)' : 'Measured'],
       /* The rMSSD twin of the row above — the table named only the Rest-HR copy, but this row printed
-         `expRmssd` (a prior) under the target "age norm". Same predicate, same disclosure. */
-      ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', r.ageEntered ? 'age norm' : '—', 'neutral', r.ageEntered ? 'Age-typical rMSSD for comparison' : 'no age entered'],
+         `expRmssd` (a prior) as a target for the reader's age. Same predicate, same disclosure. */
+      ['Expected rMSSD', r.ageEntered ? r.expRmssd : '—', 'ms', '—', 'neutral', r.ageEntered ? 'App estimate for the age; it grades nothing' : 'no age entered'],
       [
         'VO₂max base',
         !r.vo2Personal || r.vo2base == null ? '—' : r.vo2base,
@@ -3184,22 +3186,22 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ['Mean HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Whole-record mean'],
       ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average NN interval'],
       ['Median RR', r.medianRR, 'ms', '—', 'neutral', '50th percentile'],
-      ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '≥50', r.longRec ? 'neutral' : sdGrade(r, r.sdnn), r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
+      ['SDNN', r.sdnn, 'ms', r.longRec ? 'long-rec' : '—', 'neutral', r.longRec ? 'Whole-night — use SDANN/SDNN-index' : 'Total HRV spread'],
       ['rMSSD', r.rmssd == null ? '—' : r.rmssd, 'ms', _rmRef, _rmRow.cls, r.rmssd == null ? 'No successive pair was measured' : 'Whole record · parasympathetic HRV · ' + _rmRow.tier],
-      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '≥15', sc(r.pnn50, 15, 5), r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
+      ['pNN50', r.pnn50 == null ? '—' : r.pnn50, '%', '—', 'neutral', r.pnn50 == null ? 'No successive pair entered the population' : 'Whole record · beat-to-beat variability'],
       ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs |Δ|>50 ms'],
       ...(r.longRec
         ? [
-            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '≥50', r.sdann == null ? 'neutral' : sc(r.sdann, 50, 30), 'SD of 5-min mean-RR'],
-            ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs']
+            ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR'],
+            ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs']
           ]
         : []),
       ['CV', r.cv, '%', '5–12', 'neutral', 'SDNN/MeanRR×100'],
       ['Min RR', r.minRR, 'ms', '—', 'neutral', 'Shortest (post-clean)'],
       ['Max RR', r.maxRR, 'ms', '—', 'neutral', 'Longest (post-clean)'],
       ...(r.nLongRR ? [['Longest interval', r.longestRR, 'ms', '—', 'neutral', r.nLongRR + ' over 2 s: a pause, a missed beat or lost contact']] : []),
-      ['SD1', r.sd1, 'ms', '≥20', sc(r.sd1, 20, 10), 'Poincaré short axis'],
-      ['SD2', r.sd2, 'ms', '≥50', sc(r.sd2, 50, 30), 'Poincaré long axis'],
+      ['SD1', r.sd1, 'ms', '—', 'neutral', 'Poincaré short axis'],
+      ['SD2', r.sd2, 'ms', '—', 'neutral', 'Poincaré long axis'],
       [
         'Guzik index',
         r.guzikIndex == null ? '—' : r.guzikIndex,
@@ -3271,7 +3273,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       ...(r.longRec && !r.ambulatory
         ? [
             /* §10 retirement, second copy: no AHI target or ladder on a CVHR index (residue 2026-11-08). */
-            ['CVHR index', r.cvhr ? r.cvhr.index : '—', '/h', '—', 'neutral', 'Cyclic variation of HR — an autonomic signature, not an apnea count'],
+            ['CVHR index', pv(r.cvhr && r.cvhr.index), '/h', '—', 'neutral', cvhrWhy(r, 'Cyclic variation of HR — an autonomic signature, not an apnea count')],
             ['CVHR events', r.cvhr ? r.cvhr.events.length : '—', 'count', '—', 'neutral', 'autonomic_surge events emitted'],
             ['Total sleep', r.totSleep == null ? '—' : r.totSleep.toFixed(0), 'min', '—', 'neutral', 'REM + NREM (built-in stage network)'],
             ['NREM', r.stageMin && r.stageMin.NREM != null ? r.stageMin.NREM.toFixed(0) : '—', 'min', '—', 'neutral', 'Light and deep sleep as one count'],
@@ -3973,6 +3975,12 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
      shape is the fleet's, settled by PR 5162 over five sites; `hrvdex-app.js:327` is the review
      twin. `_byStamp` stays for the four recording lists, which carry an absolute `t0Ms` and have
      no date-less half to rebuild. */
+  /* 🎫 One head row carries the evidence mark for the column. `conf` is a rule on the surge amplitude or a
+     fixed value, so the mark is heuristic. The live event list gets the same mark from `ECGNumbers.marks`. */
+  function _ervConfMark() {
+    var R = window.MetricRegistry;
+    return R && typeof R.badge === 'function' ? R.badge('heuristic', 'A simple rule gives the score') : 'evidence not stated \u00b7 ';
+  }
   function ecgReviewTimeline(events, t0Ms) {
     var evs = Array.isArray(events) ? events.slice() : [];
     if (!evs.length) return '<div class="erv-none">No scored events in this export.</div>';
@@ -3987,7 +3995,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       return i;
     };
     var h =
-      '<div class="erv-tl">' +
+      '<div class="erv-tl"><div class="erv-tlrow"><span class="tl-t">time</span><span>event</span><span class="tl-conf">' +
+      _ervConfMark() +
+      'conf: a score from a simple rule</span></div>' +
       shown
         .map(function (e) {
           var when = e.t || '\u2014';
