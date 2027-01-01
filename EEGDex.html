@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="8c92e9d4b94e" data-compute-hash="76259a7f5589">
+<html lang="en" data-manifest-hash="d0da182ae377" data-compute-hash="76259a7f5589">
 <head>
 <!--
   EEGDex.src.html — Tepna
@@ -3660,6 +3660,8 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   :root { color-scheme: light; }
   html, body { background: #fff !important; }
   body::before { display: none; }
+  /* A print without background graphics is the default of the browser. A bar, a disc and a mark of a chart are results, so they always print. */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dx-page ~ .dx-page { break-before: page; }
   /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
   main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
@@ -3926,6 +3928,12 @@ main .eg-pow { display: block; width: 100%; height: auto; }
   body.is-late #nightTl .tl-row:is([data-lane="stage"], [data-lane="swa"], [data-lane="spindle"]) .tl-plot::after { content: 'Not ready when this page was printed'; padding-left: 0; }
   .eg-prt { display: inline; }
   .eg-more:not([open]), body.has-data [data-view="files"], .tl-head button { display: none !important; }
+  /* The night chart stays on page 1 of Letter paper, which is 18 mm shorter than A4. Wide names take fewer lines. */
+  body.dx-paper main #nightTiles .ov-tiles { grid-auto-rows: auto; gap: 10px; margin-bottom: 12px; }
+  body.dx-paper main #nightTiles .ov-tile { min-height: 0; padding: 9px 12px; }
+  body.dx-paper main #nightTl { margin-top: 0; padding-top: 12px; padding-bottom: 10px; }
+  body.dx-paper main #nightTl .tl-body { --nw: 208px; }
+  body.dx-paper main #nightTl .tl-name { padding-top: 3px; padding-bottom: 3px; }
   /* The summary leaves its page for the time of the print. An empty page would take a sheet of its own. */
   .dx-page:not(:has(> *)) { display: none; }
 }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="e7532f3ff91d" data-compute-hash="a55fb88a2ede"><head>
+<html lang="en" data-manifest-hash="aca211a75681" data-compute-hash="270d1fdbfbaf"><head>
 <!--
   PulseDex.src.html — Tepna
   Copyright 2026 Michal Planicka
@@ -9,7 +9,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-ADFl0G17499ZDMQEtNwp/omI9XYL+OvxpiH6fjPG/Jk=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-EU0LfmytWW/L8ekwsgNnda6UE5YJ5R2nhGZEpUXIe/M=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W3DUyMudm0ZCzgIW4cFjJ6bX2D3A1o//mf4JCkaxiPE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cYNPSc5Wazr15oVmeUCG3KALBWpHJbj0QrCkrtpoxVM=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-9OlixCl6cenpQjXy3e1gQMgsIN0vzArA5Ci+vqh9Mko=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-KoArig/a+m73Wt9S26DXM5s9DKmSTmrkVOLF4dFT/P0=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Oyj5S8U+a2YfX2QjMtVAIgpgyIE8J5rrc3xo+tJ5mqs=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-W3DUyMudm0ZCzgIW4cFjJ6bX2D3A1o//mf4JCkaxiPE=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZNpC954uIvia0rp++99FZzWzonV1nkzVlPq51LsJUTw=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aIijPQ5u8Tvh22carpv/Ggr324g/LkrNlkI7ZV/CvRs=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-sH2zcem3XO98hxUUreAPps78dztWHR1+8dPrGCperK0=' 'sha256-xb+U7+E+EOFEeTcW/r6fvhiqkDmLuRz1wZ75G+0v3Jk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>PulseDex — Raw RR Analyzer · v6.0.0</title>
@@ -3674,6 +3674,8 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   :root { color-scheme: light; }
   html, body { background: #fff !important; }
   body::before { display: none; }
+  /* A print without background graphics is the default of the browser. A bar, a disc and a mark of a chart are results, so they always print. */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dx-page ~ .dx-page { break-before: page; }
   /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
   main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
@@ -8044,7 +8046,14 @@ body.dx-paper { --say-ok: 'in range'; --say-warn: 'outside the range'; --say-bad
     rsaProxy: { label: 'RSA Proxy', unit: '', goodDirection: 'up', depth: 'research', evidence: 'emerging', cite: 'HF/MeanRR² respiratory-sinus-arrhythmia proxy' },
     respRate: { label: 'Resp Rate', unit: 'br/min', goodDirection: 'down', depth: 'advanced', evidence: 'emerging', cite: 'Respiration from HF spectral peak (RSA frequency) — surrogate' },
     vagalEff: { label: 'Vagal Eff', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'Vagal efficiency (rMSSD/HR) — coupling proxy' },
-    sdnnZ: { label: 'SDNN Z', unit: '', goodDirection: 'up', depth: 'advanced', evidence: 'emerging', cite: 'SDNN z-score vs the last 7 recordings, or vs a population norm with fewer than 3' },
+    sdnnZ: {
+      label: 'SDNN Z',
+      unit: '',
+      goodDirection: 'up',
+      depth: 'advanced',
+      evidence: 'emerging',
+      cite: 'SDNN z-score vs the last 7 recordings, or vs a published mean of 50 ms (Nunan 2010) with fewer than 3'
+    },
     pip: { label: 'PIP', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % inflection points (Costa 2017)' },
     ials: { label: 'IALS', unit: '', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — inverse average segment length' },
     pss: { label: 'PSS', unit: '%', goodDirection: 'down', depth: 'research', evidence: 'emerging', cite: 'Fragmentation — % NN in short segments' },
@@ -15595,12 +15604,11 @@ function pdNotScored(reason) {
    each held their own literals, so one value took two bands on one page: an SDNN of 32 ms was amber in
    the table and red in the hero. Every surface grades here, and the table prints `norm` from here.
    `up`: ok at or above the first limit, warn at or above the second. `down`: ok at or below the first.
-   `in`: ok inside the first pair, warn outside it (no worse band is claimed). */
+   `in`: ok inside the first pair, warn outside it (no worse band is claimed).
+   SDNN, pNN50, SDANN and the SDNN index have no row, because no published limit fits them. The 50 ms limit
+   of SDNN is for 24-hour records of cardiac patients (Shaffer 2017, doi:10.3389/fpubh.2017.00258). */
 const PD_BANDS = {
-  sdnn: { dir: 'up', ok: 50, warn: 35 },
   rmssd: { dir: 'up', ok: 35, warn: 20 },
-  pnn50: { dir: 'up', ok: 15, warn: 5 },
-  sdann: { dir: 'up', ok: 50, warn: 30 },
   si: { dir: 'down', ok: 150, warn: 200 },
   resp: { dir: 'in', ok: 12, warn: 20 },
   lfhf: { dir: 'in', ok: 0.5, warn: 2 },
@@ -15702,7 +15710,7 @@ function renderTable(r) {
   const sc = (v, ok, warn) => (v == null ? 'neutral' : v >= ok ? 'ok' : v >= warn ? 'warn' : 'bad');
   const hrStat = (v) => (v < 35 ? 'bad' : v <= 80 ? 'ok' : v <= 95 ? 'warn' : 'bad'); // low resting/sleep HR is GOOD
   const hold = pdGradeHold(r);
-  const sdnnRange = r.longRec ? 'long-rec' : pdNorm('sdnn');
+  const sdnnRange = r.longRec ? 'long-rec' : '—';
   /* F1 (Tern batch 151) — the window tally the trend caption prints, read here as well. The chart
      section hides below three published windows, and the caption hid with it, so a 54 s reading
      said `2 × 5-min windows` and named no refusal. The Duration row states the same tally whether
@@ -15733,21 +15741,14 @@ function renderTable(r) {
     ['Mean RR', r.meanRR, 'ms', '700–1100', 'neutral', 'Average RR interval'],
     ['Median RR', r.median, 'ms', '700–1100', 'neutral', '50th percentile RR'],
     ['HR', r.hr, 'bpm', '40–80', hrStat(r.hr), 'Mean HR (lower at rest/sleep is better)'],
-    [
-      'SDNN',
-      r.sdnn,
-      'ms',
-      sdnnRange,
-      r.longRec ? 'neutral' : pdBand('sdnn', r.sdnn),
-      r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'
-    ],
+    ['SDNN', r.sdnn, 'ms', sdnnRange, 'neutral', r.longRec ? 'Whole-night spread' + (r.sdann == null ? '' : ' — use SDANN / SDNN-index instead') : 'Total HRV spread'],
     ['rMSSD', r.rmssd, 'ms', pdNorm('rmssd'), pdBand('rmssd', r.rmssd), 'Parasympathetic HRV'],
-    ['pNN50', r.pnn50, '%', pdNorm('pnn50'), pdBand('pnn50', r.pnn50), 'Beat-to-beat variability'],
+    ['pNN50', r.pnn50, '%', '—', 'neutral', 'Beat-to-beat variability'],
     ['NN50', r.nn50, 'count', '—', 'neutral', 'Pairs with |diff|>50ms'],
     ...(r.longRec
       ? [
-          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', pdNorm('sdann'), pdBand('sdann', r.sdann), 'SD of 5-min mean-RR (long-recording index)'],
-          ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '≥40', r.sdnnIdx == null ? 'neutral' : sc(r.sdnnIdx, 40, 25), 'Mean of 5-min SDNNs (long-recording index)']
+          ['SDANN', r.sdann == null ? '—' : r.sdann, 'ms', '—', 'neutral', 'SD of 5-min mean-RR (long-recording index)'],
+          ['SDNN index', r.sdnnIdx == null ? '—' : r.sdnnIdx, 'ms', '—', 'neutral', 'Mean of 5-min SDNNs (long-recording index)']
         ]
       : []),
     ['CV', r.cv, '%', '5–12 rest', 'neutral', 'SDNN/MeanRR×100'],
@@ -15907,11 +15908,13 @@ function renderTable(r) {
   const PX_SHORT_GRADES = ['DateTime', 'Recording', 'Duration', 'Coverage', 'Artifacts', 'N (beats)', 'Mean RR', 'Median RR', 'HR'];
   /* The same pass serves the two quality holds. There the Clean signal row keeps its grade: it is the row
      that reports the fault. */
+  /* The values with no published limit keep the reason in their note: a short record also limits the value. */
+  const noLimit = (row) => (row[0] === 'pNN50' || row[0] === 'SDANN' || row[0] === 'SDNN index' || (row[0] === 'SDNN' && !r.longRec)) && row[1] != null && row[1] !== '—';
   if (hold)
     for (const row of rows) {
       if (row[0] === 'Clean signal' && hold.reason !== 'short-reading') continue;
       if (PX_SHORT_GRADES.indexOf(row[0]) !== -1) continue;
-      if (!row[4] || row[4] === 'neutral') continue;
+      if ((!row[4] || row[4] === 'neutral') && !noLimit(row)) continue;
       row[4] = 'neutral';
       row[5] = row[5] + ' · ' + hold.note;
     }
@@ -16912,6 +16915,7 @@ function pxKpiList(r) {
   const prev = hist ? hist.prev : null;
   const vsBase = pxVsBaseline(r, hist);
   let sdz = null,
+    sdzOwn = true,
     sdzSub = 'vs rolling baseline';
   if (hist) {
     const r7 = hist.rows.slice(-7);
@@ -16926,9 +16930,11 @@ function pxKpiList(r) {
     }
   }
   if (sdz == null) {
-    // population z-score: adult SDNN norm ≈ 50 ms, SD ≈ 16 (Task Force / Nunan 2010)
+    /* The mean of 50 ms and the SD of 16 ms are the short-term norms of Nunan 2010, as Table 6 of Shaffer 2017
+       gives them (doi:10.3389/fpubh.2017.00258). They are no limit for one person, so this z takes no color. */
+    sdzOwn = false;
     sdz = r.dispSd == null ? null : +((r.dispSd - 50) / 16).toFixed(2);
-    sdzSub = 'vs population norm';
+    sdzSub = 'against a published mean of 50 ms (Nunan 2010), not your own records';
   }
   const vei = r.dispRm == null ? null : +(r.dispRm / r.dispHr).toFixed(2);
   /* ∅ `isFinite(null)` is TRUE — the global coerces, and `null`, `''` and `false` all become 0.
@@ -16951,12 +16957,19 @@ function pxKpiList(r) {
   const left = ['clockSeamWindows', 'ectopicRunWindows', 'shortWindows'].reduce((n, q) => n + (Array.isArray(r[q]) ? r[q].length : 0), 0);
   const pbStrong = !!(r.pb && r.pb.strong);
   const K = [
-    { l: 'SDNN', v: _kn(r.dispSd), s: mid, ref: pxRef('sdnn', 'ms'), c: _triCls(pdBand('sdnn', r.dispSd)), why: r.hrvReason, delta: D(r.dispSd, 'sdnn'), u: 'ms' },
+    { l: 'SDNN', v: _kn(r.dispSd), s: mid, ref: '', c: 'neutral', why: r.hrvReason, delta: D(r.dispSd, 'sdnn'), u: 'ms' },
     { l: 'rMSSD', v: _kn(r.dispRm), s: share || mid, ref: pxRef('rmssd', 'ms'), c: _triCls(pdBand('rmssd', r.dispRm)), why: pair, delta: D(r.dispRm, 'rmssd'), u: 'ms' },
     { l: 'Baevsky SI', v: r.si, s: '', ref: pxRef('si'), c: _triCls(pdBand('si', r.si)), why: rep },
     { l: 'LF/HF', v: r.lfhf, s: '', ref: pxRef('lfhf'), c: r.lfhf == null ? 'neutral' : _triCls(pdBand('lfhf', r.lfhf)), why: spec },
     { l: 'rMSSD vs baseline', v: vsBase.rmssdVsBaseline != null ? vsBase.rmssdVsBaseline : '—', s: vsBase.sub, ref: 'above 1', c: _triCls(pxVsBaselineBand(vsBase.rmssdVsBaseline)) },
-    { l: 'SDNN Z', v: sdz != null ? sdz : '—', s: sdzSub, ref: 'above −0.5', c: sdz == null ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad', why: r.hrvReason },
+    {
+      l: 'SDNN Z',
+      v: sdz != null ? sdz : '—',
+      s: sdzSub,
+      ref: sdzOwn ? 'above −0.5' : '',
+      c: sdz == null || !sdzOwn ? 'neutral' : sdz > -0.5 ? 'good' : sdz > -1.5 ? 'warn' : 'bad',
+      why: r.hrvReason
+    },
     {
       l: 'SD1/SD2',
       v: r.sd1sd2,
@@ -17014,7 +17027,7 @@ function pxKpiList(r) {
       why: spec || 'no-breath-peak',
       u: '/min'
     },
-    { l: 'pNN50', v: _kn(_kpn), s: mid, ref: pxRef('pnn50', '%'), c: _triCls(pdBand('pnn50', _kpn)), why: pair, u: '%' },
+    { l: 'pNN50', v: _kn(_kpn), s: mid, ref: '', c: 'neutral', why: pair, u: '%' },
     {
       l: 'Coverage',
       v: _kn(r.coverage),
@@ -17042,7 +17055,7 @@ function pxKpiList(r) {
     { l: 'N (beats)', v: r.N == null ? null : Number(r.N).toLocaleString('en-US'), s: 'after the cleaning', c: 'neutral' },
     { l: 'Clean signal', v: r.health, s: 'from the corrected beats only, not from the gaps. About the data, not your health.', c: 'neutral', u: '/100' }
   ];
-  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'spread of the 5-minute means', ref: pxRef('sdann', 'ms'), c: _triCls(pdBand('sdann', r.sdann)), u: 'ms' });
+  if (r.longRec && r.sdann != null) K.push({ l: 'SDANN', v: r.sdann, s: 'spread of the 5-minute means', ref: '', c: 'neutral', u: 'ms' });
 
   // One pass over the built cards, so a card that a later unit adds inherits the hold (the table's shape).
   const hold = pdGradeHold(r);
@@ -17177,7 +17190,8 @@ function renderKpiGridPx(r) {
 }
 
 // ── MEASUREMENT SUMMARY ────────────────────────────────────────────────────────
-/* Nine values against the ranges of `PD_BANDS`. The words come from the grade of the card, so the summary and
+/* Five values against the ranges of `PD_BANDS`. SDNN, pNN50 and SDANN have no range: the summary names them only
+   when they are absent, with the cause. The words come from the grade of the card, so the summary and
    the card cannot differ. A value that is absent, held or not reliable goes to the third part with its cause. */
 const PX_SUM = ['rMSSD', 'SDNN', 'pNN50', 'SDANN', 'LF/HF', 'Baevsky SI', 'Resp Rate', 'SD1/SD2'];
 const PX_LEFT = { 'no-beats': 'no beats', 'short-window': 'too few beats', 'clock-seam': 'a break in the clock', 'ectopic-run': 'runs of beats that the app could not correct' };

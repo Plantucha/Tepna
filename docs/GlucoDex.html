@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="5966e9b987f5" data-compute-hash="65ca3b42c09c">
+<html lang="en" data-manifest-hash="ff953d4f8c43" data-compute-hash="65ca3b42c09c">
 <head>
 <!--
   GlucoDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU=' 'sha256-xXc07MRXLMedxi1V461cARjI+zniQcdHPvwCEk3ps3Q='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BRAZnhRirq/aQF6S2euA348X0STDte959TSaKw8fs6o=' 'sha256-Cx7/T+GdUTQSUxBgWDpr/bFRS6EkPKLxQiFz+3pmy3o=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-Q3DTLinWIxL7bas521ranUVgHAGnXMyaizKc678YWfc=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TEDDE4VYtf6YO/dYtn7Wqrq4AI2vncjO1tjM7+PFM54=' 'sha256-U2yLtWMFn3ToiNbiKKtKMnfCiwotGSM64qDZ7Fki6v8=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XskVZ/lq1dEiT3IgYqekklxX7W+ZzLiSE0ZugKYrYwg=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-aKqrXofs63WlkEXgoIlRGFsltSBd6Fa0EKDoH64AaGk=' 'sha256-aw+9uA0jNIx5gmQQS5CyZTAn7KUWNfSHyFSm2uH4pr8=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-o/pTmsE06ItNxDnp8XKE8azyr0d3epgVori2qNcDw24=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-x0eXE8nrS2CqEufLjBdEl9wyyXcTcNyYo/E3Fb1QnTU='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>GlucoDex — Continuous Glucose Analyzer · v6.0.0</title>
@@ -3874,6 +3874,8 @@ body.dx-paper main :is(.ch-grid, .pair-grid, .ov-panels, .ov-main) { display: bl
   :root { color-scheme: light; }
   html, body { background: #fff !important; }
   body::before { display: none; }
+  /* A print without background graphics is the default of the browser. A bar, a disc and a mark of a chart are results, so they always print. */
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .dx-page ~ .dx-page { break-before: page; }
   /* A control does nothing on paper. A button that holds a result stays: the name of a row or of a night, and a mark on the timeline. */
   main :is(.tl-b, .sb-btn, .hx-btn, .xload-btn, .ut, .nb-bar, #profileToggleBtn, #dex-forget-btn), .tl-chip, .tl-how, .ov-more, #spanSel, .dx-screen, main .how:not([open]) { display: none !important; }
@@ -3965,6 +3967,85 @@ body.is-late #dxReady::after { content: 'Working'; font-size: 11px; }
   body.is-loading main::before { content: 'The load of a file was not complete when this page was printed.'; display: block; margin-bottom: 12px; font-weight: 600; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::before { display: none; }
   body.is-late :is([data-late=""], [data-late="each"] :is(.card, .ov-tile, .kpi)):not(.dx-item)::after { content: 'Not ready when this page was printed'; padding-top: 8px; }
+}
+</style>
+<style data-inline-src="dex-around.css">/* dex-around.css: the look of dex-around-render.js (a signal around an event, and nights as rows).
+   Copyright 2026 Michal Planicka · SPDX-License-Identifier: Apache-2.0 */
+:root { --da-thin: rgba(169, 186, 203, .26); --da-chance: rgba(255, 190, 92, .5); --da-mid: #3de0d0; --da-q0: #17212c; --da-q1: #14414a; --da-q2: #17646a; --da-q3: #1f9490; --da-q4: #3de0d0; --da-i0: #a9bacb; --da-i1: #eaf4fb; --da-i2: #fff; --da-i3: #041820; --da-i4: #041820; }
+body.light { --da-thin: rgba(58, 78, 101, .24); --da-chance: rgba(190, 120, 10, .45); --da-mid: #0d8077; --da-q0: #edf2f7; --da-q1: #c5e3e1; --da-q2: #86c5c1; --da-q3: #1d7f79; --da-q4: #07484a; --da-i0: #3a4e65; --da-i1: #0f1923; --da-i2: #0f1923; --da-i3: #fff; --da-i4: #fff; }
+.da-say { margin: 0 0 12px; color: var(--text2); font-size: 14px; }
+.da-say b { color: var(--text); font-variant-numeric: tabular-nums; }
+.da-row { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-top: 1px solid var(--border); }
+.da-row > .tl-foot { margin: 0; align-self: center; }
+.da-name { font-size: 13px; }
+.da-name > b { display: block; font-weight: 600; }
+.da-name p { margin: 6px 0 0; color: var(--text2); }
+.da-name p b { color: var(--text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.da-name small { color: var(--text3); font-size: 11.5px; }
+.da-plot { position: relative; padding-left: 40px; }
+.da-plot svg { display: block; width: 100%; height: 170px; overflow: hidden; }
+.da-plot svg path { fill: none; vector-effect: non-scaling-stroke; }
+.da-ticks { position: absolute; top: 0; left: 0; width: 32px; height: 170px; }
+.da-ticks span { position: absolute; right: 0; transform: translateY(-50%); color: var(--text3); font-size: 11px; font-variant-numeric: tabular-nums; }
+.da-plot svg .da-grid { stroke: var(--chart-grid); }
+.da-plot svg .da-thin { stroke: var(--da-thin); stroke-width: 1; }
+.da-few .da-plot svg .da-thin { stroke: var(--text3); }
+.da-plot svg .da-mid { stroke: var(--da-mid); stroke-width: 2.5; }
+.da-plot svg .da-chance { fill: var(--da-chance); }
+.da-plot svg .da-zero { stroke: var(--chart-axis); stroke-dasharray: 4 4; }
+.da-foot { padding: 0; border: 0; }
+.da-secs { position: relative; height: 18px; color: var(--text3); font-size: 11px; }
+.da-secs span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.da-secs span:last-child { transform: translateX(-100%); }
+.da-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 12px 0 0; color: var(--text2); font-size: 12px; }
+.da-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.da-legend i { font-style: normal; }
+.da-k1 { width: 20px; border-top: 1px solid var(--text3); }
+.da-k2 { width: 20px; border-top: 3px solid var(--da-mid); }
+.da-k3 { width: 20px; height: 12px; border-radius: 2px; background: var(--da-chance); }
+.da-sq { width: 16px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--border2); }
+.da-scroll { overflow-x: auto; }
+.da-scroll .da-table { width: 100%; min-width: 560px; border-collapse: separate; border-spacing: 2px; table-layout: fixed; }
+.da-scroll .da-wide { min-width: 900px; }
+.da-scroll .da-table :is(th, td) { height: 32px; padding: 0; border: 0; border-radius: 3px; color: var(--text3); font-size: 11.5px; font-weight: 400; font-variant-numeric: tabular-nums; letter-spacing: 0; line-height: 1.15; text-align: center; text-transform: none; }
+.da-scroll .da-table th:first-child { position: sticky; left: 0; width: 82px; background: var(--surface); color: var(--text2); text-align: left; white-space: nowrap; }
+.da-scroll .da-table .da-now th { color: var(--text); font-weight: 700; }
+.da-scroll .da-table td small { display: block; white-space: nowrap; color: var(--text2); font-size: 10px; }
+.da-scroll .da-table .da-total { width: 72px; padding-right: 2px; color: var(--text); text-align: right; }
+.da-scroll .da-table td.da-why { padding: 0 8px; color: var(--text2); text-align: left; }
+.da-sq.da-part, .da-scroll .da-table td.da-part { background: repeating-linear-gradient(135deg, var(--border2) 0 1px, transparent 1px 6px); }
+.da-scroll .da-table td.da-part { color: var(--text); }
+.da-part > span { display: inline-block; padding: 0 3px; border-radius: 3px; background: var(--surface); }
+.da-scroll .da-table td.da-word { color: var(--text); box-shadow: inset 0 0 0 1px var(--text3); }
+.da-scroll .da-wide .da-total { width: 46px; }
+.da-scroll .da-wide :is(td.da-part, td.da-word) small { font-size: 9px; }
+.da-wide .da-part > span { padding: 0; }
+.da-sq.da-q0, .da-scroll .da-table td.da-q0 { background: var(--da-q0); } .da-sq.da-q1, .da-scroll .da-table td.da-q1 { background: var(--da-q1); } .da-sq.da-q2, .da-scroll .da-table td.da-q2 { background: var(--da-q2); } .da-sq.da-q3, .da-scroll .da-table td.da-q3 { background: var(--da-q3); } .da-sq.da-q4, .da-scroll .da-table td.da-q4 { background: var(--da-q4); }
+.da-scroll .da-table td.da-q0 { color: var(--da-i0); } .da-scroll .da-table td.da-q1 { color: var(--da-i1); } .da-scroll .da-table td.da-q2 { color: var(--da-i2); } .da-scroll .da-table td.da-q3 { color: var(--da-i3); } .da-scroll .da-table td.da-q4 { color: var(--da-i4); }
+@media (max-width: 760px) {
+  .da-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .da-foot .da-name { display: none; }
+  .da-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+  .da-name p { margin: 0; }
+  .da-plot svg, .da-ticks { height: 140px; }
+  .da-secs span:nth-child(2), .da-secs span:nth-child(4) { display: none; }
+  /* The page sets the padding of each table cell on a phone with `!important`. */
+  .da-scroll .da-table :is(th, td) { padding: 0 !important; letter-spacing: 0 !important; }
+  .da-scroll .da-table td.da-why { padding: 0 8px !important; }
+  .da-scroll .da-table th:first-child { width: 76px; }
+  .da-scroll .da-table .da-total { width: 46px; }
+}
+@media print {
+  .da-scroll .da-table td, .da-legend i, .da-plot svg { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .da-row, .da-scroll .da-table tr { break-inside: avoid; }
+  /* The page sets the padding, the letter size and the wrap of each table cell on paper with `!important`. */
+  .da-scroll .da-table :is(th, td) { padding: 0 !important; white-space: nowrap !important; }
+  .da-scroll .da-table td.da-why { padding: 0 8px !important; }
+  .da-scroll .da-wide :is(th, td) { font-size: 9px !important; }
+  .da-scroll .da-wide :is(td.da-part, td.da-word) small { font-size: 6.5px; }
+  .da-scroll .da-wide th:first-child { width: 58px; }
+  .da-scroll .da-wide .da-total { width: 32px; }
+  .da-scroll .da-wide .da-total small { font-size: 8px; }
 }
 </style>
 <style data-inline-src="glucodex-workstation.css">/*
@@ -14407,6 +14488,307 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
   window.DexTimeline = { create, clock, gaps, hatches, at, counts, plot, reasonText };
 })();
 </script>
+<script data-inline-src="dex-around-render.js">/*
+ * dex-around-render.js: two chart forms that the Dex apps share (a signal around an event, and nights as rows)
+ * Copyright 2026 Michal Planicka
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * DISPLAY ONLY. The page gives finished events and the signal of each second. This file cuts the signal around each
+ * event, draws the average of the cuts, and draws the range that the same night gives by chance. No export holds
+ * these numbers. An absent second is null here and stays a hole in the line.
+ *
+ * CHANCE IS THE SAME NIGHT, with the rule of `night-windows.js`: the whole set of events moves round the scored part in
+ * SHIFTS equal steps. A place counts when at least half of the events have a line there, and at least LEAST. Under
+ * MIN_SHIFTS places the card gives the reason and no range.
+ *
+ * The page gives `window.evBadge(label)` or the finished badge markup. Each text goes through `esc` here.
+ */
+(() => {
+  'use strict';
+  const SHIFTS = 80,
+    MIN_SHIFTS = 40,
+    LEAST = 5, // lines under an average
+    A = -60, // seconds of the window, from the event
+    B = 90,
+    BASE = -30, // the level before is the mean from A to here
+    BASE_N = 15, // values that a level needs
+    REST = 15, // seconds after the event before, which the level leaves out
+    LEN = B - A + 1,
+    FULL = 2700; // seconds of signal that give a cell its color
+  const fin = Number.isFinite;
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+  const two = (n) => String(n).padStart(2, '0');
+  const sign = (v, d) => {
+    const t = Math.abs(v).toFixed(d);
+    return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t;
+  };
+  const minus = (v) => String(v).replace('-', '−');
+
+  // ── a signal around an event ────────────────────────────────────────────
+  /** The seconds from A to B around `t`, or null when a step of the clock lies between them. Only [from, to) counts. */
+  function cut(x, series, t) {
+    if (x.seams.some((s) => s > t + A && s <= t + B)) return null;
+    const out = Array.from({ length: LEN }, (_, i) => {
+      const s = t + A + i;
+      return s >= x.from && s < x.to && fin(series[s]) ? series[s] : null;
+    });
+    return out.some(fin) ? out : null;
+  }
+  /** The same line as a change from its level before the event. `free` is the first second that the event before leaves quiet. */
+  function change(line, free) {
+    if (!line) return null;
+    const base = line.filter((v, i) => i <= BASE - A && i + A >= free && fin(v));
+    if (base.length < BASE_N) return null;
+    const mid = base.reduce((a, v) => a + v, 0) / base.length;
+    return line.map((v) => (fin(v) ? v - mid : null));
+  }
+  function average(lines) {
+    return Array.from({ length: LEN }, (_, i) => {
+      const a = lines.map((l) => l[i]).filter(fin);
+      return a.length < LEAST ? null : a.reduce((p, v) => p + v, 0) / a.length;
+    });
+  }
+  const quantile = (a, q) => (a.length ? [...a].sort((x, y) => x - y)[Math.round(q * (a.length - 1))] : null);
+  /** The second and the value of the highest (`way` 1) or lowest (-1) point of a line. */
+  function top(line, way) {
+    let k = -1;
+    line.forEach((v, i) => {
+      if (fin(v) && (k < 0 || way * (v - line[k]) > 0)) k = i;
+    });
+    return k < 0 ? null : { v: line[k], s: k + A };
+  }
+  /** `pass(shift)` for each place of the night, and only the places that count. */
+  function placements(span, used, pass) {
+    const out = [];
+    for (let k = 1; k <= SHIFTS; k++) {
+      const m = pass((span * k) / (SHIFTS + 1));
+      if (m.n >= LEAST && 2 * m.n >= used) out.push(m);
+    }
+    return out;
+  }
+  /* `x` is { at, ends, ox, hr, from, to, seams }: the second of each event and of its end, the two signals by second,
+     the scored part, and the steps of the clock. */
+  function around(all) {
+    /* An event outside the scored part has no signal, and the move round that part would give it a false place. */
+    const own = all.at.map((t, i) => i).filter((i) => all.at[i] >= all.from && all.at[i] < all.to),
+      x = { ...all, at: own.map((i) => all.at[i]), ends: own.map((i) => all.ends[i]) };
+    /* The dip before counts here also when it is outside that part: its recovery can reach into the level. */
+    const free = own.map((i) => (i && fin(all.ends[i - 1]) ? all.ends[i - 1] + REST - all.at[i] : A));
+    const ox = x.at.map((t) => cut(x, x.ox, t)).filter(Boolean);
+    const pulse = (shift) => {
+      const span = x.to - x.from;
+      return x.at.map((t, i) => change(cut(x, x.hr, x.from + ((((Math.round(t + shift) - x.from) % span) + span) % span)), free[i])).filter(Boolean);
+    };
+    const hr = x.hr ? pulse(0) : [];
+    const out = { dips: x.at.length, noHr: !x.hr || !x.hr.some(fin), ox, hr, oxMean: null, hrMean: null, low: null, peak: null, chance: null };
+    if (ox.length >= LEAST) {
+      out.oxMean = average(ox);
+      out.low = top(out.oxMean, -1);
+    }
+    if (hr.length >= LEAST) {
+      out.hrMean = average(hr);
+      out.peak = top(out.hrMean, 1);
+      const P = placements(x.to - x.from, hr.length, (shift) => {
+        const l = pulse(shift);
+        return { n: l.length, l };
+      }).map((m) => average(m.l));
+      const tops = P.map((p) => top(p, 1)).filter(Boolean);
+      const edge = (q) =>
+        Array.from({ length: LEN }, (_, i) => {
+          const a = P.map((p) => p[i]).filter(fin);
+          return a.length < MIN_SHIFTS ? null : quantile(a, q);
+        });
+      out.chance =
+        tops.length < MIN_SHIFTS
+          ? { count: tops.length, peak: null }
+          : {
+              count: tops.length,
+              peak: quantile(
+                tops.map((t) => t.v),
+                0.95
+              ),
+              lo: edge(0.05),
+              hi: edge(0.95)
+            };
+    }
+    return out;
+  }
+
+  /** One panel: the name and the number at the left, the lines at the right. */
+  function panel(o) {
+    const all = o.lines
+      .flat()
+      .concat(o.mid || [], o.band ? o.band.lo.concat(o.band.hi) : [])
+      .filter(fin);
+    if (!all.length) return `<div class="da-row"><div class="da-name"><b>${esc(o.name)}</b>${o.ev}</div><p class="tl-foot">${esc(o.none)}</p></div>`;
+    const lo = Math.min(o.lo, ...(all.length > 400 ? [quantile(all, 0.002)] : all)),
+      hi = Math.max(o.hi, ...(all.length > 400 ? [quantile(all, 0.998)] : all)),
+      pad = (hi - lo) * 0.05,
+      Y = (v) => +(100 - (100 * (v - lo + pad)) / (hi - lo + 2 * pad)).toFixed(1),
+      step = [2, 5, 10, 20, 50].find((s) => (hi - lo) / s <= 5) || 100,
+      ticks = [];
+    for (let t = Math.ceil(lo / step) * step; t <= hi; t += step) ticks.push(t);
+    /* A second with the value of both neighbors adds no corner, so it is not written. */
+    const path = (l) => l.map((v, i) => (!fin(v) ? '' : !fin(l[i - 1]) ? `M${i} ${Y(v)}h.01` : v === l[i - 1] && v === l[i + 1] ? '' : `L${i} ${Y(v)}`)).join('');
+    let band = '';
+    if (o.band) {
+      const run = [];
+      o.band.lo.forEach((v, i) => {
+        if (!fin(v)) return;
+        if (run.length && run[run.length - 1].at(-1) === i - 1) run[run.length - 1].push(i);
+        else run.push([i]);
+      });
+      const edge = (r, l) => r.map((i) => `${i} ${Y(l[i])}`).join('L');
+      band = run.map((r) => `<path class="da-chance" d="M${edge(r, o.band.hi)}L${edge([...r].reverse(), o.band.lo)}Z"/>`).join('');
+    }
+    return (
+      `<div class="da-row"><div class="da-name"><b>${esc(o.name)}</b>${o.ev}<p>${o.big == null ? '<b>—</b>' : `<b>${esc(o.big)}</b> ${esc(o.unit)}`}</p><small>${esc(o.small)}</small></div>` +
+      `<div class="da-plot"><div class="da-ticks">${ticks.map((t) => `<span style="top:${Y(t)}%">${o.signed && t > 0 ? '+' : ''}${minus(t)}</span>`).join('')}</div>` +
+      `<svg viewBox="0 0 ${LEN - 1} 100" preserveAspectRatio="none" role="img" aria-label="${esc(o.aria)}">${ticks.map((t) => `<path class="da-grid" d="M0 ${Y(t)}H${LEN - 1}"/>`).join('')}` +
+      `${o.lines.map((l) => `<path class="da-thin" d="${path(l)}"/>`).join('')}${band}${o.mid ? `<path class="da-mid" d="${path(o.mid)}"/>` : ''}<path class="da-zero" d="M${-A} 0V100"/></svg></div></div>`
+    );
+  }
+  const few = (count) => `The range of chance is absent: ${count} of ${SHIFTS} other places in this night count, and ${MIN_SHIFTS} are the minimum.`;
+  /** The inside of the card. `o` is { measured, weak }: the badge of the oxygen and the badge of the pulse change. */
+  function drawAround(r, o) {
+    const many = r.ox.length >= LEAST,
+      p = r.peak,
+      c = r.chance,
+      dips = (n) => `${n} dip${n === 1 ? '' : 's'}`;
+    let say;
+    if (!many) say = `<b>${dips(r.ox.length)}</b> ${r.ox.length === 1 ? 'is' : 'are'} too few for an average. Each line is one dip.`;
+    else if (!p)
+      say = r.hr.length
+        ? `Only ${dips(r.hr.length)} ${r.hr.length === 1 ? 'has' : 'have'} a pulse level before. An average needs ${LEAST}.`
+        : r.noHr
+          ? 'The pulse has no average: the file has no pulse value.'
+          : 'No dip has a pulse level before, so the pulse has no average.';
+    else
+      say =
+        (p.s >= 0
+          ? `The pulse rises by <b>${p.v.toFixed(1)} bpm</b> on average, ${p.s} s after the lowest oxygen. `
+          : `The average pulse is highest ${-p.s} s before the lowest oxygen, <b>${p.v.toFixed(1)} bpm</b> above its level. `) +
+        (c.peak == null ? few(c.count) : `In 95 of 100 chance placements, the highest point stays under ${c.peak.toFixed(1)} bpm. `) +
+        o.weak;
+    const ends = [A, BASE, 0, -BASE, 60, B].map((t) => `<span style="left:${((100 * (t - A)) / (LEN - 1)).toFixed(1)}%">${t === 0 ? 'lowest oxygen' : `${sign(t, 0)} s`}</span>`).join('');
+    return (
+      `<p class="da-say">${say}</p><div class="da-around${many ? '' : ' da-few'}">` +
+      panel({
+        name: 'Oxygen',
+        ev: o.measured,
+        big: r.low ? r.low.v.toFixed(1) : null,
+        unit: '%',
+        small: many ? 'lowest point of the average' : `no average under ${LEAST} dips`,
+        lo: 90,
+        hi: 98,
+        lines: r.ox,
+        mid: r.oxMean,
+        aria: `Oxygen around ${dips(r.ox.length)}`,
+        none: 'No dip has an oxygen value around it.'
+      }) +
+      panel({
+        name: 'Pulse, change',
+        ev: o.weak,
+        big: p ? sign(p.v, 1) : null,
+        unit: 'bpm',
+        small: p ? 'highest point of the average' : `no average under ${LEAST} dips`,
+        signed: true,
+        lo: -5,
+        hi: 10,
+        lines: r.hr,
+        mid: r.hrMean,
+        band: c && c.peak != null ? c : null,
+        aria: `Change of the pulse around ${dips(r.hr.length)}`,
+        none: r.noHr ? 'No line: the file has no pulse value.' : 'No dip has a pulse level before it, so this signal has no line.'
+      }) +
+      `<div class="da-row da-foot"><div class="da-name"></div><div class="da-plot"><div class="da-secs">${ends}</div></div></div></div>` +
+      `<p class="da-legend"><span><i class="da-k1"></i>one dip (oxygen ${r.ox.length}, pulse ${r.hr.length}, of ${r.dips})</span>` +
+      (many ? '<span><i class="da-k2"></i>average of these dips</span>' : '') +
+      (c && c.peak != null ? '<span><i class="da-k3"></i>range that chance gives at each second</span>' : '') +
+      '</p>' +
+      `<p class="tl-foot">${
+        many
+          ? `The pulse is the change from its mean between ${-A} and ${-BASE} s before the lowest oxygen. That mean leaves out the dip before and ${REST} s after it. A dip with fewer than ${BASE_N} values there has no pulse line. ` +
+            (c && c.peak != null
+              ? `For the amber range, the same dips move round the night in ${SHIFTS} equal steps. Compare the highest point with the value in the first sentence. The range holds for each second alone. `
+              : '') +
+            `A rise does not say that the dip is the cause. A line stops where the signal is absent. The average stops where fewer than ${LEAST} lines have signal.`
+          : `From ${LEAST} dips the card shows the average and the range of chance.`
+      }</p>`
+    );
+  }
+
+  // ── nights as rows, hours as columns ────────────────────────────────────
+  /** One cell for each hour of the clock: the seconds with a value, and the events. The key is the hour since 1970. */
+  function hours(x) {
+    const out = new Map(),
+      cell = (s) => {
+        const k = Math.floor((x.t0 + s * 1000) / 3600000);
+        if (!out.has(k)) out.set(k, { sec: 0, v: 0 });
+        return out.get(k);
+      };
+    for (let s = Math.max(0, Math.ceil(x.from)); s < x.to; s++) {
+      const c = cell(s);
+      if (fin(x.series[s])) c.sec++;
+    }
+    for (const s of x.at) if (s >= x.from && s < x.to) cell(s).v++;
+    return out;
+  }
+  /** The hours of the day in use, in the order of a night: the first one follows the longest stretch with no hour in use. */
+  function columns(used) {
+    const has = (h) => used.has((h + 24) % 24);
+    let from = 12,
+      most = 0;
+    for (let h = 0; h < 24; h++) {
+      if (has(h) || !has(h - 1)) continue;
+      let n = 1;
+      while (n < 24 && !has(h + n)) n++;
+      if (n > most) {
+        most = n;
+        from = h + n;
+      }
+    }
+    return Array.from({ length: 24 - most }, (_, i) => (from + i) % 24);
+  }
+  /* A cell can also hold `words` (a reading with no number, such as "Low") and `why` (the cause of its dash). `o.dash` and
+     `o.words` are the legend of the two; without them the table says "no signal" and has no cell with a word.
+     `o` is { cols, rows, steps, digits, unit, total }. A row is { name, now, cells, reason, total, sub }, and `cells` has one
+     item for each column: null for no signal, or { v, sec }. A row with a reason draws no cell. */
+  function grid(o) {
+    const rate = (v) => o.steps.filter((s) => v >= s).length,
+      most = o.steps.length - 1;
+    const cell = (r, c, i) => {
+      const at = `${r.name}, ${two(o.cols[i])}:00`;
+      const words = (c && c.words) || [],
+        small = words.map((w) => `<small>${esc(w)}</small>`).join('');
+      if (!c || !c.sec) {
+        if (words.length) return `<td class="da-word" title="${esc(`${at} · the sensor said ${words.join(' and ')}, with no number`)}">${words.map(esc).join('<br>')}</td>`;
+        return `<td class="da-no" title="${esc(`${at} · ${(c && c.why) || 'no signal, or not recorded'}`)}">–</td>`;
+      }
+      const v = c.v.toFixed(o.digits),
+        min = c.sec < 60 ? 'under 1 min' : `${Math.floor(c.sec / 60)} min`;
+      if (words.length) return `<td class="da-word" title="${esc(`${at} · ${v} ${o.unit} in ${min} of numbers; the sensor also said ${words.join(' and ')}, with no number`)}">${v}${small}</td>`;
+      if (c.sec < FULL) return `<td class="da-part" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}"><span>${v}<small>${min}</small></span></td>`;
+      return `<td class="da-q${rate(c.v)}" title="${esc(`${at} · ${v} ${o.unit} in ${min} of signal`)}">${v}</td>`;
+    };
+    const body = o.rows
+      .map(
+        (r) =>
+          `<tr${r.now ? ' class="da-now" aria-current="true"' : ''}><th scope="row">${esc(r.name)}</th>` +
+          (r.reason ? `<td class="da-why" colspan="${o.cols.length}">${esc(r.reason)}</td>` : r.cells.map((c, i) => cell(r, c, i)).join('')) +
+          `<td class="da-total"><b>${r.total == null ? '—' : esc(r.total)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</td></tr>`
+      )
+      .join('');
+    return (
+      `<div class="da-scroll"><table class="da-table${o.cols.length > 14 ? ' da-wide' : ''}"><thead><tr><th></th>${o.cols.map((h) => `<th scope="col">${two(h)}</th>`).join('')}<th scope="col" class="da-total">${esc(o.total)}</th></tr></thead><tbody>${body}</tbody></table></div>` +
+      `<p class="da-legend">${[0, ...o.steps].map((s, i) => `<span><i class="da-sq da-q${i}"></i>${i === 0 ? `under ${o.steps[0]}` : i > most ? `${s} or more` : `${s} to under ${o.steps[i]}`}</span>`).join('')}<span>${esc(o.unit)}</span></p>` +
+      `<p class="da-legend"><span><i class="da-sq da-part"></i>under 45 min of signal: the number and its minutes, with no color</span><span><i class="da-no">–</i>${esc(o.dash || 'no signal, or not recorded')}</span>${o.words ? `<span>${esc(o.words)}</span>` : ''}</p>`
+    );
+  }
+
+  window.DexAround = { SHIFTS, MIN_SHIFTS, LEAST, FULL, A, B, cut, change, average, placements, around, drawAround, hours, columns, grid };
+})();
+</script>
 <script data-inline-src="glucodex-pages-render.js">/*
  * glucodex-pages-render.js: the pages of GlucoDex (number cards, charts, tables and the time line of one day)
  * Copyright 2026 Michal Planicka
@@ -14472,7 +14854,9 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
     press: 'possible pressure low, left out',
     low: 'the sensor said Low, with no number',
     high: 'the sensor said High, with no number',
-    few: 'fewer than 10 readings in this half hour'
+    few: 'fewer than 10 readings in this half hour',
+    hidLow: 'Low values of the sensor hide the middle value of this half hour',
+    hidHigh: 'High values of the sensor hide the middle value of this half hour'
   };
   const EDGE = { before: 1, after: 1 };
 
@@ -14487,7 +14871,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       end = s.gT[N - 1] + step * 1000,
       d0 = Math.floor(first / DAY) * DAY,
       nd = Math.max(1, Math.ceil((end - d0) / DAY)),
-      days = Array.from({ length: nd }, (_, k) => ({ k, t: d0 + k * DAY, pts: [], holes: [], edge: false }));
+      days = Array.from({ length: nd }, (_, k) => ({ k, t: d0 + k * DAY, pts: [], cens: [], holes: [], edge: false }));
     const hole = (day, a, b, reason) => {
       const last = day.holes[day.holes.length - 1];
       if (last && last.reason === reason && a - last.b <= 1) last.b = b;
@@ -14500,6 +14884,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
         a = (s.gT[i] - days[k].t) / 1000;
       const reason = why[s.gF[i]] || (fin(s.gV[i]) ? null : 'none');
       if (reason) {
+        if (reason === 'low' || reason === 'high') days[k].cens.push({ s: a, reason });
         hole(days[k], a, Math.min(86400, a + step), reason);
         if (a + step > 86400 && days[k + 1]) hole(days[k + 1], 0, a + step - 86400, reason);
       } else {
@@ -14698,31 +15083,56 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
   }
   const levelFoot = () => `Number of readings for each ${G().isMmol() ? 'step of ' + G().axis(10) : '10'} ${G().label()}. Amber: above ${G().tick(HIGH)}. Red: below ${G().tick(LOW)}.`;
 
-  /** The bands of a usual day. A half hour with fewer than 10 readings has no part in them. */
+  /** The word of the sensor that hides the number `k` of a half hour: Low, High, or null. A half hour with fewer than
+      10 readings has no number of its own. If its Low and High values complete the 10, they are the cause. */
+  function hiddenBy(h, k) {
+    const low = h.nBelow || 0, // absence-ok: a half hour with no Low value has no such key, so the count is 0
+      high = h.nAbove || 0, // absence-ok: a half hour with no High value has no such key, so the count is 0
+      r = h.pctRefused;
+    if (!(h.n >= 10)) return h.n + low + high >= 10 ? (low >= high ? 'Low' : 'High') : null;
+    return r && r.below.includes(k) ? 'Low' : r && r.above.includes(k) ? 'High' : null;
+  }
+  /** The bands of a usual day. A half hour with fewer than 10 readings has no part in them. A band, or the line, breaks
+      where one of its numbers is absent. */
   function usual(withMid) {
-    const parts = [];
-    for (const h of R.hourly || []) {
-      if (!(h.n >= 10) || !fin(h.p50)) continue;
-      const q = parts[parts.length - 1];
-      if (q && h.h - q[q.length - 1].h <= 0.5) q.push(h);
-      else parts.push([h]);
-    }
+    const H = R.hourly || [];
+    const runs = (...keys) => {
+      const parts = [];
+      for (const h of H) {
+        if (!(h.n >= 10) || !keys.every((k) => fin(h[k]))) continue;
+        const q = parts[parts.length - 1];
+        if (q && h.h - q[q.length - 1].h <= 0.5) q.push(h);
+        else parts.push([h]);
+      }
+      return parts;
+    };
+    // one half hour between two breaks has the width of that half hour
+    const at = (l, k, X, Y) => (l.length > 1 ? l.map((h) => [h.h + 0.25, h[k]]) : [0, 0.5].map((d) => [l[0].h + d, l[0][k]])).map((q) => X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1));
     const area = (X, Y, a, b, cls) =>
-      parts
+      runs(a, b)
         .map(
           (l) =>
-            `<path class="${cls}" d="M${l.map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h[b]).toFixed(1)).join('L')}L${l
-              .slice()
-              .reverse()
-              .map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h[a]).toFixed(1))
+            `<path class="${cls}" d="M${at(l, b, X, Y)
+              .concat(at(l, a, X, Y).reverse())
               .join('L')}Z"/>`
         )
         .join('');
-    const mid = (X, Y) => parts.map((l) => `<path class="ln" d="M${l.map((h) => X(h.h + 0.25).toFixed(1) + ' ' + Y(h.p50).toFixed(1)).join('L')}"/>`).join('');
-    return { ok: parts.length > 0, draw: (X, Y) => area(X, Y, 'p10', 'p90', 'band') + area(X, Y, 'p25', 'p75', 'band2') + (withMid ? mid(X, Y) : '') };
+    const mid = (X, Y) =>
+      runs('p50')
+        .map((l) => `<path class="ln" d="M${at(l, 'p50', X, Y).join('L')}"/>`)
+        .join('');
+    const keys = withMid ? ['p10', 'p25', 'p50', 'p75', 'p90'] : ['p10', 'p25', 'p75', 'p90'],
+      word = ['Low', 'High'].filter((w) => H.some((h) => keys.some((k) => hiddenBy(h, k) === w))).join(' or ');
+    return {
+      ok: (withMid ? runs('p50') : runs('p25', 'p75')).length > 0,
+      draw: (X, Y) => area(X, Y, 'p10', 'p90', 'band') + area(X, Y, 'p25', 'p75', 'band2') + (withMid ? mid(X, Y) : ''),
+      note: word && ` A band${withMid ? ' or the line' : ''} breaks where a ${word} value of the sensor hides its number.`,
+      none: word
+        ? `No bands. In each half hour, a ${word} value of the sensor hides the numbers, or there are fewer than 10 readings.`
+        : 'No bands. Each half hour of the day has fewer than 10 readings.'
+    };
   }
   const glScale = () => ({ lo: M.lo, hi: M.hi, marks: [LOW, HIGH], zone: true, text: (v) => G().tick(v) });
-  const NOBAND = 'No bands. Each half hour of the day has fewer than 10 readings.';
 
   // ── All Days ───────────────────────────────────────────────────────────────
   const gmiName = (days) => (days == null || days >= 14 ? 'GMI' : 'GMI (under 14 d)');
@@ -14839,6 +15249,78 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
       `Blue: the selected day.${M.nd > dayRows() ? ' The frame shows which days the rows above hold. A click here moves the rows.' : ''} Hatched: no value.`
     );
   }
+  const SAID = { low: 'Low', high: 'High' };
+  const saidIn = (list) =>
+    Object.keys(SAID)
+      .filter((k) => list.some((c) => c.reason === k))
+      .map((k) => SAID[k]);
+  /** What each hour of the clock of one day holds: the mean of its numbers, the words Low and High, or the causes of its
+      dash. A filled-in gap is no reading, so it is not in `pts`. */
+  function hourCells(d) {
+    return HOURS.map((h) => {
+      const a = h * 3600,
+        b = a + 3600,
+        inHour = (p) => p.s >= a && p.s < b,
+        ps = d.pts.filter(inHour),
+        words = saidIn(d.cens.filter(inHour));
+      if (ps.length) return { sec: Math.min(3600, ps.length * M.step), v: shownMean(ps.reduce((t, p) => t + p.v, 0) / ps.length), words };
+      const causes = [...new Set(d.holes.filter((x) => x.a < b && x.b > a).map((x) => WORDS[x.reason]))];
+      return { sec: 0, words, causes, why: causes.join('; ') };
+    });
+  }
+  /** A mean as the page prints it, so that the color and the printed value agree at each step. */
+  const shownMean = (v) => (G().isMmol() ? G().val(v) : Math.round(v));
+  const HOURS = Array.from({ length: 24 }, (_, h) => h);
+  /** Why a day has no row of cells. A day of only Low or High is not a day with no reading. */
+  function noRow(d) {
+    const said = saidIn(d.cens).join(' and '),
+      at = new Date(d.t),
+      key = `${at.getUTCFullYear()}-${at.getUTCMonth() + 1}-${at.getUTCDate()}`,
+      ref = ((R.dailyRefused && R.dailyRefused.days) || []).find((x) => x.day === key);
+    if (!d.pts.length && said) return `The sensor said ${said} on this day, and it gave no number.`;
+    if (!d.pts.length) {
+      const causes = [...new Set(d.holes.filter((h) => !EDGE[h.reason]).map((h) => WORDS[h.reason]))];
+      return `No value on this day: ${causes.join('; ')}.`;
+    }
+    return (ref ? `No result: ${global.GLUUI.refusedWhy(ref.reason)}.` : 'This day has no result.') + (said ? ` The sensor also said ${said}.` : '');
+  }
+  function hoursHtml() {
+    const shell = (body, foot) => card('Mean glucose in each hour', 'Mean glucose', `<div id="glHours">${body}</div>`, foot);
+    if (M.days.filter((d) => d.pts.length || d.cens.length).length < 2) return shell(nothing('Fewer than two days have a reading, so there is nothing to compare.'), '');
+    const dash = new Set();
+    let word = false;
+    const rows = M.days.slice(TOP, TOP + dayRows()).map((d) => {
+      const sec = d.pts.length * M.step,
+        cells = d.res ? hourCells(d) : [],
+        mean = d.res ? g(d.res.mean) : null;
+      for (const c of cells) {
+        if (c.words.length) word = true;
+        else for (const w of c.causes || []) dash.add(w);
+      }
+      return {
+        name: dayName(d.t),
+        now: d.k === SEL,
+        reason: d.res ? '' : noRow(d),
+        cells,
+        total: mean == null ? null : mean.toFixed(G().isMmol() ? 1 : 0),
+        sub: d.res && sec < 23 * 3600 ? (sec < 3600 ? `${Math.floor(sec / 60)} min` : `${Math.floor(sec / 3600)} h`) : ''
+      };
+    });
+    return shell(
+      '<p class="da-say">Each row is one day. A column with a strong color on many days shows what repeats at the same time of day.</p>' +
+        global.DexAround.grid({
+          cols: HOURS,
+          rows,
+          steps: [90, 108, 126, 144].map(shownMean),
+          digits: G().isMmol() ? 1 : 0,
+          unit: G().label(),
+          total: 'Day',
+          dash: dash.size ? `no value in this hour: ${[...dash].join('; ')}` : 'no value in this hour',
+          words: word ? 'Low or High: the sensor gave this word and no number. A mean beside it holds the numbers only, so it has no color.' : ''
+        }),
+      `Each cell is the mean of the readings in one hour of the clock. A dash is not a zero. The last column is the mean of the day from the result. It also counts the short gaps that the app fills in, and the cells do not. A day with under 23 hours of numbers shows its hours below its mean.${M.nd > dayRows() ? ' The table shows the same days as the rows above.' : ''} All days have the same color scale. The colors only show more or less, and they give no grade.`
+    );
+  }
   function pageDays() {
     const u = usual(true),
       refused = R.dailyRefused && R.dailyRefused.days ? R.dailyRefused.days.length : 0,
@@ -14847,8 +15329,8 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
     put(
       $('glDays'),
       tiles(dayCards()) +
-        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div>` +
-        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(NOBAND), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.` : '')}` +
+        `<div id="glRowsHost">${rowsHtml()}</div><div id="glStripHost">${stripHtml()}</div><div id="glHoursHost">${hoursHtml()}</div>` +
+        `<div class="gl-g3">${card('A usual day', 'AGP median band', u.ok ? clock24(W3, 200, glScale(), u.draw, 'A usual day') : nothing(u.none), u.ok ? `Line: middle value at each half hour of ${M.days.filter((d) => d.pts.length).length} dates with a reading. Dark band: the middle half. Light band: 10 to 90 %.${u.note}` : '')}` +
         card(
           'Time in range, each day',
           'Time in Range',
@@ -15017,7 +15499,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
         kind: 'step',
         scale,
         blocks: H.map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, y: h.n >= 10 && fin(h.p50) ? +g(h.p50) : null })),
-        absent: H.filter((h) => !(h.n >= 10)).map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, reason: 'few' })),
+        absent: H.filter((h) => !(h.n >= 10) || !fin(h.p50)).map((h) => ({ a: h.h * 3600, b: (h.h + 0.5) * 3600, reason: hiddenBy(h, 'p50') ? 'hid' + hiddenBy(h, 'p50') : 'few' })),
         value: (s) => {
           const h = H.find((q) => s >= q.h * 3600 && s < (q.h + 0.5) * 3600);
           return h && h.n >= 10 && fin(h.p50) ? String(g(h.p50)) : null;
@@ -15124,9 +15606,11 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
   function rowsNow() {
     rowsOld = false;
     const a = $('glRowsHost'),
-      b = $('glStripHost');
+      b = $('glStripHost'),
+      c = $('glHoursHost');
     if (a) put(a, rowsHtml());
     if (b) put(b, stripHtml());
+    if (c) put(c, hoursHtml());
   }
 
   function pageDay() {
@@ -15206,7 +15690,7 @@ body.dx-paper main td.mono.bad::after { content: ' ' var(--say-bad); }
         'This day on a usual day',
         'AGP median band',
         clock24(W3, 200, glScale(), (X, Y) => u.draw(X, Y) + `<path class="ln bl" d="${trace(d.pts, (s) => X(s / 3600), Y, M.step)}"/>`, 'This day on a usual day'),
-        u.ok ? 'Blue line: this day. Bands: the middle half and 10 to 90 % of all days.' : 'Blue line: this day. ' + NOBAND
+        u.ok ? 'Blue line: this day. Bands: the middle half and 10 to 90 % of all days.' + u.note : 'Blue line: this day. ' + u.none
       )}${card('Readings at each level, this day', 'Mean glucose', bars(levels(d.pts.map((p) => p.v)), W3, 200, { every: Math.ceil((M.hi - 40) / 70), num: 1, label: 'Readings at each level, this day' }), levelFoot())}${card(
         'Mean of each day',
         'Mean glucose',
