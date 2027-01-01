@@ -246133,6 +246133,24 @@
         P.setManual('elevation', 2400);
         var high = caption();
         T.ok('profile · CONTROL · 2400 m takes the altitude arm', /⛰/.test(String(high)) && /2400 m/.test(String(high)), String(high));
+        /* Only a VO₂max estimate reads the altitude, so the text names the four apps that have one, and no SpO₂ number. */
+        T.eq(
+          'profile · the three texts of the altitude name the one number that it changes',
+          [none, zero, high],
+          [
+            'not set — no altitude correction (above 1500 m, ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)',
+            '✓ 0 m measured · lowers the VO₂max estimate only above 1500 m',
+            '⛰ 2400 m · lowers the VO₂max estimate in ECGDex, HRVDex, PpgDex and PulseDex'
+          ]
+        );
+        var src = env.sources || {};
+        var files = Object.keys(src).filter((f) => /^[a-z]+dex-[a-z-]+\.js$/.test(f));
+        T.ok('profile · CONTROL · the scan below reads the files of more apps than four', new Set(files.map((f) => f.split('-')[0])).size > 4, files.join(' '));
+        T.eq(
+          'profile · the apps with an altitude factor in their code are the four that the text names',
+          Array.from(new Set(files.filter((f) => /\b(?:altFactor|altVO2Factor|_altFR)\b/.test(String(src[f]))).map((f) => f.split('-')[0]))).sort(),
+          ['ecgdex', 'hrvdex', 'ppgdex', 'pulsedex']
+        );
       } finally {
         try {
           P._setStore();

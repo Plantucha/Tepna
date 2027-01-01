@@ -180,7 +180,7 @@
    "flat #/# — age/sex-INDEPENDENT, not a population mean",
    "flat ~# bpm, no age/sex model — weakest prior",
    "linear proxy vs #th-pct norm",
-   "not set — no altitude adjustment (an elevation above # m adjusts SpO₂ & VO₂ norms)",
+   "not set — no altitude correction (above # m, ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)",
    "ratio vs #th-pct norm",
    "~ Tanaka # − #×# = #",
    "~ pop avg # cm (age #)",
@@ -190,7 +190,7 @@
    "— CDC NHANES #–#",
    "— NHANES resting-pulse (Ostchega #)",
    "— Tanaka, Monahan & Seals #",
-   "⛰ # m · adjusts VO₂ & SpO₂ norms",
+   "⛰ # m · lowers the VO₂max estimate in ECGDex, HRVDex, PpgDex and PulseDex",
    "📊 Pop avg (female · entered, age # · entered): # kg / # cm · 🎯 Ideal wt (BMI #): # kg · Updates when age or sex changes",
    "📊 Pop avg (male · default, age # · default): # kg / # cm · 🎯 Ideal wt (BMI #): # kg · Updates when age or sex changes"
   ],
