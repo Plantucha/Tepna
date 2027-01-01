@@ -705,10 +705,17 @@
     const s = x.n.settle;
     return { from: Math.ceil(x.from), to: s && s.applied && fin(s.computeEndMs) ? Math.min(x.total, Math.floor((s.computeEndMs - x.t0) / 1000) + 1) : x.total };
   };
+  /** The start of a day written YYYY-MM-DD, or null when the text is no day of the calendar. */
+  function dayMs(text) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(text || '');
+    if (!m) return null;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    return new Date(t).toISOString().slice(0, 10) === text ? t : null;
+  }
   /** One row of the hour table: its cells by hour of the clock, or the reason that it has none. */
   function hourRow(n) {
     const x = read(n),
-      name = new Date(Date.parse(n.date)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''),
+      name = new Date(dayMs(n.date)).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''),
       row = { name, now: n === N.n, total: n.odi4 && fin(n.odi4.rate) ? n.odi4.rate.toFixed(1) : null, reason: '', by: new Map() };
     if (x.noOx || row.total == null) row.reason = x.noOx ? NO_OX : noOdi(n);
     else if (!x.sp) row.reason = 'An export does not hold the value of each second.';
@@ -722,12 +729,12 @@
   }
   /** The dips of each hour, 14 days with the selected night. A day with no recording keeps its place. */
   function grid() {
-    const dated = LIST.filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.date || '') && fin(Date.parse(x.date)));
+    const dated = LIST.filter((x) => dayMs(x.date) != null);
     if (LIST.length < 2) return '';
     const shell = (html, foot) =>
       `<div class="ox-g1">${card('oxHours', 'Oxygen dips of 4 % in each hour', 'ODI-4', foot).replace('<div id="oxHours"></div>', `<div id="oxHours">${html}</div>`)}</div>`;
     if (!dated.includes(N.n)) return shell(none('The selected file has no date, so its night has no place in the table.'), '');
-    const at = (x) => Date.parse(x.date),
+    const at = (x) => dayMs(x.date),
       days = dated.map(at),
       last = Math.min(Math.max(...days), Math.max(at(N.n), Math.min(...days) + 13 * DAY)),
       rows = [];

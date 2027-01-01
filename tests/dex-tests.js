@@ -96181,6 +96181,12 @@
         );
         var badDate = drawn([long(0, ten), long(1, ten), long(2, ten, { date: '<img src=x>' })]).html('oxNightCards');
         T.ok('the date of a saved file is no markup in the table', !/<img/.test(badDate));
+        var noDay = ['2026-02-31', '2026-13-01', '2026-01-3'].map((d) => drawn([long(0, ten), long(1, ten), long(2, ten, { date: d })]).html('oxNightCards'));
+        T.ok(
+          'a date that no calendar has gives no row, and never another day',
+          noDay.every((h) => (h.match(/<tr/g) || []).length === 3 && !/Mar<|Invalid|NaN/.test(h)),
+          noDay.map((h) => (h.match(/<tr/g) || []).length).join()
+        );
         T.eq('the first column follows the longest stretch with no recording', F.columns(new Set([22, 23, 0, 1, 2])).join(), '22,23,0,1,2');
         T.eq('and an hour between two used hours keeps its column', F.columns(new Set([22, 0, 9])).join(), '22,23,0,1,2,3,4,5,6,7,8,9');
         var gridCss = ((env.docs || {})['dex-around.css'] || '').split('\n').filter((l) => /\.da-table|td\.da-/.test(l));
@@ -164288,6 +164294,7 @@
         'dex-ui-render.js',
         'dex-parts-render.js',
         'dex-doctor-render.js',
+        'dex-around-render.js',
         'dex-forms-render.js',
         'dex-timeline-render.js',
         'dex-load-render.js',
@@ -164343,6 +164350,11 @@
         'dex-forms-render.js': {
           'the name of a part of the bar': /<\/i>\$\{esc\(p\.name\)\} \$\{badge\(p\.label\)\}/,
           'the name of a row': /<b>\$\{esc\(m\.name\)\}<\/b> \$\{badge\(m\.label\)\}/
+        },
+        'dex-around-render.js': {
+          'the name of a row of lines': /<b>\$\{esc\(o\.name\)\}<\/b>\$\{o\.ev\}<p>/,
+          'the mark of the oxygen row': /ev: o\.measured,/,
+          'the mark of the pulse row': /ev: o\.weak,/
         },
         'dex-parts-render.js': { 'the name on a number card': /<div class="ov-tl">\$\{name\}\$\{badge\(label\)\}<\/div>/ },
         'dex-timeline-render.js': {
