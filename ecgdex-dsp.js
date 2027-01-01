@@ -9177,7 +9177,7 @@
         restingHRNocturnalFloor: r.hrFloor ?? null,
         hrMax: r.hrmaxEff ?? null,
         /* PFN-1 (Shrike 345 B1) · an entry the margin test could not check reads as such, never as a
-           plain `user`: with no resting HR the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
+           plain `user`: with no resting HR, or a held rate only, the 45 bpm margin leg did not run (`hrmaxMarginChecked`). */
         hrMaxSource: r.hrmaxRejected ? 'tanaka(entry-rejected)' : p.hrmax > 0 ? (r.hrmaxMarginChecked === false ? 'user(margin-unchecked)' : 'user') : 'tanaka',
         vo2maxBase: r.vo2base ?? null,
         vo2maxAdjusted: r.vo2adj ?? null,

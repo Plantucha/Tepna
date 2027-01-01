@@ -340,8 +340,15 @@
        missing resting HR leaves testable; what changes is that the margin no longer runs against a
        fabricated 45, and `hrmaxMarginChecked` states whether it ran. The sibling
        `hrvdex-profile.js:83` carries the same `!= null` leg. */
-    const hrmaxMarginChecked = rhrEff != null;
+    /* THE MARGIN IS A MARGIN OVER A RESTING RATE (#33105). A held rate is the mean of a strip or the
+       floor of a held night plus 8. On a walk with a mean of 150 bpm the margin refused an entry of
+       180. So it runs on an entered, an own or an earlier resting rate only. */
+    const rhrIsRest = rhrBasis === 'profile' || rhrBasis === 'record' || rhrBasis === 'detected';
+    const hrmaxMarginChecked = rhrEff != null && rhrIsRest;
     const hrmaxValid = p.hrmax > 0 && p.hrmax >= 140 && (!hrmaxMarginChecked || p.hrmax > rhrEff + 45);
+    /* The entry that the page does not use has a reason, and the VO₂max tile prints it. */
+    const hrmaxRejectReason = !(p.hrmax > 0) || hrmaxValid ? null : p.hrmax < 140 ? 'under 140 bpm' : 'not more than 45 bpm above the resting HR';
+    const vo2Personal = hrmaxValid || ageEnteredIn(p);
     const hrmaxEff = hrmaxValid ? Math.round(p.hrmax) : tanaka;
     const altF = altVO2Factor(p.elev);
     // The math applies a neutral 1 when nobody entered an elevation. `altFactor` below publishes
@@ -382,13 +389,16 @@
       hrmaxRejected: p.hrmax > 0 && !hrmaxValid,
       /* PFN-1 · false means no resting HR existed, so the 45 bpm margin leg never ran. */
       hrmaxMarginChecked,
+      hrmaxRejectReason,
+      /* What the VO₂max asks for. A refused HRmax is an entry, so the page does not ask for it again with no word. */
+      vo2Ask: vo2Personal ? null : hrmaxRejectReason ? 'your HRmax is not used: ' + hrmaxRejectReason + ' · enter your age' : 'enter your age or HRmax',
       altFactor: altF,
       vo2base: vo2b,
       vo2adj: vo2a,
       /* ∅ The estimate is HRmax / resting HR. With no entered HRmax and no entered age, its HRmax is
          the one of the population prior (age 42), so the figure describes nobody in particular. The
          number stays in the export beside `assumedDefaults`; a card draws it only when this is true. */
-      vo2Personal: hrmaxValid || ageEnteredIn(p),
+      vo2Personal,
       vo2gt: p.vo2gt > 0 ? p.vo2gt : null,
       /* ∅ — A PRIOR IS NOT AN ENTERED AGE (residue 2026-11-16-the-profile-card-grades-against-a-
          prior-only-the-export-discloses). `getProfile` clamps an absent age to 42, so `expectedRmssd`

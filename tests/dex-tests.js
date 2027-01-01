@@ -199427,6 +199427,74 @@
         var ex = strip();
         T.eq('🔴 3 · a strip at 150 bpm is a session mean with a reason', [ex.rhrEff, ex.rhrBasis, ex.rhrHoldReason], [150, 'session-mean', 'rate outside 40 to 100 bpm']);
         T.eq('🔴 3 · it hands on no rate and no VO₂max', JSON.stringify(rec.detected), '{}');
+        /* #33105 · the HRmax margin is a margin over a RESTING rate. */
+        var hrm = function (v, fn) {
+          clean();
+          rec.manual = { hrMax: v };
+          var q = fn();
+          return [q.hrmaxRejected, q.hrmaxEff === v, q.hrmaxMarginChecked];
+        };
+        var held = function () {
+          return night(50, { hrvLowConfidence: true });
+        };
+        T.eq('🔴 #33105 · an entry of 180 stands on a strip with a mean of 150, and no margin ran', hrm(180, strip), [false, true, false]);
+        T.eq('#33105 · an entry of 139 is still under the floor on that strip', hrm(139, strip), [true, false, false]);
+        T.eq('#33105 · a held night runs no margin', hrm(180, held), [false, true, false]);
+        T.eq(
+          'CONTROL · a night at 108 is held, because it is over 100, so 145 stands',
+          hrm(145, function () {
+            return night(100);
+          }),
+          [false, true, false]
+        );
+        T.eq(
+          'CONTROL · an own rate of 100 runs the margin: 145 is refused and 146 stands',
+          [
+            hrm(145, function () {
+              return night(92);
+            }),
+            hrm(146, function () {
+              return night(92);
+            })
+          ],
+          [
+            [true, false, true],
+            [false, true, true]
+          ]
+        );
+        T.eq(
+          'CONTROL · an entered rate of 100 runs the margin on the strip also',
+          (function () {
+            clean();
+            rec.manual = { hrMax: 145, hrRest: 100 };
+            var q = strip();
+            return [q.hrmaxRejected, q.hrmaxMarginChecked, q.hrmaxRejectReason];
+          })(),
+          [true, true, 'not more than 45 bpm above the resting HR']
+        );
+        T.eq(
+          '#33105 · a refused entry has its reason, and an accepted one has none',
+          (function () {
+            hrm(139, strip);
+            var lo = strip().hrmaxRejectReason;
+            hrm(180, strip);
+            return [lo, strip().hrmaxRejectReason];
+          })(),
+          ['under 140 bpm', null]
+        );
+        T.eq(
+          '#33105 · with no age, the page says why the entry is not used',
+          (function () {
+            clean();
+            rec.age = null;
+            rec.ageSet = false;
+            rec.manual = { hrMax: 139 };
+            var q = strip();
+            return [q.vo2Personal, q.vo2Ask];
+          })(),
+          [false, 'your HRmax is not used: under 140 bpm · enter your age']
+        );
+        clean();
         T.eq('3 · the next night has its own rate', night(50).rhrEff, 58);
         var after = strip();
         T.eq('3 · a held strip after a night uses the rate of that night, and says so', [after.rhrEff, after.rhrBasis], [58, 'detected']);
@@ -199546,6 +199614,20 @@
           }),
           [true, true, false, false, false, false]
         );
+        var sub = app.match(/l: 'VO₂max Est',[\s\S]*?sub: ([\s\S]*?),\n\s*\/\/ No colour/);
+        T.ok('ANTI-VACUITY · the text of the VO₂max card is readable', !!sub, String(app.length));
+        if (sub) {
+          var vo = new Function('r', src[0] + '\n' + own[0] + '\nreturn ' + sub[1] + ';');
+          T.eq(
+            '#33105 · the VO₂max card says that it does not use an entered HRmax, and why',
+            [
+              vo({ vo2Personal: true, vo2adj: 40, rhrBasis: 'record' }),
+              vo({ vo2Personal: true, vo2adj: 40, rhrBasis: 'record', hrmaxRejectReason: 'under 140 bpm' }),
+              vo({ vo2Personal: false, vo2Ask: 'your HRmax is not used: under 140 bpm · enter your age' })
+            ],
+            ['ml/kg/min · HR-ratio', 'ml/kg/min · HR-ratio · your HRmax is not used: under 140 bpm', 'your HRmax is not used: under 140 bpm · enter your age']
+          );
+        }
       }
     });
 
@@ -253443,7 +253525,7 @@
             var noRest = EP.personalize({ hr: null, longRec: false, dispRm: 40, ambulatory: false });
             T.eq('345 · ANTI-VACUITY · this profile really carries no resting HR', String(noRest.rhrEff), 'null');
             T.eq('345 · with no resting HR the margin check did not run', noRest.hrmaxMarginChecked, false);
-            T.eq('345 · control · a measured resting HR runs it', EP.personalize({ hr: 58, longRec: false, dispRm: 40, ambulatory: false }).hrmaxMarginChecked, true);
+            T.eq('345 · control · a measured resting HR runs it', EP.personalize({ hr: 58, longRec: false, dispRm: 40, ambulatory: false, durSec: 1200 }).hrmaxMarginChecked, true);
             PS._setStore(mkStore()); // leave a pristine record for later groups
           }
         }

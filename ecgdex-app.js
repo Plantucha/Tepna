@@ -1436,7 +1436,9 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
       {
         l: 'VO₂max Est',
         v: r.vo2Personal && r.vo2adj != null ? r.vo2adj : '—',
-        sub: r.vo2Personal ? 'ml/kg/min · HR-ratio' + (r.vo2adj == null || restOwn(r) ? '' : ' · rest = ' + restSource(r)) : 'enter your age or HRmax',
+        sub: r.vo2Personal
+          ? 'ml/kg/min · HR-ratio' + (r.vo2adj == null || restOwn(r) ? '' : ' · rest = ' + restSource(r)) + (r.hrmaxRejectReason ? ' · your HRmax is not used: ' + r.hrmaxRejectReason : '')
+          : r.vo2Ask || 'enter your age or HRmax',
         // No colour: a limit for VO₂max depends on age and sex, and the old limits 45 and 38 had no source.
         s: 'neutral'
       }
@@ -3128,7 +3130,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'ml/kg/min',
         '—',
         'neutral',
-        (r.vo2Personal ? '' : 'enter your age or HRmax · ') +
+        (r.vo2Personal ? '' : (r.vo2Ask || 'enter your age or HRmax') + ' · ') +
           'Uth–Sørensen HRmax/HRrest' +
           (r.altFactor == null ? ' · alt unknown (no elevation entered)' : r.altFactor < 1 ? ' · alt ×' + r.altFactor : '')
       ],
@@ -3138,7 +3140,7 @@ self.onmessage = (e) => { _ecgRun(e).catch((err) => self.postMessage({ type:'err
         'ml/kg/min',
         '—', // the old target ≥40 and the colour limits 45 and 38 had no source, so the row states neither
         'neutral',
-        r.vo2Personal ? 'HRV-adjusted estimate' : 'enter your age or HRmax'
+        r.vo2Personal ? 'HRV-adjusted estimate' : r.vo2Ask || 'enter your age or HRmax'
       ],
       ...(r.vo2gt ? [['VO₂max GT', r.vo2gt, 'ml/kg/min', 'lab', 'neutral', 'Your entered ground truth']] : []),
       /* 'Apnea risk' + 'Est. AHI' rows retired 2026-07-31 (§10). The target column ('<5', 'Minimal')
