@@ -705,6 +705,12 @@ main .gc .now { position: absolute; top: 14px; right: 16px; white-space: nowrap;
 .now b { color: var(--text); font-size: 15px; }
 .now small { margin-left: 7px; color: var(--text3); font-size: 11.5px; font-weight: 400; }
 .gr svg { display: block; width: 100%; overflow: visible; }
+/* The words of a small chart are large against its lines (`--k` is its scale), so the words below the plot go down and the name above it goes up. At full size they stay. */
+.gr text.ax-d { transform: translateY(max(0px, calc(13px / var(--k, 1) - 14px))); }
+.gr text.ax-d2 { transform: translateY(max(0px, calc(26px / var(--k, 1) - 28px))); }
+.gr text.ax-u { transform: translateY(min(0px, calc(13px - 13px / var(--k, 1)))); }
+.gr svg:has(.ax-d) { margin-bottom: max(0px, calc(13px - 14px * var(--k, 1))); }
+.gr svg:has(.ax-d2) { margin-bottom: max(0px, calc(26px - 28px * var(--k, 1))); }
 .gc .tl-foot { margin: 6px 0 0; }
 .hx-line { margin: 10px 2px 0; }
 .lg { display: flex; flex-wrap: wrap; gap: 3px 14px; margin: 0 0 7px; color: var(--text2); font-size: 12px; }
@@ -819,7 +825,7 @@ body.dx-paper main .ov-tiles { grid-template-columns: repeat(4, minmax(0, 1fr));
 body.dx-paper main .ov-tile { padding: 10px; }
 body.dx-paper main .chart-grid { gap: 0 10px; }
 body.dx-paper main .chart-card.gc:not(#_) { padding: 7px 12px 5px; row-gap: 0; margin-bottom: 10px; }
-body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin: 0 auto; }
+body.dx-paper main .chart-card.gc .gr svg { display: block; width: 82%; margin-inline: auto; }
 body.dx-paper main .chart-card.gc .gr svg:is([viewBox^="0 0 6"], [viewBox^="0 0 7"], [viewBox^="0 0 8"], [viewBox^="0 0 9"]) { width: 100%; }
 body.dx-paper main .hx-none { min-height: 110px; }
 /* A gray print shows no hue: the second line of a chart has long dashes and the third has dots, in the key too. */
