@@ -32,7 +32,7 @@
   const NO_TEST = 'your profile has no VO₂max test';
   const CARDS = {
     hrv: ['heart', 'HRV Score', 'HRV Score', '_hrv', 1, '', (r) => file + ', ' + global.hrvHeroTier(r._hrv).tier, { delta: 1 }],
-    rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'reference range from 35 ms', { delta: 1, kind: 1 }],
+    rm: ['pulse', 'rMSSD', 'rMSSD', '_rmssd', 1, 'ms', () => 'change from beat to beat', { delta: 1, kind: 1 }],
     sd: ['wave', 'SDNN', 'SDNN', '_sdnn', 1, 'ms', () => 'spread of the beat intervals', { delta: 1, kind: 1 }],
     ari: ['arrow', 'rMSSD vs baseline', 'rMSSD vs baseline', 'd_ari', 2, '', (r) => 'mean of ' + count(r.d_ari_n, 'days before') + ' = 1'],
     mom: ['arrow', 'HRV Momentum', 'HRV Momentum', 'd_hrv_momentum', 4, '/day', (r) => 'slope over 14 days, ' + count(r.d_hrv_momentum_n, 'with a value'), { plus: 1 }],
@@ -44,7 +44,7 @@
     hr: ['heart', 'Resting HR', 'Resting HR', '_hr', 1, 'bpm', () => '', { delta: 1 }],
     ratio: ['wave', 'SD1/SD2', 'SD1/SD2', 'd_sd1_sd2', 3, '', () => app('0.2–0.5')],
     ln: ['pulse', 'ln(rMSSD)', 'ln rMSSD', 'd_lnrmssd', 2, '', () => 'natural logarithm'],
-    cv: ['wave', 'CV', 'CV%', 'd_cv_calc', 1, '%', () => 'SDNN ÷ mean beat interval, ' + app('7 %')],
+    cv: ['wave', 'CV', 'CV%', 'd_cv_calc', 1, '%', () => 'SDNN ÷ mean beat interval'],
     rs: ['wave', 'rMSSD ÷ SDNN', 'rMSSD/SDNN', 'd_rmssd_sdnn', 2, '', () => app('0.5–0.9')],
     sd1: ['pulse', 'SD1', 'SD1', 'd_sd1', 1, 'ms', () => 'from beat to beat'],
     sd2: ['wave', 'SD2', 'SD2', 'd_sd2', 1, 'ms', () => 'over longer times'],
@@ -766,9 +766,10 @@
     );
   }
 
-  /* ── The Measurement Summary: four numbers with a published range, by fixed rules ─────────────── */
+  /* ── The Measurement Summary: three numbers with a published range, by fixed rules.
+     rMSSD stands beside them as a plain value: no published limit fits each age ─────────────── */
+  const PLAIN = ['rMSSD', 'rMSSD', '_rmssd', 1, 'ms', null, 'change from beat to beat', () => false];
   const RANGE = [
-    ['rMSSD', 'rMSSD', '_rmssd', 1, 'ms', (v) => v >= band('_rmssd').good, 'range from 35 ms', (v) => v < band('_rmssd').warn],
     ['LF/HF', 'LF/HF', 'd_lfhf', 2, '', (v) => v > band('d_lfhf').lo && v < band('d_lfhf').hi, 'range 0.4–2.5', () => false],
     ['Baevsky stress index', 'Baevsky SI', 'd_si', 0, '', (v) => v < band('d_si').good, 'range below 150', (v) => v >= band('d_si').warn],
     ['Baevsky adaptation potential', 'BAP (full)', 'd_bap', 2, '', (v) => v <= band('d_bap').good, 'range to 2.10', (v) => v > band('d_bap').warn]
@@ -782,7 +783,7 @@
     const part = (a) => a.map(line).join('') || '<p>No number.</p>';
     const out = [`<p>The numbers are from the row of ${esc(global.hrvRowWhen(r))}. ${cover()}.</p>`];
     if (r.d_all_night && fin(r.d_lfhf)) out.push('<p>LF/HF is from a whole night: the morning range does not apply.</p>');
-    const gone = RANGE.filter((x) => !fin(r[x[2]]) && x[2] !== 'd_bap').map((x) => x[0]);
+    const gone = [PLAIN, ...RANGE].filter((x) => !fin(r[x[2]]) && x[2] !== 'd_bap').map((x) => x[0]);
     if (gone.length) out.push(`<p>No value in this row: ${gone.join(', ')}.</p>`);
     if (!fin(r.d_bap)) out.push(`<p>Baevsky adaptation potential has no value: ${bapWhy(r) || 'not enough data in this row'}.</p>`);
     const bare = global.hrvUnexaminedRows(D.all);
@@ -790,7 +791,7 @@
     out.push('<p>The other limits on these pages are app limits, and this summary does not use them. The ranges do not use your age or sex.</p>');
     html(
       box,
-      `<div class="sumbox"><div><h4>In the reference range</h4>${part(used.filter((x) => x[5](r[x[2]])))}</div><div><h4>Outside the reference range</h4>${part(used.filter((x) => !x[5](r[x[2]])))}</div><div><h4>Limits of these days</h4>${out.join('')}</div></div>`
+      `<div class="sumbox"><div><h4>In the reference range</h4>${part(used.filter((x) => x[5](r[x[2]])))}</div><div><h4>Outside the reference range</h4>${part(used.filter((x) => !x[5](r[x[2]])))}</div><div>${fin(r._rmssd) ? '<h4>Main number</h4>' + line(PLAIN) : ''}<h4>Limits of these days</h4>${out.join('')}</div></div>`
     );
   }
   const dayOf = (r) => Math.floor(r._date.getTime() / DAY);

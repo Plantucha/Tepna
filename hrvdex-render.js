@@ -226,10 +226,16 @@ function rerender() {
    the middle band, and `best` replaces `good` as the name of the best one. A missing `good` or `warn` limit means that the metric has no such band.
    An entry with no `dir` has decimals and no grade: HF n.u. follows LF/HF, whose target is in the middle, and no source gives it a limit.
    SDNN has no grade: its 50 ms limit is for 24-hour records of cardiac patients (Shaffer 2017,
-   doi:10.3389/fpubh.2017.00258), and no published limit fits a short record. */
+   doi:10.3389/fpubh.2017.00258), and no published limit fits a short record.
+   rMSSD has no grade: no source gives the old limits of 35 and 20 ms, and rMSSD falls with age. The median
+   of healthy men over 10 seconds is 47.6 ms at 20 to 24 years and 19.1 ms at 60 to 64 (Tegegne 2020,
+   doi:10.1177/2047487319872567), so one limit cannot fit each person.
+   CV has no grade: no source gives the old limits of 7 and 4 %, and CV falls with age too: the mean of
+   610 healthy people goes from 5.4 % at 20 to 29 years to 2.1 % from 60 years (Yamanaka 2006,
+   doi:10.1016/j.autneu.2005.12.008). */
 const HRV_BANDS = {
   _hrv: { dir: 'up', dp: 1, good: 45, warn: 33, top: 55, incl: true },
-  _rmssd: { dir: 'up', dp: 1, above: 0, good: 35, warn: 20 },
+  _rmssd: { dp: 1, above: 0 },
   _sdnn: { dp: 1, above: 0 },
   _stress: { dir: 'down', dp: 1, trim: true, good: 45, warn: 65 },
   _energy: { dir: 'up', dp: 1, trim: true, good: 55, warn: 35 },
@@ -253,7 +259,7 @@ const HRV_BANDS = {
   d_spectral_ent: { dir: 'up', dp: 3, good: 0.7, warn: 0.5 },
   d_hfnu: { dp: 1 },
   d_pti: { dir: 'up', dp: 2, good: 18, warn: 10 },
-  d_cv_calc: { dir: 'up', dp: 1, good: 7, warn: 4 },
+  d_cv_calc: { dp: 1 },
   d_vlf_pct: { dir: 'down', dp: 1, good: 35, warn: 50, incl: true },
   // Classes: 2.10 and below satisfactory, 2.11 to 3.20 functional stress, above 3.20 not satisfactory.
   // Konstantinova 2019, Yakut Medical Journal (1):24-27, doi:10.25789/YMJ.2019.65.07.
@@ -2096,7 +2102,7 @@ const TABLE_COLS = [
     label: 'Date',
     fmt: (v) => (v instanceof Date ? v.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit', timeZone: 'UTC' }) + hrvClockText(v) : '')
   },
-  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%'), color: hrvPill('d_cv_calc') },
+  { key: 'd_cv_calc', label: 'CV%', fmt: (v) => fmtU(fmt1, v, '%') },
   { key: '_stress', label: 'Stress', fmt: (v) => fmt1(v), color: hrvPill('_stress') },
   { key: '_energy', label: 'Energy (Welltory)', csv: 'Energy', fmt: (v) => fmt1(v), color: hrvPill('_energy') },
   { key: '_sdnn', label: 'SDNN', fmt: (v) => fmtU(fmt1, v, 'ms') },
