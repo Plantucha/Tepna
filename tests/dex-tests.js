@@ -34701,7 +34701,7 @@
         );
 
         /* The flat band helper `sc` left the app with the flat 30 ms grade (Tern #25157 section 3). The rMSSD
-           takes no colour, and the SDNN takes its colour from `PPGProfile.sdnnBand`; each has legs of its own. */
+           takes no colour, and the SDNN and the pNN50 take none (#32975, #33000); each has legs of its own. */
         T.ok(
           '🔴 an absent HR is UNGRADED, not the worst grade',
           H.hrStat(null) === 'neutral' && H.hrStat(NaN) === 'neutral' && H.hrStat(undefined) === 'neutral',
@@ -86967,13 +86967,6 @@
         T.eq('🔴 P1 · an entry prints as an entry, also on a refused record', [entNone.rhrEff, P.rateLabel(entNone)], [52, 'Rest HR · your entry']);
         T.eq('P1 · a rate of an earlier record keeps its label', P.rateLabel(none), 'Rest HR · earlier recording');
         T.eq('CONTROL · P1 · a rate of this record is the pulse rate', [P.rateLabel(a), P.rateLabel(ex)], ['Pulse HR', 'Pulse HR']);
-        T.eq('🔴 P2 · an absent pNN50 takes no grade', [P.pnn50Sev({ dispPn: null }), P.pnn50Sev({}), P.pnn50Sev({ dispPn: NaN })], ['neutral', 'neutral', 'neutral']);
-        T.eq(
-          '🔴 P2 · a refused, a low-confidence and a short record take no grade',
-          [P.pnn50Sev({ dispPn: 20, hrvRefusal: 'no-pulse-contact' }), P.pnn50Sev({ dispPn: 20, hrvLowConfidence: true }), P.pnn50Sev({ dispPn: 20, tier: 'ultra-short' })],
-          ['neutral', 'neutral', 'neutral']
-        );
-        T.eq('CONTROL · P2 · a measured value keeps its grade, and 0 is a measured value', [P.pnn50Sev({ dispPn: 20 }), P.pnn50Sev({ dispPn: 3 }), P.pnn50Sev({ dispPn: 0 })], ['good', 'warn', 'bad']);
         T.eq('🔴 A1 · a refused record with no rate names the refusal', P.rateSub(entNone), 'refused · no pulse contact');
         T.eq('A1 · the cause of the DSP comes first', P.rateSub({ nBeatsReason: 'no beat found', hrvRefusal: 'no-pulse-contact' }), 'no beat found');
         T.eq('🔴 A1 · no rate and no named cause is no "mean"', P.rateSub({}), 'no pulse rate');
@@ -87335,22 +87328,35 @@
         has('r.correctionRate < ' + B.correctionRate.okBelow + " ? 'ok' : r.correctionRate < " + B.correctionRate.warnBelow + " ? 'warn' : 'bad'"),
         nCo
       );
-      /* Lark M1 (#20332): SDNN had two limit pairs. One pair is in the table, and one function reads it. */
-      const SB = env.PPGProfile && env.PPGProfile.sdnnBand;
-      T.ok('SDNN · the table holds one pair, from 50 and from 30', !!(B.sdnn && B.sdnn.ok === 50 && B.sdnn.warn === 30 && B.sdnn.else === 'bad'), JSON.stringify(B.sdnn));
-      if (typeof SB !== 'function') T.ok('PPGProfile.sdnnBand is exported', false);
-      else {
-        T.eq('SDNN · 32 ms is warn, 50 ms is ok', [SB(32), SB(50)].join(','), 'warn,ok');
-        T.eq('SDNN · the two limits and the values beside them', [SB(49.9), SB(30), SB(29.9), SB(35)].join(','), 'warn,warn,bad,warn');
-        T.eq('SDNN · an absent value takes no grade, and null is not 0', [SB(null), SB(undefined), SB(NaN)].join(','), 'neutral,neutral,neutral');
-      }
+      /* SDNN and pNN50 take no colour (Kestrel #32975 and #33000): no published limit fits them. */
+      T.eq(
+        'SDNN and pNN50 · the band table has no row for them',
+        ['sdnn', 'pnn50'].filter((id) => Object.hasOwn(B, id)),
+        []
+      );
+      T.eq(
+        'SDNN and pNN50 · the profile file publishes no grade function',
+        ['sdnnBand', 'pnn50Sev'].filter((id) => Object.hasOwn(env.PPGProfile, id)),
+        []
+      );
       const profS = (env.sources && env.sources['ppgdex-profile.js']) || '';
-      T.eq('SDNN · the tile and the table row call the one function', has('window.PPGProfile.sdnnBand('), 2);
-      T.ok('SDNN · the hero subscore calls it', /label: 'SDNN', cls: \(v\) => \(sdG\.hold \? 'neutral' : sdnnBand\(v\)\)/.test(profS), 'hero');
-      T.ok('SDNN · the bench card calls it', /sdHold \? 'neutral' : sdnnBand\(sd\) === 'ok' \? 'good' : sdnnBand\(sd\)/.test(profS), 'bench');
+      const guideS = (env.docs && env.docs['PpgDex Reference.html']) || '';
+      T.eq(
+        'SDNN and pNN50 · the guide has no colour table for them and says why',
+        ['SDNN', 'pNN50'].map((n) => {
+          const card = guideS.slice(guideS.indexOf('<span class="ma">' + n + '</span>')).split('<div class="mc"')[0];
+          return [card.includes('The app gives no colour to the ' + n + '. The app holds no limit with a source for it.'), /class="(ok|nm|cr)"/.test(card)];
+        }),
+        [
+          [true, false],
+          [true, false]
+        ]
+      );
+      T.eq('SDNN · the tile and the table row say that no limit has a source', has("sdG.basis || 'no limit with a source'"), 2);
+      T.ok('SDNN · the tile takes no colour', /l: 'SDNN',[^}]*s: 'neutral'\s*\}/.test(app));
+      T.ok('SDNN · the table row takes no pill', /\['SDNN', window\.PPGProfile\.sdnnShown\(r\), 'ms', [^\n]*, ''\],/.test(app));
       /* Row 2026-12-23-ppgdex-hero-sdnn-rounds-across-its-own-limit (Lark): the hero printed SDNN with
-         no decimal and graded the value before it was rounded, so 49.6 ms read "50" in the warn colour.
-         These legs run the real renderHero in a DOM-stub realm. Control: 50.0 ms is ok and prints 50.0. */
+         no decimal. These legs run the real renderHero in a DOM-stub realm. */
       var hfs = null,
         hvm = null;
       try {
@@ -87408,9 +87414,7 @@
           var m = /rs-val (\w+)">([^<]*)<\/div><div class="rs-label">SDNN/.exec(hEls.heroWrap.innerHTML);
           return m ? m[1] + ' ' + m[2] : 'no SDNN subscore';
         };
-        T.eq('SDNN · the hero prints 49.6 ms as 49.6, in the warn colour', hSub(49.6), 'warn 49.6');
-        T.eq('SDNN · CONTROL · 50 ms prints 50.0 and is ok', hSub(50), 'ok 50.0');
-        T.eq('SDNN · 29.9 ms prints 29.9 and is bad', hSub(29.9), 'bad 29.9');
+        T.eq('SDNN · the hero prints one decimal and no colour, on both sides of each old limit', [hSub(49.6), hSub(50), hSub(29.9)], ['neutral 49.6', 'neutral 50.0', 'neutral 29.9']);
         /* ONE SDNN ON THE PAGE. The hero and the bench card read the whole-record value, and the tile and
            the row read the 5-minute median, so 62 ms and 41 ms stood on one page in two colours. */
         var hTwo = function (over) {
@@ -87426,18 +87430,23 @@
           return { hero: h[1] + ' ' + h[2], bench: c[2] + ' ' + c[3], sub: c[1], sd2: x[1] };
         };
         var hRob = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'gated' });
-        T.eq('SDNN · the hero prints and grades the 5-minute median, as the tile does', hRob.hero, 'warn 41.2');
-        T.eq('SDNN · the bench card prints and grades the same value', hRob.bench, 'warn 41.2 ms');
-        T.eq('SDNN · the bench card names the window of the value', hRob.sub, 'robust · per-5-min median · app limit 50–100 ms');
+        T.eq('SDNN · the hero prints the 5-minute median, as the tile does', hRob.hero, 'neutral 41.2');
+        T.eq('SDNN · the bench card prints the same value', hRob.bench, 'neutral 41.2 ms');
+        T.eq('SDNN · the bench card names the window of the value', hRob.sub, 'robust · per-5-min median · no limit with a source');
         T.eq('SD2 · the bench card names its own window beside that SDNN', hRob.sd2, 'Poincaré long-axis · whole record');
         var hWhole = hTwo({ sdnnRobust: null, sdnnRobustBasis: null });
-        T.eq('SDNN · CONTROL · with no median, both print the whole-record value', hWhole.hero + ' | ' + hWhole.bench, 'ok 62.0 | good 62 ms');
-        T.eq('SDNN · CONTROL · and the captions name no median', hWhole.sub + ' | ' + hWhole.sd2, 'app limit 50–100 ms | Poincaré long-axis');
+        T.eq('SDNN · CONTROL · with no median, both print the whole-record value', hWhole.hero + ' | ' + hWhole.bench, 'neutral 62.0 | neutral 62 ms');
+        T.eq('SDNN · CONTROL · and the captions name no median', hWhole.sub + ' | ' + hWhole.sd2, 'no limit with a source | Poincaré long-axis');
         var hUng = hTwo({ sdnnRobust: 41.2, sdnnRobustBasis: 'ungated-fallback', rmssd: null });
         T.eq('SDNN · a held grade keeps the value and takes no colour at the two places', hUng.hero + ' | ' + hUng.bench, 'neutral 41.2 | neutral 41.2 ms');
+        var hPn = function (pn) {
+          hTwo({ dispPn: pn });
+          return (/ps-(\w+)"><span class="ps-label">pNN50/.exec(hEls.heroBenchPpg.innerHTML) || [])[1];
+        };
+        T.eq('pNN50 · the bench card gives no colour on each side of the old limits, nor with no value', [20, 15, 3, 0, null].map(hPn), ['neutral', 'neutral', 'neutral', 'neutral', 'neutral']);
         var hShown = hSb.PPGProfile.sdnnShown;
         T.eq('SDNN · an absent value stays absent', [hShown({ sdnnRobust: null, dispSd: null, sdnn: null }), hShown({ sdnnRobust: null, sdnn: 50 })].join(), ',50');
-        T.eq('SDNN · the tile, the row and its grade read the one function', has('window.PPGProfile.sdnnShown(r)'), 3);
+        T.eq('SDNN · the tile and the row read the one function', has('window.PPGProfile.sdnnShown(r)'), 2);
         T.eq('SDNN · the cross-night row reads the whole-record value and names it', has("label: 'SDNN', name: 'SDNN, whole record', unit: 'ms', good: 'up', get: (s) => s.sdnn }"), 1);
         T.eq('SDNN · the cross-night row, its chart and its two headlines print that name', has('${m.name || m.label}'), 4);
         T.eq('SDNN · the cross-night badge still reads the label', has('evBadge(m.label)}${m.name'), 1);
@@ -232391,7 +232400,7 @@
       T.eq('an absent rMSSD gets none', [null, undefined, NaN].map(P.rmssdPulseNote).join('|'), '||');
       T.eq('one place in the code holds the words', [prof, app, js, dsp].map((x) => x.split('A pulse sensor can read rMSSD').length - 1).join(' '), '1 0 0 0');
       /* The two tiles, as the page draws them. */
-      function tiles(rmssd) {
+      function tiles(rmssd, over, pick) {
         var els = {};
         var el = function (id) {
           return (els[id] = els[id] || {
@@ -232416,12 +232425,14 @@
           }
         );
         var rec = { t0Ms: Date.UTC(2026, 0, 1, 22), durSec: 900, tt: [], nn: [], epochs: [], events: [], freq: {}, morph: {}, rmssd: rmssd, nPulses: 900 };
+        Object.assign(rec, over);
         var threw = '';
         try {
           w.PPGNight.render(null, rec);
         } catch (e) {
           threw = String(e && e.message);
         }
+        if (pick) return pick(String((els.hvTiles || {}).innerHTML || ''), threw);
         return ['ovTiles', 'hvTiles'].map((id) => {
           var h = String((els[id] || {}).innerHTML || '');
           return (h.indexOf('[rMSSD]') >= 0 || /rMSSD/.test(h) ? 'tile' : 'no tile ' + threw) + ' ' + (h.split(WORDS).length - 1);
@@ -232429,6 +232440,15 @@
       }
       T.eq('the rMSSD tile of the Whole Night page and of the Variability page carry the sentence once', tiles(31.2).join(' | '), 'tile 1 | tile 1');
       T.eq('a tile with no rMSSD carries none', tiles(null).join(' | '), 'tile 0 | tile 0');
+      /* SDNN and pNN50 (#32975, #33000): no published limit fits them, so the page names none beside the value. */
+      var refs = (sd) =>
+        tiles(31.2, { sdnnRobust: sd, sdnnRobustBasis: 'gated', dispSd: sd, dispPn: 12, pnn50: 12 }, (h, threw) =>
+          ['SDNN', 'pNN50'].map((b) => {
+            var c = (h.split('<div class="ov-tl">' + b + '<')[1] || threw).split('<div class="ov-tile">')[0];
+            return /None with a source/.test(c) + ' ' + /Within|Below|Above|50 to 100/.test(c);
+          })
+        ).join(' | ');
+      T.eq('the SDNN and the pNN50 of the Variability page name no limit, on each side of the old ones', [20, 40, 62, 120].map(refs), Array(4).fill('true false | true false'));
       /* The headline card of All Numbers (#31701): the real renderHero of the profile file, on a stub page. */
       function hero(rm) {
         var els = {};
