@@ -229,6 +229,8 @@
     },
     "ansAge": null,
     "restingHR": null,
+    "restingHRBasis": null,
+    "restingHRHoldReason": null,
     "restingHRNocturnalFloor": null,
     "hrMax": null,
     "hrMaxSource": "tanaka",

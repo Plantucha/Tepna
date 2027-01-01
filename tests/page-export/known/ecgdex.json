@@ -555,6 +555,7 @@
    "SDNN/MeanRR×#",
    "Sample entropy (m=# r=#·SD) — ECGDex-tuned application, no published normal band at these settings",
    "Sample entropy (m=#)",
+   "Session mean, not a resting rate · record under # min",
    "Share of the Poincaré spread from rising RR (# % = symmetric)",
    "Share of the off-line points with falling RR (# % = symmetric)",
    "SymDyn #LV",
@@ -614,6 +615,7 @@
    "raw host − device residual per # s window ·",
    "recorded · # min",
    "scale # to #",
+   "session mean, not a resting rate · record under # min",
    "single lead @# Hz · directional trends, not #-lead",
    "the longest unbroken stretch holds # intervals, and scale # needs # to keep # points",
    "unmeasured · host ≡ device — residual spread # ms ≤ # ms (one stamp quantum); this host column is not an independent clock",
@@ -624,7 +626,6 @@
    "windows of # s that survived every refusal",
    "~ Tanaka # − #×# = #",
    "~ age/sex norm # · Good",
-   "~ detected # bpm",
    "~ pop avg # cm (age #)",
    "~ pop avg # kg",
    "~ typical # bpm · wide spread — load a recording or type yours",
@@ -876,6 +877,7 @@
    "Low confidence · only #% of the record is analyzable (limit #%)",
    "Not graded · needs ≥# min",
    "Overnight: + VLF · DFA α# · CVHR · sleep staging",
+   "Rest HR, awake est. · p# of # + #",
    "The surge search left out: mostly replaced or removed beats: # min · no beat found: # min · end of the recording, left out as a precaution: # min. Each part includes up to # s before and # s after the cause.",
    "The surge search left out: start of the recording while the sensor settles: # min · end of the recording, left out as a precaution: # min. Each part includes up to # s before and # s after the cause.",
    "This paper copy shows the first # of # events. The JSON export has all of them.",
@@ -884,9 +886,11 @@
    "from # to # one score for each beat",
    "median of #-min epochs",
    "median of the network, # to #",
+   "nocturnal floor + # (awake est)",
    "not screened: no stretch held # beats",
    "of windows above chance · about # % expected",
    "scale # to #",
+   "session mean, not a resting rate · record under # min",
    "unmeasured · no breath rate: no dominant EDR period in the #–# s search band — respiration not recoverable from R peak amplitude on this record",
    "unmeasured · no stretch held # beats",
    "usual #–#"
@@ -894,7 +898,8 @@
   "method of a norm": [
    "not set — no altitude adjustment (an elevation above # m adjusts SpO₂ & VO₂ norms)",
    "~ Tanaka # − #×# = #",
-   "~ sleeping floor # + # = # bpm awake"
+   "~ sleeping floor # + # = # bpm awake",
+   "~ typical # bpm · wide spread — load a recording or type yours"
   ],
   "method of the clock card": [
    "no second clock to average — host ≡ device — residual spread # ms ≤ # ms (one stamp quantum); this host column is not an independent clock",
