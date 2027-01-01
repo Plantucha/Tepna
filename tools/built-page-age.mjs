@@ -64,6 +64,7 @@ import vm from 'node:vm';
 import { isCliEntry, refuseUnknownArgvOrExit } from './argv-guard.mjs';
 import { withoutCallerGitEnv } from './git-env.mjs';
 import { resolveStatePath } from './mutation-map.mjs';
+import { DEFAULT_EMITS_TIMEOUT_MS } from './verdict-adoption.mjs';
 
 const Verdict = createRequire(import.meta.url)('../verdict.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,9 +75,11 @@ export const LIMIT_MS = 6 * 3600 * 1000;
 export const WALK_MAX = 300;
 /** The first walk of each page. The pages that it does not settle get the long walk after all others. */
 export const WALK_FIRST = 15;
-/** The time for all reads of one run. The service allows 8 min: this, a fetch and one slow git call of
- *  2 min each, and 30 s for the post. */
-export const BUDGET_MS = 150 * 1000;
+/** The time for all reads of one run. `verdict-adoption` waits DEFAULT_EMITS_TIMEOUT_MS (2 min) for the
+ *  object of `--json`. So this is shorter, with time for the build that runs at the limit: a slow run says
+ *  SHORTFALL there, and a longer limit says nothing. The service allows 8 min: this, a fetch and one slow
+ *  git call of 2 min each, and 30 s for the post. */
+export const BUDGET_MS = 90 * 1000;
 /** A merge stamp may lead this clock a little. More than this, and an age is not a measurement. */
 export const CLOCK_SLACK_MS = 5 * 60 * 1000;
 const GIT_TIMEOUT_MS = 120 * 1000;
@@ -661,6 +664,7 @@ export function selftest() {
     writeFileSync(tool, 'process.exit(process.argv[2] === "--post" ? 0 : 3);\n');
     t('and it passes when the posting run exits 0', service().status === 0);
     const minutes = Number(/^TimeoutStartSec=(\d+)min$/m.exec(unit)?.[1]);
+    t('a run that reaches its limit still answers before verdict-adoption stops it', BUDGET_MS + 30 * 1000 <= DEFAULT_EMITS_TIMEOUT_MS);
     t('the service waits longer than the slowest run: the reads, a fetch, one git call and the post', minutes * 60000 > BUDGET_MS + 2 * GIT_TIMEOUT_MS + POST_TIMEOUT_MS);
 
     /* the command line */
