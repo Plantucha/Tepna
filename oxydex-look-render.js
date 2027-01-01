@@ -752,7 +752,7 @@
     const cols = AR.columns(used);
     return shell(
       '<p class="da-say">Each row is one night. Each cell is the count of dips in one hour of the clock.</p>' +
-        AR.grid({ cols, rows: rows.map((r) => ({ ...r, cells: cols.map((h) => r.by.get(h) || null) })), steps: [3, 6, 9, 12], digits: 0, unit: 'dips', total: 'ODI-4' }),
+        AR.grid({ cols, rows: rows.map((r) => ({ ...r, cells: cols.map((h) => r.by.get(h) || null) })), steps: [3, 6, 9, 12], digits: 0, unit: 'dips', one: 'dip', total: 'ODI-4' }),
       'A gray pattern marks an hour with less signal, as in the first and the last hour of a night. A dash is not a zero. The last column is the ODI-4 of the night, in dips per hour. It ends a dip and counts the time by its own rule, so the cells and the minutes do not always give the same value. All nights have the same color scale. The colors only show more or less, and they give no grade.'
     );
   }
