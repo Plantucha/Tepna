@@ -855,7 +855,7 @@ tr.nflash td{animation:nflash 1.4s ease-out;}
           <button class="btn" id="alEmailAdd" onclick="addEmail(this)">Add email</button>
         </div>
         <div style="display:flex;gap:.5rem;align-items:center;margin-top:.6rem;flex-wrap:wrap">
-          <button class="btn btn-primary" onclick="saveAlerts(this)">Save alerts</button>
+          <button class="btn btn-primary" id="alSave" disabled onclick="saveAlerts(this)">Save alerts</button>
           <button class="btn" onclick="testAlerts(this)">Send test alert</button>
           <button class="btn" onclick="clearAlerts(this)">Clear</button>
           <span class="hint" id="alMsg"></span>
@@ -2861,16 +2861,23 @@ function stBody(){
 // The URL is WRITE-ONLY: /api/alerts returns {enabled, configured, hint} and never the URL itself, so
 // the input starts empty even when one is stored. "Empty means keep" is therefore load-bearing — if an
 // empty field meant "clear", toggling the checkbox would silently delete the destination.
+// The tick box has no such "keep" case: a save always sends it. Before the first read it is empty, so a save
+// at that time would switch the alerts off. "Save alerts" is off until the box gives its stored state.
 async function loadAlerts(){
   try{
     const a = await api('/api/alerts');
+    if(typeof a.enabled !== 'boolean') throw new Error(a.error || 'the box gave no state of the alerts');
     $('#alEnabled').checked = !!a.enabled;
     $('#alUrl').value = '';
     alEmailState(a);
+    $('#alSave').disabled = false;
     $('#alState').innerHTML = a.configured
       ? `configured \u2192 <b>${esc(a.hint||'set')}</b>${a.enabled?'':' <span class="bad">(off)</span>'}`
       : '<span class="bad">no destination set \u2014 alerts go nowhere</span>';
-  }catch(e){ $('#alState').innerHTML = `<span class="bad">${esc(e)}</span>`; }
+  }catch(e){
+    const off = $('#alSave').disabled ? ' "Save alerts" is off until the state arrives. Open Settings again.' : '';
+    $('#alState').innerHTML = `<span class="bad">${esc(e)}${off}</span>`;
+  }
 }
 
 // ── DAEMON CONTROL ──────────────────────────────────────────────────────────────────────────────────
@@ -3027,6 +3034,7 @@ async function postAlerts(btn, body, verb){
     if(!r.ok){ $('#alMsg').innerHTML = `<span class="bad">${esc(r.error||'failed')}</span>`; return false; }
     $('#alUrl').value = '';
     alEmailState(r);
+    $('#alSave').disabled = false;
     $('#alEnabled').checked = !!r.enabled;
     $('#alState').innerHTML = r.configured
       ? `configured \u2192 <b>${esc(r.hint||'set')}</b>${r.enabled?'':' <span class="bad">(off)</span>'}`
