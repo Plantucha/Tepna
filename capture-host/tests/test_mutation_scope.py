@@ -80,6 +80,58 @@ def test_line_ranges_go_to_the_driver_and_come_back():
             assert _driver().lines_of_ranges(text) == lines
 
 
+def test_a_scratch_of_another_mutmut_version_is_another_scratch():
+    """A pin move must not reuse the mutants of the old generator (3.10.0 over 3.9.0, 2027-01-02)."""
+    old = M.scratch_name("capture.py", "abc123", generator="3.9.0")
+    new = M.scratch_name("capture.py", "abc123", generator="3.10.0")
+    assert (old, new) == ("mut-capture-abc123.g3.9.0", "mut-capture-abc123.g3.10.0")
+    assert M.scratch_name("capture.py", "abc123") not in (old, new)
+    assert new.rsplit("-", 1)[0] == "mut-capture"  # `rank_all` takes the module off before the last hyphen
+    # The version stands AFTER the scope and the lines. In their place, two functions would share a scratch.
+    narrow = M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4})
+    assert M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4}, "3.10.0") == f"{narrow}.g3.10.0"
+
+
+# It runs in a child: `tools/mutate.py` is in no coverage scope, and an import here would put it in one.
+_UP_TO_THE_SCRATCH = """
+import importlib.util, json, sys, tempfile
+from pathlib import Path
+path, folder, version = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+sys.path.insert(0, str(Path(path).parent))
+spec = importlib.util.spec_from_file_location("mutate_under_test", path)
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+tempfile.tempdir = folder
+def stop(word, name):
+    print(word, Path(name).name)
+    sys.exit(0)
+tool._generator_of = lambda python: version if python == tool.VENV_PY else "another"
+tool.scratch_generation_reusable = lambda scratch, module: stop("reuse", scratch)
+tool.tempfile.mkdtemp = lambda prefix: stop("new", prefix)
+tool.run_one("allan.py", tests_override=["tests/test_allan.py"], timeout=60, clean=(1.0, True))
+"""
+
+
+def _scratch_the_tool_takes(tmp_path, version):
+    """Run the real `tools/mutate.py` up to its scratch, and answer the folder that it takes."""
+    tool = str(Path(DRIVER).parent / "mutate.py")
+    argv = [sys.executable, "-c", _UP_TO_THE_SCRATCH, tool, str(tmp_path), json.dumps(version)]
+    r = subprocess.run(argv, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip().splitlines()[-1]
+
+
+def test_the_tool_names_its_scratch_after_the_mutmut_version_it_runs(tmp_path):
+    """The name function is not enough: the tool must GIVE it the version (Tern, board #34171)."""
+    taken = {v: _scratch_the_tool_takes(tmp_path, v) for v in ("3.9.0", "3.10.0")}
+    assert all(re.fullmatch(rf"reuse mut-allan-[0-9a-f]{{12}}\.g{re.escape(v)}", s) for v, s in taken.items()), taken
+
+
+def test_an_unreadable_mutmut_version_gets_a_new_scratch(tmp_path):
+    """Two unknown versions are not the same version, so neither may take the mutants of the other."""
+    assert _scratch_the_tool_takes(tmp_path, None) == "new mut-allan-"
+
+
 def test_the_line_tag_stands_beside_the_scope_tag_and_has_its_length():
     """A line tag that REPLACED the scope tag would let two functions with the same line numbers share."""
     name = M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4})
