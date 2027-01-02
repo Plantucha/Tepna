@@ -13,6 +13,7 @@ An absent field stays `null`."""
 
 from __future__ import annotations
 
+import json
 import os
 import re
 
@@ -368,6 +369,7 @@ FILES = (
     "workbench-storage.js",
     "workbench-controls.js",
     "workbench-registries.js",
+    "workbench-note.js",
     "workbench-pages.css",
     *PAGES,
     *(f"{p}.js" for p in PAGES),
@@ -455,6 +457,33 @@ def system_script(html: str) -> str:
     return shared_script(html, SYSTEM_NAMES)
 
 
+def _note_block(html: str, kind: str) -> str:
+    """The lines between the two marks of one part of the night note: `style`, `markup` or `script`."""
+    m = re.search(
+        rf"^[^\n]*NIGHT NOTE: {kind} \(start\)[^\n]*\n(.*?)^[^\n]*NIGHT NOTE: {kind} \(end\)", html, re.M | re.S
+    )
+    if not m:
+        raise LookupError(f"monitor.html has no {kind} of the night note")
+    return m.group(1)
+
+
+def note_script(html: str) -> str:
+    """The "Add note" button of the monitor, for the bar at the top of each page.
+
+    The box, the two requests and the words are those of the monitor. Here a link opens a new document, which
+    would lose a text that is not saved. So the browser asks first, and the text goes into no store: it is private."""
+    return (
+        "/* Cut from monitor.html at the time of this request. Change the button there. */\n"
+        "(() => {\n"
+        "const $ = sel => document.querySelector(sel);\n"
+        f"$('#noteSlot').innerHTML = {json.dumps(_note_block(html, 'markup'))};\n"
+        f"{_note_block(html, 'script')}"
+        "addEventListener('beforeunload', e => { if($('#noteText').value.trim()) e.preventDefault(); });\n"
+        "$('#noteBtn').hidden = false;\n"
+        "})();\n"
+    )
+
+
 def registries_script(root: str) -> str:
     """`REG`: the entries of each registry, as the registry has them. The page counts them, and this does not.
 
@@ -488,11 +517,11 @@ def page(shell: str, part: str, name: str) -> str:
 
 
 def shared_style(html: str) -> str:
-    """The color tokens of both themes and the badge discs, as `monitor.html` has them."""
+    """The color tokens of both themes, the badge discs and the box of the night note, as `monitor.html` has them."""
     out = []
     for pat in _STYLE_BLOCKS:
         m = re.search(pat, html, re.M | re.S)
         if not m:
             raise LookupError(f"monitor.html has no style block {pat}")
         out.append(m.group(0))
-    return "\n".join(out) + "\n"
+    return "\n".join(out) + "\n" + _note_block(html, "style")
