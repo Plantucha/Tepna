@@ -173,8 +173,8 @@ MUTMUT_PYTEST_VERIFIED: dict[str, str] = {
     # The generated code differs only in the comment 3.9.0 appends to each `MutantDict = {}` line.
     "3.9.0": "9.2.0",
     # 3.10.0: read on 2027-01-02 for Dependabot #9884 — `mutant-set-diff` PASS (168 modules with
-    # mutants, 110197 names each side, 0 moved, 0 reordered), and the suite reads 22598 passed / 4
-    # skipped under 3.10.0 + 9.2.0. Its trampoline reads `MUTANT_UNDER_TEST` once at import, so the
+    # mutants, 110197 names each side, 0 moved, 0 reordered), and the full suite passes
+    # under 3.10.0 + 9.2.0. Its trampoline reads `MUTANT_UNDER_TEST` once at import, so the
     # real-mutant legs of `tests/test_mutate_diff_second_vote.py` are part of this read.
     "3.10.0": "9.2.0",
     # 3.8.1: `runners/harness.py` reads the public `item.nodeid`, where 3.8.0 read the private

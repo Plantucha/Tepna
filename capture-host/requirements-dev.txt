@@ -85,7 +85,7 @@ mutmut==3.10.0         # tools/mutate_diff.py (the diff-scoped mutation gate) an
                        # `tests/test_mutate_diff_second_vote.py` runs real mutants under 3.10.0 and
                        # passes. `tools/mutate.py devfloors --only 'devfloors.x*survey*'` decides the
                        # same under both versions. The capture-host suite passes under 3.10.0 + pytest
-                       # 9.2.0 (22598 passed, 4 skipped).
+                       # 9.2.0.
                        # CI installs it inline in the `mutation-diff` job, which is why this file could
                        # omit it without CI noticing — but that made the gate UNRUNNABLE from the
                        # documented local setup: `mutate_diff.py` refuses when mutmut is absent (rightly

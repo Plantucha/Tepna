@@ -527,9 +527,11 @@ def run_one(
     src_hash = hashlib.sha256((HERE / module).read_bytes()).hexdigest()[:12]
     # The SCOPE is part of the key: a scratch generated for one set of functions holds no mutant of
     # another, and a run that reused it would find nothing and have to call that a clean function.
-    reusable = Path(tempfile.gettempdir()) / scratch_name(
-        module, src_hash, scope, lines, _generator_of(VENV_PY) or "unnamed"
-    )
+    generator = _generator_of(VENV_PY)
+    if generator is None:
+        # Two unknown versions are not the same version, so this run builds a new scratch of its own.
+        reuse = False
+    reusable = Path(tempfile.gettempdir()) / scratch_name(module, src_hash, scope, lines, generator)
     plan["generation_scope"] = sorted(scope) if scope else None
     plan["generation_lines"] = sorted(lines) if lines else None
     # Every OTHER module is copied verbatim (imports must resolve) but only `module` is mutated.
