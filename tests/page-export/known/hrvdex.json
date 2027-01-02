@@ -525,7 +525,7 @@
    "from your profile: #/#",
    "kg ÷ m² = # ÷ #² @ .pd-group-grid>.prof-derived-item>.pdi-formula BMI",
    "linear proxy vs #th-pct norm",
-   "not set — no altitude adjustment (an elevation above # m adjusts SpO₂ & VO₂ norms)",
+   "not set — no altitude correction (above # m, ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)",
    "ratio vs #th-pct norm",
    "your test: #",
    "~ Tanaka # − #×# = #",
