@@ -237077,6 +237077,7 @@
         var M = load(src),
           tick = (sel) => (h) =>
             String(h)
+              .replace(/<span class="ev">[^<]*<\/span>/g, '')
               .replace(/<[^>]*>/g, ' ')
               .replace(/\s+/g, ' ')
               .indexOf(sel) >= 0;
@@ -237171,7 +237172,7 @@
         function row(r, name) {
           var h = M.pages
               .homePage(M.nightOf(r))
-              .homeSum.replace(/<span class="mx-h">[^<]*<\/span>/g, '')
+              .homeSum.replace(/<span class="(?:mx-h|ev)">[^<]*<\/span>/g, '')
               .replace(/<[^>]*>/g, ' ')
               .replace(/\s+/g, ' '),
             at = h.indexOf(name);
@@ -237240,7 +237241,7 @@
         ['a refused arm epoch reads as one good sensor', 'return s + t < 2 ? 0 : 3;', 'return s || t ? 1 : 0;', 'both'],
         ['an epoch of a sensor off the body reads as a gap', 'return s + t < 2 ? 0 : 3;', 'return 0;', 'off'],
         ['the count of short epochs is dropped', 'n.both && few &&', 'false &&', 'arm'],
-        ['the refused share prints', 'noShare = n.act.hasData', 'noShare = false && n.act.hasData', 'stepRow'],
+        ['the refused share prints', '(judged.length || !n.epochs.length) && n.act.hasData', 'false && n.act.hasData', 'stepRow'],
         ['the clock step leaves the first row', 'clockStep(n) &&', 'false &&', 'stepFirst']
       ].forEach(function (p) {
         T.ok('28 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && hidden(js.replace(p[1], p[2]))[p[3]] !== H[p[3]], js.split(p[1]).length - 1 + ' places');
@@ -237289,6 +237290,113 @@
         ['the floor line has no check against the top of the lane', ' && n.eff.floorG <= EFF_TOP', '', 'top']
       ].forEach(function (p) {
         T.ok('30 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && parts(js.replace(p[1], p[2]))[p[3]] !== P[p[3]], js.split(p[1]).length - 1 + ' places');
+      });
+      /* Tern #33764: a night where the app judged no epoch has no count of epochs with movement. */
+      function unjudged(src) {
+        var M = load(src);
+        function night(why, whole, more) {
+          var r = made();
+          r.activity.epochs.forEach(function (e, i) {
+            if (e.reason === 'no-samples') return;
+            Object.assign(e, { count: null, moving: null, reason: why[i % why.length] }, more);
+          });
+          Object.assign(r.activity, { immobileFrac: null, immobileFracReason: whole, totalCounts: null, totalCountsReason: whole, accelStatsReason: whole });
+          return r;
+        }
+        function says(r) {
+          var n = M.nightOf(r),
+            flat = (h) =>
+              String(h)
+                .replace(/<span class="(?:mx-h|ev)">[^<]*<\/span>/g, '')
+                .replace(/<[^>]*>/g, ' ')
+                .replace(/\s+/g, ' '),
+            cards = M.pages.bodyPage(n).bodyCards.split('<div class="card'),
+            card = (t) => flat('<div class="card' + cards.filter((c) => c.indexOf(t) >= 0)[0]).replace(/^.*?(—|0 epochs)/, '$1'),
+            sum = flat(M.pages.homePage(n).homeSum);
+          return [card('Epochs with movement'), card('Activity counts in each hour').slice(0, 60), (/Movement ((?:No|\d).*?) (?:Measured|No value)/.exec(sum) || [0, 'no row'])[1]].map((t) =>
+            t.trim()
+          );
+        }
+        var still = made();
+        still.activity.epochs.forEach(function (e) {
+          if (e.count != null) Object.assign(e, { count: 0, moving: false });
+        });
+        return {
+          off: says(night(['sensor-off'], 'sensor-off')).join(' | '),
+          few: says(night(['low-coverage'], 'no-covered-epoch')).join(' | '),
+          mixed: says(night(['low-coverage', 'constant-magnitude'], 'no-covered-epoch')).join(' | '),
+          order: says(night(['low-coverage'], 'rows-out-of-time-order')).join(' | '),
+          old: says(night(['low-coverage'], null, { count: 3, reason: null }))
+            .filter((t, i) => i !== 1)
+            .join(' | '),
+          still: says(still)
+            .filter((t, i) => i !== 1)
+            .join(' | ')
+        };
+      }
+      var U = unjudged(js),
+        thrice = (t) => '— ' + t + ' | — ' + t + ' | No movement counts: ' + t + '.';
+      T.eq('31 · a night with the sensor off the body gives no number of epochs with movement, and its reason', U.off, thrice('sensor off the body'));
+      T.eq('31 · one cause that all epochs share goes before the general reason', U.few, thrice('too few samples in the epoch'));
+      T.eq('31 · epochs with more than one cause', U.mixed, thrice('the app judged no epoch'));
+      T.eq('31 · rows out of the order of time', U.order, thrice('the rows are not in the order of time'));
+      T.eq('31 · counts with no verdict beside them', U.old, '— not in this export | No movement counts: not in this export.');
+      T.eq('32 · a night with judged epochs and no movement says 0', U.still, '0 epochs with movement | 0 of 112 epochs have movement. The counts come from the arm or wrist sensor.');
+      /* Each number of the summary has its own mark before it. */
+      function marks(src) {
+        var M = load(src),
+          r = made({ positionStream: 'chestAcc', seams: { seams: 2 } }),
+          two;
+        r.position.dwellFrac = { supine: 0.2, lateral: 0.7, unknown: 0.1 };
+        r.effort.rateBrpm = 14;
+        Object.assign(r.activity.epochs[5], { count: null, moving: null, reason: 'low-coverage' });
+        two = made();
+        [two.position.track, two.activity.epochs].forEach(function (l) {
+          l.forEach(function (e) {
+            var t = (e.tStartMs - T0) / 1000;
+            if (t >= 2400 && t < 2700) Object.assign(e, { reason: 'no-samples' }, l === two.position.track ? { pos: null } : { count: null, moving: null });
+          });
+        });
+        two.effort.series = two.effort.series.filter((e) => e.tMs < T0 + 2400000 || e.tMs >= T0 + 2700000);
+        var sum = (x) => M.pages.homePage(M.nightOf(x)).homeSum.replace(/<span class="ev">(\[[^<]*\])<\/span>/g, '$1'),
+          h = sum(r),
+          has = (t) => h.indexOf(t) >= 0;
+        return {
+          gap: has('one gap of at least [Coverage] 4 min'),
+          gaps: sum(two).indexOf('has [Coverage] 2 gaps, at least [Coverage] 9 min in all') >= 0,
+          few: has('[Epoch population] 1 epoch has too few samples'),
+          seams: has('names [Recorded seams] 2 clock steps'),
+          top: has('Side is the most frequent position: [Lateral time] 70 %'),
+          unknown: has('[Unclassified time] 10 % of them'),
+          rate: has('The rate of [Respiratory rate] 14.0 breaths'),
+          moving: has('[Activity counts] 1 of '),
+          judged: has(' of [Epoch population] 111 epochs')
+        };
+      }
+      var K = marks(js);
+      Object.keys(K).forEach(function (k) {
+        T.ok('33 · the mark stands before its number · ' + k, K[k]);
+      });
+      [
+        ['gap', "gapWords(n, mark('Coverage'))", 'gapWords(n)'],
+        ['gaps', '`${mark}${n.holes.length} gaps', '`${n.holes.length} gaps'],
+        ['few', "`${mark('Epoch population')}${many(few", '`${many(few'],
+        ['seams', "${mark('Recorded seams')}", ''],
+        ['top', '${mark(best[2])}', ''],
+        ['unknown', "${mark('Unclassified time')}", ''],
+        ['rate', "${mark('Respiratory rate')}", ''],
+        ['moving', "${mark('Activity counts')}", ''],
+        ['judged', "of ${mark('Epoch population')}${many(judged", 'of ${many(judged']
+      ].forEach(function (p) {
+        T.ok('34 · PLANT · a mark that leaves is found · ' + p[0], js.split(p[1]).length === 2 && !marks(js.replace(p[1], p[2]))[p[0]], js.split(p[1]).length - 1 + ' places');
+      });
+      [
+        ['a night with no judged epoch says 0', 'if (!judgedOf(n).length) return noCard', 'if (!n.epochs.length) return noCard', 'off'],
+        ['the file is said to give no time', 'if (!n.epochs.length) return n.noEpochs;', 'return n.noEpochs;', 'few'],
+        ['the shared cause is dropped', 'return codes.length === 1 ? codes[0] :', 'return', 'few'],
+        ['a count with no verdict takes another reason', "if (n.epochs.some((x) => fin(x.e.count))) return 'not-stored';", '', 'old']
+      ].forEach(function (p) {
+        T.ok('35 · PLANT · ' + p[0] + ' is found', js.split(p[1]).length === 2 && unjudged(js.replace(p[1], p[2]))[p[3]] !== U[p[3]], js.split(p[1]).length - 1 + ' places');
       });
       var order = ['dex-parts-render.js', 'dex-timeline-render.js', 'motiondex-night-render.js', 'dex-ui-render.js', 'motiondex-app.js'].map((f) => html.indexOf('src="' + f + '"'));
       T.ok('12 · the shared parts load before the night script, and the shell and the app after it', order[0] > 0 && order.every((v, k) => !k || v > order[k - 1]), order.join(' '));
