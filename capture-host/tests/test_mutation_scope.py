@@ -80,6 +80,15 @@ def test_line_ranges_go_to_the_driver_and_come_back():
             assert _driver().lines_of_ranges(text) == lines
 
 
+def test_a_scratch_of_another_mutmut_version_is_another_scratch():
+    """A pin move must not reuse the mutants of the old generator (3.10.0 over 3.9.0, 2027-01-02)."""
+    old = M.scratch_name("capture.py", "abc123", generator="3.9.0")
+    new = M.scratch_name("capture.py", "abc123", generator="3.10.0")
+    assert (old, new) == ("mut-capture-abc123.g3.9.0", "mut-capture-abc123.g3.10.0")
+    assert M.scratch_name("capture.py", "abc123") not in (old, new)
+    assert new.rsplit("-", 1)[0] == "mut-capture"  # `rank_all` takes the module off before the last hyphen
+
+
 def test_the_line_tag_stands_beside_the_scope_tag_and_has_its_length():
     """A line tag that REPLACED the scope tag would let two functions with the same line numbers share."""
     name = M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4})

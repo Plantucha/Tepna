@@ -197,6 +197,18 @@ _PY_PATH, _PY_NOTE = resolve_interpreter(
 )
 VENV_PY = Path(_PY_PATH) if _PY_PATH else HERE / ".venv" / "bin" / "python"
 
+
+def _generator_of(python: Path) -> str | None:
+    """The mutmut version of the interpreter that GENERATES, or None when it cannot say. This process may
+    run under another interpreter, so `installed_generator()` can name a version that wrote no mutant."""
+    probe = "import importlib.metadata as m; print(m.version('mutmut'))"
+    try:
+        r = subprocess.run([str(python), "-c", probe], capture_output=True, text=True)
+    except OSError:
+        return None
+    return (r.stdout.strip() or None) if r.returncode == 0 else None
+
+
 # §2 (OXYII-G1-FOLLOWUPS) — mutmut's exit-code cache is a function of the TESTS, but this file keys its
 # scratch REUSE on the module source hash alone, so a scratch reused after a test was added/modified
 # serves stale verdicts and the new killer goes uncredited on the first run. mmeta invalidates just the
@@ -508,13 +520,16 @@ def run_one(
     # So regenerating on a test-only change rebuilds a byte-identical 100 MB file and throws away the
     # warm .pyc with it. Measured on capture.py: 22 min per iteration became 18 s. A mutation pass is
     # many iterations of "edit a test, re-measure", so this is the difference between usable and not.
-    # Keyed on the module's own hash, so a source change can never silently reuse stale mutants.
+    # Keyed on the module's own hash and on the mutmut version, so neither a source change nor a pin move
+    # can silently reuse stale mutants.
     import hashlib
 
     src_hash = hashlib.sha256((HERE / module).read_bytes()).hexdigest()[:12]
     # The SCOPE is part of the key: a scratch generated for one set of functions holds no mutant of
     # another, and a run that reused it would find nothing and have to call that a clean function.
-    reusable = Path(tempfile.gettempdir()) / scratch_name(module, src_hash, scope, lines)
+    reusable = Path(tempfile.gettempdir()) / scratch_name(
+        module, src_hash, scope, lines, _generator_of(VENV_PY) or "unnamed"
+    )
     plan["generation_scope"] = sorted(scope) if scope else None
     plan["generation_lines"] = sorted(lines) if lines else None
     # Every OTHER module is copied verbatim (imports must resolve) but only `module` is mutated.

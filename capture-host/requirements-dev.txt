@@ -24,7 +24,7 @@ pytest-timeout>=2.4.0  # the per-test bound in check.sh + the CI pytest job. A H
                        # running unbounded in silence, so this line is what makes the guard real.
 hypothesis>=6.179.0      # property tests for the clock surface — invariants over an input space,
                        # where a known-answer table cannot go (tests/test_clock_properties.py)
-mutmut==3.9.0          # tools/mutate_diff.py (the diff-scoped mutation gate) and tools/mutate.py.
+mutmut==3.10.0         # tools/mutate_diff.py (the diff-scoped mutation gate) and tools/mutate.py.
                        # ⚠️ PINNED EXACTLY, the only `==` in this file, on purpose (2026-09-21): the
                        # mutant GENERATOR is the gate. `>=3.7.0` let CI install 3.8.0 against every
                        # local venv at 3.7.0, and the two generate different mutant sets — on #2776 four
@@ -73,6 +73,19 @@ mutmut==3.9.0          # tools/mutate_diff.py (the diff-scoped mutation gate) an
                        # stale, and `mutation_diff.remembered_mutants_size` reports each as a NAMED
                        # absence — "the record measured <m> under mutmut 3.8.1, not 3.9.0" — never a
                        # size nobody measured.
+                       # 3.9.0 → 3.10.0 (Dependabot #9884) has the same read, 2027-01-02 on python
+                       # 3.13.11: `tools/mutate_set.py` returned PASS over the 169 declared modules it
+                       # enumerates. 168 have mutants, with 110197 names on each side, 0 moved and 0
+                       # reordered. `cpap_edf_dict.py` has none under either version.
+                       # ⚠️ THE SET DOES NOT SHOW HOW A MUTANT BECOMES ACTIVE, and 3.10.0 changes that:
+                       # its trampoline reads `MUTANT_UNDER_TEST` once at import, where 3.9.0 read it on
+                       # each call. Code that sets only the variable in a process that already imported
+                       # the mutated module now runs the ORIGINAL. `mutation_diff.witness_run` starts a
+                       # new process with the variable set, so it still activates the mutant:
+                       # `tests/test_mutate_diff_second_vote.py` runs real mutants under 3.10.0 and
+                       # passes. `tools/mutate.py devfloors --only 'devfloors.x*survey*'` decides the
+                       # same under both versions. The capture-host suite passes under 3.10.0 + pytest
+                       # 9.2.0 (22598 passed, 4 skipped).
                        # CI installs it inline in the `mutation-diff` job, which is why this file could
                        # omit it without CI noticing — but that made the gate UNRUNNABLE from the
                        # documented local setup: `mutate_diff.py` refuses when mutmut is absent (rightly
