@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="a43c31db2758" data-compute-hash="69f50f723a9c">
+<html lang="en" data-manifest-hash="884923bf463a" data-compute-hash="69f50f723a9c">
 <head>
 <!--
   OxyDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-6zdsJaVa2B6bgqC3zC9aC3dvxVn4rS0SSDE7sR3z+q0=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8wlxui+Kxn9FeX4RloxKpiutYzzvHdT4hcCIVuXn/3g=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TxVnG6UPt/KdnZP5SMpLE7FxiEM4H/YJbPO4KBeWke0=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZAiLbcTVHzyhk502hTcgci5luRGLPIpyYt96Bp5kaMM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-fBfyKJVh1Oy+WXFY5yMzFaj05n2l1NCzIXtEw1gfBZQ=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-mSTn5vWrGxKe0X63XFJIfFjH2EhOYMSw0jBYjTdS6WM=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-35pios9CvXITWUXqM30SsmAhHRuSMf3umwfxtS9tSgU=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-6zdsJaVa2B6bgqC3zC9aC3dvxVn4rS0SSDE7sR3z+q0=' 'sha256-7zi7cK3h/OFdQsbw5A18NDfqi4hBR5fPm0dB/Treqj0=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-8wlxui+Kxn9FeX4RloxKpiutYzzvHdT4hcCIVuXn/3g=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-BtbgOiK4dr72oWpjNs2L5U7xdfZPKgAbnlp3HN5s/qs=' 'sha256-DXbOTbXwOiBemJNZ8PtnSi6IgvRr4tHNCsStSxJKbtI=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MS/em1TMRQhy1XeSj9jT0DF1TBZwiMK163PCo4HNytw=' 'sha256-O5205CFfBRzljLbhWsfNAdJUc45phcl8FzXUdZRBSmE=' 'sha256-OcR+69nYDOMoXWC3uG0IeczMAGJsaV5YWgH0ErmlbgY=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-TxVnG6UPt/KdnZP5SMpLE7FxiEM4H/YJbPO4KBeWke0=' 'sha256-WuKmGDS+pvlGiQD2nXYcgxBuUVzSs7gwGbVtE4/iIQU=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZAiLbcTVHzyhk502hTcgci5luRGLPIpyYt96Bp5kaMM=' 'sha256-ZC4hRpIsx2qa/tYBRq7UaVXMajO3uqzxJUHJnNMmVfQ=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-Zi5V9BhQC5+zSC0+ybmPINBqMW7BKMenhYen8Xwl5kg=' 'sha256-ZsI8cmtDyjOY+DqLz/EIgD+xzd/7dXT/EeBGPs8Ms5M=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-hhYIbDKMCu0VZbkYPnaL0vFOL82T5UbcO6AhV01uoqs=' 'sha256-mSTn5vWrGxKe0X63XFJIfFjH2EhOYMSw0jBYjTdS6WM=' 'sha256-oMaX3wTM4ZRQ7jXkwHIa+bsQU2hUEhQ/HeKNcz1+LVM=' 'sha256-oQiLC1wa+GtqAuVGvJtz16wTKv8iI2tIQvEUYhkAy08=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk=' 'sha256-spicKgk9Iij0+RggqQ9WUqHAE6QFeUDzAGqLnT3g17Y=' 'sha256-xpHjzbKTGQPGT73CyFWFYKxy5SmMdYVOb2j+ThWlZ4A='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>OxyDex — Nocturnal Oximetry Analyzer · v7.0.0</title>
@@ -7602,7 +7602,7 @@ body.dx-paper .chart-wrap:has(rect[fill$="-1)"]) .legend-item + .legend-item .le
     </span>
   </div>
   <div class="dxl-seg dxl-grow">
-    <span style="font-size:11.5px;color:var(--text2,#9FB0C3)">© 2026 <b>Michal Planicka</b> — Concept · Architecture · Algorithms</span>
+    <span style="font-size:11.5px;color:var(--text2,#9FB0C3)">© 2026–2027 <b>Michal Planicka</b> — Concept · Architecture · Algorithms</span>
     <span class="dxl-disclaimer">Not a medical device · does not diagnose or treat · not FDA/CE cleared · research &amp; personal use only · ◈ Made in Asheville, NC</span>
   </div>
   <div class="dxl-seg"><span class="dxl-spdx"><span class="k">licence</span><span class="v">Apache-2.0</span></span></div>
@@ -34564,7 +34564,7 @@ function oxyClinicalSummary(review, nights) {
       '<span class="ocl-dxl">Tepna · OxyDex</span> — wellness &amp; research tool. ' +
       '<strong>Not a medical device</strong> · does not diagnose or treat · not FDA/CE cleared. ' +
       'This summary reflects values computed at export time and is shared for discussion with a clinician, ' +
-      'not for diagnosis. © 2026 Michal Planicka · Apache-2.0.';
+      'not for diagnosis. © 2026–2027 Michal Planicka · Apache-2.0.';
     h += '</div></section>';
     return h;
   }
@@ -34678,7 +34678,7 @@ function oxyClinicalSummary(review, nights) {
     '<span class="ocl-dxl">Tepna · OxyDex</span> — wellness &amp; research tool. ' +
     '<strong>Not a medical device</strong> · does not diagnose or treat · not FDA/CE cleared. ' +
     'This summary reflects values computed at export time and is shared for discussion with a clinician, ' +
-    'not for diagnosis. © 2026 Michal Planicka · Apache-2.0.';
+    'not for diagnosis. © 2026–2027 Michal Planicka · Apache-2.0.';
   h += '</div>';
 
   h += '</section>';
