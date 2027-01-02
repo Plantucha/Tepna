@@ -45,6 +45,8 @@ h2>.i{color:var(--act)}
 .ctx{min-height:52px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:4px 0;padding:6px 20px;flex-wrap:wrap;background:var(--surface)}
 .ctx .f{padding-right:16px;margin-right:16px;border-right:1px solid var(--border2)}
 .ctx .f i{font-style:normal;color:var(--text3);margin-right:7px}.ctx .f:last-of-type{border:0}
+.ctx button+button{margin-left:8px}#noteSlot .note-box{margin:14px 20px 0}
+@media(min-width:981px){#noteBtn{min-height:0}}
 main{min-width:0}.body{padding:16px 20px 24px}
 .head{display:flex;align-items:center;gap:6px 14px;margin-bottom:14px;flex-wrap:wrap}.head .sub{flex-basis:100%;color:var(--text2)}
 .pane{border:1px solid var(--border);border-radius:var(--wb-r2);background:var(--surface);padding:0 16px 14px;min-width:0;margin-bottom:14px}
@@ -95,6 +97,7 @@ details{border-top:1px solid var(--border);padding-top:8px}summary{cursor:pointe
   .nav{flex-direction:row;overflow-x:auto;padding:4px 8px;border-right:0;border-bottom:1px solid var(--border)}
   .nav hr,.nav .foot,.nav kbd,.brand span{display:none}.brand{padding:4px 8px}.brand svg{width:28px;height:20px}.brand b{font-size:15px}
   .nav a{padding:12px 10px;white-space:nowrap;gap:7px}.nav a[aria-current]{box-shadow:inset 0 -3px 0 0 var(--act)}
+  #noteSlot .note-box{margin:12px 12px 0}
   .body{padding:12px 12px 20px}.ctx{padding:6px 12px}.ctx .f{padding-right:10px;margin-right:10px}
   .c21,.c11{grid-template-columns:minmax(0,1fr)}.tiles{gap:10px}.apps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .tile{padding:10px;gap:9px}.tile b{font-size:17px}.tile>.i{width:24px;height:24px}

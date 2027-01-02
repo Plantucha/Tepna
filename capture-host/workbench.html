@@ -44,8 +44,9 @@
 <!--ctx--><div class="f"><i>Showing</i>now</div>
 <div class="f"><i>Host time</i><span class="mono" id="hostTime"></span></div>
 <div class="f"><i>Last answer</i><span class="mono" id="lastAnswer"></span></div><!--/ctx-->
-<span class="sp"></span><span id="pill"></span><button id="theme" type="button">Light / dark</button>
+<span class="sp"></span><span id="pill"></span><button id="noteBtn" type="button" aria-expanded="false" aria-controls="noteBox" hidden>Add note</button> <button id="theme" type="button">Light / dark</button>
 </div>
+<div id="noteSlot"></div>
 <div class="body">
 <!--body--><div class="head"><h1>Overview</h1><span class="sub">The state of the box now, and the record of the last night. It says nothing about the validity of a measurement.</span></div>
 <div id="banner" role="status"></div>
@@ -71,5 +72,6 @@
 </div>
 <!--scripts--><script src="workbench-shared.js"></script>
 <script src="workbench.js"></script><!--/scripts-->
+<script src="workbench-note.js"></script>
 </body>
 </html>
