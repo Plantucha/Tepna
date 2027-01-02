@@ -151,7 +151,7 @@ provenance fixture for no behavioral reason. So:
 
 Use **`licensing/dex-license.css`** + the snippets in
 **`licensing/dex-license-samples.html`** (open it to copy markup). Place per
-context; keep payload consistent (author · © 2026 · Apache-2.0 · disclaimer ·
+context; keep payload consistent (author · © 2026–2027 · Apache-2.0 · disclaimer ·
 `◈ Made in Asheville, NC` colophon).
 
 | Where | Snippet | Notes |

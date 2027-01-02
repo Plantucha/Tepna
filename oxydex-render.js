@@ -384,7 +384,7 @@ function oxyClinicalSummary(review, nights) {
       '<span class="ocl-dxl">Tepna · OxyDex</span> — wellness &amp; research tool. ' +
       '<strong>Not a medical device</strong> · does not diagnose or treat · not FDA/CE cleared. ' +
       'This summary reflects values computed at export time and is shared for discussion with a clinician, ' +
-      'not for diagnosis. © 2026 Michal Planicka · Apache-2.0.';
+      'not for diagnosis. © 2026–2027 Michal Planicka · Apache-2.0.';
     h += '</div></section>';
     return h;
   }
@@ -498,7 +498,7 @@ function oxyClinicalSummary(review, nights) {
     '<span class="ocl-dxl">Tepna · OxyDex</span> — wellness &amp; research tool. ' +
     '<strong>Not a medical device</strong> · does not diagnose or treat · not FDA/CE cleared. ' +
     'This summary reflects values computed at export time and is shared for discussion with a clinician, ' +
-    'not for diagnosis. © 2026 Michal Planicka · Apache-2.0.';
+    'not for diagnosis. © 2026–2027 Michal Planicka · Apache-2.0.';
   h += '</div>';
 
   h += '</section>';
