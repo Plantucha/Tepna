@@ -4308,7 +4308,8 @@ function selftest() {
   ck(
     'baseline - a built page older than its source cannot red the clean run: the three identity groups skip, declared',
     (() => {
-      const r = spawnSync('node', suiteArgs('fixture code identity'), { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: suiteEnv(process.env, false) });
+      // `--verbose`: under CI the runner prints failures only, so the three skip lines would be absent
+      const r = spawnSync('node', [...suiteArgs('fixture code identity'), '--verbose'], { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: suiteEnv(process.env, false) });
       return r.status + ':' + (r.stdout.match(/bundleCodeIdentity not wired/g) || []).length;
     })(),
     '0:3'
