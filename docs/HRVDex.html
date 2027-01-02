@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-manifest-hash="f8977c0b8ea7" data-compute-hash="dd389456bfc0">
+<html lang="en" data-manifest-hash="d5c6b87bf843" data-compute-hash="974556c52bd9">
 <head>
 <!--
   HRVDex.src.html — Tepna
@@ -10,7 +10,7 @@
 -->
 <meta charset="UTF-8">
 <!-- CSP (SECURITY-REMEDIATION-2026-07-11 F7): browser-enforces the no-network invariant. connect-src 'none' blocks every outbound network request at the browser layer; object/base/form 'none' close plugin/base-tag/form-exfil. script-src is STRICT (SECURITY-CSP-STRICT-SCRIPT-SRC): 'self' + a per-inline-script sha256 hash, NO 'unsafe-inline' — an injected script cannot execute. style-src still inherits 'unsafe-inline' from default-src (inline styles are pervasive; style injection is not code execution). blob:/data: retained for the inline bundle + blob workers. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-3vyMgFiuc9Zh9y35zQgqDu+xWyT2liSCYSTkY1vTEZg=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-692V7AoFnTjLEKlGMlN01hAaCZh1aJCsIrVxkz+mvwg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iJTKAh9HT8r2qqO8yXtYLKUE68aH/hJaE9+cEXj3ctg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' blob: data:; script-src 'self' 'sha256-/2VNT5SaPCxhCqrYaGyWvmCb1qS5p+Vtoyi+3YG6BUs=' 'sha256-/hYDHfhrnooLNMrBUgSbYVXR5+OS2LuT2kCSAFx+g/E=' 'sha256-2n2ejXG889t+C51KBeD+Z22PpYILGeFP/rFHV6MD90c=' 'sha256-3vyMgFiuc9Zh9y35zQgqDu+xWyT2liSCYSTkY1vTEZg=' 'sha256-4Xpo+d8tFAjQUe8GHF0fPvPKOJyk/oJYuB0fmdcg5qM=' 'sha256-4nhMPnNoqczRE33zu4Fm254rn1qDbSUzCaK6ZxP+rhg=' 'sha256-8NOGGQR6nkCxkz7OoVF1IrK6aud2fa2uEoSszkCV8bY=' 'sha256-A0QRYMJyXch9jnypJASXlNXysId87uDjglAkP5yctJo=' 'sha256-AQcvu4d0M+YEGaHJStfNpMK/yxjNCwrRwR2m5KqBIbE=' 'sha256-E9cZ22kXDiKauoYFiaaYkE33jmhHZeayO4Oty76Bedc=' 'sha256-FegSKqtnWuZIzC9woAzeDKsTT7spQBFg2ZN4JKEdr2o=' 'sha256-HrX/lnUXMwMAWDK5SZXOcmCTycAPaPWWt/tDiq/1/lw=' 'sha256-IFdzg8vAX69xHN7TuOmRotQxbIcYX5lWAksYlvnKGOw=' 'sha256-J+32rINiaYYffpc4p/njg1nZ8YwSlY4neDMh3mh/gRA=' 'sha256-L9KpgdDUKSBiKlY9rzp8QAei4gLhDW6dKcSh4quIJbg=' 'sha256-MlfLPO7xgtmOcN2yk9tzjrBEe7q0oBaYRHm8icHW7nk=' 'sha256-SS6R8v/kiVdr1LungYOmCXKVEX7KtPD34CSxU0afOW4=' 'sha256-UIW1xYDpuuQB93EBlY3TBgmdLaYbGH6ER7Ujpn/EYaI=' 'sha256-VumP0PcdhCEwQXgpDpUaIUwfmeDh1NYL7YY2lRBUXLY=' 'sha256-X2AnXpGyUlDoQBQ9RfJaGXuDrVNUMDgV7ieQkYjtWcg=' 'sha256-XmOh7o18NBUndoFIgWoZxKUYG1p6F6hZM9qtjD4+ba8=' 'sha256-ZAiLbcTVHzyhk502hTcgci5luRGLPIpyYt96Bp5kaMM=' 'sha256-ZQ4Pfth/gIkx4l3IPrXaXXYE1VnS0TeFORjA3R25jUE=' 'sha256-cZt/0sClCIkUUp8zJ050gYUaoe6rJ/bqOxffEtH0qsY=' 'sha256-hQ5OOpurFUmfnyS9QYtvhvTw4TcC2Y4WS3elq9kWPt4=' 'sha256-iJTKAh9HT8r2qqO8yXtYLKUE68aH/hJaE9+cEXj3ctg=' 'sha256-p207LpOXlMdMs3HtRsZXDHnnQoYu2QfqXEHPdIgE1JI=' 'sha256-qZq3Rb6dkt8feCpIUGeaCZeFb4mf/2JbzRHHM+jUVPU=' 'sha256-qmPjECcEq4lWMMmfrRrJ8Bt7KtwjxFARHCbXJABDVpk='; connect-src 'none'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- §📦 the v-numbers in <title>/.logo-sub/.version-badge are PLACEHOLDERS — build projects suite.manifest.json's version over them (see CLAUDE.md §📦); do not hand-bump them -->
 <title>HRVDex — Heart Rate Variability Analyzer · v7.0.0</title>
@@ -11748,12 +11748,15 @@ main #heroTop .ev { margin-right: 6px; }
            user meets the field said the opposite — identically for a MEASURED 0 m, which is a legal
            coastal reading. Three states, three messages, which is what oxydex-profile.js:413 already
            does for its own sublabel ("0 m = sea level (measured)"). */
-        if (r.v == null) return ['est', 'not set — no altitude adjustment (an elevation above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation') + ' adjusts SpO₂ & VO₂ norms)'];
+        /* One number reads the altitude: the VO₂max estimate of ECGDex, HRVDex, PpgDex and PulseDex. (PulseDex also prints
+           a note from it.) No SpO₂ number reads it. The profile is one record for all apps, so the text names the four. */
+        if (r.v == null)
+          return ['est', 'not set — no altitude correction (above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation') + ', ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)'];
         return [
           '',
           r.v > 1500
-            ? '⛰ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' · adjusts VO₂ & SpO₂ norms'
-            : '✓ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' measured · adjusts above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation')
+            ? '⛰ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' · lowers the VO₂max estimate in ECGDex, HRVDex, PpgDex and PulseDex'
+            : '✓ ' + toDisp('elevation', r.v) + ' ' + unitLabel('elevation') + ' measured · lowers the VO₂max estimate only above ' + toDisp('elevation', 1500) + ' ' + unitLabel('elevation')
         ];
       case 'bodyfat':
         return r.origin === 'you' ? ['ok', '✓ ' + r.v + '% → Katch-McArdle (lean-mass) RMR'] : ['', 'optional · enables Katch-McArdle RMR'];
