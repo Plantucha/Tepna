@@ -2474,7 +2474,7 @@ def scoped_function_of_glob(glob: "str | None") -> "str | None":
     return m.group(1) if m else None
 
 
-def scratch_name(module: str, src_hash: str, scope=None, lines=None) -> str:
+def scratch_name(module: str, src_hash: str, scope=None, lines=None, generator=None) -> str:
     """The reusable scratch's directory name: the module, its source hash, and the generation SCOPE.
 
     A scratch generated for one scope holds no mutant of any other function. Keyed on the source alone,
@@ -2482,10 +2482,15 @@ def scratch_name(module: str, src_hash: str, scope=None, lines=None) -> str:
     tag joins with a DOT: `mutate_triage.rank_all` takes the module off before the last hyphen.
 
     A LINE scope is a second tag, for the same reason one level down: that scratch holds no mutant of the
-    other lines of its own functions, so a function run must never find it."""
+    other lines of its own functions, so a function run must never find it.
+
+    The GENERATOR is a tag too. The mutant file is a function of the source AND of the mutmut version: on
+    2027-01-02 a run under 3.10.0 reused the scratch of 3.9.0 and reported on mutants 3.10.0 never wrote."""
     tag = f".s{hashlib.sha256(' '.join(sorted(scope)).encode()).hexdigest()[:8]}" if scope else ""
     if lines:
         tag += f".l{hashlib.sha256(line_ranges(lines).encode()).hexdigest()[:8]}"
+    if generator:
+        tag += f".g{generator}"
     return f"mut-{module[:-3]}-{src_hash}{tag}"
 
 
