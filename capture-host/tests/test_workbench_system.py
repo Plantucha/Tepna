@@ -117,7 +117,6 @@ const TESTS = {
   '[data-mb]': e => e.dataset.mb !== undefined,
   '[data-pull]': e => e.dataset.pull !== undefined,
   '[data-verb]': e => e.dataset.verb !== undefined,
-  '.bdg': e => /bdg/.test(e.className),
   '#lv button': e => e.dataset.cpap !== undefined,
 };
 const all = sel => { if (!TESTS[sel]) throw new Error('no such selector in the test: ' + sel); return Object.keys(ELS).flatMap(parsed).filter(TESTS[sel]); };

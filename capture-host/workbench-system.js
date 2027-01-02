@@ -655,7 +655,6 @@ const SYS = (() => {
       age = 0,
       timer = 0,
       fastAt = 0;
-    const cell = {};
     // A change that nobody saved yet: in the streams, and in the fields of the behavior.
     const dirty = { streams: false, fields: false };
     const { $, put, get, run } = WB.shell({ draw: drawBox, own: 'The settings below stay as the page read them.' });
@@ -762,10 +761,14 @@ const SYS = (() => {
       if (key !== frame && !keep) {
         shown = list;
         frame = key;
-        for (const k of Object.keys(cell)) delete cell[k];
-        $('dc').innerHTML = D.length
-          ? D.map((d, i) => cardHtml(d, i, setOf(d))).join('')
-          : '<section class="pane"><p>No device is remembered. Start a scan, and press Remember on a found device.</p></section>';
+        put(
+          'dc',
+          D.length ? D.map((d, i) => cardHtml(d, i, setOf(d))).join('') : '<section class="pane"><p>No device is remembered. Start a scan, and press Remember on a found device.</p></section>'
+        );
+        // New cards are empty, so the shell must write each part again.
+        D.forEach((_, i) => {
+          for (const k of ['dl', 'df', 'dx']) put(k + i, '');
+        });
       }
       D.forEach((d, i) => {
         for (const [id, h] of [
@@ -773,10 +776,7 @@ const SYS = (() => {
           ['df' + i, factsHtml(d)],
           ['dx' + i, moreHtml(d)]
         ])
-          if (cell[id] !== h && $(id)) {
-            cell[id] = h;
-            $(id).innerHTML = h;
-          }
+          put(id, h);
       });
     }
     function drawCharts() {
@@ -797,7 +797,7 @@ const SYS = (() => {
             D.find((d) => d.address === a),
             k
           );
-        e.innerHTML = bps ? `${MON.mbNight(bps)} MB` : 'none yet';
+        e.textContent = bps ? `${MON.mbNight(bps)} MB` : 'none yet';
       }
     }
     /** A part with a change that nobody saved yet stays as it is on the screen. */
@@ -1461,7 +1461,7 @@ const SYS = (() => {
       else if (Date.now() - age > OLD_MS) load();
       else if (!busy) next();
     });
-    for (const e of q('.bdg')) e.innerHTML = MEASURED;
+    for (const id of ['bg1', 'bg2', 'bg3', 'bg4']) put(id, MEASURED);
     put('co', controlsHtml());
     put('found', foundHtml(null));
     put('wf', netsHtml(null));
