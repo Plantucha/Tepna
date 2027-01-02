@@ -75,8 +75,8 @@ BLE = {"devices": ["H10", "Muse"], "segments": [
 MEM = {"segments": [{"points": [{"axisMs": T - 3_600_000, "tMs": T, "rss_kb": 153_600, "uordblks_kb": 92_160},
                                 {"axisMs": T, "tMs": T, "rss_kb": 204_800, "uordblks_kb": None}]}]}  # fmt: skip
 RADIOS = {"ok": True, "radios": [
-    {"hci": "hci0", "mac": "AA:BB:CC:00:01:00", "reserved": True, "configured": False, "usable": False, "up": True},
-    {"hci": "hci1", "mac": "AA:BB:CC:00:01:01", "reserved": False, "configured": True, "usable": True, "up": True}]}  # fmt: skip
+    {"hci": "hci0", "mac": "AA:BB:CC:00:00:01", "reserved": True, "configured": False, "usable": False, "up": True},
+    {"hci": "hci1", "mac": "AA:BB:CC:00:00:02", "reserved": False, "configured": True, "usable": True, "up": True}]}  # fmt: skip
 ANSWERS: dict[str, Any] = {
     "/api/summary": {**_state(devices=DEVICES), "host_time": "2031-03-15T09:12:40"},
     "/api/state": FULL,
@@ -281,10 +281,10 @@ def test_an_old_answer_stays_and_the_page_says_so():
 
 # ── each control sends the request of the monitor ───────────────────────────────────────────────────────
 
-_EMPTY = {"settings": {}, "streams": {}, "rates": {}, "sdk_mode": {}, "muse_preset": {}}
+_EMPTY: dict[str, Any] = {"settings": {}, "streams": {}, "rates": {}, "sdk_mode": {}, "muse_preset": {}}
 _OK: dict[str, Any] = {"ok": True}
 # The steps, the address, the bodies that the page sends, and the answers of the box.
-CASES: list[tuple[str, list[str], str, list[Any], dict[str, Any]]] = [
+CASES: list[tuple[str, list[str], str, Any, Any]] = [
     ("scan", ["ELS.radio.value = 'hci0'", "press('scan')", "yes()"], "/api/scan", [{"adapter": "hci0"}], [[]]),
     ("scan, each radio", ["ELS.radio.value = ''", "press('scan')", "yes()"], "/api/scan", [{}], [[]]),
     ("clock of one device", [f"act({{clock: '{H10}'}})", "yes()"], "/api/timesync", [{"address": H10}], _OK),
@@ -350,11 +350,11 @@ def test_a_control_that_asks_sends_nothing_after_a_no(case):
 
 def test_a_scan_shows_what_it_found():
     seen = [
-        {"name": "Example strap", "address": "AA:BB:CC:00:00:07", "rssi": -58},
-        {"name": "AA-BB-CC-00-00-08", "address": "AA:BB:CC:00:00:08"},
+        {"name": "Example strap", "address": "AA:BB:CC:10:00:01", "rssi": -58},
+        {"name": "AA-BB-CC-00-00-10", "address": "AA:BB:CC:00:00:10"},
     ]
     got = _page("[ELS.found.innerHTML, ELS.scMsg.textContent]", "press('scan')", "yes()", api__scan=[seen])
-    assert "Example strap" in _text(got[0]) and "00:08" not in _text(got[0]) and "1 device found" in got[1]
+    assert "Example strap" in _text(got[0]) and "00:10" not in _text(got[0]) and "1 device found" in got[1]
     got = _page(
         "ELS.scMsg.textContent", "press('scan')", "yes()", api__scan={"__status": 504, "error": "a made-up fault"}
     )
