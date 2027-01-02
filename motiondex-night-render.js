@@ -32,6 +32,8 @@
     'no-24h-component': 'no rhythm of 24 h',
     'not-stored': 'not in this export',
     'no-time': 'the file gives no time for it',
+    'none-judged': 'the app judged no epoch',
+    'rows-out-of-time-order': 'the rows are not in the order of time',
     'low-coverage': 'too few samples in the epoch',
     'constant-magnitude': 'the signal does not change',
     'sensor-off': 'sensor off the body',
@@ -582,10 +584,21 @@
       })
     );
   }
+  const judgedOf = (n) => n.epochs.filter((x) => x.e.moving != null);
+  /** Why no epoch has a count: the epochs are absent, or the app refused each one. */
+  function noCounts(n) {
+    if (!n.epochs.length) return n.noEpochs;
+    if (n.epochs.some((x) => fin(x.e.count))) return 'not-stored'; // counts with no verdict beside them
+    const codes = [...new Set(n.epochs.map((x) => x.e.reason).filter((c) => c && c !== 'no-samples'))],
+      whole = n.act.totalCountsReason || n.act.accelStatsReason;
+    /* The code of the whole night names no cause when it is the general one, so one shared cause goes first. */
+    if (whole && whole !== 'no-covered-epoch') return whole;
+    return codes.length === 1 ? codes[0] : codes.length ? 'none-judged' : whole || 'none-judged';
+  }
   function movementHours(n) {
     const T = 'Activity counts in each hour',
       list = n.epochs.filter((x) => fin(x.e.count));
-    if (!list.length) return noCard(T, 'Activity counts', why(n.noEpochs));
+    if (!list.length) return noCard(T, 'Activity counts', why(noCounts(n)));
     const sum = (h) => {
       const got = inHour(list, h);
       return got.length ? got.reduce((s, x) => s + x.e.count, 0) : null;
@@ -609,7 +622,7 @@
   function movementSizes(n) {
     const T = 'Epochs with movement',
       list = n.epochs.filter((x) => x.e.moving === true && fin(x.e.count)).map((x) => x.e.count);
-    if (!n.epochs.length) return noCard(T, 'Activity counts', why(n.noEpochs));
+    if (!judgedOf(n).length) return noCard(T, 'Activity counts', why(noCounts(n)));
     if (!list.length) return card(T, 'by activity count', 'Activity counts', '<p class="mx-none">0 epochs with movement</p>');
     return card(
       T,
@@ -700,7 +713,7 @@
     },
     immobile: (n) => {
       const v = n.act.hasData ? n.act.immobileFrac : null,
-        judged = n.epochs.filter((x) => x.e.moving != null),
+        judged = judgedOf(n),
         still = judged.filter((x) => !x.e.moving).length;
       return tile(
         'moon',
@@ -831,62 +844,63 @@
       .join('')}</tbody></table></div></div>`;
   const CHIP = { Measured: 't', Estimated: 'b', 'Insufficient evidence': 'a', 'No value': 'a' };
   const chip = (w) => `<span class="mx-w ${CHIP[w]}">${w}</span>`;
-  const gapWords = (n) => {
+  const gapWords = (n, mark = '') => {
     const all = spanText(n.holes.reduce((s, g) => s + g.b - g.a, 0));
-    return n.holes.length === 1 ? `one gap of at least ${all}` : `${n.holes.length} gaps, at least ${all} in all`;
+    return n.holes.length === 1 ? `one gap of at least ${mark}${all}` : `${mark}${n.holes.length} gaps, at least ${mark}${all} in all`;
   };
   /** A step of the sensor clock in the rows. The seam file is a different check. */
   const clockStep = (n) => [n.act.immobileFracReason, n.act.accelStatsReason, n.act.nonwearReason, n.pos.dwellFracReason].includes('clock-seam');
   function summary(n) {
+    const mark = (label) => badge(label) + ' ';
     const list = [],
       few = (n.epochs.length ? n.epochs : n.track).filter((x) => x.e.reason === 'low-coverage').length,
       s = n.r.seams || {};
     /* A gap below 1 min can lie in an epoch that keeps some samples, so the row names that limit (board #31033). */
     const gap = [
-      !n.both ? 'The app cannot place the samples in time.' : `The recording has ${n.holes.length ? gapWords(n) : 'no gap of 1 min or more'}.`,
-      n.both && few && `${many(few, 'epoch has', 'epochs have')} too few samples, so shorter gaps are possible.`,
+      !n.both ? 'The app cannot place the samples in time.' : `The recording has ${n.holes.length ? gapWords(n, mark('Coverage')) : 'no gap of 1 min or more'}.`,
+      n.both && few && `${mark('Epoch population')}${many(few, 'epoch has', 'epochs have')} too few samples, so shorter gaps are possible.`,
       clockStep(n) && 'The clock of the sensor has a step in this recording.'
     ]
       .filter(Boolean)
       .join(' ');
     list.push([
       'Recording quality',
-      `${gap} ${fin(s.seams) ? `The seam file names ${many(s.seams, 'clock step', 'clock steps')}.` : s.reason === 'no-seam-sidecar' || !s.reason ? 'The seam file is absent, so the app cannot check the arrival times.' : `Seams are unknown: ${why(s.reason)}.`}`,
+      `${gap} ${fin(s.seams) ? `The seam file names ${mark('Recorded seams')}${many(s.seams, 'clock step', 'clock steps')}.` : s.reason === 'no-seam-sidecar' || !s.reason ? 'The seam file is absent, so the app cannot check the arrival times.' : `Seams are unknown: ${why(s.reason)}.`}`,
       n.both ? 'Measured' : 'No value'
     ]);
     const f = n.pos.dwellFrac || {},
       sides = [f.left, f.right].filter(fin);
     const best = [
-      ['Supine', f.supine],
-      ['Side', fin(f.lateral) ? f.lateral : sides.length ? sides.reduce((a, b) => a + b, 0) : null],
-      ['Prone', f.prone],
-      ['Upright', f.upright]
+      ['Supine', f.supine, 'Supine time'],
+      ['Side', fin(f.lateral) ? f.lateral : sides.length ? sides.reduce((a, b) => a + b, 0) : null, 'Lateral time'],
+      ['Prone', f.prone, 'Prone time'],
+      ['Upright', f.upright, 'Upright time']
     ]
       .filter((x) => x[1] > 0)
       .sort((a, b) => b[1] - a[1])[0];
     list.push([
       'Body position',
       best && !n.pos.dwellFracReason
-        ? `${best[0]} is the most frequent position: ${share(best[1])} % of the recorded epochs.${f.unknown > 0 ? ` ${share(f.unknown)} % of them have no known position.` : ''}${n.r.positionStream ? ` The position comes from the ${n.r.positionStream === 'acc' ? 'arm or wrist' : 'chest'} sensor.` : ''}`
+        ? `${best[0]} is the most frequent position: ${mark(best[2])}${share(best[1])} % of the recorded epochs.${f.unknown > 0 ? ` ${mark('Unclassified time')}${share(f.unknown)} % of them have no known position.` : ''}${n.r.positionStream ? ` The position comes from the ${n.r.positionStream === 'acc' ? 'arm or wrist' : 'chest'} sensor.` : ''}`
         : `No position: ${why(n.pos.dwellFracReason || n.pos.reason || 'no-posture')}.`,
       best && !n.pos.dwellFracReason ? 'Estimated' : 'No value'
     ]);
     const rate = n.eff.hasData && fin(n.eff.rateBrpm);
     list.push([
       'Respiration',
-      rate ? `The rate of ${num(n.eff.rateBrpm, 1)} breaths a minute comes from chest movement.` : `No respiratory rate: ${esc(noRateWhy(n) || 'not in this export')}.`,
+      rate ? `The rate of ${mark('Respiratory rate')}${num(n.eff.rateBrpm, 1)} breaths a minute comes from chest movement.` : `No respiratory rate: ${esc(noRateWhy(n) || 'not in this export')}.`,
       rate ? 'Estimated' : 'No value'
     ]);
-    const judged = n.epochs.filter((x) => x.e.moving != null),
+    const judged = judgedOf(n),
       moving = judged.filter((x) => x.e.moving).length,
-      noShare = n.act.hasData && n.act.immobileFrac == null && n.act.immobileFracReason;
+      noShare = (judged.length || !n.epochs.length) && n.act.hasData && n.act.immobileFrac == null && n.act.immobileFracReason;
     list.push([
       'Movement',
       noShare
         ? `No share of movement: ${why(noShare)}.`
         : judged.length
-          ? `${moving.toLocaleString('en-US')} of ${many(judged.length, 'epoch', 'epochs')} ${moving === 1 ? 'has' : 'have'} movement. The counts come from the ${moveSensor(n)}.`
-          : `No movement counts: ${why(n.noEpochs)}.`,
+          ? `${mark('Activity counts')}${moving.toLocaleString('en-US')} of ${mark('Epoch population')}${many(judged.length, 'epoch', 'epochs')} ${moving === 1 ? 'has' : 'have'} movement. The counts come from the ${moveSensor(n)}.`
+          : `No movement counts: ${why(noCounts(n))}.`,
       judged.length && !noShare ? 'Measured' : 'No value'
     ]);
     list.push(['Important limitations', 'This recording does not measure airflow. It cannot count apneas, show sleep or give a diagnosis.', 'Insufficient evidence']);
