@@ -314,6 +314,72 @@ export function memAvailableBytes(readFile) {
     return null;
   }
 }
+/* ── THE LIMIT OF THE UNIT, AND WHAT ONE WORKER OF THIS FILE HOLDS (2027-01-02) ──────────────────
+   `MemAvailable` is the computer's figure. The nightly unit has had `MemoryHigh=6G` since 2026-12-24,
+   and nothing here read it. Above that limit the kernel does not kill: it makes every worker slow.
+   The MotionDex selection held 1.4 GB per worker, eight of them asked for 11 GB, and a run that takes
+   94 s alone passed the 470 s timeout. 78 of 258 mutants were recorded INVALID `timeout`, and no mutant
+   SURVIVED: an equivalent mutant (`v < lo ? lo` → `v <= lo ? lo`) was among the timeouts. So each true
+   survivor left the denominator and the kill rate read 100 %.
+   Returns the smallest `memory.high` / `memory.max` from this process's cgroup to the root, or null
+   when no level sets one or none can be read. */
+export function cgroupLimitBytes(readFile) {
+  const read = readFile || readFileSync;
+  let path;
+  try {
+    path = /^0::(\/.*)$/m.exec(read('/proc/self/cgroup', 'utf8'))?.[1];
+  } catch {
+    return null;
+  }
+  if (!path) return null;
+  let low = null;
+  for (let p = path === '/' ? '' : path; p; p = p.slice(0, p.lastIndexOf('/')))
+    for (const f of ['memory.high', 'memory.max']) {
+      try {
+        const n = Number.parseInt(read('/sys/fs/cgroup' + p + '/' + f, 'utf8'), 10); // `max` → NaN
+        if (n > 0 && (low === null || n < low)) low = n;
+      } catch {
+        /* a level without the memory controller sets no limit */
+      }
+    }
+  return low;
+}
+/* How many workers of THIS file fit. An unmeasured worker changes nothing. The floor is 2, never 1:
+   one job means the serial path, which writes each mutant into the caller's own tree. */
+const WORKER_MEM_SHARE = 0.85;
+export function jobsThatFit(jobs, workerBytes, limitBytes) {
+  if (!(jobs > 2) || !(workerBytes > 0)) return jobs;
+  const budget = Math.min(FLEET_JOB_MEM_BUDGET, limitBytes > 0 ? limitBytes : Number.POSITIVE_INFINITY) * WORKER_MEM_SHARE;
+  return Math.max(2, Math.min(jobs, Math.floor(budget / workerBytes)));
+}
+/* The resident memory of a process and ALL its descendants, in kB, or null when it cannot be read.
+   A group that starts a tool holds its memory in the child, so the suite process alone under-reads. */
+export function treeRssKb(pid, readMem = readProcMem, childrenOf = procChildren) {
+  let sum = null;
+  const queue = [pid];
+  for (const p of queue) {
+    const r = readMem(p);
+    if (r && r.rssKb !== null) sum = (sum ?? 0) + r.rssKb;
+    queue.push(...childrenOf(p));
+  }
+  return sum;
+}
+function procChildren(pid) {
+  const out = [];
+  try {
+    for (const t of readdirSync('/proc/' + pid + '/task'))
+      out.push(
+        ...readFileSync('/proc/' + pid + '/task/' + t + '/children', 'utf8')
+          .trim()
+          .split(/\s+/)
+          .filter(Boolean)
+          .map(Number)
+      );
+  } catch {
+    /* the process ended between two reads, or this is not Linux */
+  }
+  return out;
+}
 const JOBS = Math.max(1, +opt('--jobs', String(defaultJobs(cpus().length, memAvailableBytes()))));
 
 /* ── the operators ───────────────────────────────────────────────────────────────────────────
@@ -1128,6 +1194,7 @@ function runZeroSet(zeroIdx, cwd, timeoutMs) {
       cwd,
       timeout: timeoutMs || 300000,
       encoding: 'utf8',
+      env: suiteEnv(process.env, false),
       maxBuffer: 256 * 1024 * 1024
     });
   } catch (e) {
@@ -1240,7 +1307,7 @@ export function suiteArgs(filter) {
    which is all the no-progress watchdog and the calibration's longest-group read can hear. Pure and
    exported so --selftest runs the real runner under it. */
 export function suiteEnv(base, bail) {
-  return { ...base, DEX_PROGRESS: '1', ...(bail ? { DEX_BAIL: '1' } : {}) };
+  return { ...base, DEX_PROGRESS: '1', DEX_MUTATION_RUN: '1', ...(bail ? { DEX_BAIL: '1' } : {}) };
 }
 /* ── WHAT THE POOL HOLDS, WHICH `MemoryPeak` CANNOT SAY ──────────────────────────────
    The four paragraphs above this file's `JOB_BYTES` name `VmHWM` as the instrument that can judge the
@@ -1539,7 +1606,7 @@ function runSuite(filter, cwd, timeoutMs) {
        the killed and survivor counts. Measured 2026-08-14 on the full sweep: ecgdex 1324 of 1809
        INVALID (73 %) with `canary: FAILED`, integrator 178 (9.7 %), against ~1 % on the two files
        whose groups fit inside 30 s. The canary voided ecgdex rather than publishing the number. */
-    execFileSync('node', suiteArgs(filter), { cwd: cwd || ROOT, encoding: 'utf8', timeout: timeoutMs || 900000 });
+    execFileSync('node', suiteArgs(filter), { cwd: cwd || ROOT, encoding: 'utf8', timeout: timeoutMs || 900000, env: suiteEnv(process.env, false) });
     return { verdict: 'SURVIVED', killers: [] }; // suite green with broken code → nothing tests this line
   } catch (e) {
     /* THE SAME CLASSIFIER AS THE POOL PATH, and it returns the same OBJECT. The old code returned a
@@ -1679,6 +1746,39 @@ export function mayReuse(rec, fnHashNow, groupHashNow) {
   if (!rec.ks || !rec.ks.length) return false; // killed by nothing we can name ⇒ cannot verify
   for (const g of rec.ks) if (groupHashNow.get(g) !== undefined && rec.gh && rec.gh[g] === groupHashNow.get(g)) return true;
   return false; // the killing group is gone or edited
+}
+
+const sha16 = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
+/** line → the hash of the source of the function around it. */
+export function fnHasher(src) {
+  const ranges = fnRanges(src);
+  return (line) => {
+    /* The RANGE, not the name: the incremental key must move when the function's body changes, which
+       is the opposite of what the `fn` qualifier needs. One primitive, two projections. */
+    let best = null;
+    for (const r of ranges) if (line >= r.start && line <= r.end && (!best || r.end - r.start < best.end - best.start)) best = r;
+    return best ? sha16(best.text) : sha16('(top level)');
+  };
+}
+/** group title → the hash of its body. */
+export const groupHashes = (testsText) => new Map([...groupBodies(testsText)].map(([k, v]) => [k, sha16(v)]));
+
+/* WHAT A JOURNAL MAY CARRY INTO A RUN UNDER ANOTHER SUITE: its scope header and the kills that
+   `mayReuse` accepts. Every other record goes, START records too, so a survivor, a timeout and a
+   quarantine are all tested again. The caller must hold the SAME source text: `mayReuse` looks at the
+   function around the mutant and not at the rest of the file.
+   ⚠️ THE LIMIT OF `mayReuse` HOLDS HERE ALSO. It reads the body of the killing group and not the
+   helpers outside it, so a helper that stops a group from failing leaves a stale kill. */
+export function carryJournal(text, src, testsText) {
+  const fh = fnHasher(src);
+  const gh = groupHashes(testsText);
+  const header = String(text).split('\n')[0];
+  const scope = readScopeHeader(header);
+  const { done } = readJournal(text);
+  const keep = [];
+  for (const [k, r] of done) if (mayReuse(r, fh(Number.parseInt(k, 10)), gh)) keep.push(JSON.stringify(r));
+  const kept = scope ? keep.length : 0;
+  return { text: kept ? [header, ...keep].join('\n') + '\n' : null, kept, dropped: done.size - kept };
 }
 
 export function readJournal(text) {
@@ -2012,6 +2112,29 @@ function findCanary(all, want) {
   return same.find((m) => m.after === want.after) || null;
 }
 
+/* The clean run, with the peak memory of its process tree. The same fields as `spawnSync` gives. */
+const CAL_SAMPLE_MS = 500;
+function calibrationRun(args, timeoutMs) {
+  return new Promise((resolve) => {
+    const ch = spawn('node', args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], timeout: timeoutMs, env: suiteEnv(process.env, false) });
+    let stdout = '';
+    let stderr = '';
+    let peakKb = null;
+    const timer = setInterval(() => {
+      const kb = treeRssKb(ch.pid);
+      if (kb !== null && (peakKb === null || kb > peakKb)) peakKb = kb;
+    }, CAL_SAMPLE_MS);
+    const end = (r) => {
+      clearInterval(timer);
+      resolve({ stdout, stderr, peakKb, error: null, status: null, ...r });
+    };
+    ch.stdout.setEncoding('utf8').on('data', (d) => (stdout += d));
+    ch.stderr.setEncoding('utf8').on('data', (d) => (stderr += d));
+    ch.on('error', (error) => end({ error }));
+    ch.on('close', (status) => end({ status }));
+  });
+}
+
 async function runFile(file) {
   const abs = join(ROOT, file);
   if (!existsSync(abs)) return { file, error: 'not found' };
@@ -2048,14 +2171,10 @@ async function runFile(file) {
   const t0 = Date.now();
   /* spawnSync, not runSuite: the calibration needs the child's stderr to read the longest group
      (runSuite's execFileSync returns nothing on a green run). Same args and env as a mutant run. */
-  const cal = spawnSync('node', suiteArgs(calSel), {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 600000,
-    maxBuffer: 256 * 1024 * 1024,
-    env: suiteEnv(process.env, false)
-  });
+  const cal = await calibrationRun(suiteArgs(calSel), 600000);
   const baseMs = Math.max(1, Date.now() - t0);
+  const jobs = has('--jobs') ? JOBS : jobsThatFit(JOBS, cal.peakKb === null ? null : cal.peakKb * 1024, cgroupLimitBytes());
+  if (jobs < JOBS) process.stderr.write('  one worker of this file holds ' + memMiB(cal.peakKb) + ' MiB, so ' + jobs + ' of ' + JOBS + ' workers fit the memory limit\n');
   const maxGroupMs = maxGroupMsFromProgress(cal.stderr);
   const quarantineMs = quarantineBoundMs(QUARANTINE_MS, maxGroupMs, baseMs);
   process.stderr.write(
@@ -2080,7 +2199,7 @@ async function runFile(file) {
      which is the same "nothing to do" the run itself concludes. */
   const estAll = mutantsFor(readFileSync(abs, 'utf8'));
   const estPriced = pricedCount(estAll, DIFF ? DIFF_LINES.get(file) || new Set() : null, LIMIT);
-  const estMs = (baseMs * estPriced) / Math.max(1, JOBS);
+  const estMs = (baseMs * estPriced) / Math.max(1, jobs);
   /* ── AND THE CALLER TREE'S OWN BASELINE IS READ, NOT ASSUMED ──────────────────────────────────
      The calibration above is a clean run of exactly the selection the mutants will run, and its exit
      code went nowhere: `cal.status` appeared nowhere in this file. So the worker-baseline warning
@@ -2142,7 +2261,7 @@ async function runFile(file) {
      heartbeat below carries a comment making this same argument for progress; the two lines that
      price the run were left behind. stdout stays pure NDJSON — this is stderr, which the workflow
      tails into the job summary. */
-  process.stderr.write(phaseNote({ file, baseMs, estMs, jobs: JOBS, priced: estPriced, inFile: estAll.length }) + '\n');
+  process.stderr.write(phaseNote({ file, baseMs, estMs, jobs, priced: estPriced, inFile: estAll.length }) + '\n');
 
   const original = readFileSync(abs, 'utf8');
   const allGenerated = mutantsFor(original);
@@ -2251,19 +2370,10 @@ async function runFile(file) {
      edit to one group invalidates only what that group killed. Hashing the whole file on either side
      would invalidate everything on every commit — the version that looks incremental and saves
      nothing. */
-  const _fnRanges = fnRanges(original);
-  const _sha = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
-  const fnHash = (line) => {
-    /* The RANGE, not the name: the incremental key must move when the function's body changes, which
-       is the opposite of what the `fn` qualifier needs. One primitive, two projections. */
-    let best = null;
-    for (const r of _fnRanges) if (line >= r.start && line <= r.end && (!best || r.end - r.start < best.end - best.start)) best = r;
-    return best ? _sha(best.text) : _sha('(top level)');
-  };
+  const fnHash = fnHasher(original);
   let _groupHash = new Map();
   try {
-    const gb = groupBodies(readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8'));
-    for (const [k, v] of gb) _groupHash.set(k, _sha(v));
+    _groupHash = groupHashes(readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8'));
   } catch (_) {
     /* no test file readable ⇒ no group hashes ⇒ nothing is reusable, which fails CLOSED */
   }
@@ -2683,7 +2793,7 @@ async function runFile(file) {
       /* One disposable worktree per worker, detached at HEAD. Each worker mutates ITS OWN copy of the
          file, so no two mutants ever race on the same bytes — and the caller's tree is never written
          to at all on this path. */
-      trees.push(...workerPool());
+      trees.push(...workerPool().slice(0, jobs));
       /* §3d: vet the zero-attribution groups in the environment mutants will actually run in.
          Runs once per sweep, costs one ~4 s pass of the cheapest groups in the suite. */
       {
@@ -2875,7 +2985,7 @@ async function runFile(file) {
        pass which spends the budget. The job summary then states the split with no log tail to read. */
     calibrationMs: baseMs,
     mutantPassMs: Date.now() - _t0,
-    jobs: degradedSerial ? 1 : JOBS,
+    jobs: degradedSerial ? 1 : jobs,
     /* …and whether that is what was ASKED for. `--jobs 4` degraded to one in-place worker reads as
        `jobs: 1, degradedSerial: true`, so two runs of the same command are no longer identical on
        paper while one of them paid four times the wall clock. */
@@ -3487,6 +3597,49 @@ function selftest() {
   ok('the 2026-09-13 shape now sizes DOWN (23 GB avail, 24 cores)', defaultJobs(24, 23 * 1024 ** 3) < 16, 'got ' + defaultJobs(24, 23 * 1024 ** 3));
   /* Too little memory for two workers takes the SERIAL path, symmetric with the 1-2 core rule — not
      a floor of 2 that would hand a starved box two full worktrees it cannot feed. */
+  /* THE LIMIT OF THE UNIT (2027-01-02). The nightly shape: 6 GB high, 8 GB max, a worker of 1.4 GB. */
+  {
+    const GB = 1024 ** 3;
+    const fs = (m) => (p) => {
+      if (m[p] === undefined) throw new Error('ENOENT ' + p);
+      return m[p];
+    };
+    const night = {
+      '/proc/self/cgroup': '0::/user.slice/a.service\n',
+      '/sys/fs/cgroup/user.slice/a.service/memory.high': String(6 * GB),
+      '/sys/fs/cgroup/user.slice/a.service/memory.max': String(8 * GB)
+    };
+    ok('cgroup · the lower of high and max is the limit', cgroupLimitBytes(fs(night)) === 6 * GB);
+    ok('cgroup · a lower limit of a parent wins', cgroupLimitBytes(fs({ ...night, '/sys/fs/cgroup/user.slice/memory.max': String(4 * GB) })) === 4 * GB);
+    ok(
+      'cgroup · `max` on every level is no limit: null, never 0',
+      cgroupLimitBytes(fs({ '/proc/self/cgroup': '0::/a\n', '/sys/fs/cgroup/a/memory.high': 'max\n', '/sys/fs/cgroup/a/memory.max': 'max\n' })) === null
+    );
+    ok('cgroup · unreadable → null', cgroupLimitBytes(fs({})) === null);
+    ok('fit · the nightly MotionDex shape gets 3 workers, not 8', jobsThatFit(8, 1.4 * GB, 6 * GB) === 3, 'got ' + jobsThatFit(8, 1.4 * GB, 6 * GB));
+    ok('fit · a light file keeps all 8 under the same limit', jobsThatFit(8, 0.6 * GB, 6 * GB) === 8);
+    ok('fit · with no unit the fleet rule of 8 GB still holds', jobsThatFit(8, 1.4 * GB, null) === 4);
+    ok('fit · an unmeasured worker changes nothing', jobsThatFit(8, null, 6 * GB) === 8);
+    ok('fit · never fewer than 2: one job writes into the tree of the caller', jobsThatFit(8, 20 * GB, 6 * GB) === 2);
+    ok('fit · a serial run stays serial', jobsThatFit(1, 0.1 * GB, 64 * GB) === 1);
+    const kids = { 1: [2, 3], 2: [4], 3: [], 4: [] };
+    ok(
+      'tree · the memory of a grandchild counts',
+      treeRssKb(
+        1,
+        (p) => ({ rssKb: p * 10 }),
+        (p) => kids[p]
+      ) === 100
+    );
+    ok(
+      'tree · nothing readable → null, never 0',
+      treeRssKb(
+        1,
+        () => ({ rssKb: null }),
+        () => []
+      ) === null
+    );
+  }
   ok('memory too tight for two workers → serial', defaultJobs(24, 2 * 1024 ** 3) === 1, 'got ' + defaultJobs(24, 2 * 1024 ** 3));
   ok('…and the low-core rule still wins regardless of free memory', defaultJobs(2, 999 * 1024 ** 3) === 1);
   /* memAvailableBytes parses the real format and REFUSES rather than guessing. A reader that returned
@@ -4092,6 +4245,14 @@ function selftest() {
       return (maxGroupMsFromProgress(r.stderr) != null) + ':' + env.DEX_PROGRESS + ':' + env.DEX_BAIL + ':' + env.A + ':' + ('DEX_BAIL' in suiteEnv({}, false));
     })(),
     'true:1:1:1:false'
+  );
+  ck(
+    'baseline - a built page older than its source cannot red the clean run: the three identity groups skip, declared',
+    (() => {
+      const r = spawnSync('node', suiteArgs('fixture code identity'), { cwd: ROOT, encoding: 'utf8', timeout: 120000, env: suiteEnv(process.env, false) });
+      return r.status + ':' + (r.stdout.match(/bundleCodeIdentity not wired/g) || []).length;
+    })(),
+    '0:3'
   );
   ck('quarantine - the warning fires on any quarantine and stays silent at zero', (quarantineWarning(0, 60, 300000) === null) + ':' + (quarantineWarning(2, 60, 300000) !== null), 'true:true');
 

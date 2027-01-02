@@ -67,6 +67,7 @@ import { isCliEntry } from './argv-guard.mjs';
 import { judgeRootOrDie } from './write-root.mjs';
 import { escapeRe } from './regex-escape-core.mjs';
 import { classify, CLS_CODE, CLS_COMMENT } from './js-lex.mjs';
+import { buildScope, carryJournal, fnHasher, groupHashes, readScopeHeader } from './mutate.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
@@ -117,6 +118,7 @@ const DEFAULT_FLEET = [
   'oxydex-dsp.js',
   'ecgdex-dsp.js',
   'integrator-dsp.js',
+  'eegdex-dsp.js',
   'clock.js',
   'manifest-gate.js',
   /* MEASUREMENT-INSTANCE-CONTRACT-2026-09-17 — a validator whose mutants nothing kills is a validator
@@ -664,13 +666,40 @@ export function splitSuite(testsText) {
   return open ? null : { groups, outside: outside.join('\n') };
 }
 
-/** True when the runner's listing and the split text name the same number of groups. */
-const listingFits = (split, listed) => !!split && Array.isArray(listed) && listed.length > 0 && listed.length === split.groups.length;
+/* THE TITLE OF ONE SPLIT GROUP, as the runner prints it, or null when it is not one plain literal.
+   A literal with `${` or a `+` after it is computed at run time, so the text cannot name it. */
+const GROUP_TITLE_RE = /^ {4}group\(\s*(?:'((?:\\[\s\S]|[^'\\\n])*)'|"((?:\\[\s\S]|[^"\\\n])*)"|`((?:\\[\s\S]|[^`\\$])*)`)\s*,/;
+const ESCAPES = { n: '\n', t: '\t', r: '\r', b: '\b', f: '\f', v: '\v', 0: '\0' };
+export function groupTitle(groupText) {
+  const m = GROUP_TITLE_RE.exec(String(groupText));
+  if (!m) return null;
+  return (m[1] ?? m[2] ?? m[3]).replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|\r?\n|([\s\S]))/g, (all, a, b, c, d) => {
+    const hex = a || b || c;
+    if (hex) return String.fromCodePoint(Number.parseInt(hex, 16));
+    return d === undefined ? '' : (ESCAPES[d] ?? d);
+  });
+}
+
+/* ONE LISTED GROUP → ITS TEXT. A count was the whole test here until 2027-01-02, and a loop that makes
+   four groups broke it: 2047 listed against 2043 in the text, so each file was judged against the hash
+   of the WHOLE suite, and each new test on main restarted each sweep cold.
+   The walk matches by TITLE, in declaration order. A listed group that is not the next one of the text
+   was made by a loop; its code is then in `outside`, which every file hashes. Each group of the text
+   must find its listing, or the answer is null and the whole suite is hashed. */
+export function alignListing(split, listed) {
+  if (!split || !Array.isArray(listed) || !listed.length || !split.groups.length) return null;
+  const titles = split.groups.map(groupTitle);
+  const out = [];
+  let i = 0;
+  for (const g of listed) out.push(i < titles.length && g && g.title === titles[i] ? i++ : null);
+  return i === titles.length ? out : null;
+}
 
 /** The part of the suite that `--group=<stem>` can run, as one text, or null for "use all of it".
  *  `listed` is the `groups` array of `run-tests.mjs --list --json`, in declaration order. */
 export function scopedSuite(split, listed, stem) {
-  if (!listingFits(split, listed)) return null;
+  const at = alignListing(split, listed);
+  if (!at) return null;
   // `dexGroupMatcher` reads a term as a case-insensitive regex over title OR tag, and a comma as OR.
   // Over word characters and `-` that is a substring test. Any other stem hashes the whole suite.
   if (!/^[\w-]+$/.test(stem)) return null;
@@ -678,7 +707,7 @@ export function scopedSuite(split, listed, stem) {
   const hit = (s) => (s || '').toLowerCase().includes(want);
   const picked = [];
   for (const [i, g] of listed.entries()) {
-    if (hit(g.title) || hit(g.tag)) picked.push(JSON.stringify([g.title, g.tag]) + '\n' + split.groups[i]);
+    if (hit(g.title) || hit(g.tag)) picked.push(JSON.stringify([g.title, g.tag]) + '\n' + (at[i] === null ? '(made by a loop: its code is outside the groups)' : split.groups[at[i]]));
   }
   return picked.length ? picked.join('\n') + '\n\u0000outside\n' + split.outside : null;
 }
@@ -698,7 +727,7 @@ function suiteFor(testsText) {
     /* no listing ⇒ scopedSuite answers null ⇒ the whole suite is hashed */
   }
   _suiteMemo = { hash, split: splitSuite(testsText), listed };
-  if (!listingFits(_suiteMemo.split, listed)) log('  ⚠ the suite could not be split into groups — each file is judged against the hash of the WHOLE suite this run');
+  if (!alignListing(_suiteMemo.split, listed)) log('  ⚠ the suite could not be split into groups — each file is judged against the hash of the WHOLE suite this run');
   return _suiteMemo;
 }
 
@@ -727,16 +756,24 @@ function currentIdentity(file) {
    made both branches unreachable from a test, which is how this tool's sibling `land-pr.mjs` earned
    its own pure decision core. `reason` is not decoration — it is what the log line prints, so a
    refusal that a reader cannot explain cannot ship. */
+const onlySuiteMoved = (then, now) => !!then && !!now && !!then.srcHash && then.srcHash === now.srcHash && then.testsHash !== now.testsHash;
+
+/* A MOVED SUITE OVER THE SAME SOURCE IS `carry`, NOT `cold` (2027-01-02). A file of 1345 mutants needs
+   more than one night, and a day on main moves its groups about twice, so a journal that only an
+   unchanged suite may resume is thrown away before the file ends. `carryJournal` keeps the kills whose
+   killing group is byte-identical and drops each other verdict, so a survivor is always tested again. */
 export function sweepPlan({ hasSweep, hasState, hasJournal, state, now }) {
   /* No identity computable (unreadable source or suite) ⇒ nothing may be trusted. Fails CLOSED. */
   if (!now) return { action: 'cold', reason: 'no identity for the current source/suite' };
   const drift = state ? identityDrift(state.identity, now) : 'no recorded identity';
   if (hasSweep && hasState && state && state.complete) {
     if (!drift) return { action: 'reuse', reason: 'source and suite hash unchanged' };
+    if (hasJournal && onlySuiteMoved(state.identity, now)) return { action: 'carry', reason: 'cached sweep not reusable: ' + drift };
     return { action: 'cold', reason: 'cached sweep not reusable: ' + drift };
   }
   if (hasJournal) {
     if (!drift) return { action: 'resume', reason: 'same source, same suite' };
+    if (state && onlySuiteMoved(state.identity, now)) return { action: 'carry', reason: 'journal not resumable as it is (' + drift + ')' };
     return { action: 'cold', reason: 'journal not resumable (' + drift + ')' };
   }
   return { action: 'cold', reason: 'no cache, no journal' };
@@ -1064,7 +1101,7 @@ async function sweep(file) {
   if (plan.action === 'reuse') {
     try {
       const rec = JSON.parse(readFileSync(outFile, 'utf8'));
-      if (rec && Array.isArray(rec.survivors)) {
+      if (!sweepRefusal(rec)) {
         log('   ↻ REUSING the cached sweep — ' + plan.reason + ' (' + rec.survivors.length + ' survivors, no re-test needed)');
         return rec;
       }
@@ -1074,11 +1111,29 @@ async function sweep(file) {
     }
   } else if (plan.action === 'resume') {
     log('   ↻ RESUMING from the journal — ' + plan.reason);
+  } else if (plan.action === 'carry') {
+    log('   ↻ ' + plan.reason + ' — keeping the kills that the suite change did not touch');
   } else if (hasCacheOrJournal(outFile, journal)) {
     log('   ' + plan.reason + ' — sweeping cold');
   }
 
-  writeFileSync(stateFile, JSON.stringify({ file, identity: now, complete: false, startedAt: new Date().toISOString() }, null, 2) + '\n');
+  /* THE JOURNAL IS PUT RIGHT BEFORE THE STAMP NAMES IT. `mutate.mjs` empties a cold journal only after
+     its clean baseline is green. So a refused or reaped baseline left the OLD journal beside a stamp
+     with the NEW identity, and the next night resumed verdicts of another suite as current. */
+  const prepared = prepareJournal(plan.action, {
+    journal: existsSync(journal) ? readFileSync(journal, 'utf8') : null,
+    src: readFileSync(join(ROOT, file), 'utf8'),
+    suite: readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8')
+  });
+  if (prepared.text === null) rmSync(journal, { force: true });
+  else if (prepared.rewrite) {
+    writeFileSync(journal + '.tmp', prepared.text);
+    renameSync(journal + '.tmp', journal);
+  }
+  const carriedKills = plan.action === 'carry' ? prepared.kept : plan.action === 'resume' ? ((state && state.carriedKills) ?? null) : 0;
+  if (plan.action === 'carry') log('   ' + prepared.kept + ' kill(s) kept, ' + prepared.dropped + ' other verdict(s) dropped and tested again');
+  const stamp = { file, identity: now, carriedKills };
+  writeFileSync(stateFile, JSON.stringify({ ...stamp, complete: false, startedAt: new Date().toISOString() }, null, 2) + '\n');
 
   /* The ceiling is what is LEFT OF THE BUDGET, not a constant unrelated to it. */
   const remaining = MAX_MS - (Date.now() - T0);
@@ -1086,12 +1141,96 @@ async function sweep(file) {
   // Forward the pool size only when the caller pinned one; otherwise mutate.mjs sizes it from cores
   // AND available memory, which this tool cannot do better from here.
   if (JOBS != null) args.splice(4, 0, '--jobs', String(JOBS));
-  if (plan.action === 'resume') args.push('--resume');
+  if (prepared.text !== null) args.push('--resume');
   const txt = await runMutateBounded(args, remaining, log);
   const rec = JSON.parse(txt.trim().split('\n')[0]);
   writeFileSync(outFile, JSON.stringify(rec, null, 2) + '\n');
-  writeFileSync(stateFile, JSON.stringify({ file, identity: now, complete: true, finishedAt: new Date().toISOString() }, null, 2) + '\n');
-  return rec;
+  /* A REFUSED BASELINE IS NOT A COMPLETE SWEEP, and the stamp said that it was. */
+  const done = !sweepRefusal(rec);
+  writeFileSync(stateFile, JSON.stringify({ ...stamp, complete: done, [done ? 'finishedAt' : 'startedAt']: new Date().toISOString() }, null, 2) + '\n');
+  return done ? { ...rec, carriedKills } : rec;
+}
+
+/** What the journal must hold before a sweep starts. PURE. `text: null` means "no journal". */
+export function prepareJournal(action, { journal, src, suite }) {
+  if (journal === null || (action !== 'resume' && action !== 'carry')) return { text: null, rewrite: false, kept: 0, dropped: 0 };
+  if (action === 'resume') return { text: journal, rewrite: false, kept: null, dropped: 0 };
+  const c = carryJournal(journal, src, suite);
+  return c.kept ? { ...c, rewrite: true } : { text: null, rewrite: false, kept: 0, dropped: c.dropped };
+}
+
+/* ── WHOSE TURN IT IS ───────────────────────────────────────────────────────────────────────────
+   The fleet ran in one fixed order. `hrvdex-dsp.js` was swept again each night because one test moved,
+   then `motiondex-dsp.js` took the rest of the budget, and 30 of 32 files were never examined. The file
+   whose last attempt is the oldest now goes first, and a file with no attempt goes before all of them.
+   A sort by RESULT would be wrong: a file that no night can finish would hold the front forever. */
+export function fairOrder(targets, lastAttemptMs) {
+  const at = new Map(targets.map((f) => [f, lastAttemptMs(f)]));
+  const key = (f) => (Number.isFinite(at.get(f)) ? at.get(f) : Number.NEGATIVE_INFINITY);
+  return targets
+    .map((f, i) => [f, i])
+    .sort((a, b) => (key(a[0]) === key(b[0]) ? a[1] - b[1] : key(a[0]) < key(b[0]) ? -1 : 1))
+    .map(([f]) => f);
+}
+const readJsonOrNull = (p) => {
+  try {
+    return JSON.parse(readFileSync(p, 'utf8'));
+  } catch {
+    return null;
+  }
+};
+function lastAttemptMs(file) {
+  const st = readJsonOrNull(join(OUT, basename(file) + '.sweep-state.json'));
+  return st ? Date.parse(st.finishedAt || st.startedAt || '') : Number.NaN;
+}
+
+/* ── THE FILES WITH NO RESULT, AND THEIR AGE ────────────────────────────────────────────────────
+   The tail line counted them ("30 of 32 target(s) were never examined") and named none, so a file could
+   stay without a result for weeks and the log of each night read the same. */
+const DAY_MS = 86400000;
+const OLD_RESULT_DAYS = 14;
+const isResult = (r) => !!r && r.complete === true && !r.voided && !r.probeFailed && !r.error;
+export function resultRow(file, rec, olderResults, nowMs) {
+  const good = [rec, ...olderResults].filter((r) => isResult(r) && Number.isFinite(Date.parse(r.generatedAt || '')));
+  const at = good.length
+    ? good
+        .map((r) => r.generatedAt)
+        .sort()
+        .at(-1)
+    : null;
+  const ageDays = at === null ? null : Math.floor((nowMs - Date.parse(at)) / DAY_MS);
+  if (isResult(rec)) return { file, hasResult: true, why: null, at, ageDays };
+  const undated = !good.length && olderResults.some(isResult);
+  const why = !rec
+    ? 'no run has written a record'
+    : rec.voided
+      ? 'void: the canary survived'
+      : rec.probeFailed
+        ? 'the probe failed'
+        : rec.unmeasured
+          ? 'the clean baseline failed' + ((rec.baselineRed || []).length ? ': ' + rec.baselineRed.join(' · ') : '')
+          : /budget/.test(String(rec.error || ''))
+            ? 'the budget stopped the sweep'
+            : 'the sweep did not finish: ' + String(rec.error || 'no error recorded').slice(0, 120);
+  return { file, hasResult: false, why, at, ageDays, undated };
+}
+export function resultLines(rows) {
+  const none = rows.filter((r) => !r.hasResult);
+  const old = rows.filter((r) => r.hasResult && !(r.ageDays <= OLD_RESULT_DAYS)).sort((a, b) => (b.ageDays ?? 1e9) - (a.ageDays ?? 1e9));
+  const out = ['FILES WITH NO RESULT: ' + none.length + ' of ' + rows.length];
+  for (const r of none)
+    out.push('  ' + r.file + ' — ' + r.why + ' · last result: ' + (r.at ? r.at + ' (' + r.ageDays + ' days old)' : r.undated ? 'an archived one, its date is not recorded' : 'none'));
+  out.push('RESULTS OLDER THAN ' + OLD_RESULT_DAYS + ' DAYS: ' + old.length + ' of ' + (rows.length - none.length));
+  for (const r of old) out.push('  ' + r.file + ' — ' + (r.at ? r.at + ' (' + r.ageDays + ' days old)' : 'its date is not recorded'));
+  return out;
+}
+function resultRows(targets) {
+  const names = existsSync(OUT) ? readdirSync(OUT) : [];
+  return targets.map((file) => {
+    const stem = basename(file) + '.crawl.json';
+    const older = names.filter((n) => n.startsWith(stem + '.gen') && n.endsWith('.json')).map((n) => readJsonOrNull(join(OUT, n)));
+    return resultRow(file, readJsonOrNull(join(OUT, stem)), older, Date.now());
+  });
 }
 function enclosingFn(lines, lineNo) {
   for (let i = Math.min(lineNo - 1, lines.length - 1); i >= 0; i--) {
@@ -1360,6 +1499,8 @@ function probeFile(file, rec) {
 }
 
 function statusReport() {
+  for (const l of resultLines(resultRows(DEFAULT_FLEET))) console.log(l);
+  console.log('');
   if (!existsSync(OUT)) return console.log('no crawl results at ' + OUT);
   const files = readdirSync(OUT).filter((f) => f.endsWith('.crawl.json'));
   if (!files.length) return console.log('no completed files in ' + OUT);
@@ -1731,7 +1872,16 @@ function selftest() {
     ck('an edit to a shared helper moves it', h(suite('T.ok(1);', 'T.ok(2);', 'var h = 2;', 'note')) === h(base), false);
     ck('a new group for this file moves it', h(base.replace('  }\n})', G('Foo three', 'T.ok(3);') + '  }\n})'), L.concat({ title: 'Foo three', tag: 't' })) === h(base), false);
     ck('a group retagged INTO the selection moves it', h(base, [L[0], { title: 'Bar two', tag: 'foo' }]) === h(base), false);
-    ck('a listing of another length ⇒ the whole suite', h(base, L.concat({ title: 'Extra', tag: 't' })), null);
+    /* A LOOP MAKES GROUPS THAT THE TEXT DOES NOT SHOW (four of 2047 on 2027-01-02). */
+    const LOOP = { title: 'Made by a loop', tag: 'foo' };
+    ck('a group made by a loop between two others keeps the scope', h(base, [L[0], { title: 'Made by a loop', tag: 't' }, L[1]]) === h(base), true);
+    ck('…and its text is taken from nobody: the group after it keeps its own', JSON.stringify(alignListing(splitSuite(base), [L[0], LOOP, L[1]])), '[0,null,1]');
+    ck('…and a loop group of this file moves the hash', typeof h(base, [L[0], LOOP, L[1]]) === 'string' && h(base, [L[0], LOOP, L[1]]) !== h(base), true);
+    ck('a group of the text with no listing ⇒ the whole suite', h(base, [L[0]]), null);
+    ck('a listing in another order ⇒ the whole suite', h(base, [L[1], L[0]]), null);
+    ck('a title computed at run time ⇒ the whole suite', h(base.replace("'Bar two'", "'Bar ' + two"), L), null);
+    ck('a title with escapes reads as the runner prints it', groupTitle("    group('a \\u2014 b\\'s \\u{1F600} \\x41', 't',"), 'a \u2014 b\u2019s \u{1F600} A'.replace('\u2019', "'"));
+    ck('a template title with a value in it has no fixed title', groupTitle('    group(`a ${b}`, '), null);
     ck('no listing ⇒ the whole suite', h(base, null), null);
     ck('no group for the file ⇒ the whole suite', h(base, L, 'zzz'), null);
     ck('the stem matches in any letter case', h(base, L, 'FOO') === h(base), true);
@@ -1751,7 +1901,80 @@ function selftest() {
   ck('…naming what moved, because the log line is the reason', P({ hasSweep: true, hasState: true, state: { complete: true, identity: OLD } }).reason, 'cached sweep not reusable: source changed');
   ck('an INCOMPLETE sweep is not a cache — it falls through to the journal', P({ hasSweep: true, hasState: true, hasJournal: true, state: { complete: false, identity: ID } }).action, 'resume');
   ck('a journal under the same identity RESUMES', P({ hasJournal: true, hasState: true, state: { complete: false, identity: ID } }).action, 'resume');
-  ck('…and is REFUSED once the suite moves', P({ hasJournal: true, hasState: true, state: { complete: false, identity: sweepIdentity('src', 'tests NEW') } }).action, 'cold');
+  const NEWT = sweepIdentity('src', 'tests NEW');
+  ck('…and is never RESUMED once the suite moves: only its kills are carried', P({ hasJournal: true, hasState: true, state: { complete: false, identity: NEWT } }).action, 'carry');
+  ck('a complete sweep under a moved suite carries its kills too', P({ hasSweep: true, hasState: true, hasJournal: true, state: { complete: true, identity: NEWT } }).action, 'carry');
+  const BOTH = { ...NEWT, srcHash: 'another' };
+  ck('a moved SOURCE carries nothing, with a cached sweep', P({ hasSweep: true, hasState: true, hasJournal: true, state: { complete: true, identity: BOTH } }).action, 'cold');
+  ck('…nor from a journal alone', P({ hasJournal: true, hasState: true, state: { complete: false, identity: BOTH } }).action, 'cold');
+  ck('…but with no journal there is nothing to carry', P({ hasSweep: true, hasState: true, state: { complete: true, identity: NEWT } }).action, 'cold');
+  ck('a moved SOURCE carries nothing', P({ hasJournal: true, hasState: true, state: { complete: false, identity: OLD } }).action, 'cold');
+  ck('a stamp with no source hash carries nothing', P({ hasJournal: true, hasState: true, state: { complete: false, identity: { testsHash: 'x' } } }).action, 'cold');
+
+  console.log('\nprepareJournal · what the journal holds before a sweep starts');
+  {
+    const src = 'function f(x) {\n  return x < 1;\n}\n';
+    const T = (a) => "    group('A', 't', function (T) { " + a + " });\n    group('B', 't', function (T) { T.ok(2); });\n";
+    const gh = groupHashes(T('T.ok(1);'));
+    const fh = fnHasher(src)(2);
+    const K = (n) => '2\u0000op' + n + '\u0000b\u0000a';
+    const R = (o) => JSON.stringify(o);
+    const journal =
+      [
+        R(buildScope({ file: 'f.js', limit: 9999, filter: 'f', bail: true, full: false, only: null, diff: null })),
+        R({ k: K(1) }),
+        R({ k: K(1), v: 'KILLED', ks: ['A'], fh, gh: { A: gh.get('A') } }),
+        R({ k: K(2), v: 'KILLED', ks: ['B'], fh, gh: { B: gh.get('B') } }),
+        R({ k: K(3), v: 'SURVIVED', fh }),
+        R({ k: K(4), v: 'INVALID', r: 'timeout', fh }),
+        R({ k: K(5), v: 'QUARANTINED', r: 'no-progress', fh }),
+        R({ k: K(6) })
+      ].join('\n') + '\n';
+    const moved = T('T.ok(9);');
+    const c = prepareJournal('carry', { journal, src, suite: moved });
+    const keys = (c.text || '')
+      .trim()
+      .split('\n')
+      .slice(1)
+      .map((l) => JSON.parse(l).k.split('\u0000')[1]);
+    ck('carry keeps ONLY the kill whose group did not move', keys.join(), 'op2');
+    ck('…and counts what it dropped', c.kept + '/' + c.dropped, '1/4');
+    ck('…and the scope header stays first, so a resume can check it', readScopeHeader(c.text) !== null, true);
+    ck('a moved function drops its kills', prepareJournal('carry', { journal, src: src.replace('x < 1', 'x < 7'), suite: moved }).text, null);
+    ck('a journal with no scope header carries nothing', prepareJournal('carry', { journal: journal.split('\n').slice(1).join('\n'), src, suite: moved }).text, null);
+    ck('a resume keeps every byte', prepareJournal('resume', { journal, src, suite: moved }).text === journal, true);
+    ck('a cold start leaves NO journal for the next night to resume', prepareJournal('cold', { journal, src, suite: moved }).text, null);
+    ck('no journal on disk is no journal', prepareJournal('carry', { journal: null, src, suite: moved }).text, null);
+  }
+
+  console.log('\nfairOrder · whose turn it is');
+  {
+    const at = { a: 300, b: 100, c: 200 };
+    ck('the oldest attempt goes first', fairOrder(['a', 'b', 'c'], (f) => at[f]).join(), 'b,c,a');
+    ck('a file with no attempt goes before all of them', fairOrder(['a', 'b', 'n'], (f) => at[f] ?? Number.NaN).join(), 'n,b,a');
+    ck('ties keep the order of the fleet', fairOrder(['x', 'y', 'z'], () => Number.NaN).join(), 'x,y,z');
+    const dsps = readdirSync(ROOT).filter((f) => /^[a-z]+-dsp\.js$/.test(f));
+    ck('every *-dsp.js of the suite is a target', dsps.length > 0 && dsps.filter((f) => !DEFAULT_FLEET.includes(f)).join(), '');
+  }
+
+  console.log('\nresultRow / resultLines · each file with no result, by name and with its age');
+  {
+    const now = Date.parse('2027-01-02T00:00:00Z');
+    const good = { complete: true, generatedAt: '2026-12-21' };
+    const row = (rec, older = []) => resultRow('f.js', rec, older, now);
+    ck('a complete result has its age', row(good).hasResult + ':' + row(good).ageDays, 'true:12');
+    ck('a reaped sweep has no result and names the budget', row({ complete: false, error: 'sweep stopped: budget' }).why, 'the budget stopped the sweep');
+    ck('…and reads its age from the archived result', row({ complete: false, error: 'budget' }, [{ complete: true, generatedAt: '2026-12-01' }, good]).ageDays, 12);
+    ck('a refused baseline names its red group', row({ complete: false, unmeasured: true, baselineRed: ['G1'] }).why, 'the clean baseline failed: G1');
+    ck('a void result is NO result', row({ ...good, voided: true }).hasResult, false);
+    ck('a probe that failed is NO result', row({ ...good, complete: false, probeFailed: true }).hasResult, false);
+    ck('…also when its record says complete', row({ ...good, probeFailed: true }).hasResult, false);
+    ck('a file with no record has no age, never 0', row(null).ageDays, null);
+    const txt = resultLines([row(null), { ...row(good), file: 'g.js' }, { ...row({ complete: true, generatedAt: '2026-09-20' }), file: 'h.js' }]).join('\n');
+    ck('the lines count both lists over their own population', /NO RESULT: 1 of 3/.test(txt) && /14 DAYS: 1 of 2/.test(txt), true);
+    ck('…name the file with no result', /f\.js — no run has written a record · last result: none/.test(txt), true);
+    ck('…name the old one with its age, and not the new one', /h\.js — 2026-09-20 \(104 days old\)/.test(txt) && !/g\.js/.test(txt), true);
+  }
   /* The journals already on disk when this shipped carried NO stamp. Replaying them would have been
      the fabricated-verdict failure this guard exists to prevent, so an unstamped journal is cold. */
   ck('an UNSTAMPED journal (pre-dating this guard) is never resumed', P({ hasJournal: true }).action, 'cold');
@@ -2188,7 +2411,7 @@ async function main() {
   const GENERATION = new Map();
   const files = [];
   for (let i = 0; i < argv.length; i++) if (argv[i] === '--file' && argv[i + 1]) files.push(argv[i + 1]);
-  const TARGETS = files.length ? files : DEFAULT_FLEET;
+  const TARGETS = files.length ? files : fairOrder(DEFAULT_FLEET, lastAttemptMs);
 
   /* ∅ ONE COUNTER PER ARM OF THE LOOP BELOW, so the tail line and the exit code are read from what
      the run DID rather than from the fact that it reached the end. `crawlExitVerdict` states the
@@ -2401,6 +2624,7 @@ async function main() {
           tested: rec.tested,
           invalid: rec.invalid,
           canary: rec.canary,
+          carriedKills: rec.carriedKills ?? null, // kills kept from an earlier suite; null = not recorded
           survivors: rec.survivors.length,
           probed: p.probed,
           killable: probeFailed ? null : killable,
@@ -2422,5 +2646,6 @@ async function main() {
   }
   const v = crawlExitVerdict(OUTCOME);
   log(v.tail);
+  for (const l of resultLines(resultRows(TARGETS))) log(l);
   if (v.code) process.exitCode = v.code;
 }
