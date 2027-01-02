@@ -315,3 +315,61 @@ def test_the_ADAPTER_LINE_names_a_radio_that_bluez_does_not_list():
         + "console.log(JSON.stringify([t(true, false), t(true, true), t(true, null), t(false, false)]));"
     )
     assert got == ["adapter AA (not listed by BlueZ)", "adapter AA", "adapter AA", "adapter AA (absent from the box)"]
+
+
+# ── the alerts · a save before the first read ─────────────────────────────────────────────────────────
+
+
+def _alerts(steps):
+    """Runs the alert functions of the monitor with the made-up answers of `reply`."""
+    button = _one(r'<button[^>]*onclick="saveAlerts\(this\)">')
+    off = json.dumps(bool(re.search(r"\sdisabled[\s>]", button)))
+    assert 'id="alSave"' in button
+    return _node(
+        "const GOOD = {ok: true, enabled: true, configured: true, hint: 'made-up', emails: [], emails_max: 5};"
+        "let reply = async () => GOOD; const sent = [], out = []; const $v = id => $('#' + id).value || '';"
+        "const api = (p, o) => { if (o) sent.push(JSON.parse(o.body)); return reply(); };"
+        f"$('#alEnabled').checked = false; $('#alSave').disabled = {off};"
+        "const seen = () => [$('#alSave').disabled, $('#alEnabled').checked, $('#alState').innerHTML];"
+        + "".join(_fn(n) for n in ("loadAlerts", "alEmailState", "postAlerts", "saveAlerts", "clearAlerts"))
+        + f"(async () => {{ {steps}; console.log(JSON.stringify(out)); }})();"
+    )
+
+
+def test_save_alerts_is_off_until_the_stored_state_is_there():
+    """The tick box is empty before the read, and a save always sends it: that save would switch the alerts off."""
+    before, after, sent = _alerts(
+        "out.push(seen()); await loadAlerts(); out.push(seen());await saveAlerts($('#alSave')); out.push(sent)"
+    )
+    assert before[0] is True
+    assert after[:2] == [False, True]
+    assert sent == [{"enabled": True}]
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["throw new Error('made-up')", "return {ok: false, error: 'made-up'}", "return {}"],
+)
+def test_a_failed_read_of_the_alerts_keeps_the_save_off_and_says_so(answer):
+    (off, _, text), (again, ticked, _) = _alerts(
+        f"reply = async () => {{ {answer}; }}; await loadAlerts(); out.push(seen());"
+        "reply = async () => GOOD; await loadAlerts(); out.push(seen())"
+    )
+    assert off is True and "is off until the state arrives" in text and "no destination set" not in text
+    assert again is False and ticked is True
+
+
+def test_a_later_failed_read_keeps_the_known_state():
+    ((off, ticked, text),) = _alerts(
+        "await loadAlerts(); reply = async () => { throw new Error('made-up'); }; await loadAlerts(); out.push(seen())"
+    )
+    assert off is False and ticked is True and "made-up" in text and "is off until" not in text
+
+
+def test_an_answer_to_another_change_also_gives_the_state():
+    """Clear and each change of an email answer with the whole state, so a save after them knows it."""
+    ((off, ticked, _), refused) = _alerts(
+        "await clearAlerts(_mk()); out.push(seen()); $('#alSave').disabled = true;"
+        "reply = async () => ({ok: false, error: 'made-up'}); await clearAlerts(_mk()); out.push(seen())"
+    )
+    assert off is False and ticked is True and refused[0] is True
