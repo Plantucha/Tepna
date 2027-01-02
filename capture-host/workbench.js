@@ -21,7 +21,7 @@ const WB = (() => {
   };
   const MEASURED = '<span class="ev ev-measured" role="img" aria-label="Measured" title="Measured"></span><span class="evw">measured</span>';
   // These places have a page here. Each other place is still a view of the present monitor.
-  const PAGE = { nights: 'workbench-sessions', scope: 'workbench-scope' };
+  const PAGE = { nights: 'workbench-sessions', scope: 'workbench-scope', storage: 'workbench-archive' };
   const hrefOf = (to) => PAGE[to] || './#' + to;
   const st = (k, html) => `<span class="st ${k}">${html}</span>`;
   // "All streaming" in the monitor counts devices, and the count beside it counts streams. So each one gets its name.
