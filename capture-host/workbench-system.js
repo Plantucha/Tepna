@@ -228,7 +228,11 @@ const SYS = (() => {
       rows.push(
         row(
           rings.length > 1 ? `Charge alert, ${esc(d.name)}` : 'Charge alert',
-          d.battery_alert ? st('part', `below ${esc(d.battery_alert.threshold)} % at ${clockOfStamp(d.battery_alert.at)}`) : st('ok', 'none')
+          d.battery_alert
+            ? st('part', `below ${esc(d.battery_alert.threshold)} % at ${clockOfStamp(d.battery_alert.at)}`)
+            : num(d.battery) != null
+              ? st('ok', 'none')
+              : st('unk', 'the battery is not known')
         )
       );
     return `<table class="facts"><tbody>${rows.join('')}</tbody></table>`;
@@ -569,7 +573,7 @@ const SYS = (() => {
     const rates = (newestRates(ble) || []).filter((r) => r.rate != null).sort((a, b) => b.rate - a.rate)[0];
     rows.push(row('Most failed links, last hour', rates ? `${esc(rates.name)}, ${rates.rate} (limit ${MON.bleBudgetPerHour()}) ${MEASURED}` : 'no figure yet'));
     const bad = S.devices.filter((d) => MON.writeFailChip(d)).map((d) => esc(d.name));
-    rows.push(row('Files', bad.length ? st('low', `a write failed: ${bad.join(', ')}`) : st('ok', 'no failed write seen')));
+    rows.push(row('Files', bad.length ? st('low', `a write failed: ${bad.join(', ')}`) : S.devices.length ? st('ok', 'no failed write seen') : st('unk', 'no device')));
     return rows.join('');
   }
   /** The seven controls. `verb` is what the page sends; `worn` adds the sensors on the body to the question. */
@@ -631,7 +635,10 @@ const SYS = (() => {
 
   const FAST_MS = 30000,
     OLD_MS = 300000,
-    RETRY_MS = 10000;
+    RETRY_MS = 10000,
+    SECOND_MS = 1000;
+  // The parts that the page reads again each 30 s.
+  const FAST = ['state', 'version', 'clock', 'wifi'];
   function start() {
     let S = null,
       F = null,
@@ -674,15 +681,24 @@ const SYS = (() => {
       if ($('ask').open) $('ask').close();
       if (a) a(v);
     };
-    /** Resolves to true only when the person presses the named button. Escape and Cancel are a no. */
-    const ask = (title, text, yes) =>
+    /** Resolves to true only when the person presses the named button. Escape and Cancel are a no.
+        A double click or a held Enter key must not answer it: Cancel has the focus, and the named button is off for `hold` ms. */
+    let holdT = 0;
+    const ask = (title, text, yes, hold = 400) =>
       new Promise((ok) => {
         settle(false);
         answer = ok;
         $('askT').textContent = title;
         $('askP').textContent = text;
-        $('askYes').textContent = yes;
+        const y = $('askYes');
+        y.textContent = yes;
+        y.disabled = true;
+        clearTimeout(holdT);
+        holdT = setTimeout(() => {
+          y.disabled = false;
+        }, hold);
         $('ask').showModal();
+        $('askNo').focus();
       });
     /** One POST, as the monitor sends it. It gives the status and the answer, also when the box refuses. */
     async function post(path, body) {
@@ -695,6 +711,7 @@ const SYS = (() => {
       }
       return [r.status, j];
     }
+    const lost = (e) => [false, `The page got no answer: ${e.message}. Look at the state before you try again.`];
     /** Runs one request with its buttons off, and puts the answer into one line. */
     async function work(id, wait, btns, go) {
       for (const b of btns) b.disabled = true;
@@ -704,28 +721,30 @@ const SYS = (() => {
         tell(id, ok, text);
         return ok;
       } catch (e) {
-        tell(id, false, `The page got no answer: ${e.message}. Look at the state before you try again.`);
+        tell(id, ...lost(e));
         return false;
       } finally {
         for (const b of btns) b.disabled = false;
         drawAlerts(false);
+        drawClock(false);
+        pullState();
       }
     }
-    /** The second question stays with the box: a refusal names the sensors, and only a new yes sends `force`. */
+    /** The second question stays with the box: a refusal names the sensors, and only a new yes sends `force`.
+        A download ends in less than a minute, so the page never sends `force` against it. */
     async function guarded(path, body, title, act, yes) {
-      let [s, r] = await post(path, body);
-      const worn = !r.ok && Array.isArray(r.worn) && r.worn.length > 0,
-        card = !r.ok && r.harvesting === true;
-      if (worn || card) {
-        const text = worn ? wornText(r, act) : `${r.error || 'A download from the CPAP card runs now.'} ${act}`;
-        if (!(await ask(title, text, yes))) return null;
-        [s, r] = await post(path, { ...body, force: true });
-      }
+      const [s, r] = await post(path, body);
+      if (!r.ok && Array.isArray(r.worn) && r.worn.length) return (await ask(title, wornText(r, act), yes, SECOND_MS)) ? post(path, { ...body, force: true }) : null;
+      if (!r.ok && r.harvesting === true) return [s, { ok: false, error: 'The box refused, because a download from the CPAP card runs now. Try again after the download.' }];
       return [s, r];
     }
     const NO = [null, 'The box refused, and nothing changed.'];
 
     /* ── Drawing ── */
+    /** No download starts while the CPAP card is off, and none beside one that runs. */
+    function pullState() {
+      for (const b of q('[data-pull]')) if (!b.dataset.busy) b.disabled = !!(S && S.cpap && !S.cpap.enabled);
+    }
     function drawBox(s, f) {
       S = s;
       F = f;
@@ -737,8 +756,7 @@ const SYS = (() => {
       put('pw', powerHtml(S.power, devs()));
       put('cpState', cardState(S.cpap));
       put('cf', cardFacts(S.cpap));
-      const off = !!(S.cpap && !S.cpap.enabled);
-      for (const b of q('[data-pull]')) if (!b.dataset.busy) b.disabled = off;
+      pullState();
       const live = [...F.main, ...F.more].find((r) => /^CPAP capture/.test(r.name));
       put('lvNow', live ? `${st(live.k, live.word)} <span class="dim sm">${live.detail}</span>` : '');
       put('he', healthHtml(S, F, build, ble, owed));
@@ -814,6 +832,8 @@ const SYS = (() => {
     function drawAlerts(fields) {
       put('alState', alertsState(alerts));
       put('alStored', alertsStored(alerts));
+      // Without the stored state, the empty box would switch the alerts off.
+      $('alSave').disabled = !alerts;
       if (!alerts) return;
       if (fields) {
         $('alOn').checked = !!alerts.enabled;
@@ -835,6 +855,7 @@ const SYS = (() => {
       );
       put('ck', sourcesHtml(clock));
       put('ckF', clockFacts(clock));
+      $('ckSave').disabled = !clock;
       if (!clock) return;
       $('ckNo').hidden = clock.can_write !== false;
       if (!fields) return;
@@ -894,6 +915,8 @@ const SYS = (() => {
     const readVersion = async () => {
       const r = await get('/api/version');
       if (!r || !('git' in r)) throw new Error('the answer has no build');
+      // A daemon that someone else started again runs the new code and the new settings.
+      if (build && build.started && r.started && r.started !== build.started) owed = '';
       build = r;
       drawTiles();
       if (S) put('he', healthHtml(S, F, build, ble, owed));
@@ -968,12 +991,12 @@ const SYS = (() => {
       busy = false;
       next();
     }
-    /** The details of the devices come again each 30 s, and a part that failed after 10 s. Nothing runs when hidden. */
+    /** The parts of FAST come again each 30 s, and a part that failed after 10 s. Nothing runs when hidden. */
     function next() {
       clearTimeout(timer);
       if (document.hidden) return;
       const again = missed.size > 0;
-      timer = setTimeout(() => load(again ? new Set([...missed, ...(Date.now() - fastAt > FAST_MS ? ['state', 'wifi'] : [])]) : new Set(['state', 'wifi'])), again ? RETRY_MS : FAST_MS);
+      timer = setTimeout(() => load(again ? new Set([...missed, ...(Date.now() - fastAt > FAST_MS ? FAST : [])]) : new Set(FAST)), again ? RETRY_MS : FAST_MS);
     }
 
     /* ── Devices ── */
@@ -1096,8 +1119,11 @@ const SYS = (() => {
       await work(msg, 'The box writes the change.', btns, async () => {
         const [, r] = await post('/api/settings', { ...EMPTY, ...part });
         out = r;
+        // The tile says that a restart is due until the daemon has a new start time.
+        if (r.ok && r.restart_needed && (r.changed || []).length) owed = owed || 'settings';
         return savedText(r);
       });
+      drawTiles();
       return out && out.ok ? out : null;
     }
     async function saveStreams(restart) {
@@ -1106,7 +1132,7 @@ const SYS = (() => {
       const r = await save(streamPart(), 'ssMsg', btns);
       if (!r) return;
       dirty.streams = false;
-      if (restart) await daemon('restart', {}, 'ssMsg', btns);
+      if (restart) await daemon('restart', {}, 'ssMsg', btns, savedText(r));
       load();
     }
     async function saveFields(btn) {
@@ -1114,10 +1140,6 @@ const SYS = (() => {
       const r = await save(fieldPart(), 'bhMsg', [btn]);
       if (!r) return;
       dirty.fields = false;
-      if (r.restart_needed && (r.changed || []).length) {
-        owed = owed || 'settings';
-        drawTiles();
-      }
       load(new Set(['settings']));
     }
     async function changeSdk(a, btn) {
@@ -1146,6 +1168,7 @@ const SYS = (() => {
       for (const b of btns) b.dataset.busy = '1';
       await work('cpMsg', 'The download runs. Each night takes about 20 seconds.', btns, async () => pullText(...(await post('/api/cpap/pull', { scope }))));
       for (const b of btns) delete b.dataset.busy;
+      pullState();
     }
     const pair = (wait, btn, body, good) =>
       work('lvMsg', wait, [btn], async () => {
@@ -1344,27 +1367,42 @@ const SYS = (() => {
 
     /* ── Daemon ── */
     /** Asks the box each second until it answers again. The page calls a command done only after that. */
-    async function back(msg, tries) {
+    async function back(msg, tries, was) {
+      let away = false;
       for (let i = 1; i <= tries; i++) {
         await new Promise((ok) => setTimeout(ok, 1000));
         try {
           const r = await fetch('/api/version', { cache: 'no-store' });
           if (!r.ok) throw new Error('status ' + r.status);
-          const was = build && build.started;
-          build = await r.json();
+          const now = await r.json();
           // The old process can still answer for a moment, so the start time decides.
-          if (build.started && build.started !== was) return [true, 'The daemon is back. It started again.'];
+          if (was && now.started && now.started !== was) {
+            build = now;
+            return [true, 'The daemon is back. It started again.'];
+          }
+          if (!was && away) return [null, 'The box answers again. The page did not know the old start time, so it cannot say if the daemon started again.'];
         } catch (_) {
           /* The box is away. That is what the page waits for. */
+          away = true;
         }
         tell(msg, null, `The page waits for the daemon: ${i} s.`);
       }
       return [null, 'The page did not see a new start of the daemon yet. During a stop this is normal.'];
     }
-    async function daemon(verb, extra = {}, msg = 'dmMsg', btns = q('[data-verb]')) {
+    async function daemon(verb, extra = {}, msg = 'dmMsg', btns = q('[data-verb]'), saved = null) {
       const end = { restart: 'Restart', stop: 'Stop the capture', reboot: 'Reboot' }[verb];
       let owes = false;
-      await work(msg, 'The box gets the command.', btns, async () => {
+      // After a save, each answer about the restart keeps the answer of the save in front of it.
+      const say = ([ok, text]) => (saved ? [saved[0] ? ok : false, `${saved[1]} ${text}`] : [ok, text]);
+      const go = async () => {
+        let was = null;
+        if (end) {
+          try {
+            was = (await get('/api/version')).started || null;
+          } catch (_) {
+            /* No old start time: the page then claims no new start. */
+          }
+        }
         const r = await guarded(
           '/api/daemon',
           { verb, ...extra },
@@ -1372,14 +1410,21 @@ const SYS = (() => {
           `This ends the recording of this night for these sensors. ${end || 'Do it'} anyway?`,
           `${end || 'Do it'} anyway`
         );
-        if (!r) return NO;
+        if (!r) return saved ? [null, 'But the daemon did not restart, so it uses the old values until a restart.'] : NO;
         if (!r[1].ok) return [false, r[1].error || 'The box refused it.'];
         owes = !!r[1].restart_owed;
         if (!end) return [true, r[1].detail || 'Done.'];
         tell(msg, null, r[1].detail || 'The daemon stops.');
-        const done = await back(msg, verb === 'reboot' ? 90 : 25);
+        const done = await back(msg, verb === 'reboot' ? 90 : 25, was);
         if (done[0]) owed = '';
         return done;
+      };
+      await work(msg, 'The box gets the command.', btns, async () => {
+        try {
+          return say(await go());
+        } catch (e) {
+          return say(lost(e));
+        }
       });
       if (owes) owed = 'code';
       drawTiles();
@@ -1389,7 +1434,8 @@ const SYS = (() => {
         (await ask(
           'Restart the daemon now?',
           `New code is on the disk, and the daemon still runs the old code. All sensors disconnect for some seconds, and the night gets a hole.${bodyText(S.devices)}`,
-          'Restart'
+          'Restart',
+          SECOND_MS
         ))
       )
         await daemon('restart', {}, msg, btns);
