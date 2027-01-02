@@ -302,6 +302,37 @@ let STORAGE = null;
 const loadMem = () => {}, pollState = () => {};
 function storageNow(){ return STORAGE; }
 """
+# What the System page takes: the rules that fill a request, and the rules that read a rate, a time or a device. The page
+# draws its own controls and asks its own questions. Each request keeps the address and the body of the monitor.
+SYSTEM_NAMES = (
+    *SHARED_NAMES,
+    "knownDevice",
+    "guessDevice",
+    "PREF_RATE",
+    "RATE_WHY",
+    "STREAM_LABEL",
+    "rateAdvice",
+    "defaultRate",
+    "selectedRate",
+    "bpsFor",
+    "mbNight",
+    "renderRingRtc",
+    "renderRingIdentity",
+    "sigTitle",
+    "deviceHealth",
+    "chargeChip",
+    "presenceChip",
+    "witnessChip",
+    "radioChip",
+    "oxyLifeChip",
+    "oxyRecChip",
+    "oxyStormChip",
+    "fmtEvery",
+    "fmtOffset",
+    "fmtS",
+    "fmtSabs",
+    "fmtUptime",
+)
 # The registry of each analyzer, from the root of the repository. Each grade of the Evidence page comes from here.
 REGISTRIES = {
     "CPAPDex": "cpapdex-registry.js",
@@ -322,6 +353,7 @@ PAGES = {
     "workbench-analysis": "analysis",
     "workbench-evidence": "evidence",
     "workbench-archive": "archive",
+    "workbench-system": "system",
 }
 # Each name that the server gives, below `/` and below `/monitor/`.
 FILES = (
@@ -334,6 +366,7 @@ FILES = (
     "workbench-fused.js",
     "workbench-clocks.js",
     "workbench-storage.js",
+    "workbench-controls.js",
     "workbench-registries.js",
     "workbench-pages.css",
     *PAGES,
@@ -415,6 +448,11 @@ def evidence_script(html: str) -> str:
 def archive_script(html: str) -> str:
     """`MON` with the rules of the Storage view. The Archive page loads it in the place of `shared_script`."""
     return shared_script(html, ARCHIVE_NAMES, _ARCHIVE_HOST)
+
+
+def system_script(html: str) -> str:
+    """`MON` with the rules of the devices, the settings and the clock. The System page loads it."""
+    return shared_script(html, SYSTEM_NAMES)
 
 
 def registries_script(root: str) -> str:
