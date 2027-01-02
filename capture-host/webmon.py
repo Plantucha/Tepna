@@ -13,6 +13,7 @@
 #   GET  /workbench-sessions   -> the nights and their recordings, in the frame of the opening page
 #   GET  /workbench-analysis   -> what a night opens, and the trends, in the frame of the opening page
 #   GET  /workbench-evidence   -> the grade of each metric, and the clocks, in the frame of the opening page
+#   GET  /workbench-archive    -> the disk, the second copy and the seal of each night, in the frame of the opening page
 #   GET  /api/summary          -> the fields of /api/state that the opening page draws
 #   GET  /api/state            -> remembered devices (+ live status), stream metadata, adapter
 #   POST /api/scan             -> discover advertising devices (bonding.scan)
@@ -805,6 +806,7 @@ def make_app(
             "workbench-live.js": _workbench.scope_script,
             "workbench-fused.js": _workbench.analysis_script,
             "workbench-clocks.js": _workbench.evidence_script,
+            "workbench-storage.js": _workbench.archive_script,
         }
         if name in cuts:
             text = await asyncio.to_thread(_workbench_part, name, cuts[name])

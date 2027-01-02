@@ -1,0 +1,45 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!-- Copyright 2026 Michal Planicka -->
+<!-- The Archive page. The server puts these four slots into the frame of workbench.html (workbench.page). -->
+<!--head--><title>Vigil · Archive</title>
+<link rel="stylesheet" href="workbench.css">
+<link rel="stylesheet" href="workbench-pages.css"><!--/head-->
+<!--ctx--><div class="f"><i>Night</i><span class="mono" id="cNight"></span></div>
+<div class="f"><i>Shown</i>last 31 days</div>
+<div class="f"><i>Host time</i><span class="mono" id="hostTime"></span></div><!--/ctx-->
+<!--body--><div class="head"><h1>Archive</h1><span class="sub">Where the bytes of each night are, and if they are still the same bytes.</span></div>
+<div id="banner" role="status"></div>
+<div class="tr4" id="tiles"><div class="skel"></div></div>
+<div id="listMsg" role="status"><div class="skel"></div></div>
+<section class="pane" id="nights" hidden><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cal"/></svg>Each night: size, copy and seal</h2><span class="sp"></span><span class="lg sm" id="lg"></span></div><div class="mx"><div class="lab"><span>Size</span><span>On the box</span><span>Copied</span><span>Sealed</span></div><div class="ms" id="ms"><div class="mg" id="mg"></div></div></div><p class="note" id="sk"></p></section>
+
+<div class="cols c21">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-disk"/></svg>Disk of the box</h2><span class="sp"></span><span id="dState"></span></div><div class="plot" id="dk"></div><div class="leg" id="dl"></div><div id="dMsg"></div><p class="note" id="dn"></p></section>
+<section class="pane" id="one" hidden><div class="t"><h2>Night <span id="nName"></span></h2></div><div id="nightMsg" role="status"></div><table class="facts"><tbody id="nf"></tbody></table><div class="acts"><a class="btn" id="toSe" href="workbench-sessions">Open in Sessions</a></div></section></div>
+
+<div class="cols c11">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-disk"/></svg>Second copy</h2><span class="sp"></span><span id="cpState"></span></div><p class="sm dim" id="cpWhy" style="margin-bottom:8px"></p><div id="cpMsg" role="status"><div class="skel"></div></div>
+<div id="form" hidden>
+<div class="frm"><label>Protocol<select id="stProto"></select></label><label id="stHostWrap">Server<input id="stHost" autocomplete="off"></label><label id="stPortWrap">Port<input id="stPort" type="number"></label><label id="stUserWrap">User<input id="stUser" autocomplete="off"></label>
+<label class="w" id="stShareWrap"><span id="stShareLbl">Path on the server</span><input id="stShare" autocomplete="off"></label><label class="w" id="stMountWrap">Folder on this box where the disk is connected<input id="stMount" autocomplete="off"></label>
+<label class="w" id="stIdentWrap">Path of the SSH key file on this box<input id="stIdent" autocomplete="off"></label><label class="w" id="stCredWrap">Path of the credentials file on this box<input id="stCred" autocomplete="off"></label>
+<label>Copy a night<select id="stMode"><option value="after_settle">when it is finished</option><option value="daily">each day at a set time</option></select></label><label id="stAtWrap">At (local time)<input id="stAt" type="time" value="09:00"></label><label id="stWinWrap">For at most (min)<input id="stWin" type="number" value="120"></label>
+<label class="ck w"><input type="checkbox" id="stVerify" checked>Compare the files after each copy</label></div>
+<p class="note" id="pn"></p>
+<div class="acts"><button type="button" id="save">Save target…</button><button type="button" id="test">Test the connection</button><span id="stMsg" role="status"></span></div>
+<details id="stUnitCard" style="display:none"><summary>One step for the administrator</summary><p class="note" id="stUnitWhy"></p><div id="stSteps"></div><pre id="stUnit"></pre></details>
+<p class="note">This form has no field for a password. It asks for the path of a key file or of a credentials file.</p></div></section>
+
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>Night seal</h2><span class="sp"></span><span id="slState"></span></div><p style="margin-bottom:8px">A seal is a locked copy that shows each later change.</p><div id="slMsg"></div><table class="facts"><tbody id="sf"></tbody></table>
+<div class="acts"><button type="button" id="sealShowCard" disabled>Show recovery card…</button><button type="button" id="sealRotate" disabled>New card key…</button></div><p id="slSays" role="status"></p>
+<p class="note">The card comes only after your click. This page keeps no copy of it and shows no preview.</p></section></div>
+
+<div class="cols c11">
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-list"/></svg>Exports of a night</h2></div><div class="tw"><table><thead><tr><th>Format</th><th>For</th><th>Where</th></tr></thead><tbody><tr><td>EDF+</td><td>sleep software</td><td><span class="st none">command line, no button yet</span></td></tr><tr><td>BIDS</td><td>research folders</td><td><span class="st none">command line, no button yet</span></td></tr><tr><td>XDF</td><td>signals on one time line</td><td><span class="st none">command line, no button yet</span></td></tr><tr><td>FHIR</td><td>health records</td><td><span class="st none">command line, no button yet</span></td></tr><tr><td>Open mHealth</td><td>health apps</td><td><span class="st none">command line, no button yet</span></td></tr><tr><td>Report</td><td>one page to read</td><td><span class="st none">command line, no button yet</span></td></tr></tbody></table></div></section>
+<section class="pane"><div class="t"><h2><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chip"/></svg>Recordings that are still on a device</h2></div><div class="acts" style="margin:0 0 8px"><button type="button" id="askDev" disabled>Ask the devices…</button></div><div class="tw"><table><thead><tr><th>Device</th><th>Stored there</th></tr></thead><tbody id="rc"></tbody></table></div><p class="note">The page asks a device only when you press “Ask the devices”. The list and the download pause the live capture of that device only. One transfer runs at a time.</p></section></div>
+
+<details class="pane" id="all" style="padding-top:12px" hidden><summary>All nights as a table</summary><div class="tw"><table class="nt"><thead><tr><th>Night</th><th class="n">Size</th><th>Second copy</th><th>Seal</th></tr></thead><tbody id="nt"></tbody></table></div></details>
+<dialog id="ask" aria-labelledby="askT"><h2 id="askT"></h2><p id="askP"></p><div class="acts"><button type="button" class="go" id="askYes"></button><button type="button" id="askNo">Cancel</button></div></dialog><!--/body-->
+<!--scripts--><script src="workbench-storage.js"></script>
+<script src="workbench.js"></script>
+<script src="workbench-archive.js"></script><!--/scripts-->
