@@ -783,6 +783,17 @@ def test_the_fast_parts_come_again_and_the_slow_parts_do_not():
     assert not {"/api/settings", "/api/alerts", "/api/storage"} & set(got)
 
 
+def test_a_later_read_changes_no_field_that_a_person_fills_in():
+    """The clock and the network come again each 30 s. The first read fills the fields, and no later one does."""
+    first, typed = "[ELS.ntp.value, ELS.tz.value]", "ELS.ntp.value = 'made.example'; ELS.tz.value = 'Etc/UTC'"
+    given = ANSWERS["/api/clock"]
+    assert _page(first) == [" ".join(given["servers"]), given["timezone"]]
+    later = {**given, "servers": ["other.example"], "timezone": "Etc/GMT+1"}
+    look = f"[...{first}, {_GETS}.includes('/api/clock')]"
+    got = _page(look, typed + "; var MARK = CALLS.length", "await wait(700)", api__clock=[given, later], fast=300)
+    assert got == ["made.example", "Etc/UTC", True]
+
+
 def test_a_hidden_page_stops_its_timer_and_a_shown_page_starts_it():
     hide = ["document.hidden = true; fire('visibilitychange'); var MARK = CALLS.length"]
     assert _page(_GETS, *hide, "await wait(700)", fast=300) == []
