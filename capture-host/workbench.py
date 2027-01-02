@@ -275,6 +275,33 @@ _EVIDENCE_HOST = """
 let _clkChrony = null;
 function loadChrony(c){ _clkChrony = c || null; }
 """
+# What the Archive page takes: the form of the second copy, and the recordings that are still on a device. The page gives
+# its own fields to these rules, so the form fills and sends the same request as the form of the monitor.
+ARCHIVE_NAMES = (
+    *SHARED_NAMES,
+    "$v",
+    "api",
+    "stKind",
+    "stSyncFields",
+    "loadStorage",
+    "renderSealStatus",
+    "renderStorageStatus",
+    "stBody",
+    "saveStorage",
+    "testStorage",
+    "pullStored",
+    "recPanelId",
+    "polarAsk",
+    "pullRec",
+    "doPull",
+    "nMB",
+)
+# The page reads the seal by itself, so `renderSealStatus` finds no field to write here and does nothing.
+_ARCHIVE_HOST = """
+let STORAGE = null;
+const loadMem = () => {}, pollState = () => {};
+function storageNow(){ return STORAGE; }
+"""
 # The registry of each analyzer, from the root of the repository. Each grade of the Evidence page comes from here.
 REGISTRIES = {
     "CPAPDex": "cpapdex-registry.js",
@@ -294,6 +321,7 @@ PAGES = {
     "workbench-sessions": "sessions",
     "workbench-analysis": "analysis",
     "workbench-evidence": "evidence",
+    "workbench-archive": "archive",
 }
 # Each name that the server gives, below `/` and below `/monitor/`.
 FILES = (
@@ -305,6 +333,7 @@ FILES = (
     "workbench-live.js",
     "workbench-fused.js",
     "workbench-clocks.js",
+    "workbench-storage.js",
     "workbench-registries.js",
     "workbench-pages.css",
     *PAGES,
@@ -381,6 +410,11 @@ def analysis_script(html: str) -> str:
 def evidence_script(html: str) -> str:
     """`MON` with the answers of the timing table and the line of the host clock. The Evidence page loads it."""
     return shared_script(html, EVIDENCE_NAMES, _EVIDENCE_HOST)
+
+
+def archive_script(html: str) -> str:
+    """`MON` with the rules of the Storage view. The Archive page loads it in the place of `shared_script`."""
+    return shared_script(html, ARCHIVE_NAMES, _ARCHIVE_HOST)
 
 
 def registries_script(root: str) -> str:
