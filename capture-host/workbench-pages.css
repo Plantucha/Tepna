@@ -78,3 +78,16 @@ section[id]{scroll-margin-top:12px}
 #stUnit{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--well);border:1px solid var(--border);border-radius:var(--wb-r);padding:10px;font:11px/1.5 var(--font-mono)}#stSteps{font:12px/1.6 var(--font-mono);overflow-wrap:anywhere}
 .rec>div{flex-wrap:wrap;margin-top:6px}.rec>div>span{min-width:180px;overflow-wrap:anywhere}.mc:disabled{opacity:1;cursor:default}#nights .lab span{white-space:nowrap}
 @media(max-width:640px){.frm{grid-template-columns:minmax(0,1fr)}.frm input:not([type=checkbox]),.frm select{font-size:16px}}
+
+/* System */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;position:sticky;top:0;z-index:2;background:var(--bg);padding:6px 0 10px;margin-bottom:6px}.tabs a{border:1px solid var(--border2);border-radius:99px;padding:4px 13px;color:var(--text);background:var(--surface)}.tabs a:hover{border-color:var(--act);text-decoration:none}
+.dc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}.dc>.pane{margin:0;display:flex;flex-direction:column}.dc>.pane>.acts{margin-top:auto;padding-top:10px}
+@media(max-width:1180px){.dc{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.dc{grid-template-columns:minmax(0,1fr)}.tabs{position:static}}
+.fi{display:block;width:100%;margin-top:3px;background:var(--well);color:var(--text);border:1px solid var(--border2);border-radius:var(--wb-r);padding:6px 9px;font:13px/1.45 var(--font-sans);min-width:0}
+.fi.in{display:inline-block;width:auto;margin:0 0 0 6px}.fi.cd{width:90px;margin:0}.fi.mi,.bh .fi{width:82px;display:inline-block;margin:0}.nt .fi{margin:0}.un{display:inline-block;width:26px;text-align:left}
+.stop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}.stop:last-child{border:0}.stop p{color:var(--text2);font-size:12px}.stop .acts{margin:0}
+@media(max-width:640px){.stop{grid-template-columns:minmax(0,1fr)}}
+.stp{margin:0 0 10px;padding-left:20px;color:var(--text2)}.stp li{padding:2px 0}.bh{width:100%}.bh td{vertical-align:middle;padding:5px 10px 5px 0}.mo{border:0;padding:0;margin:0}.mo[open]{flex-basis:100%}
+.gr.bt{grid-template-columns:90px minmax(0,1fr) 52px;margin:10px 0}.gr .no{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--st-hatch) 4px 5.5px)}
+.say:empty{display:none}.say.ok{color:var(--st-ok)}.say.bad{color:var(--st-low)}
+.tabs~.cols section[id],.tabs~.h2r[id]{scroll-margin-top:60px}

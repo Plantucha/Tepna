@@ -692,6 +692,10 @@
    "bin": "test",
    "status": "exempt"
   },
+  "capture-host/tests/test_workbench_system.py": {
+   "bin": "test",
+   "status": "exempt"
+  },
   "capture-host/tools/ax210_postinstall.py": {
    "bin": "decides",
    "status": "adopted",

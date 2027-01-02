@@ -807,6 +807,7 @@ def make_app(
             "workbench-fused.js": _workbench.analysis_script,
             "workbench-clocks.js": _workbench.evidence_script,
             "workbench-storage.js": _workbench.archive_script,
+            "workbench-controls.js": _workbench.system_script,
         }
         if name in cuts:
             text = await asyncio.to_thread(_workbench_part, name, cuts[name])
