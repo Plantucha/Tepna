@@ -240,7 +240,7 @@
   "build or license": [
    "#-#-# #:#:# @ .erv-banner>.erv-meta>code ewCardsection>.erv-banner>.erv-meta>code",
    "Apache-#",
-   "© # @ .dxl>.dxl-seg>span .dxl>.dxl-seg>span",
+   "© #–# @ .dxl>.dxl-seg>span .dxl>.dxl-seg>span",
    "· generated #-#-# #:#:#"
   ],
   "control or scale": [
@@ -836,7 +836,7 @@
   ],
   "license": [
    "Apache-#",
-   "© # @ .dxl>.dxl-seg>span .dxl>.dxl-seg>span"
+   "© #–# @ .dxl>.dxl-seg>span .dxl>.dxl-seg>span"
   ],
   "limit of a grade": [
    "# % or more",
