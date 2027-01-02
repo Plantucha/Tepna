@@ -253606,7 +253606,7 @@
        This group runs it, requires exit 0 and requires each named assertion to print as passed. */
     group(
       'Rook · Vrtet — the scoring tool proves its split, its reference, its kappa, its gates and its axis map on known answers',
-      'tools · verdict · vrtet-score · ecgdex-dsp · motiondex-dsp · known-answer',
+      'tools · verdict · vrtet-score · ecgdex-dsp · known-answer',
       function (T) {
         var probe = env.probeToolArgv;
         if (!probe) {
