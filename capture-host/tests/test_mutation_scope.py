@@ -87,6 +87,9 @@ def test_a_scratch_of_another_mutmut_version_is_another_scratch():
     assert (old, new) == ("mut-capture-abc123.g3.9.0", "mut-capture-abc123.g3.10.0")
     assert M.scratch_name("capture.py", "abc123") not in (old, new)
     assert new.rsplit("-", 1)[0] == "mut-capture"  # `rank_all` takes the module off before the last hyphen
+    # The version stands AFTER the scope and the lines. In their place, two functions would share a scratch.
+    narrow = M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4})
+    assert M.scratch_name("capture.py", "abc123", frozenset({"x_a"}), {3, 4}, "3.10.0") == f"{narrow}.g3.10.0"
 
 
 # It runs in a child: `tools/mutate.py` is in no coverage scope, and an import here would put it in one.
