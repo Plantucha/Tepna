@@ -604,7 +604,7 @@
    "nocturnal ln(RMSSD) trend · Li & Kiyono #",
    "not screened: no stretch held # beats",
    "not screened: no stretch held # beats · screen only, a clear result does not exclude AF",
-   "not set — no altitude adjustment (an elevation above # m adjusts SpO₂ & VO₂ norms)",
+   "not set — no altitude correction (above # m, ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)",
    "not-measured: this node computes no in-band SNR for the ECG; the band edges are pre-stated before that measurement (brief §#) · not-measured: this node computes no mains-hum ratio for any channel",
    "of # five-minute windows",
    "on the x axis · no night rate — host column is not a second clock (residual spread # ms, within one stamp quantum — the host stamp is the device stamp rounded), fs left on the device clock",
@@ -901,7 +901,7 @@
    "usual #–#"
   ],
   "method of a norm": [
-   "not set — no altitude adjustment (an elevation above # m adjusts SpO₂ & VO₂ norms)",
+   "not set — no altitude correction (above # m, ECGDex, HRVDex, PpgDex and PulseDex lower the VO₂max estimate)",
    "~ Tanaka # − #×# = #",
    "~ sleeping floor # + # = # bpm awake",
    "~ typical # bpm · wide spread — load a recording or type yours"

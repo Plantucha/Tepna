@@ -354,8 +354,8 @@ function oxyHeroBenchCard(n, ecg) {
     return '<div class="opc-kpi opc-' + _oxyAdult(cls) + '"><div class="opc-kpi-v">' + escHTML(val) + '</div><div class="opc-kpi-l">' + _ev(lbl) + lbl + '</div></div>';
   };
   var kpis = '';
-  if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', oxySpo2Grade('min', st.minSpo2));
-  if (st.meanSpo2 != null) kpis += kpi('Mean SpO₂', st.meanSpo2 + '%', oxySpo2Grade('mean', st.meanSpo2));
+  if (st.minSpo2 != null) kpis += kpi('Min SpO₂', st.minSpo2 + '%', '');
+  if (st.meanSpo2 != null) kpis += kpi('Mean SpO₂', st.meanSpo2 + '%', '');
   if (st.t90pct != null) kpis += kpi('T90 time', st.t90pct + '%', '');
   return (
     '<div class="oxy-projcard ' +
@@ -1179,13 +1179,6 @@ var OXY_RESEARCH_GROUPS = [
   ['Derived Indices & Recording QA', ['mos', 'ahiEst', 'extras', 'dataGaps', 'sbii', 'pred3p', 'desSev', 'ctPrec', 'tIdx', 'period', 'cross', 'spo2Adv', 'hrAdv', 'comp']]
 ];
 
-/* The families whose numbers have no published limit for a night (#32948). Each word of such a row comes from a limit of
-   the app, so the word gives no color and no status. The value and the word stay. */
-var OXY_NO_LIMIT_KEYS = ['t88t85', 'ctPrec', 'rolling', 'oxyCrash', 'ssi', 'dfa', 'recIdx', 'sbii', 'pred3p', 'cross', 'spo2Adv', 'hrAdv'];
-function oxyNoLimitKey(key) {
-  return OXY_NO_LIMIT_KEYS.indexOf(key) >= 0;
-}
-
 /* A READER TABLE IS NOT A JSON DUMP (residue 2026-11-11). The research dump stringified every
    nested object, so `tIdx` and `nadirBins` — both threshold-keyed maps of scalars — printed their
    braces and quotes into a table cell. A map whose every value is a scalar now reads as
@@ -1240,17 +1233,12 @@ function buildFullMetricsTable(n) {
 
   // ── SpO₂ ──
   sec('Oxygen Saturation (SpO₂)');
-  var spo2Row = function (label, kind, v, dec, note) {
-    var lim = oxySpo2Limits(kind);
-    r(label, _oxyFmt(v, dec), '%', lim ? '≥' + lim.good : '—', oxySpo2Grade(kind, v).replace('good', 'ok'), oxySpo2Note(kind, note));
-  };
-  spo2Row('Mean SpO₂', 'mean', s.meanSpo2, 1, 'Whole-night average');
-  spo2Row('Min SpO₂', 'min', s.minSpo2, null, 'Lowest sample');
+  /* No published limit fits these numbers for one night, so a row gives no limit and no status word (#33239). */
+  r('Mean SpO₂', _oxyFmt(s.meanSpo2, 1), '%', '—', '', 'Whole-night average');
+  r('Min SpO₂', _oxyFmt(s.minSpo2), '%', '—', '', 'Lowest sample');
   r('Max SpO₂', _oxyFmt(s.maxSpo2), '%', '—');
-  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '≤1', _oxySev(1, 1.5, s.spo2Std, true), 'Signal stability');
-  // The guide and the T95 cards start a warning at 5 and the bad band at 15, so the limits here are exclusive.
-  var t95 = _oxyNum(s.t95pct);
-  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '<5', t95 == null ? '' : t95 < 5 ? 'ok' : t95 < 15 ? 'warn' : 'bad', 'Share of measured SpO₂ time below 95%');
+  r('SpO₂ Std Dev', _oxyFmt(s.spo2Std, 2), '%', '—', '', 'Signal stability');
+  r('T95 (time <95%)', _oxyFmt(s.t95pct, 1), '%', '—', '', 'Share of measured SpO₂ time below 95%');
   r('T90 (time <90%)', _oxyFmt(s.t90pct, 2), '%', '—', '', 'Clinically watched threshold');
 
   // ── Desaturation index ──
@@ -1404,21 +1392,12 @@ function buildFullMetricsTable(n) {
           if (v.length > 90) v = v.slice(0, 87) + '…';
         }
         if (typeof v === 'number' && !isFinite(v)) return;
-        /* A WORD IS NOT A VERDICT (residue 2026-11-11). This grade tested word MEMBERSHIP, so
-           `No significant difference` matched `significant` and a NULL RESULT reached the reader as
-           a red flag. A negation now withholds the severe grade only: the benign words keep theirs,
-           so a value of `None` still reads green and an ungraded row still prints its own text. */
-        var st = '';
-        if (typeof v === 'string' && !oxyNoLimitKey(key)) {
-          var _neg = /\b(?:no|not|never|without|insufficient|non)\b/i.test(v);
-          if (!_neg && /\b(high|severe|abrupt|worsening|critical|significant)\b/i.test(v)) st = 'bad';
-          else if (/\b(low|normal|stable|mild|none|regular|symmetric)\b/i.test(v)) st = 'ok';
-          else if (/\b(moderate|elevated|variable|mixed|early|blunted)\b/i.test(v)) st = 'warn';
-        }
+        /* A WORD IS NOT A VERDICT (residue 2026-11-11, #33239). Each word of these rows comes from a limit of the app that
+           no paper supports, so the word stays and the row takes no status. */
         /* Below 18 each `…Label` word is a class from an adult limit (#29280), so its row is left out. A
            text about the reliability of a reading is no class, so it stays. */
         if (!_oxyAdult(true) && typeof v === 'string' && /label$/i.test(f) && !/\b(implausible|unreliable|artifact)\b/i.test(v)) return;
-        groupRows.push({ m: _oxyPretty(f), v: v, u: '', nm: '—', st: st, note: _oxyPretty(key) });
+        groupRows.push({ m: _oxyPretty(f), v: v, u: '', nm: '—', st: '', note: _oxyPretty(key) });
       });
     });
     if (groupRows.length) {
@@ -1706,7 +1685,6 @@ Object.assign(window, {
   oxySeriesNight,
   oxyShownNight,
   oxyLimitNote,
-  oxyNoLimitKey,
   oxyHeroBenchCard,
   oxyComputeFusion,
   oxyEcgFusionBlock,
