@@ -136,7 +136,11 @@ location.h = HASH;
 const button = (id, dataset) => { const b = all('[data-pull]').find(e => e.dataset.pull === (dataset || {}).pull) || {id, dataset: dataset || {}, disabled: false}; fire('click', {target: {closest: s => s === 'button' ? b : null}}); return b; };
 const press = id => button(id);
 const act = d => button('', d);
-const yes = () => press('askYes');
+// `yes` is a person who read the question. `quick` is a second click that comes at once, and a browser drops it on a button that is off.
+const yes = () => { ELS.askYes.disabled = false; press('askYes'); };
+const quick = () => ELS.askYes.disabled || press('askYes');
+let FOCUS = '';
+ELS.askNo = Object.assign(el(), {focus(){ FOCUS = 'askNo'; }});
 const no = () => press('askNo');
 const posts = () => CALLS.filter(c => c.startsWith('POST') && !/"action":"(status|radios)"/.test(c));
 const change = e => fire('change', {target: e});
@@ -151,8 +155,12 @@ def _js(expr, **data):
     return _run(_STUB + _SCRIPTS + consts + f"console.log(JSON.stringify({expr}));")
 
 
-def _page(look, *steps, hash_="", scripts=_SCRIPTS, pause=60, **answers):
-    """Loads the page, runs each step with a pause after it, and gives the value of `look`."""
+def _page(look, *steps, hash_="", scripts=_SCRIPTS, pause=60, fast=30000, **answers):
+    """Loads the page, runs each step with a pause after it, and gives the value of `look`.
+
+    `fast` is the time in ms of the timer that the page sets for 30 s.
+    """
+    clock = f"const realTimer = setTimeout; globalThis.setTimeout = (f, t) => realTimer(f, t === 30000 ? {fast} : t);"
     given = {**copy.deepcopy(ANSWERS), **{"/" + k.replace("__", "/").replace("_", "-"): v for k, v in answers.items()}}
     dom = _DOM.replace("dataset.page = 'sessions'", "dataset.page = 'system'").replace(
         "  return {ok:true, status:200, json: async () => a};",
@@ -162,7 +170,7 @@ def _page(look, *steps, hash_="", scripts=_SCRIPTS, pause=60, **answers):
     assert "__status" in dom and "'system'" in dom
     body = "".join(f"{s}; await wait({pause});" for s in steps)
     return _run(
-        f"const HASH = {json.dumps(hash_)}, PAGE_HTML = {json.dumps(_HTML)}, ANSWERS = {json.dumps(given)};{dom}{_FORM}{scripts}"
+        f"const HASH = {json.dumps(hash_)}, PAGE_HTML = {json.dumps(_HTML)}, ANSWERS = {json.dumps(given)};{clock}{dom}{_FORM}{scripts}"
         f";(async () => {{ await wait(120); {body} console.log(JSON.stringify({look})); process.exit(0); }})();"
     )
 
@@ -385,13 +393,12 @@ GUARDED = [("/api/timesync", f"act({{clock: '{H10}'}})"), ("/api/timesync/all", 
            ("/api/daemon", "act({verb: 'restart'})"), ("/api/daemon", "act({verb: 'stop'})"), ("/api/daemon", "act({verb: 'reboot'})")]  # fmt: skip
 
 
-@pytest.mark.parametrize("why", ["worn", "harvesting"])
 @pytest.mark.parametrize("path,step", GUARDED)
-def test_a_refusal_of_the_box_asks_a_second_time(path, step, why):
+def test_a_refusal_of_the_box_asks_a_second_time(path, step):
     refused = {
         "__status": 409,
         "ok": False,
-        why: ["H10"] if why == "worn" else True,
+        "worn": ["H10"],
         "error": "a sensor is on the body",
     }
     answers = {_key(path): [refused, _OK]}
@@ -400,6 +407,40 @@ def test_a_refusal_of_the_box_asks_a_second_time(path, step, why):
     assert _sent(_page("posts()", step, "yes()", "no()", **answers), path) == first
     second = _sent(_page("posts()", step, "yes()", "yes()", **answers), path)
     assert second == [first[0], {**first[0], "force": True}]
+
+
+@pytest.mark.parametrize("verb", ["restart", "stop", "reboot"])
+def test_no_force_goes_against_a_download(verb):
+    refused = {"__status": 409, "ok": False, "harvesting": True, "error": "Re-send with force:true if you mean it."}
+    got = _page(
+        "[posts().length, asked(), ELS.dmMsg.textContent]",
+        f"act({{verb: '{verb}'}})",
+        "yes()",
+        "yes()",
+        api__daemon=refused,
+    )
+    assert got[:2] == [1, None]
+    assert got[2] == "The box refused, because a download from the CPAP card runs now. Try again after the download."
+
+
+def test_a_double_click_answers_no_question():
+    """The named button is off at first, and the focus is on Cancel. The second question holds it longer."""
+    worn = {"__status": 409, "ok": False, "worn": ["H10"], "error": "worn"}
+    step = "act({verb: 'restart'})"
+    assert _page("[posts(), FOCUS]", step + "; quick()") == [[], "askNo"]
+    assert _page("posts().length", step, "await wait(400); quick()", api__daemon=worn) == 1
+    second = [step, "yes(); FOCUS = ''"]
+    late = "quick(); await wait(500); quick()"
+    assert _page("[posts().length, FOCUS]", *second, late, api__daemon=worn) == [1, "askNo"]
+    assert _page("posts().length", *second, late, "await wait(600); quick()", api__daemon=worn) == 2
+
+
+def test_the_question_after_new_code_waits_for_a_reader():
+    """The person did not ask for this question, so a click that is on its way must not answer it."""
+    step = ["act({verb: 'deploy'})", "yes(); FOCUS = ''", "quick(); await wait(500); quick()"]
+    owes = {"ok": True, "restart_owed": True}
+    assert _page("[posts().length, asked() !== null, FOCUS]", *step, api__daemon=owes) == [1, True, "askNo"]
+    assert _page("posts().length", *step, "await wait(600); quick()", api__daemon=owes) == 2
 
 
 def test_escape_is_a_no():
@@ -508,6 +549,55 @@ def test_the_alerts_send_an_address_only_when_a_person_typed_one():
     assert _sent(got, "/api/alerts") == [{"enabled": False}]
 
 
+def test_no_save_runs_before_the_page_knows_the_stored_state():
+    """Without the answer the box for the alerts is empty, and a save would switch the alerts off."""
+    look = "[ELS.alSave.disabled, ELS.ckSave.disabled]"
+    assert _page(look, api__alerts=500, api__clock=500) == [True, True]
+    assert _page(look, "act({alert: 'test'})", api__alerts=500, api__clock=500, api__alerts__test=_OK) == [True, True]
+    assert _page(look) == [False, False]
+
+
+def test_an_empty_number_box_sends_its_default_and_not_zero():
+    edit = "const f = all('input[data-key]').find(e => e.type === 'number'); var K = f.dataset.key, D = +f.dataset.default; f.value = ''; change(f)"
+    got = _page("[posts(), K, D]", edit, "press('bhSave')", "yes()", "1", api__settings=[SETTINGS, _OK, SETTINGS])
+    sent = _sent(got[0], "/api/settings")[0]["settings"]
+    assert sent.get(got[1]) != 0 and sent.get(got[1], got[2]) == got[2]
+
+
+def test_a_warning_of_the_network_is_no_good_result():
+    step = [
+        "act({wifi: 'scan'})",
+        "act({join: '0'})",
+        "ELS.wfPass.value = 'made-up-key'",
+        "act({wifi: 'join'})",
+        "yes()",
+    ]
+    for warning, cls in (("the name does not resolve", "bad"), (None, "ok")):
+        got = _page("[ELS.wfMsg.textContent, ELS.wfMsg.className]", *step,
+                    api__wifi__scan=NETS, api__wifi__connect={"ok": True, "warning": warning})  # fmt: skip
+        assert got[1].endswith(cls) and (warning or "connected") in got[0]
+
+
+def test_no_download_starts_while_the_card_is_off():
+    look = "all('[data-pull]').map(e => e.disabled)"
+    for on in (True, False):
+        state = {**ANSWERS["/api/summary"], "cpap": {"enabled": on, "state": "ok", "files": 3}}
+        assert _page(look, "act({wifi: 'scan'})", api__summary=state, api__wifi__scan=NETS) == [not on] * 3
+
+
+def test_an_unknown_state_is_never_good():
+    ring = {"name": "Ring", "model": "O2Ring", "streams": ["spo2"], "address": RING, "battery": None, "connected": True}
+    html = _js("SYS.powerHtml(null, [D])", D=ring)
+    assert "the battery is not known" in _text(html)
+    known = _js("SYS.powerHtml(null, [D])", D={**ring, "battery": 80})
+    assert "the battery is not known" not in _text(known)
+    health = "SYS.healthHtml(S, {main: [], more: []}, V, null, '')"
+    state = ANSWERS["/api/state"]
+    assert "no failed write seen" in _text(_js(health, S=state, V=ANSWERS["/api/version"]))
+    empty = _text(_js(health, S={**state, "devices": []}, V=ANSWERS["/api/version"]))
+    assert "no device" in empty and "no failed write seen" not in empty
+
+
 def test_the_ring_gets_the_field_that_changed():
     step = "const m = all('input[data-key]').concat(Object.keys(ELS).flatMap(parsed)).find(e => e.dataset.field === 'motor'); m.value = '60'; change(m)"
     got = _page("posts()", step, api__ring__config=_OK)
@@ -555,8 +645,68 @@ def test_a_restart_is_done_only_when_the_daemon_has_a_new_start():
     steps = ["act({verb: 'restart'})", "yes()", "await wait(1300)"]
     same = _page("ELS.dmMsg.textContent", *steps, api__daemon=_OK, api__version=[old])
     assert "waits for the daemon" in same
-    came = _page("ELS.dmMsg.textContent", *steps, api__daemon=_OK, api__version=[old, new])
+    came = _page("ELS.dmMsg.textContent", *steps, api__daemon=_OK, api__version=[old, old, new])
     assert "It started again" in came
+
+
+# The daemon of these tests: the first answers, then one failed answer, then the new ones.
+_V = ANSWERS["/api/version"]
+_NEW = {**_V, "started": _V["started"] + 9000}
+
+
+def test_a_restart_with_no_known_old_start_claims_no_new_start():
+    got = _page("ELS.dmMsg.textContent", "act({verb: 'restart'})", "yes()", "await wait(3300)",
+                api__version=[500, 500, 500, _V, _V], api__daemon=_OK)  # fmt: skip
+    assert "cannot say if the daemon started again" in got
+
+
+def test_the_start_time_comes_before_the_command():
+    """The first read failed. The page reads the old start time again before it sends the command."""
+    got = _page("[ELS.dmMsg.textContent, CALLS.slice(CALLS.indexOf('GET /api/memory?hours=12') + 1, -1)]",
+                "act({verb: 'restart'})", "yes()", "await wait(2300)", api__version=[500, _V, _V, _NEW], api__daemon=_OK)  # fmt: skip
+    assert got[0] == "The daemon is back. It started again."
+    calls = [c.split(" {")[0] for c in got[1]]
+    assert calls.index("GET /api/version") < calls.index("POST /api/daemon")
+
+
+_SAVED = {"ok": True, "changed": ["streams"], "restart_needed": True, "warnings": ["a made-up note"]}
+
+
+def _due(*steps, **answers):
+    got = _page("[(ELS.ssMsg || {}).textContent, (ELS.ssMsg || {}).className, ELS.tiles.innerHTML]", *steps, **answers)
+    return got[0], got[1], "restart is due" in _text(got[2])
+
+
+def test_a_save_says_that_a_restart_is_due_until_the_restart():
+    given = {"api__settings": [SETTINGS, _SAVED, SETTINGS]}
+    assert _due("press('ssLater')", **given)[2] is True
+    assert _due("press('bhSave')", "yes()", **given)[2] is True
+    assert _due("press('ssLater')", api__settings=[SETTINGS, {**_SAVED, "changed": []}, SETTINGS])[2] is False
+    assert _due("press('ssLater')", api__settings=[SETTINGS, {**_SAVED, "restart_needed": False}, SETTINGS])[2] is False
+    text, _, due = _due(
+        "press('ssNow')", "yes()", "await wait(1300)", api__version=[_V, _V, _NEW], api__daemon=_OK, **given
+    )
+    assert "started again" in text and "a made-up note" in text and due is False
+
+
+@pytest.mark.parametrize("box,answer,words", [
+    ({"__status": 409, "ok": False, "worn": ["H10"]}, "no()", "the daemon did not restart"),
+    ({"__status": 409, "ok": False, "harvesting": True}, "1", "a download from the CPAP card runs now"),
+    ({"__status": 500, "ok": False, "error": "a made-up fault"}, "1", "a made-up fault"),
+    ([None], "1", "The page got no answer"),
+])  # fmt: skip
+def test_a_save_without_its_restart_says_that_the_change_is_saved(box, answer, words):
+    text, cls, due = _due(
+        "press('ssNow')", "yes()", answer, api__settings=[SETTINGS, _SAVED, SETTINGS], api__daemon=box
+    )
+    assert text.startswith("Saved: streams.") and "a made-up note" in text and words in text
+    assert "nothing changed" not in text.lower() and due is True and cls.endswith("bad")
+
+
+def test_a_restart_by_someone_else_ends_the_restart_that_was_due():
+    given = {"api__settings": [SETTINGS, _SAVED, SETTINGS], "api__version": [_V, _V, _NEW], "fast": 400}
+    assert _due("press('ssLater')", **given)[2] is True
+    assert _due("press('ssLater')", "await wait(900)", **given)[2] is False
 
 
 def test_new_code_that_waits_for_a_restart_asks_for_it():
@@ -622,6 +772,22 @@ def test_the_page_loads_one_part_at_a_time_and_nothing_when_hidden():
         "TIMERS = CALLS.length - TIMERS",
     )
     assert hidden == 0
+
+
+_GETS = "CALLS.slice(MARK).filter(c => c.startsWith('GET')).map(c => c.split(' ')[1])"
+
+
+def test_the_fast_parts_come_again_and_the_slow_parts_do_not():
+    got = _page(_GETS, "await wait(200); var MARK = CALLS.length", "await wait(700)", fast=300)
+    assert {"/api/state", "/api/version", "/api/clock", "/api/wifi"} <= set(got)
+    assert not {"/api/settings", "/api/alerts", "/api/storage"} & set(got)
+
+
+def test_a_hidden_page_stops_its_timer_and_a_shown_page_starts_it():
+    hide = ["document.hidden = true; fire('visibilitychange'); var MARK = CALLS.length"]
+    assert _page(_GETS, *hide, "await wait(700)", fast=300) == []
+    show = "document.hidden = false; fire('visibilitychange'); await wait(700)"
+    assert "/api/state" in _page(_GETS, *hide, show, fast=300)
 
 
 if __name__ == "__main__":  # pragma: no cover
