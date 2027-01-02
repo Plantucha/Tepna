@@ -428,9 +428,11 @@ def test_the_short_state_carries_the_value_of_each_field():
     assert out["qc"] == {"ok": True} and out["host_time"] == "T"
 
 
-def test_the_shared_style_is_three_blocks_with_a_line_end_after_each():
+def test_the_shared_style_is_four_blocks_with_a_line_end_after_each():
     page = ":root{\n--a:1;\n}\nbody.light{\n--a:2;\n}\n.ev{x:1}\n.ev-measured{y:1}\n"
-    assert workbench.shared_style(page) == page
+    note = "#noteBtn{z:1}\n"
+    marks = f"/* NIGHT NOTE: style (start) */\n{note}/* NIGHT NOTE: style (end) */\n"
+    assert workbench.shared_style(page + marks) == page + note
 
 
 def test_an_absent_offset_shows_no_time_and_says_so():
