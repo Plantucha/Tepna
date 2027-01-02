@@ -130,7 +130,8 @@ ELS.PAGE = Object.assign(el(), {innerHTML: PAGE_HTML});
 ELS.every = Object.assign(el(), {value: '2048', options: ['2048', '900', '64'].map(value => ({value}))});
 ELS.cpRate = Object.assign(el(), {value: '40'});
 ELS.mins = Object.assign(el(), {value: '30'});
-ELS.ask = Object.assign(el(), {addEventListener(){}});
+// As in a browser: the page hears of a close some time after it, when a second question can be open already.
+ELS.ask = Object.assign(el(), {heard(){}, addEventListener(n, f){ this.heard = f; }, close(){ if (this.open) { this.open = false; setTimeout(() => this.heard(), 25); } }});
 ELS.wfJoin = Object.assign(el(), {hidden: true});
 location.h = HASH;
 const button = (id, dataset) => { const b = all('[data-pull]').find(e => e.dataset.pull === (dataset || {}).pull) || {id, dataset: dataset || {}, disabled: false}; fire('click', {target: {closest: s => s === 'button' ? b : null}}); return b; };
@@ -285,8 +286,8 @@ _EMPTY = {"settings": {}, "streams": {}, "rates": {}, "sdk_mode": {}, "muse_pres
 _OK: dict[str, Any] = {"ok": True}
 # The steps, the address, the bodies that the page sends, and the answers of the box.
 CASES: list[tuple[str, list[str], str, list[Any], dict[str, Any]]] = [
-    ("scan", ["ELS.radio.value = 'hci0'", "press('scan')", "yes()"], "/api/scan", [{"adapter": "hci0"}], {"discovered": []}),
-    ("scan, each radio", ["ELS.radio.value = ''", "press('scan')", "yes()"], "/api/scan", [{}], {"discovered": []}),
+    ("scan", ["ELS.radio.value = 'hci0'", "press('scan')", "yes()"], "/api/scan", [{"adapter": "hci0"}], [[]]),
+    ("scan, each radio", ["ELS.radio.value = ''", "press('scan')", "yes()"], "/api/scan", [{}], [[]]),
     ("clock of one device", [f"act({{clock: '{H10}'}})", "yes()"], "/api/timesync", [{"address": H10}], _OK),
     ("clock of all", ["press('allClocks')", "yes()"], "/api/timesync/all", [{}], _OK),
     ("unbond", [f"act({{unbond: '{RING}'}})", "yes()"], "/api/unbond", [{"address": RING}], _OK),
@@ -348,6 +349,23 @@ def test_a_control_that_asks_sends_nothing_after_a_no(case):
     assert got[0] == [] and len(got[1]) > 15
 
 
+def test_a_scan_shows_what_it_found():
+    seen = [
+        {"name": "Example strap", "address": "AA:BB:CC:00:00:07", "rssi": -58},
+        {"name": "AA-BB-CC-00-00-08", "address": "AA:BB:CC:00:00:08"},
+    ]
+    got = _page("[ELS.found.innerHTML, ELS.scMsg.textContent]", "press('scan')", "yes()", api__scan=[seen])
+    assert "Example strap" in _text(got[0]) and "00:08" not in _text(got[0]) and "1 device found" in got[1]
+    got = _page(
+        "ELS.scMsg.textContent", "press('scan')", "yes()", api__scan={"__status": 504, "error": "a made-up fault"}
+    )
+    assert "a made-up fault" in got
+
+
+def test_the_live_line_never_shows_the_state_of_the_card(drawn):
+    assert "files" not in _text(drawn.get("lvNow", "")) and _text(drawn["cpState"]) == "3 files"
+
+
 def test_the_settings_send_only_their_own_part():
     streams = [
         "const s = all('input[data-stream]').find(e => e.dataset.stream === 'acc'); s.checked = false; change(s)"
@@ -383,6 +401,11 @@ def test_a_refusal_of_the_box_asks_a_second_time(path, step, why):
     assert _sent(_page("posts()", step, "yes()", "no()", **answers), path) == first
     second = _sent(_page("posts()", step, "yes()", "yes()", **answers), path)
     assert second == [first[0], {**first[0], "force": True}]
+
+
+def test_escape_is_a_no():
+    got = _page("[posts(), asked()]", "act({verb: 'restart'})", "ELS.ask.close()")
+    assert got == [[], None]
 
 
 def test_another_refusal_gets_no_second_question():
@@ -508,6 +531,26 @@ def test_an_edit_that_nobody_saved_stays_and_a_save_sends_it():
     assert _sent(got[0], "/api/settings")[0]["settings"][got[1]] == 7
 
 
+def test_an_edit_stays_when_the_settings_come_again():
+    """A save of the streams reads the settings again, and the box now has another value for the same field."""
+    other = {**SETTINGS, "settings": [{**f, "value": 11} if f["type"] == "int" else f for f in FIELDS]}
+    edit = "const f = all('input[data-key]').find(e => e.type === 'number'); var K = f.dataset.key; f.value = '7'; change(f)"
+    got = _page("[posts(), K, CALLS.filter(c => c === 'GET /api/settings').length]", edit, "press('ssLater')", "press('bhSave')", "yes()",
+                api__settings=[SETTINGS, _OK, other, _OK, other])  # fmt: skip
+    assert _sent(got[0], "/api/settings")[1]["settings"][got[1]] == 7 and got[2] >= 2
+
+
+def test_a_read_that_a_command_needs_waits_for_its_turn():
+    """The network changes while the page still reads another part. The page reads the network after that."""
+    slow = "let HOLD = 0; const slow = async (u, o) => { if (HOLD && u.startsWith('/api/memory')) await wait(HOLD); return fetch(u, o); };\n"
+    scripts = slow + _SCRIPTS.replace("await fetch(", "await slow(")
+    reads = "CALLS.filter(c => c === 'GET /api/wifi').length"
+    steps = ["HOLD = 400", "press('ssLater')", f"var N = {reads}", "act({wifi: 'forget'})", "yes()", "await wait(500)"]
+    got = _page(f"[N, {reads}]", *steps, scripts=scripts, api__settings=[SETTINGS, _OK, SETTINGS],
+                api__wifi__forget={"ok": True, "forgot": True})  # fmt: skip
+    assert got[1] == got[0] + 1
+
+
 def test_a_restart_is_done_only_when_the_daemon_has_a_new_start():
     old, new = ANSWERS["/api/version"], {**ANSWERS["/api/version"], "started": 1_900_000_500}
     steps = ["act({verb: 'restart'})", "yes()", "await wait(1300)"]
@@ -562,11 +605,12 @@ def test_each_setting_has_its_own_words_and_an_unknown_one_keeps_its_name():
 
 def test_a_name_from_outside_is_text_and_not_markup():
     bad = '<img src=x onerror="y">'
-    html = _js("[SYS.netsHtml(N), SYS.foundHtml(D), SYS.alertsStored(A), SYS.sourcesHtml(C)].join('')",
+    html = _js("[SYS.netsHtml(N), SYS.foundHtml(D), SYS.alertsStored(A), SYS.sourcesHtml(C), SYS.radioOpts(R, 'cpap')].join('')",
+               R=[{"hci": bad, "mac": bad, "up": True}],
                N=[{**NETS["networks"][0], "ssid": bad}], D=[{"name": bad, "address": H10}],
                A={"enabled": True, "configured": True, "hint": bad, "emails": [bad]},
                C={"chrony": {"available": True, "sources": [{"name": bad, "mode": bad, "state": bad}]}})  # fmt: skip
-    assert "<img" not in html and html.count("&lt;img") >= 4
+    assert "<img" not in html and html.count("&lt;img") >= 6
 
 
 def test_the_page_loads_one_part_at_a_time_and_nothing_when_hidden():

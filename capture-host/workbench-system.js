@@ -344,7 +344,7 @@ const SYS = (() => {
   function cardState(c) {
     if (!c) return st('unk', 'no answer yet');
     if (!c.enabled) return st('none', 'off in the settings of the box');
-    return st(CP[c.state] || 'unk', esc(MON.cpapStatusLabel(c)[1]));
+    return st(CP[c.state] || 'unk', esc(MON.cpapStatusLabel(c)[1].replace(/^\W+/, '')));
   }
   function cardFacts(c) {
     if (!c || !c.enabled) return '';
@@ -724,7 +724,7 @@ const SYS = (() => {
       }
       return [s, r];
     }
-    const NO = [null, 'Nothing was sent.'];
+    const NO = [null, 'The box refused, and nothing changed.'];
 
     /* ── Drawing ── */
     function drawBox(s, f) {
@@ -740,7 +740,7 @@ const SYS = (() => {
       put('cf', cardFacts(S.cpap));
       const off = !!(S.cpap && !S.cpap.enabled);
       for (const b of q('[data-pull]')) if (!b.dataset.busy) b.disabled = off;
-      const live = [...F.main, ...F.more].find((r) => /CPAP/.test(r.name));
+      const live = [...F.main, ...F.more].find((r) => /^CPAP capture/.test(r.name));
       put('lvNow', live ? `${st(live.k, live.word)} <span class="dim sm">${live.detail}</span>` : '');
       put('he', healthHtml(S, F, build, ble, owed));
     }
@@ -1445,7 +1445,8 @@ const SYS = (() => {
       if (ON[b.id]) return void ON[b.id](b);
       for (const k of Object.keys(DATA)) if (b.dataset[k] !== undefined) return void DATA[k](b.dataset[k], b);
     });
-    $('ask').addEventListener('close', () => settle(false));
+    // The browser reports a close late. A second question can be open by then, and this close is not its answer.
+    $('ask').addEventListener('close', () => $('ask').open || settle(false));
     document.addEventListener('change', (e) => {
       const c = e.target;
       if (c.classList.contains('ringcfg')) ringSet(c);
