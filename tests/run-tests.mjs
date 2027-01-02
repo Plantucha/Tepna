@@ -427,6 +427,22 @@ function progressReporter() {
   };
 }
 
+/* `DEX_MUTATION_RUN=1` is set by tools/mutate.mjs and by nothing else. A mutant is in a `*-dsp.js`, and
+   the built page is not rebuilt for it. So the groups that compare a fixture with the BUILT PAGE can kill
+   no mutant, and on main the page is older than its source until the regen PR merges. They then red the
+   clean baseline, and the sweep of OxyDex, PpgDex and ECGDex refused every night from 2026-12-22.
+   Without the identity each such group skips by name. Nothing but a mutation run may set this. */
+const MUTATION_RUN = process.env.DEX_MUTATION_RUN === '1';
+/* Declared HERE and not in tests/expected-skips.json, because that list holds for the gate also, and the
+   gate must red when it loses the identity of a built page. */
+if (MUTATION_RUN)
+  for (const app of ['OxyDex', 'ECGDex', 'PpgDex'])
+    EXPECTED_SKIPS.allow = (EXPECTED_SKIPS.allow || []).concat({
+      group: 'measurement · fixture code identity — committed ' + app + ' blocks name the SHIPPED bundle',
+      test: app + '.html code identity readable',
+      why: 'known-drift',
+      detail: 'env.bundleCodeIdentity not wired'
+    });
 /* `DEX_PROGRESS=1` keeps the per-group stderr line under CI. tools/mutate.mjs sets it: its no-progress
    watchdog hears a mutant run only through these lines, because the results reach stdout in one
    write at the end (residue 2026-10-20-the-no-progress-bound-is-shorter-than-the-clean-run-it-guards). */
@@ -4979,7 +4995,7 @@ async function main() {
     ManifestGate,
     computeHashProbe: await readComputeHashProbe(),
     fixtureHashProbe: await readFixtureHashProbe(), // GATE B's file hash is async too; the group asserts over these values
-    bundleCodeIdentity: await readBundleCodeIdentity(), // roadmap §3 — shipped bundles' {manifestHash, computeHash}
+    bundleCodeIdentity: MUTATION_RUN ? null : await readBundleCodeIdentity(), // roadmap §3 — shipped bundles' {manifestHash, computeHash}
     detectorRealmDigests: readDetectorRealmDigests(['oxy', 'pulse']), // treatment-response yield pin — the detector closure, derived from cohort-worker.js SCRIPTS
     treatmentYieldPin: readJsonOrNull(join(ROOT, 'analysis', 'treatment-response-yield-pin.json')),
     YieldPin, // the pin's own selection replay + closure comparator, executed by the suite rather than re-implemented
