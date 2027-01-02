@@ -2575,7 +2575,7 @@ async function runFile(file) {
       killedMu.push(m);
       done++;
       reusedCount++;
-      for (const g of prior.done.get(jkey(m)).ks || []) killers.set(g, (killers.get(g) || 0) + 1);
+      for (const g of prior.done.get(jkey(m)).ks || []) killers.set(g, (killers.get(g) || 0) + 1); // absence-ok: a tally seeded at zero for a group not yet counted, never a measured value
     }
     picked = split.queue;
     process.stderr.write(
