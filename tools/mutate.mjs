@@ -352,6 +352,12 @@ export function jobsThatFit(jobs, workerBytes, limitBytes) {
   const budget = Math.min(FLEET_JOB_MEM_BUDGET, limitBytes > 0 ? limitBytes : Number.POSITIVE_INFINITY) * WORKER_MEM_SHARE;
   return Math.max(2, Math.min(jobs, Math.floor(budget / workerBytes)));
 }
+/** The worker count of one file: the pinned count, or what fits the limit of OUR OWN memory group. */
+export function fileJobs(pinned, jobs, peakKb, readFile) {
+  return pinned ? jobs : jobsThatFit(jobs, peakKb === null ? null : peakKb * 1024, cgroupLimitBytes(readFile));
+}
+/** The trees this file may use. The pool is built once per run, so it can hold more than `jobs`. */
+export const workersFor = (pool, jobs) => pool().slice(0, jobs);
 /* The resident memory of a process and ALL its descendants, in kB, or null when it cannot be read.
    A group that starts a tool holds its memory in the child, so the suite process alone under-reads. */
 export function treeRssKb(pid, readMem = readProcMem, childrenOf = procChildren) {
@@ -1814,6 +1820,28 @@ export function readJournal(text) {
   return { done, jammed, retry };
 }
 
+/* ── THE CANARY IS NEVER REPLAYED ───────────────────────────────────────────────────────────────
+   It proves that THIS run detects kills, so a verdict of an earlier night proves nothing for it. It
+   also wrote a START record and never a verdict, so the third night of one sweep read two unfinished
+   starts, called it jammed and dropped it: the file finished with its canary at PENDING. So the canary
+   stays in the queue whatever the journal says, and it writes no START record. */
+export function resumeSplit(picked, prior, keyOf) {
+  const jam = new Set(prior.jammed);
+  const old = picked.filter((m) => !m.__canary);
+  return {
+    replay: old.filter((m) => prior.done.has(keyOf(m))),
+    jammed: old.filter((m) => jam.has(keyOf(m))),
+    queue: picked.filter((m) => m.__canary || (!prior.done.has(keyOf(m)) && !jam.has(keyOf(m))))
+  };
+}
+/** The same rule for --incremental: `reusable(m)` says whether the recorded kill still holds. */
+export function reuseSplit(picked, reusable) {
+  const reuse = picked.filter((m) => !m.__canary && reusable(m));
+  const took = new Set(reuse);
+  return { reuse, queue: picked.filter((m) => !took.has(m)) };
+}
+export const startRecord = (mu, keyOf) => (mu.__canary ? null : { k: keyOf(mu) });
+
 /* ── JOURNAL SCOPE HEADER — fail-closed resume ──────────────────────────────────────────
    The journal records WHAT was swept, not just the verdicts: without it, `--resume` happily
    replays a 60-mutant journal onto a `--limit 30` invocation and reports a "complete" rate over
@@ -2173,7 +2201,7 @@ async function runFile(file) {
      (runSuite's execFileSync returns nothing on a green run). Same args and env as a mutant run. */
   const cal = await calibrationRun(suiteArgs(calSel), 600000);
   const baseMs = Math.max(1, Date.now() - t0);
-  const jobs = has('--jobs') ? JOBS : jobsThatFit(JOBS, cal.peakKb === null ? null : cal.peakKb * 1024, cgroupLimitBytes());
+  const jobs = fileJobs(has('--jobs'), JOBS, cal.peakKb);
   if (jobs < JOBS) process.stderr.write('  one worker of this file holds ' + memMiB(cal.peakKb) + ' MiB, so ' + jobs + ' of ' + JOBS + ' workers fit the memory limit\n');
   const maxGroupMs = maxGroupMsFromProgress(cal.stderr);
   const quarantineMs = quarantineBoundMs(QUARANTINE_MS, maxGroupMs, baseMs);
@@ -2415,7 +2443,7 @@ async function runFile(file) {
   }
   let journalBroken = false;
   const jwrite = (rec) => {
-    if (JOURNAL === false || journalBroken) return;
+    if (rec === null || JOURNAL === false || journalBroken) return;
     try {
       appendFileSync(journalPath, JSON.stringify(rec) + '\n');
     } catch (e) {
@@ -2438,8 +2466,8 @@ async function runFile(file) {
   let quarantined = [];
   const applyResume = () => {
     if (!(RESUME && prior.done.size + prior.jammed.length)) return;
-    const jam = new Set(prior.jammed);
-    quarantined = picked.filter((m) => jam.has(jkey(m))).map((m) => ({ line: m.line, op: m.op, before: m.before, after: m.after }));
+    const split = resumeSplit(picked, prior, jkey);
+    quarantined = split.jammed.map((m) => ({ line: m.line, op: m.op, before: m.before, after: m.after }));
     /* The FULL mutant set for this run, captured before the replayed and quarantined ones are
        filtered out — so the resume line can state a denominator. Without it the readout gives two
        numbers that a reader cannot check against anything, which is how the first resume printed
@@ -2451,10 +2479,8 @@ async function runFile(file) {
        would be computed against a denominator missing 48 mutants. Survivors are reconstructed by
        matching the journal's key back onto the freshly generated mutant, so the survivor list stays
        a list of real mutant records rather than bare keys. */
-    for (const m of picked) {
-      const rec0 = prior.done.get(jkey(m));
-      if (rec0 === undefined) continue;
-      const v = rec0.v;
+    for (const m of split.replay) {
+      const v = prior.done.get(jkey(m)).v;
       if (v === 'KILLED') {
         killed++;
         killedMu.push(m);
@@ -2472,7 +2498,7 @@ async function runFile(file) {
         resumedCount++;
       }
     }
-    picked = picked.filter((m) => !prior.done.has(jkey(m)) && !jam.has(jkey(m)));
+    picked = split.queue;
     process.stderr.write(
       '  resume: ' +
         resumedCount +
@@ -2540,18 +2566,18 @@ async function runFile(file) {
   const applyIncremental = () => {
     if (!INCREMENTAL || !prior.done.size) return;
     const before = picked.length;
-    const keep = [];
-    for (const m of picked) {
+    const split = reuseSplit(picked, (m) => {
       const rec0 = prior.done.get(jkey(m));
-      if (rec0 && mayReuse(rec0, fnHash(m.line), _groupHash)) {
-        killed++;
-        killedMu.push(m);
-        done++;
-        reusedCount++;
-        for (const g of rec0.ks || []) killers.set(g, (killers.get(g) || 0) + 1);
-      } else keep.push(m);
+      return !!rec0 && mayReuse(rec0, fnHash(m.line), _groupHash);
+    });
+    for (const m of split.reuse) {
+      killed++;
+      killedMu.push(m);
+      done++;
+      reusedCount++;
+      for (const g of prior.done.get(jkey(m)).ks || []) killers.set(g, (killers.get(g) || 0) + 1);
     }
-    picked = keep;
+    picked = split.queue;
     process.stderr.write(
       '  incremental: ' +
         reusedCount +
@@ -2783,7 +2809,7 @@ async function runFile(file) {
        write below is never part of its own interval. `null` on the serial paths, which never sample. */
     mu.__epoch = seamCheck();
     writeFileSync(target, mu.apply());
-    jwrite({ k: jkey(mu) });
+    jwrite(startRecord(mu, jkey));
     mu.__t0 = Date.now(); // the lap clock (§7.5): it starts where the START record is written
   };
 
@@ -2793,7 +2819,7 @@ async function runFile(file) {
       /* One disposable worktree per worker, detached at HEAD. Each worker mutates ITS OWN copy of the
          file, so no two mutants ever race on the same bytes — and the caller's tree is never written
          to at all on this path. */
-      trees.push(...workerPool().slice(0, jobs));
+      trees.push(...workersFor(workerPool, jobs));
       /* §3d: vet the zero-attribution groups in the environment mutants will actually run in.
          Runs once per sweep, costs one ~4 s pass of the cheapest groups in the suite. */
       {
@@ -3622,6 +3648,10 @@ function selftest() {
     ok('fit · an unmeasured worker changes nothing', jobsThatFit(8, null, 6 * GB) === 8);
     ok('fit · never fewer than 2: one job writes into the tree of the caller', jobsThatFit(8, 20 * GB, 6 * GB) === 2);
     ok('fit · a serial run stays serial', jobsThatFit(1, 0.1 * GB, 64 * GB) === 1);
+    ok('jobs · the memory group of the unit is READ: 1.4 GB workers under 6 GB give 3', fileJobs(false, 8, (1.4 * GB) / 1024, fs(night)) === 3);
+    ok('jobs · a pinned count is kept', fileJobs(true, 8, (1.4 * GB) / 1024, fs(night)) === 8);
+    ok('jobs · an unmeasured worker changes nothing', fileJobs(false, 8, null, fs(night)) === 8);
+    ok('pool · a file takes only its own count of trees', workersFor(() => ['t1', 't2', 't3', 't4'], 2).join() === 't1,t2');
     const kids = { 1: [2, 3], 2: [4], 3: [], 4: [] };
     ok(
       'tree · the memory of a grandchild counts',
@@ -3917,7 +3947,7 @@ function selftest() {
   ck('a lap is the verdict time minus the START time', _lap(1000, 2500), 1500);
   ck('🔴 a mutant with no recorded START has no lap — null, never 0 (§∅)', _lap(undefined, 2500), null);
   ck('…and a clock that ran backwards is not a negative lap', _lap(3000, 2500), null);
-  ck('the START site stamps the lap clock beside the START record', /jwrite\(\{ k: jkey\(mu\) \}\);\n\s+mu\.__t0 = Date\.now\(\);/.test(ENVSRC), true);
+  ck('the START site stamps the lap clock beside the START record', /jwrite\(startRecord\(mu, jkey\)\);\n\s+mu\.__t0 = Date\.now\(\);/.test(ENVSRC), true);
   ck('…and the verdict record persists it', /fh: fnHash\(mu\.line\),\n\s+ms: lapMs\(mu\.__t0, Date\.now\(\)\),/.test(ENVSRC), true);
   /* 🔴 THE VERDICT MUST NOT MOVE WITH THE LOAD ON THE BOX. Residue
      2026-10-20-the-js-gate-survivor-set-does-not-reproduce-across-runs reports three legs over one
@@ -4199,6 +4229,35 @@ function selftest() {
   ck('journal · …and it is no longer offered for retry', J2.retry.length, 0);
   ck('journal · a mutant that finished after a retry is done, not jammed', readJournal('{"k":"x"}\n{"k":"x"}\n{"k":"x","v":"KILLED"}').jammed.length, 0);
   ck('journal · a TORN final line is ignored, not fatal', J.done.has('tor') || J.jammed.includes('tor'), false);
+  {
+    /* ONE SWEEP OVER FOUR NIGHTS, each stopped while the canary and one more mutant are in flight. */
+    const key = (m) => m.k;
+    const pop = () => [{ k: 'a' }, { k: 'canary', __canary: true }, { k: 'b' }, { k: 'c' }];
+    let text = '';
+    const states = [];
+    for (const finished of ['a', null, null]) {
+      const q = resumeSplit(pop(), readJournal(text), key).queue;
+      states.push(q.map(key).join(''));
+      for (const m of q.filter((x) => x.__canary || x.k === (finished || 'b'))) {
+        const s = startRecord(m, key);
+        if (s) text += JSON.stringify(s) + '\n';
+      }
+      if (finished) text += JSON.stringify({ k: finished, v: 'KILLED' }) + '\n';
+    }
+    const last = resumeSplit(pop(), readJournal(text), key);
+    ck('canary · it is in the queue on each night of one sweep', [...states, last.queue.map(key).join('')].join(' '), 'acanarybc canarybc canarybc canaryc');
+    ck('CONTROL · a real jammer in the same journal still leaves the queue', last.jammed.map(key).join(), 'b');
+    ck('canary · it writes no START record', startRecord({ k: 'canary', __canary: true }, key), null);
+    ck('CONTROL · each other mutant writes one', JSON.stringify(startRecord({ k: 'a' }, key)), '{"k":"a"}');
+    const old = readJournal('{"k":"canary"}\n{"k":"canary"}\n{"k":"a","v":"KILLED"}');
+    ck('canary · two START lines of an older journal do not drop it', resumeSplit(pop(), old, key).queue.map(key).join(), 'canary,b,c');
+    ck('…and they do not list it as jammed', resumeSplit(pop(), old, key).jammed.length, 0);
+    const kill = readJournal('{"k":"canary","v":"KILLED"}');
+    ck('canary · a kill of an earlier sweep does not stand in for this run', resumeSplit(pop(), kill, key).queue.map(key).join(), 'a,canary,b,c');
+    ck('…and it is not counted as a replayed kill', resumeSplit(pop(), kill, key).replay.length, 0);
+    const inc = reuseSplit(pop(), () => true);
+    ck('canary · --incremental runs it again also', inc.queue.map(key).join() + '/' + inc.reuse.map(key).join(), 'canary/a,b,c');
+  }
   ck('journal · an empty journal yields nothing to skip', readJournal('').done.size + ':' + readJournal('').jammed.length, '0:0');
   ck('journal · junk lines are skipped', readJournal('not json\n{"k":"z","v":"KILLED"}').done.get('z').v, 'KILLED');
   ck('journal · a record with no key is ignored', readJournal('{"v":"KILLED"}').done.size, 0);
@@ -4455,8 +4514,13 @@ function selftest() {
     const n = (re) => (self.match(re) || []).length;
     const writes = n(/writeFileSync\(\w+, \w+(?:\[\w+\])?\.apply\(\)\);/g);
     ok('a mutant reaches disk through exactly ONE site', writes === 1, 'sites=' + writes);
-    ok('…and that site writes the START record beside the bytes', /writeFileSync\(target, mu\.apply\(\)\);\n\s+jwrite\(\{ k: jkey\(mu\) \}\);/.test(self), 'beginMutant does not journal');
-    ok('…and the START record is written in exactly ONE place', n(/jwrite\(\{ k: jkey\(/g) === 1, 'sites=' + n(/jwrite\(\{ k: jkey\(/g));
+    ok('…and that site writes the START record beside the bytes', /writeFileSync\(target, mu\.apply\(\)\);\n\s+jwrite\(startRecord\(mu, jkey\)\);/.test(self), 'beginMutant does not journal');
+    ok(
+      'the run sizes its pool and takes its trees through the tested functions',
+      n(/const jobs = fileJobs\(has\('--jobs'\), JOBS, cal\.peakKb\);/g) === 1 && n(/trees\.push\(\.\.\.workersFor\(workerPool, jobs\)\);/g) === 1,
+      'a call site moved'
+    );
+    ok('…and the START record is written in exactly ONE place', n(/jwrite\(startRecord\(/g) === 1, 'sites=' + n(/jwrite\(startRecord\(/g));
     /* Each of the three loops must go through it, and each must still run a suite — a count that
        matched while a loop had lost its suite run would be a green pin over a dead path. */
     const calls = n(/^\s+beginMutant\(/gm);

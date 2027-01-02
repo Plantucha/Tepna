@@ -807,6 +807,7 @@ export function sweepPlan({ hasSweep, hasState, hasJournal, state, now }) {
 export function crawlPlan({ hasResult, result, state, now }) {
   if (!hasResult || !result) return { action: 'sweep', reason: 'no result on disk' };
   if (!result.complete) return { action: 'sweep', reason: 'previous result is incomplete' };
+  if (result.canary === 'PENDING') return { action: 'sweep', reason: 'the canary of the previous result never ran' };
   /* A VOID file measured NOTHING — the canary survived, so the harness was not shown to be detecting
      kills. Re-probing it would produce findings from a harness known to be blind. Its canary question
      is a human's to answer first, and the skip line must say so rather than reading as "done". */
@@ -995,8 +996,13 @@ function runMutateBounded(args, budgetMs, onLog, opts = {}) {
    is about to read: a record with counters but no list, from any future shape, is still unreadable,
    and an unreadable record is not an empty one. */
 export function sweepRefusal(rec) {
-  if (rec && Array.isArray(rec.survivors)) return null;
-  const why = String((rec && rec.error) || 'the sweep record carried no `survivors` array, and an unreadable record is not an empty one');
+  const canaryIdle = !!rec && rec.canary === 'PENDING';
+  if (rec && Array.isArray(rec.survivors) && !canaryIdle) return null;
+  const why = String(
+    (rec && rec.error) ||
+      (canaryIdle && 'the canary never ran, so nothing shows that this sweep could detect a kill') ||
+      'the sweep record carried no `survivors` array, and an unreadable record is not an empty one'
+  );
   return {
     why,
     baselineRefused: !!(rec && rec.baselineRefused),
@@ -1082,11 +1088,11 @@ export function crawlExitVerdict(o) {
   if (!n('measured') && !n('skipped') && !n('reaped')) return { code: 2, tail: tail + ' Each target it reached was voided or unmeasured, so this crawl measured NOTHING.' };
   return { code: 0, tail };
 }
-async function sweep(file) {
-  const outFile = join(OUT, basename(file) + '.sweep.json');
-  const stateFile = join(OUT, basename(file) + '.sweep-state.json');
-  const journal = join(ROOT, '.mutate-journal', file.replace(/[/\\]/g, '_') + '.jsonl');
-  const now = currentIdentity(file);
+async function sweep(file, { root = ROOT, out = OUT, run = runMutateBounded, identity = currentIdentity } = {}) {
+  const outFile = join(out, basename(file) + '.sweep.json');
+  const stateFile = join(out, basename(file) + '.sweep-state.json');
+  const journal = join(root, '.mutate-journal', file.replace(/[/\\]/g, '_') + '.jsonl');
+  const now = identity(file);
   let state = null;
   try {
     state = JSON.parse(readFileSync(stateFile, 'utf8'));
@@ -1122,8 +1128,8 @@ async function sweep(file) {
      with the NEW identity, and the next night resumed verdicts of another suite as current. */
   const prepared = prepareJournal(plan.action, {
     journal: existsSync(journal) ? readFileSync(journal, 'utf8') : null,
-    src: readFileSync(join(ROOT, file), 'utf8'),
-    suite: readFileSync(join(ROOT, 'tests/dex-tests.js'), 'utf8')
+    src: readFileSync(join(root, file), 'utf8'),
+    suite: readFileSync(join(root, 'tests/dex-tests.js'), 'utf8')
   });
   if (prepared.text === null) rmSync(journal, { force: true });
   else if (prepared.rewrite) {
@@ -1142,7 +1148,7 @@ async function sweep(file) {
   // AND available memory, which this tool cannot do better from here.
   if (JOBS != null) args.splice(4, 0, '--jobs', String(JOBS));
   if (prepared.text !== null) args.push('--resume');
-  const txt = await runMutateBounded(args, remaining, log);
+  const txt = await run(args, remaining, log);
   const rec = JSON.parse(txt.trim().split('\n')[0]);
   writeFileSync(outFile, JSON.stringify(rec, null, 2) + '\n');
   /* A REFUSED BASELINE IS NOT A COMPLETE SWEEP, and the stamp said that it was. */
@@ -1159,6 +1165,22 @@ export function prepareJournal(action, { journal, src, suite }) {
   return c.kept ? { ...c, rewrite: true } : { text: null, rewrite: false, kept: 0, dropped: c.dropped };
 }
 
+/* ── THE ARCHIVE NUMBER COMES FROM THE DISK ─────────────────────────────────────────────────────
+   It came from `generation` in the last record. A stopped sweep writes a record without that field, so
+   the count began at 1 again, `.gen1.json` existed already, and the next result was not archived.
+   `prevText` is the result to keep, or null. When the newest archive holds the same bytes (a run that
+   archived and was then stopped), it is not written twice. PURE. */
+export function archivePlan(names, stem, prevText, readArchive) {
+  let top = 0;
+  for (const n of names) {
+    const d = n.startsWith(stem + '.gen') && n.endsWith('.json') ? n.slice(stem.length + 4, -5) : '';
+    if (/^\d+$/.test(d)) top = Math.max(top, +d);
+  }
+  const name = (n) => stem + '.gen' + n + '.json';
+  if (prevText === null || (top && readArchive(name(top)) === prevText)) return { write: null, generation: top + 1 };
+  return { write: name(top + 1), generation: top + 2 };
+}
+
 /* ── WHOSE TURN IT IS ───────────────────────────────────────────────────────────────────────────
    The fleet ran in one fixed order. `hrvdex-dsp.js` was swept again each night because one test moved,
    then `motiondex-dsp.js` took the rest of the budget, and 30 of 32 files were never examined. The file
@@ -1171,6 +1193,12 @@ export function fairOrder(targets, lastAttemptMs) {
     .map((f, i) => [f, i])
     .sort((a, b) => (key(a[0]) === key(b[0]) ? a[1] - b[1] : key(a[0]) < key(b[0]) ? -1 : 1))
     .map(([f]) => f);
+}
+/** The files this run examines: the ones the caller names, in that order, or the fleet in fair order. */
+export function chooseTargets(args, lastAttempt) {
+  const named = [];
+  for (let i = 0; i < args.length; i++) if (args[i] === '--file' && args[i + 1]) named.push(args[i + 1]);
+  return named.length ? named : fairOrder(DEFAULT_FLEET, lastAttempt);
 }
 const readJsonOrNull = (p) => {
   try {
@@ -1189,7 +1217,7 @@ function lastAttemptMs(file) {
    stay without a result for weeks and the log of each night read the same. */
 const DAY_MS = 86400000;
 const OLD_RESULT_DAYS = 14;
-const isResult = (r) => !!r && r.complete === true && !r.voided && !r.probeFailed && !r.error;
+const isResult = (r) => !!r && r.complete === true && r.canary !== 'PENDING' && !r.voided && !r.probeFailed && !r.error;
 export function resultRow(file, rec, olderResults, nowMs) {
   const good = [rec, ...olderResults].filter((r) => isResult(r) && Number.isFinite(Date.parse(r.generatedAt || '')));
   const at = good.length
@@ -1203,15 +1231,17 @@ export function resultRow(file, rec, olderResults, nowMs) {
   const undated = !good.length && olderResults.some(isResult);
   const why = !rec
     ? 'no run has written a record'
-    : rec.voided
-      ? 'void: the canary survived'
-      : rec.probeFailed
-        ? 'the probe failed'
-        : rec.unmeasured
-          ? 'the clean baseline failed' + ((rec.baselineRed || []).length ? ': ' + rec.baselineRed.join(' · ') : '')
-          : /budget/.test(String(rec.error || ''))
-            ? 'the budget stopped the sweep'
-            : 'the sweep did not finish: ' + String(rec.error || 'no error recorded').slice(0, 120);
+    : rec.canary === 'PENDING'
+      ? 'the canary never ran'
+      : rec.voided
+        ? 'void: the canary survived'
+        : rec.probeFailed
+          ? 'the probe failed'
+          : rec.unmeasured
+            ? 'the clean baseline failed' + ((rec.baselineRed || []).length ? ': ' + rec.baselineRed.join(' · ') : '')
+            : /budget/.test(String(rec.error || ''))
+              ? 'the budget stopped the sweep'
+              : 'the sweep did not finish: ' + String(rec.error || 'no error recorded').slice(0, 120);
   return { file, hasResult: false, why, at, ageDays, undated };
 }
 export function resultLines(rows) {
@@ -1953,8 +1983,28 @@ function selftest() {
     ck('the oldest attempt goes first', fairOrder(['a', 'b', 'c'], (f) => at[f]).join(), 'b,c,a');
     ck('a file with no attempt goes before all of them', fairOrder(['a', 'b', 'n'], (f) => at[f] ?? Number.NaN).join(), 'n,b,a');
     ck('ties keep the order of the fleet', fairOrder(['x', 'y', 'z'], () => Number.NaN).join(), 'x,y,z');
+    const oldest = DEFAULT_FLEET.at(-1);
+    ck('the fleet of a night runs in fair order', chooseTargets(['--max-hours', '5'], (f) => (f === oldest ? 1 : 2))[0], oldest);
+    ck('…and it loses no file', chooseTargets([], (f) => (f === oldest ? 1 : 2)).length, DEFAULT_FLEET.length);
+    ck('named files keep the order of the caller', chooseTargets(['--file', 'b.js', '--file', 'a.js'], () => 1).join(), 'b.js,a.js');
     const dsps = readdirSync(ROOT).filter((f) => /^[a-z]+-dsp\.js$/.test(f));
     ck('every *-dsp.js of the suite is a target', dsps.length > 0 && dsps.filter((f) => !DEFAULT_FLEET.includes(f)).join(), '');
+  }
+
+  console.log('\narchivePlan · no result is lost');
+  {
+    const A = (names, prev, held = {}) => {
+      const p = archivePlan(names, 'f.js.crawl.json', prev, (n) => held[n] ?? null);
+      return p.write + ' ' + p.generation;
+    };
+    const g = (n) => 'f.js.crawl.json.gen' + n + '.json';
+    ck('the first archive is 1, and the run writes 2', A([], 'R'), g(1) + ' 2');
+    ck('🔴 eight archives on disk and a record that says nothing: the next one is 9', A([1, 2, 3, 4, 5, 6, 7, 8].map(g), 'R'), g(9) + ' 10');
+    ck('the number is read as a number: 10 is after 9', A([g(10), g(9)], 'R'), g(11) + ' 12');
+    ck('a file with nothing to keep still counts on from the disk', A([g(3)], null), 'null 4');
+    ck('a result that the newest archive holds already is not written twice', A([g(1), g(2)], 'R', { [g(2)]: 'R' }), 'null 3');
+    ck('CONTROL · an older archive with the same bytes does not stop it', A([g(1), g(2)], 'R', { [g(1)]: 'R', [g(2)]: 'S' }), g(3) + ' 4');
+    ck('another file and a stray name do not count', A(['x.js.crawl.json.gen7.json', g('x'), 'f.js.crawl.json'], 'R'), g(1) + ' 2');
   }
 
   console.log('\nresultRow / resultLines · each file with no result, by name and with its age');
@@ -1966,6 +2016,7 @@ function selftest() {
     ck('a reaped sweep has no result and names the budget', row({ complete: false, error: 'sweep stopped: budget' }).why, 'the budget stopped the sweep');
     ck('…and reads its age from the archived result', row({ complete: false, error: 'budget' }, [{ complete: true, generatedAt: '2026-12-01' }, good]).ageDays, 12);
     ck('a refused baseline names its red group', row({ complete: false, unmeasured: true, baselineRed: ['G1'] }).why, 'the clean baseline failed: G1');
+    ck('a result whose canary never ran is NO result', row({ ...good, canary: 'PENDING' }).why, 'the canary never ran');
     ck('a void result is NO result', row({ ...good, voided: true }).hasResult, false);
     ck('a probe that failed is NO result', row({ ...good, complete: false, probeFailed: true }).hasResult, false);
     ck('…also when its record says complete', row({ ...good, probeFailed: true }).hasResult, false);
@@ -2004,6 +2055,7 @@ function selftest() {
   ck('a moved srcHash re-SWEEPS (the recorded survivors may not exist)', CP({ result: { complete: true }, state: { identity: { srcHash: 'S-OLD', testsHash: 'T1' } } }).action, 'sweep');
   /* VOID stays excluded, and the message must say WHY — a VOID file measured nothing, so re-probing
      it would produce findings from a harness never shown to detect kills. */
+  ck('a result whose canary never ran is swept again', CP({ result: { complete: true, canary: 'PENDING', identity: { srcHash: 'S1', testsHash: 'T1' } } }).action, 'sweep');
   ck('a VOID file is never re-probed', CP({ result: { complete: true, voided: true }, state: { identity: { srcHash: 'S1', testsHash: 'T-OLD' } } }).action, 'skip-void');
   ck('…and the skip line names the canary question, not "done"', /canary/.test(CP({ result: { complete: true, voided: true } }).reason), true);
   /* Fails CLOSED on absence — unprovable currency is not currency. */
@@ -2104,6 +2156,56 @@ function selftest() {
          plant out still fails this leg.
        · the plant runs in a SCRATCH CWD removed here, so an escapee pins nothing. */
   return (async () => {
+    console.log('\nsweep · what one night leaves on disk, with a made-up suite and no real run');
+    {
+      const root = mkdtempSync(join(tmpdir(), 'crawl-sweep-'));
+      const out = join(root, 'out');
+      const journal = join(root, '.mutate-journal', 'f.js.jsonl');
+      const stateFile = join(out, 'f.js.sweep-state.json');
+      for (const d of [out, join(root, 'tests'), dirname(journal)]) mkdirSync(d);
+      const src = 'function f(x) {\n  return x < 1;\n}\n';
+      const suite = "    group('A', 't', function (T) { T.ok(1); });\n";
+      writeFileSync(join(root, 'f.js'), src);
+      writeFileSync(join(root, 'tests/dex-tests.js'), suite);
+      const ID = { srcHash: 'S1', testsHash: 'T1' };
+      const OLD = { srcHash: 'S0', testsHash: 'T0' };
+      const head = JSON.stringify(buildScope({ file: 'f.js', limit: 9999, filter: 'f', bail: true, full: false, only: null, diff: null }));
+      const kill = JSON.stringify({ k: '2\u0000op\u0000b\u0000a', v: 'KILLED', ks: ['A'], fh: fnHasher(src)(2), gh: { A: groupHashes(suite).get('A') } });
+      const GOOD = { file: 'f.js', killed: 1, tested: 1, invalid: 0, canary: 'PASSED', survivors: [] };
+      /* One night. `state` and `held` are what the night before left; the answer is what this one did. */
+      const night = async (rec, state, held) => {
+        rmSync(join(out, 'f.js.sweep.json'), { force: true });
+        if (state) writeFileSync(stateFile, JSON.stringify(state));
+        else rmSync(stateFile, { force: true });
+        if (held) writeFileSync(journal, held);
+        else rmSync(journal, { force: true });
+        const saw = {};
+        const run = async (args) => {
+          saw.resume = args.includes('--resume');
+          saw.journal = existsSync(journal) ? readFileSync(journal, 'utf8') : null;
+          if (rec === null) throw new Error('budget');
+          return JSON.stringify(rec) + '\n';
+        };
+        const back = await sweep('f.js', { root, out, run, identity: () => ID }).catch(() => null);
+        return { ...saw, back, stamp: JSON.parse(readFileSync(stateFile, 'utf8')) };
+      };
+      const held = head + '\n' + kill + '\n';
+      const refused = await night({ file: 'f.js', error: 'red baseline', baselineRefused: true }, null, null);
+      ck('🔴 a refused sweep gets NO "complete" stamp', refused.stamp.complete + '/' + ('finishedAt' in refused.stamp), 'false/false');
+      const idle = await night({ ...GOOD, canary: 'PENDING' }, null, null);
+      ck('🔴 a sweep whose canary never ran gets none either', idle.stamp.complete, false);
+      const good = await night(GOOD, null, null);
+      ck('CONTROL · a measured sweep gets it', good.stamp.complete + '/' + ('finishedAt' in good.stamp) + '/' + good.resume, 'true/true/false');
+      const stopped = await night(null, null, null);
+      ck('a sweep that the budget stopped gets none', stopped.stamp.complete, false);
+      const resumed = await night(GOOD, { complete: false, identity: ID }, held);
+      ck('the same suite resumes, with each byte of the journal', resumed.resume + '/' + (resumed.journal === held), 'true/true');
+      const carried = await night(GOOD, { complete: false, identity: { ...ID, testsHash: 'T0' } }, held + JSON.stringify({ k: 'x', v: 'SURVIVED' }) + '\n');
+      ck('🔴 a moved suite gives --resume too, over the carried kills only', carried.resume + '/' + (carried.journal === held) + '/' + carried.back.carriedKills, 'true/true/1');
+      const cold = await night(GOOD, { complete: false, identity: OLD }, held);
+      ck('🔴 a cold start finds no old journal and does not resume', cold.resume + '/' + cold.journal, 'false/null');
+      rmSync(root, { recursive: true, force: true });
+    }
     console.log('\nrunMutateBounded — the memory reading survives a SUCCESSFUL run');
     /* A PLANT, not a stub, because the property is about the PIPE: a separate process writes the line
        to stderr and exits 0, and the question is whether anything downstream still holds it. The
@@ -2407,11 +2509,7 @@ async function main() {
   }
 
   mkdirSync(OUT, { recursive: true });
-  /** file → the generation the run about to happen will write (1 unless a previous one was archived). */
-  const GENERATION = new Map();
-  const files = [];
-  for (let i = 0; i < argv.length; i++) if (argv[i] === '--file' && argv[i + 1]) files.push(argv[i + 1]);
-  const TARGETS = files.length ? files : fairOrder(DEFAULT_FLEET, lastAttemptMs);
+  const TARGETS = chooseTargets(argv, lastAttemptMs);
 
   /* ∅ ONE COUNTER PER ARM OF THE LOOP BELOW, so the tail line and the exit code are read from what
      the run DID rather than from the fact that it reached the end. `crawlExitVerdict` states the
@@ -2470,17 +2568,6 @@ async function main() {
       OUTCOME[skipCounter(plan.action)]++;
       continue;
     }
-    if (plan.action === 're-sweep') {
-      /* ARCHIVE BEFORE RE-EXAMINING, never overwrite. The previous generation is the before-half of
-         any delta, and a re-examination that destroys its own baseline cannot be checked. The sweep
-         below then writes generation N. */
-      const gen = (prev.generation || 1) + 1;
-      const archive = dest + '.gen' + (gen - 1) + '.json';
-      if (!existsSync(archive)) writeFileSync(archive, JSON.stringify(prev, null, 2) + '\n');
-      log('── ' + file + ' — RE-EXAMINING: ' + plan.reason);
-      log('   generation ' + (gen - 1) + ' archived → ' + basename(archive) + '; this run writes generation ' + gen);
-      GENERATION.set(file, gen);
-    }
     if (Date.now() - T0 > MAX_MS) {
       log('budget spent — stopping before ' + file);
       OUTCOME.stoppedReason = 'the budget ran out before ' + file;
@@ -2497,6 +2584,16 @@ async function main() {
       break;
     }
 
+    /* ARCHIVE BEFORE RE-EXAMINING, never overwrite. The previous generation is the before-half of any
+       delta, and a re-examination that destroys its own baseline cannot be checked. It comes after the
+       budget checks, so a night that stops before this file archives nothing. */
+    const again = isResult(prev); // a moved SOURCE replaces a result too, so it is kept the same way
+    const kept = archivePlan(readdirSync(OUT), basename(dest), again ? JSON.stringify(prev, null, 2) + '\n' : null, (n) => readFileSync(join(OUT, n), 'utf8'));
+    if (kept.write) writeFileSync(join(OUT, kept.write), JSON.stringify(prev, null, 2) + '\n', { flag: 'wx' });
+    if (again) {
+      log('── ' + file + ' — RE-EXAMINING: ' + plan.reason);
+      log('   ' + (kept.write ? 'archived → ' + kept.write : 'already archived') + '; this run writes generation ' + kept.generation);
+    }
     log('── ' + file + ' — sweeping (this is the long part)');
     let rec;
     const t = Date.now();
@@ -2554,7 +2651,7 @@ async function main() {
             baselineRefused: refusal.baselineRefused || undefined,
             baselineRed: refusal.baselineRed.length ? refusal.baselineRed : undefined,
             identity: currentIdentity(file),
-            generation: GENERATION.get(file) || 1,
+            generation: kept.generation,
             generatedAt: new Date(T0).toISOString().slice(0, 10),
             error: why.slice(0, 1200)
           },
@@ -2616,7 +2713,7 @@ async function main() {
              `.sweep-state.json` was previously unauditable — it recorded no identity at all, which is
              the smaller sibling of the gap §E4 closes. */
           identity: currentIdentity(file),
-          generation: GENERATION.get(file) || 1,
+          generation: kept.generation,
           probeFailed: probeFailed || undefined,
           probeError: p.error || undefined,
           generatedAt: new Date(T0).toISOString().slice(0, 10),
